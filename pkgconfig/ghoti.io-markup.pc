@@ -1,0 +1,7 @@
+Name: Ghoti.io Markup(BRANCH)
+Description: Document model for markup (a stub; nothing of it is implemented yet)
+Version: (VERSION)
+URL: https://github.com/Ghoti-io/markup
+Libs: -L(PC_LIB_DIR) -l(SUITE)-(PROJECT)(BRANCH)
+CFlags: -I(PC_INCLUDE_DIR)
+Requires: (REQUIRES)
