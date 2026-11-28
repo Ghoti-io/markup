@@ -2,22 +2,22 @@
 //
 // Copyright (C) 2026 Corey Pennycuff
 //
-// This file is part of Ghoti.io Text.
+// This file is part of Ghoti.io Markup.
 //
-// Ghoti.io Text is free software: you can redistribute it and/or modify it
+// Ghoti.io Markup is free software: you can redistribute it and/or modify it
 // under the terms of the GNU Lesser General Public License version 3 as
 // published by the Free Software Foundation.
 //
-// Ghoti.io Text is distributed in the hope that it will be useful, but WITHOUT
-// ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
-// FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public License
-// for more details.
+// Ghoti.io Markup is distributed in the hope that it will be useful, but
+// WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+// or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
+// License for more details.
 //
 // You should have received a copy of the GNU Lesser General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 // A probe of how the browsers cascade a few documents (the questions where the cascade's text could be read two ways): what Chromium and Firefox compute for
-// each case of tools/oracle/cascade_probe_cases.json, for comparison with what css_cascade.h answers (tests/test-css-cascade-fixes.cpp quotes the result).
+// each case of tools/oracle/cascade_probe_cases.json, for comparison with what css_cascade.h answers (tests/unit/test_css_cascade_fixes.cpp quotes the result).
 //
 //   cascade_probe.mjs chromium|firefox < cases.json    one line a case: name, then the browser's answer
 //

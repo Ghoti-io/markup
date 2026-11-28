@@ -35,8 +35,8 @@ RUN sha=$(sha256sum driver.c | cut -d' ' -f1) \
  && pkgs="debian libxml2 $(dpkg-query -W -f='${Version}' libxml2), expat $(dpkg-query -W -f='${Version}' libexpat1)" \
  && gcc -std=gnu17 -O2 -Wall -Wextra -o /usr/local/bin/xml-driver driver.c \
         $(pkg-config --cflags --libs libxml-2.0 expat) \
-        -DGTEXT_DRIVER_SHA="\"$sha\"" \
-        -DGTEXT_XML_PACKAGES="\"$pkgs\"" \
+        -DGMARK_DRIVER_SHA="\"$sha\"" \
+        -DGMARK_XML_PACKAGES="\"$pkgs\"" \
  && gcc --version | head -1 \
  && /usr/local/bin/xml-driver --version \
  && doc='<a xmlns:p="u" p:x="1">t</a>' \

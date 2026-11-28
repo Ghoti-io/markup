@@ -56,11 +56,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifndef GTEXT_DRIVER_SHA
-#define GTEXT_DRIVER_SHA "unknown"
+#ifndef GMARK_DRIVER_SHA
+#define GMARK_DRIVER_SHA "unknown"
 #endif
-#ifndef GTEXT_XML_PACKAGES
-#define GTEXT_XML_PACKAGES "unknown"
+#ifndef GMARK_XML_PACKAGES
+#define GMARK_XML_PACKAGES "unknown"
 #endif
 
 static void put_hex(const char *bytes, size_t len) {
@@ -511,7 +511,7 @@ int main(int argc, char **argv) {
       return 3;
     }
     printf("libxml2 %s, expat %s, %s, driver %s\n", LIBXML_DOTTED_VERSION,
-        ev + 6, GTEXT_XML_PACKAGES, GTEXT_DRIVER_SHA);
+        ev + 6, GMARK_XML_PACKAGES, GMARK_DRIVER_SHA);
     return 0;
   }
   xmlSetGenericErrorFunc(NULL, xml2_generic_error);
