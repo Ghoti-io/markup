@@ -97,8 +97,10 @@ GMARK_XML_Status xml_scope_declare(xml_ctx * p, const char * prefix,
     return xml_fail_at(p, GMARK_XML_E_LIMIT_NAMESPACES,
         "too many namespace declarations in scope", where);
   }
-  GMARK_XML_Status status = xml_grow(p, (void **)&p->bindings,
+  void * grown = p->bindings;
+  GMARK_XML_Status status = xml_grow(p, &grown,
       &p->binding_capacity, sizeof(xml_binding), p->binding_count + 1);
+  p->bindings = grown;
   if (status != GMARK_XML_OK) {
     return status;
   }

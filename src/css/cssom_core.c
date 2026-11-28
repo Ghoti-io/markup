@@ -309,6 +309,10 @@ css_core * css_document_core(GMARK_CSSOM_Document * document) {
   return document ? document->core : NULL;
 }
 
+const css_core * css_document_core_const(const GMARK_CSSOM_Document * document) {
+  return document ? document->core : NULL;
+}
+
 bool css_document_alive(const css_core * core) {
   return core->document != NULL;
 }

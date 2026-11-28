@@ -33,6 +33,8 @@
 
 #include <ghoti.io/markup/macros.h>
 
+#include "cssom_rule_internal.h"
+
 #define CSSOM_KIND_RULE 1u              /* a parse makes a rule object of it */
 #define CSSOM_KIND_LIST_RULES 2u        /* its cssRules holds style, nested-declarations and at-rules */
 #define CSSOM_KIND_LIST_KEYFRAMES 4u    /* its cssRules holds keyframe rules */
@@ -48,16 +50,10 @@
 #define CSSOM_PARENT_MIXIN 16u
 #define CSSOM_PARENT_PRIVATE 32u
 
-typedef struct {
-  const char * name;
-  const char * iface;
-  unsigned legacy_type;
-  unsigned flags;
-  unsigned parents;
-} cssom_kind_row;
-
+/* The rows are css_kind_info (cssom_rule_internal.h) itself rather than a struct of the same shape, so css_kind() hands out a pointer to one and every read of it is of the
+   type it was defined with: a second struct type, however alike, is not compatible with the first, and reading a row through it would break the aliasing rules. */
 #define CSSOM_KIND_ROW_COUNT 34
-static const cssom_kind_row cssom_kind_rows[CSSOM_KIND_ROW_COUNT] = {
+static const css_kind_info cssom_kind_rows[CSSOM_KIND_ROW_COUNT] = {
   {"unknown", "", 0, 0u, 0u},
   {"charset", "", 0, 0u, 1u},
   {"import", "CSSImportRule", 3, 65u, 1u},

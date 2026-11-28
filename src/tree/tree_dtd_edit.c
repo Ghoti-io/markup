@@ -54,7 +54,7 @@ static int valid_kind(GMARK_Tree_DTD_Syntax_Kind kind) {
 
 static GMARK_Tree_Status validate_candidate(GMARK_Tree_Node *node,
     const markup_dtd_syntax *items, size_t count, size_t max_work) {
-  markup_doctype *doctype = (markup_doctype *)node;
+  markup_doctype *doctype = markup_doctype_of(node);
   size_t length = 0;
   size_t work = count;
   for (size_t i = 0; i < count; ++i) {
@@ -140,7 +140,7 @@ static GMARK_Tree_Status edit_syntax(GMARK_Tree_Node *node,
     return GMARK_TREE_E_INVALID;
   if ((action == DTD_EDIT_INSERT || action == DTD_EDIT_REPLACE)
       && (!source || !valid_kind(kind))) return GMARK_TREE_E_INVALID;
-  markup_doctype *doctype = (markup_doctype *)node;
+  markup_doctype *doctype = markup_doctype_of(node);
   const size_t old_count = doctype->syntax_count;
   if ((action == DTD_EDIT_INSERT && first > old_count)
       || ((action == DTD_EDIT_REPLACE || action == DTD_EDIT_REMOVE

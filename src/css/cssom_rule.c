@@ -95,12 +95,8 @@ void css_source_release(css_source * source) {
 
 /* ---- the rule -------------------------------------------------------------------------------------------------------------------------------- */
 
-css_rule * css_rule_from_obj(css_obj * o) {
-  return (css_rule *)o;
-}
-
 static void rule_destroy(css_obj * o) {
-  css_rule * r = (css_rule *)o;
+  css_rule * r = css_rule_from_obj(o);
   GMARK_Allocator a = o->core->alloc;
   css_rule_drop_cache(r);
   if (r->import_sheet) {
@@ -154,11 +150,11 @@ GMARK_CSS_Status css_rule_create(css_core * core, GMARK_CSSOM_Rule_Kind kind, cs
 css_sheet * css_rule_sheet(const css_rule * rule) {
   /* the chain of owners: a rule is in a list, whose owner is a rule or the sheet; a rule in no list ends the chain */
   while (rule->list) {
-    const css_obj * owner = rule->list->owner;
+    css_obj * owner = rule->list->owner;
     if (owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
-      return (css_sheet *)(uintptr_t)owner;
+      return css_sheet_from_obj(owner);
     }
-    rule = (const css_rule *)(uintptr_t)owner;
+    rule = css_rule_from_obj_const(owner);
   }
   return NULL;
 }
@@ -254,7 +250,7 @@ GMARK_CSSOM_Rule * gmark_cssom_rule_parent_rule(const GMARK_CSSOM_Rule * rule) {
   if (!rule || !rule->list || rule->list->owner->kind != GMARK_CSSOM_OBJECT_RULE) {
     return NULL;
   }
-  return gmark_cssom_rule_retain((GMARK_CSSOM_Rule *)(uintptr_t)rule->list->owner);
+  return gmark_cssom_rule_retain(css_rule_from_obj(rule->list->owner));
 }
 
 GMARK_CSSOM_Sheet * gmark_cssom_rule_parent_sheet(const GMARK_CSSOM_Rule * rule) {
@@ -357,7 +353,7 @@ static GMARK_CSS_Status rule_prepare(css_obj * owner, GMARK_CSSOM_Decl * decl) {
 /// After a mutation of the rule's declarations: the rule's version moves, and so does its sheet's; a rule that no sheet holds changes nothing a document can see.
 static void rule_commit(css_obj * owner, GMARK_CSSOM_Decl * decl, css_cssom_event * event) {
   (void)decl;
-  css_rule * r = (css_rule *)owner;
+  css_rule * r = css_rule_from_obj(owner);
   css_rule_touch(r);
   event->rule = r;
   event->rule_id = r->obj.id;

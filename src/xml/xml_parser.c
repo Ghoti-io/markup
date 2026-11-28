@@ -286,7 +286,7 @@ GMARK_XML_Status xml_flush_text(xml_ctx * p) {
   GMARK_Tree_Node * parent = current_parent(p);
   if (p->dtd_mode != GMARK_XML_DTD_OFF && parent->last_child
       && parent->last_child->kind == GMARK_TREE_KIND_TEXT) {
-    markup_text * previous = (markup_text *)parent->last_child;
+    markup_text * previous = markup_text_of(parent->last_child);
     const size_t start = previous->length;
     size_t capacity = 0;
     GMARK_Tree_Status markup_status = markup_text_append(p->doc,
@@ -609,8 +609,10 @@ static GMARK_XML_Status parse_attribute_value(xml_ctx * p,
 }
 
 static GMARK_XML_Status push_attribute(xml_ctx * p, xml_attr ** out) {
-  const GMARK_XML_Status status = xml_grow(p, (void **)&p->attrs,
+  void * grown = p->attrs;
+  const GMARK_XML_Status status = xml_grow(p, &grown,
       &p->attr_capacity, sizeof(xml_attr), p->attr_count + 1);
+  p->attrs = grown;
   if (status != GMARK_XML_OK) {
     return status;
   }
@@ -988,8 +990,10 @@ GMARK_XML_Status xml_parse_start_tag(xml_ctx * p, int * is_empty) {
     const size_t name_offset = p->names.length;
     status = xml_append(p, &p->names, (const char *)name, name_length);
     if (status == GMARK_XML_OK) {
-      status = xml_grow(p, (void **)&p->frames, &p->frame_capacity,
+      void * grown = p->frames;
+      status = xml_grow(p, &grown, &p->frame_capacity,
           sizeof(xml_frame), p->frame_count + 1);
+      p->frames = grown;
     }
     if (status != GMARK_XML_OK) {
       xml_scope_release(p, mark);
@@ -1047,7 +1051,7 @@ GMARK_XML_Status xml_parse_start_tag(xml_ctx * p, int * is_empty) {
           element, i, GMARK_TREE_ATTRIBUTE_DEFAULTED));
     }
     if (status == GMARK_XML_OK)
-      ((markup_element *)element)->attrs[i].normalization_changed =
+      markup_element_of(element)->attrs[i].normalization_changed =
           a->normalization_changed;
     if (status != GMARK_XML_OK) {
       xml_scope_release(p, mark);
@@ -1059,8 +1063,10 @@ GMARK_XML_Status xml_parse_start_tag(xml_ctx * p, int * is_empty) {
     xml_scope_release(p, mark);
     return GMARK_XML_OK;
   }
-  status = xml_grow(p, (void **)&p->frames, &p->frame_capacity,
+  void * grown = p->frames;
+  status = xml_grow(p, &grown, &p->frame_capacity,
       sizeof(xml_frame), p->frame_count + 1);
+  p->frames = grown;
   if (status != GMARK_XML_OK) {
     xml_scope_release(p, mark);
     return status;

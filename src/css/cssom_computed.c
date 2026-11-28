@@ -508,7 +508,7 @@ GMARK_CSS_Status gmark_cssom_computed_failure(const GMARK_CSSOM_Document * docum
     return GMARK_CSS_E_INVALID;
   }
   memset(out, 0, sizeof *out);
-  const css_core * core = css_document_core((GMARK_CSSOM_Document *)(uintptr_t)document);
+  const css_core * core = css_document_core_const(document);
   if (core->cs) {
     *out = core->cs->failure;
   }

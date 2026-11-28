@@ -227,7 +227,7 @@ static GMARK_Tree_Status clone_one(
   }
   if (provenance_status != GMARK_TREE_OK) return provenance_status;
   if (src->kind == GMARK_TREE_KIND_ELEMENT) {
-    const markup_element * element = (const markup_element *)src;
+    const markup_element * element = markup_element_of_const(src);
     for (size_t i = 0; i < element->attr_count; i++) {
       if (element->attrs[i].has_location) {
         provenance_status = import_source(dst, src->doc,
@@ -237,7 +237,7 @@ static GMARK_Tree_Status clone_one(
     }
   }
   if (src->kind == GMARK_TREE_KIND_DOCTYPE) {
-    const markup_doctype * doctype = (const markup_doctype *)src;
+    const markup_doctype * doctype = markup_doctype_of_const(src);
     for (size_t i = 0; i < doctype->syntax_count; i++) {
       provenance_status = import_source(dst, src->doc,
           doctype->syntax[i].location.source_id);
@@ -264,7 +264,7 @@ static GMARK_Tree_Status clone_one(
     }
   }
   if (src->kind == GMARK_TREE_KIND_TEXT) {
-    const markup_text * text = (const markup_text *)src;
+    const markup_text * text = markup_text_of_const(src);
     for (size_t i = 0; i < text->span_count; i++) {
       provenance_status = import_source(dst, src->doc,
           text->spans[i].location.source_id);
@@ -275,7 +275,7 @@ static GMARK_Tree_Status clone_one(
   GMARK_Tree_Status status;
   switch ((GMARK_Tree_Kind)src->kind) {
     case GMARK_TREE_KIND_ELEMENT: {
-      const markup_element * e = (const markup_element *)src;
+      const markup_element * e = markup_element_of_const(src);
       status = gmark_tree_create_element(dst, opt_text(e->ns),
           opt_text(e->prefix), e->local->text, &copy);
       if (status != GMARK_TREE_OK) {
@@ -291,7 +291,7 @@ static GMARK_Tree_Status clone_one(
         }
         gmark_tree_element_set_attribute_origin(copy, i,
             (GMARK_Tree_Attribute_Origin)a->origin);
-        ((markup_element *)copy)->attrs[i].normalization_changed =
+        markup_element_of(copy)->attrs[i].normalization_changed =
             a->normalization_changed;
         if (a->has_location) {
           GMARK_Tree_Location where = {a->offset, a->line, a->column,
@@ -306,7 +306,7 @@ static GMARK_Tree_Status clone_one(
     case GMARK_TREE_KIND_TEXT:
     case GMARK_TREE_KIND_CDATA:
     case GMARK_TREE_KIND_COMMENT: {
-      const markup_text * t = (const markup_text *)src;
+      const markup_text * t = markup_text_of_const(src);
       status = src->kind == GMARK_TREE_KIND_TEXT
           ? gmark_tree_create_text(dst, t->data, t->length, &copy)
           : src->kind == GMARK_TREE_KIND_CDATA
@@ -327,7 +327,7 @@ static GMARK_Tree_Status clone_one(
     }
     case GMARK_TREE_KIND_PROCESSING_INSTRUCTION:
     case GMARK_TREE_KIND_ENTITY_REFERENCE: {
-      const markup_pi * p = (const markup_pi *)src;
+      const markup_pi * p = markup_pi_of_const(src);
       status = src->kind == GMARK_TREE_KIND_ENTITY_REFERENCE
           ? gmark_tree_create_entity_reference(dst, p->target->text,
               p->target->length, &copy)
@@ -336,7 +336,7 @@ static GMARK_Tree_Status clone_one(
       break;
     }
     case GMARK_TREE_KIND_DOCTYPE: {
-      const markup_doctype * d = (const markup_doctype *)src;
+      const markup_doctype * d = markup_doctype_of_const(src);
       status = gmark_tree_create_doctype(
           dst, d->name, d->public_id, d->system_id, &copy);
       for (size_t i = 0; status == GMARK_TREE_OK && i < d->syntax_count; i++) {
@@ -377,7 +377,7 @@ static GMARK_Tree_Status clone_one(
         status = markup_doctype_copy_binding(copy, b, &where);
       }
       if (status == GMARK_TREE_OK) {
-        markup_doctype *cloned = (markup_doctype *)copy;
+        markup_doctype *cloned = markup_doctype_of(copy);
         cloned->next_syntax_sequence = d->next_syntax_sequence;
         for (size_t i = 0; i < d->syntax_count; i++)
           cloned->syntax[i].sequence = d->syntax[i].sequence;
@@ -535,8 +535,8 @@ static bool node_equal(const node_t * a, const node_t * b) {
   }
   switch ((GMARK_Tree_Kind)a->kind) {
     case GMARK_TREE_KIND_ELEMENT: {
-      const markup_element * x = (const markup_element *)a;
-      const markup_element * y = (const markup_element *)b;
+      const markup_element * x = markup_element_of_const(a);
+      const markup_element * y = markup_element_of_const(b);
       if (!same_text(opt_text(x->ns), opt_text(y->ns))
           || !same_text(opt_text(x->prefix), opt_text(y->prefix))
           || !same_text(x->local->text, y->local->text)
@@ -566,21 +566,21 @@ static bool node_equal(const node_t * a, const node_t * b) {
     case GMARK_TREE_KIND_TEXT:
     case GMARK_TREE_KIND_CDATA:
     case GMARK_TREE_KIND_COMMENT: {
-      const markup_text * x = (const markup_text *)a;
-      const markup_text * y = (const markup_text *)b;
+      const markup_text * x = markup_text_of_const(a);
+      const markup_text * y = markup_text_of_const(b);
       return same_bytes(x->data, x->length, y->data, y->length);
     }
     case GMARK_TREE_KIND_PROCESSING_INSTRUCTION:
     case GMARK_TREE_KIND_ENTITY_REFERENCE: {
-      const markup_pi * x = (const markup_pi *)a;
-      const markup_pi * y = (const markup_pi *)b;
+      const markup_pi * x = markup_pi_of_const(a);
+      const markup_pi * y = markup_pi_of_const(b);
       return same_text(x->target->text, y->target->text)
           && (a->kind == GMARK_TREE_KIND_ENTITY_REFERENCE
               || same_bytes(x->data, x->length, y->data, y->length));
     }
     case GMARK_TREE_KIND_DOCTYPE: {
-      const markup_doctype * x = (const markup_doctype *)a;
-      const markup_doctype * y = (const markup_doctype *)b;
+      const markup_doctype * x = markup_doctype_of_const(a);
+      const markup_doctype * y = markup_doctype_of_const(b);
       if (!same_text(x->name, y->name) || !same_text(x->public_id, y->public_id)
           || !same_text(x->system_id, y->system_id)
           || x->syntax_count != y->syntax_count
@@ -794,7 +794,7 @@ static void dump_one(FILE * file, const node_t * n, size_t depth) {
           file);
       break;
     case GMARK_TREE_KIND_DOCTYPE: {
-      const markup_doctype * d = (const markup_doctype *)n;
+      const markup_doctype * d = markup_doctype_of_const(n);
       fputs("<!DOCTYPE ", file);
       put_quoted(file, d->name, strlen(d->name));
       fputc(' ', file);
@@ -805,7 +805,7 @@ static void dump_one(FILE * file, const node_t * n, size_t depth) {
       break;
     }
     case GMARK_TREE_KIND_ELEMENT: {
-      const markup_element * e = (const markup_element *)n;
+      const markup_element * e = markup_element_of_const(n);
       fputc('<', file);
       put_name(file, e->ns, e->prefix, e->local);
       fputs(">\n", file);
@@ -820,34 +820,34 @@ static void dump_one(FILE * file, const node_t * n, size_t depth) {
       break;
     }
     case GMARK_TREE_KIND_TEXT: {
-      const markup_text * t = (const markup_text *)n;
+      const markup_text * t = markup_text_of_const(n);
       put_quoted(file, t->data, t->length);
       fputc('\n', file);
       break;
     }
     case GMARK_TREE_KIND_CDATA: {
-      const markup_text * t = (const markup_text *)n;
+      const markup_text * t = markup_text_of_const(n);
       fputs("<![CDATA[", file);
       put_quoted(file, t->data, t->length);
       fputs("]]>\n", file);
       break;
     }
     case GMARK_TREE_KIND_COMMENT: {
-      const markup_text * t = (const markup_text *)n;
+      const markup_text * t = markup_text_of_const(n);
       fputs("<!--", file);
       put_quoted(file, t->data, t->length);
       fputs("-->\n", file);
       break;
     }
     case GMARK_TREE_KIND_PROCESSING_INSTRUCTION: {
-      const markup_pi * p = (const markup_pi *)n;
+      const markup_pi * p = markup_pi_of_const(n);
       fprintf(file, "<?%s ", p->target->text);
       put_quoted(file, p->data, p->length);
       fputs("?>\n", file);
       break;
     }
     case GMARK_TREE_KIND_ENTITY_REFERENCE: {
-      const markup_pi * p = (const markup_pi *)n;
+      const markup_pi * p = markup_pi_of_const(n);
       fprintf(file, "&%s;\n", p->target->text);
       break;
     }

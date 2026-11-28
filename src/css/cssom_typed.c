@@ -233,7 +233,7 @@ void css_typed_pending_discard(css_core * core, css_typed_pending * pending) {
 /* ---- names ---------------------------------------------------------------------------------------------------------------------------- */
 
 static css_rule * decl_rule(const GMARK_CSSOM_Decl * decl) {
-  return (css_rule *)(uintptr_t)decl->owner;
+  return css_rule_from_obj(decl->owner);
 }
 
 bool css_typed_is_descriptor(const GMARK_CSSOM_Decl * decl, const char * name, size_t length) {

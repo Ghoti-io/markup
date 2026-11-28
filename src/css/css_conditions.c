@@ -80,9 +80,11 @@ size_t gmark_css_condition_defs_count(const GMARK_CSS_Condition_Defs * defs) {
 }
 
 static GMARK_CSS_Status defs_push(struct GMARK_CSS_Condition_Defs * d, const char * name, size_t nlen, uint8_t kind, GMARK_CSS_Media_List * list) {
-  if (!css_mq_grow(&d->alloc, (void **)&d->items, &d->cap, d->count, 1, sizeof(css_def))) {
+  void * grown = d->items;
+  if (!css_mq_grow(&d->alloc, &grown, &d->cap, d->count, 1, sizeof(css_def))) {
     return GMARK_CSS_E_OOM;
   }
+  d->items = grown;
   char * copy = gmark_allocator_malloc(&d->alloc, nlen + 1);
   if (!copy) {
     return GMARK_CSS_E_OOM;
@@ -328,10 +330,12 @@ static GMARK_CSS_Status find_cycles(struct GMARK_CSS_Condition_Defs * d) {
       if (t < 0) {
         continue;
       }
-      if (!css_mq_grow(a, (void **)&edges, &ecap, ecount, 1, sizeof(uint32_t))) {
+      void * grown = edges;
+      if (!css_mq_grow(a, &grown, &ecap, ecount, 1, sizeof(uint32_t))) {
         st = GMARK_CSS_E_OOM;
         break;
       }
+      edges = grown;
       edges[ecount++] = (uint32_t)t;
     }
   }

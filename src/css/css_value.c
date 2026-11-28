@@ -305,11 +305,13 @@ void gmark_css_value_set_free(GMARK_CSS_Value_Set * set) {
   set->root = NULL;
   while (pending) {
     GMARK_CSS_Value_Set * cur = pending;
-    pending = (GMARK_CSS_Value_Set *)(uintptr_t)cur->root;
+    const void * next = cur->root;   /* the list's link is a value pointer: it is converted through void, both ways, so that no set pointer is taken for one */
+    pending = (GMARK_CSS_Value_Set *)(uintptr_t)next;
     for (size_t i = 0; i < cur->ndeps; i++) {
       GMARK_CSS_Value_Set * d = cur->deps[i];
       if (gcu_atomic_int_fetch_sub(&d->refs, 1) == 1) {
-        d->root = (const GMARK_CSS_Value *)(uintptr_t)pending;
+        const void * link = pending;
+        d->root = (const GMARK_CSS_Value *)link;
         pending = d;
       }
     }

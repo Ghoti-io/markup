@@ -55,7 +55,7 @@ typedef struct {
 } place;
 
 static css_rule * owner_rule(const css_rule * rule) {
-  return rule->list && rule->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? (css_rule *)(uintptr_t)rule->list->owner : NULL;
+  return rule->list && rule->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? css_rule_from_obj(rule->list->owner) : NULL;
 }
 
 static void place_for_sheet(css_sheet * sheet, place * pl) {
@@ -113,10 +113,10 @@ void css_rule_own_ctx(const css_rule * rule, css_insert_ctx * ctx, GMARK_CSSOM_R
   *parent_kind = GMARK_CSSOM_RULE_UNKNOWN;
   if (rule->list) {
     if (rule->list->owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
-      place_for_sheet((css_sheet *)(uintptr_t)rule->list->owner, &pl);
+      place_for_sheet(css_sheet_from_obj(rule->list->owner), &pl);
     }
     else {
-      css_rule * owner = (css_rule *)(uintptr_t)rule->list->owner;
+      css_rule * owner = css_rule_from_obj(rule->list->owner);
       place_for_rule(owner, &pl);
       *parent_kind = (GMARK_CSSOM_Rule_Kind)owner->kind;
     }

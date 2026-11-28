@@ -738,7 +738,7 @@ void ht_place_at(const GMARK_HTML_Tree * tb, size_t idx, HtPlace * out) {
     }
   }
   if (tmpl) {
-    target = ((markup_element *)target)->content;
+    target = markup_element_of(target)->content;
   }
   out->parent = target;
   out->ref = ref;
@@ -968,7 +968,7 @@ static attr_index * index_for(GMARK_HTML_Tree * tb, HtNode * element) {
     ht_tree_fail(tb, GMARK_HTML_TREE_E_OOM);
     return NULL;
   }
-  const markup_element * e = (const markup_element *)element;
+  const markup_element * e = markup_element_of_const(element);
   for (size_t i = 0; i < e->attr_count; i++) {
     if (!index_add(tb, slot, e, i)) {
       return NULL;
@@ -988,7 +988,7 @@ bool ht_merge_attributes(GMARK_HTML_Tree * tb, HtNode * element,
   if (!ix) {
     return false;
   }
-  markup_element * e = (markup_element *)element;
+  markup_element * e = markup_element_of(element);
   for (size_t i = 0; i < n; i++) {
     tb->work++;
     bool present = false;
@@ -1245,7 +1245,7 @@ static uint64_t attrs_hash(const GMARK_HTML_Attribute * attrs, size_t n) {
 
 /* Do the attributes the element was created with equal this token's, as sets? */
 static bool attrs_match(const HtNode * element, const GMARK_HTML_Attribute * attrs, size_t n) {
-  const markup_element * e = (const markup_element *)element;
+  const markup_element * e = markup_element_of_const(element);
   if (e->attr_count != n) {
     return false;
   }

@@ -116,7 +116,7 @@ fuzz-a-rule-is-inserted-one-place-early	cssom_insert.c	    css_rule_list_insert(
 fuzz-a-replaced-rule-is-not-detached	cssom_sheet.c	    css_rule_touch(old);\n    css_obj_release_internal(&old->obj);	    css_rule_touch(old);\n    old->list = &sheet->rules;\n    css_obj_release_internal(&old->obj);	sheetseeds,media
 array-compile-leaves-the-previous-trees-declarations	css_sheet.c	          b.decl_count[id] = 0;\n	          (void)id;\n	compilerules,snapshot
 array-compile-sizes-the-tables-for-the-first-tree	css_sheet.c	    if (sources[i].tree && sources[i].tree->node_count > nodes) {	    if (i == 0 && sources[i].tree && sources[i].tree->node_count > nodes) {	compilerules
-array-compile-forgets-the-touched-ids	css_sheet.c	  if (!touch(b, rule)) {\n    return;\n  }\n  if (!grow(&b->sheet->alloc, (void **)&b->decl_layers	  if (!grow(&b->sheet->alloc, (void **)&b->decl_layers	compilerules,snapshot
+array-compile-forgets-the-touched-ids	css_sheet.c	  if (!touch(b, rule)) {\n    return;\n  }\n  void * grown = b->decl_layers;	  void * grown = b->decl_layers;	compilerules,snapshot
 array-compile-source-id-not-on-the-run	css_sheet.c	  r->source_id = b->src_id;\n	  r->source_id = 0;\n	compilerules,snapshot
 array-compile-source-index-not-on-the-run	css_sheet.c	  r->source_index = b->src_index;\n	  r->source_index = 0;\n	compilerules
 array-compile-source-id-not-on-the-diagnostic	css_sheet.c	  d->source_id = b->src_id;\n	  d->source_id = 0;\n	compilerules
@@ -136,7 +136,7 @@ import-accepts-a-sheet-that-has-an-owner	cssom_snapshot.c	  if (candidate->owner
 import-owner-not-recorded	cssom_snapshot.c	  sheet->owner_rule = rule;\n		snapshot
 import-change-does-not-move-the-importer	cssom_snapshot.c	    css_sheet_bump(host);\n    ev.sheet = host;	    ev.sheet = host;	snapshot
 import-again-is-a-change	cssom_snapshot.c	    if (sheet == rule->import_sheet) {\n      return GMARK_CSS_OK;   /* UNCHANGED */\n    }\n		snapshot
-rule-touch-marks-only-the-rule	cssom_rule_serialize.c	x = x->list && x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? (css_rule *)(uintptr_t)x->list->owner : NULL) {	x = NULL) {	snapshot
+rule-touch-marks-only-the-rule	cssom_rule_serialize.c	x = x->list && x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? css_rule_from_obj(x->list->owner) : NULL) {	x = NULL) {	snapshot
 compaction-leaves-a-groups-node-without-its-rules	cssom_sheet.c	    if (r->rules.count) {\n      r->mod = true;	    if (0) {\n      r->mod = true;	snapshot
 sheet-change-gets-no-new-stamp	cssom_sheet.c	  sheet->stamp = ++sheet->obj.core->stamp_counter;	  sheet->stamp = sheet->stamp;	snapshot,snapshotcost
 sheet-stamps-are-per-sheet	cssom_sheet.c	  sheet->stamp = ++sheet->obj.core->stamp_counter;	  sheet->stamp = sheet->stamp + 1;	snapshot
@@ -314,7 +314,7 @@ event-freed-after-the-delivery-ends	cssom_events.c	  qevent_free(core, &q);\n  d
 the-new-view-of-a-typed-rule-is-built-without-a-check	cssom_setters.c	  st = css_typed_pending_of_own(rule, &own, &view);\n  if (st != GMARK_CSS_OK) {	  st = css_typed_pending_of_own(rule, &own, &view);\n  if (0) {	settersoom
 event-room-reserved-only-while-an-observer-is-registered	cssom_events.c	  if (core->batch_depth == 0 || n == 0) {\n    return GMARK_CSS_OK;	  if (core->batch_depth == 0 || core->live_observers == 0 || n == 0) {\n    return GMARK_CSS_OK;	events
 listeners-called-after-the-document-was-released	cssom_mql.c	  for (size_t j = 0; core->document && j < count	  for (size_t j = 0; j < count	mediaquery
-retained-conditions-take-no-reference	cssom_mql.c	  return document ? gmark_css_conditions_retain(css_document_core((GMARK_CSSOM_Document *)(uintptr_t)document)->conditions) : NULL;	  return document ? (GMARK_CSS_Conditions *)(uintptr_t)css_document_core((GMARK_CSSOM_Document *)(uintptr_t)document)->conditions : NULL;	mediaquery
+retained-conditions-take-no-reference	cssom_mql.c	  return document ? gmark_css_conditions_retain(css_document_core_const(document)->conditions) : NULL;	  return document ? css_document_core_const(document)->conditions : NULL;	mediaquery
 batch-queue-not-counted-against-the-budget	cssom_events.c	  if (core->queue_bytes && css_core_room_bytes(core, core->queue_bytes) != GMARK_CSS_OK) {	  if (0) {	events
 batch-events-copies-not-counted	cssom_events.c	      q.charged = qevent_payload(&q);	      q.charged = 0;	events
 sheet-serialized-with-the-sink-able-to-mutate	cssom_rule_serialize.c	  core->in_callback++;   /* the sink is the caller's code, run in the middle of a walk over the rules */\n	  /* the sink may mutate */\n	serialize
@@ -496,7 +496,7 @@ private-two-rules-share-the-hidden-names	css_sheet.c	      b->priv_serial++;\n  
 private-two-sheets-share-the-hidden-names	css_private.c	*epoch = css_priv_next_epoch();	*epoch = 1;	private
 private-declaration-keeps-its-custom-property-name	css_sheet.c	const css_priv_scope * owner = is_custom && priv ? css_priv_find(priv, d[i].name.data, d[i].name.length) : NULL;	const css_priv_scope * owner = NULL;	private
 private-reference-in-a-value-not-written-with-the-hidden-name	css_sheet.c	if (priv && css_property_value_text(&pv, &vt, &vl)) {	if (0 && priv && css_property_value_text(&pv, &vt, &vl)) {	private
-private-reference-inside-a-function-not-found	css_private.c	    if (!grow(alloc, (void **)&stack, &scap, sp + 1, sizeof *stack)) {\n      st = GMARK_CSS_E_OOM;\n      break;\n    }\n    f = &stack[sp - 1];	    continue;\n    if (!grow(alloc, (void **)&stack, &scap, sp + 1, sizeof *stack)) {\n      st = GMARK_CSS_E_OOM;\n      break;\n    }\n    f = &stack[sp - 1];	private
+private-reference-inside-a-function-not-found	css_private.c	    void * grown = stack;\n    if (!grow(alloc, &grown, &scap, sp + 1, sizeof *stack)) {\n      st = GMARK_CSS_E_OOM;\n      break;\n    }\n    stack = grown;\n    f = &stack[sp - 1];	    continue;\n    void * grown = stack;\n    if (!grow(alloc, &grown, &scap, sp + 1, sizeof *stack)) {\n      st = GMARK_CSS_E_OOM;\n      break;\n    }\n    stack = grown;\n    f = &stack[sp - 1];	private
 private-name-in-a-style-query-not-written-with-the-hidden-name	css_private.c	if (before && after) {	if (0 && before && after) {	private
 private-name-of-inherit-not-written-with-the-hidden-name	css_private.c	if (css_ascii_ieq(&v->value, "var") || css_ascii_ieq(&v->value, "inherit")) {	if (css_ascii_ieq(&v->value, "var")) {	private
 private-rule-takes-a-property-that-is-not-custom	css_sheet.c	if (custom_only && !is_custom) {	if (0 && custom_only && !is_custom) {	private
@@ -523,7 +523,7 @@ argument-is-read-in-the-mixins-scope	css_sheet.c	st = css_priv_rewrite_text(&s->
 default-is-read-in-the-applys-scope	css_sheet.c	st = css_priv_rewrite_text(&s->alloc, scope, text, text_len, &rewritten, &len);\n      if (st == GMARK_CSS_OK && rewritten) {\n        text = rewritten;\n        text_len = len;\n      }\n    }\n    else {	st = css_priv_rewrite_text(&s->alloc, cur->priv, text, text_len, &rewritten, &len);\n      if (st == GMARK_CSS_OK && rewritten) {\n        text = rewritten;\n        text_len = len;\n      }\n    }\n    else {	mixineval
 missing-argument-does-not-take-its-default	css_sheet.c	    else if (p->has_default) {	    else if (0) {	mixineval
 typed-parameter-is-not-registered	css_sheet.c	universal) && !universal) {	universal) && 0) {	mixineval
-parameter-registration-does-not-inherit	css_sheet.c	        r.inherits = true;\n        if (!r.syntax	        r.inherits = false;\n        if (!r.syntax	mixineval
+parameter-registration-does-not-inherit	css_sheet.c	        r.inherits = true;\n        void * grown = b->priv_regs.v;	        r.inherits = false;\n        void * grown = b->priv_regs.v;	mixineval
 contents-block-is-read-in-the-mixins-scope	css_sheet.c	    f.priv = cur->inst->outer_priv;	    f.priv = cur->priv;	mixineval
 contents-block-ignored-when-passed	css_sheet.c	  if (cur->inst->has_cont) {\n    /* the block is the invoker's	  if (0) {\n    /* the block is the invoker's	mixineval
 empty-contents-block-is-no-block	css_sheet.c	  inst->has_cont = rule->has_block;	  inst->has_cont = rule->has_block && rule->content_count > 0;	mixineval

@@ -46,8 +46,14 @@
 
 /* ---- the object ------------------------------------------------------------------------------------------------------------------------------------ */
 
+/// The declaration an object is: `obj` is its first member (C17 6.7.2.1p15), converted through a void pointer for the reason css_rule_from_obj() gives.
+static GMARK_CSSOM_Decl * decl_from_obj(css_obj * o) {
+  void * p = o;
+  return (GMARK_CSSOM_Decl *)p;
+}
+
 static void decl_destroy(css_obj * o) {
-  GMARK_CSSOM_Decl * d = (GMARK_CSSOM_Decl *)o;
+  GMARK_CSSOM_Decl * d = decl_from_obj(o);
   css_core * core = o->core;
   GMARK_Allocator a = core->alloc;
   if (d->owner_kind == GMARK_CSSOM_DECL_ELEMENT) {
@@ -119,7 +125,7 @@ GMARK_CSSOM_Decl_Owner gmark_cssom_decl_owner(const GMARK_CSSOM_Decl * decl) {
 }
 
 bool gmark_cssom_decl_is_function_descriptors(const GMARK_CSSOM_Decl * decl) {
-  return decl && decl->owner && decl->owner_kind == GMARK_CSSOM_DECL_RULE && ((const css_rule *)(const void *)decl->owner)->kind == GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS;
+  return decl && decl->owner && decl->owner_kind == GMARK_CSSOM_DECL_RULE && css_rule_from_obj_const(decl->owner)->kind == GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS;
 }
 
 bool gmark_cssom_decl_readonly(const GMARK_CSSOM_Decl * decl) {
@@ -151,7 +157,7 @@ static bool is_function_result(const GMARK_CSSOM_Decl * decl, const char * name,
   if (!decl || !decl->owner || length != 6 || decl->owner_kind != GMARK_CSSOM_DECL_RULE) {
     return false;
   }
-  if (((const css_rule *)(const void *)decl->owner)->kind != GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS) {
+  if (css_rule_from_obj_const(decl->owner)->kind != GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS) {
     return false;
   }
   static const char r[] = "result";

@@ -317,7 +317,7 @@ plant_lit foster-parenting-prefers-the-table-to-the-template "$fails" html_tree.
 plant_lit adoption-agency-ignores-foster-parenting "$fails" html_tree.c 'ht_place_at(tb, idx - 1, &at);' 'at.parent = tb->stack[idx - 1].node; at.ref = NULL;'
 plant_lit reconstruction-ignores-foster-parenting "$fails" html_tree.c '    ht_place_at(tb, tb->n - 1, &at);\n    markup_insert_unchecked(at.parent, fresh, at.ref);' '    at.parent = HT_STACK_TOP(tb).node; at.ref = NULL;\n    markup_insert_unchecked(at.parent, fresh, at.ref);'
 plant_lit text-merges-with-the-wrong-neighbour "$fails" html_tree.c 'HtNode * last = at.ref ? at.ref->prev : at.parent->last_child;' 'HtNode * last = at.parent->last_child;'
-plant_lit template-contents-not-used "$fails" html_tree.c '  if (tmpl) {\n    target = ((markup_element *)target)->content;' '  if (0) {\n    target = ((markup_element *)target)->content;'
+plant_lit template-contents-not-used "$fails" html_tree.c '  if (tmpl) {\n    target = markup_element_of(target)->content;' '  if (0) {\n    target = markup_element_of(target)->content;'
 plant_lit template-mode-stack-not-replaced "$fails" html_tree_modes.c '  ht_tmpl_pop(tb);\n  HT_CK(ht_tmpl_push(tb, m));' '  HT_CK(ht_tmpl_push(tb, m));'
 plant_lit template-end-tag-pops-no-mode "$fails" html_tree_modes.c 'ht_fmt_clear_to_marker(tb);\n  ht_tmpl_pop(tb);\n  tb->mode = ht_tree_reset_mode(tb);\n  return tb->status' 'ht_fmt_clear_to_marker(tb);\n  tb->mode = ht_tree_reset_mode(tb);\n  return tb->status'
 # Two of the 3d plants below are **error-count-only defects**: no tree differs when they are in, so only the `#errors`

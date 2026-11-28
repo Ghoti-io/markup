@@ -24,13 +24,19 @@ static const unsigned char kEmptySource[1] = {0};
  */
 
 static GMARK_XML_Status source_reserve(xml_ctx * p, size_t needed) {
-  return xml_grow(p, (void **)&p->sources, &p->source_capacity,
+  void * grown = p->sources;
+  const GMARK_XML_Status status = xml_grow(p, &grown, &p->source_capacity,
       sizeof(*p->sources), needed);
+  p->sources = grown;
+  return status;
 }
 
 static GMARK_XML_Status source_name_reserve(xml_ctx * p, size_t needed) {
-  return xml_grow(p, (void **)&p->source_names, &p->source_name_capacity,
+  void * grown = p->source_names;
+  const GMARK_XML_Status status = xml_grow(p, &grown, &p->source_name_capacity,
       sizeof(*p->source_names), needed);
+  p->source_names = grown;
+  return status;
 }
 
 static void save_active(xml_ctx * p, xml_source_frame * f) {

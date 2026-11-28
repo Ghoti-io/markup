@@ -246,6 +246,49 @@ typedef struct {
   size_t validation_memory_limit;
 } markup_doctype;
 
+/*
+ * A node's struct from the node. `base` is the first member of each of the
+ * four, so a pointer to the node and a pointer to its struct are the same
+ * address, and converting one to the other is defined when the node is of that
+ * struct's kind (C17 6.7.2.1p15); the caller is the one who knows it is. The
+ * conversion goes through a void pointer because -Wstrict-aliasing=1, which the
+ * library is built with, warns on every direct conversion between two struct
+ * pointer types and cannot tell this one from a pun. The other direction needs
+ * no conversion at all: `&e->base`.
+ */
+static inline markup_element * markup_element_of(GMARK_Tree_Node * node) {
+  void * p = node;
+  return (markup_element *)p;
+}
+static inline const markup_element * markup_element_of_const(const GMARK_Tree_Node * node) {
+  const void * p = node;
+  return (const markup_element *)p;
+}
+static inline markup_text * markup_text_of(GMARK_Tree_Node * node) {
+  void * p = node;
+  return (markup_text *)p;
+}
+static inline const markup_text * markup_text_of_const(const GMARK_Tree_Node * node) {
+  const void * p = node;
+  return (const markup_text *)p;
+}
+static inline markup_pi * markup_pi_of(GMARK_Tree_Node * node) {
+  void * p = node;
+  return (markup_pi *)p;
+}
+static inline const markup_pi * markup_pi_of_const(const GMARK_Tree_Node * node) {
+  const void * p = node;
+  return (const markup_pi *)p;
+}
+static inline markup_doctype * markup_doctype_of(GMARK_Tree_Node * node) {
+  void * p = node;
+  return (markup_doctype *)p;
+}
+static inline const markup_doctype * markup_doctype_of_const(const GMARK_Tree_Node * node) {
+  const void * p = node;
+  return (const markup_doctype *)p;
+}
+
 struct GMARK_Tree_Document {
   GMARK_Allocator allocator;
   GMARK_Tree_Options options;

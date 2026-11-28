@@ -198,7 +198,7 @@ void markup_atom_release(struct GMARK_Tree_Document * doc, markup_atom * atom) {
 
 struct GMARK_Tree_Node * markup_ext_first(const struct GMARK_Tree_Node * n) {
   if (n->kind == GMARK_TREE_KIND_ELEMENT) {
-    const markup_element * e = (const markup_element *)n;
+    const markup_element * e = markup_element_of_const(n);
     if (e->content) {
       return e->content;
     }

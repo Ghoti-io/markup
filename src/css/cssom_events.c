@@ -212,7 +212,7 @@ static bool make_path(css_core * core, const css_cssom_event * e, css_qevent * q
       return true;   /* detached: no path (not a failure) */
     }
     depth++;
-    x = x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? (const css_rule *)(uintptr_t)x->list->owner : NULL;
+    x = x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? css_rule_from_obj_const(x->list->owner) : NULL;
   }
   if (depth == 0) {
     return true;
@@ -227,7 +227,7 @@ static bool make_path(css_core * core, const css_cssom_event * e, css_qevent * q
   }
   for (const css_rule * x = base; x;) {
     path[--at] = css_rule_list_index_of(x);
-    x = x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? (const css_rule *)(uintptr_t)x->list->owner : NULL;
+    x = x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? css_rule_from_obj_const(x->list->owner) : NULL;
   }
   q->path = path;
   q->pub.path = path;
@@ -630,7 +630,7 @@ GMARK_CSS_Status gmark_cssom_document_unobserve(GMARK_CSSOM_Document * document,
 }
 
 size_t gmark_cssom_document_observer_count(const GMARK_CSSOM_Document * document) {
-  return document ? css_document_core((GMARK_CSSOM_Document *)(uintptr_t)document)->live_observers : 0;
+  return document ? css_document_core_const(document)->live_observers : 0;
 }
 
 GMARK_CSS_Status gmark_cssom_document_begin_batch(GMARK_CSSOM_Document * document) {
@@ -684,5 +684,5 @@ GMARK_CSS_Status gmark_cssom_document_end_batch(GMARK_CSSOM_Document * document,
 }
 
 size_t gmark_cssom_document_batch_depth(const GMARK_CSSOM_Document * document) {
-  return document ? css_document_core((GMARK_CSSOM_Document *)(uintptr_t)document)->batch_depth : 0;
+  return document ? css_document_core_const(document)->batch_depth : 0;
 }

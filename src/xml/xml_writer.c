@@ -1388,9 +1388,9 @@ static GMARK_XML_Status audit_unresolved_references(wctx *w,
   size_t work = 0;
   size_t unresolved = 0;
   const markup_doctype *internal = compiled_internal_doctype
-      ? (const markup_doctype *)compiled_internal_doctype : NULL;
+      ? markup_doctype_of_const(compiled_internal_doctype) : NULL;
   const markup_doctype *retained = doctype
-      ? (const markup_doctype *)doctype : NULL;
+      ? markup_doctype_of_const(doctype) : NULL;
   const GMARK_Tree_Node *root = gmark_tree_document_root(w->doc);
   const GMARK_Tree_Node *n = gmark_tree_node_first_child(root);
   const GMARK_Tree_Node *saved_at = w->at;

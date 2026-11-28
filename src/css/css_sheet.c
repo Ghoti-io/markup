@@ -239,10 +239,12 @@ static bool diag(build * b, GMARK_CSS_Sheet_Diag_Kind kind, GMARK_CSS_Span span,
   if (s->ndiags >= b->max_diag) {
     return true;
   }
-  if (!grow(&s->alloc, (void **)&s->diags, &s->capdiags, s->ndiags + 1, sizeof *s->diags)) {
+  void * grown = s->diags;
+  if (!grow(&s->alloc, &grown, &s->capdiags, s->ndiags + 1, sizeof *s->diags)) {
     bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
     return false;
   }
+  s->diags = grown;
   GMARK_CSS_Sheet_Diagnostic * d = &s->diags[s->ndiags++];
   d->kind = kind;
   d->span = span;
@@ -276,10 +278,12 @@ static bool touch(build * b, const GMARK_CSS_Rule * rule) {
   if (!b->multi) {
     return true;
   }
-  if (!grow(&b->sheet->alloc, (void **)&b->touched, &b->captouched, b->ntouched + 1, sizeof *b->touched)) {
+  void * grown = b->touched;
+  if (!grow(&b->sheet->alloc, &grown, &b->captouched, b->ntouched + 1, sizeof *b->touched)) {
     bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
     return false;
   }
+  b->touched = grown;
   b->touched[b->ntouched++] = (uint32_t)rule->id;
   return true;
 }
@@ -293,10 +297,12 @@ static void declare_thunk(void * user, const GMARK_CSS_Rule * rule, GMARK_CSS_La
   if (!touch(b, rule)) {
     return;
   }
-  if (!grow(&b->sheet->alloc, (void **)&b->decl_layers, &b->capdecl, b->ndecl + 1, sizeof *b->decl_layers)) {
+  void * grown = b->decl_layers;
+  if (!grow(&b->sheet->alloc, &grown, &b->capdecl, b->ndecl + 1, sizeof *b->decl_layers)) {
     bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
     return;
   }
+  b->decl_layers = grown;
   if (b->decl_count[rule->id] == 0) {
     b->decl_first[rule->id] = (uint32_t)b->ndecl;
   }
@@ -332,10 +338,12 @@ static bool has_amp(const GMARK_Allocator * a, const GMARK_CSS_Component_Value *
   scan * st = NULL;
   size_t cap = 0, sp = 0;
   bool found = false;
-  if (!grow(a, (void **)&st, &cap, 1, sizeof *st)) {
+  void * grown = st;
+  if (!grow(a, &grown, &cap, 1, sizeof *st)) {
     *oom = true;
     return false;
   }
+  st = grown;
   st[sp++] = (scan){v, n, 0};
   while (sp && !found) {
     scan * f = &st[sp - 1];
@@ -352,10 +360,12 @@ static bool has_amp(const GMARK_Allocator * a, const GMARK_CSS_Component_Value *
       found = true;
     }
     else if (c->kind != GMARK_CSS_VALUE_TOKEN && c->child_count) {
-      if (!grow(a, (void **)&st, &cap, sp + 1, sizeof *st)) {
+      void * grown = st;
+      if (!grow(a, &grown, &cap, sp + 1, sizeof *st)) {
         *oom = true;
         break;
       }
+      st = grown;
       st[sp++] = (scan){c->children, c->child_count, 0};
     }
   }
@@ -475,10 +485,12 @@ static GMARK_CSS_Status keep_list(build * b, const GMARK_CSS_Selector_List * lis
     gmark_css_selector_list_free(list);
     return b->status;
   }
-  if (!grow(&s->alloc, (void **)&s->lists, &s->caplists, s->nlists + 1, sizeof *s->lists)) {
+  void * grown = s->lists;
+  if (!grow(&s->alloc, &grown, &s->caplists, s->nlists + 1, sizeof *s->lists)) {
     gmark_css_selector_list_free(list);
     return bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
   }
+  s->lists = grown;
   s->lists[s->nlists++] = list;
   return GMARK_CSS_OK;
 }
@@ -578,10 +590,12 @@ static GMARK_CSS_Status make_run(build * b, const GMARK_CSS_Declaration * d, siz
   if (m == 0) {
     return GMARK_CSS_OK;
   }
-  if (!grow(&s->alloc, (void **)&s->runs, &s->capruns, s->nruns + 1, sizeof *s->runs)) {
+  void * grown = s->runs;
+  if (!grow(&s->alloc, &grown, &s->capruns, s->nruns + 1, sizeof *s->runs)) {
     bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
     goto fail;
   }
+  s->runs = grown;
   sheet_run * r = &s->runs[s->nruns];
   r->decls = out;
   r->ndecl = m;
@@ -642,9 +656,11 @@ static GMARK_CSS_Status add_records(build * b, const frame * cur, const GMARK_CS
     if (!account(b, sizeof(sheet_record), &span)) {
       return b->status;
     }
-    if (!grow(&s->alloc, (void **)&s->recs, &s->caprecs, s->nrecs + 1, sizeof *s->recs)) {
+    void * grown = s->recs;
+    if (!grow(&s->alloc, &grown, &s->caprecs, s->nrecs + 1, sizeof *s->recs)) {
       return bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
     }
+    s->recs = grown;
     sheet_record * r = &s->recs[s->nrecs++];
     r->list = list;
     r->cx = (uint32_t)i;
@@ -784,10 +800,12 @@ static bool holds_styles(build * b, const GMARK_CSS_Rule * rule, bool * oom) {
   } * st = NULL;
   size_t cap = 0, sp = 0;
   bool found = false;
-  if (!grow(&b->sheet->alloc, (void **)&st, &cap, 1, sizeof *st)) {
+  void * grown = st;
+  if (!grow(&b->sheet->alloc, &grown, &cap, 1, sizeof *st)) {
     *oom = true;
     return false;
   }
+  st = grown;
   st[sp++] = (struct item){rule->contents, rule->content_count, 0};
   while (sp && !found && !*oom) {
     struct item * f = &st[sp - 1];
@@ -810,10 +828,12 @@ static bool holds_styles(build * b, const GMARK_CSS_Rule * rule, bool * oom) {
       found = true;   /* an `@apply` (or an `@contents`, which a mixin's body has) is replaced by declarations and rules: the group rule holds styles */
     }
     else if (conditional_name(&r->name) && r->content_count) {
-      if (!grow(&b->sheet->alloc, (void **)&st, &cap, sp + 1, sizeof *st)) {
+      void * grown = st;
+      if (!grow(&b->sheet->alloc, &grown, &cap, sp + 1, sizeof *st)) {
         *oom = true;
         break;
       }
+      st = grown;
       st[sp++] = (struct item){r->contents, r->content_count, 0};
     }
   }
@@ -997,9 +1017,11 @@ static GMARK_CSS_Status new_cond(build * b, sheet_cond_kind kind, uint32_t paren
   if (!account(b, sizeof(sheet_cond), &span)) {
     return b->status;
   }
-  if (!grow(&s->alloc, (void **)&s->conds, &s->capconds, s->nconds + 1, sizeof *s->conds)) {
+  void * grown = s->conds;
+  if (!grow(&s->alloc, &grown, &s->capconds, s->nconds + 1, sizeof *s->conds)) {
     return bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
   }
+  s->conds = grown;
   sheet_cond * c = &s->conds[s->nconds];
   memset(c, 0, sizeof *c);
   c->kind = (uint8_t)kind;
@@ -1374,10 +1396,12 @@ static GMARK_CSS_Status apply_rule(build * b, const GMARK_CSS_Rule * rule, const
         r.syntax_len = p->type->len;
         r.has_syntax = true;
         r.inherits = true;
-        if (!r.syntax || !grow(&s->alloc, (void **)&b->priv_regs.v, &b->priv_regs.cap, b->priv_regs.n + 1, sizeof *b->priv_regs.v)) {
+        void * grown = b->priv_regs.v;
+        if (!r.syntax || !grow(&s->alloc, &grown, &b->priv_regs.cap, b->priv_regs.n + 1, sizeof *b->priv_regs.v)) {
           st = bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
         }
         else {
+          b->priv_regs.v = grown;
           b->priv_regs.v[b->priv_regs.n++] = r;
         }
       }
@@ -1538,9 +1562,11 @@ static GMARK_CSS_Status visit(build * b, const GMARK_CSS_Rule * rule, const fram
 
 static GMARK_CSS_Status add_event(build * b, uint8_t kind, uint32_t node, uint32_t import, uint32_t cond) {
   GMARK_CSS_Sheet * s = b->sheet;
-  if (!grow(&s->alloc, (void **)&s->events, &s->capevents, s->nevents + 1, sizeof *s->events)) {
+  void * grown = s->events;
+  if (!grow(&s->alloc, &grown, &s->capevents, s->nevents + 1, sizeof *s->events)) {
     return bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
   }
+  s->events = grown;
   s->events[s->nevents++] = (sheet_event){kind, node, import, cond};
   return GMARK_CSS_OK;
 }
@@ -1796,15 +1822,18 @@ static GMARK_CSS_Status import_rule(build * b, const GMARK_CSS_Rule * rule, bool
         }
         else {
           const size_t maxd = b->opt->max_import_depth ? (b->opt->max_import_depth > MAX_IMPORT_DEPTH ? MAX_IMPORT_DEPTH : b->opt->max_import_depth) : DEF_IMPORT_DEPTH;
+          void * grown = s->imports;
           if (got->import_depth + 1 > maxd) {
             gmark_css_sheet_free(got);
             ret = bfail(b, GMARK_CSS_E_LIMIT_RULE_NESTING, &rule->span, "max_import_depth", "imports are nested deeper than max_import_depth");
           }
-          else if (!grow(a, (void **)&s->imports, &s->capimports, s->nimports + 1, sizeof *s->imports) || !grow_import_aux(s)) {
+          else if (!grow(a, &grown, &s->capimports, s->nimports + 1, sizeof *s->imports) || !grow_import_aux(s)) {
+            s->imports = grown;
             gmark_css_sheet_free(got);
             ret = bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
           }
           else {
+            s->imports = grown;
             const uint32_t idx = (uint32_t)s->nimports;
             s->imports[s->nimports] = got;
             s->import_cond[s->nimports] = node;
@@ -2275,10 +2304,12 @@ typedef struct {
 
 static GMARK_Tree_Status dump_buf_write(void * user, const char * bytes, size_t n) {
   dump_buf * b = user;
-  if (b->failed || !grow(b->alloc, (void **)&b->data, &b->cap, b->len + n + 1, 1)) {
+  void * grown = b->data;
+  if (b->failed || !grow(b->alloc, &grown, &b->cap, b->len + n + 1, 1)) {
     b->failed = true;
     return GMARK_TREE_E_OOM;
   }
+  b->data = grown;
   memcpy(b->data + b->len, bytes, n);
   b->len += n;
   return GMARK_TREE_OK;

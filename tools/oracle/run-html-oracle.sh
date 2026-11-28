@@ -348,7 +348,7 @@ check_controls() {
 	tree_plant_lit foster-parenting-prefers-the-table-to-the-template html_tree.c 'else if (lb == NONE_IDX || (lt != NONE_IDX && lt > lb)) {' 'else if (lb == NONE_IDX) {'
 	tree_plant_lit adoption-agency-ignores-foster-parenting html_tree.c 'ht_place_at(tb, idx - 1, &at);' 'at.parent = tb->stack[idx - 1].node; at.ref = NULL;'
 	tree_plant_lit reconstruction-ignores-foster-parenting html_tree.c '    ht_place_at(tb, tb->n - 1, &at);\n    markup_insert_unchecked(at.parent, fresh, at.ref);' '    at.parent = HT_STACK_TOP(tb).node; at.ref = NULL;\n    markup_insert_unchecked(at.parent, fresh, at.ref);'
-	tree_plant_lit template-contents-not-used html_tree.c '  if (tmpl) {\n    target = ((markup_element *)target)->content;' '  if (0) {\n    target = ((markup_element *)target)->content;'
+	tree_plant_lit template-contents-not-used html_tree.c '  if (tmpl) {\n    target = markup_element_of(target)->content;' '  if (0) {\n    target = markup_element_of(target)->content;'
 	tree_plant_lit template-mode-stack-not-replaced html_tree_modes.c '  ht_tmpl_pop(tb);\n  HT_CK(ht_tmpl_push(tb, m));' '  HT_CK(ht_tmpl_push(tb, m));'
 	tree_plant_lit template-end-tag-pops-no-mode html_tree_modes.c 'ht_fmt_clear_to_marker(tb);\n  ht_tmpl_pop(tb);\n  tb->mode = ht_tree_reset_mode(tb);\n  return tb->status' 'ht_fmt_clear_to_marker(tb);\n  tb->mode = ht_tree_reset_mode(tb);\n  return tb->status'
 	tree_plant_lit template-start-pushes-no-marker html_tree_modes.c 'HT_CK(ht_fmt_push_marker(tb));\n          tb->frameset_ok = false;\n          HT_CK(ht_tmpl_push' 'tb->frameset_ok = false;\n          HT_CK(ht_tmpl_push'

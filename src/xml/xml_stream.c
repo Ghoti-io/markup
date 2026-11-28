@@ -1155,12 +1155,16 @@ GMARK_XML_Status xml_emit_element_start(xml_ctx * p,
   size_t prefix = SIZE_MAX;
   status = arena_name(p, name, name_length, colon, &local, &prefix);
   if (status == GMARK_XML_OK) {
-    status = xml_grow(p, (void **)&s->offsets, &s->offsets_capacity,
+    void * grown = s->offsets;
+    status = xml_grow(p, &grown, &s->offsets_capacity,
         sizeof(attr_offsets), p->attr_count + 1);
+    s->offsets = grown;
   }
   if (status == GMARK_XML_OK) {
-    status = xml_grow(p, (void **)&s->attributes, &s->attributes_capacity,
+    void * grown = s->attributes;
+    status = xml_grow(p, &grown, &s->attributes_capacity,
         sizeof(GMARK_XML_Event_Attribute), p->attr_count + 1);
+    s->attributes = grown;
   }
   const char * pool = p->attr_pool.data ? p->attr_pool.data : "";
   for (size_t i = 0; status == GMARK_XML_OK && i < p->attr_count; i++) {

@@ -76,6 +76,16 @@ static GMARK_Tree_Status done(GMARK_Tree_Query_Result * r, GMARK_Tree_Status st,
   return st;
 }
 
+/* A query takes its scope as const and hands back the nodes it found as the
+ * caller's own, which is the scope's tree, the way strchr() does. The node is
+ * an incomplete type here, and -Wstrict-aliasing=1 warns on a cast between
+ * pointers to one that differ only in const, so the qualifier is dropped
+ * through a void pointer. */
+static GMARK_Tree_Node * mutable_node(const GMARK_Tree_Node * n) {
+  const void * p = n;
+  return (GMARK_Tree_Node *)p;
+}
+
 static bool is_scope_kind(const GMARK_Tree_Node * n) {
   const GMARK_Tree_Kind k = gmark_tree_node_kind(n);
   return k == GMARK_TREE_KIND_DOCUMENT || k == GMARK_TREE_KIND_FRAGMENT || k == GMARK_TREE_KIND_ELEMENT;
@@ -262,7 +272,7 @@ static GMARK_Tree_Status first_impl(const GMARK_Tree_Node * scope, const char * 
   First f = {NULL};
   const GMARK_Tree_Status ms = each_impl(scope, text, length, list, options, first_fn, &f, result);
   if (ms == GMARK_TREE_OK) {
-    *out = (GMARK_Tree_Node *)f.found;
+    *out = mutable_node(f.found);
   }
   return ms;
 }
@@ -318,7 +328,7 @@ static bool all_fn(void * user, const GMARK_Tree_Node * el) {
     a->items = ni;
     a->cap = nc;
   }
-  a->items[a->n++] = (GMARK_Tree_Node *)el;
+  a->items[a->n++] = mutable_node(el);
   return true;
 }
 
@@ -391,7 +401,7 @@ static GMARK_Tree_Status closest_impl(const GMARK_Tree_Node * element, const cha
       *matched = found != NULL;
     }
     if (out) {
-      *out = (GMARK_Tree_Node *)found;
+      *out = mutable_node(found);
     }
   }
   return q_finish(&q, st, &mr);

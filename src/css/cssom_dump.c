@@ -179,10 +179,10 @@ static GMARK_CSS_Status dump_below(const struct GMARK_CSSOM_Rule_List * list, si
         break;
       }
       const css_obj * owner = r->list->owner;
-      if (owner->kind != GMARK_CSSOM_OBJECT_RULE || (const css_rule *)(uintptr_t)owner == stop) {
+      if (owner->kind != GMARK_CSSOM_OBJECT_RULE || css_rule_from_obj_const(owner) == stop) {
         return GMARK_CSS_OK;
       }
-      r = (const css_rule *)(uintptr_t)owner;
+      r = css_rule_from_obj_const(owner);
       depth--;
     }
   }

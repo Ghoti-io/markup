@@ -84,17 +84,21 @@ static bool grow(walk * w, void ** p, size_t * cap, size_t need, size_t elem) {
 }
 
 static bool push_frame(walk * w, const color_t * c, size_t kids) {
-  if (!grow(w, (void **)&w->fr, &w->capfr, w->nfr + 1, sizeof *w->fr)) {
+  void * grown = w->fr;
+  if (!grow(w, &grown, &w->capfr, w->nfr + 1, sizeof *w->fr)) {
     return false;
   }
+  w->fr = grown;
   w->fr[w->nfr++] = (frame){c, 0, kids, w->nval};
   return true;
 }
 
 static bool push_value(walk * w, const css_cc_value * v) {
-  if (!grow(w, (void **)&w->vals, &w->capval, w->nval + 1, sizeof *w->vals)) {
+  void * grown = w->vals;
+  if (!grow(w, &grown, &w->capval, w->nval + 1, sizeof *w->vals)) {
     return false;
   }
+  w->vals = grown;
   w->vals[w->nval++] = *v;
   return true;
 }

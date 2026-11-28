@@ -252,6 +252,8 @@ void css_core_release(css_core * core);
 
 /// The core of a document handle, and whether the handle is still there.
 css_core * css_document_core(GMARK_CSSOM_Document * document);
+/// css_document_core() of a document the caller may only read.
+const css_core * css_document_core_const(const GMARK_CSSOM_Document * document);
 bool css_document_alive(const css_core * core);
 
 /// The start of every mutator: GMARK_CSS_E_REENTRANT inside a notification or a finalizer, GMARK_CSS_E_LIMIT_CSSOM when the generation counter is spent.

@@ -39,17 +39,13 @@ GMARK_CSSOM_Sheet_Options gmark_cssom_sheet_options_default(void) {
   return o;
 }
 
-css_sheet * css_sheet_from_obj(css_obj * o) {
-  return (css_sheet *)o;
-}
-
 void css_sheet_bump(css_sheet * sheet) {
   sheet->version++;
   sheet->stamp = ++sheet->obj.core->stamp_counter;
 }
 
 static void sheet_destroy(css_obj * o) {
-  css_sheet * s = (css_sheet *)o;
+  css_sheet * s = css_sheet_from_obj(o);
   GMARK_Allocator a = o->core->alloc;
   gmark_css_sheet_free(s->snap);
   css_rule_list_release_all(&s->rules);

@@ -126,7 +126,7 @@ void css_rule_touch(css_rule * rule) {
   rule->version++;
   css_rule_drop_cache(rule);
   /* its syntax node is no longer its state, nor the node of any rule above it (the invariant: a rule marked has every rule above it marked, so the walk stops at the first) */
-  for (css_rule * x = rule; x && !x->mod; x = x->list && x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? (css_rule *)(uintptr_t)x->list->owner : NULL) {
+  for (css_rule * x = rule; x && !x->mod; x = x->list && x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? css_rule_from_obj(x->list->owner) : NULL) {
     x->mod = true;
   }
 }
@@ -180,8 +180,8 @@ static void selector_context(const css_rule * rule, bool * relative, bool * in_s
   *in_scope = false;
   bool nearest_seen = false;
   bool scope_anywhere = false;
-  for (const css_rule * x = rule->list && rule->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? (const css_rule *)(uintptr_t)rule->list->owner : NULL; x;
-      x = x->list && x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? (const css_rule *)(uintptr_t)x->list->owner : NULL) {
+  for (const css_rule * x = rule->list && rule->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? css_rule_from_obj_const(rule->list->owner) : NULL; x;
+      x = x->list && x->list->owner->kind == GMARK_CSSOM_OBJECT_RULE ? css_rule_from_obj_const(x->list->owner) : NULL) {
     if (x->kind == GMARK_CSSOM_RULE_STYLE || x->kind == GMARK_CSSOM_RULE_SCOPE) {
       if (!nearest_seen) {
         *in_scope = x->kind == GMARK_CSSOM_RULE_SCOPE;

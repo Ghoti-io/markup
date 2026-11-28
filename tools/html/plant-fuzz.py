@@ -236,7 +236,7 @@ PLANTS = {
                                  "      if (!tb->pend_foster && ws_prefix(p, len) != len) {",
                                  "      if (!tb->pend_foster && 0) {"),
     "tree-template-children": ("html-tree", "src/html/html_tree.c",
-                               "  if (tmpl) {\n    target = ((markup_element *)target)->content;\n  }\n", ""),
+                               "  if (tmpl) {\n    target = markup_element_of(target)->content;\n  }\n", ""),
     "tree-pending-text-leak": ("html-tree", "src/html/html_tree.c",
                                "  gmark_allocator_free(&alloc, tb->pend);\n", ""),
     "tree-template-modes-leak": ("html-tree", "src/html/html_tree.c",

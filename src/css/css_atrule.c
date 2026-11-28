@@ -411,10 +411,12 @@ static bool diag(ctx * c, GMARK_CSS_Atrule_Diag_Kind kind, GMARK_CSS_Span span, 
   if (a->ndiags >= c->max_diag) {
     return true;
   }
-  if (!grow(&a->alloc, (void **)&a->diags, &a->capdiags, a->ndiags + 1, sizeof *a->diags)) {
+  void * grown = a->diags;
+  if (!grow(&a->alloc, &grown, &a->capdiags, a->ndiags + 1, sizeof *a->diags)) {
     fail(c, GMARK_CSS_E_OOM, NULL, NULL);
     return false;
   }
+  a->diags = grown;
   a->diags[a->ndiags].kind = kind;
   a->diags[a->ndiags].span = span;
   a->diags[a->ndiags].reference = reference;
@@ -830,16 +832,20 @@ static bool add_name(ctx * c, const GMARK_CSS_String * s, bool quoted) {
   GMARK_CSS_Atrule * a = c->a;
   /* the two arrays are as long as each other, and grow by doubling: a prelude of many names (`@property --a, --b, ...`, `@layer a, b, ...`) is read in time linear in its length */
   size_t cap = a->capnames;
-  if (!grow(&a->alloc, (void **)&a->names, &cap, a->nnames + 1, sizeof *a->names)) {
+  void * names_grown = a->names;
+  if (!grow(&a->alloc, &names_grown, &cap, a->nnames + 1, sizeof *a->names)) {
     fail(c, GMARK_CSS_E_OOM, NULL, NULL);
     return false;
   }
+  a->names = names_grown;
   a->capnames = cap;
   size_t cap2 = a->capquoted;
-  if (!grow(&a->alloc, (void **)&a->quoted, &cap2, a->nnames + 1, sizeof *a->quoted)) {
+  void * quoted_grown = a->quoted;
+  if (!grow(&a->alloc, &quoted_grown, &cap2, a->nnames + 1, sizeof *a->quoted)) {
     fail(c, GMARK_CSS_E_OOM, NULL, NULL);
     return false;
   }
+  a->quoted = quoted_grown;
   a->capquoted = cap2;
   char * copy = css_arena_strdup(&a->arena, s->data ? s->data : "", s->length);
   if (!copy) {
@@ -1008,11 +1014,13 @@ static bool add_desc(ctx * c, atrule_desc * d) {
     fail(c, GMARK_CSS_E_LIMIT_DESCRIPTORS, &d->span, "max_descriptors");
     return false;
   }
-  if (!grow(&a->alloc, (void **)&a->ds, &a->capds, a->nds + 1, sizeof *a->ds)) {
+  void * grown = a->ds;
+  if (!grow(&a->alloc, &grown, &a->capds, a->nds + 1, sizeof *a->ds)) {
     gmark_css_property_value_free(&d->pv);
     fail(c, GMARK_CSS_E_OOM, NULL, NULL);
     return false;
   }
+  a->ds = grown;
   a->ds[a->nds++] = *d;
   return true;
 }
@@ -1457,11 +1465,13 @@ static bool add_kid(ctx * c, GMARK_CSS_Atrule * kid) {
     fail(c, GMARK_CSS_E_LIMIT_DESCRIPTORS, &a->span, "max_children");
     return false;
   }
-  if (!grow(&a->alloc, (void **)&a->kids, &a->capkids, a->nkids + 1, sizeof *a->kids)) {
+  void * grown = a->kids;
+  if (!grow(&a->alloc, &grown, &a->capkids, a->nkids + 1, sizeof *a->kids)) {
     gmark_css_atrule_free(kid);
     fail(c, GMARK_CSS_E_OOM, NULL, NULL);
     return false;
   }
+  a->kids = grown;
   a->kids[a->nkids++] = kid;
   return true;
 }
@@ -1986,25 +1996,33 @@ static bool keyframe_selectors(ctx * c, const GMARK_CSS_Component_Value * p, siz
       return false;
     }
     size_t cap = a->noffsets;
-    if (!grow(&a->alloc, (void **)&a->offsets, &cap, a->noffsets + 1, sizeof *a->offsets)) {
+    void * offsets_grown = a->offsets;
+    if (!grow(&a->alloc, &offsets_grown, &cap, a->noffsets + 1, sizeof *a->offsets)) {
       fail(c, GMARK_CSS_E_OOM, NULL, NULL);
       return false;
     }
+    a->offsets = offsets_grown;
     size_t cap2 = a->noffsets;
-    if (!grow(&a->alloc, (void **)&a->seltext, &cap2, a->noffsets + 1, sizeof *a->seltext)) {
+    void * seltext_grown = a->seltext;
+    if (!grow(&a->alloc, &seltext_grown, &cap2, a->noffsets + 1, sizeof *a->seltext)) {
       fail(c, GMARK_CSS_E_OOM, NULL, NULL);
       return false;
     }
+    a->seltext = seltext_grown;
     size_t cap3 = a->noffsets;
-    if (!grow(&a->alloc, (void **)&a->selrange, &cap3, a->noffsets + 1, sizeof *a->selrange)) {
+    void * selrange_grown = a->selrange;
+    if (!grow(&a->alloc, &selrange_grown, &cap3, a->noffsets + 1, sizeof *a->selrange)) {
       fail(c, GMARK_CSS_E_OOM, NULL, NULL);
       return false;
     }
+    a->selrange = selrange_grown;
     size_t cap4 = a->noffsets;
-    if (!grow(&a->alloc, (void **)&a->selpct, &cap4, a->noffsets + 1, sizeof *a->selpct)) {
+    void * selpct_grown = a->selpct;
+    if (!grow(&a->alloc, &selpct_grown, &cap4, a->noffsets + 1, sizeof *a->selpct)) {
       fail(c, GMARK_CSS_E_OOM, NULL, NULL);
       return false;
     }
+    a->selpct = selpct_grown;
     a->seltext[a->noffsets] = NULL;
     a->selrange[a->noffsets] = range;
     a->selpct[a->noffsets] = range ? pct : 0.0;

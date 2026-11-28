@@ -274,9 +274,6 @@ bool css_mq_grow(const GMARK_Allocator * a, void ** array, size_t * cap, size_t 
   return true;
 }
 
-#define GROW(P, field, capf, countf, need, T) \
-  css_mq_grow(&(P)->alloc, (void **)&(P)->in->field, &(P)->in->capf, (P)->in->countf, (need), sizeof(T))
-
 static void invalid_query(parser * P, GMARK_CSS_Media_Diag_Kind kind, GMARK_CSS_Span span, const char * ref) {
   if (!P->invalid) {
     P->invalid = true;
@@ -292,10 +289,12 @@ static uint32_t new_node(parser * P, mq_node_kind kind, GMARK_CSS_Span span) {
     set_status(P, GMARK_CSS_E_LIMIT_CONDITIONS, span);
     return MQ_NONE;
   }
-  if (!GROW(P, nodes, node_cap, node_count, 1, mq_node)) {
+  void * grown = P->in->nodes;
+  if (!css_mq_grow(&P->alloc, &grown, &P->in->node_cap, P->in->node_count, 1, sizeof(mq_node))) {
     set_status(P, GMARK_CSS_E_OOM, span);
     return MQ_NONE;
   }
+  P->in->nodes = grown;
   mq_node * n = &in->nodes[in->node_count];
   memset(n, 0, sizeof *n);
   n->kind = (uint8_t)kind;
@@ -308,10 +307,12 @@ static uint32_t new_node(parser * P, mq_node_kind kind, GMARK_CSS_Span span) {
 
 static uint32_t new_value(parser * P, GMARK_CSS_Span span) {
   struct GMARK_CSS_Media_List_Internal * in = P->in;
-  if (!GROW(P, values, value_cap, value_count, 1, mq_value)) {
+  void * grown = P->in->values;
+  if (!css_mq_grow(&P->alloc, &grown, &P->in->value_cap, P->in->value_count, 1, sizeof(mq_value))) {
     set_status(P, GMARK_CSS_E_OOM, span);
     return MQ_NONE;
   }
+  P->in->values = grown;
   memset(&in->values[in->value_count], 0, sizeof(mq_value));
   return (uint32_t)in->value_count++;
 }
@@ -319,10 +320,12 @@ static uint32_t new_value(parser * P, GMARK_CSS_Span span) {
 /// Attach `count` kids (copied from `kids`) to node `n`.
 static bool set_kids(parser * P, uint32_t n, const uint32_t * kids, size_t count) {
   struct GMARK_CSS_Media_List_Internal * in = P->in;
-  if (!GROW(P, kids, kid_cap, kid_count, count, uint32_t)) {
+  void * grown = P->in->kids;
+  if (!css_mq_grow(&P->alloc, &grown, &P->in->kid_cap, P->in->kid_count, count, sizeof(uint32_t))) {
     set_status(P, GMARK_CSS_E_OOM, in->nodes[n].span);
     return false;
   }
+  P->in->kids = grown;
   in->nodes[n].kid_first = (uint32_t)in->kid_count;
   in->nodes[n].kid_count = (uint32_t)count;
   if (count) {
@@ -426,12 +429,14 @@ static GMARK_CSS_Math * read_math(parser * P, const GMARK_CSS_Component_Value * 
     gmark_css_math_free(m);
     return NULL;
   }
-  if (!GROW(P, maths, math_cap, math_count, 1, GMARK_CSS_Math *)) {
+  void * grown = P->in->maths;
+  if (!css_mq_grow(&P->alloc, &grown, &P->in->math_cap, P->in->math_count, 1, sizeof(GMARK_CSS_Math *))) {
     gmark_css_math_free(m);
     set_status(P, GMARK_CSS_E_OOM, t->span);
     *hard = true;
     return NULL;
   }
+  P->in->maths = grown;
   P->in->maths[P->in->math_count++] = m;
   return m;
 }
@@ -531,11 +536,13 @@ static val_result parse_value(parser * P, int feature, const GMARK_CSS_Component
       gmark_css_math_free(m);
       return VAL_BAD;
     }
-    if (!GROW(P, maths, math_cap, math_count, 1, GMARK_CSS_Math *)) {
+    void * grown = P->in->maths;
+    if (!css_mq_grow(&P->alloc, &grown, &P->in->math_cap, P->in->math_count, 1, sizeof(GMARK_CSS_Math *))) {
       gmark_css_math_free(m);
       set_status(P, GMARK_CSS_E_OOM, t->span);
       return VAL_BAD;
     }
+    P->in->maths = grown;
     P->in->maths[P->in->math_count++] = m;
     val->kind = MQV_MATH;
     val->math = m;
@@ -1684,10 +1691,12 @@ static bool push_frame(parser * P, const GMARK_CSS_Component_Value * v, size_t n
     set_status(P, GMARK_CSS_E_LIMIT_CONDITION_DEPTH, n ? v[0].span : (GMARK_CSS_Span){0});
     return false;
   }
-  if (!css_mq_grow(&P->alloc, (void **)&P->frames, &P->framecap, P->nframes, 1, sizeof(frame))) {
+  void * grown = P->frames;
+  if (!css_mq_grow(&P->alloc, &grown, &P->framecap, P->nframes, 1, sizeof(frame))) {
     set_status(P, GMARK_CSS_E_OOM, (GMARK_CSS_Span){0});
     return false;
   }
+  P->frames = grown;
   frame * f = &P->frames[P->nframes++];
   memset(f, 0, sizeof *f);
   f->v = v;
@@ -1704,10 +1713,12 @@ static bool push_frame(parser * P, const GMARK_CSS_Component_Value * v, size_t n
 }
 
 static bool push_op(parser * P, uint32_t node) {
-  if (!css_mq_grow(&P->alloc, (void **)&P->ops, &P->opcap, P->nops, 1, sizeof(uint32_t))) {
+  void * grown = P->ops;
+  if (!css_mq_grow(&P->alloc, &grown, &P->opcap, P->nops, 1, sizeof(uint32_t))) {
     set_status(P, GMARK_CSS_E_OOM, (GMARK_CSS_Span){0});
     return false;
   }
+  P->ops = grown;
   P->ops[P->nops++] = node;
   return true;
 }
@@ -2420,7 +2431,8 @@ static GMARK_CSS_Status parse_impl(const GMARK_CSS_Component_Value * values, siz
     o.max_diagnostics = 1024;
   }
   const GMARK_Allocator * al = o.allocator ? o.allocator : gmark_allocator_default();
-  struct GMARK_CSS_Media_List_Internal * in = gmark_allocator_calloc(al, 1, sizeof(GMARK_CSS_Media_List));
+  GMARK_CSS_Media_List * made = gmark_allocator_calloc(al, 1, sizeof *made);
+  struct GMARK_CSS_Media_List_Internal * in = made ? &made->in : NULL;
   if (!in) {
     if (result) {
       result->status = GMARK_CSS_E_OOM;
@@ -2483,10 +2495,12 @@ static GMARK_CSS_Status parse_impl(const GMARK_CSS_Component_Value * values, siz
     if (q == MQ_NONE) {
       break;
     }
-    if (!css_mq_grow(&P.alloc, (void **)&in->roots, &in->root_cap, in->root_count, 1, sizeof(uint32_t))) {
+    void * grown = in->roots;
+    if (!css_mq_grow(&P.alloc, &grown, &in->root_cap, in->root_count, 1, sizeof(uint32_t))) {
       set_status(&P, GMARK_CSS_E_OOM, where);
       break;
     }
+    in->roots = grown;
     in->roots[in->root_count++] = q;
     if (end >= count) {
       done = true;
@@ -2504,7 +2518,9 @@ static GMARK_CSS_Status parse_impl(const GMARK_CSS_Component_Value * values, siz
     }
     in->root_count = 0;
     const uint32_t q = new_node(&P, MQN_QUERY, count ? values[0].span : span0);
-    if (q != MQ_NONE && css_mq_grow(&P.alloc, (void **)&in->roots, &in->root_cap, 0, 1, sizeof(uint32_t))) {
+    void * grown = in->roots;
+    if (q != MQ_NONE && css_mq_grow(&P.alloc, &grown, &in->root_cap, 0, 1, sizeof(uint32_t))) {
+      in->roots = grown;
       in->nodes[q].flags = MQF_NEGATED | MQF_HAS_TYPE | MQF_REPLACED;
       in->nodes[q].type_id = MQT_ID_ALL;
       in->nodes[q].text = "all";
@@ -2534,7 +2550,7 @@ static GMARK_CSS_Status parse_impl(const GMARK_CSS_Component_Value * values, siz
     release(in);
     return st;
   }
-  *out = (GMARK_CSS_Media_List *)in;
+  *out = made;
   return GMARK_CSS_OK;
 }
 

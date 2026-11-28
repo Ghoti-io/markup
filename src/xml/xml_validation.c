@@ -238,8 +238,10 @@ static GMARK_XML_Status new_state(xml_ctx *p, xml_content_decl *m,
   if (m->state_count >= UINT32_MAX)
     return xml_fail(p, GMARK_XML_E_LIMIT_WORK,
         "DTD content model has too many states");
-  GMARK_XML_Status status = xml_grow(p, (void **)&m->states,
+  void * grown = m->states;
+  GMARK_XML_Status status = xml_grow(p, &grown,
       &m->state_capacity, sizeof(*m->states), m->state_count + 1);
+  m->states = grown;
   if (status != GMARK_XML_OK) return status;
   *out = m->state_count++;
   memset(&m->states[*out], 0, sizeof(m->states[*out]));
@@ -329,8 +331,10 @@ static GMARK_XML_Status parse_children_model(xml_ctx *p, xml_content_decl *m,
     at = skip_space(s, n, at);
     if (expect_particle) {
       if (at < n && s[at] == '(') {
-        status = xml_grow(p, (void **)&groups, &group_capacity,
+        void * grown = groups;
+        status = xml_grow(p, &grown, &group_capacity,
             sizeof(*groups), group_count + 1);
+        groups = grown;
         if (status != GMARK_XML_OK) break;
         if (group_count >= p->max_depth) {
           status = xml_fail(p, GMARK_XML_E_LIMIT_DEPTH,
@@ -492,8 +496,10 @@ static GMARK_XML_Status parse_mixed_model(xml_ctx *p, xml_content_decl *m,
     if (at == begin)
       return xml_fail(p, GMARK_XML_E_DOCTYPE,
           "an element name was expected in a mixed content model");
-    GMARK_XML_Status status = xml_grow(p, (void **)&m->mixed_names,
+    void * grown = m->mixed_names;
+    GMARK_XML_Status status = xml_grow(p, &grown,
         &capacity, sizeof(*m->mixed_names), m->mixed_name_count + 1);
+    m->mixed_names = grown;
     if (status != GMARK_XML_OK) return status;
     m->mixed_names[m->mixed_name_count++] =
         (xml_content_name){begin, at - begin};
@@ -685,9 +691,11 @@ GMARK_XML_Status xml_validation_add_element_decl(xml_ctx *p,
       ? new_bytes - p->validation_content_decls_bytes : 0;
   status = xml_validation_memory_reserve(p, extra_bytes);
   if (status != GMARK_XML_OK) { free_model(p, &model); return status; }
-  status = xml_grow(p, (void **)&p->content_decls,
+  void * grown = p->content_decls;
+  status = xml_grow(p, &grown,
       &p->content_decl_capacity, sizeof(*p->content_decls),
       p->content_decl_count + 1);
+  p->content_decls = grown;
   if (status != GMARK_XML_OK) {
     p->validation_memory -= extra_bytes;
     free_model(p, &model);
@@ -964,9 +972,11 @@ static GMARK_XML_Status frame_push(xml_ctx *p, const xml_content_decl *m,
       ? new_bytes - p->validation_frames_bytes : 0;
   GMARK_XML_Status status = xml_validation_memory_reserve(p, extra_bytes);
   if (status != GMARK_XML_OK) return status;
-  status = xml_grow(p, (void **)&p->validation_frames,
+  void * grown = p->validation_frames;
+  status = xml_grow(p, &grown,
       &p->validation_frame_capacity, sizeof(*p->validation_frames),
       p->validation_frame_count + 1);
+  p->validation_frames = grown;
   if (status != GMARK_XML_OK) {
     p->validation_memory -= extra_bytes;
     return status;
@@ -1581,12 +1591,12 @@ GMARK_XML_Status gmark_xml_revalidate(GMARK_Tree_Document *doc,
   size_t doctype_name_budget = 0;
   GMARK_Tree_Node *doctype = gmark_tree_document_doctype(doc);
   if (doctype) {
-    markup_doctype replay_doctype = *(markup_doctype *)doctype;
+    markup_doctype replay_doctype = *markup_doctype_of(doctype);
     replay_doctype.bindings = NULL;
     replay_doctype.binding_count = replay_doctype.binding_capacity = 0;
     replay_doctype.validation_memory_used = &p.validation_memory;
     replay_doctype.validation_memory_limit = p.max_validation_memory;
-    GMARK_Tree_Node *replay_node = (GMARK_Tree_Node *)&replay_doctype;
+    GMARK_Tree_Node *replay_node = &replay_doctype.base;
     const char *doctype_name = gmark_tree_doctype_name(doctype);
     if (doctype_name) {
       p.validation_doctype_name_length = strlen(doctype_name);
@@ -1709,7 +1719,7 @@ GMARK_XML_Status gmark_xml_revalidate(GMARK_Tree_Document *doc,
       if (p.err.code != GMARK_XML_OK) break;
       const GMARK_Tree_Kind kind = gmark_tree_node_kind(node);
       if (kind == GMARK_TREE_KIND_ELEMENT) {
-        markup_element *element = (markup_element *)node;
+        markup_element *element = markup_element_of(node);
         size_t name_length = 0;
         char *name = revalidation_qname(&p, element->prefix, element->local,
             &name_length);
@@ -2054,8 +2064,8 @@ GMARK_XML_Status gmark_xml_refresh_external_dtd(GMARK_Tree_Document *doc,
 
   /* Keep all old arrays alive until validation of the staged declarations over
      the caller's current tree succeeds. This gives the commit a rollback path. */
-  markup_doctype *live = (markup_doctype *)live_node;
-  markup_doctype *staged = (markup_doctype *)stage_node;
+  markup_doctype *live = markup_doctype_of(live_node);
+  markup_doctype *staged = markup_doctype_of(stage_node);
   markup_dtd_syntax *old_external = live->external_syntax;
   size_t old_external_count = live->external_syntax_count;
   size_t old_external_capacity = live->external_syntax_capacity;
@@ -2197,7 +2207,7 @@ GMARK_XML_Status gmark_xml_refresh_external_dtd(GMARK_Tree_Document *doc,
   rebuild_ctx.max_validation_memory = options->max_validation_memory
       ? options->max_validation_memory : XML_DEFAULT_MAX_VALIDATION_MEMORY;
   GMARK_XML_Status rebuild_status = xml_doctype_rebuild_indexes(&rebuild_ctx,
-      (GMARK_Tree_Node *)&rebuilt);
+      &rebuilt.base);
   if (rebuild_status == GMARK_XML_OK) {
     live->bindings = rebuilt.bindings;
     live->binding_count = rebuilt.binding_count;
@@ -2208,7 +2218,7 @@ GMARK_XML_Status gmark_xml_refresh_external_dtd(GMARK_Tree_Document *doc,
     status = rebuild_status;
     if (error) *error = rebuild_ctx.err;
   }
-  markup_doctype_release_binding_index((GMARK_Tree_Node *)&rebuilt);
+  markup_doctype_release_binding_index(&rebuilt.base);
   /* The rebuilt markup bindings belong to the document, but the temporary
      parser indexes and validation model belong to rebuild_ctx. */
   xml_source_free(&rebuild_ctx);

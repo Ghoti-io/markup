@@ -33,17 +33,13 @@
 #include "css_internal.h"
 #include "cssom_doc_internal.h"
 
-css_scope * css_scope_from_obj(css_obj * o) {
-  return (css_scope *)o;
-}
-
 /// The core whose document the scope answers to: the one it is registered with, else the one that made it.
 static css_core * scope_core(const css_scope * s) {
   return s->home ? s->home : s->obj.core;
 }
 
 static void scope_destroy(css_obj * o) {
-  css_scope * s = (css_scope *)o;
+  css_scope * s = css_scope_from_obj(o);
   GMARK_Allocator a = o->core->alloc;
   for (size_t i = 0; i < s->nsheets; i++) {
     s->sheets[i]->scope = NULL;

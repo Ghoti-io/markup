@@ -726,9 +726,11 @@ static GMARK_HTML_Status push_frame(GMARK_HTML_Serializer * s, Frame f) {
   if (s->nstack >= s->o.max_depth) {
     return fail(s, GMARK_HTML_E_LIMIT_DEPTH, "elements nested too deeply");
   }
-  if (!grow(s, (void **)&s->stack, &s->capstack, s->nstack + 1, sizeof(Frame))) {
+  void * grown = s->stack;
+  if (!grow(s, &grown, &s->capstack, s->nstack + 1, sizeof(Frame))) {
     return s->status;
   }
+  s->stack = grown;
   s->stack[s->nstack++] = f;
   return GMARK_HTML_OK;
 }
@@ -1133,9 +1135,11 @@ static bool q_put(GMARK_HTML_Serializer * s, const void * p, size_t n) {
     fail(s, GMARK_HTML_E_LIMIT_OUTPUT, "output too long");
     return false;
   }
-  if (!grow(s, (void **)&s->q, &s->qcap, s->qlen + n, 1)) {
+  void * grown = s->q;
+  if (!grow(s, &grown, &s->qcap, s->qlen + n, 1)) {
     return false;
   }
+  s->q = grown;
   memcpy(s->q + s->qlen, p, n);
   s->qlen += n;
   return true;
@@ -1276,9 +1280,11 @@ static GMARK_HTML_Status q_replay(GMARK_HTML_Serializer * s, QCursor * c, bool o
           break;
         }
         const size_t n = qc_varint(c);
-        if (!grow(s, (void **)&s->scratch, &s->scratch_cap, n ? n : 1, sizeof(GMARK_Tree_Attribute))) {
+        void * grown = s->scratch;
+        if (!grow(s, &grown, &s->scratch_cap, n ? n : 1, sizeof(GMARK_Tree_Attribute))) {
           return s->status;
         }
+        s->scratch = grown;
         for (size_t i = 0; i < n; i++) {
           GMARK_Tree_Attribute * a = &s->scratch[i];
           a->ns = qc_ns(c);
@@ -1942,10 +1948,12 @@ static GMARK_HTML_Status walk(GMARK_HTML_Serializer * s, const GMARK_Tree_Node *
       goto done;
     }
     if (nframes == capframes) {
-      if (!grow(s, (void **)&frames, &capframes, nframes + 1, sizeof(WalkFrame))) {
+      void * grown = frames;
+      if (!grow(s, &grown, &capframes, nframes + 1, sizeof(WalkFrame))) {
         status = s->status;
         goto done;
       }
+      frames = grown;
     }
     frames[nframes].element = n;
     frames[nframes].next = cursor;

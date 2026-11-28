@@ -720,7 +720,9 @@ GMARK_CSS_Status gmark_cssom_document_index_retained(GMARK_CSSOM_Document * docu
   const GMARK_CSS_Rule_Index * index = NULL;
   const GMARK_CSS_Status st = current(css_document_core(document), &index);
   if (st == GMARK_CSS_OK) {
-    *out = gmark_css_rule_index_retain((GMARK_CSS_Rule_Index *)(uintptr_t)index);
+    /* retaining moves only the index's count, which is atomic; the const of current() is dropped through void because the index is an incomplete type here */
+    const void * held = index;
+    *out = gmark_css_rule_index_retain((GMARK_CSS_Rule_Index *)(uintptr_t)held);
   }
   return st;
 }

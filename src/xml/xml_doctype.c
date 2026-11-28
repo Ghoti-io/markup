@@ -237,9 +237,11 @@ static GMARK_XML_Status dtd_name_impl(xml_ctx * p) {
     if (n > p->max_name_bytes
         || p->dtd_name_token_length > p->max_name_bytes - n)
       return xml_fail(p, GMARK_XML_E_LIMIT_NAME, "DTD Name exceeds the name byte limit");
-    s = xml_grow(p, (void **)&p->dtd_name_token,
+    void * grown = p->dtd_name_token;
+    s = xml_grow(p, &grown,
         &p->dtd_name_token_capacity, 1,
         p->dtd_name_token_length + n + 1);
+    p->dtd_name_token = grown;
     if (s != GMARK_XML_OK) return s;
     memcpy(p->dtd_name_token + p->dtd_name_token_length,
         p->in + p->pos, n);
@@ -368,9 +370,11 @@ static GMARK_XML_Status dtd_add_parameter_entity(xml_ctx * p,
     const unsigned char * replacement, size_t replacement_length) {
   /* The first declaration is the binding; later ones remain inspectable. */
   if (dtd_find_parameter_entity(p, name, name_length)) return GMARK_XML_OK;
+  void * grown = p->parameter_entities;
   GMARK_XML_Status status = xml_grow(p,
-      (void **)&p->parameter_entities, &p->parameter_entity_capacity,
+      &grown, &p->parameter_entity_capacity,
       sizeof(*p->parameter_entities), p->parameter_entity_count + 1);
+  p->parameter_entities = grown;
   if (status != GMARK_XML_OK) return status;
   char * owned_name = xml_alloc(p, name_length + 1);
   unsigned char * owned_replacement = xml_alloc(p,
@@ -407,9 +411,11 @@ static GMARK_XML_Status dtd_add_external_parameter_entity(xml_ctx * p,
     const unsigned char * name, size_t name_length, const char * public_id,
     const char * system_id) {
   if (dtd_find_parameter_entity(p, name, name_length)) return GMARK_XML_OK;
+  void * grown = p->parameter_entities;
   GMARK_XML_Status status = xml_grow(p,
-      (void **)&p->parameter_entities, &p->parameter_entity_capacity,
+      &grown, &p->parameter_entity_capacity,
       sizeof(*p->parameter_entities), p->parameter_entity_count + 1);
+  p->parameter_entities = grown;
   if (status != GMARK_XML_OK) return status;
   char * owned_name = xml_alloc(p, name_length + 1);
   const size_t public_length = public_id ? strlen(public_id) : 0;
@@ -523,9 +529,11 @@ static GMARK_XML_Status dtd_add_general_entity(xml_ctx * p,
         return budget;
       }
     }
-    GMARK_XML_Status status = xml_grow(p, (void **)&p->general_entities,
+    void * grown = p->general_entities;
+    GMARK_XML_Status status = xml_grow(p, &grown,
         &p->general_entity_capacity, sizeof(*p->general_entities),
         p->general_entity_count + 1);
+    p->general_entities = grown;
     if (status != GMARK_XML_OK) {
       xml_validation_memory_release(p, replay_array_growth);
       xml_release(p, name_copy); xml_release(p, public_copy);
@@ -1480,8 +1488,10 @@ static GMARK_XML_Status bind_key(xml_ctx *p, int kind,
     }
     return GMARK_XML_OK;
   }
-  GMARK_XML_Status s = xml_grow(p, (void **)&p->dtd_bindings,
+  void * grown = p->dtd_bindings;
+  GMARK_XML_Status s = xml_grow(p, &grown,
       &p->dtd_binding_capacity, sizeof(*p->dtd_bindings), p->dtd_binding_count + 1);
+  p->dtd_bindings = grown;
   if (s != GMARK_XML_OK) return s;
   s = xml_validation_memory_reserve(p, key_bytes);
   if (s != GMARK_XML_OK) return s;
@@ -1725,7 +1735,7 @@ GMARK_XML_Status xml_doctype_rebuild_indexes(xml_ctx *p,
   if (!p) return GMARK_XML_E_INVALID;
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE)
     return xml_fail(p, GMARK_XML_E_INVALID, "a doctype is required to rebuild DTD indexes");
-  markup_doctype *d = (markup_doctype *)node;
+  markup_doctype *d = markup_doctype_of(node);
   size_t count = d->syntax_count + d->external_syntax_count
       + d->generated_syntax_count;
   if (count > SIZE_MAX / sizeof(ordered_dtd_item))
@@ -1891,7 +1901,7 @@ GMARK_XML_Status xml_doctype_rebuild_general_entities(xml_ctx *p,
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE)
     return xml_fail(p, GMARK_XML_E_INVALID,
         "a doctype is required to rebuild entity validation records");
-  markup_doctype *d = (markup_doctype *)node;
+  markup_doctype *d = markup_doctype_of(node);
   xml_source_frame source = {0};
   p->sources = &source;
   p->source_count = 1;
@@ -2176,9 +2186,11 @@ static GMARK_XML_Status external_subset_body(xml_ctx * p,
         result = external_conditional_header(p, &include);
         if (result != GMARK_XML_OK) break;
       }
-      result = xml_grow(p, (void **)&p->dtd_external_modes,
+      void * grown = p->dtd_external_modes;
+      result = xml_grow(p, &grown,
           &p->dtd_external_capacity, sizeof(*p->dtd_external_modes),
           p->dtd_external_depth + 1);
+      p->dtd_external_modes = grown;
       if (result != GMARK_XML_OK) break;
       p->dtd_external_modes[p->dtd_external_depth++] = (unsigned char)include;
       continue;

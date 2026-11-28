@@ -212,15 +212,6 @@ CC := cc
 # sanitizer reports. -Wstrict-aliasing=1 needs -fstrict-aliasing to say anything
 # below -O2; check-aliasing asks the compiler that both are in effect.
 CFLAGS := -pedantic-errors -Wall -Wextra -Werror -Wfloat-conversion -fstrict-aliasing -Wstrict-aliasing=1 -Wno-error=unused-function -Wfatal-errors -std=c17 $(OPT_CFLAGS) -g $(LFS_FLAGS) $(EXTRA_CFLAGS)
-# The modules are compiled at -Wall's strict-aliasing level, 3, and the rest of
-# the library (src/core/ and src/markup.c) at the suite's level 1. Level 1
-# reports 217 places in 39 files of the modules, nearly all of them one pattern:
-# a growth helper that takes the array to grow as `(void **)&array`. Bringing
-# them to level 1 means rewriting those helpers, which is a change of its own;
-# until it is made, the modules are held to level 3, which they pass, and
-# check-aliasing still proves level 1 is armed for everything else.
-MODULE_ALIASING := -Wstrict-aliasing=3
-MODULE_DIRS := animation css encoding html tree xml
 # A 32-bit x86 target does its double arithmetic on the x87 stack by default, in 80 bits, so a color converted there is not the color every other target computes
 # (the same mixing of rounding and extended precision, one bit in the last place, which the powerless-hue and tolerance tests then read as a difference). SSE2
 # arithmetic is IEEE double, as everywhere else, and every x86 CPU that runs 32-bit code today has it.
@@ -764,11 +755,7 @@ $(LIBVER_GEN): force-libver
 $(OBJ_DIR)/%.o: src/%.c $(FLAGS_STAMP) | $(LIBVER_GEN)
 	@printf "\n### Compiling $@ ###\n"
 	@mkdir -p $(@D)
-	$(CC) $(LIB_CFLAGS) $(ALIASING) $(INCLUDE) -c $< -MMD -MP -MF $(@:.o=.d) -o $@
-
-# The modules' aliasing level (MODULE_ALIASING, above), as a pattern-specific
-# variable of each object tree, so that the one rule per tree stays one rule.
-$(foreach d,$(MODULE_DIRS),$(eval $(OBJ_DIR)/$(d)/%.o: ALIASING := $(MODULE_ALIASING)))
+	$(CC) $(LIB_CFLAGS) $(INCLUDE) -c $< -MMD -MP -MF $(@:.o=.d) -o $@
 
 # Pattern rule for C++ source files (if any):
 $(OBJ_DIR)/%.o: src/%.cpp $(FLAGS_STAMP) | $(LIBVER_GEN)
@@ -860,9 +847,7 @@ endif
 $(ASAN_OBJ_DIR)/%.o: src/%.c $(ASAN_FLAGS_STAMP) | $(LIBVER_GEN)
 	@printf "\n### Compiling (ASan+UBSan instrumented): $< ###\n"
 	@mkdir -p $(@D)
-	$(CC) $(ASAN_CFLAGS) $(ALIASING) $(INCLUDE) -c $< -MMD -MP -MF $(@:.o=.d) -o $@
-
-$(foreach d,$(MODULE_DIRS),$(eval $(ASAN_OBJ_DIR)/$(d)/%.o: ALIASING := $(MODULE_ALIASING)))
+	$(CC) $(ASAN_CFLAGS) $(INCLUDE) -c $< -MMD -MP -MF $(@:.o=.d) -o $@
 
 # ASan-instrumented shared library
 # The soname has to name this file, not the release library's.  Using
@@ -906,9 +891,7 @@ endif
 $(TSAN_OBJ_DIR)/%.o: src/%.c $(TSAN_FLAGS_STAMP) | $(LIBVER_GEN)
 	@printf "\n### Compiling (TSan instrumented): $< ###\n"
 	@mkdir -p $(@D)
-	$(CC) $(TSAN_CFLAGS) $(ALIASING) $(INCLUDE) -c $< -MMD -MP -MF $(@:.o=.d) -o $@
-
-$(foreach d,$(MODULE_DIRS),$(eval $(TSAN_OBJ_DIR)/$(d)/%.o: ALIASING := $(MODULE_ALIASING)))
+	$(CC) $(TSAN_CFLAGS) $(INCLUDE) -c $< -MMD -MP -MF $(@:.o=.d) -o $@
 
 # Same soname reasoning as the ASan library: it names this file, because this
 # file is never installed and is only ever loaded out of the build tree.
@@ -3224,17 +3207,17 @@ help: ## Display this help
 
 $(FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(CC) $(CXX) $(LIB_CFLAGS) $(MODULE_ALIASING) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(INCLUDE)' > $@.new
+	@printf '%s\n' '$(CC) $(CXX) $(LIB_CFLAGS) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(INCLUDE)' > $@.new
 	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
 
 $(ASAN_FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(ASAN_CFLAGS) $(MODULE_ALIASING) $(ASAN_CXXFLAGS) $(ASAN_LDFLAGS) $(INCLUDE)' > $@.new
+	@printf '%s\n' '$(ASAN_CFLAGS) $(ASAN_CXXFLAGS) $(ASAN_LDFLAGS) $(INCLUDE)' > $@.new
 	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
 
 $(TSAN_FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(TSAN_CFLAGS) $(MODULE_ALIASING) $(TSAN_CXXFLAGS) $(TSAN_LDFLAGS) $(INCLUDE)' > $@.new
+	@printf '%s\n' '$(TSAN_CFLAGS) $(TSAN_CXXFLAGS) $(TSAN_LDFLAGS) $(INCLUDE)' > $@.new
 	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
 
 $(FUZZ_FLAGS_STAMP): force-flags

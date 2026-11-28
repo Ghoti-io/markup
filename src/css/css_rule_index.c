@@ -155,9 +155,11 @@ static bool vgrow(const GMARK_Allocator * a, void ** p, size_t * cap, size_t nee
 }
 
 static bool vpush(const GMARK_Allocator * a, u32vec * v, uint32_t x) {
-  if (!vgrow(a, (void **)&v->v, &v->cap, v->n + 1, sizeof *v->v)) {
+  void * grown = v->v;
+  if (!vgrow(a, &grown, &v->cap, v->n + 1, sizeof *v->v)) {
     return false;
   }
+  v->v = grown;
   v->v[v->n++] = x;
   return true;
 }
@@ -221,9 +223,11 @@ static bucket * bmap_get(const GMARK_Allocator * a, bmap * m, uint64_t seed, con
     m->slots = sl;
     m->nslots = ns;
   }
-  if (!vgrow(a, (void **)&m->b, &m->capb, m->nb + 1, sizeof *m->b)) {
+  void * grown = m->b;
+  if (!vgrow(a, &grown, &m->capb, m->nb + 1, sizeof *m->b)) {
     return NULL;
   }
+  m->b = grown;
   char * kc = gmark_allocator_malloc(a, n + 1);
   if (!kc) {
     return NULL;
@@ -560,9 +564,11 @@ static GMARK_CSS_Status chain_scope(GMARK_CSS_Rule_Index * x, const sheet_scope 
     *out = inner ? inner : outer;
     return GMARK_CSS_OK;
   }
-  if (!vgrow(&x->alloc, (void **)&x->scopes, &x->capscopes, x->nscopes + 1, sizeof *x->scopes)) {
+  void * grown = x->scopes;
+  if (!vgrow(&x->alloc, &grown, &x->capscopes, x->nscopes + 1, sizeof *x->scopes)) {
     return ires(res, GMARK_CSS_E_OOM, NULL, NULL);
   }
+  x->scopes = grown;
   sheet_scope * c = gmark_allocator_malloc(&x->alloc, sizeof *c);
   if (!c) {
     return ires(res, GMARK_CSS_E_OOM, NULL, NULL);
@@ -684,12 +690,14 @@ static GMARK_CSS_Status place(GMARK_CSS_Rule_Index * x, GMARK_CSS_Sheet * sheet,
     gmark_allocator_free(&x->alloc, p);
     return st;
   }
-  if (!vgrow(&x->alloc, (void **)&x->pls, &x->cappl, x->npl + 1, sizeof *x->pls)) {
+  void * grown = x->pls;
+  if (!vgrow(&x->alloc, &grown, &x->cappl, x->npl + 1, sizeof *x->pls)) {
     gmark_allocator_free(&x->alloc, p->tv);
     gmark_allocator_free(&x->alloc, p->lmap);
     gmark_allocator_free(&x->alloc, p);
     return ires(res, GMARK_CSS_E_OOM, NULL, NULL);
   }
+  x->pls = grown;
   p->number = (uint32_t)x->npl;
   x->pls[x->npl++] = p;
   return GMARK_CSS_OK;
@@ -740,10 +748,12 @@ GMARK_CSS_Status gmark_css_rule_index_add_sheet(GMARK_CSS_Rule_Index * x, GMARK_
       }
       g->own_layers = true;
     }
-    if (!vgrow(&x->alloc, (void **)&x->groups, &x->capg, x->ng + 1, sizeof *x->groups)) {
+    void * grown = x->groups;
+    if (!vgrow(&x->alloc, &grown, &x->capg, x->ng + 1, sizeof *x->groups)) {
       group_free(&x->alloc, g);
       return ires(res, GMARK_CSS_E_OOM, NULL, NULL);
     }
+    x->groups = grown;
     x->groups[x->ng++] = g;
     x->has_shadow = x->has_shadow || reg->shadow;
   }
@@ -843,7 +853,12 @@ static GMARK_CSS_Status bucket_record(GMARK_CSS_Rule_Index * x, group * g, uint3
     memcpy(k, key->name.data, key->name.length);
   }
   bucket * b = bmap_get(a, m, x->seed, k, key->name.length);
-  const bool ok = b && vgrow(a, (void **)&b->v, &b->cap, b->n + 1, sizeof *b->v);
+  bool ok = false;
+  if (b) {
+    void * grown = b->v;
+    ok = vgrow(a, &grown, &b->cap, b->n + 1, sizeof *b->v);
+    b->v = grown;
+  }
   if (ok) {
     b->v[b->n++] = ei;
   }
@@ -1201,10 +1216,12 @@ static bool record_matches(walk * w, const placed * pl, const sheet_record * r, 
 
 static bool add_hit(walk * w, const placed * pl, uint32_t ei, const sheet_record * r, uint32_t dist, bool scoped) {
   if (w->nhits == w->caphits) {
-    if (!vgrow(&w->ctx->alloc, (void **)&w->hits, &w->caphits, w->nhits + 1, sizeof *w->hits)) {
+    void * grown = w->hits;
+    if (!vgrow(&w->ctx->alloc, &grown, &w->caphits, w->nhits + 1, sizeof *w->hits)) {
       w->status = GMARK_CSS_E_OOM;
       return false;
     }
+    w->hits = grown;
   }
   hit * h = &w->hits[w->nhits++];
   h->number = pl->number;

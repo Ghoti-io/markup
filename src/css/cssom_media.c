@@ -417,13 +417,13 @@ static GMARK_CSS_Status owner_obj_text(const css_obj * owner, tbuf * out, bool a
     return GMARK_CSS_E_INVALID_STATE;
   }
   if (owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
-    const css_sheet * s = (const css_sheet *)(uintptr_t)owner;
+    const css_sheet * s = css_sheet_from_obj_const(owner);
     if (!s->media_text) {
       return GMARK_CSS_OK;
     }
     return read_join(s->media_text, strlen(s->media_text), as_read ? s->media_read : NULL, out);
   }
-  css_rule * r = (css_rule *)(uintptr_t)owner;
+  const css_rule * r = css_rule_from_obj_const(owner);
   GMARK_CSS_Atrule * a = NULL;
   GMARK_CSS_Status st = css_rule_typed(r->obj.core, r, true, &a);
   if (st != GMARK_CSS_OK) {
@@ -612,7 +612,7 @@ static GMARK_CSS_Status begin(GMARK_CSSOM_Media_List * list, GMARK_CSSOM_Outcome
     return GMARK_CSS_E_INVALID_STATE;
   }
   if (list->owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
-    const css_sheet * s = (const css_sheet *)(uintptr_t)list->owner;
+    const css_sheet * s = css_sheet_from_obj_const(list->owner);
     if (!s->origin_clean) {
       return GMARK_CSS_E_SECURITY;
     }
@@ -625,9 +625,9 @@ static css_media_read * owner_read(const css_obj * owner) {
     return NULL;
   }
   if (owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
-    return ((const css_sheet *)(uintptr_t)owner)->media_read;
+    return css_sheet_from_obj_const(owner)->media_read;
   }
-  return ((const css_rule *)(uintptr_t)owner)->media_read;
+  return css_rule_from_obj_const(owner)->media_read;
 }
 
 /// Query `i` as it was read: the entry of `read`, or the canonical text `item`.
@@ -692,7 +692,7 @@ static GMARK_CSS_Status store(GMARK_CSSOM_Media_List * list, const char * canon,
     return GMARK_CSS_OK;
   }
   if (list->owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
-    css_sheet * s = (css_sheet *)(uintptr_t)list->owner;
+    css_sheet * s = css_sheet_from_obj(list->owner);
     char * copy = n ? css_core_dup(core, canon, n) : NULL;
     if (n && !copy) {
       css_media_read_free(core, read);
@@ -717,7 +717,7 @@ static GMARK_CSS_Status store(GMARK_CSSOM_Media_List * list, const char * canon,
     css_cssom_commit(core, &ev, outcome);
     return GMARK_CSS_OK;
   }
-  css_rule * r = (css_rule *)(uintptr_t)list->owner;
+  css_rule * r = css_rule_from_obj(list->owner);
   tbuf header;
   tb_init(&header, &core->alloc);
   if (r->kind == GMARK_CSSOM_RULE_MEDIA) {

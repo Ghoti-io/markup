@@ -1165,7 +1165,7 @@ GMARK_CSS_Status gmark_cssom_markup_style_element_changed(GMARK_CSSOM_Markup_Bin
     outcome->kind = GMARK_CSSOM_UNCHANGED;
     outcome->generation = doc ? gmark_cssom_document_generation(doc) : 0;
   }
-  if (!doc || gmark_tree_node_document(element) != (GMARK_Tree_Document *)(uintptr_t)b->markup) {
+  if (!doc || gmark_tree_node_document(element) != b->markup) {
     return GMARK_CSS_E_INVALID;
   }
   b->counters.element_calls++;

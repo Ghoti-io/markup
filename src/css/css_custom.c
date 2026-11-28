@@ -391,7 +391,8 @@ static css_regvals * regvals_new(const GMARK_Allocator * alloc, size_t n) {
   gcu_atomic_int_init(&r->refs, 1);
   r->alloc = a;
   r->n = n;
-  r->v = (GMARK_CSS_Custom_Value **)(r + 1);
+  void * tail = r + 1;   /* the array is allocated after the struct; converted through void so that no struct pointer becomes a pointer of another type */
+  r->v = (GMARK_CSS_Custom_Value **)tail;
   return r;
 }
 

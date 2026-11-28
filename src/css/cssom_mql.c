@@ -55,8 +55,10 @@ struct GMARK_CSSOM_Media_Query_List {
   css_mql * prev, * next;       ///< The core's list of live lists, in creation order (weak).
 };
 
+/// The list an object is: `obj` is its first member (C17 6.7.2.1p15), converted through a void pointer for the reason css_rule_from_obj() gives.
 static css_mql * mql_from_obj(css_obj * o) {
-  return (css_mql *)o;
+  void * p = o;
+  return (css_mql *)p;
 }
 
 static void mql_destroy(css_obj * o) {
@@ -423,11 +425,11 @@ GMARK_CSS_Status gmark_cssom_document_set_conditions(GMARK_CSSOM_Document * docu
 /* ---- the conditions and `CSS.supports()` --------------------------------------------------------------------------------------------------------- */
 
 const GMARK_CSS_Conditions * gmark_cssom_document_conditions(const GMARK_CSSOM_Document * document) {
-  return document ? css_document_core((GMARK_CSSOM_Document *)(uintptr_t)document)->conditions : NULL;
+  return document ? css_document_core_const(document)->conditions : NULL;
 }
 
 GMARK_CSS_Conditions * gmark_cssom_document_conditions_retained(const GMARK_CSSOM_Document * document) {
-  return document ? gmark_css_conditions_retain(css_document_core((GMARK_CSSOM_Document *)(uintptr_t)document)->conditions) : NULL;
+  return document ? gmark_css_conditions_retain(css_document_core_const(document)->conditions) : NULL;
 }
 
 GMARK_CSS_Status gmark_cssom_supports(const GMARK_CSSOM_Document * document, const char * property, const char * value, bool * result) {

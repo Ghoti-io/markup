@@ -203,7 +203,16 @@ struct GMARK_CSSOM_Rule {
   css_media_read * media_read_next;   ///< ... the one the change in progress installs (set by the media list's setters before the rule is replaced; css_own_swap() moves it to `media_read`).
 };
 
-css_rule * css_rule_from_obj(css_obj * o);
+/// The rule an object is, from the object: `obj` is its first member, so the two pointers are one address and the conversion is defined for an object of that kind
+/// (C17 6.7.2.1p15). It goes through a void pointer because -Wstrict-aliasing=1 warns on every direct conversion between two struct pointer types.
+static inline css_rule * css_rule_from_obj(css_obj * o) {
+  void * p = o;
+  return (css_rule *)p;
+}
+static inline const css_rule * css_rule_from_obj_const(const css_obj * o) {
+  const void * p = o;
+  return (const css_rule *)p;
+}
 
 /// The cached `cssText` of a leaf rule (cssom_rule_serialize.c): valid while `version` is the rule's.
 typedef struct css_text_cache {
@@ -299,7 +308,16 @@ struct GMARK_CSSOM_Sheet {
   size_t ndiags, capdiags, diag_total;
 };
 
-css_sheet * css_sheet_from_obj(css_obj * o);
+/// The sheet an object is, from the object: `obj` is its first member, so the two pointers are one address and the conversion is defined for an object of that kind
+/// (C17 6.7.2.1p15). It goes through a void pointer because -Wstrict-aliasing=1 warns on every direct conversion between two struct pointer types.
+static inline css_sheet * css_sheet_from_obj(css_obj * o) {
+  void * p = o;
+  return (css_sheet *)p;
+}
+static inline const css_sheet * css_sheet_from_obj_const(const css_obj * o) {
+  const void * p = o;
+  return (const css_sheet *)p;
+}
 
 /// A change of the sheet or of anything in it: its version moves and it gets a new stamp, greater than every stamp given before (so the greatest stamp among a sheet and the sheets it imports changes whenever anything in them does).
 void css_sheet_bump(css_sheet * sheet);

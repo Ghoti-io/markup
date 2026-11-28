@@ -143,7 +143,7 @@ static const char * check_node(const GMARK_Tree_Document * doc, node_t * n) {
 
   switch ((GMARK_Tree_Kind)n->kind) {
     case GMARK_TREE_KIND_ELEMENT: {
-      markup_element * e = (markup_element *)n;
+      markup_element * e = markup_element_of(n);
       if (!e->local || e->local->length == 0) {
         return "an element has no local name";
       }
@@ -183,14 +183,14 @@ static const char * check_node(const GMARK_Tree_Document * doc, node_t * n) {
     case GMARK_TREE_KIND_TEXT:
     case GMARK_TREE_KIND_CDATA:
     case GMARK_TREE_KIND_COMMENT: {
-      const markup_text * t = (const markup_text *)n;
+      const markup_text * t = markup_text_of_const(n);
       if (!t->data || t->data[t->length] != '\0') {
         return "character data is missing or not terminated";
       }
       break;
     }
     case GMARK_TREE_KIND_PROCESSING_INSTRUCTION: {
-      markup_pi * p = (markup_pi *)n;
+      markup_pi * p = markup_pi_of(n);
       if (!p->target || !p->data || p->data[p->length] != '\0') {
         return "a processing instruction is missing its target or data";
       }
@@ -198,14 +198,14 @@ static const char * check_node(const GMARK_Tree_Document * doc, node_t * n) {
       break;
     }
     case GMARK_TREE_KIND_ENTITY_REFERENCE: {
-      const markup_pi * p = (const markup_pi *)n;
+      const markup_pi * p = markup_pi_of_const(n);
       if (!p->target || !p->data || p->data[p->length] != '\0')
         return "an entity reference is missing its name";
       count_atom(p->target);
       break;
     }
     case GMARK_TREE_KIND_DOCTYPE: {
-      const markup_doctype * d = (const markup_doctype *)n;
+      const markup_doctype * d = markup_doctype_of_const(n);
       if (!d->name) {
         return "a doctype has no name";
       }

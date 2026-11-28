@@ -37,12 +37,9 @@ _Static_assert(CSS_KIND_RULE == CSSOM_KIND_RULE && CSS_KIND_LIST_RULES == CSSOM_
                    CSS_KIND_LIST_MARGINS == CSSOM_KIND_LIST_MARGINS && CSS_KIND_STYLE_PROPERTIES == CSSOM_KIND_STYLE_PROPERTIES &&
                    CSS_KIND_STYLE_DESCRIPTORS == CSSOM_KIND_STYLE_DESCRIPTORS && CSS_KIND_INSERTABLE == CSSOM_KIND_INSERTABLE,
     "the flags of cssom_rule_internal.h are the generated table's");
-_Static_assert(sizeof(css_kind_info) == sizeof(cssom_kind_row) && offsetof(css_kind_info, flags) == offsetof(cssom_kind_row, flags) &&
-                   offsetof(css_kind_info, parents) == offsetof(cssom_kind_row, parents),
-    "css_kind_info is the generated row");
 
 const css_kind_info * css_kind(GMARK_CSSOM_Rule_Kind kind) {
-  return (unsigned)kind < (unsigned)GMARK_CSSOM_RULE_KIND_COUNT ? (const css_kind_info *)&cssom_kind_rows[kind] : (const css_kind_info *)&cssom_kind_rows[GMARK_CSSOM_RULE_UNKNOWN];
+  return (unsigned)kind < (unsigned)GMARK_CSSOM_RULE_KIND_COUNT ? &cssom_kind_rows[kind] : &cssom_kind_rows[GMARK_CSSOM_RULE_UNKNOWN];
 }
 
 const char * gmark_cssom_rule_kind_name(GMARK_CSSOM_Rule_Kind kind) {

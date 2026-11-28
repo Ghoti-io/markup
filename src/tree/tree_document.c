@@ -126,7 +126,7 @@ static GMARK_Tree_Status node_new(GMARK_Tree_Document * doc,
 static void node_release(GMARK_Tree_Document * doc, node_t * node) {
   switch ((GMARK_Tree_Kind)node->kind) {
     case GMARK_TREE_KIND_ELEMENT: {
-      markup_element * e = (markup_element *)node;
+      markup_element * e = markup_element_of(node);
       markup_atom_release(doc, e->ns);
       markup_atom_release(doc, e->prefix);
       markup_atom_release(doc, e->local);
@@ -142,18 +142,18 @@ static void node_release(GMARK_Tree_Document * doc, node_t * node) {
     case GMARK_TREE_KIND_TEXT:
     case GMARK_TREE_KIND_CDATA:
     case GMARK_TREE_KIND_COMMENT:
-      markup_free(doc, ((markup_text *)node)->data);
-      markup_free(doc, ((markup_text *)node)->spans);
+      markup_free(doc, markup_text_of(node)->data);
+      markup_free(doc, markup_text_of(node)->spans);
       break;
     case GMARK_TREE_KIND_PROCESSING_INSTRUCTION:
     case GMARK_TREE_KIND_ENTITY_REFERENCE: {
-      markup_pi * p = (markup_pi *)node;
+      markup_pi * p = markup_pi_of(node);
       markup_atom_release(doc, p->target);
       markup_free(doc, p->data);
       break;
     }
     case GMARK_TREE_KIND_DOCTYPE: {
-      markup_doctype * d = (markup_doctype *)node;
+      markup_doctype * d = markup_doctype_of(node);
       markup_free(doc, d->name);
       markup_free(doc, d->public_id);
       markup_free(doc, d->system_id);
@@ -207,7 +207,7 @@ void markup_free_subtree(GMARK_Tree_Document * doc, node_t * top) {
     }
     node_t * parent = cur->parent;
     if (cur->flags & MARKUP_F_CONTENT) {
-      ((markup_element *)parent)->content = NULL;
+      markup_element_of(parent)->content = NULL;
     }
     else {
       parent->first_child = cur->next;
@@ -624,7 +624,7 @@ GMARK_Tree_Status gmark_tree_create_element(GMARK_Tree_Document * doc,
   if (status != GMARK_TREE_OK) {
     return status;
   }
-  markup_element * e = (markup_element *)node;
+  markup_element * e = markup_element_of(node);
   int failed = 0;
   e->ns = intern_optional(doc, ns, &failed);
   e->prefix = failed ? NULL : intern_optional(doc, prefix, &failed);
@@ -653,7 +653,7 @@ static GMARK_Tree_Status create_textual(GMARK_Tree_Document * doc,
   if (status != GMARK_TREE_OK) {
     return status;
   }
-  markup_text * t = (markup_text *)node;
+  markup_text * t = markup_text_of(node);
   t->data = markup_copy(doc, data, length);
   if (!t->data) {
     new_node_discard(doc, node);
@@ -701,7 +701,7 @@ GMARK_Tree_Status gmark_tree_create_processing_instruction(
   if (status != GMARK_TREE_OK) {
     return status;
   }
-  markup_pi * p = (markup_pi *)node;
+  markup_pi * p = markup_pi_of(node);
   p->target = markup_atom_intern(doc, target, strlen(target));
   p->data = p->target ? markup_copy(doc, data, length) : NULL;
   if (!p->target || !p->data) {
@@ -723,7 +723,7 @@ GMARK_Tree_Status gmark_tree_create_entity_reference(
   node_t * node = NULL;
   status = node_new(doc, GMARK_TREE_KIND_ENTITY_REFERENCE, &node);
   if (status != GMARK_TREE_OK) return status;
-  markup_pi * p = (markup_pi *)node;
+  markup_pi * p = markup_pi_of(node);
   p->target = markup_atom_intern(doc, name, length);
   p->data = markup_copy(doc, "", 0);
   if (!p->target || !p->data) {
@@ -737,7 +737,7 @@ GMARK_Tree_Status gmark_tree_create_entity_reference(
 
 const char * gmark_tree_entity_reference_name(const GMARK_Tree_Node * node) {
   return node && node->kind == GMARK_TREE_KIND_ENTITY_REFERENCE
-      ? ((const markup_pi *)node)->target->text : NULL;
+      ? markup_pi_of_const(node)->target->text : NULL;
 }
 
 GMARK_Tree_Status gmark_tree_create_doctype(GMARK_Tree_Document * doc,
@@ -761,7 +761,7 @@ GMARK_Tree_Status gmark_tree_create_doctype(GMARK_Tree_Document * doc,
   if (status != GMARK_TREE_OK) {
     return status;
   }
-  markup_doctype * d = (markup_doctype *)node;
+  markup_doctype * d = markup_doctype_of(node);
   d->name = markup_copy(doc, name, strlen(name));
   d->public_id = public_id ? markup_copy(doc, public_id, strlen(public_id)) : NULL;
   d->system_id = system_id ? markup_copy(doc, system_id, strlen(system_id)) : NULL;
@@ -780,7 +780,7 @@ GMARK_Tree_Status markup_doctype_append_syntax(GMARK_Tree_Node * node,
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE || !source || !location) {
     return GMARK_TREE_E_INVALID;
   }
-  markup_doctype * d = (markup_doctype *)node;
+  markup_doctype * d = markup_doctype_of(node);
   if (d->syntax_count == d->syntax_capacity) {
     size_t capacity = d->syntax_capacity ? d->syntax_capacity * 2 : 8;
     if (capacity < d->syntax_capacity || capacity > SIZE_MAX / sizeof(*d->syntax)) {
@@ -812,7 +812,7 @@ GMARK_Tree_Status markup_doctype_append_external_syntax(
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE || !source || !location) {
     return GMARK_TREE_E_INVALID;
   }
-  markup_doctype * d = (markup_doctype *)node;
+  markup_doctype * d = markup_doctype_of(node);
   if (d->external_syntax_count == d->external_syntax_capacity) {
     size_t capacity = d->external_syntax_capacity
         ? d->external_syntax_capacity * 2 : 8;
@@ -846,7 +846,7 @@ GMARK_Tree_Status markup_doctype_append_generated_syntax(
     int external_context) {
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE || !source || !location
       || !parameter_entity) return GMARK_TREE_E_INVALID;
-  markup_doctype * d = (markup_doctype *)node;
+  markup_doctype * d = markup_doctype_of(node);
   if (d->generated_syntax_count == d->generated_syntax_capacity) {
     size_t capacity = d->generated_syntax_capacity
         ? d->generated_syntax_capacity * 2 : 8;
@@ -881,7 +881,7 @@ GMARK_Tree_Status markup_doctype_append_generated_syntax(
 
 void markup_doctype_mark_last_syntax_unapplied(GMARK_Tree_Node * node) {
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE) return;
-  markup_doctype * d = (markup_doctype *)node;
+  markup_doctype * d = markup_doctype_of(node);
   markup_dtd_syntax * latest = NULL;
   if (d->syntax_count) latest = &d->syntax[d->syntax_count - 1];
   if (d->external_syntax_count) {
@@ -1049,7 +1049,7 @@ static size_t binding_index_find(const markup_doctype *d, int kind,
 
 void markup_doctype_release_binding_index(GMARK_Tree_Node *node) {
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE) return;
-  markup_doctype *d = (markup_doctype *)node;
+  markup_doctype *d = markup_doctype_of(node);
   if (d->binding_index.owner == d) markup_free(node->doc, d->binding_index.slots);
   memset(&d->binding_index, 0, sizeof(d->binding_index));
 }
@@ -1063,7 +1063,7 @@ static GMARK_Tree_Status set_binding(GMARK_Tree_Node *node,
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE || !name || !name_length
       || !source || !location || (element_name_length && !element_name))
     return GMARK_TREE_E_INVALID;
-  markup_doctype *d = (markup_doctype *)node;
+  markup_doctype *d = markup_doctype_of(node);
   unsigned syntax_array = 0;
   size_t syntax_position = 0;
   const markup_dtd_syntax *retained = find_doctype_syntax(d, source,
@@ -1164,7 +1164,7 @@ GMARK_Tree_Status markup_doctype_copy_binding(GMARK_Tree_Node *node,
 
 void markup_doctype_clear_bindings(GMARK_Tree_Node *node) {
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE) return;
-  markup_doctype *d = (markup_doctype *)node;
+  markup_doctype *d = markup_doctype_of(node);
   for (size_t i = 0; i < d->binding_count; ++i) {
     if (d->validation_memory_used)
       *d->validation_memory_used -= (d->bindings[i].element_name_length
@@ -1178,7 +1178,7 @@ void markup_doctype_clear_bindings(GMARK_Tree_Node *node) {
 
 void markup_doctype_free_bindings(GMARK_Tree_Node *node) {
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE) return;
-  markup_doctype *d = (markup_doctype *)node;
+  markup_doctype *d = markup_doctype_of(node);
   markup_doctype_clear_bindings(node);
   if (d->validation_memory_used && d->binding_capacity)
     *d->validation_memory_used -= d->binding_capacity * sizeof(*d->bindings);
@@ -1283,14 +1283,14 @@ const char * gmark_tree_node_data(
     case GMARK_TREE_KIND_TEXT:
     case GMARK_TREE_KIND_CDATA:
     case GMARK_TREE_KIND_COMMENT: {
-      const markup_text * t = (const markup_text *)node;
+      const markup_text * t = markup_text_of_const(node);
       if (length) {
         *length = t->length;
       }
       return t->data;
     }
     case GMARK_TREE_KIND_PROCESSING_INSTRUCTION: {
-      const markup_pi * p = (const markup_pi *)node;
+      const markup_pi * p = markup_pi_of_const(node);
       if (length) {
         *length = p->length;
       }
@@ -1319,12 +1319,12 @@ GMARK_Tree_Status gmark_tree_node_set_data(
     case GMARK_TREE_KIND_TEXT:
     case GMARK_TREE_KIND_CDATA:
     case GMARK_TREE_KIND_COMMENT:
-      slot = &((markup_text *)node)->data;
-      len_slot = &((markup_text *)node)->length;
+      slot = &markup_text_of(node)->data;
+      len_slot = &markup_text_of(node)->length;
       break;
     case GMARK_TREE_KIND_PROCESSING_INSTRUCTION:
-      slot = &((markup_pi *)node)->data;
-      len_slot = &((markup_pi *)node)->length;
+      slot = &markup_pi_of(node)->data;
+      len_slot = &markup_pi_of(node)->length;
       break;
     case GMARK_TREE_KIND_ENTITY_REFERENCE:
       return GMARK_TREE_E_INVALID;
@@ -1368,7 +1368,7 @@ GMARK_Tree_Status gmark_tree_node_text_content(
   for (const node_t * n = node; n && status == GMARK_TREE_OK;
       n = gmark_tree_node_next_in_order(node, n, false)) {
     if (n->kind == GMARK_TREE_KIND_TEXT || n->kind == GMARK_TREE_KIND_CDATA) {
-      const markup_text * t = (const markup_text *)n;
+      const markup_text * t = markup_text_of_const(n);
       status = markup_buf_append(&buf, t->data, t->length);
     }
   }
@@ -1385,7 +1385,7 @@ GMARK_Tree_Status gmark_tree_node_text_content(
 
 static const markup_element * as_element(const GMARK_Tree_Node * node) {
   return (node && node->kind == GMARK_TREE_KIND_ELEMENT)
-      ? (const markup_element *)node : NULL;
+      ? markup_element_of_const(node) : NULL;
 }
 
 const char * gmark_tree_element_namespace(const GMARK_Tree_Node * element) {
@@ -1420,33 +1420,33 @@ bool gmark_tree_element_is(const GMARK_Tree_Node * element, const char * ns,
 
 const char * gmark_tree_pi_target(const GMARK_Tree_Node * node) {
   return (node && node->kind == GMARK_TREE_KIND_PROCESSING_INSTRUCTION)
-      ? ((const markup_pi *)node)->target->text : NULL;
+      ? markup_pi_of_const(node)->target->text : NULL;
 }
 
 const char * gmark_tree_doctype_name(const GMARK_Tree_Node * node) {
   return (node && node->kind == GMARK_TREE_KIND_DOCTYPE)
-      ? ((const markup_doctype *)node)->name : NULL;
+      ? markup_doctype_of_const(node)->name : NULL;
 }
 
 const char * gmark_tree_doctype_public_id(const GMARK_Tree_Node * node) {
   return (node && node->kind == GMARK_TREE_KIND_DOCTYPE)
-      ? ((const markup_doctype *)node)->public_id : NULL;
+      ? markup_doctype_of_const(node)->public_id : NULL;
 }
 
 const char * gmark_tree_doctype_system_id(const GMARK_Tree_Node * node) {
   return (node && node->kind == GMARK_TREE_KIND_DOCTYPE)
-      ? ((const markup_doctype *)node)->system_id : NULL;
+      ? markup_doctype_of_const(node)->system_id : NULL;
 }
 
 size_t gmark_tree_doctype_syntax_count(const GMARK_Tree_Node * node) {
   return (node && node->kind == GMARK_TREE_KIND_DOCTYPE)
-      ? ((const markup_doctype *)node)->syntax_count : 0;
+      ? markup_doctype_of_const(node)->syntax_count : 0;
 }
 
 bool gmark_tree_doctype_syntax(const GMARK_Tree_Node * node, size_t index,
     GMARK_Tree_DTD_Syntax * out) {
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE || !out) return false;
-  const markup_doctype * d = (const markup_doctype *)node;
+  const markup_doctype * d = markup_doctype_of_const(node);
   if (index >= d->syntax_count) return false;
   const markup_dtd_syntax * item = &d->syntax[index];
   out->kind = (GMARK_Tree_DTD_Syntax_Kind)item->kind;
@@ -1460,13 +1460,13 @@ bool gmark_tree_doctype_syntax(const GMARK_Tree_Node * node, size_t index,
 size_t gmark_tree_doctype_external_syntax_count(
     const GMARK_Tree_Node * node) {
   return (node && node->kind == GMARK_TREE_KIND_DOCTYPE)
-      ? ((const markup_doctype *)node)->external_syntax_count : 0;
+      ? markup_doctype_of_const(node)->external_syntax_count : 0;
 }
 
 bool gmark_tree_doctype_external_syntax(const GMARK_Tree_Node * node,
     size_t index, GMARK_Tree_DTD_Syntax * out) {
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE || !out) return false;
-  const markup_doctype * d = (const markup_doctype *)node;
+  const markup_doctype * d = markup_doctype_of_const(node);
   if (index >= d->external_syntax_count) return false;
   const markup_dtd_syntax * item = &d->external_syntax[index];
   out->kind = (GMARK_Tree_DTD_Syntax_Kind)item->kind;
@@ -1480,13 +1480,13 @@ bool gmark_tree_doctype_external_syntax(const GMARK_Tree_Node * node,
 size_t gmark_tree_doctype_generated_syntax_count(
     const GMARK_Tree_Node * node) {
   return node && node->kind == GMARK_TREE_KIND_DOCTYPE
-      ? ((const markup_doctype *)node)->generated_syntax_count : 0;
+      ? markup_doctype_of_const(node)->generated_syntax_count : 0;
 }
 
 bool gmark_tree_doctype_generated_syntax(const GMARK_Tree_Node * node,
     size_t index, GMARK_Tree_DTD_Syntax * out) {
   if (!node || node->kind != GMARK_TREE_KIND_DOCTYPE || !out) return false;
-  const markup_doctype * d = (const markup_doctype *)node;
+  const markup_doctype * d = markup_doctype_of_const(node);
   if (index >= d->generated_syntax_count) return false;
   const markup_dtd_syntax * item = &d->generated_syntax[index];
   out->kind = (GMARK_Tree_DTD_Syntax_Kind)item->kind;
@@ -1538,13 +1538,13 @@ bool gmark_tree_node_location(
 
 size_t gmark_tree_text_span_count(const GMARK_Tree_Node * node) {
   if (!node || node->kind != GMARK_TREE_KIND_TEXT) return 0;
-  return ((const markup_text *)node)->span_count;
+  return markup_text_of_const(node)->span_count;
 }
 
 bool gmark_tree_text_span_at(const GMARK_Tree_Node * node, size_t index,
     GMARK_Tree_Text_Span * out) {
   if (!node || node->kind != GMARK_TREE_KIND_TEXT || !out) return false;
-  const markup_text * text = (const markup_text *)node;
+  const markup_text * text = markup_text_of_const(node);
   if (index >= text->span_count) return false;
   *out = text->spans[index];
   return true;
@@ -1556,7 +1556,7 @@ GMARK_Tree_Status markup_text_add_span(GMARK_Tree_Document * doc,
   if (!doc || !node || node->kind != GMARK_TREE_KIND_TEXT || !location) {
     return GMARK_TREE_E_INVALID;
   }
-  markup_text * text = (markup_text *)node;
+  markup_text * text = markup_text_of(node);
   if (text->span_count == text->span_capacity) {
     size_t capacity = text->span_capacity ? text->span_capacity * 2 : 2;
     if (capacity < text->span_capacity
@@ -2223,7 +2223,7 @@ void markup_set_content_unchecked(node_t * element, node_t * fragment) {
   fragment->flags = (uint8_t)(fragment->flags | MARKUP_F_CONTENT);
   element->doc->generation++;
   fragment->parent = element;
-  ((markup_element *)element)->content = fragment;
+  markup_element_of(element)->content = fragment;
 }
 
 void markup_discard_detached(GMARK_Tree_Document * doc, node_t * node) {
@@ -2247,7 +2247,7 @@ GMARK_Tree_Status markup_element_create_atoms(GMARK_Tree_Document * doc,
   if (status != GMARK_TREE_OK) {
     return status;
   }
-  markup_element * e = (markup_element *)node;
+  markup_element * e = markup_element_of(node);
   if (ns) {
     ns->refs++;
   }
@@ -2263,7 +2263,7 @@ GMARK_Tree_Status markup_element_append_attribute(
     GMARK_Tree_Document * doc, node_t * element, markup_atom * ns,
     markup_atom * prefix, const char * local, size_t local_length,
     const char * value, size_t value_length) {
-  markup_element * e = (markup_element *)element;
+  markup_element * e = markup_element_of(element);
   if (e->attr_count == e->attr_capacity) {
     const size_t cap = e->attr_capacity ? e->attr_capacity * 2 : 4;
     if (cap > SIZE_MAX / sizeof(markup_attr)) {
@@ -2303,14 +2303,14 @@ GMARK_Tree_Status markup_element_append_attribute(
 
 GMARK_Tree_Status markup_element_clone_shallow(
     GMARK_Tree_Document * doc, const node_t * src, node_t ** out) {
-  const markup_element * s = (const markup_element *)src;
+  const markup_element * s = markup_element_of_const(src);
   node_t * copy = NULL;
   GMARK_Tree_Status status =
       markup_element_create_atoms(doc, s->ns, s->local, &copy);
   if (status != GMARK_TREE_OK) {
     return status;
   }
-  markup_element * d = (markup_element *)copy;
+  markup_element * d = markup_element_of(copy);
   if (s->prefix) {
     s->prefix->refs++;
     d->prefix = s->prefix;
@@ -2395,7 +2395,7 @@ void markup_move_children_unchecked(node_t * from, node_t * to) {
 
 GMARK_Tree_Status markup_text_append(GMARK_Tree_Document * doc, node_t * node,
     size_t * capacity, const char * bytes, size_t length) {
-  markup_text * t = (markup_text *)node;
+  markup_text * t = markup_text_of(node);
   if (length > SIZE_MAX - t->length - 1) {
     return GMARK_TREE_E_OOM;
   }

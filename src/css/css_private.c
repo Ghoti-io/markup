@@ -135,10 +135,12 @@ static GMARK_CSS_Status add_def(css_arena * arena, const GMARK_CSS_Registry * re
   }
   for (size_t i = 0; i < d.nnames && st == GMARK_CSS_OK; i++) {
     const GMARK_CSS_String * nm = &d.names[i];
-    if (!grow(alloc, (void **)&names->v, &names->cap, names->n + 1, sizeof *names->v)) {
+    void * grown = names->v;
+    if (!grow(alloc, &grown, &names->cap, names->n + 1, sizeof *names->v)) {
       st = GMARK_CSS_E_OOM;
       break;
     }
+    names->v = grown;
     names->v[names->n++] = (name_ref){nm->data, nm->length};
     css_priv_reg r;
     memset(&r, 0, sizeof r);
@@ -167,10 +169,12 @@ static GMARK_CSS_Status add_def(css_arena * arena, const GMARK_CSS_Registry * re
       }
     }
     if (at == regs->n) {
-      if (!grow(alloc, (void **)&regs->v, &regs->cap, regs->n + 1, sizeof *regs->v)) {
+      void * grown = regs->v;
+      if (!grow(alloc, &grown, &regs->cap, regs->n + 1, sizeof *regs->v)) {
         st = GMARK_CSS_E_OOM;
         break;
       }
+      regs->v = grown;
       regs->n++;
     }
     regs->v[at] = r;
@@ -214,9 +218,11 @@ static GMARK_CSS_Status scope_build(css_arena * arena, const GMARK_Allocator * a
   size_t sp = 0, scap = 0;
   GMARK_CSS_Status st = GMARK_CSS_OK;
   const size_t first_reg = regs->n;
-  if (!grow(alloc, (void **)&stack, &scap, 1, sizeof *stack)) {
+  void * grown = stack;
+  if (!grow(alloc, &grown, &scap, 1, sizeof *stack)) {
     return GMARK_CSS_E_OOM;
   }
+  stack = grown;
   if (items) {
     stack[sp++] = (frame){items, NULL, nitems, 0, M_BODY};
   }
@@ -225,11 +231,13 @@ static GMARK_CSS_Status scope_build(css_arena * arena, const GMARK_Allocator * a
   }
   /* "A mixin's parameters define private properties in the mixin body": the names of the parameters are names of the scope, however the body uses them */
   for (size_t i = 0; def && i < def->nparams; i++) {
-    if (!grow(alloc, (void **)&names.v, &names.cap, names.n + 1, sizeof *names.v)) {
+    void * grown = names.v;
+    if (!grow(alloc, &grown, &names.cap, names.n + 1, sizeof *names.v)) {
       gmark_allocator_free(alloc, stack);
       gmark_allocator_free(alloc, names.v);
       return GMARK_CSS_E_OOM;
     }
+    names.v = grown;
     names.v[names.n++] = (name_ref){def->params[i].name, def->params[i].name_len};
   }
   while (sp && st == GMARK_CSS_OK) {
@@ -245,10 +253,12 @@ static GMARK_CSS_Status scope_build(css_arena * arena, const GMARK_Allocator * a
         if (f->mode == M_PRIVATE || f->mode == M_PRIV_GROUP) {
           for (size_t i = 0; i < it->declaration_count; i++) {
             if (is_custom(&it->declarations[i].name)) {
-              if (!grow(alloc, (void **)&names.v, &names.cap, names.n + 1, sizeof *names.v)) {
+              void * grown = names.v;
+              if (!grow(alloc, &grown, &names.cap, names.n + 1, sizeof *names.v)) {
                 st = GMARK_CSS_E_OOM;
                 break;
               }
+              names.v = grown;
               names.v[names.n++] = (name_ref){it->declarations[i].name.data, it->declarations[i].name.length};
             }
           }
@@ -278,10 +288,12 @@ static GMARK_CSS_Status scope_build(css_arena * arena, const GMARK_Allocator * a
     if (next < 0 || !r->has_block || r->content_count == 0) {
       continue;
     }
-    if (!grow(alloc, (void **)&stack, &scap, sp + 1, sizeof *stack)) {
+    void * grown = stack;
+    if (!grow(alloc, &grown, &scap, sp + 1, sizeof *stack)) {
       st = GMARK_CSS_E_OOM;
       break;
     }
+    stack = grown;
     stack[sp++] = (frame){r->contents, NULL, r->content_count, 0, next};
   }
   gmark_allocator_free(alloc, stack);
@@ -410,9 +422,11 @@ typedef struct {
 } bytes;
 
 static bool put(const GMARK_Allocator * a, bytes * b, const char * s, size_t n) {
-  if (!grow(a, (void **)&b->data, &b->cap, b->len + n + 1, 1)) {
+  void * grown = b->data;
+  if (!grow(a, &grown, &b->cap, b->len + n + 1, 1)) {
     return false;
   }
+  b->data = grown;
   if (n) {
     memcpy(b->data + b->len, s, n);
   }
@@ -474,9 +488,11 @@ static GMARK_CSS_Status note(const GMARK_Allocator * a, editvec * e, const css_p
   if (!sc) {
     return GMARK_CSS_OK;
   }
-  if (!grow(a, (void **)&e->v, &e->cap, e->n + 1, sizeof *e->v)) {
+  void * grown = e->v;
+  if (!grow(a, &grown, &e->cap, e->n + 1, sizeof *e->v)) {
     return GMARK_CSS_E_OOM;
   }
+  e->v = grown;
   e->v[e->n++] = (edit){v->span.offset, v->span.end, sc, v->value};
   return GMARK_CSS_OK;
 }
@@ -515,10 +531,12 @@ GMARK_CSS_Status css_priv_rewrite_text(const GMARK_Allocator * alloc, const css_
   memset(&edits, 0, sizeof edits);
   vframe * stack = NULL;
   size_t sp = 0, scap = 0;
-  if (!grow(alloc, (void **)&stack, &scap, 1, sizeof *stack)) {
+  void * grown = stack;
+  if (!grow(alloc, &grown, &scap, 1, sizeof *stack)) {
     st = GMARK_CSS_E_OOM;
   }
   else {
+    stack = grown;
     stack[sp++] = (vframe){tree->values, tree->value_count, 0, false};
   }
   while (st == GMARK_CSS_OK && sp) {
@@ -572,10 +590,12 @@ GMARK_CSS_Status css_priv_rewrite_text(const GMARK_Allocator * alloc, const css_
     if (st != GMARK_CSS_OK) {
       break;
     }
-    if (!grow(alloc, (void **)&stack, &scap, sp + 1, sizeof *stack)) {
+    void * grown = stack;
+    if (!grow(alloc, &grown, &scap, sp + 1, sizeof *stack)) {
       st = GMARK_CSS_E_OOM;
       break;
     }
+    stack = grown;
     f = &stack[sp - 1];   /* the stack may have moved */
     stack[sp++] = (vframe){v->children, v->child_count, 0, style};
   }
