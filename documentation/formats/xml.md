@@ -1134,15 +1134,16 @@ not reproduce as separate defects: an attribute with a colon and no namespace is
 an XML name before it matters, and two attributes that differ only in case cannot both pass the name test
 (one of them is, or is the folded form of, a name HTML does not read back).
 
-**The result.** Default population: 3,442 comparisons on trees with no hazards, 3,409 read as written by both
-parsers; **no tree was read differently by both**; html5lib alone differed on 33, for causes listed in
+**The result.** Default population: 3,445 comparisons on trees with no hazards, 3,410 read as written by both
+parsers; two were read differently by both, one SVG element name (`feDropShadow`) that both references' tables
+predate, a listed `reference-old` class; html5lib alone differed on 33, for causes listed in
 `KNOWN_CAUSES` (no template mode, `hr` in a `select`, `command`, ruby parts, `summary` not special), parse5
 alone on none. Hunts: 240,000 further generated trees (seeds 22 to 27, 40,000 each; earlier hunts of 400,000
 found the defects above and were run on earlier states of the writer) gave 139,378 comparisons on trees with
 no hazards; again none was read differently by both references; html5lib alone differed on 88, every one of a
-listed cause, parse5 alone on none. On trees with hazards, 4,386 comparisons in the default run: 295 read as
-written, 3,958 differ in both references, 88 in html5lib alone, 45 in parse5 alone. html5lib and parse5 read
-7,620 of 7,828 trees alike. `tools/oracle/html_divergences.txt` has 28 lines (21 in the default population,
+listed cause, parse5 alone on none. On trees with hazards, 4,393 comparisons in the default run: 299 read as
+written, 3,961 differ in both references, 88 in html5lib alone, 45 in parse5 alone. html5lib and parse5 read
+7,630 of 7,838 trees alike. `tools/oracle/html_divergences.txt` has 29 lines (22 in the default population,
 7 seen only in hunts), each a first hazard and who differed, or a known cause, with a class and a reason.
 The population also holds a fixed case: one tree for every entry of every vocabulary table in
 `tree_html.c` (and the folded form of each SVG name, which must be a hazard), the ruby parts inside each
