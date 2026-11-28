@@ -416,15 +416,15 @@ check-css-grammar-plants` plants a defect in the library for each requirement.
 `tools/css/WPT_COMMIT`) tests a property by calling the harness's `test_valid_value(property, value, serialization)`,
 `test_invalid_value` and their kin, and those calls are data. `tools/css/extract-wpt-props.py` reads them with a
 lexer and a restricted literal reader and evaluates nothing, following the harness's own rules (the serialization
-defaults to the value only when fewer than three arguments are given; an array means any member). It finds 15,115
-vectors in the markup, SVG and XML pages; the 1,150 source calls whose arguments are loop variables or templates with substitutions
+defaults to the value only when fewer than three arguments are given; an array means any member). It finds 15,828
+vectors in the markup, SVG and XML pages; the 1,159 source calls whose arguments are loop variables or templates with substitutions
 (a call in a loop counts once, whatever its iterations) are counted per
-file in `tools/css/UNEXTRACTED`, and a count that differs fails. The same list names the 917 colour calls that
+file in `tools/css/UNEXTRACTED`, and a count that differs fails. The same list names the 923 colour calls that
 `conformance-css-values` scores through its own interpreter and the support scripts that wrap the harness, so no file that
 mentions a call is silent. `make conformance-css-property` scores the
 5,079 valid, 3,995 invalid and 227 shorthand vectors (a shorthand is held to parse and read back, to write a
 block of its longhands back as the same text, and to expand into the longhand values the page lists: the layer
-of \ref format_css_computed "css-computed.md"; the 4,928 computed-value, 619 selector and 101 rule vectors
+of \ref format_css_computed "css-computed.md"; the 5,176 computed-value, 619 selector and 101 rule vectors
 are extracted and counted but not scored here; an invalid vector passes only when the library says INVALID) and tags each failure by stage: `parse`, `serialize`,
 `roundtrip`, `invalid-accepted` or `expand`.
 
@@ -432,16 +432,18 @@ Every failure is a line of one of two files. `tools/conformance/CSS_PROPERTY_EXC
 page's expectation does not bind (a tentative page, or a draft newer than the pinned data), with the class and the
 sentence of the served draft that decides it. `tools/conformance/CSS_PROPERTY_DEFECTS` holds the cases where
 the page is right and the library is not, each with an owner and what the library lacks; its number has a
-ceiling that only goes down. At this commit 8,688 of the 9,301 pass, 127 are exceptions and 486 are defects:
-92 are the shortest or normalized form in which a specified value is written (the library now writes the
+ceiling that only goes down. Measured at 7d488406: 9,612 of the 9,799 scored vectors pass and the other 187 are
+exceptions; the defects file is empty, and its ceiling is 0. When the defects were last counted by kind (486 of
+them, with 127 exceptions, against 8,688 passes of 9,301) they were these:
+92 were the shortest or normalized form in which a specified value is written (the library now writes the
 most of them: see `gmark_css_property_value_serialize()`, whose result is rewritten by the rules of
 `src/css/css_property_canon.c`, so `display: block flow` is `block`, a position has both components, a
-basic shape has no default); 31 are the pin's (its `line-clamp`, `font-synthesis` and `text-box` are not
-what the pages write); 8 are shorthands (the corner shorthands' order and `background`'s expansion, in
-which one page contradicts another); the rest are grammars of a type the library implements in
+basic shape has no default); 31 were the pin's (its `line-clamp`, `font-synthesis` and `text-box` are not
+what the pages write); 8 were shorthands (the corner shorthands' order and `background`'s expansion, in
+which one page contradicts another); the rest were grammars of a type the library implements in
 code (`calc-size()`, the basic shapes) and of properties. Vectors for the eleven properties the pin lacks
-are listed and never dropped. The `wpt` column of the depth ledger is regenerated from the scored set: 363
-properties pass every vector they have (`background` stopped when its shorthand vectors were first scored:
+(133 of them) are listed and never dropped. The `wpt` column of the depth ledger is regenerated from the scored
+set: 440 properties pass every vector they have (`background` stopped when its shorthand vectors were first scored:
 `tools/css/DEPTH_REGRESSIONS` says why).
 
 **Chromium and Firefox.** `make check-css-property-oracle` asks this library, Chromium 156 and Firefox 158
@@ -507,5 +509,5 @@ grammar; the scored vectors of the next phase find these.
 
 Computed values, shorthand expansion and serialization, inheritance and the cascade; `@property` and
 custom-property registration; registering a type or a selector; the canonical (shortest) serialization of
-the values the rules of `css_property_canon.c` do not yet reach (the 102 defects above). Each is a later
+the values the rules of `css_property_canon.c` do not yet reach. Each is a later
 piece of work; the registry's shapes are made for them.
