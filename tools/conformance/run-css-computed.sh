@@ -229,7 +229,7 @@ for f, es in edits.items():
 PY
 	objs=""
 	for f in $(ls "$scratch/p-$name" | grep '\.c$'); do
-		cc -std=c17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$scratch/p-$name/$f" -o "$scratch/p-$name/$(basename "$f" .c).o"
+		cc -std=c17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$scratch/p-$name/$f" -o "$scratch/p-$name/$(basename "$f" .c).o"
 		objs="$objs $scratch/p-$name/$(basename "$f" .c).o"
 	done
 	build_runner "$scratch/p-$name/runner" $objs

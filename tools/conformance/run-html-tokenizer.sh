@@ -129,7 +129,7 @@ plant() {
 		echo "control $name: the plant did not change html_tokenizer.c ('$pattern' is not there)" >&2
 		exit 1
 	fi
-	cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/html" -I"$root/include" -I"$generated" $cflags -c "$scratch/html_tokenizer.c" -o "$scratch/html_tokenizer.o"
+	cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/html" -I"$root/include" -I"$generated" $cflags -c "$scratch/html_tokenizer.c" -o "$scratch/html_tokenizer.o"
 	cc -O1 -D_GNU_SOURCE -o "$scratch/runner-$name" "$root/tools/conformance/html_tokenizer_suite.c" "$scratch/html_tokenizer.o" \
 		-I"$root/include" -I"$generated" $cflags "$archive" $libs -lm -Wl,-rpath,"$PREFIX/lib/ghoti.io"
 	expect "$name" "$heading" python3 "$suite_py" "$suite" "$scratch/runner-$name" "$exceptions"

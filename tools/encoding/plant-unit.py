@@ -140,7 +140,7 @@ def main(argv):
                 raise SystemExit("plant %s: its text is in %s %d times, not once" % (name, file, source.count(old)))
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(source.replace(old, new))
-            built = subprocess.run(["cc", "-std=c17", "-O1", "-fPIC", "-DGTEXT_BUILD", "-I", os.path.join(tmp, "encoding"), "-I", os.path.join(ROOT, "include"),
+            built = subprocess.run(["cc", "-std=c17", "-O1", "-fPIC", "-DGMARK_BUILD", "-I", os.path.join(tmp, "encoding"), "-I", os.path.join(ROOT, "include"),
                                     "-I", generated] + cflags + ["-c", path, "-o", os.path.join(tmp, "mutant.o")], capture_output=True, text=True)
             if built.returncode != 0:
                 raise SystemExit("plant %s does not compile:\n%s" % (name, built.stderr[-800:]))

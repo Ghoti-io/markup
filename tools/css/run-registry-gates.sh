@@ -171,7 +171,7 @@ plant() {
 	. "$root/tools/conformance/lib.sh"
 	conformance_library
 	cflags=$(PKG_CONFIG_PATH="$PREFIX/share/pkgconfig" pkg-config --cflags $DEP_PCS)
-	cc -std=c17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
+	cc -std=c17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
 		-c "$scratch/$file" -o "$scratch/$base.o"
 	build_report "$scratch/tool-$name" "$scratch/$base.o"
 	"$scratch/tool-$name" > "$scratch/report-$name.tsv" 2>/dev/null || true

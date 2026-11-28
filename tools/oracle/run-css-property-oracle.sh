@@ -175,7 +175,7 @@ if text.count(old) != 1:
     raise SystemExit("the plant's text is in %s %d times, not once: %r" % (src, text.count(old), old))
 open(dst, "w").write(text.replace(old, new))
 PY
-	cc -std=c17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
+	cc -std=c17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
 		-c "$scratch/$file" -o "$scratch/$base_name.o"
 	build_ours "$scratch/ours-$name" "$scratch/$base_name.o"
 	rm -rf "$scratch/plant-$name"

@@ -107,7 +107,7 @@ if text.count(old) != 1:
     raise SystemExit("the plant's text is in %s %d times, not once: %r" % (path, text.count(old), old))
 open(path, "w").write(text.replace(old, new))
 PY
-	cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$scratch/plant/encoding" -I"$root/include" -I"$generated" $cflags \
+	cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$scratch/plant/encoding" -I"$root/include" -I"$generated" $cflags \
 		-c "$scratch/plant/encoding/$file" -o "$scratch/plant/mutant.o"
 	cc -std=gnu17 -D_GNU_SOURCE -O1 -o "$scratch/runner-$name" "$root/tools/oracle/encoding_ours.c" "$scratch/plant/mutant.o" \
 		-I"$root/include" -I"$generated" $cflags "$archive" $libs -lm -Wl,-rpath,"$PREFIX/lib/ghoti.io"

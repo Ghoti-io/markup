@@ -140,7 +140,7 @@ done
 # compile with the warnings off would answer a weaker question than the native
 # build does.
 FLAGS="-pedantic-errors -Wall -Wextra -Werror -Wno-error=unused-function"
-FLAGS="$FLAGS -std=c17 -O2 -g -DGTEXT_BUILD"
+FLAGS="$FLAGS -std=c17 -O2 -g -DGMARK_BUILD"
 
 # **Windows' own macros are part of the question.** <windows.h> (windef.h) defines `near` and `far` as empty macros, and `min`, `max`, `small`, `interface`, `IN`,
 # `OUT`, `OPTIONAL`, `ERROR`, `DELETE`, `CONST`, `VOID`, `BOOL`, `TRUE` and `FALSE` and others besides; a consumer that includes it before this library's headers

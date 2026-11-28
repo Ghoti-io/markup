@@ -138,7 +138,7 @@ source_plant() {
 		echo "control $name: the plant did not change xml_writer.c ('$pattern' is not there)" >&2
 		exit 1
 	fi
-	cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/xml" -I"$root/src/tree" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$scratch/xml_writer.c" -o "$scratch/xml_writer.o"
+	cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/xml" -I"$root/src/tree" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$scratch/xml_writer.c" -o "$scratch/xml_writer.o"
 	cc -std=gnu17 -O1 -o "$scratch/runner-$name" "$root/tools/oracle/html_ours.c" "$scratch/xml_writer.o" \
 		-I"$root/include" -I"$generated" $cflags "$archive" $libs -lm -Wl,-rpath,"$PREFIX/lib/ghoti.io"
 	expect "$name" "$heading" "$detail" \
@@ -160,7 +160,7 @@ tokenizer_plant() {
 		echo "control tok-$name: the plant did not change html_tokenizer.c ('$pattern' is not there)" >&2
 		exit 1
 	fi
-	cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/html" -I"$root/include" -I"$generated" $cflags -c "$scratch/html_tokenizer.c" -o "$scratch/html_tokenizer.o"
+	cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/html" -I"$root/include" -I"$generated" $cflags -c "$scratch/html_tokenizer.c" -o "$scratch/html_tokenizer.o"
 	cc -std=gnu17 -D_GNU_SOURCE -O1 -o "$scratch/trunner-$name" "$root/tools/conformance/html_tokenizer_suite.c" "$scratch/html_tokenizer.o" \
 		-I"$root/include" -I"$generated" $cflags "$archive" $libs -lm -Wl,-rpath,"$PREFIX/lib/ghoti.io"
 	expect "tok-$name" "$heading" "$detail" \
@@ -204,7 +204,7 @@ PY
 		exit 1
 	fi
 	for f in html_tree.c html_tree_modes.c html_tree_foreign.c html_tree_fragment.c; do
-		cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$scratch/tplant/src/html" -I"$root/include" -I"$generated" $cflags \
+		cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$scratch/tplant/src/html" -I"$root/include" -I"$generated" $cflags \
 			-c "$scratch/tplant/src/html/$f" -o "$scratch/tplant/$f.o"
 	done
 	cc -std=gnu17 -D_GNU_SOURCE -O1 -o "$scratch/trree-$name" "$root/tools/conformance/html_tree_suite.c" \

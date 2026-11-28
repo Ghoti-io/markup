@@ -299,7 +299,7 @@ def main(argv):
                     text = text.replace(one, two)
                 open(path, "w").write(text)
                 obj = os.path.join(work, "plant.o")
-                done = sh(["cc", "-std=c17", "-O2", "-fPIC", "-fvisibility=hidden", "-DGTEXT_BUILD", "-I", os.path.join(ROOT, "include"),
+                done = sh(["cc", "-std=c17", "-O2", "-fPIC", "-fvisibility=hidden", "-DGMARK_BUILD", "-I", os.path.join(ROOT, "include"),
                            "-I", generated] + cflags + ["-c", path, "-o", obj])
                 if done.returncode != 0:
                     sys.stderr.write("plant %s did not compile:\n%s" % (name, done.stderr[-3000:]))

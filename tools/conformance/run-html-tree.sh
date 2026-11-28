@@ -76,7 +76,7 @@ if [ "$1" = "--sanitize" ]; then
 	i=0
 	for src in $(find "$root/src" -name '*.c'); do
 		i=$((i + 1))
-		echo "cc -std=gnu17 $san -DGTEXT_BUILD -w -I\"$root/include\" -I\"$generated\" $cflags -c \"$src\" -o \"$objdir/$i.o\""
+		echo "cc -std=gnu17 $san -DGMARK_BUILD -w -I\"$root/include\" -I\"$generated\" $cflags -c \"$src\" -o \"$objdir/$i.o\""
 	done | xargs -P "$(nproc)" -I{} sh -c '{}'
 	cc -D_GNU_SOURCE $san -o "$objdir/runner" "$root/tools/conformance/html_tree_suite.c" "$objdir"/*.o \
 		-I"$root/include" -I"$generated" $cflags $libs -lm -Wl,-rpath,"$PREFIX/lib/ghoti.io"
@@ -234,7 +234,7 @@ PY
 		exit 1
 	fi
 	for f in html_tree.c html_tree_modes.c html_tree_foreign.c html_tree_fragment.c html_api.c html_core.c; do
-		cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$scratch/plant/src/html" -I"$root/include" -I"$generated" $cflags \
+		cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$scratch/plant/src/html" -I"$root/include" -I"$generated" $cflags \
 			-c "$scratch/plant/src/html/$f" -o "$scratch/plant/$f.o"
 	done
 	# A plant in the public layer (html_api.c, html_core.c) is scored by the runner that drives that layer.

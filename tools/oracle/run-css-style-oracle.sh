@@ -196,7 +196,7 @@ print(" ".join(sorted(edits)))
 PY
 	files=$(ls "$scratch/p-$name" | grep '\.c$')
 	for f in $files; do
-		cc -std=c17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$scratch/p-$name/$f" -o "$scratch/p-$name/$(basename "$f" .c).o"
+		cc -std=c17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$scratch/p-$name/$f" -o "$scratch/p-$name/$(basename "$f" .c).o"
 		objs="$objs $scratch/p-$name/$(basename "$f" .c).o"
 	done
 	build_ours "$scratch/p-$name/ours" $objs
@@ -253,7 +253,7 @@ for line in open(os.path.join(root, "tools/conformance/CSS_FUNCTION_PLANTS"), en
             raise SystemExit("the plant %s: its text is in %s %d times, not once" % (name, f[1], text.count(old)))
         open(os.path.join(work, f[1]), "w", encoding="utf-8").write(text.replace(old, new))
 PY
-	cc -std=c17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$scratch/fp-$name/css_substitute.c" -o "$scratch/fp-$name/css_substitute.o"
+	cc -std=c17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$scratch/fp-$name/css_substitute.c" -o "$scratch/fp-$name/css_substitute.o"
 	build_ours "$scratch/fp-$name/ours" "$scratch/fp-$name/css_substitute.o"
 	mkdir -p "$scratch/fp-$name/work"
 	cp "$fbase/population.jsonl" "$scratch/fp-$name/work/"

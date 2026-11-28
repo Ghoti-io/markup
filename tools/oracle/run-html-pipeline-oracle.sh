@@ -119,7 +119,7 @@ if text.count(old) != 1:
 open(dst, "w").write(text.replace(old, new))
 PY
 	dir=$(dirname "$root/src/$file")
-	cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$dir" -I"$root/src/html" -I"$root/src/encoding" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
+	cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$dir" -I"$root/src/html" -I"$root/src/encoding" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
 		-c "$scratch/plant/plant.c" -o "$scratch/plant/plant.o"
 	cc -std=gnu17 -D_GNU_SOURCE -O1 -o "$scratch/runner-$name" "$root/tools/oracle/html_pipeline_ours.c" \
 		"$scratch/plant/plant.o" -I"$root/include" -I"$generated" $cflags "$archive" $libs -lm \

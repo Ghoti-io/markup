@@ -168,7 +168,7 @@ for f, es in edits.items():
 PY
 	objs=""
 	for f in "$scratch/p-$name"/*.c; do
-		cc -std=c17 -O1 -fPIC -DGTEXT_BUILD -w -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$f" -o "${f%.c}.o"
+		cc -std=c17 -O1 -fPIC -DGMARK_BUILD -w -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags -c "$f" -o "${f%.c}.o"
 		objs="$objs ${f%.c}.o"
 	done
 	build_ours "$scratch/p-$name/ours" $objs

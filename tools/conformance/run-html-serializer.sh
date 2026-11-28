@@ -72,7 +72,7 @@ if [ "$1" = "--sanitize" ]; then
 	i=0
 	for src in $(find "$root/src" -name '*.c'); do
 		i=$((i + 1))
-		echo "cc -std=gnu17 $san -DGTEXT_BUILD -I\"$root/include\" -I\"$generated\" $cflags -c \"$src\" -o \"$objdir/$i.o\""
+		echo "cc -std=gnu17 $san -DGMARK_BUILD -I\"$root/include\" -I\"$generated\" $cflags -c \"$src\" -o \"$objdir/$i.o\""
 	done | xargs -P "$(nproc)" -I{} sh -c '{}'
 	cc -D_GNU_SOURCE $san -o "$objdir/runner" "$root/tools/conformance/html_serializer_suite.c" "$objdir"/*.o \
 		-I"$root/include" -I"$generated" $cflags $libs -lm -Wl,-rpath,"$PREFIX/lib/ghoti.io"
@@ -183,7 +183,7 @@ if text.count(old) != 1:
     raise SystemExit("the plant's text is in %s %d times, not once: %r" % (src, text.count(old), old))
 open(dst, "w").write(text.replace(old, new))
 PY
-	cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$root/src/html" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
+	cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$root/src/html" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
 		-c "$scratch/plant/html_serialize.c" -o "$scratch/plant/html_serialize.o"
 	cc -O1 -D_GNU_SOURCE -o "$scratch/runner-$name" "$root/tools/conformance/html_serializer_suite.c" \
 		"$scratch/plant/html_serialize.o" -I"$root/include" -I"$generated" $cflags "$archive" $libs -lm \

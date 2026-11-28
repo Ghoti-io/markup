@@ -126,7 +126,7 @@ plant() {
 			echo "control $name: the plant did not change $file ('$pattern' is not there)" >&2
 			exit 1
 		fi
-		cc -std=c17 -O1 -fPIC -DGTEXT_BUILD -w -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
+		cc -std=c17 -O1 -fPIC -DGMARK_BUILD -w -I"$root/src/css" -I"$root/src" -I"$root/include" -I"$generated" $cflags \
 			-c "$scratch/$file" -o "$scratch/$base.o"
 		cc -O1 -D_GNU_SOURCE -o "$root/build/css-oracle/runner-$name" "$root/tools/conformance/css_syntax_suite.c" "$scratch/$base.o" \
 			-I"$root/include" -I"$generated" $cflags "$archive" $libs -lm -Wl,-rpath,"$PREFIX/lib/ghoti.io"

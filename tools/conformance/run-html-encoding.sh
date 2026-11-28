@@ -178,7 +178,7 @@ PY
 	objs=
 	for f in html/html_sniff.c html/html_api.c html/html_tokenizer.c html/html_tree.c html/html_tree_modes.c encoding/encoding_decode.c; do
 		o="$scratch/plant/$(echo $f | tr / _).o"
-		cc -std=gnu17 -O1 -fPIC -DGTEXT_BUILD -I"$scratch/plant/src/html" -I"$scratch/plant/src/encoding" -I"$root/include" -I"$generated" $cflags \
+		cc -std=gnu17 -O1 -fPIC -DGMARK_BUILD -I"$scratch/plant/src/html" -I"$scratch/plant/src/encoding" -I"$root/include" -I"$generated" $cflags \
 			-c "$scratch/plant/src/$f" -o "$o"
 		objs="$objs $o"
 	done

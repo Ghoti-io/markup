@@ -172,7 +172,7 @@ for o, n in zip(olds, news):
     text = text.replace(o, n)
 open(dst, "w", encoding="utf-8").write(text)
 PY
-	cc -std=c17 -O2 -fPIC -fvisibility=hidden -DGTEXT_BUILD -I"$root/src" -I"$root/include" -I"$generated" -I"$root/src/css" $cflags \
+	cc -std=c17 -O2 -fPIC -fvisibility=hidden -DGMARK_BUILD -I"$root/src" -I"$root/include" -I"$generated" -I"$root/src/css" $cflags \
 		-c "$work/$(basename "$rel")" -o "$work/plant.o" || { echo "control $name: the plant did not compile" >&2; exit 1; }
 	# linked ahead of the archive: the archive's member for the same file is not pulled in
 	cc -O1 -g -D_GNU_SOURCE -o "$work/runner" "$root/tools/conformance/css_mixins_suite.c" -I"$root/include" -I"$generated" $cflags \
