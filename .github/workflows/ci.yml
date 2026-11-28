@@ -310,19 +310,24 @@ jobs:
       # prints the headroom alongside the verdict, and says so when there is
       # more of it than the gate can usefully hold.
       #
-      # 82 is the floor this code was held to before it moved into this
-      # library, measured over the library it came from; this library's own
-      # figure is to be measured, and the floor raised to it. Nothing in the
-      # instrumented run depends on an optional tool, since `make coverage`
-      # clears TEST_GATES and the oracle checks are separate targets. If this
-      # step fails at 82, that is worth reading rather than lowering.
+      # 92 against 93.1% measured on 2026-11-28: 102,935 lines, GCC 16.2.0 at
+      # -O0, over the 240 programs make test runs (19 tests skip by design, as
+      # they do there). The floor is the measured figure rounded down to a
+      # whole percent, less one point, the rule text's floor is set by. It was
+      # 82, text's figure from before this code moved here, which this
+      # library's own measurement could not have reached before: make coverage
+      # failed in the CSS seed replays until it gave them a processor-time
+      # factor. Nothing in the instrumented run depends on an optional tool,
+      # since `make coverage` clears TEST_GATES and the oracle checks are
+      # separate targets. If this step fails at 92, that is worth reading
+      # rather than lowering.
       - name: Fetch the pinned data
         working-directory: markup
         run: for f in tools/*/fetch.sh; do sh "$f" || exit 1; done
 
       - name: Line coverage
         working-directory: markup
-        run: make coverage COVERAGE_MIN=82 PREFIX="$PREFIX"
+        run: make coverage COVERAGE_MIN=92 PREFIX="$PREFIX"
 
   fuzz:
     name: Fuzzers (smoke)
