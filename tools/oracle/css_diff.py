@@ -75,9 +75,22 @@ ASKS = {"tokens": ("tinycss2", "cssparser", "csstree"), "stylesheet": ("tinycss2
 TEXT_MODES = ("tokens", "stylesheet", "declarations", "blocks", "toplevel")
 
 
+# The longest one run of this library's runner may take (CSS_ORACLE_RUNNER_TIMEOUT, seconds). The unedited runner answers 2,500
+# requests in hundredths of a second. A defect that makes it far slower or never return made the gate wait instead of fail: the
+# control remnants-skipped of run-css-oracle.sh --controls takes about 140 ms a request and then minimizes each divergence by
+# running it again and again, for hours, so no run of the controls had ended.
+RUNNER_TIMEOUT = float(os.environ.get("CSS_ORACLE_RUNNER_TIMEOUT") or 120)
+
+
 def run_ours(runner, lines):
     """[(result json or None, end status)] for each request line, from the conformance runner."""
-    done = subprocess.run([runner], input=("\n".join(lines) + "\n").encode("ascii"), capture_output=True)
+    try:
+        done = subprocess.run([runner], input=("\n".join(lines) + "\n").encode("ascii"), capture_output=True, timeout=RUNNER_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        sys.stderr.write("\033[0;31m### the CSS differential failed ###\033[0m\n")
+        sys.stderr.write("  the runner did not answer %d requests within %g s (CSS_ORACLE_RUNNER_TIMEOUT): it is too slow or does not end\n"
+                         % (len(lines), RUNNER_TIMEOUT))
+        sys.exit(1)
     if done.returncode != 0:
         raise SystemExit("the runner exited %d:\n%s" % (done.returncode, done.stderr.decode("utf-8", "replace")[-2000:]))
     out = []

@@ -143,7 +143,9 @@ plant cdc-swallowed "$unexplained" css_tokenizer.c "else if (a == '-' \&\& b == 
 plant number-as-float "$unexplained" css_core.c '  \*out = v;' '  *out = (double)(float)v;'
 plant important-case "$unexplained" css_parser.c '\&\& css_ascii_ieq(\&imp->value, "important")) {' '\&\& imp->value.length == 9 \&\& memcmp(imp->value.data, "important", 9) == 0) {'
 plant custom-property-rule "$unexplained" css_parser.c 'if (looks_like_custom_property(p, base)) {' 'if (0) {'
-plant remnants-skipped "$unexplained" css_parser.c 'remnants(p, s, false);' '(void)0;'
+# Without the remnants of a bad declaration consumed, the parse goes over the same tokens again until a limit stops it: about
+# 140 ms a request where the unedited parser takes microseconds, which the runner's time bound in css_diff.py catches.
+plant remnants-skipped "it is too slow or does not end" css_parser.c 'remnants(p, s, false);' '(void)0;'
 plant bom-over-label "$unexplained" css_decode.c 'if (length >= 3 \&\& b\[0\] == 0xEF \&\& b\[1\] == 0xBB \&\& b\[2\] == 0xBF) {' 'if (0) {'
 plant charset-utf16 "$unexplained" css_decode.c 'if (e == GMARK_ENCODING_UTF_16BE || e == GMARK_ENCODING_UTF_16LE) {' 'if (0) {'
 plant protocol-label "$unexplained" css_decode.c 'if (options \&\& options->protocol_label) {' 'if (0) {'
