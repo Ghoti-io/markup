@@ -145,8 +145,10 @@ their entry points), so a regression is caught without building a fuzzer.
 **The harnesses were seen to fail.** `tools/xml/plant-fuzz.py` copies the repository to
 a scratch directory, makes one edit to one line of the library there, and runs the
 harness for the time budget; it must stop with a report, and the unedited copy must not.
-There are nine plants, six for the fuzzers (one for each row above that names one, the
-strict-comment one, and the library fix this section reports, taken out again) and three for the reference differential, one of which is a *hunt*
+There are twenty plants, seventeen for the fuzzers (one for each row above that names one, the
+strict-comment one, the library fix this section reports, taken out again, and eleven added since for the
+XHTML strict write and for decoding: the legacy encodings and the byte order of UTF-16) and three for the
+reference differential, one of which is a *hunt*
 (a valid UTF-16 document refused, which both references accept, and which the differential's
 classifier must not file as a reference's quirk because a UTF-8 control agrees). Each is
 found inside the default `FUZZ_TIME` of 60 seconds (`FUZZ_ARGS=-seed=1` makes the run the

@@ -738,7 +738,7 @@ value, CSS 2.1's match tokens, and unicode-range tokens everywhere.
   exact at what the parse counted, the failed allocation's answer, linear work,
   two implementations of the comma-separated split agreeing, and An+B read back.
   Its seeds (`tests/fuzz/corpus/css-syntax`, `tools/css/make-fuzz-seeds.py`) are
-  replayed by `make test`; `make check-css-fuzz-plants` plants eleven defects and
+  replayed by `make test`; `make check-css-fuzz-plants` plants twelve defects and
   shows it find each.
 
 - **Byte decode and incremental parser** (`testCssBytes`, `testCssStream`,
@@ -749,7 +749,7 @@ value, CSS 2.1's match tokens, and unicode-range tokens everywhere.
   in the number of feeds. `fuzz_css_bytes` (`make fuzz-run-css-bytes`) adds the
   bytes and the cut points to the fuzzer's inputs; `make check-css-fuzz-plants`
   plants seven defects of the offset map, the stream and the limits besides the
-  eleven of the syntax fuzzer, and shows it find each.
+  twelve of the syntax fuzzer, and shows it find each.
 - **Numbers** (`make check-css-numbers`): the tokenizer reads a number with
   `gmath_decimal_parse` (correctly rounded, so `1e-400`, `5e-324` and a
   two-hundred-digit literal have one answer), the serializer writes the shortest
