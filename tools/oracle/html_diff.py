@@ -104,8 +104,12 @@ MIN_FIXED_FREE = 150
 # 1021 at f2887a3f, 1019 at a05fd725 and unchanged to now. The 81 documents that parse now and did not are 76 XML 1.1
 # documents (eduni/xml-1.1, eduni/namespaces/1.1, ibm/xml-1.1), four of ibm/xml-1.1/not-wf/P77 (not well formed only
 # through the content of an external subset, which a parser that does not read external subsets, the default, cannot see)
-# and eduni/errata-2e/E50.xml. No document that parsed stopped parsing. A different number is a different corpus.
-CORPUS_PINS = {("xmlconf", "NOTPARSED"): 1019, ("wpt", "UNBUILDABLE"): 6}
+# and eduni/errata-2e/E50.xml. No document that parsed stopped parsing. It is 1016 since the XML parser reads every
+# encoding the Encoding module decodes (text's commit ff8626bf, 2026-11-18, before the parser moved to this library):
+# the three documents that parse there and did not at its parent are japanese/weekly-euc-jp.xml,
+# japanese/weekly-iso-2022-jp.xml and japanese/weekly-shift_jis.xml, established the same way, and no document
+# stopped parsing. A different number is a different corpus.
+CORPUS_PINS = {("xmlconf", "NOTPARSED"): 1016, ("wpt", "UNBUILDABLE"): 6}
 
 
 def hunting_run(count, seed):
