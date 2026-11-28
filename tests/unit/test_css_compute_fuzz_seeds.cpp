@@ -36,7 +36,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -54,6 +53,7 @@
 
 #define LLVMFuzzerTestOneInput css_compute_entry
 #include "../fuzz/fuzz_css_compute.cpp"
+#include "../cpu_time.h"
 #undef LLVMFuzzerTestOneInput
 
 namespace {
@@ -121,7 +121,7 @@ TEST_F(CssComputeFuzzSeeds, EverySeedHoldsEveryProperty) {
   // The floor: tools/css/make-fuzz-compute-seeds.py writes about 4,100: every shorthand with its values and with an allocation failed, and the blocks, parents and children.
   constexpr size_t kMinSeeds = 3500;
   ASSERT_GE(files.size(), kMinSeeds) << "the seed corpus is missing from " << dir << "; tools/css/make-fuzz-compute-seeds.py writes it";
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();   // processor time, not wall time (cpu_time.h)
   const size_t compared_before = css_cfuzz::g_fixed_compared;
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
@@ -135,7 +135,7 @@ TEST_F(CssComputeFuzzSeeds, EverySeedHoldsEveryProperty) {
   // Only the compute-mode seeds without a failed allocation reach it (the shorthand and block seeds, and the oom ones, do not): about 530 of the corpus when this was written.
   constexpr size_t kMinCompared = 450;
   EXPECT_GE(compared, kMinCompared) << "only " << compared << " of " << files.size() << " seeds reached the fixed-point comparison";
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   EXPECT_LT(seconds, 60.0 * css_test::slowdown()) << files.size() << " seeds took " << seconds << " s";
 }

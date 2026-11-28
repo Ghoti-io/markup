@@ -34,7 +34,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <functional>
 #include <ostream>
 #include <cstring>
@@ -50,6 +49,7 @@
 #include "../../src/tree/tree_internal.h"
 #include "../../src/xml/xml_internal.h"
 #include "../tree_test_support.h"
+#include "../cpu_time.h"
 
 namespace {
 
@@ -1206,13 +1206,13 @@ GMARK_XML_Status counted(const std::string & text, const GMARK_XML_Parse_Options
 // A billion laughs (3 x 10^9 bytes from under a kilobyte) under the default limits is refused once the amplified size
 // passes the threshold: a few megabytes of linear work. It used to run until the million-reference limit, recording a
 // source for every expansion in a table it searched each time, which took minutes. The bound is on the parser's work
-// counter; the wall clock is only a sanity bound, a hundred times what it takes.
+// counter; the processor time is only a sanity bound, a hundred times what it takes.
 TEST(XmlLimits, BillionLaughsUnderTheDefaultsIsRefusedByTheAmplificationBound) {
   const std::string bomb = billion_laughs(9);
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();
   size_t work = 0;
   EXPECT_EQ(counted(bomb, processing(), &work), GMARK_XML_E_LIMIT_AMPLIFICATION);
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;   // processor time (cpu_time.h)
   // 8 MiB amplified at 3 bytes and 64 a reference is about 125,000 references; the work is a few units each.
   EXPECT_LT(work, (size_t)8 * 1024 * 1024) << "work " << work;
   EXPECT_LT(seconds, 10.0);

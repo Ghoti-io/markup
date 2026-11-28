@@ -37,7 +37,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -51,6 +50,7 @@
 #include <gtest/gtest.h>
 
 #include "../tree_test_support.h"
+#include "../cpu_time.h"
 
 namespace serialize_harness {
 #define LLVMFuzzerTestOneInput serialize_entry
@@ -129,7 +129,7 @@ TEST_F(HtmlSerializeFuzzSeeds, EverySeedHoldsEveryProperty) {
     const std::string path = dir + "/" + name;
     ASSERT_TRUE(std::find(files.begin(), files.end(), path) != files.end()) << path << " is not there";
   }
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();   // processor time, not wall time (cpu_time.h)
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
     const std::string data = slurp(path);
@@ -138,7 +138,7 @@ TEST_F(HtmlSerializeFuzzSeeds, EverySeedHoldsEveryProperty) {
   // Every seed was written to reach a serialization; a replay in which few did is checking the parser's refusals.
   EXPECT_GE(serialize_harness::g_serialized_inputs * 10, files.size() * 9)
       << serialize_harness::g_serialized_inputs << " of " << files.size() << " seeds reached the serializer";
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   EXPECT_LT(seconds, 60.0) << files.size() << " seeds took " << seconds << " s";
 }

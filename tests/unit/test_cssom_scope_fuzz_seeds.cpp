@@ -31,7 +31,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -49,6 +48,7 @@
 
 #define LLVMFuzzerTestOneInput cssom_scope_entry
 #include "../fuzz/fuzz_cssom_scope.cpp"
+#include "../cpu_time.h"
 #undef LLVMFuzzerTestOneInput
 
 namespace {
@@ -116,13 +116,13 @@ TEST_F(CssomScopeFuzzSeeds, EverySeedHoldsEveryProperty) {
   // The floor: tools/css/make-fuzz-scope-seeds.py writes 103.
   constexpr size_t kMinSeeds = 90;
   ASSERT_GE(files.size(), kMinSeeds) << "the seed corpus is missing from " << dir << "; tools/css/make-fuzz-scope-seeds.py writes it";
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();   // processor time, not wall time (cpu_time.h)
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
     const std::string data = slurp(path);
     cssom_scope_entry(reinterpret_cast<const uint8_t *>(data.data()), data.size());
   }
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   EXPECT_LT(seconds, 60.0 * css_test::slowdown()) << files.size() << " seeds took " << seconds << " s";
 }

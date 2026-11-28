@@ -30,7 +30,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -47,6 +46,7 @@
 
 #define LLVMFuzzerTestOneInput cssom_decl_entry
 #include "../fuzz/fuzz_cssom_decl.cpp"
+#include "../cpu_time.h"
 #undef LLVMFuzzerTestOneInput
 
 namespace {
@@ -114,13 +114,13 @@ TEST_F(CssomDeclFuzzSeeds, EverySeedHoldsEveryProperty) {
   // The floor: tools/css/make-fuzz-cssom-seeds.py writes about 270: sheets that use every form the compiler reads, and invalid versions of each, put to trees of several shapes with the options varied.
   constexpr size_t kMinSeeds = 250;
   ASSERT_GE(files.size(), kMinSeeds) << "the seed corpus is missing from " << dir << "; tools/css/make-fuzz-cssom-seeds.py writes it";
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();   // processor time, not wall time (cpu_time.h)
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
     const std::string data = slurp(path);
     cssom_decl_entry(reinterpret_cast<const uint8_t *>(data.data()), data.size());
   }
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   const char * slow_env = std::getenv("GMARK_TEST_SLOWDOWN");   // a known slow host (an emulator, Valgrind, a sanitizer) multiplies the bound, as the other seed replays do
   const double slow = slow_env && std::atof(slow_env) >= 1.0 && std::atof(slow_env) <= 1000.0 ? std::atof(slow_env) : 1.0;

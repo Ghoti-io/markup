@@ -42,7 +42,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -66,6 +65,7 @@
 
 #include "../../src/tree/tree_internal.h"
 #include "../tree_test_support.h"
+#include "../cpu_time.h"
 
 namespace {
 
@@ -703,10 +703,9 @@ TEST(XmlWriter, ADeepScopeWithManyPrefixesIsReadBackAndIsNotQuadratic) {
     deep_scope(c, depth);
     Opts o = defaults();
     o.max_depth = depth + 1;
-    const auto start = std::chrono::steady_clock::now();
+    const double start = test_cpu::seconds();
     const Out out = write_with(c.doc, o);
-    const double seconds =
-        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    const double seconds = test_cpu::seconds() - start;   // processor time (cpu_time.h)
     ASSERT_EQ(out.status, GMARK_XML_OK) << out.r.message;
     // A scan of the scope for each name costs depth squared, about ten billion
     // comparisons here; this takes a fraction of a second.

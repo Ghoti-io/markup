@@ -37,7 +37,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -51,6 +50,7 @@
 #include <gtest/gtest.h>
 
 #include "../tree_test_support.h"
+#include "../cpu_time.h"
 
 namespace encoding_harness {
 #define LLVMFuzzerTestOneInput encoding_entry
@@ -140,7 +140,7 @@ TEST_F(EncodingFuzzSeeds, EverySeedHoldsEveryProperty) {
     const std::string path = dir + "/" + name;
     ASSERT_TRUE(std::find(files.begin(), files.end(), path) != files.end()) << path << " is not there";
   }
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();   // processor time, not wall time (cpu_time.h)
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
     const std::string data = slurp(path);
@@ -153,7 +153,7 @@ TEST_F(EncodingFuzzSeeds, EverySeedHoldsEveryProperty) {
   EXPECT_GE(encoding_harness::g_encoded_inputs * 10, files.size() * 6)
       << encoding_harness::g_encoded_inputs << " of " << files.size() << " seeds reached an encoder";
   EXPECT_EQ(encoding_harness::g_refused_values, 8u);
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   // About five seconds for the 2,600 seeds of a plain build; a sanitizer is up to twenty times slower, and the bound is for a replay that has gone quadratic.
   // (GMARK_TEST_FULL=1 in the environment, the switch of the other multi-byte tests for their sanitizer reductions, lifts the bound to ten times that.)

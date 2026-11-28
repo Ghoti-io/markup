@@ -47,7 +47,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -65,6 +64,7 @@
 #include "../../src/xml/xml_internal.h"
 #include "../tree_test_support.h"
 #include "../xml_replay.h"
+#include "../cpu_time.h"
 
 namespace {
 
@@ -2760,8 +2760,9 @@ TEST(XmlStream, TheReaderSurvivesAllocationFailureAtAnyPoint) {
 
 // ---- time and memory ------------------------------------------------------
 
-double seconds_since(std::chrono::steady_clock::time_point t) {
-  return std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count();
+// Processor time (cpu_time.h): a wait for a processor on a loaded host is not work the stream did.
+double seconds_since(double t) {
+  return test_cpu::seconds() - t;
 }
 
 GMARK_XML_Status ignore(const GMARK_XML_Event *, void *) {
@@ -2773,7 +2774,7 @@ GMARK_XML_Status ignore(const GMARK_XML_Event *, void *) {
 double time_by_bytes(const std::string & doc) {
   GMARK_XML_Stream * s = gmark_xml_stream_new(nullptr, ignore, nullptr);
   EXPECT_NE(s, nullptr);
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();
   GMARK_XML_Status status = GMARK_XML_OK;
   for (size_t i = 0; i < doc.size() && status == GMARK_XML_OK; i++) {
     status = gmark_xml_stream_feed(s, doc.data() + i, 1, nullptr);

@@ -37,7 +37,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -56,6 +55,7 @@
 
 #define LLVMFuzzerTestOneInput css_bytes_entry
 #include "../fuzz/fuzz_css_bytes.cpp"
+#include "../cpu_time.h"
 #undef LLVMFuzzerTestOneInput
 
 namespace {
@@ -138,13 +138,13 @@ TEST_F(CssBytesFuzzSeeds, EverySeedHoldsEveryProperty) {
     const std::string path = dir + "/" + name;
     ASSERT_TRUE(std::find(files.begin(), files.end(), path) != files.end()) << path << " is not there";
   }
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();   // processor time, not wall time (cpu_time.h)
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
     const std::string data = slurp(path);
     css_bytes_entry(reinterpret_cast<const uint8_t *>(data.data()), data.size());
   }
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   // (The bound is for a hang or a quadratic step. A sanitizer or valgrind makes the same work tens of times slower: 95 s under
   // ASan and 176 s under TSan on a 32-thread host, where the release build takes a few seconds.)

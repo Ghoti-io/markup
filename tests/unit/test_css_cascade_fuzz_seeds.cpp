@@ -36,7 +36,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -54,6 +53,7 @@
 
 #define LLVMFuzzerTestOneInput css_cascade_entry
 #include "../fuzz/fuzz_css_cascade.cpp"
+#include "../cpu_time.h"
 #undef LLVMFuzzerTestOneInput
 
 namespace {
@@ -121,13 +121,13 @@ TEST_F(CssCascadeFuzzSeeds, EverySeedHoldsEveryProperty) {
   // The floor: tools/css/make-fuzz-cascade-seeds.py writes about 2,000: each scenario with the losers kept, the winners computed, another flow, an allocation failed at eight places and six variations of its records (contexts, importance, layers, origins, scopes, order).
   constexpr size_t kMinSeeds = 1800;
   ASSERT_GE(files.size(), kMinSeeds) << "the seed corpus is missing from " << dir << "; tools/css/make-fuzz-cascade-seeds.py writes it";
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();   // processor time, not wall time (cpu_time.h)
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
     const std::string data = slurp(path);
     css_cascade_entry(reinterpret_cast<const uint8_t *>(data.data()), data.size());
   }
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   EXPECT_LT(seconds, 60.0 * css_test::slowdown()) << files.size() << " seeds took " << seconds << " s";
 }

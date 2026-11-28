@@ -35,7 +35,6 @@
  * Copyright 2026 by Corey Pennycuff
  */
 
-#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -48,6 +47,7 @@
 
 #include "../../src/tree/tree_internal.h"
 #include "../tree_test_support.h"
+#include "../cpu_time.h"
 
 namespace {
 
@@ -676,9 +676,9 @@ TEST_F(XmlEncodings, ALegacyDocumentWhoseFirstMarkupNeverEndsIsConvertedInLinear
   // the whole text for the `>` each time would take a minute.
   std::string doc = "<?xml version=\"1.0\" encoding=\"windows-1251\" a=\"";
   doc.append(1 << 20, '\xCF');
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();
   Result r = parse(doc);
-  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+  const double ms = (test_cpu::seconds() - start) * 1000.0;   // processor time (cpu_time.h)
   EXPECT_NE(r.status, GMARK_XML_OK);
   EXPECT_LT(ms, 10000) << "the conversion of one megabyte must not grow with the text it has converted";
 }

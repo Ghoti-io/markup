@@ -25,7 +25,6 @@
  * in their size. The check is a ratio of two runs, 4n against n, bounded well below the quadratic 16.
  */
 
-#include <chrono>
 #include <cstdlib>
 #include <functional>
 #include <string>
@@ -36,6 +35,7 @@
 
 #include "../css_cascade_test_support.h"
 #include "../css_test_support.h"
+#include "../cpu_time.h"
 
 using cas::R;
 
@@ -51,9 +51,9 @@ size_t cost_scale() {
 double seconds(const std::function<void()> & fn) {
   double best = 1e9;
   for (int i = 0; i < 3; i++) {
-    const auto t0 = std::chrono::steady_clock::now();
+    const double t0 = test_cpu::seconds();   // processor time (cpu_time.h)
     fn();
-    best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
+    best = std::min(best, test_cpu::seconds() - t0);
   }
   return best;
 }

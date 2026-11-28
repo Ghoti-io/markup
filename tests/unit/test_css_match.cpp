@@ -25,7 +25,6 @@
  * where it is short. The tree is parsed from HTML or XML text and queried by selector, so every test goes through the adapter and the queries as a caller does.
  */
 
-#include <chrono>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -37,6 +36,7 @@
 #include <ghoti.io/markup/tree/tree_query.h>
 
 #include "../css_match_test_support.h"
+#include "../cpu_time.h"
 
 using cmatch::all;
 using cmatch::Doc;
@@ -377,9 +377,9 @@ TEST_F(CssMatch, DirAutoIsReadOncePerElementAndNotOncePerChild) {
   h += "\xD7\x90</div>";
   Doc x;
   ASSERT_TRUE(x.html(h.c_str()));
-  const auto t0 = std::chrono::steady_clock::now();
+  const double t0 = test_cpu::seconds();
   const std::string got = all(x, "i:dir(rtl)");
-  const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  const double sec = test_cpu::seconds() - t0;   // processor time (cpu_time.h)
   EXPECT_GT(got.size(), 20000u) << "the answer is every i, and not an error";
   EXPECT_NE(got[0], '!');
   EXPECT_LT(sec, 2.0) << "the answer was found once for the parent, not once for each of 20,000 children";

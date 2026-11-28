@@ -41,7 +41,6 @@
  */
 
 #include <algorithm>
-#include <chrono>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -61,6 +60,7 @@
 #include "../../tools/conformance/html_tree_dump.h"
 #include "../html_api_test_support.h"
 #include "../tree_test_support.h"
+#include "../cpu_time.h"
 
 namespace api_harness {
 #define LLVMFuzzerTestOneInput api_entry
@@ -144,7 +144,7 @@ TEST_F(HtmlApiFuzzSeeds, EverySeedHoldsEveryProperty) {
     const std::string path = dir + "/" + name;
     ASSERT_TRUE(std::find(files.begin(), files.end(), path) != files.end()) << path << " is not there";
   }
-  const auto start = std::chrono::steady_clock::now();
+  const double start = test_cpu::seconds();   // processor time, not wall time (cpu_time.h)
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
     const std::string data = slurp(path);
@@ -153,7 +153,7 @@ TEST_F(HtmlApiFuzzSeeds, EverySeedHoldsEveryProperty) {
   // The replay is part of `make test`, `test-asan` and `test-tsan`, and has to stay small in all three: about
   // a third of a second normally, and a few seconds under a sanitizer, on the development machine. A minute is
   // the bound; a seed that makes it slow is a find to be fixed or trimmed, not a limit to be raised.
-  const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   EXPECT_LT(seconds, 60.0) << files.size() << " seeds took " << seconds << " s";
 }

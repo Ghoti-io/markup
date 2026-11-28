@@ -37,7 +37,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <ctime>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -55,6 +54,7 @@
 
 #define LLVMFuzzerTestOneInput css_style_entry
 #include "../fuzz/fuzz_css_style.cpp"
+#include "../cpu_time.h"
 #undef LLVMFuzzerTestOneInput
 
 namespace {
@@ -122,14 +122,15 @@ TEST_F(CssStyleFuzzSeeds, EverySeedHoldsEveryProperty) {
   // The floor: tools/css/make-fuzz-style-seeds.py writes about 940: every scenario with each combination of sources and spellings, with small limits, as an HTML element, with an environment and with an allocation failed.
   constexpr size_t kMinSeeds = 900;
   ASSERT_GE(files.size(), kMinSeeds) << "the seed corpus is missing from " << dir << "; tools/css/make-fuzz-style-seeds.py writes it";
-  /* the bound is on the work the replay does, in CPU time of this process: a run beside other jobs (a sanitizer build under load took 67 s of wall time for 31 s of work) is not a slower library */
-  const std::clock_t start = std::clock();
+  /* the bound is on the work the replay does, in CPU time of this process: a run beside other jobs (a sanitizer build under load took 67 s of wall time for 31 s of work) is not a slower library. cpu_time.h
+     rather than std::clock(), which is wall time on Windows and wraps after about 36 minutes where clock_t is 32 bits */
+  const double start = test_cpu::seconds();
   for (const std::string & path : files) {
     std::snprintf(g_current, sizeof g_current, "%s", path.c_str());
     const std::string data = slurp(path);
     css_style_entry(reinterpret_cast<const uint8_t *>(data.data()), data.size());
   }
-  const double seconds = static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC;
+  const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
   EXPECT_LT(seconds, 60.0 * css_test::slowdown()) << files.size() << " seeds took " << seconds << " s";
 }
