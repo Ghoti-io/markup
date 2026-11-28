@@ -2878,7 +2878,7 @@ TEST(HtmlTreeTables, AMarkupTextNodeForgetsItsBufferSizeWhenItsDataIsReplaced) {
     EXPECT_EQ(l3, 1u + 600u);
   }
   gmark_tree_document_free(doc);
-  // The byte sits in padding (tree_tree.c asserts it): no node got bigger.
+  // The byte sits in padding (tree_document.c asserts it): no node got bigger.
   EXPECT_EQ(offsetof(struct GMARK_Tree_Node, line), 4u);
 }
 

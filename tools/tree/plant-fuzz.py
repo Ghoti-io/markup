@@ -57,17 +57,17 @@ TARGET = "tree"
 SEEDS = "tests/fuzz/corpus/tree/"
 
 PLANTS = {
-    "remove-forgets-the-node": ("src/tree/tree_tree.c",
+    "remove-forgets-the-node": ("src/tree/tree_document.c",
                                 "  unlink_child(node);\n  detached_push(node->doc, node);\n  markup_validation_invalidate(node->doc);\n  return GMARK_TREE_OK;\n}\n\nGMARK_Tree_Status gmark_tree_replace",
                                 "  unlink_child(node);\n  markup_validation_invalidate(node->doc);\n  return GMARK_TREE_OK;\n}\n\nGMARK_Tree_Status gmark_tree_replace"),
-    "replace-forgets-the-old-child": ("src/tree/tree_tree.c", "  unlink_child(old_child);\n  detached_push(old_child->doc, old_child);\n",
+    "replace-forgets-the-old-child": ("src/tree/tree_document.c", "  unlink_child(old_child);\n  detached_push(old_child->doc, old_child);\n",
                                       "  unlink_child(old_child);\n"),
-    "node-count-not-released": ("src/tree/tree_tree.c", "  doc->node_count--;\n", "\n"),
-    "stranger-reference-accepted": ("src/tree/tree_tree.c",
+    "node-count-not-released": ("src/tree/tree_document.c", "  doc->node_count--;\n", "\n"),
+    "stranger-reference-accepted": ("src/tree/tree_document.c",
                                     "      && (reference->parent != parent || (reference->flags & MARKUP_F_CONTENT))) {",
                                     "      && (0 && (reference->parent != parent || (reference->flags & MARKUP_F_CONTENT)))) {"),
-    "set-data-length-stale": ("src/tree/tree_tree.c", "  *slot = copy;\n  *len_slot = length;\n  node->cap_log2 = 0;", "  *slot = copy;\n  node->cap_log2 = 0;"),
-    "free-leaks-the-template-content": ("src/tree/tree_tree.c",
+    "set-data-length-stale": ("src/tree/tree_document.c", "  *slot = copy;\n  *len_slot = length;\n  node->cap_log2 = 0;", "  *slot = copy;\n  node->cap_log2 = 0;"),
+    "free-leaks-the-template-content": ("src/tree/tree_document.c",
                                         "    if (cur->flags & MARKUP_F_CONTENT) {\n      ((markup_element *)parent)->content = NULL;\n    }\n    else {\n      parent->first_child = cur->next;\n    }\n    node_release(doc, cur);",
                                         "    if (cur->flags & MARKUP_F_CONTENT) {\n      ((markup_element *)parent)->content = NULL;\n      cur = parent;\n      continue;\n    }\n    else {\n      parent->first_child = cur->next;\n    }\n    node_release(doc, cur);"),
     "clone-failure-keeps-the-copy": ("src/tree/tree_walk.c",

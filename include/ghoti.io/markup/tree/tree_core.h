@@ -26,7 +26,7 @@
  * parsers - XML refuses what is not well formed, HTML never refuses anything -
  * and the same document model, so a consumer that walks inline SVG gets the
  * same shape whether the bytes arrived as a `.svg` file or inside a web page.
- * This header and tree_tree.h are that model; the parsers and writers for
+ * This header and tree_document.h are that model; the parsers and writers for
  * each language are separate headers that produce and consume it.
  *
  * Nothing here reads or writes bytes of any language. See @ref

@@ -133,7 +133,7 @@
 #include <ghoti.io/markup/html/html_core.h>
 #include <ghoti.io/markup/html/html_error.h>
 #include <ghoti.io/markup/macros.h>
-#include <ghoti.io/markup/tree/tree_tree.h>
+#include <ghoti.io/markup/tree/tree_document.h>
 #include <stddef.h>
 
 #ifdef __cplusplus

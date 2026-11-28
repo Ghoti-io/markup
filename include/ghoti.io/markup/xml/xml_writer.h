@@ -178,7 +178,7 @@
 #include <ghoti.io/markup/allocator.h>
 #include <ghoti.io/markup/macros.h>
 #include <ghoti.io/markup/tree/tree_escape.h>
-#include <ghoti.io/markup/tree/tree_tree.h>
+#include <ghoti.io/markup/tree/tree_document.h>
 #include <ghoti.io/markup/xml/xml_core.h>
 #include <stdbool.h>
 #include <stddef.h>

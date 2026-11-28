@@ -1917,7 +1917,7 @@ TEST(MarkupStatus, EveryStatusHasADistinctNonEmptyString) {
 //                      markup_buf_append(): doubling           } ~2^63 bytes
 //                      markup_check_utf8(): NULL with len > 0  } every caller has
 //                                                              } already refused
-//   tree_tree.c      set_attribute(): attribute-array growth overflow
+//   tree_document.c      set_attribute(): attribute-array growth overflow
 //
 // None can be reached through the public API without an allocation of 2^63
 // bytes, which no allocator here would grant and no test could construct, and

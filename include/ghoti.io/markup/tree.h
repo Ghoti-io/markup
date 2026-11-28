@@ -24,7 +24,7 @@
  *
  * Include <ghoti.io/markup/tree.h> to reach the document model XML, XHTML and
  * HTML share: the status codes, options and vocabulary in tree_core.h, the
- * tree in tree_tree.h, the escaping and lexical checks in
+ * tree in tree_document.h, the escaping and lexical checks in
  * tree_escape.h, and the HTML vocabulary in tree_html.h.
  */
 
@@ -40,6 +40,6 @@
 #include <ghoti.io/markup/tree/tree_escape.h>
 #include <ghoti.io/markup/tree/tree_html.h>
 #include <ghoti.io/markup/tree/tree_query.h>
-#include <ghoti.io/markup/tree/tree_tree.h>
+#include <ghoti.io/markup/tree/tree_document.h>
 
 #endif // GHOTI_IO_GMARK_TREE_H

@@ -241,7 +241,7 @@ PLANTS = {
                                "  gmark_allocator_free(&alloc, tb->pend);\n", ""),
     "tree-template-modes-leak": ("html-tree", "src/html/html_tree.c",
                                  "  gmark_allocator_free(&alloc, tb->tmpl);\n", ""),
-    "tree-text-capacity-stale": ("html-tree", "src/tree/tree_tree.c",
+    "tree-text-capacity-stale": ("html-tree", "src/tree/tree_document.c",
                                  "    node->cap_log2 = (uint8_t)log2;\n    *capacity = cap;\n",
                                  "    node->cap_log2 = (uint8_t)(log2 + 3);\n    *capacity = cap;\n"),
     "tree-no-implied-tr": ("html-tree", "src/html/html_tree_modes.c",

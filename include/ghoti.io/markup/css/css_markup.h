@@ -49,7 +49,7 @@
 #include <ghoti.io/markup/css/css_match.h>
 #include <ghoti.io/markup/css/css_sheet.h>
 #include <ghoti.io/markup/macros.h>
-#include <ghoti.io/markup/tree/tree_tree.h>
+#include <ghoti.io/markup/tree/tree_document.h>
 #include <stdbool.h>
 #include <stddef.h>
 

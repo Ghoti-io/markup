@@ -25,7 +25,7 @@
  * The parser reads XML 1.0 (Fifth Edition) or XML 1.1 (Second Edition), selected
  * by the XML declaration (XML 1.0 when absent), and builds a
  * @ref GMARK_Tree_Document; the tree itself is described in
- * tree_tree.h. Well-formedness is the contract: a document that violates it
+ * tree_document.h. Well-formedness is the contract: a document that violates it
  * yields an error with a position and **no tree**.
  *
  * Mirrors csv_core.h: an options struct with a `_default()`, a status enum, an

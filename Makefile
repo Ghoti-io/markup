@@ -1157,7 +1157,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/tree/tree_html.c \
 	src/tree/tree_query.c \
 	src/tree/tree_support.c \
-	src/tree/tree_tree.c \
+	src/tree/tree_document.c \
 	src/tree/tree_walk.c \
 	src/xml/xml_core.c \
 	src/xml/xml_doctype.c \

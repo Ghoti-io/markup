@@ -19,7 +19,7 @@
  */
 
 /**
- * @file tree_tree.h
+ * @file tree_document.h
  * @brief Building, reading and changing a markup document.
  *
  * ## Ownership
@@ -65,8 +65,8 @@
  * does not change anything and may be shared if nobody writes.
  */
 
-#ifndef GHOTI_IO_GMARK_TREE_TREE_TREE_H
-#define GHOTI_IO_GMARK_TREE_TREE_TREE_H
+#ifndef GHOTI_IO_GMARK_TREE_TREE_DOCUMENT_H
+#define GHOTI_IO_GMARK_TREE_TREE_DOCUMENT_H
 
 #include <ghoti.io/markup/macros.h>
 #include <ghoti.io/markup/tree/tree_core.h>
@@ -987,4 +987,4 @@ GMARK_API void gmark_tree_dump(const GMARK_Tree_Node * node, FILE * file);
 }
 #endif
 
-#endif // GHOTI_IO_GMARK_TREE_TREE_TREE_H
+#endif // GHOTI_IO_GMARK_TREE_TREE_DOCUMENT_H

@@ -21,7 +21,7 @@
 /**
  * @file
  *
- * The generation of a Markup document (tree_tree.h, gmark_tree_document_generation()): every change of the document advances it and nothing that only reads does, so that a
+ * The generation of a Markup document (tree_document.h, gmark_tree_document_generation()): every change of the document advances it and nothing that only reads does, so that a
  * consumer which derives something from the tree can skip its walk when the value is the one it saw. Each mutator of the tree, of an attribute, of a node's data, of a
  * template's content, of a doctype's internal subset and of the document mode is asked in turn; each read, a failed change and a node's recorded location are asked not to advance it.
  */

@@ -103,7 +103,7 @@
 #include <ghoti.io/markup/html/html_core.h>
 #include <ghoti.io/markup/macros.h>
 #include <ghoti.io/markup/tree/tree_escape.h>
-#include <ghoti.io/markup/tree/tree_tree.h>
+#include <ghoti.io/markup/tree/tree_document.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

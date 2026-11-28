@@ -42,7 +42,7 @@
 #define GHOTI_IO_GMARK_TREE_TREE_HTML_H
 
 #include <ghoti.io/markup/macros.h>
-#include <ghoti.io/markup/tree/tree_tree.h>
+#include <ghoti.io/markup/tree/tree_document.h>
 #include <stdbool.h>
 
 #ifdef __cplusplus
