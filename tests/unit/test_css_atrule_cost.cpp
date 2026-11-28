@@ -59,11 +59,22 @@ double seconds(const std::function<void()> & fn) {
 }
 
 // Time `make(n)` at n and 4n; linear work grows by about 4, quadratic by 16.
+//
+// On a clock that moves in coarse steps the run at n can read as no time at all and the one at 4n as two steps, which failed the
+// bound with work that had grown by four (a Windows process clock: "0 s at 1000, 0.02 s at 4000"). So n is doubled, at most six
+// times, until the run at n takes twenty steps of the clock, and the floor of the bound is never below twenty steps. On Linux the
+// clock's step is far below a run's time and neither changes anything.
 void expect_linear(const char * what, size_t n, const std::function<std::function<void()>(size_t)> & make) {
   n *= cost_scale();
-  const double small = seconds(make(n));
+  const double tick = test_cpu::granularity();
+  double small = seconds(make(n));
+  for (int doubling = 0; small < 20.0 * tick && doubling < 6; doubling++) {
+    n *= 2;
+    small = seconds(make(n));
+  }
   const double big = seconds(make(4 * n));
-  EXPECT_LT(big, std::max(small, 0.002) * 10.0) << what << ": " << small << " s at " << n << ", " << big << " s at " << 4 * n;
+  EXPECT_LT(big, std::max({small, 0.002, 20.0 * tick}) * 10.0)
+      << what << ": " << small << " s at " << n << ", " << big << " s at " << 4 * n << " (the clock moves by " << tick << " s)";
 }
 
 void build_set(const std::string & css, size_t expect_entries) {

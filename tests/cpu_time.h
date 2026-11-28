@@ -47,6 +47,7 @@
 #ifndef GHOTI_IO_GMARK_TESTS_CPU_TIME_H
 #define GHOTI_IO_GMARK_TESTS_CPU_TIME_H
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -88,6 +89,30 @@ inline double seconds() {
   }
   return static_cast<double>(ts.tv_sec) + static_cast<double>(ts.tv_nsec) / 1e9;
 #endif
+}
+
+/// The step this clock is seen to move by, measured once by spinning until a reading changes, three times over: well under a microsecond
+/// on Linux, a scheduler tick (10 to 16 ms) for a Windows process clock. A run shorter than a few of these reads as no time at all, so a
+/// test that compares the times of two runs makes the shorter one longer than that first. A clock that does not move while it is spun on
+/// stops the test, as one that cannot be read does.
+inline double granularity() {
+  static const double step = [] {
+    double largest = 0.0;
+    for (int i = 0; i < 3; i++) {
+      const double t0 = seconds();
+      double t1 = t0;
+      for (long spins = 0; t1 == t0; spins++) {
+        if (spins > 2000000000L) {
+          std::fprintf(stderr, "cpu_time.h: the processor clock did not move\n");
+          std::abort();
+        }
+        t1 = seconds();
+      }
+      largest = std::max(largest, t1 - t0);
+    }
+    return largest;
+  }();
+  return step;
 }
 
 }  // namespace test_cpu
