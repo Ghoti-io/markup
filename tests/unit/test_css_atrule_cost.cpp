@@ -48,11 +48,14 @@ size_t cost_scale() {
   return v > 0 ? static_cast<size_t>(v) : 1;
 }
 
-double seconds(const std::function<void()> & fn) {
+// The best of three timings of `reps` calls of fn.
+double seconds(const std::function<void()> & fn, int reps) {
   double best = 1e9;
   for (int i = 0; i < 3; i++) {
     const double t0 = test_cpu::seconds();   // processor time (cpu_time.h)
-    fn();
+    for (int r = 0; r < reps; r++) {
+      fn();
+    }
     best = std::min(best, test_cpu::seconds() - t0);
   }
   return best;
@@ -61,20 +64,24 @@ double seconds(const std::function<void()> & fn) {
 // Time `make(n)` at n and 4n; linear work grows by about 4, quadratic by 16.
 //
 // On a clock that moves in coarse steps the run at n can read as no time at all and the one at 4n as two steps, which failed the
-// bound with work that had grown by four (a Windows process clock: "0 s at 1000, 0.02 s at 4000"). So n is doubled, at most six
-// times, until the run at n takes twenty steps of the clock, and the floor of the bound is never below twenty steps. On Linux the
-// clock's step is far below a run's time and neither changes anything.
+// bound with work that had grown by four (a Windows process clock: "0 s at 1000, 0.02 s at 4000"). So each timing is of `reps`
+// calls, the same number at both sizes, doubled (to at most 4096) until the calls at n take twenty steps of the clock, and the floor
+// of the bound is never below twenty steps. The sizes stay what they are: several shapes meet a limit of the library at a larger n.
+// On Linux the clock's step is far below a run's time, reps stays 1, and the test is what it was.
 void expect_linear(const char * what, size_t n, const std::function<std::function<void()>(size_t)> & make) {
   n *= cost_scale();
   const double tick = test_cpu::granularity();
-  double small = seconds(make(n));
-  for (int doubling = 0; small < 20.0 * tick && doubling < 6; doubling++) {
-    n *= 2;
-    small = seconds(make(n));
+  const std::function<void()> at_n = make(n);
+  int reps = 1;
+  double small = seconds(at_n, reps);
+  while (small < 20.0 * tick && reps < 4096) {
+    reps *= 2;
+    small = seconds(at_n, reps);
   }
-  const double big = seconds(make(4 * n));
-  EXPECT_LT(big, std::max({small, 0.002, 20.0 * tick}) * 10.0)
-      << what << ": " << small << " s at " << n << ", " << big << " s at " << 4 * n << " (the clock moves by " << tick << " s)";
+  const double big = seconds(make(4 * n), reps);
+  EXPECT_LT(big, std::max({small, 0.002 * reps, 20.0 * tick}) * 10.0)
+      << what << ": " << small << " s at " << n << ", " << big << " s at " << 4 * n << " (" << reps << " calls each; the clock moves by "
+      << tick << " s)";
 }
 
 void build_set(const std::string & css, size_t expect_entries) {
