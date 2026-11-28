@@ -265,7 +265,10 @@ def splice(rng, text, snippet, k):
         return text + snippet
     for _ in range(k):
         i = rng.randrange(len(parts) - 1)
-        parts[i] = parts[i] + snippet
+        # parts[i] ends just before a `>` and parts[i + 1] begins just after it: the snippet goes at the start of the next part, which
+        # is text. Appended to parts[i] it landed inside the tag (`<p` and a U+1F600 before its `>`, `size=4a` and a U+00A0), which rewrote names and attribute values and
+        # broke the constructs a vector is there for: the Noah's Ark vectors of tests23.dat lost their equal attribute lists that way.
+        parts[i + 1] = snippet + parts[i + 1]
     return ">".join(parts)
 
 
