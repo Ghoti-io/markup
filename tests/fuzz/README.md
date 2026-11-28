@@ -219,8 +219,8 @@ Seeds (`tests/fuzz/corpus/html-tree`) are made from the web-platform-tests tree-
 hand-chosen cases and a few deep and wide inputs by `tools/html/make-tree-fuzz-seeds.py`;
 `reproducer-*.seed` are finds kept because they no longer fail and are replayed by `make test`
 (`tests/unit/test_html_tree_fuzz_seeds.cpp`, which replays every seed). `make check-html-fuzz-plants`
-(`tools/html/plant-fuzz.py`) plants six defects in a copy of the tree builder: two are found by replaying a
-seed, four must be found by the time-boxed search from the seeds, as the unedited control (`control-tree`)
+(`tools/html/plant-fuzz.py`) plants twenty-one defects in a copy of the tree builder: eight are found by replaying a
+seed, thirteen must be found by the time-boxed search from the seeds, as the unedited control (`control-tree`)
 must stay silent under it.
 
 ## Fuzzing the public HTML API
@@ -259,7 +259,7 @@ not, so an error at the end of a numeric character reference had another offset 
 Seeds (`tests/fuzz/corpus/html`, 936) are every third seed of the tree builder's corpus with the fifth byte added, 35 of the API's
 own (byte order marks whole, cut and half-formed; more errors than the cap; the empty input), and the encoding
 world's (a certain label, a `<meta>` early and late, a tentative label overridden, `ignore_meta`, ill-formed bytes, the end of the input
-inside a tag, errors in the middle of a run of text, byte order marks of three kinds: for each of twenty encodings), made by `tools/html/make-api-fuzz-seeds.py`. The script leaves `reproducer-*.seed` alone, so a find can be kept there once the fuzzer has made one (there are none yet).
+inside a tag, errors in the middle of a run of text, byte order marks of three kinds: for each of twenty encodings), made by `tools/html/make-api-fuzz-seeds.py`. The script leaves `reproducer-*.seed` alone, so a find can be kept there once the fuzzer has made one (there are two: `reproducer-incremental-parser-options-document*.seed`).
 `tests/unit/test_html_api_fuzz_seeds.cpp` replays every seed in `make test`. `make check-html-fuzz-plants`
 (`tools/html/plant-fuzz.py`) plants twenty-one defects in a copy of the layer, each replayed from a seed, as the unedited
 control (`control-api`) must stay silent under the search.
