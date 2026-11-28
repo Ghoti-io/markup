@@ -49,6 +49,10 @@ extern "C" {
  * overflow of `nitems * size` as an allocation failure and return NULL rather
  * than allocating a truncated block, and a zero-size request should return a
  * usable non-NULL pointer, so that NULL always means failure.
+ *
+ * A NULL `GMARK_Allocator *` anywhere in this library means "use
+ * gmark_allocator_default()", so every function taking one may be called
+ * without one.
  */
 typedef GCU_Allocator GMARK_Allocator;
 
@@ -58,6 +62,48 @@ typedef GCU_Allocator GMARK_Allocator;
  * @return Pointer to a process-global allocator instance.
  */
 GMARK_API const GMARK_Allocator * gmark_allocator_default(void);
+
+/**
+ * @brief Allocate through an allocator, defaulting when none is supplied.
+ *
+ * @param allocator The allocator to use, or NULL for the default.
+ * @param size The number of bytes requested.
+ * @return The allocated memory, or NULL on failure.
+ */
+GMARK_API void * gmark_allocator_malloc(
+    const GMARK_Allocator * allocator, size_t size);
+
+/**
+ * @brief Allocate zeroed memory through an allocator.
+ *
+ * @param allocator The allocator to use, or NULL for the default.
+ * @param nitems The number of items to allocate.
+ * @param size The size of each item.
+ * @return The allocated memory, or NULL on failure (including overflow).
+ */
+GMARK_API void * gmark_allocator_calloc(
+    const GMARK_Allocator * allocator, size_t nitems, size_t size);
+
+/**
+ * @brief Resize an allocation through an allocator.
+ *
+ * @param allocator The allocator to use, or NULL for the default.
+ * @param ptr The allocation to resize, or NULL to allocate afresh.
+ * @param size The new size in bytes.
+ * @return The resized memory, or NULL on failure, in which case `ptr` is
+ *   still valid.
+ */
+GMARK_API void * gmark_allocator_realloc(
+    const GMARK_Allocator * allocator, void * ptr, size_t size);
+
+/**
+ * @brief Release an allocation through an allocator.
+ *
+ * @param allocator The allocator to use, or NULL for the default.
+ * @param ptr The allocation to release. NULL is ignored.
+ */
+GMARK_API void gmark_allocator_free(
+    const GMARK_Allocator * allocator, void * ptr);
 
 #ifdef __cplusplus
 }

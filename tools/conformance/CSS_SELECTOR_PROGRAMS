@@ -1,0 +1,9 @@
+# tools/css/plant-selectors.py: the test programs a plant may name besides "selector" (key, source under tests/)
+selector-seeds	test_css_selector_fuzz_seeds.cpp
+match	test_css_match.cpp
+match-cost	test_css_match_cost.cpp
+match-seeds	test_css_match_fuzz_seeds.cpp
+sheet	test_css_sheet.cpp
+sheet-cost	test_css_sheet_cost.cpp
+sheet-seeds	test_css_sheet_fuzz_seeds.cpp
+match-oom	test_css_match_oom.cpp

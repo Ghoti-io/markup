@@ -1,0 +1,269 @@
+# The CSSOM interface ledger: one row for every member of the interfaces of the CSSOM family in the pinned WebIDL (tools/css/WEBREF_IDL_SHA256), checked by tools/css/check-cssom-ledger.py
+# interface	member	kind	idl file	status	api or reason	test
+# ahead: not in the pinned IDL; a CSSWG resolution adds it (the issue is the idl file column); checked like implemented, and a gate failure once the pinned IDL has it
+# implemented: the API (comma separated; each is declared in an installed header) and a test program of tests/ that calls the first; binding: the member is the binding's (a Promise, an event handler, a dictionary of an event), with the reason; out: this library has no such member, with the reason
+MediaList	mediaText	attribute	cssom	implemented	gmark_cssom_media_text,gmark_cssom_media_set_text	test_cssom_media.cpp
+MediaList	length	attribute	cssom	implemented	gmark_cssom_media_length	test_cssom_media.cpp
+MediaList	item	operation	cssom	implemented	gmark_cssom_media_item	test_cssom_media.cpp
+MediaList	appendMedium	operation	cssom	implemented	gmark_cssom_media_append	test_cssom_media.cpp
+MediaList	deleteMedium	operation	cssom	implemented	gmark_cssom_media_delete	test_cssom_media.cpp
+StyleSheet	type	attribute	cssom	implemented	gmark_cssom_sheet_type	test_cssom_sheet.cpp
+StyleSheet	href	attribute	cssom	implemented	gmark_cssom_sheet_href	test_cssom_sheet.cpp
+StyleSheet	ownerNode	attribute	cssom	implemented	gmark_cssom_sheet_owner_node	test_cssom_document.cpp
+StyleSheet	parentStyleSheet	attribute	cssom	implemented	gmark_cssom_sheet_owner_rule,gmark_cssom_rule_parent_sheet	test_cssom_imports.cpp
+StyleSheet	title	attribute	cssom	implemented	gmark_cssom_sheet_title	test_cssom_markup.cpp
+StyleSheet	media	attribute	cssom	implemented	gmark_cssom_sheet_media	test_cssom_media.cpp
+StyleSheet	disabled	attribute	cssom	implemented	gmark_cssom_sheet_disabled,gmark_cssom_sheet_set_disabled	test_cssom_markup.cpp
+CSSStyleSheet	constructor	constructor	cssom	implemented	gmark_cssom_sheet_new_constructed	test_cssom_media.cpp
+CSSStyleSheet	ownerRule	attribute	cssom	implemented	gmark_cssom_sheet_owner_rule	test_cssom_imports.cpp
+CSSStyleSheet	cssRules	attribute	cssom	implemented	gmark_cssom_sheet_rules	test_cssom_sheet.cpp
+CSSStyleSheet	insertRule	operation	cssom	implemented	gmark_cssom_sheet_insert_rule	test_cssom_insert.cpp
+CSSStyleSheet	deleteRule	operation	cssom	implemented	gmark_cssom_sheet_delete_rule	test_cssom_insert.cpp
+CSSStyleSheet	replace	operation	cssom	implemented	gmark_cssom_sheet_replace_begin,gmark_cssom_sheet_replace_complete	test_cssom_media.cpp
+CSSStyleSheet	replaceSync	operation	cssom	implemented	gmark_cssom_sheet_replace_sync	test_cssom_media.cpp
+CSSStyleSheetInit	baseURL	key	cssom	implemented	gmark_cssom_sheet_base_url	test_cssom_sheet.cpp
+CSSStyleSheetInit	media	key	cssom	implemented	gmark_cssom_sheet_new_constructed	test_cssom_media.cpp
+CSSStyleSheetInit	disabled	key	cssom	implemented	gmark_cssom_sheet_new_constructed	test_cssom_media.cpp
+CSSStyleSheet	rules	attribute	cssom	implemented	gmark_cssom_sheet_rules	test_cssom_sheet.cpp
+CSSStyleSheet	addRule	operation	cssom	implemented	gmark_cssom_sheet_add_rule	test_cssom_insert.cpp
+CSSStyleSheet	removeRule	operation	cssom	implemented	gmark_cssom_sheet_remove_rule	test_cssom_insert.cpp
+StyleSheetList	item	operation	cssom	implemented	gmark_cssom_scope_sheet_at	test_cssom_document.cpp
+StyleSheetList	length	attribute	cssom	implemented	gmark_cssom_scope_sheet_count	test_cssom_document.cpp
+DocumentOrShadowRoot	styleSheets	attribute	cssom	implemented	gmark_cssom_scope_sheet_at,gmark_cssom_scope_sheet_count	test_cssom_document.cpp
+DocumentOrShadowRoot	adoptedStyleSheets	attribute	cssom	implemented	gmark_cssom_scope_adopted_set,gmark_cssom_scope_adopted_at	test_cssom_document.cpp
+LinkStyle	sheet	attribute	cssom	implemented	gmark_cssom_markup_sheet_of	test_cssom_markup.cpp
+CSSRuleList	item	operation	cssom	implemented	gmark_cssom_rule_list_at	test_cssom_rules.cpp
+CSSRuleList	length	attribute	cssom	implemented	gmark_cssom_rule_list_length	test_cssom_rules.cpp
+CSSRule	cssText	attribute	cssom	implemented	gmark_cssom_rule_css_text	test_cssom_serialize.cpp
+CSSRule	parentRule	attribute	cssom	implemented	gmark_cssom_rule_parent_rule	test_cssom_rules.cpp
+CSSRule	parentStyleSheet	attribute	cssom	implemented	gmark_cssom_rule_parent_sheet	test_cssom_rules.cpp
+CSSRule	type	attribute	cssom	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSRule	STYLE_RULE	const	cssom	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSRule	CHARSET_RULE	const	cssom	binding	a constant of the interface that a binding defines; gmark_cssom_rule_type() never returns it because an @charset is not a rule (CSSOM: "ignored")	-
+CSSRule	IMPORT_RULE	const	cssom	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSRule	MEDIA_RULE	const	cssom	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSRule	FONT_FACE_RULE	const	cssom	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSRule	PAGE_RULE	const	cssom	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSRule	MARGIN_RULE	const	cssom	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSRule	NAMESPACE_RULE	const	cssom	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSStyleRule	selectorText	attribute	cssom	implemented	gmark_cssom_rule_selector_text,gmark_cssom_rule_set_selector_text	test_cssom_setters.cpp
+CSSStyleRule	style	attribute	cssom	implemented	gmark_cssom_rule_style	test_cssom_rules.cpp
+CSSImportRule	href	attribute	cssom	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSImportRule	media	attribute	cssom	implemented	gmark_cssom_rule_media	test_cssom_media.cpp
+CSSImportRule	styleSheet	attribute	cssom	implemented	gmark_cssom_import_rule_sheet	test_cssom_imports.cpp
+CSSImportRule	layerName	attribute	cssom	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSImportRule	supportsText	attribute	cssom	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSGroupingRule	cssRules	attribute	cssom	implemented	gmark_cssom_rule_css_rules	test_cssom_rules.cpp
+CSSGroupingRule	insertRule	operation	cssom	implemented	gmark_cssom_rule_insert_rule	test_cssom_insert.cpp
+CSSGroupingRule	deleteRule	operation	cssom	implemented	gmark_cssom_rule_delete_rule	test_cssom_insert.cpp
+CSSPageDescriptors	margin	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageDescriptors	marginTop	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageDescriptors	marginRight	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageDescriptors	marginBottom	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageDescriptors	marginLeft	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageDescriptors	top	attribute	cssom	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPageDescriptors	right	attribute	cssom	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPageDescriptors	bottom	attribute	cssom	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPageDescriptors	left	attribute	cssom	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPageDescriptors	size	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageDescriptors	pageOrientation	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageDescriptors	orientation	attribute	cssom	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPageDescriptors	marks	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageDescriptors	bleed	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPageRule	selectorText	attribute	cssom	implemented	gmark_cssom_rule_selector_text,gmark_cssom_rule_set_selector_text	test_cssom_setters.cpp
+CSSPageRule	style	attribute	cssom	implemented	gmark_cssom_rule_style	test_cssom_setters.cpp
+CSSMarginRule	name	attribute	cssom	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSMarginRule	style	attribute	cssom	implemented	gmark_cssom_rule_style	test_cssom_setters.cpp
+CSSNamespaceRule	namespaceURI	attribute	cssom	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSNamespaceRule	prefix	attribute	cssom	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSStyleDeclaration	cssText	attribute	cssom	implemented	gmark_cssom_decl_css_text,gmark_cssom_decl_set_css_text	test_cssom_decl.cpp
+CSSStyleDeclaration	length	attribute	cssom	implemented	gmark_cssom_decl_length	test_cssom_decl.cpp
+CSSStyleDeclaration	item	operation	cssom	implemented	gmark_cssom_decl_item	test_cssom_decl.cpp
+CSSStyleDeclaration	getPropertyValue	operation	cssom	implemented	gmark_cssom_decl_get_property_value	test_cssom_decl.cpp
+CSSStyleDeclaration	getPropertyPriority	operation	cssom	implemented	gmark_cssom_decl_get_property_priority	test_cssom_decl.cpp
+CSSStyleDeclaration	setProperty	operation	cssom	implemented	gmark_cssom_decl_set_property	test_cssom_decl.cpp
+CSSStyleDeclaration	removeProperty	operation	cssom	implemented	gmark_cssom_decl_remove_property	test_cssom_decl.cpp
+CSSStyleDeclaration	parentRule	attribute	cssom	implemented	gmark_cssom_decl_owner	test_cssom_decl.cpp
+CSSStyleProperties	cssFloat	attribute	cssom	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_decl.cpp
+ElementCSSInlineStyle	style	attribute	cssom	implemented	gmark_cssom_inline_style	test_cssom_inline.cpp
+Window	getComputedStyle	operation	cssom	implemented	gmark_cssom_computed_style	test_cssom_computed.cpp
+CSS	escape	operation	cssom	implemented	gmark_cssom_escape	test_cssom_util.cpp
+CSSRule	SUPPORTS_RULE	const	css-conditional	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSConditionRule	conditionText	attribute	css-conditional	implemented	gmark_cssom_rule_condition_text	test_cssom_setters.cpp
+CSSMediaRule	media	attribute	css-conditional	implemented	gmark_cssom_rule_media	test_cssom_media.cpp
+CSSMediaRule	matches	attribute	css-conditional	out	the attribute is in the pinned IDL only; neither pinned browser has it (tools/oracle/css_cssom_idl_probe.json) and no served sentence says what it answers, so there is nothing to implement but a guess	-
+CSSSupportsRule	matches	attribute	css-conditional	out	the attribute is in the pinned IDL only; neither pinned browser has it (tools/oracle/css_cssom_idl_probe.json) and no served sentence says what it answers, so there is nothing to implement but a guess	-
+CSS	supports	operation	css-conditional	implemented	gmark_cssom_supports,gmark_cssom_supports_text	test_cssom_media_query.cpp
+CSSContainerCondition	name	key	css-conditional-5	out	a key of the dictionary CSSContainerRule.conditions holds, which is not built (see that row); the dictionary has no object to give it to	-
+CSSContainerCondition	query	key	css-conditional-5	out	a key of the dictionary CSSContainerRule.conditions holds, which is not built (see that row); the dictionary has no object to give it to	-
+CSSContainerRule	containerName	attribute	css-conditional-5	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSContainerRule	containerQuery	attribute	css-conditional-5	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSContainerRule	conditions	attribute	css-conditional-5	out	both pinned browsers have the attribute (tools/oracle/css_cssom_idl_probe.json) but the served text pinned here is the IDL line only: what it holds for a container rule with a name and a query, and for none, is not stated, so it is listed as not built until a served sentence and the browsers' recorded answers are pinned	-
+CSSSupportsConditionRule	name	attribute	css-conditional-5	out	the interface is in the pinned IDL of a newer draft; neither pinned browser has the member (tools/oracle/css_cssom_idl_probe.json) and no served sentence defines it, so it is not built	-
+CSSNestedDeclarations	style	attribute	css-nesting	implemented	gmark_cssom_rule_style	test_cssom_rules.cpp
+CSSLayerBlockRule	name	attribute	css-cascade	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSLayerStatementRule	nameList	attribute	css-cascade	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSScopeRule	start	attribute	css-cascade-6	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSScopeRule	end	attribute	css-cascade-6	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSRule	COUNTER_STYLE_RULE	const	css-counter-styles	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSCounterStyleRule	name	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	system	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	symbols	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	additiveSymbols	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	negative	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	prefix	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	suffix	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	range	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	pad	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	speakAs	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCounterStyleRule	fallback	attribute	css-counter-styles	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSRule	KEYFRAMES_RULE	const	css-animations	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSRule	KEYFRAME_RULE	const	css-animations	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSKeyframeRule	keyText	attribute	css-animations	implemented	gmark_cssom_rule_key_text,gmark_cssom_rule_set_key_text	test_cssom_setters.cpp
+CSSKeyframeRule	style	attribute	css-animations	implemented	gmark_cssom_rule_style	test_cssom_setters.cpp
+CSSKeyframesRule	name	attribute	css-animations	implemented	gmark_cssom_rule_get_attribute,gmark_cssom_rule_set_attribute	test_cssom_setters.cpp
+CSSKeyframesRule	cssRules	attribute	css-animations	implemented	gmark_cssom_rule_css_rules	test_cssom_rules.cpp
+CSSKeyframesRule	length	attribute	css-animations	implemented	gmark_cssom_rule_list_length	test_cssom_rules.cpp
+CSSKeyframesRule	getter	getter	css-animations	implemented	gmark_cssom_rule_list_at	test_cssom_rules.cpp
+CSSKeyframesRule	appendRule	operation	css-animations	implemented	gmark_cssom_keyframes_append_rule	test_cssom_insert.cpp
+CSSKeyframesRule	deleteRule	operation	css-animations	implemented	gmark_cssom_keyframes_delete_rule	test_cssom_insert.cpp
+CSSKeyframesRule	findRule	operation	css-animations	implemented	gmark_cssom_keyframes_find_rule	test_cssom_insert.cpp
+CSSRule	FONT_FEATURE_VALUES_RULE	const	css-fonts	implemented	gmark_cssom_rule_type	test_cssom_rules.cpp
+CSSFontFeatureValuesRule	fontFamily	attribute	css-fonts	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSFontFeatureValuesRule	annotation	attribute	css-fonts	implemented	gmark_cssom_feature_map_type,gmark_cssom_feature_map_size	test_cssom_feature_map.cpp
+CSSFontFeatureValuesRule	ornaments	attribute	css-fonts	implemented	gmark_cssom_feature_map_type,gmark_cssom_feature_map_size	test_cssom_feature_map.cpp
+CSSFontFeatureValuesRule	stylistic	attribute	css-fonts	implemented	gmark_cssom_feature_map_type,gmark_cssom_feature_map_size	test_cssom_feature_map.cpp
+CSSFontFeatureValuesRule	swash	attribute	css-fonts	implemented	gmark_cssom_feature_map_type,gmark_cssom_feature_map_size	test_cssom_feature_map.cpp
+CSSFontFeatureValuesRule	characterVariant	attribute	css-fonts	implemented	gmark_cssom_feature_map_type,gmark_cssom_feature_map_size	test_cssom_feature_map.cpp
+CSSFontFeatureValuesRule	styleset	attribute	css-fonts	implemented	gmark_cssom_feature_map_type,gmark_cssom_feature_map_size	test_cssom_feature_map.cpp
+CSSFontFeatureValuesRule	historicalForms	attribute	css-fonts	implemented	gmark_cssom_feature_map_type,gmark_cssom_feature_map_size	test_cssom_feature_map.cpp
+CSSFontFeatureValuesMap	maplike	maplike	css-fonts	implemented	gmark_cssom_feature_map_size,gmark_cssom_feature_map_at,gmark_cssom_feature_map_get,gmark_cssom_feature_map_delete,gmark_cssom_feature_map_clear	test_cssom_feature_map.cpp
+CSSFontFeatureValuesMap	set	operation	css-fonts	implemented	gmark_cssom_feature_map_set	test_cssom_feature_map.cpp
+CSSFontPaletteValuesRule	name	attribute	css-fonts	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSFontPaletteValuesRule	fontFamily	attribute	css-fonts	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSFontPaletteValuesRule	basePalette	attribute	css-fonts	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSFontPaletteValuesRule	overrideColors	attribute	css-fonts	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSFontFaceDescriptors	src	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	fontFamily	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	family	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontStyle	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	style	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontWeight	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	weight	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontStretch	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	stretch	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontWidth	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	width	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontSize	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	size	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	sizeAdjust	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	adjust	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	unicodeRange	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	range	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontFeatureSettings	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	settings	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontVariationSettings	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	fontNamedInstance	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	instance	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontDisplay	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	display	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	fontLanguageOverride	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	override	attribute	css-fonts-5	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFontFaceDescriptors	ascentOverride	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	descentOverride	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	lineGapOverride	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	superscriptPositionOverride	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	subscriptPositionOverride	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	superscriptSizeOverride	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceDescriptors	subscriptSizeOverride	attribute	css-fonts-5	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSFontFaceRule	style	attribute	css-fonts-5	implemented	gmark_cssom_rule_style	test_cssom_setters.cpp
+PropertyDefinition	name	key	css-properties-values-api	out	the dictionary of CSS.registerProperty, which changes the registry, a decision that is not made in a CSSOM call	-
+PropertyDefinition	syntax	key	css-properties-values-api	out	the dictionary of CSS.registerProperty, which changes the registry, a decision that is not made in a CSSOM call	-
+PropertyDefinition	inherits	key	css-properties-values-api	out	the dictionary of CSS.registerProperty, which changes the registry, a decision that is not made in a CSSOM call	-
+PropertyDefinition	initialValue	key	css-properties-values-api	out	the dictionary of CSS.registerProperty, which changes the registry, a decision that is not made in a CSSOM call	-
+CSS	registerProperty	operation	css-properties-values-api	out	CSS.registerProperty changes the registry, which is a decision of its own (and the Typed OM is not built): a registration changes every computed value of a document, so it is not a CSSOM call here	-
+CSSPropertyRule	name	attribute	css-properties-values-api	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSPropertyRule	syntax	attribute	css-properties-values-api	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSPropertyRule	inherits	attribute	css-properties-values-api	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSPropertyRule	initialValue	attribute	css-properties-values-api	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSPropertyRule	names	attribute	csswg-drafts-14227	ahead	gmark_cssom_property_get_names	test_cssom_setters.cpp
+CSSViewTransitionRule	navigation	attribute	css-view-transitions	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSViewTransitionRule	types	attribute	css-view-transitions	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSPositionTryRule	name	attribute	css-anchor-position	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSPositionTryRule	style	attribute	css-anchor-position	implemented	gmark_cssom_rule_style	test_cssom_setters.cpp
+CSSPositionTryDescriptors	margin	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginTop	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginRight	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginBottom	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginLeft	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginBlock	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginBlockStart	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginBlockEnd	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginInline	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginInlineStart	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	marginInlineEnd	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	top	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	right	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	bottom	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	left	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	block	attribute	css-anchor-position	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPositionTryDescriptors	start	attribute	css-anchor-position	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPositionTryDescriptors	end	attribute	css-anchor-position	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPositionTryDescriptors	inline	attribute	css-anchor-position	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPositionTryDescriptors	inset	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	insetBlock	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	insetBlockStart	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	insetBlockEnd	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	insetInline	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	insetInlineStart	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	insetInlineEnd	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	width	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	minWidth	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	maxWidth	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	height	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	minHeight	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	maxHeight	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	blockSize	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	minBlockSize	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	maxBlockSize	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	inlineSize	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	minInlineSize	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	maxInlineSize	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	size	attribute	css-anchor-position	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPositionTryDescriptors	placeSelf	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	alignSelf	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	justifySelf	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	self	attribute	css-anchor-position	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPositionTryDescriptors	positionAnchor	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	anchor	attribute	css-anchor-position	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSPositionTryDescriptors	positionArea	attribute	css-anchor-position	implemented	gmark_cssom_decl_idl_get,gmark_cssom_decl_idl_set	test_cssom_ledger.cpp
+CSSPositionTryDescriptors	area	attribute	css-anchor-position	out	a short attribute name of the newer descriptor interface: the pinned IDL lists it beside the long one, neither pinned browser has the interface (tools/oracle/css_cssom_idl_probe.json), and no served sentence says which descriptor it names, so the block has the attribute its dashed name derives and not this one	-
+CSSFunctionRule	name	attribute	css-mixins	out	the interface is in the pinned IDL of a newer draft; Chromium 156 has it and Firefox 158 does not (tools/oracle/css_cssom_idl_probe.json), and @function is a slice of its own: the kind is not one of the 27 this library reads, so there is no rule object to give the member to	-
+CSSFunctionRule	getParameters	operation	css-mixins	out	the interface is in the pinned IDL of a newer draft; Chromium 156 has it and Firefox 158 does not (tools/oracle/css_cssom_idl_probe.json), and @function is a slice of its own: the kind is not one of the 27 this library reads, so there is no rule object to give the member to	-
+CSSFunctionRule	returnType	attribute	css-mixins	out	the interface is in the pinned IDL of a newer draft; Chromium 156 has it and Firefox 158 does not (tools/oracle/css_cssom_idl_probe.json), and @function is a slice of its own: the kind is not one of the 27 this library reads, so there is no rule object to give the member to	-
+CSSFunctionDescriptors	result	attribute	css-mixins	out	the interface is in the pinned IDL of a newer draft; Chromium 156 has it and Firefox 158 does not (tools/oracle/css_cssom_idl_probe.json), and @function is a slice of its own: the kind is not one of the 27 this library reads, so there is no rule object to give the member to	-
+CSSFunctionDeclarations	style	attribute	css-mixins	out	the interface is in the pinned IDL of a newer draft; Chromium 156 has it and Firefox 158 does not (tools/oracle/css_cssom_idl_probe.json), and @function is a slice of its own: the kind is not one of the 27 this library reads, so there is no rule object to give the member to	-
+CSSMixinRule	name	attribute	css-mixins	implemented	gmark_cssom_rule_get_attribute	test_cssom_mixin.cpp
+CSSMixinRule	getParameters	operation	css-mixins	implemented	gmark_cssom_mixin_get_parameters	test_cssom_mixin.cpp
+CSSMixinRule	contents	attribute	css-mixins	implemented	gmark_cssom_rule_get_attribute	test_cssom_mixin.cpp
+CSSApplyBlockRule	name	attribute	css-mixins	implemented	gmark_cssom_rule_get_attribute	test_cssom_mixin.cpp
+CSSApplyBlockRule	getArguments	operation	css-mixins	implemented	gmark_cssom_apply_get_arguments	test_cssom_mixin.cpp
+CSSApplyStatementRule	name	attribute	css-mixins	implemented	gmark_cssom_rule_get_attribute	test_cssom_mixin.cpp
+CSSApplyStatementRule	getArguments	operation	css-mixins	implemented	gmark_cssom_apply_get_arguments	test_cssom_mixin.cpp
+CSSColorProfileRule	name	attribute	css-color-5	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSColorProfileRule	src	attribute	css-color-5	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSColorProfileRule	renderingIntent	attribute	css-color-5	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSColorProfileRule	components	attribute	css-color-5	implemented	gmark_cssom_rule_get_attribute	test_cssom_setters.cpp
+CSSCustomMediaRule	name	attribute	mediaqueries-5	out	the interface is in the pinned IDL of a newer draft; neither pinned browser has it (tools/oracle/css_cssom_idl_probe.json) and the kind is not one of the 27 this library reads, so there is no rule object to give the member to	-
+CSSCustomMediaRule	query	attribute	mediaqueries-5	out	the interface is in the pinned IDL of a newer draft; neither pinned browser has it (tools/oracle/css_cssom_idl_probe.json) and the kind is not one of the 27 this library reads, so there is no rule object to give the member to	-
+Window	matchMedia	operation	cssom-view	implemented	gmark_cssom_match_media	test_cssom_media_query.cpp
+MediaQueryList	media	attribute	cssom-view	implemented	gmark_cssom_media_query_list_media	test_cssom_media_query.cpp
+MediaQueryList	matches	attribute	cssom-view	implemented	gmark_cssom_media_query_list_matches	test_cssom_media_query.cpp
+MediaQueryList	addListener	operation	cssom-view	implemented	gmark_cssom_media_query_list_add_listener	test_cssom_media_query.cpp
+MediaQueryList	removeListener	operation	cssom-view	implemented	gmark_cssom_media_query_list_remove_listener	test_cssom_media_query.cpp
+MediaQueryList	onchange	attribute	cssom-view	binding	an EventHandler attribute is the binding's: the library reports a change to the listeners added with gmark_cssom_media_query_list_add_listener(), and a binding stores the handler	-
+MediaQueryListEvent	constructor	constructor	cssom-view	binding	the event object belongs to the binding: the library calls the listener with the new matches and media (GMARK_CSSOM_Media_Query_List_Event), and a binding makes the DOM Event from them	-
+MediaQueryListEvent	media	attribute	cssom-view	binding	the event object belongs to the binding: the library calls the listener with the new matches and media (GMARK_CSSOM_Media_Query_List_Event), and a binding makes the DOM Event from them	-
+MediaQueryListEvent	matches	attribute	cssom-view	binding	the event object belongs to the binding: the library calls the listener with the new matches and media (GMARK_CSSOM_Media_Query_List_Event), and a binding makes the DOM Event from them	-
+MediaQueryListEventInit	media	key	cssom-view	binding	a dictionary of the event constructor, which is the binding's	-
+MediaQueryListEventInit	matches	key	cssom-view	binding	a dictionary of the event constructor, which is the binding's	-

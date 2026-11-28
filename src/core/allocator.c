@@ -21,13 +21,49 @@
 /**
  * @file
  *
- * The library's default allocator, which is cutil's.
+ * The library's default allocator, which is cutil's, and the accessors that
+ * make a NULL allocator mean "use the default" everywhere in the library.
  */
 
 #include <ghoti.io/cutil/allocator.h>
 #include <ghoti.io/markup/macros.h>
 #include <ghoti.io/markup/allocator.h>
 
-const GMARK_Allocator * gmark_allocator_default(void) {
+GMARK_API const GMARK_Allocator * gmark_allocator_default(void) {
   return gcu_allocator_default();
+}
+
+GMARK_API void * gmark_allocator_malloc(
+    const GMARK_Allocator * allocator, size_t size) {
+  if (!allocator) {
+    allocator = gcu_allocator_default();
+  }
+  return allocator->malloc_fn(allocator->ctx, size);
+}
+
+GMARK_API void * gmark_allocator_calloc(
+    const GMARK_Allocator * allocator, size_t nitems, size_t size) {
+  if (!allocator) {
+    allocator = gcu_allocator_default();
+  }
+  return allocator->calloc_fn(allocator->ctx, nitems, size);
+}
+
+GMARK_API void * gmark_allocator_realloc(
+    const GMARK_Allocator * allocator, void * ptr, size_t size) {
+  if (!allocator) {
+    allocator = gcu_allocator_default();
+  }
+  return allocator->realloc_fn(allocator->ctx, ptr, size);
+}
+
+GMARK_API void gmark_allocator_free(
+    const GMARK_Allocator * allocator, void * ptr) {
+  if (!ptr) {
+    return;
+  }
+  if (!allocator) {
+    allocator = gcu_allocator_default();
+  }
+  allocator->free_fn(allocator->ctx, ptr);
 }

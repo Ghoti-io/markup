@@ -1,0 +1,14 @@
+# extra test programs for the planted defects of CSS_ANIMATION_PLANTS: key, source
+animtiming	test_anim_timing.cpp
+animcss	test_anim_css.cpp
+animworld	test_anim_world.cpp
+animanim	test_anim_animation.cpp
+compute	test_css_compute.cpp
+animeffect	test_anim_effect.cpp
+animtimeline	test_anim_timeline.cpp
+canon	test_css_property_canon.cpp
+shorthand	test_css_shorthand.cpp
+animprogress	test_anim_progress.cpp
+ranges	test_css_animation_ranges.cpp
+atrule	test_css_atrule.cpp
+animinterp	test_css_animation_interp.cpp

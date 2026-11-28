@@ -1,0 +1,27 @@
+# extra test programs for the planted defects of CSS_CSSOM_PLANTS: key, source
+computed	test_cssom_computed.cpp
+computedoom	test_cssom_computed_oom.cpp
+wptcomputed	test_cssom_wpt_computed.cpp
+match	test_css_match.cpp
+container	test_css_container.cpp
+all	test_cssom_all.cpp
+atproperty	test_cssom_at_property.cpp
+completion	test_css_computed_completion.cpp
+animation	test_cssom_animation.cpp
+functionset	test_css_function_set.cpp
+custom	test_css_custom.cpp
+shorthand	test_css_shorthand.cpp
+colorrelative	test_css_color_relative.cpp
+property	test_css_property.cpp
+markup	test_cssom_markup.cpp
+shapecompute	test_css_shape_compute.cpp
+mixin	test_cssom_mixin.cpp
+transition	test_cssom_transition.cpp
+private	test_cssom_private.cpp
+mixineval	test_cssom_mixin_eval.cpp
+sheetmixin	test_css_sheet_mixin.cpp
+mixinscope	test_cssom_mixin_scope.cpp
+animworld	test_anim_world.cpp
+animcss	test_anim_css.cpp
+numbers	test_css_numbers.cpp
+canon	test_css_property_canon.cpp

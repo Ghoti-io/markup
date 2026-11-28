@@ -1,5 +1,5 @@
 Name: Ghoti.io Markup(BRANCH)
-Description: Document model for markup (a stub; nothing of it is implemented yet)
+Description: The document model: CSS with its object model, HTML, XML, the tree they share, animation and the Encoding Standard
 Version: (VERSION)
 URL: https://github.com/Ghoti-io/markup
 Libs: -L(PC_LIB_DIR) -l(SUITE)-(PROJECT)(BRANCH)
