@@ -1299,13 +1299,13 @@ Numbers are from the gates' output; the commands are named so they can be run ag
   only external check. A hand-written test (`ProcessingInstructionsEndWhereTheBogusComment...`)
   checks where they end.
 - `make fuzz-html-tokenizer`: `fuzz_html_tokenizer` (whole, byte-at-a-time, pieces; token
-  properties; limits; allocation failure at every point; linear work), 2,980 seeds from the
+  properties; limits; allocation failure at every point; linear work), 2,979 seeds from the
   vectors plus 7 recorded reproducers and a 900-attribute seed, replayed by `make test`.
   `make check-html-fuzz-plants` plants 8 defects: 6 are *replayed* from a recorded input (that
   shows the harness can see the defect), 2 (`whitespace-flag`, `upper-case-tag`) are *searched
   for* from the seeds within the time budget, and so is the unedited control, which must stay
   silent.
-- `tests/unit/test_html_tokenizer.cpp` (83): every row of the specification's matrix, every two-way
+- `tests/unit/test_html_tokenizer.cpp` (84): every row of the specification's matrix, every two-way
   cut of a corpus in each state, an out-of-memory failure at every allocation, work counts with
   the limits raised.
 - Work: fed a byte at a time the tokenizer does at most `GMARK_HTML_TOKENIZER_WORK_BOUND(n)`
@@ -1445,7 +1445,7 @@ A tree-stage error is positioned at the first character of the token that caused
 
 ## Design
 
-Tag names are looked up once per tag in a table of the 119 names the algorithms mention (sorted, binary
+Tag names are looked up once per tag in a table of the 112 names the algorithms mention (sorted, binary
 search; its flags are checked against the HTML vocabulary's `gmark_tree_html_is_special()` and
 `_is_formatting()` by a test, so the category is written once) and in a seeded hash table for the rest. The
 stack of open elements is an array. For each name it keeps the index of the topmost open element of that

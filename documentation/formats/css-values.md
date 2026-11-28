@@ -695,7 +695,7 @@ the color tests, the function-type tests, the WPT value gate
 (`make conformance-css-values`: the WPT css-values and css-color serialization
 vectors, scored, with the failures that remain listed with the draft sentence that
 explains each in `tools/conformance/CSS_VALUES_EXCEPTIONS`, and controls that plant
-a defect and must fail), the fuzzer `fuzz_css_values` with about 1,700 seeds and five
+a defect and must fail), the fuzzer `fuzz_css_values` with about 1,800 seeds and five
 planted defects (`make check-css-fuzz-plants`), and the no-libm gate. The pinned property data and the
 per-property WPT vectors are the registry's.
 

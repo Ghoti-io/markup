@@ -170,7 +170,7 @@ in `src/tree/tree_html.c`), and the XHTML writer uses it.
 
 ## Tested scope
 
-- **Contract tests** (`tests/unit/test_tree.cpp`, 95 cases): every creation
+- **Contract tests** (`tests/unit/test_tree.cpp`, 106 cases): every creation
   function, the whole parent-by-child kind table written out from the DOM, the
   document's own rules, fragments, cycles, moving and replacing, ownership,
   attributes, template contents, cloning, equality, the dump's exact text,

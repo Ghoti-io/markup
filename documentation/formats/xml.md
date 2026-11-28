@@ -1199,7 +1199,7 @@ parser reaches first.
 
 ## Tested scope
 
-- **Matrix and grammar tests** (`tests/unit/test_xml_parse.cpp`, 32 cases): each row
+- **Matrix and grammar tests** (`tests/unit/test_xml_parse.cpp`, 87 cases): each row
   of the specification's matrix, every production the parser reads, the exact
   status and position of several hundred refusals (written from the
   specifications, in lines, columns and bytes counted by hand, including all

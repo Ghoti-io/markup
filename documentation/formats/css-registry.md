@@ -126,9 +126,9 @@ any of those parses to; what changed is that `<alpha-value>`, `<page-size>`, `<t
 `<keypress()>` now resolve, and `link-parameters` and `@page size` can be judged.
 
 What is generated: 823 properties (64 of them legacy aliases), 48 at-rules with 110
-descriptors (declarations, media and container features, nested at-rules), 709 value
+descriptors (declarations, media and container features, nested at-rules), 711 value
 types and functions, 159 selectors (name and syntax text, for the selector layer), and an
-atom table of the 1,100 keywords of every grammar (`gmark_css_registry_keyword_lookup()`).
+atom table of the 1,150 keywords of every grammar (`gmark_css_registry_keyword_lookup()`).
 The units and functions the css-values definitions list are checked against the library
 by a test: every unit has its place, and the functions it does not yet evaluate are
 listed in the test.
