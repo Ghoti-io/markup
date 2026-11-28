@@ -3171,16 +3171,18 @@ coverage: ## Build instrumented, run the tests, and report line coverage
 # makes the report fail below that percentage, so that coverage can only be
 # argued upward; a run without it prints the numbers.
 #
-# GMARK_TEST_SLOWDOWN=3: the seed replays of the CSS fuzz harnesses bound their processor time (tests/css_test_support.h,
+# GMARK_TEST_SLOWDOWN=6: the seed replays of the CSS fuzz harnesses bound their processor time (tests/css_test_support.h,
 # slowdown()), and the instrumented -O0 build runs them about three times slower: the tree scope replay is 28 seconds
-# at -O2 and 76 here, against a bound of 60. Without the factor this target failed in that test and printed no
-# report, which is how CI's coverage floor came to be a number nobody had measured on this library. The run's output
-# is kept in $(COV_BUILD_DIR)/coverage-test.log, and a failure prints the failing tests from it.
+# at -O2 and 76 here on a quiet host, against a bound of 60, and 186 on a host running three other builds beside it
+# (processor time is not immune to a shared core). Without the factor this target failed in that test and printed no
+# report, which is how CI's coverage floor came to be a number nobody had measured on this library; a factor of 3
+# then failed on the busy host. The run's output is kept in $(COV_BUILD_DIR)/coverage-test.log, and a failure prints
+# the failing tests from it.
 	@rm -rf $(COV_BUILD_DIR)/objects/*.gcda \
 		$(COV_BUILD_DIR)/objects/*/*.gcda 2> /dev/null || true
 	@mkdir -p $(COV_BUILD_DIR)
 	@status=0; \
-	$(MAKE) --no-print-directory test TEST_GATES= GMARK_TEST_SLOWDOWN=3 \
+	$(MAKE) --no-print-directory test TEST_GATES= GMARK_TEST_SLOWDOWN=6 \
 		BUILD_DIR=$(COV_BUILD_DIR) \
 		EXTRA_CFLAGS="$(EXTRA_CFLAGS) --coverage -O0" \
 		EXTRA_LDFLAGS="$(EXTRA_LDFLAGS) --coverage" > $(COV_BUILD_DIR)/coverage-test.log 2>&1 || status=$$?; \
