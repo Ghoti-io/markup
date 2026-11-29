@@ -256,14 +256,84 @@ GMARK_CSS_Value_Set * css_vset_new(const GMARK_Allocator * alloc) {
   return set;
 }
 
+/* Below this many dependencies the list is scanned; from it on, the index answers. A value built from n computed parts (a gradient of n
+   stops, each of whose colors is a set of its own) depends on n sets, and scanning the list for each made building it quadratic. */
+#define DEP_SCAN_MAX 16
+
+static size_t dep_slot(const GMARK_CSS_Value_Set * p, size_t cap) {
+  uintptr_t h = (uintptr_t)p;
+  h ^= h >> 17;
+  h *= (uintptr_t)0x9E3779B97F4A7C15ull;
+  h ^= h >> 29;
+  return (size_t)h & (cap - 1);
+}
+
+/* Put @p p in the index, which has a free slot. */
+static void dep_index_put(GMARK_CSS_Value_Set * set, const GMARK_CSS_Value_Set * p) {
+  size_t i = dep_slot(p, set->depidxcap);
+  while (set->depidx[i]) {
+    i = (i + 1) & (set->depidxcap - 1);
+  }
+  set->depidx[i] = p;
+}
+
+/* Is @p p one of the dependencies already? */
+static bool dep_known(const GMARK_CSS_Value_Set * set, const GMARK_CSS_Value_Set * p) {
+  if (!set->depidx) {
+    for (size_t i = set->ndeps; i-- > 0;) {
+      if (set->deps[i] == p) {
+        return true;
+      }
+    }
+    return false;
+  }
+  for (size_t i = dep_slot(p, set->depidxcap); set->depidx[i]; i = (i + 1) & (set->depidxcap - 1)) {
+    if (set->depidx[i] == p) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* Make the index hold every dependency with room for one more, at most half full. False when the allocator refused. */
+static bool dep_index_room(GMARK_CSS_Value_Set * set) {
+  if (set->ndeps + 1 < DEP_SCAN_MAX) {
+    return true;
+  }
+  if (set->depidx && (set->ndeps + 1) * 2 <= set->depidxcap) {
+    return true;
+  }
+  size_t ncap = set->depidxcap ? set->depidxcap : 2 * DEP_SCAN_MAX;
+  while ((set->ndeps + 1) * 2 > ncap) {
+    if (ncap > SIZE_MAX / 2 / sizeof *set->depidx) {
+      return false;
+    }
+    ncap *= 2;
+  }
+  const GMARK_CSS_Value_Set ** idx = gmark_allocator_calloc(&set->alloc, ncap, sizeof *idx);
+  if (!idx) {
+    return false;
+  }
+  if (set->depidx) {
+    gmark_allocator_free(&set->alloc, set->depidx);
+  }
+  set->depidx = idx;
+  set->depidxcap = ncap;
+  for (size_t i = 0; i < set->ndeps; i++) {
+    dep_index_put(set, set->deps[i]);
+  }
+  return true;
+}
+
 bool css_vset_depend(GMARK_CSS_Value_Set * set, const GMARK_CSS_Value_Set * other) {
   if (!set || !other || set == other) {
     return true;
   }
-  for (size_t i = set->ndeps; i-- > 0;) {
-    if (set->deps[i] == other) {
-      return true;
-    }
+  if (dep_known(set, other)) {
+    return true;
+  }
+  if (!dep_index_room(set)) {
+    return false;
   }
   if (set->ndeps == set->depcap) {
     const size_t ncap = set->depcap ? set->depcap * 2 : 4;
@@ -278,6 +348,9 @@ bool css_vset_depend(GMARK_CSS_Value_Set * set, const GMARK_CSS_Value_Set * othe
     set->depcap = ncap;
   }
   set->deps[set->ndeps++] = gmark_css_value_set_retain(other);
+  if (set->depidx) {
+    dep_index_put(set, other);
+  }
   return true;
 }
 
@@ -318,6 +391,9 @@ void gmark_css_value_set_free(GMARK_CSS_Value_Set * set) {
     GMARK_Allocator a = cur->alloc;
     if (cur->deps) {
       gmark_allocator_free(&a, cur->deps);
+    }
+    if (cur->depidx) {
+      gmark_allocator_free(&a, cur->depidx);
     }
     css_arena_free(&cur->arena);
     gmark_allocator_free(&a, cur);

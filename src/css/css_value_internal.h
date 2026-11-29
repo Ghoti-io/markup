@@ -49,6 +49,8 @@ struct GMARK_CSS_Value_Set {
   GMARK_CSS_Value_Set ** deps;     ///< Sets this one keeps alive because its values point into them (each retained once); NULL if none.
   size_t ndeps;                    ///< Their number.
   size_t depcap;                   ///< Allocated entries of `deps`.
+  const GMARK_CSS_Value_Set ** depidx; ///< An open-addressed index of `deps` (a power-of-two table, NULL for an empty slot), so that the "each retained once" check stays constant time when a value depends on many sets; NULL while `deps` is short enough to scan.
+  size_t depidxcap;                ///< Slots of `depidx`; 0 when there is none.
   bool authored;                   ///< The value was set as a Typed OM object (css_typed.h): it is written as it is, without the canonical rewriting of a specified value (css_property_canon.c).
 };
 
