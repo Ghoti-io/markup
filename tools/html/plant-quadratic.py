@@ -196,7 +196,7 @@ PLANTS = [
      ["CSS style: an element whose style attribute has n declarations of one property"]),
     ("css-style-entry-counts-the-candidates-so-far", "css/css_style.c",
      "    keys.element_attached = false;\n    st = add_list(",
-     "    keys.element_attached = false;\n    b.work += gmark_css_candidates_count(b.set) * 8; /* each entry looks at every candidate so far */\n    st = add_list(",
+     "    keys.element_attached = false;\n    b->work += gmark_css_candidates_count(b->set) * 8; /* each entry looks at every candidate so far */\n    st = add_list(",
      ["CSS style: an element with n entries for one property"]),
     ("css-cascade-unit-looks-at-every-candidate", "css/css_revert.c",
      "  const cand * C = run->c;\n  *rollbacks = 0;",
