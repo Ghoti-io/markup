@@ -1963,11 +1963,13 @@ std::vector<Shape> build_shapes() {
       css_value_read(false, [](size_t k) { return "min(1em" + repeat(", 1%", k) + ")"; }));
   add("css", "CSS math: a left-nested sum, ((1px + 1em) + 1%) + ...", 2000,
       css_value_read(false, [](size_t k) {
-        std::string out = "1px";
+        // Written left to right: wrapping the text so far at each step copied it each time, and the instructions the cross-check
+        // counts (tools/html/quadratic-instructions.py) were then this loop's, quadratic, and not the reader's.
+        std::string out = "calc(" + repeat("(", k) + "1px";
         for (size_t i = 0; i < k; i++) {
-          out = "(" + out + (i % 2 ? " + 1em)" : " + 1%)");
+          out += i % 2 ? " + 1em)" : " + 1%)";
         }
-        return "calc(" + out + ")";
+        return out + ")";
       }));
   add("css", "CSS color: color-mix() nested to the limit", 200,
       css_value_read(true, [](size_t k) { return repeat("color-mix(in srgb, red, ", k) + "blue" + repeat(")", k); }));
