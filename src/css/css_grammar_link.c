@@ -81,7 +81,9 @@ typedef struct {
   size_t next;                      ///< Next instance to scan for references.
   struct { const GMARK_CSS_Definition * def; uint32_t text_base; } * texts; ///< Definitions already in the pool.
   size_t ntexts, txcap;
-  uint32_t * table;                 ///< Hash of instance numbers + 1 (0 empty), keyed on kind, name and range.
+  uint32_t * ttable;                ///< Hash of `texts` numbers + 1 (0 empty), keyed on the definition's address: a chain of n definitions scanned the list once for each, which made linking it quadratic.
+  size_t ntslots;
+  uint32_t * table;                ///< Hash of instance numbers + 1 (0 empty), keyed on kind, name and range.
   size_t nslots;
   GMARK_CSS_Status status;
   char err_name[96];
@@ -176,6 +178,42 @@ static bool table_grow(linker * L) {
   return true;
 }
 
+static size_t text_slot(const GMARK_CSS_Definition * def, size_t nslots) {
+  uintptr_t h = (uintptr_t)def;
+  h ^= h >> 17;
+  h *= (uintptr_t)0x9E3779B97F4A7C15ull;
+  h ^= h >> 29;
+  return (size_t)h & (nslots - 1);
+}
+
+/// The slot of @p def in the texts index: the one holding it, or the empty one where it would go.
+static size_t text_find(const linker * L, const GMARK_CSS_Definition * def) {
+  size_t i = text_slot(def, L->ntslots);
+  while (L->ttable[i] && L->texts[L->ttable[i] - 1].def != def) {
+    i = (i + 1) & (L->ntslots - 1);
+  }
+  return i;
+}
+
+/// Make the texts index at most half full with one more entry in it.
+static bool text_table_room(linker * L) {
+  if (L->ntslots && (L->ntexts + 1) * 2 <= L->ntslots) {
+    return true;
+  }
+  const size_t nslots = L->ntslots ? L->ntslots * 2 : 64;
+  uint32_t * t = gmark_allocator_calloc(&L->alloc, nslots, sizeof *t);
+  if (!t) {
+    return false;
+  }
+  gmark_allocator_free(&L->alloc, L->ttable);
+  L->ttable = t;
+  L->ntslots = nslots;
+  for (size_t k = 0; k < L->ntexts; k++) {
+    t[text_find(L, L->texts[k].def)] = (uint32_t)(k + 1);
+  }
+  return true;
+}
+
 /// Copy a definition into the compiled grammar (with a range applied, if any); returns its instance number.
 static bool instantiate(linker * L, const GMARK_CSS_Definition * def, bool has_range, double lo, double hi, uint8_t rclass,
     uint8_t key_kind, uint32_t key_name, uint32_t key_len, size_t * out_index) {
@@ -186,10 +224,13 @@ static bool instantiate(linker * L, const GMARK_CSS_Definition * def, bool has_r
   }
   /* the text, once for each definition */
   uint32_t text_base = UINT32_MAX;
-  for (size_t i = 0; i < L->ntexts; i++) {
-    if (L->texts[i].def == def) {
-      text_base = L->texts[i].text_base;
-    }
+  if (!text_table_room(L)) {
+    lfail(L, GMARK_CSS_E_OOM);
+    return false;
+  }
+  const size_t tslot = text_find(L, def);
+  if (L->ttable[tslot]) {
+    text_base = L->texts[L->ttable[tslot] - 1].text_base;
   }
   if (text_base == UINT32_MAX) {
     void * tx = L->texts;
@@ -214,6 +255,7 @@ static bool instantiate(linker * L, const GMARK_CSS_Definition * def, bool has_r
     L->texts[L->ntexts].def = def;
     L->texts[L->ntexts].text_base = text_base;
     L->ntexts++;
+    L->ttable[tslot] = (uint32_t)L->ntexts;
   }
   void * nodes = c->nodes;
   void * kids = c->kids;
@@ -1117,6 +1159,7 @@ GMARK_CSS_Status gmark_css_definition_link(const GMARK_CSS_Definition * def, GMA
   gmark_allocator_free(&L.alloc, nl);
   gmark_allocator_free(&L.alloc, L.inst);
   gmark_allocator_free(&L.alloc, L.texts);
+  gmark_allocator_free(&L.alloc, L.ttable);
   gmark_allocator_free(&L.alloc, L.table);
   if (L.status != GMARK_CSS_OK) {
     const size_t nodes = c->nnodes;

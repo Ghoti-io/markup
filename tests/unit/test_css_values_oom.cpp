@@ -108,6 +108,41 @@ TEST(CssValuesOom, LinkingSweptOverEveryAllocation) {
   EXPECT_GT(failures, 20u);
 }
 
+// A chain of seventy types, each referring to the next twice: more definitions than the linker's index of their texts first holds,
+// so that the index grows (its first table holds 32 at half full), and an allocation can fail as it does.
+TEST(CssValuesOom, LinkingAChainSweptOverEveryAllocation) {
+  const size_t kChain = 70;
+  const std::string grammar = "<t0>";
+  size_t failures = 0;
+  for (size_t n = 1; n < 20000; n++) {
+    FaultAllocator fa;
+    Defs d;
+    for (size_t i = 0; i < kChain; i++) {
+      const std::string next = "<t" + std::to_string(i + 1) + ">?";
+      d.types["t" + std::to_string(i)] = i + 1 < kChain ? next + " a" + std::to_string(i) + " " + next : std::string("<length>");
+    }
+    GMARK_CSS_Grammar_Options o = gmark_css_grammar_options_default();
+    o.allocator = &fa.alloc;
+    GMARK_CSS_Compiled * c = nullptr;
+    GMARK_CSS_Grammar_Result r{};
+    fa.arm(n);
+    const GMARK_CSS_Status st = gmark_css_compile(grammar.data(), grammar.size(), Defs::resolve, &d, &o, &c, &r);
+    fa.disarm();
+    if (!fa.failed) {
+      ASSERT_EQ(st, GMARK_CSS_OK) << gmark_css_status_string(st);
+      gmark_css_compiled_free(c);
+      EXPECT_TRUE(fa.live.empty());
+      break;
+    }
+    failures++;
+    EXPECT_EQ(st, GMARK_CSS_E_OOM) << n << " " << gmark_css_status_string(st);
+    EXPECT_EQ(c, nullptr) << n;
+    EXPECT_TRUE(fa.live.empty()) << n << ": a block is left";
+    EXPECT_EQ(fa.bad_frees, 0u) << n;
+  }
+  EXPECT_GT(failures, 20u);
+}
+
 TEST(CssValuesOom, MatchingAndTheTypedValueSweptOverEveryAllocation) {
   Defs d;
   fill(d);
