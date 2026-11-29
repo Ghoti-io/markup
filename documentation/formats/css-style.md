@@ -497,7 +497,7 @@ WebDriver BiDi driver in a pinned image, with the documents inside an element wi
 A divergence is keyed by its pattern, its property and the smallest declaration that has it, and `tools/oracle/css_style_divergences.txt` gives each key a class and
 the sentence of the served draft that decides it (`reference-wrong`, `reference-old`, `legacy-compat`, `unspecified`, ...); the gate fails on a key that is not listed,
 a listed key that no longer occurs, a count or digest that changed, a witness that does not hold, a control that is not as it was, and on any key of class `ours`. Its
-controls make the gate fail on purpose, among them eight of the thirteen defects planted in this library's own sources (the others are below the population and are
+controls make the gate fail on purpose, among them nine of the fourteen defects planted in this library's own sources (the others are below the population and are
 seen by the unit tests).
 
 **The cascade.** The twelve style-sheet documents (`cascade-*` in `tools/oracle/css_style_gen.py`) put a presentation attribute, a rule of a `<style>` element

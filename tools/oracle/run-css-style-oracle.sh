@@ -168,8 +168,9 @@ expect list-empty "UNLISTED\|CONTROL" classify --list "$scratch/empty-list"
 
 # this library's source with one rule undone, measured against browsers that did not change: the edits of one name are one defect
 plants=$(awk -F'\t' '!/^#/ && NF == 4 { print $1 }' "$root/tools/oracle/CSS_STYLE_PLANTS" | awk '!seen[$0]++')
-# The population has no style sheet, no var() and does not ask for a dump, so four of the defects are below it: the order of the cascade's sort criteria, the budget
-# of substitution, the specificity of a presentation attribute against a rule of a sheet and the sort order of the dump are seen by the grammar gate (make check-css-grammar-plants) with the unit tests, and not here.
+# The population has no style sheet, no var() and does not ask for a dump, so five of the defects are below it: the order of the cascade's sort criteria, the budget
+# of substitution, the specificity of a presentation attribute against a rule of a sheet and the sort order of the dump are seen by the grammar gate (make check-css-grammar-plants) with the unit tests,
+# and the allocator the presentation attributes are read with by that gate's allocation-failure tests (style-oom), and not here.
 for name in $plants; do
 	case $name in sort-criterion|substitution-budget|presentation-specificity|presentation-allocator|dump-order) continue ;; esac
 	rm -rf "$scratch/p-$name"
