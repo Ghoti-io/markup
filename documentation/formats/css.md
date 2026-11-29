@@ -569,8 +569,8 @@ each block and function by the bracket matching, and stops at the first token
 that settles it, and only a declaration that will be returned is built. The
 quadratic suite (`make check-html-quadratic`, group `css`) holds 151 CSS shapes
 to a linear bound on a work counter, among them every shape that would make the
-literal reading quadratic, and `make check-html-quadratic-plants` plants five
-quadratics in the CSS code and shows the suite fail on them.
+literal reading quadratic, and `make check-html-quadratic-plants` plants
+thirty-three quadratics in the CSS code and shows the suite fail on them.
 
 ## Save
 
