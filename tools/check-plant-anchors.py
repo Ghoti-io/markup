@@ -24,9 +24,11 @@ A planted defect is a text that must occur exactly once in one source file and w
 (a later commit moved the code) edits nothing, so the gate that is meant to fail on it passes: it is a gate that cannot fail. A text
 that matches twice is edited in the wrong place or refused. The plant tools refuse both when they run, but they run only in the gates
 that build and execute programs; this reads the lists and the sources and nothing else, so `make test` finds a stale anchor on the
-commit that moves the code. It covers every tab separated plant list of tools/conformance, tools/oracle and tools/encoding (the
-tables inside tools/*/plant-fuzz.py are tools/check-fuzz-plant-anchors.py's), and checks that the lists which name plants of other
-lists (the oracle populations) name plants that exist.
+commit that moves the code. It covers every tab separated plant list of tools/conformance, tools/oracle and tools/encoding, and
+the table of tools/html/plant-quadratic.py (the tables inside tools/*/plant-fuzz.py are tools/check-fuzz-plant-anchors.py's), and
+checks that the lists which name plants of other lists (the oracle populations) name plants that exist. The quadratic table was
+outside every check until one of its plants had matched nothing for months: check-html-quadratic-plants refused it each time it
+ran, and nothing in `make test` read it.
 
 --controls makes each mistake in memory (an anchor that matches nothing, one that matches twice, an edit that changes nothing, a
 name that does not exist, a plant that edits two files) and requires the check to report it.
@@ -34,6 +36,7 @@ name that does not exist, a plant that edits two files) and requires the check t
 Copyright 2026 by Corey Pennycuff
 """
 
+import importlib.util
 import os
 import sys
 
@@ -162,10 +165,38 @@ def check_names(path, text, known, problems):
             problems.append("%s:%d: names the plant %s, which is in none of its lists" % (path, n, f[0]))
 
 
+QUADRATIC = "tools/html/plant-quadratic.py"
+
+
+def quadratic_plants():
+    """The PLANTS table of tools/html/plant-quadratic.py: (name, file under src/, old text or texts, new text or texts, shapes)."""
+    spec = importlib.util.spec_from_file_location("plant_quadratic", os.path.join(ROOT, QUADRATIC))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.PLANTS
+
+
+def check_quadratic(plants, problems):
+    """Every edit of the quadratic table applies exactly once to its file and changes it, as plant-quadratic.py requires."""
+    for name, rel, old, new, _shapes in plants:
+        olds, news = (old, new) if isinstance(old, list) else ([old], [new])
+        path = os.path.join(ROOT, "src", rel)
+        if not os.path.isfile(path):
+            problems.append("%s: %s edits src/%s, which does not exist" % (QUADRATIC, name, rel))
+            continue
+        text = open(path, encoding="utf-8").read()
+        for one, two in zip(olds, news):
+            if not one or text.count(one) != 1:
+                problems.append("%s: %s: its text is in src/%s %d times, not once" % (QUADRATIC, name, rel, text.count(one) if one else 0))
+            elif one == two:
+                problems.append("%s: %s: an edit of src/%s changes nothing" % (QUADRATIC, name, rel))
+
+
 def run(overrides=None):
     """Check every list; overrides maps a list path to replacement text (the controls). Returns the problems."""
     overrides = overrides or {}
     problems = []
+    check_quadratic(overrides.get(QUADRATIC) or quadratic_plants(), problems)
     sources = {}
     names = {}
     for path, layout in LISTS:
@@ -225,6 +256,11 @@ def controls():
             col = 2 if layout == "html-serializer" else 1
             ff[col] = "this text is not in any source file at all"
             expect("zero-match anchor in " + p, {p: "\n".join(ls[:i] + ["\t".join(ff)] + ls[i + 1:])})
+    # the quadratic table: an anchor that matches nothing, and an edit that changes nothing
+    plants = quadratic_plants()
+    name, rel, old, new, shapes = plants[0]
+    expect("zero-match anchor in " + QUADRATIC, {QUADRATIC: [(name, rel, "this text is not in any source file at all", new, shapes)] + plants[1:]})
+    expect("no-op edit in " + QUADRATIC, {QUADRATIC: [(name, rel, old, old, shapes)] + plants[1:]})
     # a name in an oracle list that no plant list has
     p = "tools/oracle/CSS_COND_ORACLE_PLANTS"
     t = open(os.path.join(ROOT, p), encoding="utf-8").read()
@@ -248,7 +284,8 @@ def main(argv):
         sys.stderr.write("plant anchors: %d problems\n" % len(problems))
         return 1
     total = sum(len(rows(open(os.path.join(ROOT, p), encoding="utf-8").read())) for p, _ in LISTS)
-    print("plant anchors: %d edits in %d lists apply exactly once" % (total, len(LISTS)))
+    quadratic = len(quadratic_plants())
+    print("plant anchors: %d edits in %d lists, and the %d plants of %s, apply exactly once" % (total, len(LISTS), quadratic, QUADRATIC))
     return 0
 
 

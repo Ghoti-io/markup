@@ -145,8 +145,8 @@ PLANTS = [
     # The substitution layer: a lookup that scans the entries, a cycle marked again for every reference to it, a value rescanned at every step,
     # a concatenation that costs the tokens it joins (the rope's whole point).
     ("css-substitute-lookup-scans-the-entries", "css/css_substitute.c",
-     "  size_t lo = 0, hi = sub->nentries;\n  while (lo < hi) {\n    const size_t mid",
-     "  sub->work += sub->nentries; /* a lookup that reads every declared name */\n  size_t lo = 0, hi = sub->nentries;\n  while (lo < hi) {\n    const size_t mid",
+     "  size_t lo = 0, hi = sc->nentries;\n  while (lo < hi) {\n    const size_t mid",
+     "  sub->work += sc->nentries; /* a lookup that reads every declared name */\n  size_t lo = 0, hi = sc->nentries;\n  while (lo < hi) {\n    const size_t mid",
      ["CSS substitute: a chain of n custom properties, each var()", "CSS substitute: n custom properties that each var() one"]),
     ("css-substitute-cycle-is-marked-again-for-every-reference", "css/css_substitute.c",
      ["  if (sub->cyc_valid && from >= sub->cyc_lo && top <= sub->cyc_hi) {\n    return;\n  }",
