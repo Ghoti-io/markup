@@ -300,11 +300,26 @@ TEST(TypedMap, Append) {
   EXPECT_EQ(append(v, "transition-duration", {value(h(unit(1, "s")))}), "<TypeError>") << "a value with var()";
 }
 
-// margin.html and background.html: a shorthand is not a number, a length or a calculation; a number is not a length though the text 0 is one; a list of what no class holds is one value
+// create an internal representation: a value throws a TypeError only when it does not match the grammar of the property, and a shorthand has a grammar (`<'margin-top'>{1,2}` for `margin-block`),
+// so a length or a percentage is a value of it and a number is not (the pinned margin.html, which expects the TypeError of every unit value on `margin`, contradicts the draft here; logical.html
+// sets a percentage on `margin-block`). A number is not a length though the text 0 is one; a list of what no class holds is one value.
 TEST(TypedMap, ShorthandsAndNumbersAndListsOfUnsupportedValues) {
   Hold h;
   Map m("");
-  EXPECT_EQ(set(m, "margin", {value(h(px(1)))}), "<TypeError>") << "a shorthand takes no length";
+  EXPECT_EQ(set(m, "margin", {value(h(px(1)))}), "ok") << "a length matches the grammar of the shorthand";
+  EXPECT_EQ(m.css(), "margin: 1px;");
+  EXPECT_EQ(m.get("margin"), "CSSStyleValue(1px)") << "a shorthand is a base CSSStyleValue";
+  EXPECT_EQ(m.get("margin-left"), "CSSUnitValue(1px)") << "and it is written as its longhands";
+  EXPECT_EQ(set(m, "margin-block", {value(h(unit(10, "percent")))}), "ok") << "a percentage matches <'margin-top'>{1,2}";
+  EXPECT_EQ(m.get("margin-block-start"), "CSSUnitValue(10%)");
+  EXPECT_EQ(set(m, "margin", {value(h(unit(5, "number")))}), "<TypeError>") << "a number is not a length";
+  EXPECT_EQ(set(m, "margin", {value(h(unit(0, "number")))}), "<TypeError>") << "the number 0 neither";
+  EXPECT_EQ(set(m, "border-width", {value(h(px(1)))}), "ok");
+  EXPECT_EQ(set(m, "border-width", {value(h(unit(2, "number")))}), "<TypeError>");
+  EXPECT_EQ(set(m, "margin-inline", {value(h(unit(1, "number")))}), "<TypeError>");
+  EXPECT_EQ(set(m, "background", {value(h(unit(1, "number")))}), "<TypeError>") << "a number is no value of the grammar of background";
+  EXPECT_EQ(set(m, "border-radius", {value(h(px(3)))}), "ok");
+  EXPECT_NE(m.css().find("border-radius: 3px;"), std::string::npos) << m.css();
   EXPECT_EQ(set(m, "margin-top", {value(h(unit(0, "number")))}), "<TypeError>") << "the number 0 is not a length";
   EXPECT_EQ(set(m, "margin-top", {value(h(px(0)))}), "ok");
   EXPECT_EQ(set(m, "orphans", {value(h(unit(-3.14, "number")))}), "ok") << "out of the range of the grammar: wrapped in a calculation";

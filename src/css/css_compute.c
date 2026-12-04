@@ -300,6 +300,7 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
   css_cmap_release(style->custom);
   css_regvals_release(style->regvals);
   gmark_css_value_set_free(style->hl_color);
+  gmark_css_value_set_free(style->used_color);
   gmark_css_value_set_free(style->root.family);
   gmark_css_value_set_free(style->root.line_height);
   gmark_allocator_free(&a, style->vals);
@@ -453,6 +454,82 @@ const GMARK_CSS_Value_Set * css_st_parent_get(css_state * st, GMARK_CSS_Property
 
 const GMARK_CSS_Value * css_st_parent_root(css_state * st, GMARK_CSS_Property_Id id) {
   return gmark_css_value_set_root(css_st_parent_get(st, id));
+}
+
+bool css_value_is_currentcolor(const GMARK_CSS_Value * v) {
+  return v && v->kind == GMARK_CSS_VAL_COLOR && v->color && v->color->kind == GMARK_CSS_COLOR_KEYWORD && v->color->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR;
+}
+
+const GMARK_CSS_Value_Set * css_st_parent_used_color(css_state * st) {
+  const GMARK_CSS_Property_Id id = st->cc->pid[CSS_P_COLOR];
+  if (!id) {
+    return NULL;
+  }
+  if (st->parent) {
+    return st->parent->used_color ? st->parent->used_color : st->parent->vals[id - 1];
+  }
+  return st->cc->meta[id - 1].initial;
+}
+
+const GMARK_CSS_Value * css_st_used_color_root(css_state * st) {
+  return gmark_css_value_set_root(st->style->used_color);
+}
+
+const GMARK_CSS_Value * css_computed_used_color_root(const GMARK_CSS_Computed_Style * style) {
+  const GMARK_CSS_Property_Id id = style ? style->cc->pid[CSS_P_COLOR] : 0;
+  if (!id) {
+    return NULL;
+  }
+  return gmark_css_value_set_root(style->used_color ? style->used_color : style->vals[id - 1]);
+}
+
+GMARK_CSS_Status gmark_css_computed_used_color(const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set ** set) {
+  const GMARK_CSS_Property_Id id = style ? style->cc->pid[CSS_P_COLOR] : 0;
+  if (!id) {
+    return GMARK_CSS_E_INVALID;
+  }
+  const GMARK_CSS_Value_Set * used = style->used_color ? style->used_color : style->vals[id - 1];
+  if (!used) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
+  if (set) {
+    *set = used;
+  }
+  return GMARK_CSS_OK;
+}
+
+void css_style_set_used_color(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set * fallback) {
+  const GMARK_CSS_Property_Id id = style->cc->pid[CSS_P_COLOR];
+  if (!id) {
+    return;
+  }
+  GMARK_CSS_Value_Set * used = gmark_css_value_set_retain(css_value_is_currentcolor(gmark_css_value_set_root(style->vals[id - 1])) ? fallback : style->vals[id - 1]);
+  gmark_css_value_set_free(style->used_color);
+  style->used_color = used;
+}
+
+static GMARK_CSS_Status initial_value(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out);
+
+/// `color` of the style being computed is in: its used value is its computed value, or, for the keyword `currentcolor` ("the used value of currentcolor is the resolved inherited value", Color 4),
+/// the used value of the parent's (the initial value at the root, which is computed for the element when it depends on the element).
+static GMARK_CSS_Status set_used_color(css_state * st) {
+  const GMARK_CSS_Property_Id id = st->cc->pid[CSS_P_COLOR];
+  GMARK_CSS_Value_Set * used = NULL;
+  if (!css_value_is_currentcolor(gmark_css_value_set_root(st->style->vals[id - 1]))) {
+    used = gmark_css_value_set_retain(st->style->vals[id - 1]);
+  }
+  else if (st->parent) {
+    used = gmark_css_value_set_retain(css_st_parent_used_color(st));
+  }
+  else {
+    const GMARK_CSS_Status s = initial_value(st, id, &used);
+    if (s != GMARK_CSS_OK) {
+      return s;
+    }
+  }
+  gmark_css_value_set_free(st->style->used_color);
+  st->style->used_color = used;
+  return GMARK_CSS_OK;
 }
 
 bool css_val_is_keyword(const GMARK_CSS_Value * v, const char * word) {
@@ -1881,6 +1958,12 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
     return status;
   }
   const GMARK_CSS_Compute_Context * cc = st->cc;
+  if (id == cc->pid[CSS_P_COLOR]) {
+    status = set_used_color(st);
+    if (status != GMARK_CSS_OK) {
+      return status;
+    }
+  }
   if (id == cc->pid[CSS_P_COLOR_SCHEME] && !st->parent) {
     /* the page's color scheme is the root's used scheme (Color Adjust 1); every style below it carries it (css_root_info) */
     st->style->root.scheme = css_st_used_scheme(st);

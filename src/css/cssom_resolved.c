@@ -140,7 +140,7 @@ typedef struct {
   bool display_hidden;     ///< `display` is `none` or `contents`.
   bool positioned;         ///< `position` is not `static`.
   bool grid_container;     ///< `display` makes a grid container box (`grid`, `inline-grid`, their two-keyword forms, and the grid lanes containers `grid-lanes` and `inline-grid-lanes`).
-  const GMARK_CSS_Value_Set * color_set;   ///< The computed value of `color`.
+  const GMARK_CSS_Value_Set * color_set;   ///< The used value of `color` (gmark_css_computed_used_color()).
   bool have_current;               ///< `cur` and `cur_text` are the used value of the element's `color`.
   bool current_tried;
   css_cc_value cur;
@@ -183,17 +183,11 @@ static GMARK_CSS_Status rctx_init(rctx * r, const css_resolve_in * in, const GMA
     gmark_css_serialize_buffer_free(NULL, t);
   }
   if (r->color_id) {
-    if (gmark_css_computed_value(style, r->color_id, &r->color_set) != GMARK_CSS_OK) {
+    /* the used value of `color`: its computed value is the keyword `currentcolor` where the declaration said so ("The currentcolor keyword computes to itself"), and "the used value of currentcolor
+       is the resolved inherited value". The style knows it, also for a highlight pseudo-element that inherited the keyword (the inherited value of `color` at the root is `currentColor`, CSS
+       Pseudo-Elements 4), whose is the color of the originating element, which is the style the pseudo-element is of. */
+    if (gmark_css_computed_used_color(style, &r->color_set) != GMARK_CSS_OK) {
       r->color_set = NULL;
-    }
-    /* the `color` of a highlight pseudo-element that inherited the keyword (the inherited value of `color` at the root is `currentColor`, CSS Pseudo-Elements 4) is the color of the originating
-       element, which is the style the pseudo-element is of */
-    const GMARK_CSS_Value * root = r->color_set ? gmark_css_value_set_root(r->color_set) : NULL;
-    if (in->pseudo && in->element_style && root && root->kind == GMARK_CSS_VAL_COLOR && root->color && root->color->kind == GMARK_CSS_COLOR_KEYWORD &&
-        root->color->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR) {
-      if (gmark_css_computed_value(in->element_style, r->color_id, &r->color_set) != GMARK_CSS_OK) {
-        r->color_set = NULL;
-      }
     }
   }
   return GMARK_CSS_OK;

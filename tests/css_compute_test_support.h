@@ -209,6 +209,36 @@ inline std::string root_computed(const std::string & decls, const std::string & 
   return child.value(property);
 }
 
+/// The computed value and the used value of `color` of the last of a chain of elements, each the child of the one before (the first is a root), declared `chain[i]`: "<computed> | <used>".
+inline std::string color_of_chain(const std::vector<std::string> & chain, const GMARK_CSS_Environment * env = nullptr) {
+  Context ctx(R(), env);
+  if (ctx.status != GMARK_CSS_OK) {
+    return std::string("<context: ") + gmark_css_status_string(ctx.status) + ">";
+  }
+  std::vector<std::unique_ptr<Block>> blocks;
+  std::vector<std::unique_ptr<Style>> styles;
+  for (size_t i = 0; i < chain.size(); i++) {
+    blocks.push_back(std::make_unique<Block>(R(), chain[i]));
+    styles.push_back(std::make_unique<Style>());
+    styles[i]->compute(ctx, blocks[i].get(), i ? styles[i - 1].get() : nullptr);
+    if (styles[i]->status != GMARK_CSS_OK) {
+      return std::string("<") + gmark_css_status_string(styles[i]->status) + " " + styles[i]->result.name + ">";
+    }
+  }
+  const GMARK_CSS_Value_Set * used = nullptr;
+  if (gmark_css_computed_used_color(styles.back()->s, &used) != GMARK_CSS_OK) {
+    return "<no used color>";
+  }
+  char * out = nullptr;
+  size_t n = 0;
+  if (gmark_css_serialize_value_buffer(gmark_css_value_set_root(used), nullptr, &out, &n) != GMARK_CSS_OK) {
+    return "<serialize error>";
+  }
+  const std::string text(out, n);
+  gmark_css_serialize_buffer_free(nullptr, out);
+  return styles.back()->value("color") + " | " + text;
+}
+
 } // namespace cmp
 
 #endif // GHOTI_IO_GMARK_TESTS_CSS_COMPUTE_TEST_SUPPORT_H

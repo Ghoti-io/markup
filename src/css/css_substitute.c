@@ -3479,7 +3479,7 @@ static bool color_rgb_text(css_sub * sub, const GMARK_CSS_Value * v, dbuf * out)
     if (!id || !sub->st->style || css_st_ensure(sub->st, id, &cycle) != GMARK_CSS_OK || cycle) {
       return false;
     }
-    const GMARK_CSS_Value * own = gmark_css_computed_root(sub->st->style, id);
+    const GMARK_CSS_Value * own = css_computed_used_color_root(sub->st->style);
     if (!own || own == v || own->kind != GMARK_CSS_VAL_COLOR || !own->color || (own->color->kind == GMARK_CSS_COLOR_KEYWORD && own->color->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR)) {
       return false;
     }

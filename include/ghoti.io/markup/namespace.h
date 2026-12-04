@@ -852,6 +852,7 @@
 #define gmark_css_computed_hash GHOTIIO_MARKUP(gmark_css_computed_hash)
 #define gmark_css_computed_root GHOTIIO_MARKUP(gmark_css_computed_root)
 #define gmark_css_computed_serialize GHOTIIO_MARKUP(gmark_css_computed_serialize)
+#define gmark_css_computed_used_color GHOTIIO_MARKUP(gmark_css_computed_used_color)
 #define gmark_css_computed_value GHOTIIO_MARKUP(gmark_css_computed_value)
 #define gmark_css_declaration_options_default GHOTIIO_MARKUP(gmark_css_declaration_options_default)
 #define gmark_css_element_callback_name GHOTIIO_MARKUP(gmark_css_element_callback_name)

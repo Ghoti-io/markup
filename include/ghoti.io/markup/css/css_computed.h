@@ -136,7 +136,7 @@ typedef enum {
   GMARK_CSS_ALGO_LINE_WIDTH,       ///< `<line-width>` keywords and numbers to px (`stroke-width`, `-webkit-text-stroke-width`).
   GMARK_CSS_ALGO_DISPLAY,          ///< `display`: blockification under `float`, `position`, the root and a flex or grid parent (an `inline flow-root` and a layout-internal box become `block`).
   GMARK_CSS_ALGO_FLOAT,            ///< `float`: `none` under `position: absolute` and `fixed`.
-  GMARK_CSS_ALGO_COLOR,            ///< `color`: `currentcolor` is `inherit`.
+  GMARK_CSS_ALGO_COLOR,            ///< `color`: a color computed as the other colors are, `currentcolor` kept (its used value is the inherited one, gmark_css_computed_used_color()).
   GMARK_CSS_ALGO_OPACITY,          ///< Opacities: a number or percentage clamped to 0 to 1, as a number.
   GMARK_CSS_ALGO_ZOOM,             ///< `zoom`: a percentage as a number.
   GMARK_CSS_ALGO_OVERLAY,          ///< `overlay`: `auto` is `none` unless the element is in the top layer.
@@ -338,6 +338,13 @@ GMARK_API GMARK_CSS_Status gmark_css_computed_value(const GMARK_CSS_Computed_Sty
 
 /** @brief The root value of the computed value of a property (gmark_css_value_set_root() of the above); NULL where there is none. */
 GMARK_API const GMARK_CSS_Value * gmark_css_computed_root(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property);
+
+/** @brief The used value of `color`: a color, never the keyword. The computed value of `color` is `currentcolor` when that is what the declaration said ("The currentcolor keyword
+ *   computes to itself", Color 4), and its used value is then "the resolved inherited value": the used value of `color` of the parent, and at the root the initial value. This is the
+ *   color a painter, or a `currentcolor` in any other property, needs. For a highlight pseudo-element that inherited the keyword it is the used `color` of its originating element.
+ * @param style The style. @param set Receives the value, owned by the style (retain it to keep it).
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (no style, or a registry with no `color`). */
+GMARK_API GMARK_CSS_Status gmark_css_computed_used_color(const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set ** set);
 
 /** @brief The context (GMARK_CSS_Cascade_Entry::names_context) of the tree scope whose `@keyframes` the `animation-name` of the style names: the tree scope of the declaration that won it (0 when none did, and
  *   for the document). "A tree-scoped reference ... captures the root of the element hosting the stylesheet that the property is declared in": a `::part()` rule of the outer tree names the outer tree's

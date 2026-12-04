@@ -154,6 +154,18 @@ TEST(TypedComputed, ARelativeColorOfCurrentcolorKeepsItsFunctionWithTheOriginRes
   EXPECT_EQ(tget(m.computed("#v").d, "background-color"), "CSSStyleValue(color(srgb 1 0 0))") << "the dark side has no currentcolor left, so it is the absolute color";
 }
 
+// Color 4: "The currentcolor keyword computes to itself" and "In the color property, the used value of currentcolor is the resolved inherited value". The computed map holds the keyword for `color`
+// (the pinned properties/color.html), which inherits as the keyword; getComputedStyle() answers the used value, the color it stands for.
+TEST(TypedComputed, ColorCurrentcolorIsTheKeywordInTheMapAndTheInheritedColorWhenResolved) {
+  Cs m("<!DOCTYPE html><html><head><style>#t{color:lime} #u{color:currentcolor} #v{} #w{color:blue}</style></head><body><div id=t><div id=u><div id=v></div></div><div id=w></div></div></body></html>");
+  EXPECT_EQ(tget(m.computed("#t").d, "color"), "CSSStyleValue(rgb(0, 255, 0))") << "a color of its own (no color class at this level)";
+  EXPECT_EQ(tget(m.computed("#u").d, "color"), "CSSKeywordValue(currentcolor)");
+  EXPECT_EQ(tget(m.computed("#v").d, "color"), "CSSKeywordValue(currentcolor)") << "inherited as the keyword";
+  EXPECT_EQ(tget(m.computed("#w").d, "color"), "CSSStyleValue(rgb(0, 0, 255))");
+  EXPECT_EQ(m.value("#u", "color"), "rgb(0, 255, 0)");
+  EXPECT_EQ(m.value("#v", "color"), "rgb(0, 255, 0)") << "the resolved value is the used one, through a parent that holds the keyword too";
+}
+
 // A property whose computed value no class holds is a CSSStyleValue of the computed text, not of the resolved one getComputedStyle() reads: `currentcolor` computes to itself (Color 4).
 TEST(TypedComputed, AStyleValueOfAComputedValueIsTheComputedTextNotTheResolvedOne) {
   Cs m("<!DOCTYPE html><html><head><style>#t{column-rule-color:currentcolor; row-rule-color:red, blue; color:lime}</style></head><body><div id=t></div></body></html>");

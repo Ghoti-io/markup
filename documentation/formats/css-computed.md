@@ -191,8 +191,11 @@ Nothing reads the process, the clock or the network. A computation that needs a 
 stays as written, flagged `GMARK_CSS_VFLAG_COLOR_UNRESOLVED`, unless the environment has a color callback to resolve it. `color-mix()`, relative colors, `alpha()` and
 `contrast-color()` are computed here (\ref format_css_color_computation "css-color-computation.md").
 
-A `currentcolor` inside a mix or a relative color stays the keyword in the computed value of every property but `color` (Color 5, 10.1 and 10.2: the computed value is the
-function with its arguments computed individually). The *resolved* value that `getComputedStyle()` asks for is the used value (CSSOM, "Resolved Values"), in which
+`currentcolor` computes to itself in every property, `color` included (Color 4: "The currentcolor keyword computes to itself"; the computed value of `color: currentcolor` is the keyword, and inherits as the
+keyword). Its used value in `color` is "the resolved inherited value", and in any other property the used value of `color` of the same element: `gmark_css_computed_used_color()` gives that color, never
+the keyword (the computed value of the style when it is a color, else the parent's used color, the initial `color` at the root, and for a highlight pseudo-element that inherited the keyword the
+originating element's). A `currentcolor` inside a mix or a relative color stays the keyword in the computed value of every property but `color`, where it is the inherited color (Color 5, 10.1 and
+10.2: the computed value is the function with its arguments computed individually). The *resolved* value that `getComputedStyle()` asks for is the used value (CSSOM, "Resolved Values"), in which
 `currentcolor` is the element's color; a caller that resolves a value puts the element's color in its place in the text and then asks
 `gmark_css_color_compute_text()` for the text the color computes to (`color(srgb 0 0.5 0.5)` for `color-mix(in srgb, rgb(0 255 0), blue)`).
 

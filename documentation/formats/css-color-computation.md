@@ -35,7 +35,7 @@ The percentages are normalized (Values 5, 6.1), the colors are mixed pair by pai
 of 0.6). The default space is `oklab`. A missing component takes the other color's value, and is missing in the result when it is missing in both. The result is written by
 the mixing space: `color(srgb r g b)` for `srgb`, `hsl` and `hwb`, `color(xyz-d65 x y z)` for `xyz`, `lab(l a b)`, `lch(l c h)`, `oklab(l a b)`, `oklch(l c h)`, and
 `color(<space> r g b)` for the others, with `hsl(h s l)` or `hwb(h w b)` kept when a channel is `none`. A mix that holds `currentcolor` is the mix as written (Color 5,
-10.1), except in the `color` property, where `currentcolor` is the inherited color, and in a registered custom property.
+10.1), except in the `color` property, where `currentcolor` inside the mix is the inherited color (the parent's used color), and in a registered custom property.
 
 ```
 color-mix(in srgb, peru 40%, palegoldenrod)   ->  color(srgb 0.8816 0.7545 0.4988)

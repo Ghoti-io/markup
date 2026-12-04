@@ -452,6 +452,14 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
     gmark_css_value_set_free(style->vals[id - 1]);
     style->vals[id - 1] = set;
   }
+  if (color) {
+    /* the used color of a highlight whose `color` is the keyword (the root's inherits it, "which stands for the originating element's color") is the originating element's */
+    const GMARK_CSS_Value_Set * used = NULL;
+    if (!origin || gmark_css_computed_used_color(origin, &used) != GMARK_CSS_OK) {
+      used = cc->meta[color - 1].initial;
+    }
+    css_style_set_used_color(style, used);
+  }
   return GMARK_CSS_OK;
 }
 

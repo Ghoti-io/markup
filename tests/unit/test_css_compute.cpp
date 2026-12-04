@@ -314,7 +314,7 @@ TEST(CssCompute, AColorHasLightDarkResolvedFromTheSchemeAndCurrentcolorKept) {
   EXPECT_EQ(computed("color-scheme: light dark", "color: light-dark(red, blue)", "color", &dark), "rgb(0, 0, 255)");
   EXPECT_EQ(computed("color-scheme: light dark", "background-color: light-dark(red, light-dark(green, blue))", "background-color", &dark), "rgb(0, 0, 255)");
   EXPECT_EQ(computed("", "background-color: currentcolor", "background-color"), "currentcolor");
-  EXPECT_EQ(computed("color: green", "color: currentcolor", "color"), "rgb(0, 128, 0)") << "color: currentcolor is inherit";
+  EXPECT_EQ(computed("color: green", "color: currentcolor", "color"), "currentcolor") << "`currentcolor` computes to itself, in `color` too (its used value is the inherited one)";
   EXPECT_EQ(computed("", "background-color: rgb(1 2 3)", "background-color"), "rgb(1, 2, 3)");
 }
 
@@ -698,10 +698,28 @@ TEST(CssCompute, DisplayIsBlockifiedUnderFloatPositionTheRootAndAFlexOrGridParen
   EXPECT_EQ(root_computed("", "display"), "block") << "the initial display of the root: inline, blockified";
 }
 
-TEST(CssCompute, ColorCurrentcolorIsInheritAndOpacityIsANumberClampedToZeroToOne) {
+// Color 4, 4.4 and 15.5: "The currentcolor keyword computes to itself. In the color property, the used value of currentcolor is the resolved inherited value." The computed value of `color` keeps the
+// keyword (and a child that inherits it inherits the keyword); the used value of it is the parent's used value, the initial color at the root (gmark_css_computed_used_color()).
+TEST(CssCompute, ColorCurrentcolorComputesToItselfAndItsUsedValueIsTheInheritedOne) {
+  EXPECT_EQ(color_of_chain({"color: red", "color: currentcolor"}), "currentcolor | rgb(255, 0, 0)");
+  EXPECT_EQ(color_of_chain({"color: currentcolor"}), "currentcolor | canvastext") << "at the root the inherited value is the initial one";
+  EXPECT_EQ(color_of_chain({"color: lime", "color: currentcolor", "color: inherit"}), "currentcolor | rgb(0, 255, 0)") << "inherited as the keyword, used as the color above it";
+  EXPECT_EQ(color_of_chain({"color: lime", "color: currentcolor", "color: currentcolor", "color: currentcolor"}), "currentcolor | rgb(0, 255, 0)") << "any depth";
+  EXPECT_EQ(color_of_chain({"color: lime", "color: currentcolor", "color: blue"}), "rgb(0, 0, 255) | rgb(0, 0, 255)") << "a color of its own is both";
+  EXPECT_EQ(color_of_chain({"color: lime", "color: currentcolor", "color: red", "color: currentcolor"}), "currentcolor | rgb(255, 0, 0)");
+  EXPECT_EQ(color_of_chain({"color: lime", "color: light-dark(currentcolor, red)"}), "currentcolor | rgb(0, 255, 0)") << "light-dark() picks the branch, which is the keyword";
+  EXPECT_EQ(color_of_chain({"color: lime", "color: currentcolor", "color: unset"}), "currentcolor | rgb(0, 255, 0)") << "`color` is inherited";
+  EXPECT_EQ(color_of_chain({"color: lime", "color: currentcolor", "color: initial"}), "canvastext | canvastext");
+  // a `currentcolor` inside a mix of `color` is "the resolved inherited value": the parent's used color, whatever the parent's computed value is
+  EXPECT_EQ(color_of_chain({"color: rgb(0 128 0)", "color: currentcolor", "color: color-mix(in srgb, currentcolor, blue)"}),
+      color_of_chain({"color: rgb(0 128 0)", "color: color-mix(in srgb, rgb(0 128 0), blue)"})) << "through a parent whose own is the keyword";
+  EXPECT_EQ(color_of_chain({"color: rgb(0 128 0)", "color: currentcolor", "color: currentcolor", "color: rgb(from currentcolor r g b / 0.5)"}),
+      color_of_chain({"color: rgb(0 128 0)", "color: rgb(from rgb(0 128 0) r g b / 0.5)"}));
+  EXPECT_EQ(color_of_chain({"color: rgb(0 128 0)", "color: currentcolor", "color: color-mix(in srgb, currentcolor, blue)"}).rfind("color(srgb 0 0.25098", 0), 0u);
+}
+
+TEST(CssCompute, OpacityIsANumberClampedToZeroToOne) {
   run_cases({
-    {"color: red", "color: currentcolor", "color", "rgb(255, 0, 0)"},
-    {"", "color: currentcolor", "color", "canvastext"},
     {"", "opacity: 50%", "opacity", "0.5"},
     {"", "opacity: 2", "opacity", "1"},
     {"", "opacity: -1", "opacity", "0"},

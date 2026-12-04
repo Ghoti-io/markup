@@ -858,10 +858,9 @@ static GMARK_CSS_Status val_of_style(sampler * s, const GMARK_CSS_Computed_Style
   return st;
 }
 
-/// The element's computed `color` (of the base style): what a `currentcolor` among colors being combined stands for.
+/// The element's used `color` (of the base style): what a `currentcolor` among colors being combined stands for.
 static const GMARK_CSS_Value * current_color(const sampler * s) {
-  const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(s->reg, "color", 5);
-  return id && s->base_style ? gmark_css_computed_root(s->base_style, id) : NULL;
+  return s->base_style ? css_computed_used_color_root(s->base_style) : NULL;
 }
 
 /// Where a keyword of a property means a number of the other end's type, as its animation type says: `normal` is a zero `letter-spacing` (CSS Text 4: "a zero length is written normal"), and

@@ -87,7 +87,7 @@ spaces and the alpha after a slash, left out at 100%. Parsing reifies `rgb()`, a
 A `StylePropertyMap` has no state: it is the declaration, and every call reads or writes it, so a `set()` is one change with the events of `setProperty()`. A value is read as the declaration writes it
 (`getPropertyValue()`) and reified as `parse()` does, so `get()` of a property is what `parse()` of its text would give; a shorthand is there when it is written out whole, and is a plain `CSSStyleValue`;
 a partly set one is not. `set()` and `append()` follow the draft's "create an internal representation": a value is written as its serialization and checked by parsing it for the property, a unit value
-that the grammar refuses for its range is written as a `calc()` of itself, and a plain `CSSStyleValue` is valid for its own property only. A property is list-valued when its grammar has a `#` outside any
+that the grammar refuses for its range is written as a `calc()` of itself, and a plain `CSSStyleValue` is valid for its own property only. A shorthand has a grammar like any property (`<'margin-top'>{1,2}` for `margin-block`), so a length or a percentage is a value of it, written as the shorthand and read back as its longhands, and a number (which no length grammar takes) is a `TypeError`. A property is list-valued when its grammar has a `#` outside any
 bracket; two or more strings with a `var()` among them are refused as two unparsed values are. the entries are in the order of the declaration, as the pinned `iterable.tentative.html` has it (the draft says sorted), and a shorthand's longhands are its entries.
 
 ## Values set as objects, and the properties no class holds

@@ -309,7 +309,7 @@ static bool color_resolve_cb(void * user, const GMARK_CSS_Color * c, double rgba
   return st->env->resolve_color && st->env->resolve_color(st->env->user, c, css_st_used_scheme(st), rgba);
 }
 
-/// The used value of the element's `color` (the inherited one while `color` itself is computed), for `currentcolor`.
+/// The used value of the element's `color` (the parent's while `color` itself is computed: "the resolved inherited value"), for `currentcolor`.
 static GMARK_CSS_Status current_color(css_state * st, css_color_ctx * base, bool * have) {
   *have = false;
   const GMARK_CSS_Property_Id id = st->cc->pid[CSS_P_COLOR];
@@ -318,7 +318,7 @@ static GMARK_CSS_Status current_color(css_state * st, css_color_ctx * base, bool
   }
   const GMARK_CSS_Value * root = NULL;
   if (st->current == id) {
-    root = css_st_parent_root(st, id);
+    root = gmark_css_value_set_root(css_st_parent_used_color(st));
   }
   else {
     bool cycle = false;
@@ -326,7 +326,7 @@ static GMARK_CSS_Status current_color(css_state * st, css_color_ctx * base, bool
     if (s != GMARK_CSS_OK) {
       return s;
     }
-    root = cycle || !css_st_is_done(st, id) ? NULL : css_st_root(st, id);
+    root = cycle || !css_st_is_done(st, id) ? NULL : css_st_used_color_root(st);
   }
   if (!root || root->kind != GMARK_CSS_VAL_COLOR || !root->color || (root->flags & GMARK_CSS_VFLAG_COLOR_UNRESOLVED)) {
     return GMARK_CSS_OK;

@@ -413,10 +413,6 @@ static GMARK_CSS_Status internal_text(const prop * p, const GMARK_Typed_Map_Arg 
   else if (p->custom) {
     put(out, s, n);
   }
-  else if (p->shorthand && gmark_typed_is_numeric(v) && typed_shorthand_is_style_value(p->name, p->length)) {
-    /* a shorthand is made of the values of its longhands: a number, a length or a calculation is not a value of it (the pinned margin.html and background.html: set() throws a TypeError) */
-    st = GMARK_CSS_E_TYPE_ERROR;
-  }
   else {
     bool number_type = false;
     if (gmark_typed_is_numeric(v) && gmark_typed_numeric_matches(v, GMARK_TYPED_BASE_COUNT, false, &number_type) != GMARK_CSS_OK) {

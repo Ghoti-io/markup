@@ -246,6 +246,7 @@ struct GMARK_CSS_Computed_Style {
   struct css_cmap * custom;           ///< The unregistered custom properties (css_cmap.h): the parent's map with this element's declarations set, shared with it where nothing is declared.
   struct css_regvals * regvals;       ///< The registered ones (shared with the parent's style, or the context's, until this one declares one): a value for each of the context's `nregs`, NULL for the guaranteed-invalid value. NULL when the context has none.
   css_root_info root;
+  GMARK_CSS_Value_Set * used_color;    ///< The used value of `color` (retained): the computed value of it, or, where that is the keyword `currentcolor`, the used value the parent's style has (the initial value at the root, the originating element's for a highlight that inherited the keyword). Set once `color` is computed; never the keyword.
   GMARK_CSS_Value_Set * hl_color;      ///< A highlight's own `color` as it was specified, when that is a color that holds `currentcolor` inside a function (a mix, a relative color, `light-dark()`) and the style has already resolved it against its originating element: the highlights below inherit this one and resolve it against their own (css_style.c, highlight_inherit()). NULL for every other style.
   GMARK_CSS_Element_Handle element;
   css_anim_untimed anim_untimed;       ///< The properties an animation of the element targets and was not sampled for lack of a time (css_anim_sample.c).
@@ -343,6 +344,22 @@ const GMARK_CSS_Value * css_st_root(css_state * st, GMARK_CSS_Property_Id id);
 /// The same for the parent's style (or the initial value when there is no parent).
 const GMARK_CSS_Value_Set * css_st_parent_get(css_state * st, GMARK_CSS_Property_Id id);
 const GMARK_CSS_Value * css_st_parent_root(css_state * st, GMARK_CSS_Property_Id id);
+
+/// Whether a computed value is the keyword `currentcolor` (as the value of `color`, "the resolved inherited value" is its used value).
+bool css_value_is_currentcolor(const GMARK_CSS_Value * v);
+
+/// The used value of the `color` of the parent of the element being computed (its used color; the initial value at the root): what `currentcolor` is in the `color` being computed, and what the
+/// keyword computed on this element comes to. NULL when there is none (a context that is still being built).
+const GMARK_CSS_Value_Set * css_st_parent_used_color(css_state * st);
+
+/// The used value of the `color` of the style being computed, once `color` is computed here. NULL before.
+const GMARK_CSS_Value * css_st_used_color_root(css_state * st);
+
+/// The used value of the `color` of a style, whichever way the style was made (a style that has none of its own reads its computed value).
+const GMARK_CSS_Value * css_computed_used_color_root(const GMARK_CSS_Computed_Style * style);
+
+/// Set the used color of a style whose computed `color` was set by other means (a highlight): the computed value of `color` when it is a color, else `fallback`'s (retained).
+void css_style_set_used_color(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set * fallback);
 
 /// The computed font-size, in px, that `em` stands for in the property being computed: the parent's (or the default) for `font-size` itself,
 /// the element's for the others. Marks the computation as element-dependent.

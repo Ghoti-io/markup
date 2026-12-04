@@ -878,17 +878,9 @@ static GMARK_CSS_Status algo_float(css_state * st, const GMARK_CSS_Value_Set * s
   return GMARK_CSS_OK;
 }
 
+/* Color 4, 4.4 and 15.5: "The currentcolor keyword computes to itself. In the color property, the used value of currentcolor is the resolved inherited value." The computed value of `color` keeps the
+   keyword (and `light-dark()` is resolved to its branch, which may be it); its used value is the parent's, which the style records (gmark_css_computed_used_color()). */
 static GMARK_CSS_Status algo_color(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
-  const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
-  const GMARK_CSS_Color * c = (v && v->kind == GMARK_CSS_VAL_COLOR) ? v->color : NULL;
-  /* light-dark() picks the branch of the element's color scheme first (Color Adjust 1, 2.4), and the branch may be currentcolor */
-  for (size_t guard = 0; c && c->kind == GMARK_CSS_COLOR_LIGHT_DARK && c->item_count == 2 && c->items[0] && c->items[1] && guard < 100000; guard++) {
-    c = c->items[css_st_used_scheme(st) == GMARK_CSS_SCHEME_DARK ? 1 : 0];
-  }
-  if (c && c->kind == GMARK_CSS_COLOR_KEYWORD && c->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR) {
-    /* `color: currentcolor` is `color: inherit` (Color 4, 4.4: "In the color property, the used value of currentcolor is the resolved inherited value") */
-    return css_st_inherit(st, id, out);
-  }
   return bytype(st, id, src, out);
 }
 
