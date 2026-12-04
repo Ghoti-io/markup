@@ -452,7 +452,6 @@ css/css-animations/animation-delay-010.html	1	reftest
 css/css-animations/animation-important-001.html	9	animation-model
 css/css-animations/animation-important-with-transition.html	5	animation-model
 css/css-animations/animation-in-offscreen-iframe.html	1	animation-model
-css/css-animations/animation-iteration-count-010.html	6	unmodeled:dom-element-dataset
 css/css-animations/animation-iteration-event-001.html	1	animation-model
 css/css-animations/animation-iteration-event-002.html	1	animation-model
 css/css-animations/animation-pseudo-dynamic-001.html	1	reftest
@@ -517,8 +516,6 @@ css/css-backgrounds/background-position-xy-three-four-values-passthru.html	1	ref
 css/css-backgrounds/border-image-repeat_repeatnegx_none_50px.html	1	unmodeled:dom-or-layout
 css/css-backgrounds/border-image-repeat_repeatnegx_none_50px.html	2	unmodeled:statement-form
 css/css-backgrounds/border-radius-dynamic-from-no-radius.html	1	reftest
-css/css-backgrounds/border-width-cssom.html	1	unmodeled:dom-or-layout
-css/css-backgrounds/border-width-cssom.html	1	unmodeled:generated-tests
 css/css-backgrounds/box-shadow-radius-generated.html	1	reftest
 css/css-backgrounds/child-move-reveals-parent-background.html	1	reftest
 css/css-backgrounds/crashtests/background-norepeat.html	1	no-assertion
@@ -4939,18 +4936,10 @@ css/css-writing-modes/parsing/writing-mode-computed.html	3	scored-by:css-compute
 css/css-writing-modes/text-combine-upright-decorations-001.html	1	reftest
 css/css-writing-modes/text-combine-upright-sideways-crash.html	1	no-assertion
 css/css-writing-modes/text-combine-webkit-crash.html	1	no-assertion
-css/css-writing-modes/text-orientation-parsing-001.html	1	unmodeled:generated-tests
-css/css-writing-modes/text-orientation-parsing-sideways-right-001.html	1	unmodeled:generated-tests
-css/css-writing-modes/unicode-bidi-parsing-001.html	1	unmodeled:generated-tests
-css/css-writing-modes/unicode-bidi-parsing-002.html	1	unmodeled:generated-tests
 css/css-writing-modes/vertical-containing-block-width-changes.html	1	reftest
 css/css-writing-modes/vrl-inline-paint-invalidation.html	1	reftest
 css/css-writing-modes/wm-propagation-body-dynamic-change-001.html	1	reftest
 css/css-writing-modes/wm-propagation-body-dynamic-change-003.html	1	reftest
-css/css-writing-modes/writing-mode-parsing-001.html	1	unmodeled:generated-tests
-css/css-writing-modes/writing-mode-parsing-sideways-lr-001.html	1	unmodeled:generated-tests
-css/css-writing-modes/writing-mode-parsing-sideways-rl-001.html	1	unmodeled:generated-tests
-css/css-writing-modes/writing-mode-parsing-svg1-001.html	1	unmodeled:generated-tests
 css/cssom-view/Element-currentCSSZoom.html	2	unmodeled:dom-element-currentCSSZoom
 css/cssom-view/HTMLBody-ScrollArea_quirksmode.html	1	unmodeled:dom-document-compatMode
 css/cssom-view/HTMLBody-ScrollArea_quirksmode.html	3	unmodeled:dom-document-scrollingElement

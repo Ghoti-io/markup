@@ -311,6 +311,11 @@ TEST(CssHuntEquivalents, TheValueThatIsTheDefaultOrTheSameIsNotWritten) {
   EXPECT_EQ(P("border-top-left-radius", "1px 2px"), "valid:1px 2px");
   EXPECT_EQ(P("text-justify", "distribute"), "valid:inter-character");
   EXPECT_EQ(P("text-justify", "inter-word"), "valid:inter-word");
+  EXPECT_EQ(P("writing-mode", "tb"), "valid:tb") << "the specified value is the keyword written; it computes to vertical-rl (Writing Modes 4, \"Supporting SVG1.1 'writing-mode' values in CSS syntax\")";
+  EXPECT_EQ(P("writing-mode", "rl-tb"), "valid:rl-tb");
+  EXPECT_EQ(P("writing-mode", "tb-lr"), "invalid");
+  EXPECT_EQ(P("text-orientation", "sideways-right"), "valid:sideways-right") << "it computes to sideways (Writing Modes 4, text-orientation)";
+  EXPECT_EQ(P("text-orientation", "sideways-left"), "invalid");
   EXPECT_EQ(B("offset", "auto none 0pt"), "valid:auto");
 }
 

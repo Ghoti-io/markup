@@ -383,6 +383,53 @@ TEST(CssComputedCompletionNewerGrammar, TextJustifyDistributeComputesToInterChar
   EXPECT_EQ(root_computed("text-justify: distribute inter-word", "text-justify"), "auto") << "two justification keywords stay invalid";
 }
 
+/* Writing Modes 4 (pinned), "Supporting SVG1.1 'writing-mode' values in CSS syntax": "UAs that wish to support these values in the context of CSS must compute them as follows": lr, lr-tb, rl and
+   rl-tb to horizontal-tb, tb and tb-rl to vertical-rl; tb-lr "is replaced by vertical-lr" and is not a value. Both pinned browsers (Chromium 156.0.8078.47, Firefox 158.0.1) answer the table, and
+   refuse tb-lr (web-platform-tests css-writing-modes/writing-mode-parsing-svg1-001.html). */
+TEST(CssComputedCompletionWritingMode, TheObsoleteSvgValuesComputeToHorizontalTbAndVerticalRl) {
+  EXPECT_EQ(root_computed("writing-mode: lr", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(root_computed("writing-mode: lr-tb", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(root_computed("writing-mode: rl", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(root_computed("writing-mode: rl-tb", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(root_computed("writing-mode: tb", "writing-mode"), "vertical-rl");
+  EXPECT_EQ(root_computed("writing-mode: tb-rl", "writing-mode"), "vertical-rl");
+  EXPECT_EQ(root_computed("writing-mode: TB-RL", "writing-mode"), "vertical-rl");
+  // the current values are untouched, and tb-lr is no value: the declaration is dropped and the property is its initial value
+  EXPECT_EQ(root_computed("writing-mode: vertical-lr", "writing-mode"), "vertical-lr");
+  EXPECT_EQ(root_computed("writing-mode: sideways-rl", "writing-mode"), "sideways-rl");
+  EXPECT_EQ(root_computed("writing-mode: horizontal-tb", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(root_computed("writing-mode: tb-lr", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(root_computed("writing-mode: vertical-lr; writing-mode: tb-lr", "writing-mode"), "vertical-lr");
+  EXPECT_EQ(root_computed("writing-mode: lr tb", "writing-mode"), "horizontal-tb") << "one keyword";
+  // inherited as the computed value; the keywords of the other properties are not touched
+  EXPECT_EQ(computed("writing-mode: tb", "", "writing-mode"), "vertical-rl");
+  EXPECT_EQ(computed("writing-mode: rl", "", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(computed("writing-mode: tb", "writing-mode: initial", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(computed("writing-mode: tb", "writing-mode: inherit", "writing-mode"), "vertical-rl");
+  EXPECT_EQ(root_computed("--w: tb; writing-mode: var(--w)", "writing-mode"), "vertical-rl");
+  EXPECT_EQ(root_computed("--w: tb-lr; writing-mode: var(--w)", "writing-mode"), "horizontal-tb") << "invalid at computed-value time is unset, and the property inherits";
+  // the computed value is what maps the logical properties, and rl is not a direction
+  EXPECT_EQ(root_computed("writing-mode: tb; inline-size: 30px; block-size: 40px", "height"), "30px");
+  EXPECT_EQ(root_computed("writing-mode: tb-rl; inline-size: 30px; block-size: 40px", "width"), "40px");
+  EXPECT_EQ(root_computed("writing-mode: rl; inline-size: 30px; block-size: 40px", "width"), "30px");
+  EXPECT_EQ(root_computed("writing-mode: rl-tb; margin-inline-start: 4px", "margin-left"), "4px");
+  EXPECT_EQ(root_computed("writing-mode: tb; margin-block-start: 4px", "margin-right"), "4px");
+  EXPECT_EQ(root_computed("writing-mode: rl", "direction"), "ltr");
+}
+
+/* Writing Modes 4 (pinned), text-orientation: "UAs may accept sideways-right as a value that computes to sideways if needed for backward compatibility reasons". Both pinned browsers accept it
+   and compute sideways (web-platform-tests css-writing-modes/text-orientation-parsing-sideways-right-001.html); sideways-left is no value. */
+TEST(CssComputedCompletionWritingMode, SidewaysRightComputesToSideways) {
+  EXPECT_EQ(root_computed("text-orientation: sideways-right", "text-orientation"), "sideways");
+  EXPECT_EQ(root_computed("text-orientation: SIDEWAYS-RIGHT", "text-orientation"), "sideways");
+  EXPECT_EQ(root_computed("text-orientation: sideways", "text-orientation"), "sideways");
+  EXPECT_EQ(root_computed("text-orientation: upright", "text-orientation"), "upright");
+  EXPECT_EQ(root_computed("text-orientation: sideways-left", "text-orientation"), "mixed");
+  EXPECT_EQ(computed("text-orientation: sideways-right", "", "text-orientation"), "sideways");
+  EXPECT_EQ(root_computed("writing-mode: vertical-rl; direction: rtl; text-orientation: sideways-right; margin-inline-start: 4px", "margin-bottom"), "4px")
+      << "sideways text in a vertical box with direction rtl starts its inline axis at the bottom, as `sideways` does";
+}
+
 /* Color 5, 7: "For the image form, this function returns the first image, if the element color scheme is light, or the second image, if the element color scheme is dark."
    `none` is not an <image> in the served text; both pinned browsers write the transparent image for `light-dark(none, ...)` (cases light-dark-none.1, .2, light-dark-img.1). */
 TEST(CssComputedCompletionLightDarkImage, TheImageOfTheElementsScheme) {

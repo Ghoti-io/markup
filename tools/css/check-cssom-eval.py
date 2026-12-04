@@ -39,6 +39,21 @@ CASES = os.path.join(HERE, 'eval-corpus', 'cases.txt')
 
 # name, file, text (exactly once), replacement: the planted defects of the evaluator
 PLANTS = [
+    ('the-title-of-an-offline-element-with-none-is-null',  'cssom_eval.py',
+     "            return el.attrs.get('title') or ''",
+     "            return el.attrs.get('title')"),
+    ('the-names-of-a-dataset-are-not-camel-cased', 'cssom_eval.py',
+     "re.sub(r'-([a-z])', lambda m: m.group(1).upper(), n[5:])",
+     "re.sub(r'-([a-z])', lambda m: m.group(0), n[5:])"),
+    ('array-prototype-walks-the-first-element-of-a-list-only', 'cssom_eval.py',
+     "for n in range(len(target.known))])\n                        listed = True",
+     "for n in range(min(1, len(target.known)))])\n                        listed = True"),
+    ('array-prototype-callbacks-are-run-with-an-array-for-the-list', 'cssom_eval.py',
+     "if len(rest) != 1 or (listed and isinstance(rest[0], Func) and len(rest[0].node[1]) > 2):",
+     "if len(rest) != 1:"),
+    ('array-prototype-methods-that-change-an-array-are-taken', 'cssom_eval.py',
+     "    READERS = ('forEach', 'map', 'filter', 'some', 'every', 'indexOf', 'slice')",
+     "    READERS = ('forEach', 'map', 'filter', 'some', 'every', 'indexOf', 'slice', 'push')"),
     ('the-flag-of-a-catch-is-not-whether-the-body-threw', 'cssom_eval.py',
      "                            self.bind(('pid', name), Rt(r, 'b'), scope, 'assign')",
      "                            pass"),

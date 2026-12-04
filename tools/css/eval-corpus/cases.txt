@@ -2169,3 +2169,50 @@ seq try|r;rset|;endtry;assert_equals|r:
 <!DOCTYPE html><title>t</title><style>@keyframes k { 0% {} }</style><script>
 test(() => { const k = document.styleSheets[0].cssRules[0].cssRules[0]; let threw = false; try { k.keyText = "150%"; } catch { threw = true; } assert_equals(threw, true); }, "t");
 </script>
+=== array-prototype-for-each-walks-an-offline-list-and-reads-title-and-dataset
+tests 3
+name 0 a
+name 1 the title
+name 2 c
+has elem|e2|list|l1|0$
+has elem|e4|list|l1|2$
+---
+<!DOCTYPE html><title>t</title><div data-expected="1" data-two-words="x" id=a></div><div data-expected="2" title="the title"></div><div data-expected="3" title></div><script>
+Array.prototype.forEach.call(document.querySelectorAll("[data-expected]"), function (e, i) {
+  test(() => { assert_equals(e.dataset.expected, String(i + 1)); assert_equals(e.dataset.missing, undefined); assert_equals(e.title + "|", i === 1 ? "the title|" : "|"); if (i === 0) { assert_equals(e.dataset.twoWords, "x"); } }, e.title || e.getAttribute("id") || "c");
+});
+</script>
+=== array-prototype-map-and-filter-give-arrays-of-offline-elements
+tests 2
+name 0 2
+name 1 b
+---
+<!DOCTYPE html><title>t</title><p class=k data-n="a"></p><p data-n="b"></p><script>
+const ps = document.querySelectorAll("p[data-n]");
+const names = Array.prototype.map.call(ps, function (p) { return p.dataset.n; });
+test(() => { assert_equals(names.length, 2); }, String(Array.prototype.filter.call(ps, function (p) { return p.dataset.n === "b"; }).length + 1));
+test(() => { assert_equals(names[1], "b"); }, names[1]);
+</script>
+=== array-prototype-callbacks-that-would-see-the-list-or-a-this-are-not-modeled
+tests 0
+unread
+---
+<!DOCTYPE html><title>t</title><p data-n="a"></p><script>
+Array.prototype.forEach.call(document.querySelectorAll("p[data-n]"), function (p, i, list) { test(() => { assert_true(true); }, "x"); });
+</script>
+=== array-prototype-methods-that-change-a-list-are-not-modeled
+tests 0
+unread
+---
+<!DOCTYPE html><title>t</title><p data-n="a"></p><script>
+Array.prototype.push.call(document.querySelectorAll("p[data-n]"), 1);
+test(() => { assert_true(true); }, "x");
+</script>
+=== a-page-with-svg-is-unread-so-the-namespace-of-an-element-with-a-title-is-never-guessed
+tests 0
+unread
+---
+<!DOCTYPE html><title>t</title><div data-n="a"></div><svg><title>s</title></svg><script>
+const d = document.querySelectorAll("div[data-n]");
+test(() => { assert_equals(d[0].title, ""); }, "t");
+</script>

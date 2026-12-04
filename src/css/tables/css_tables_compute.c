@@ -782,7 +782,7 @@ const css_tbl_compute gmark_css_tbl_compute[823] = {
   {1, 0, 0, 0, 0, 0, 0}, /* text-group-align */
   {2, 0, 0, 1, 0, 0, 0}, /* text-indent */
   {3, 39, 0, 1, 0, 0, 0}, /* text-justify */
-  {1, 0, 0, 1, 3, 0, 0}, /* text-orientation */
+  {3, 39, 0, 1, 3, 0, 0}, /* text-orientation */
   {2, 0, 0, 1, 0, 0, 0}, /* text-overflow */
   {1, 0, 0, 1, 0, 0, 0}, /* text-rendering */
   {3, 32, 0, 1, 0, 0, 0}, /* text-shadow */
@@ -857,7 +857,7 @@ const css_tbl_compute gmark_css_tbl_compute[823] = {
   {3, 33, 0, 0, 0, 0, 0}, /* wrap-flow */
   {1, 0, 0, 0, 0, 0, 0}, /* wrap-inside */
   {1, 0, 0, 0, 0, 0, 0}, /* wrap-through */
-  {1, 0, 0, 1, 1, 0, 0}, /* writing-mode */
+  {3, 39, 0, 1, 1, 0, 0}, /* writing-mode */
   {2, 0, 0, 1, 0, 0, 0}, /* x */
   {2, 0, 0, 1, 0, 0, 0}, /* y */
   {1, 0, 0, 0, 0, 0, 0}, /* z-index */

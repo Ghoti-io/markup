@@ -1651,4 +1651,75 @@ TEST(CssomComputed, TheComputedBackgroundPositionIsAPairOfOffsetsFromTheTopLeft)
   EXPECT_EQ(m.value("#a", "background-position-y"), "top 9px");
 }
 
+/* Writing Modes 4 (pinned), "Supporting SVG1.1 'writing-mode' values in CSS syntax": "UAs that wish to support these values in the context of CSS must compute them as follows": lr, lr-tb, rl and
+   rl-tb are horizontal-tb, tb and tb-rl are vertical-rl, and tb-lr is not a value ("replaced by vertical-lr"). The page web-platform-tests css-writing-modes/writing-mode-parsing-svg1-001.html asks
+   it of `getComputedStyle()` on a `div`, in an HTML document. Both pinned browsers (Chromium 156.0.8078.47, Firefox 158.0.1) answer the table, in an HTML document and for an SVG element, from the
+   `style` attribute, from a rule, and from the presentation attribute of an SVG element (an HTML element has none), and refuse tb-lr. */
+TEST(CssomComputed, TheObsoleteSvgWritingModesComputeToTheirCurrentValues) {
+  const struct {
+    const char * written;
+    const char * computed;
+  } cases[] = {{"lr", "horizontal-tb"}, {"lr-tb", "horizontal-tb"}, {"rl", "horizontal-tb"}, {"rl-tb", "horizontal-tb"}, {"tb", "vertical-rl"}, {"tb-rl", "vertical-rl"},
+               {"TB", "vertical-rl"}, {"Rl-Tb", "horizontal-tb"}};
+  for (const auto & c : cases) {
+    SCOPED_TRACE(c.written);
+    const std::string w = c.written;
+    Cs m("<!DOCTYPE html><html><head><style>.r{writing-mode:" + w + "}</style></head><body>"
+         "<div id=a style=\"writing-mode: " + w + "\"><span id=child>x</span></div><div id=b class=r></div><div id=c writing-mode=\"" + w + "\"></div>"
+         "<svg><text id=t style=\"writing-mode: " + w + "\">x</text><text id=p writing-mode=\"" + w + "\">x</text><g writing-mode=\"" + w + "\"><text id=inh>x</text></g></svg></body></html>");
+    EXPECT_EQ(m.value("#a", "writing-mode"), c.computed) << "the style attribute of an HTML element";
+    EXPECT_EQ(m.value("#child", "writing-mode"), c.computed) << "the property is inherited as its computed value";
+    EXPECT_EQ(m.value("#b", "writing-mode"), c.computed) << "a rule";
+    EXPECT_EQ(m.value("#c", "writing-mode"), "horizontal-tb") << "an HTML element has no presentation attribute of the name";
+    EXPECT_EQ(m.value("#t", "writing-mode"), c.computed) << "the style attribute of an SVG element";
+    EXPECT_EQ(m.value("#p", "writing-mode"), c.computed) << "the presentation attribute of an SVG element";
+    EXPECT_EQ(m.value("#inh", "writing-mode"), c.computed) << "the presentation attribute is inherited too";
+  }
+  Cs m("<!DOCTYPE html><html><body><div id=a style=\"writing-mode: tb-lr\"></div><div id=b style=\"writing-mode: vertical-lr; writing-mode: tb-lr\"></div>"
+       "<div id=c style=\"writing-mode: tb; writing-mode: vertical-lr\"></div><div id=d style=\"writing-mode: vertical-lr; writing-mode: tb\"></div>"
+       "<svg><text id=t writing-mode=\"tb-lr\">x</text></svg></body></html>");
+  EXPECT_EQ(m.value("#a", "writing-mode"), "horizontal-tb") << "tb-lr is not a value: the declaration is dropped";
+  EXPECT_EQ(m.value("#b", "writing-mode"), "vertical-lr") << "a dropped declaration leaves the one before it";
+  EXPECT_EQ(m.value("#c", "writing-mode"), "vertical-lr") << "the forwards-compatible pair of the draft's note";
+  EXPECT_EQ(m.value("#d", "writing-mode"), "vertical-rl");
+  EXPECT_EQ(m.value("#t", "writing-mode"), "horizontal-tb") << "a presentation attribute that is not a value is dropped";
+}
+
+/* The same: the keyword changes the axes it maps and nothing else. `rl` is not a direction (the table says horizontal-tb; both pinned browsers leave `direction` alone), and the logical
+   properties are mapped by the computed writing mode (a vertical box's inline size is its height). */
+TEST(CssomComputed, TheObsoleteSvgWritingModesMapTheLogicalPropertiesAsTheirComputedValuesDo) {
+  Cs m("<!DOCTYPE html><html><body><div id=a style=\"writing-mode: tb; inline-size: 10px; block-size: 20px\"></div>"
+       "<div id=b style=\"writing-mode: rl; inline-size: 10px; block-size: 20px\"></div><div id=c style=\"writing-mode: tb-rl; margin-inline-start: 4px; direction: rtl\"></div></body></html>");
+  EXPECT_EQ(m.value("#a", "height"), "10px");
+  EXPECT_EQ(m.value("#a", "width"), "20px");
+  EXPECT_EQ(m.value("#b", "width"), "10px");
+  EXPECT_EQ(m.value("#b", "height"), "20px");
+  EXPECT_EQ(m.value("#b", "direction"), "ltr") << "rl is not rtl";
+  EXPECT_EQ(m.value("#c", "margin-bottom"), "4px") << "a vertical box with direction rtl starts its inline axis at the bottom";
+  EXPECT_EQ(m.value("#c", "writing-mode"), "vertical-rl");
+}
+
+/* The specified value is the keyword that was written (the table's first column), as for text-justify's `distribute`; the computed value is the table's second. Chromium keeps the written
+   keyword in `style.writingMode` (lower-cased), and Firefox writes the current one (probed 2026-12-03: `style.writingMode = 'tb'` reads `tb` and `vertical-rl`): the draft decides, and it
+   says "compute", so the specified value of the declaration and of a rule is the written keyword. */
+TEST(CssomComputed, TheSpecifiedValueOfAnObsoleteSvgWritingModeIsTheKeywordThatWasWritten) {
+  Cs m("<!DOCTYPE html><html><head><style>.r{writing-mode: TB-RL}</style></head><body><div id=a class=r></div></body></html>");
+  GMARK_CSSOM_Decl * made = nullptr;
+  ASSERT_EQ(gmark_cssom_decl_new(m.d(), &made), GMARK_CSS_OK);
+  Decl d(made);
+  for (const char * w : {"lr", "lr-tb", "rl", "rl-tb", "tb", "tb-rl"}) {
+    SCOPED_TRACE(w);
+    EXPECT_NE(set(d.d, "writing-mode", w).o.kind, GMARK_CSSOM_IGNORED_INVALID_VALUE);
+    EXPECT_EQ(get(d.d, "writing-mode"), w);
+    EXPECT_EQ(text_of(d.d), std::string("writing-mode: ") + w + ";");
+  }
+  EXPECT_NE(set(d.d, "writing-mode", "TB").o.kind, GMARK_CSSOM_IGNORED_INVALID_VALUE);
+  EXPECT_EQ(get(d.d, "writing-mode"), "tb") << "a keyword is written in lower case";
+  EXPECT_EQ(set(d.d, "writing-mode", "tb-lr").o.kind, GMARK_CSSOM_IGNORED_INVALID_VALUE);
+  EXPECT_EQ(get(d.d, "writing-mode"), "tb") << "tb-lr is refused, and the declaration is as it was";
+  EXPECT_EQ(m.value("#a", "writing-mode"), "vertical-rl");
+  EXPECT_NE(set(d.d, "text-orientation", "Sideways-Right").o.kind, GMARK_CSSOM_IGNORED_INVALID_VALUE);
+  EXPECT_EQ(get(d.d, "text-orientation"), "sideways-right") << "text-orientation: sideways-right, the same legacy alias, is kept as written and computes to sideways";
+}
+
 }  // namespace

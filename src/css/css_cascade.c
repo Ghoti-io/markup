@@ -920,6 +920,15 @@ static bool kw_is(const GMARK_CSS_Value * v, const char * word) {
   return true;
 }
 
+/// Whether a flow property's specified keyword is `word` once its legacy values are the keywords they compute to (css_flow_legacy_keyword: `tb` is `vertical-rl`, `sideways-right` is `sideways`).
+static bool flow_is(const GMARK_CSS_Value * v, const char * property, const char * word) {
+  if (kw_is(v, word)) {
+    return true;
+  }
+  const char * to = v && v->kind == GMARK_CSS_VAL_KEYWORD && v->text.data ? css_flow_legacy_keyword(property, &v->text) : NULL;
+  return to && strcmp(to, word) == 0;
+}
+
 /// The value of one of the three flow properties from its winner (CASCADE_NONE: none); `which` 0 writing-mode, 1 direction, 2 text-orientation.
 static int flow_value(const cascade_run * run, uint32_t winner, int which, const GMARK_CSS_Flow * parent) {
   int inherited = which == 0 ? (int)parent->writing_mode : which == 1 ? (int)parent->direction : (int)parent->text_orientation;
@@ -935,17 +944,17 @@ static int flow_value(const cascade_run * run, uint32_t winner, int which, const
   }
   const GMARK_CSS_Value * v = gmark_css_value_set_root(c->set);
   if (which == 0) {
-    if (kw_is(v, "vertical-rl")) return GMARK_CSS_WRITING_MODE_VERTICAL_RL;
-    if (kw_is(v, "vertical-lr")) return GMARK_CSS_WRITING_MODE_VERTICAL_LR;
-    if (kw_is(v, "sideways-rl")) return GMARK_CSS_WRITING_MODE_SIDEWAYS_RL;
-    if (kw_is(v, "sideways-lr")) return GMARK_CSS_WRITING_MODE_SIDEWAYS_LR;
+    if (flow_is(v, "writing-mode", "vertical-rl")) return GMARK_CSS_WRITING_MODE_VERTICAL_RL;
+    if (flow_is(v, "writing-mode", "vertical-lr")) return GMARK_CSS_WRITING_MODE_VERTICAL_LR;
+    if (flow_is(v, "writing-mode", "sideways-rl")) return GMARK_CSS_WRITING_MODE_SIDEWAYS_RL;
+    if (flow_is(v, "writing-mode", "sideways-lr")) return GMARK_CSS_WRITING_MODE_SIDEWAYS_LR;
     return GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
   }
   if (which == 1) {
     return kw_is(v, "rtl") ? GMARK_CSS_DIRECTION_RTL : GMARK_CSS_DIRECTION_LTR;
   }
-  if (kw_is(v, "upright")) return GMARK_CSS_TEXT_ORIENTATION_UPRIGHT;
-  if (kw_is(v, "sideways")) return GMARK_CSS_TEXT_ORIENTATION_SIDEWAYS;
+  if (flow_is(v, "text-orientation", "upright")) return GMARK_CSS_TEXT_ORIENTATION_UPRIGHT;
+  if (flow_is(v, "text-orientation", "sideways")) return GMARK_CSS_TEXT_ORIENTATION_SIDEWAYS;
   return GMARK_CSS_TEXT_ORIENTATION_MIXED;
 }
 

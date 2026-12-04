@@ -1476,3 +1476,27 @@ sibling-color.3			border-top-color: hsl(calc(sibling-index() * 1) 100% 50%)	bord
 sibling-color.4			background-image: linear-gradient(rgb(1 2 3), rgb(0 0 calc(sibling-index() * 1)))	background-image
 sibling-color.5			border-left-color: color-mix(in srgb, rgb(0 0 calc(sibling-index() * 1)), white 50%)	border-left-color
 sibling-color.6			background-color: rgb(from red r g calc(sibling-index()))	background-color
+writing-mode-svg1.1			writing-mode: lr	writing-mode,direction
+writing-mode-svg1.2			writing-mode: lr-tb	writing-mode,direction
+writing-mode-svg1.3			writing-mode: rl	writing-mode,direction
+writing-mode-svg1.4			writing-mode: rl-tb	writing-mode,direction
+writing-mode-svg1.5			writing-mode: tb	writing-mode,direction
+writing-mode-svg1.6			writing-mode: tb-rl	writing-mode,direction
+writing-mode-svg1.7			writing-mode: tb-lr	writing-mode,direction
+writing-mode-svg1.8			writing-mode: TB	writing-mode,direction
+writing-mode-svg1.9			writing-mode: Rl-Tb	writing-mode,direction
+writing-mode-svg1.10			writing-mode: vertical-lr	writing-mode,direction
+writing-mode-svg1.11		writing-mode: tb		writing-mode
+writing-mode-svg1.12		writing-mode: rl		writing-mode
+writing-mode-svg1.13		writing-mode: tb	writing-mode: initial	writing-mode
+writing-mode-svg1.14			writing-mode: vertical-lr; writing-mode: tb-lr	writing-mode
+writing-mode-svg1.15			writing-mode: tb; writing-mode: vertical-lr	writing-mode
+writing-mode-svg1.16			writing-mode: tb; inline-size: 10px; block-size: 20px	writing-mode,width,height
+writing-mode-svg1.17			writing-mode: rl; inline-size: 10px; block-size: 20px	writing-mode,width,height
+text-orientation-sideways-right.1			text-orientation: sideways-right	text-orientation,writing-mode
+text-orientation-sideways-right.2			text-orientation: SIDEWAYS-RIGHT	text-orientation,writing-mode
+text-orientation-sideways-right.3			text-orientation: sideways	text-orientation,writing-mode
+text-orientation-sideways-right.4			text-orientation: sideways-left	text-orientation,writing-mode
+text-orientation-sideways-right.5			text-orientation: upright	text-orientation,writing-mode
+text-orientation-sideways-right.6		text-orientation: sideways-right		text-orientation
+text-orientation-sideways-right.7			writing-mode: vertical-rl; text-orientation: sideways-right; text-orientation: sideways-left	text-orientation

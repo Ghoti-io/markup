@@ -902,6 +902,16 @@ TEST(CssCascadeLogical, TheFlowDecidesWhichSideAMemberIs) {
     {"writing-mode: vertical-rl", "margin-inline-start", "margin-top"},
     {"writing-mode: vertical-lr", "margin-block-start", "margin-left"},
     {"writing-mode: sideways-lr", "margin-inline-start", "margin-bottom"},
+    /* the obsolete SVG 1.1 values of Writing Modes 4 compute to horizontal-tb (lr, lr-tb, rl, rl-tb) and vertical-rl (tb, tb-rl), and the flow follows the computed value */
+    {"writing-mode: vertical-rl; direction: rtl; text-orientation: sideways-right", "margin-inline-start", "margin-bottom"},   /* sideways-right computes to sideways */
+    {"writing-mode: tb", "margin-block-start", "margin-right"},
+    {"writing-mode: tb-rl", "margin-inline-start", "margin-top"},
+    {"writing-mode: tb-rl; direction: rtl", "margin-inline-start", "margin-bottom"},
+    {"writing-mode: tb", "inline-size", "height"},
+    {"writing-mode: lr", "inline-size", "width"},
+    {"writing-mode: rl", "margin-inline-start", "margin-left"},
+    {"writing-mode: rl-tb", "margin-block-start", "margin-top"},
+    {"writing-mode: lr-tb", "inline-size", "width"},
     {"writing-mode: vertical-rl; direction: rtl", "margin-inline-start", "margin-bottom"},
     {"writing-mode: vertical-rl; direction: rtl; text-orientation: upright", "margin-inline-start", "margin-top"},
     {"", "inline-size", "width"},

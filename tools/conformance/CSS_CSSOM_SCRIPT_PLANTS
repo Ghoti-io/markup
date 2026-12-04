@@ -106,3 +106,6 @@ runner-substr-length-is-an-end	runner:	          v += at[0];	          v += 0;	f
 runner-substring-keeps-its-order	runner:	      if (strcmp(m, "substring") == 0 && at[0] > at[1]) {	      if (0) {	fail
 runner-parse-int-drops-the-sign	runner:	        r = sign * whole;	        r = whole;	fail
 runner-text-written-back-is-empty	runner:	    if (a.kind == 's' && a.n) {\n      ms = gmark_tree_create_text(w->markup, a.s, a.n, &text);	    if (0) {\n      ms = gmark_tree_create_text(w->markup, a.s, a.n, &text);	fail
+obsolete-svg-writing-mode-tb-computes-to-horizontal-tb	css_logical.c	{"writing-mode", "tb", "vertical-rl"}	{"writing-mode", "tb", "horizontal-tb"}	fail
+obsolete-svg-writing-mode-rl-tb-is-not-aliased	css_logical.c	{"writing-mode", "rl-tb", "horizontal-tb"},		fail
+text-orientation-sideways-right-is-not-aliased	css_logical.c	{"text-orientation", "sideways-right", "sideways"},		fail

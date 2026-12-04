@@ -2,9 +2,9 @@
 # tests the extractor gives each, the test calls the census counts on its own, the markers of the page and the helper scripts it loads. See the script for the columns.
 # pin	569958747e678ad0f7b5e8452c7ae3097e714bbe
 # pages	6045
-# tests	40825
+# tests	40861
 # calls	15959
-# calls-differ-pages	1471
+# calls-differ-pages	1476
 css/CSS2/abspos/adjacent-to-relpos-inline-in-inline-that-had-block.html	1	1	function,layout-geometry	
 css/CSS2/abspos/adjacent-to-relpos-inline-that-had-block.html	1	1	function,layout-geometry	
 css/CSS2/abspos/remove-block-between-inline-and-abspos.html	1	1	layout-geometry,reftest	
@@ -598,7 +598,7 @@ css/css-backgrounds/border-shorthand-keyword.html	6	6	function
 css/css-backgrounds/border-shorthands.html	6	6	computed,function	
 css/css-backgrounds/border-style-length.html	2	2	function	
 css/css-backgrounds/border-width-computed.html	6	6	computed,function	
-css/css-backgrounds/border-width-cssom.html	2	1	computed,function,loop	
+css/css-backgrounds/border-width-cssom.html	12	1	computed,function,loop	
 css/css-backgrounds/box-shadow-radius-generated.html	1	1	loop,reftest	
 css/css-backgrounds/child-move-reveals-parent-background.html	1	1	function,reftest,timing	/common/reftest-wait.js
 css/css-backgrounds/crashtests/background-norepeat.html	1	1	crash	
@@ -5305,10 +5305,10 @@ css/css-writing-modes/text-combine-upright-parsing-invalid-002.html	11	11	comput
 css/css-writing-modes/text-combine-upright-parsing-valid-001.html	5	5	computed,function	
 css/css-writing-modes/text-combine-upright-sideways-crash.html	1	1	crash,layout-geometry	
 css/css-writing-modes/text-combine-webkit-crash.html	1	1	crash,layout-geometry	
-css/css-writing-modes/text-orientation-parsing-001.html	1	1	computed,function,loop	
+css/css-writing-modes/text-orientation-parsing-001.html	8	1	computed,function,loop	
 css/css-writing-modes/text-orientation-parsing-sideways-right-001.html	1	1	computed,function,loop	
-css/css-writing-modes/unicode-bidi-parsing-001.html	1	1	computed,function,loop	
-css/css-writing-modes/unicode-bidi-parsing-002.html	1	1	computed,function,loop	
+css/css-writing-modes/unicode-bidi-parsing-001.html	5	1	computed,function,loop	
+css/css-writing-modes/unicode-bidi-parsing-002.html	3	1	computed,function,loop	
 css/css-writing-modes/vertical-containing-block-width-changes.html	1	1	layout-geometry,reftest	
 css/css-writing-modes/vrl-inline-paint-invalidation.html	1	1	function,reftest	/common/reftest-wait.js,/common/rendering-utils.js
 css/css-writing-modes/wm-propagation-body-computed-direction-001.html	1	1	computed,function	
@@ -5317,10 +5317,10 @@ css/css-writing-modes/wm-propagation-body-computed-root.html	3	3	computed,functi
 css/css-writing-modes/wm-propagation-body-computed-writing-mode.html	25	1	computed,function,loop	
 css/css-writing-modes/wm-propagation-body-dynamic-change-001.html	1	1	function,layout-geometry,reftest	
 css/css-writing-modes/wm-propagation-body-dynamic-change-003.html	1	1	layout-geometry,reftest	
-css/css-writing-modes/writing-mode-parsing-001.html	1	1	computed,function,loop	
+css/css-writing-modes/writing-mode-parsing-001.html	9	1	computed,function,loop	
 css/css-writing-modes/writing-mode-parsing-sideways-lr-001.html	1	1	computed,function,loop	
 css/css-writing-modes/writing-mode-parsing-sideways-rl-001.html	1	1	computed,function,loop	
-css/css-writing-modes/writing-mode-parsing-svg1-001.html	1	1	computed,function,loop	
+css/css-writing-modes/writing-mode-parsing-svg1-001.html	6	1	computed,function,loop	
 css/cssom-view/Element-currentCSSZoom.html	2	2	function	
 css/cssom-view/HTMLBody-ScrollArea_quirksmode.html	10	8	function,layout-geometry,loop	
 css/cssom-view/MediaQueryList-addListener-handleEvent.html	7	6	function,media,timing	resources/matchMedia.js

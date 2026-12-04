@@ -147,6 +147,9 @@ TEST(TypedReify, ThePropertiesTheDraftLeavesWithoutABodyAnswerAsChromiumDoes) {
   EXPECT_EQ(reify("word-spacing", "normal"), "CSSKeywordValue(normal)");
   EXPECT_EQ(reify("word-spacing", "3px"), "CSSUnitValue(3px)");
   EXPECT_EQ(reify("writing-mode", "vertical-rl"), "CSSKeywordValue(vertical-rl)");
+  EXPECT_EQ(reify("writing-mode", "tb"), "CSSKeywordValue(tb)") << "the specified value of an obsolete SVG 1.1 value is the keyword written (Chromium 156: attributeStyleMap.get() answers tb)";
+  EXPECT_EQ(reify("writing-mode", "rl-tb"), "CSSKeywordValue(rl-tb)");
+  EXPECT_EQ(reify("text-orientation", "sideways-right"), "CSSKeywordValue(sideways-right)");
 }
 
 // "reify an image", "reify a url": a CSSImageValue, opaque; "reify a position": a plain CSSStyleValue (CSSPositionValue was dropped from the level); a var() and a custom property: unparsed.

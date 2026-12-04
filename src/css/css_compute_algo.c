@@ -2014,7 +2014,12 @@ static GMARK_CSS_Status build_caret_color(css_state * st, ab * a, const GMARK_CS
 
 /* Box Alignment 3 (served 2026-10-30), 4.1: "flex-start: A legacy value alias for flow-start" and "flex-end: A legacy value alias for flow-end"; the computed value of the alignment
    properties is "specified keyword(s)", and the keyword of an alias is the keyword it stands for. */
-static const char * align_alias(const GMARK_CSS_Value * v) {
+static const char * align_alias(const GMARK_CSS_Value * v, const char * property) {
+  /* The legacy values of writing-mode and text-orientation are in one table with the cascade's (css_logical.c): they compute to the current keywords, and the specified value stays the
+     keyword that was written, as it does for `distribute`. */
+  if (strcmp(property, "writing-mode") == 0 || strcmp(property, "text-orientation") == 0) {
+    return v->kind == GMARK_CSS_VAL_KEYWORD ? css_flow_legacy_keyword(property, &v->text) : NULL;
+  }
   if (kw(v, "flex-start")) {
     return "flow-start";
   }
@@ -2079,7 +2084,7 @@ static GMARK_CSS_Status build_align_keyword(css_state * st, ab * a, const GMARK_
     return a->vb.status;
   }
   if (root->kind == GMARK_CSS_VAL_KEYWORD) {
-    const char * to = align_alias(root);
+    const char * to = align_alias(root, m->name);
     if (!to) {
       return GMARK_CSS_OK;
     }
@@ -2098,7 +2103,7 @@ static GMARK_CSS_Status build_align_keyword(css_state * st, ab * a, const GMARK_
   }
   bool any = false;
   for (size_t i = 0; i < root->child_count; i++) {
-    any = any || align_alias(&root->children[i]);
+    any = any || align_alias(&root->children[i], m->name);
   }
   if (!any) {
     return GMARK_CSS_OK;
@@ -2110,7 +2115,7 @@ static GMARK_CSS_Status build_align_keyword(css_state * st, ab * a, const GMARK_
   }
   memcpy(kids, root->children, root->child_count * sizeof *kids);
   for (size_t i = 0; i < root->child_count; i++) {
-    const char * to = align_alias(&kids[i]);
+    const char * to = align_alias(&kids[i], m->name);
     if (to) {
       kids[i].atom = 0;
       css_v_keyword(&a->vb, &kids[i], to);

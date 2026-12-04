@@ -93,6 +93,26 @@ GMARK_CSS_Axis gmark_css_flow_axis(const GMARK_CSS_Flow * flow, bool inline_axis
   return vertical_block ? GMARK_CSS_AXIS_VERTICAL : GMARK_CSS_AXIS_HORIZONTAL;
 }
 
+/* Writing Modes 4 (pinned), "Supporting SVG1.1 'writing-mode' values in CSS syntax": "UAs that wish to support these values in the context of CSS must compute them as follows": lr, lr-tb, rl
+   and rl-tb to horizontal-tb, tb and tb-rl to vertical-rl (rl is not a direction, and tb-lr is "replaced by vertical-lr" and is not a value); and text-orientation: "UAs may accept sideways-right as
+   a value that computes to sideways if needed for backward compatibility reasons". Both pinned browsers accept all seven and compute them so. */
+const char * css_flow_legacy_keyword(const char * property, const GMARK_CSS_String * word) {
+  static const struct {
+    const char * property;
+    const char * legacy;
+    const char * current;
+  } table[] = {
+    {"writing-mode", "lr", "horizontal-tb"}, {"writing-mode", "lr-tb", "horizontal-tb"}, {"writing-mode", "rl", "horizontal-tb"}, {"writing-mode", "rl-tb", "horizontal-tb"},
+    {"writing-mode", "tb", "vertical-rl"}, {"writing-mode", "tb-rl", "vertical-rl"}, {"text-orientation", "sideways-right", "sideways"},
+  };
+  for (size_t i = 0; i < sizeof table / sizeof *table; i++) {
+    if (strcmp(property, table[i].property) == 0 && css_ascii_ieq(word, table[i].legacy)) {
+      return table[i].current;
+    }
+  }
+  return NULL;
+}
+
 const char * gmark_css_writing_mode_name(GMARK_CSS_Writing_Mode mode) {
   switch (mode) {
   case GMARK_CSS_WRITING_MODE_HORIZONTAL_TB: return "horizontal-tb";

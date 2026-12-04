@@ -495,6 +495,14 @@ class HostElem(Host):
         self.attrs = None  # the attributes the markup gave it (a dict: a name with no value is None), for an element of a list known offline; valid while the program has not changed an attribute
 
 
+class HostDataset(Host):
+    """``element.dataset`` of an element the markup gave: the ``data-*`` attributes it was parsed with, by the camel-cased names the DOMStringMap has (read only here: a write is not modeled)."""
+
+    def __init__(self, values):
+        Host.__init__(self, 'dataset')
+        self.values = values
+
+
 class HostCell(Host):
     """A variable of the page that the handlers of an event change as the events come (a counter, a list of what each event gave): the evaluator cannot know its value, the runner holds it (``cnew``,
     ``lcnt``, ``lcol``) and a read of it is a register (``cget``). ``kind``: ``n`` a number, ``a`` an array."""
@@ -866,6 +874,7 @@ class Interp:
         self.block_depth = 0       # the body of a listener is being written as the ops of a block (``hl``): the runner runs them at every dispatch
         self.block_ids = set()     # the names of those blocks (removed by ``hrm``, not ``lrm``)
         self.block_cells = set()   # the names of the arrays of the page that the blocks push onto: cells the runner keeps
+        self.foreign_page = False   # the page has SVG or MathML markup (an element of the markup may be in another namespace than HTML's)
         self.shadow_page = False   # the page has a shadow tree (the runner's style update does not reach one)
         self.reveals = {}          # test index (as text) -> [(mode, value)] of CSS_CSSOM_SCRIPT_REVEALS for this page
         self.revealed = {}         # test index -> how many of them have been used
@@ -3358,13 +3367,26 @@ class Interp:
             if key == 'bind':
                 raise Unmodeled('js-bind')
             return UNDEF
+        if isinstance(obj, ArrayProto):
+            if key in ArrayProto.READERS:
+                return ArrayFn(key, True)
+            raise Unmodeled('js-array-prototype-' + key)
         if isinstance(obj, ArrayFn):
             if key in ('apply', 'call'):
-                def on_array(i, args, k=obj.key, how=key):
+                def on_array(i, args, k=obj.key, how=key, generic=obj.generic):
                     target = args[0] if args else UNDEF
+                    listed = False
+                    if generic and isinstance(target, HostList) and target.kind == 'static' and target.known is not None and not i.mutated:
+                        # an array-like the markup gave a known length: its elements, each one an `elem` of the list at its index (the walk of `for (const e of list)`)
+                        target = JArr([list_get(i, target, str(n), False) for n in range(len(target.known))])
+                        listed = True
                     if not isinstance(target, JArr):
                         raise Unmodeled('js-array-method-this')
                     rest = (list(args[1]) if len(args) > 1 and isinstance(args[1], JArr) else []) if how == 'apply' else list(args[1:])
+                    if generic and k in ('forEach', 'map', 'filter', 'some', 'every'):
+                        # the callback is called with (element, index, array) and the third is the list, not an array, when the target was one; a `this` argument is not passed on
+                        if len(rest) != 1 or (listed and isinstance(rest[0], Func) and len(rest[0].node[1]) > 2):
+                            raise Unmodeled('js-array-method-callback-arguments')
                     if how == 'apply' and len(args) > 1 and not isinstance(args[1], JArr) and args[1] is not UNDEF and args[1] is not None:
                         raise Unmodeled('js-apply-arguments')
                     return get_array_member(i, target, k, True).call(i, rest)
@@ -3408,8 +3430,16 @@ class Interp:
 class ArrayFn:
     """An Array.prototype method taken off an array (``[].push``): ``apply`` and ``call`` give it the array to work on."""
 
-    def __init__(self, key):
+    def __init__(self, key, generic=False):
         self.key = key
+        self.generic = generic   # taken off Array.prototype, so the array-likes of the page may stand for the array
+
+
+class ArrayProto:
+    """``Array.prototype``: the methods it gives to ``call`` and ``apply`` (``Array.prototype.forEach.call(document.querySelectorAll(..), function (e) {..})``, the idiom of the pages that
+    predate ``NodeList.prototype.forEach``). Only the methods that read the array are modeled; a method that changes it is the page changing a list of the document, which is not an array."""
+
+    READERS = ('forEach', 'map', 'filter', 'some', 'every', 'indexOf', 'slice')
 
 
 class BoundMethod:
@@ -3781,6 +3811,8 @@ def array_static(interp, key):
                 items = [i.call(a[1], UNDEF, [v, float(k)]) for k, v in enumerate(items)]
             return JArr(items)
         return BoundMethod(frm)
+    if key == 'prototype':
+        return ArrayProto()
     raise Unmodeled('js-array-static')
 
 
@@ -4248,6 +4280,12 @@ def elem_get(interp, el, key, for_call):
         return typed
     if key in el.props:
         return el.props[key]
+    if el.attrs is not None and not interp.mutated and not interp.foreign_page and key in ('title', 'dataset'):
+        # an element of a list made from the markup of an HTML page: `title` reflects its attribute (the empty string when it has none), and `dataset` is its data-* attributes (an element of the
+        # SVG or MathML namespace has neither, and the evaluator does not know the namespace of what the markup holds when the page has such content)
+        if key == 'title':
+            return el.attrs.get('title') or ''
+        return HostDataset({re.sub(r'-([a-z])', lambda m: m.group(1).upper(), n[5:]): v or '' for n, v in el.attrs.items() if n.startswith('data-')})
     if key in ('getElementById', 'styleSheets', 'adoptedStyleSheets', 'host') and not el.root:
         raise Unmodeled('dom-element-' + key)   # members of a shadow root: on an element they are undefined (or another thing), and the evaluator does not know which
     if key == 'getElementById':
@@ -5407,6 +5445,13 @@ def timeline_get(interp, tl, key, for_call):
     raise Unmodeled('dom-timeline-' + key)
 
 
+def dataset_get(interp, ds, key, for_call):
+    if for_call:
+        raise Unmodeled('dom-dataset-' + key)
+    return ds.values.get(key, UNDEF)
+
+
+HOST_GET[HostDataset] = dataset_get
 HOST_SET = {HostObj: obj_set, HostDoc: doc_set, HostWindow: window_set, HostElem: elem_set, HostStyle: style_set, HostAnim: anim_set, HostEffect: effect_set}
 
 # ---- Typed OM (css-typed-om-1): the objects of the page that the library holds --------------------------------------------------------------------------------------------------
@@ -6358,6 +6403,7 @@ def evaluate_page(rel, text, wpt=None, reveals=None):
     it.template_inner_ids = scan.template_inner_ids
     it.interpolation_page = any(os.path.basename((a.get('src') or '').split('?')[0]) == 'interpolation-testcommon.js' for a, _, _ in scan.scripts)
     it.shadow_page = 'shadowroot' in text.lower()
+    it.foreign_page = re.search(r'<(?:svg|math)\b', text, re.I) is not None
     it.reveals = reveals if reveals is not None else load_reveals().get(rel, {})
     it.title = scan.title if scan.title else os.path.basename(rel).split('.')[0]   # testharness.js get_title(): the title's first text node, else the file's name up to its first dot
     for (attrs, source, mark), end in [(sc, e) for sc, e in zip(scan.scripts, scan.script_ends) if not sc[0].get('src') or os.path.basename(sc[0]['src'].split('?')[0]) in MODELED_HELPERS]:

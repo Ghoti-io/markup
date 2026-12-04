@@ -128,6 +128,22 @@ TEST(TypedComputed, ValuesAreComputedNotResolved) {
   EXPECT_EQ(tget(d.d, "z-index"), "CSSKeywordValue(auto)") << "an initial value is a computed value";
 }
 
+// Writing Modes 4 (pinned): the obsolete SVG 1.1 writing modes compute to horizontal-tb and vertical-rl, and sideways-right to sideways; `computedStyleMap().get()` is the computed keyword
+// (Chromium 156.0.8078.47 answers vertical-rl for tb, where its attributeStyleMap keeps the keyword written).
+TEST(TypedComputed, TheLegacyWritingModeKeywordsAreTheirComputedKeywords) {
+  Cs m("<!DOCTYPE html><html><body><div id=a style=\"writing-mode: tb; text-orientation: sideways-right\"></div><div id=b style=\"writing-mode: rl-tb\"></div>"
+       "<div id=c style=\"writing-mode: tb-rl\"></div><div id=d style=\"writing-mode: lr\"></div></body></html>");
+  Decl a = m.computed("#a");
+  EXPECT_EQ(tget(a.d, "writing-mode"), "CSSKeywordValue(vertical-rl)");
+  EXPECT_EQ(tget(a.d, "text-orientation"), "CSSKeywordValue(sideways)");
+  Decl b = m.computed("#b");
+  EXPECT_EQ(tget(b.d, "writing-mode"), "CSSKeywordValue(horizontal-tb)");
+  Decl c = m.computed("#c");
+  EXPECT_EQ(tget(c.d, "writing-mode"), "CSSKeywordValue(vertical-rl)");
+  Decl d = m.computed("#d");
+  EXPECT_EQ(tget(d.d, "writing-mode"), "CSSKeywordValue(horizontal-tb)");
+}
+
 // css-color/relative-color-with-system-color.html. Color 5, 10.2: a relative color that uses currentcolor computes to the function with its origin resolved, so that a child inherits the
 // keyword; the resolved origin has the scheme's side of a light-dark(), and a calculation that needs nothing of the origin is a number.
 TEST(TypedComputed, ARelativeColorOfCurrentcolorKeepsItsFunctionWithTheOriginResolved) {

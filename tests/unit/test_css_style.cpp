@@ -209,6 +209,40 @@ TEST(CssStyleRequirements, AnAuthorRuleBeatsAPresentationAttribute) {
   gmark_css_computed_free(s);
 }
 
+/* Writing Modes 4 (pinned), "Supporting SVG1.1 'writing-mode' values in presentational attributes": SVG UAs add `svg|*[writing-mode=lr], svg|*[writing-mode=lr-tb], svg|*[writing-mode=rl],
+   svg|*[writing-mode=rl-tb] { writing-mode: horizontal-tb }` and `svg|*[writing-mode=tb], svg|*[writing-mode=tb-rl] { writing-mode: vertical-rl }`. The presentation attribute is read as the
+   property here, whose computed value is the same table, so the attribute and the draft's rules agree for the six values; tb-lr is no value. Both pinned browsers answer so for an SVG
+   element, and an HTML element has no such attribute. */
+TEST(CssStyleRequirements, TheObsoleteSvgWritingModesAreTheirCurrentValuesAsPresentationAttributesAndStyleAttributes) {
+  const struct {
+    const char * written;
+    const char * computed;
+  } cases[] = {{"lr", "horizontal-tb"}, {"lr-tb", "horizontal-tb"}, {"rl", "horizontal-tb"}, {"rl-tb", "horizontal-tb"}, {"tb", "vertical-rl"}, {"tb-rl", "vertical-rl"}};
+  for (const auto & c : cases) {
+    SCOPED_TRACE(c.written);
+    const std::string w = c.written;
+    for (bool html : {false, true}) {
+      SCOPED_TRACE(html ? "an HTML document" : "an SVG document");
+      const std::string inner = "<text id=\"a\" writing-mode=\"" + w + "\">x</text><g writing-mode=\"" + w + "\"><text id=\"inh\">x</text></g><text id=\"s\" style=\"writing-mode:" + w +
+                                "\">x</text><text id=\"both\" writing-mode=\"lr\" style=\"writing-mode:" + w + "\">x</text><text id=\"none\">x</text>";
+      Doc d(html ? "<svg id=\"root\">" + inner + "</svg>" : svg(inner), html);
+      ASSERT_EQ(d.status, GMARK_CSS_OK) << d.result.name;
+      EXPECT_EQ(d.value("a", "writing-mode"), c.computed) << "the presentation attribute";
+      EXPECT_EQ(d.value("inh", "writing-mode"), c.computed) << "inherited from the group's attribute";
+      EXPECT_EQ(d.value("s", "writing-mode"), c.computed) << "the style attribute";
+      EXPECT_EQ(d.value("both", "writing-mode"), c.computed) << "the style attribute beats the presentation attribute";
+      EXPECT_EQ(d.value("none", "writing-mode"), "horizontal-tb");
+    }
+  }
+  Doc bad(svg("<text id=\"a\" writing-mode=\"tb-lr\">x</text><g writing-mode=\"tb\"><text id=\"b\" writing-mode=\"tb-lr\">x</text></g>"));
+  ASSERT_EQ(bad.status, GMARK_CSS_OK);
+  EXPECT_EQ(bad.value("a", "writing-mode"), "horizontal-tb") << "tb-lr is no value: the attribute is dropped";
+  EXPECT_EQ(bad.value("b", "writing-mode"), "vertical-rl") << "a dropped attribute is inherited";
+  Doc html_element("<html><body><div id=\"d\" writing-mode=\"tb\">x</div></body></html>", true);
+  ASSERT_EQ(html_element.status, GMARK_CSS_OK);
+  EXPECT_EQ(html_element.value("d", "writing-mode"), "horizontal-tb") << "an HTML element has no presentation attribute of the name";
+}
+
 TEST(CssStyleRequirements, ABadAttributeIsDroppedWithADiagnosticAndTheValueIsInherited) {
   /* | Bad attribute | `fill="12px"` | ignored, `fill` inherited or initial (Chromium and Firefox) | diagnostic with offset into the value | */
   Doc d(svg("<g id=\"g\" fill=\"orange\"><rect id=\"r\" fill=\"12px\"/></g><rect id=\"alone\" fill=\"12px\"/>"));

@@ -339,6 +339,10 @@ bool css_random_key_number(const GMARK_CSS_Component_Value * c, const GMARK_Allo
 
 /// ASCII case-insensitive equality of a string with a lower-case literal.
 bool css_ascii_ieq(const GMARK_CSS_String * s, const char * lower);
+
+/// The keyword that a legacy value of `writing-mode` or `text-orientation` computes to (`tb` of `writing-mode` is `vertical-rl`, `sideways-right` of `text-orientation` is `sideways`), or NULL when
+/// `word` is not one of the property's legacy values (ASCII case-insensitive). The one table that the computed value (css_compute_algo.c) and the flow of the cascade (css_cascade.c) share.
+const char * css_flow_legacy_keyword(const char * property, const GMARK_CSS_String * word);
 /** Whether an identifier could be taken for a keyword of the font-family value definition or for a CSS-wide keyword (Fonts 4, 2.1.1), so that an unquoted family name
  *  cannot hold it. */
 bool css_is_reserved_family_word(const GMARK_CSS_String * w);

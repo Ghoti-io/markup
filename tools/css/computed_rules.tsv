@@ -128,6 +128,7 @@ text-align-last	algorithm	TEXT_ALIGN	exact	-	keyword as specified, except for ma
 text-combine-upright	algorithm	TEXT_COMBINE	exact	-	draft:https://drafts.csswg.org/css-writing-modes-4/: If the integer is omitted, it computes to 2.
 text-emphasis-style	algorithm	SHAPE	exact	-	the keyword none, a pair of keywords representing the shape and fill, or a string
 text-justify	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-text-4/: For legacy reasons, UAs must also support the alternate keyword distribute which must compute to inter-character
+text-orientation	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-writing-modes-4/: UAs may accept sideways-right as a value that computes to sideways if needed for backward compatibility reasons
 text-shadow	algorithm	SHADOW	exact	-	either the keyword none or a list, each item consisting of four absolute lengths plus a computed color and optionally also an inset keyword
 transform-origin	algorithm	POSITION	exact	-	see background-position
 transition-timing-function	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-easing-2/: Unlike the other easing function keywords, step-start and step-end do not serialize as themselves. Instead, they serialize as "steps(1, start)" and "steps(1)", respectively.
@@ -138,5 +139,6 @@ voice-pitch	algorithm	VOICE_PITCH	partial: a keyword with an offset, or an offse
 voice-range	algorithm	VOICE_PITCH	partial: a keyword with an offset, or an offset by itself, needs the voice's frequency table (GMARK_CSS_E_UNSUPPORTED naming the property); a keyword by itself and a frequency with `absolute` are computed	-	one of the predefined pitch keywords if only the keyword is specified by itself, otherwise an absolute frequency calculated by converting the keyword value (if any) to a fixed frequency based on the current voice-family and by applying the specified relative offset (if any)
 word-spacing	algorithm	WORD_SPACING	exact	-	draft:https://www.w3.org/TR/css-text-3/: an absolute length (the Property Index gives that as the computed value of word-spacing, and normal is no additional spacing)
 wrap-flow	algorithm	WRAP_FLOW	exact	-	as specified except for element’s whose float computed value is not none, in which case the computed value is auto.
+writing-mode	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-writing-modes-4/: UAs that wish to support these values in the context of CSS must compute them as follows
 zoom	algorithm	ZOOM	exact	-	as specified, but with <percentage> converted to the equivalent <number>
 overlay	algorithm	OVERLAY	exact	-	as specified
