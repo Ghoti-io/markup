@@ -50,6 +50,9 @@
 #   svg2/               The pages of SVG 2 (Candidate Recommendation of 2018-10-04: styling, types, coords) that the presentation attributes are read from, by the dated
 #                       address in tools/css/SVG2_URL and each pinned by SHA-256 in tools/css/SVG2_SHA256.
 #
+#   html-standard/      The HTML Standard (whatwg/html, its one `source` file, 8 MB) that tools/css/gen-html-ua-sheet.py reads the Rendering section's CSS from, pinned by commit in
+#                       tools/css/HTML_COMMIT and by SHA-256 in tools/css/HTML_SHA256.
+#
 # None is committed: all are reproducible from a pin and a URL. Each
 # checkout is verified to be exactly its commit, and a mismatch leaves
 # nothing behind. Raising a pin is a deliberate edit to its file, in a commit
@@ -310,6 +313,63 @@ else
 	fi
 	rm -rf "$svg2"
 	mv "$svg2.partial" "$svg2"
+fi
+
+# ---- the HTML Standard: the source of the Rendering section's CSS -------------------------------------------------------------------------
+# tools/css/HTML_COMMIT is a commit of whatwg/html and tools/css/HTML_SHA256 lists the SHA-256 of its `source` file (the whole Standard), the name it is kept under in
+# third_party/css/html-standard/ and its path in the repository. A commit does not change. Nothing is kept unless HEAD is the pinned commit and the file hashes as pinned, and a copy
+# that is here is checked offline. tools/css/gen-html-ua-sheet.py reads the Rendering section of it.
+html_manifest="$root/tools/css/HTML_SHA256"
+want_html=$(cat "$root/tools/css/HTML_COMMIT")
+html_dir="$dest/html-standard"
+html_verify() { # dir: every manifest file present and hashing as pinned, and nothing else in it
+	bad=0
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		if [ ! -f "$1/$file" ]; then
+			bad=1
+		elif [ "$(sha256sum "$1/$file" | cut -d' ' -f1)" != "$sum" ]; then
+			printf 'html-standard: %s does not hash as pinned (%s)\n' "$file" "$sum" >&2
+			bad=1
+		fi
+	done < "$html_manifest"
+	for f in "$1"/*; do
+		[ -e "$f" ] || continue
+		awk -v n="$(basename "$f")" '$1 !~ /^#/ && $2 == n { found = 1 } END { exit !found }' "$html_manifest" || { printf 'html-standard: %s is not in tools/css/HTML_SHA256\n' "$(basename "$f")" >&2; bad=1; }
+	done
+	return $bad
+}
+if [ -d "$html_dir" ] && html_verify "$html_dir"; then
+	printf 'have    html-standard @ %s (tools/css/HTML_SHA256)\n' "$want_html"
+else
+	printf 'fetch   html-standard (whatwg/html, the sources of tools/css/HTML_SHA256) @ %s\n' "$want_html"
+	rm -rf "$html_dir.src" "$html_dir.partial"
+	mkdir -p "$html_dir.src" "$html_dir.partial"
+	git -C "$html_dir.src" init --quiet
+	git -C "$html_dir.src" remote add origin https://github.com/whatwg/html.git
+	git -C "$html_dir.src" sparse-checkout init --no-cone
+	# shellcheck disable=SC2046
+	git -C "$html_dir.src" sparse-checkout set $(grep -v '^#' "$html_manifest" | awk 'NF { print "/" $3 }')
+	git -C "$html_dir.src" fetch --quiet --depth 1 --filter=blob:none origin "$want_html"
+	git -C "$html_dir.src" checkout --quiet --detach FETCH_HEAD
+	got=$(git -C "$html_dir.src" rev-parse HEAD)
+	if [ "$got" != "$want_html" ]; then
+		rm -rf "$html_dir.src" "$html_dir.partial"
+		printf 'html-standard: checked out %s, pinned %s. Nothing was kept.\n' "$got" "$want_html" >&2
+		exit 1
+	fi
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		cp "$html_dir.src/$path" "$html_dir.partial/$file"
+	done < "$html_manifest"
+	rm -rf "$html_dir.src"
+	if ! html_verify "$html_dir.partial"; then
+		rm -rf "$html_dir.partial"
+		printf 'html-standard: a source does not hash as pinned. Nothing was kept. Raising the pin is a deliberate edit of tools/css/HTML_COMMIT and HTML_SHA256.\n' >&2
+		exit 1
+	fi
+	rm -rf "$html_dir"
+	mv "$html_dir.partial" "$html_dir"
 fi
 
 # ---- the @webref/css package, the second reading of the same data -------------------------------------------------

@@ -176,6 +176,9 @@ TEST(CssomDocumentOom, EveryCallThatAllocatesIsAllOrNothing) {
       {"a registered sheet", [](Env & e) { e.compiled.push_back(new Compiled("p{color:red}")); },
           [](Env & e) { return gmark_cssom_document_register_sheet(e.w->d(), GMARK_CSS_ORIGIN_USER, e.compiled[0]->s, nullptr); },
           [](Env &) { return std::string(); }},
+      {"an HTML user-agent sheet", [](Env &) {},
+          [](Env & e) { return gmark_cssom_document_register_html_ua_sheet(e.w->d(), GMARK_CSS_HTML_UA_QUIRKS, nullptr, nullptr); },
+          [](Env &) { return std::string(); }},
       {"matchMedia", [](Env &) {},
           [](Env & e) {
             GMARK_CSSOM_Media_Query_List * l = nullptr;

@@ -1,0 +1,6 @@
+# The HTML Standard that tools/css/gen-html-ua-sheet.py reads the Rendering section's CSS from, as tools/css/fetch.sh puts it in third_party/css/html-standard/: the SHA-256 of the
+# file `source` (the whole Standard, as the Wattsi build reads it) of the whatwg/html repository at the commit in tools/css/HTML_COMMIT, the name it is kept under, and its path in
+# the repository. A commit does not change, so a stranger fetches the same bytes on any day; the rendered page at html.spec.whatwg.org follows the newest commit and does not.
+# Columns (two spaces between the first two, then one): hash, name, path. Raising the pin is a deliberate edit of HTML_COMMIT and this file in one commit, with the classification of
+# the blocks (tools/css/gen-html-ua-sheet.py EXPECTED) and the diagnostics the sheet is expected to give (tests/unit/test_css_html_ua.cpp) re-read against the new text.
+0c542923d4daf6f001a9fdc4919b31f1dc9d8b8a20404e40ca0beb4a63097cba  source  source

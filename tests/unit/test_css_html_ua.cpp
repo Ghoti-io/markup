@@ -1,0 +1,353 @@
+/*
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * Copyright (C) 2026 Corey Pennycuff
+ *
+ * This file is part of Ghoti.io Markup.
+ *
+ * Ghoti.io Markup is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * Ghoti.io Markup is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * @file
+ *
+ * The opt-in user-agent sheet of the HTML Standard's Rendering section (css_html_ua.h): the text and its pin, the parse of every kind (no parse error, and exactly the diagnostics the
+ * pinned text is known to give), the opt-in on a CSSOM document, and the cascade it makes: `getComputedStyle()` of the same page with and without it, and with an author sheet over it.
+ * The expected values are what the Rendering section's rules say (`display: none` for `head`, `display: block` for `div`, `margin-block: 1em` for `p`, `:heading(1)` is `2em`).
+ */
+
+#include <cctype>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include <gtest/gtest.h>
+
+#include "../cssom_computed_test_support.h"
+
+using namespace cc;
+
+namespace {
+
+const char * kPage =
+    "<!DOCTYPE html><html><head><title id=t>t</title><style id=st>#ih{display:block}</style><script id=sc>1</script><meta id=m><link id=lk></head>"
+    "<body id=bd><div id=d><p id=p>x</p><h1 id=h1>a</h1><h2 id=h2>b</h2><b id=bold>x</b><i id=ital>y</i>"
+    "<ul id=ul><li id=li1>a<ul id=ul2><li id=li2>b<ul id=ul3><li id=li3>c</li></ul></li></ul></li></ul><ol id=ol><li id=oli>a</li></ol>"
+    "<table id=tb><tbody id=tbody><tr id=tr><td id=td>x</td><th id=th>y</th></tr></tbody></table>"
+    "<pre id=pre>x</pre><blockquote id=bq>q</blockquote><div id=hid hidden>h</div><div id=uf hidden=until-found>u</div><input id=ih type=hidden><span id=sp dir=rtl>s</span>"
+    "<code id=code>c</code><form id=fm>f</form><li id=lone>l</li></div></body></html>";
+
+/// The text of the diagnostics of a compiled sheet, one entry each: the kind and the declaration or rule as the sheet's text has it, up to its line end.
+std::vector<std::string> diagnostics(GMARK_CSS_HTML_UA_Kind kind, const GMARK_CSS_Sheet * sheet) {
+  std::vector<std::string> out;
+  size_t length = 0;
+  const char * text = gmark_css_html_ua_sheet_text(kind, &length);
+  const size_t n = gmark_css_sheet_diagnostic_total(sheet);
+  for (size_t i = 0; i < n; i++) {
+    GMARK_CSS_Sheet_Diagnostic d;
+    EXPECT_TRUE(gmark_css_sheet_diagnostic(sheet, i, &d));
+    size_t end = d.span.offset;
+    while (end < length && text[end] != '\n') {
+      end++;
+    }
+    out.push_back(std::to_string(static_cast<int>(d.kind)) + " " + std::string(text + d.span.offset, end - d.span.offset));
+  }
+  return out;
+}
+
+bool is_hex(const char * s, size_t n) {
+  if (std::strlen(s) != n) {
+    return false;
+  }
+  for (size_t i = 0; i < n; i++) {
+    if (!std::isxdigit(static_cast<unsigned char>(s[i])) || std::isupper(static_cast<unsigned char>(s[i]))) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const GMARK_CSS_HTML_UA_Kind kKinds[] = {GMARK_CSS_HTML_UA_STANDARD, GMARK_CSS_HTML_UA_QUIRKS, GMARK_CSS_HTML_UA_ISO_8859_8, GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS,
+                                         GMARK_CSS_HTML_UA_WIDGET_STATE};
+
+/* ---- the text and the pin -------------------------------------------------------------------------------------------------------------------------------- */
+
+TEST(CssHtmlUa, TheTextOfEveryKindIsTheStandardsAndBeginsWithTheXhtmlNamespace) {
+  for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
+    size_t length = 0;
+    const char * text = gmark_css_html_ua_sheet_text(k, &length);
+    ASSERT_NE(text, nullptr) << k;
+    EXPECT_EQ(std::strlen(text), length) << k << ": terminated, with no NUL inside";
+    EXPECT_EQ(std::string(text, 44), "@namespace \"http://www.w3.org/1999/xhtml\";\n\n") << k;
+    EXPECT_EQ(text[length - 1], '\n') << k << ": ends with a line end";
+    EXPECT_EQ(std::string(text).find('\r'), std::string::npos) << k;
+    EXPECT_EQ(std::string(text).find("@namespace", 10), std::string::npos) << k << ": one namespace rule, which has to come before every other rule";
+    for (const char * markup : {"<!--", "</", "<span", "<a ", "<code", "&lt;", "&gt;", "&amp;"}) {
+      EXPECT_EQ(std::string(text).find(markup), std::string::npos) << k << ": no markup or entity of the Standard's source is left: " << markup;
+    }
+  }
+  size_t length = 7;
+  EXPECT_EQ(gmark_css_html_ua_sheet_text(GMARK_CSS_HTML_UA_KIND_COUNT, &length), nullptr);
+  EXPECT_EQ(length, 0u);
+  EXPECT_EQ(gmark_css_html_ua_sheet_text(static_cast<GMARK_CSS_HTML_UA_Kind>(-1), nullptr), nullptr);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_KIND_COUNT), 0u);
+}
+
+TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
+  // tools/css/gen-html-ua-sheet.py EXPECTED: 37 blocks of the Rendering section, and the 38th, the shadow tree of `details`, in no sheet
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_STANDARD), 19u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_QUIRKS), 5u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_ISO_8859_8), 1u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS), 6u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
+}
+
+TEST(CssHtmlUa, ThePinIsACommitAndTheHashOfTheFileItNames) {
+  EXPECT_TRUE(is_hex(gmark_css_html_ua_commit(), 40)) << gmark_css_html_ua_commit();
+  EXPECT_TRUE(is_hex(gmark_css_html_ua_source_sha256(), 64)) << gmark_css_html_ua_source_sha256();
+}
+
+TEST(CssHtmlUa, EachKindHoldsTheRulesTheStandardSaysAreExpectedForIt) {
+  const auto has = [](GMARK_CSS_HTML_UA_Kind k, const char * needle) { return std::string(gmark_css_html_ua_sheet_text(k, nullptr)).find(needle) != std::string::npos; };
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_STANDARD, "area, base, basefont, datalist, head, link, meta, noembed,\nnoframes, param, rp, script, style, template, title {\n  display: none;"));
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_STANDARD, ":heading(1) { margin-block: 0.67em; font-size: 2.00em; }"));
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_STANDARD, "@media (scripting) {\n  noscript { display: none !important; }\n}"));
+  EXPECT_FALSE(has(GMARK_CSS_HTML_UA_STANDARD, ":host summary")) << "the shadow tree of details belongs to no sheet of a document";
+  EXPECT_FALSE(has(GMARK_CSS_HTML_UA_STANDARD, "pre[wrap]")) << "a presentational hint is not a user-agent rule";
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS, "pre[wrap] { white-space: pre-wrap; }"));
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_QUIRKS, "form { margin-block-end: 1em; }"));
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_QUIRKS, "li { list-style-position: inside; }"));
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_ISO_8859_8, "unicode-bidi: bidi-override;"));
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_WIDGET_STATE, "::picker(select)"));
+  EXPECT_FALSE(has(GMARK_CSS_HTML_UA_STANDARD, "::picker(select)")) << "a rule conditioned on the state of the control is not unconditional";
+}
+
+/* ---- the parse --------------------------------------------------------------------------------------------------------------------------------------------- */
+
+/* Every rule of every kind is given to the parser and the compile. The Standard's CSS has no parse error, and the whole of what this library does not take is one property: the pinned
+   text writes `display-outside` for `br` and `wbr` (the Standard's own comment says "this also has bidi implications"), which is a name no CSS specification of the pin has, so the compile
+   drops those two declarations as it drops any unknown property, and keeps them as diagnostics. Nothing else of the sheets is rejected: `:dir()`, `:heading()`, `:is()`, `:popover-open`,
+   `::picker()`, `@media (scripting)`, `attr()` with a type, `calc-size()` and the rest are all supported, which the cascade tests below show for the ones they reach. */
+TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKnownOnes) {
+  for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
+    GMARK_CSS_Sheet * sheet = nullptr;
+    GMARK_CSS_HTML_UA_Report r;
+    ASSERT_EQ(gmark_css_html_ua_sheet_new(R(), k, nullptr, &sheet, &r), GMARK_CSS_OK) << k;
+    EXPECT_EQ(r.status, GMARK_CSS_OK);
+    EXPECT_EQ(r.parse_errors, 0u) << k;
+    EXPECT_GT(r.rules, 0u) << k;
+    EXPECT_EQ(r.rules, gmark_css_sheet_record_count(sheet));
+    EXPECT_EQ(r.diagnostics, gmark_css_sheet_diagnostic_total(sheet));
+    const std::vector<std::string> got = diagnostics(k, sheet);
+    std::vector<std::string> want;
+    if (k == GMARK_CSS_HTML_UA_STANDARD) {
+      want = {std::to_string(static_cast<int>(GMARK_CSS_SHEET_DIAG_UNKNOWN_PROPERTY)) + " display-outside: newline; }",
+              std::to_string(static_cast<int>(GMARK_CSS_SHEET_DIAG_UNKNOWN_PROPERTY)) + " display-outside: break-opportunity; }"};
+      // the text after the property, up to the line end, is what the Standard wrote after it: a comment follows
+      ASSERT_EQ(got.size(), 2u);
+      for (size_t i = 0; i < 2; i++) {
+        EXPECT_EQ(got[i].substr(0, want[i].size()), want[i]);
+        EXPECT_NE(got[i].find("this also has bidi implications"), std::string::npos);
+      }
+    }
+    else {
+      EXPECT_TRUE(got.empty()) << "kind " << k << ": " << (got.empty() ? "" : got[0]);
+    }
+    gmark_css_sheet_free(sheet);
+  }
+}
+
+/* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 341, 9, 49, 203
+   and 21, and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+   declaration has no record, and the diagnostics above say why. */
+TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
+  const size_t selectors[] = {341, 9, 49, 203, 21};
+  const size_t emptied[] = {2, 0, 0, 0, 0};
+  for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
+    GMARK_CSS_Sheet * sheet = nullptr;
+    GMARK_CSS_HTML_UA_Report r;
+    ASSERT_EQ(gmark_css_html_ua_sheet_new(R(), k, nullptr, &sheet, &r), GMARK_CSS_OK);
+    EXPECT_EQ(r.rules + emptied[k], selectors[k]) << k;
+    gmark_css_sheet_free(sheet);
+  }
+}
+
+TEST(CssHtmlUa, TheMediaRuleOfTheHiddenElementsIsACondition) {
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_css_html_ua_sheet_new(R(), GMARK_CSS_HTML_UA_STANDARD, nullptr, &sheet, nullptr), GMARK_CSS_OK);
+  bool conditional = false;
+  for (size_t i = 0; i < gmark_css_sheet_record_count(sheet); i++) {
+    GMARK_CSS_Sheet_Record rec;
+    ASSERT_TRUE(gmark_css_sheet_record(sheet, i, &rec));
+    if (rec.condition) {
+      conditional = true;
+    }
+  }
+  EXPECT_TRUE(conditional) << "@media (scripting) { noscript { ... } } is under a condition node, and is the only rule of the sheet that is";
+  gmark_css_sheet_free(sheet);
+}
+
+TEST(CssHtmlUa, ABadArgumentIsInvalidAndLeavesTheOutputAlone) {
+  GMARK_CSS_Sheet * sheet = reinterpret_cast<GMARK_CSS_Sheet *>(0x1);
+  GMARK_CSS_HTML_UA_Report r;
+  EXPECT_EQ(gmark_css_html_ua_sheet_new(nullptr, GMARK_CSS_HTML_UA_STANDARD, nullptr, &sheet, &r), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(r.status, GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_html_ua_sheet_new(R(), GMARK_CSS_HTML_UA_KIND_COUNT, nullptr, &sheet, &r), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_html_ua_sheet_new(R(), GMARK_CSS_HTML_UA_STANDARD, nullptr, nullptr, &r), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(sheet, reinterpret_cast<GMARK_CSS_Sheet *>(0x1));
+}
+
+/* ---- the opt-in ------------------------------------------------------------------------------------------------------------------------------------------------ */
+
+TEST(CssHtmlUa, WithoutTheOptInAnHtmlElementHasTheInitialValuesOfEveryProperty) {
+  Cs m(kPage);
+  EXPECT_EQ(m.value("#t", "display"), "inline") << "the library ships no user-agent sheet unless it is asked for one";
+  EXPECT_EQ(m.value("#d", "display"), "inline");
+  EXPECT_EQ(m.value("#p", "margin-top"), "0px");
+  EXPECT_EQ(m.value("#h1", "font-size"), "16px");
+  EXPECT_EQ(m.value("#h1", "font-weight"), "400");
+  EXPECT_EQ(m.value("#li1", "display"), "inline");
+  EXPECT_EQ(m.value("#td", "display"), "inline");
+}
+
+TEST(CssHtmlUa, TheStandardSheetMakesTheElementsTheStandardNames) {
+  Cs m(kPage);
+  EXPECT_EQ(m.value("#d", "display"), "inline");
+  GMARK_CSSOM_Outcome o{};
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, &sheet, &o), GMARK_CSS_OK);
+  ASSERT_NE(sheet, nullptr);
+  EXPECT_EQ(o.kind, GMARK_CSSOM_CHANGED);
+  // the elements that are not rendered
+  for (const char * id : {"#t", "#st", "#sc", "#m", "#lk", "#hid", "#ih"}) {
+    EXPECT_EQ(m.value(id, "display"), "none") << id;
+  }
+  EXPECT_EQ(m.value("#uf", "display"), "block") << "hidden=until-found is not `display: none`";
+  EXPECT_EQ(m.value("#uf", "content-visibility"), "hidden");
+  // the page and the flow content
+  for (const char * id : {"#bd", "#d", "#p", "#h1", "#h2", "#ul", "#ol", "#pre", "#bq", "#fm"}) {
+    EXPECT_EQ(m.value(id, "display"), "block") << id;
+  }
+  EXPECT_EQ(m.value("#sp", "display"), "inline");
+  EXPECT_EQ(m.value("#p", "margin-top"), "16px");
+  EXPECT_EQ(m.value("#p", "margin-bottom"), "16px");
+  EXPECT_EQ(m.value("#bq", "margin-left"), "40px");
+  EXPECT_EQ(m.value("#bq", "margin-top"), "16px");
+  EXPECT_EQ(m.value("#pre", "white-space"), "pre");
+  EXPECT_EQ(m.value("#pre", "font-family"), "monospace");
+  EXPECT_EQ(m.value("#code", "font-family"), "monospace");
+  // the headings: `:heading(n)`
+  EXPECT_EQ(m.value("#h1", "font-size"), "32px");
+  EXPECT_EQ(m.value("#h1", "margin-top"), "21.44px");
+  EXPECT_EQ(m.value("#h1", "font-weight"), "700");
+  EXPECT_EQ(m.value("#h2", "font-size"), "24px");
+  EXPECT_EQ(m.value("#h2", "margin-top"), "19.92px");
+  // phrasing content
+  EXPECT_EQ(m.value("#bold", "font-weight"), "700");
+  EXPECT_EQ(m.value("#ital", "font-style"), "italic");
+  // lists: the markers by depth, and the counters
+  EXPECT_EQ(m.value("#li1", "display"), "list-item");
+  EXPECT_EQ(m.value("#ul", "list-style-type"), "disc");
+  EXPECT_EQ(m.value("#ul", "padding-left"), "40px");
+  EXPECT_EQ(m.value("#ul", "margin-top"), "16px");
+  EXPECT_EQ(m.value("#ul2", "list-style-type"), "circle");
+  EXPECT_EQ(m.value("#ul2", "margin-top"), "0px") << "a list in a list has no margin";
+  EXPECT_EQ(m.value("#ul3", "list-style-type"), "square");
+  EXPECT_EQ(m.value("#ol", "list-style-type"), "decimal");
+  // tables
+  EXPECT_EQ(m.value("#tb", "display"), "table");
+  EXPECT_EQ(m.value("#tbody", "display"), "table-row-group");
+  EXPECT_EQ(m.value("#tr", "display"), "table-row");
+  EXPECT_EQ(m.value("#td", "display"), "table-cell");
+  EXPECT_EQ(m.value("#th", "display"), "table-cell");
+  EXPECT_EQ(m.value("#th", "font-weight"), "700");
+  EXPECT_EQ(m.value("#td", "padding-top"), "1px");
+  EXPECT_EQ(m.value("#tb", "border-top-width"), "0px");
+  EXPECT_EQ(m.value("#tb", "border-spacing"), "2px 2px");
+  // bidirectional text: `[dir]:dir(rtl)`
+  EXPECT_EQ(m.value("#sp", "direction"), "rtl");
+  EXPECT_EQ(m.value("#sp", "unicode-bidi"), "isolate");
+  gmark_css_sheet_free(sheet);
+}
+
+TEST(CssHtmlUa, TheSheetLosesToTheAuthorExceptWhereItIsImportantAndTakingItOutRestoresTheInitialValues) {
+  Cs m("<!DOCTYPE html><html><head><style id=st>#d{display:inline} #p{margin-top:3px} #ih{display:block} #sc{display:block}</style></head>"
+       "<body><div id=d><p id=p>x</p><input id=ih type=hidden><script id=sc>1</script></div></body></html>");
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, &sheet, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#d", "display"), "inline") << "an author declaration beats a normal user-agent one";
+  EXPECT_EQ(m.value("#p", "margin-top"), "3px");
+  EXPECT_EQ(m.value("#p", "margin-bottom"), "16px") << "and only the property it declares";
+  EXPECT_EQ(m.value("#sc", "display"), "block") << "(script is display: none without !important)";
+  EXPECT_EQ(m.value("#ih", "display"), "none") << "`input[type=hidden i] { display: none !important }`: an important user-agent declaration beats an author one";
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#ih", "display"), "block");
+  EXPECT_EQ(m.value("#p", "margin-bottom"), "0px");
+  EXPECT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_E_NOT_FOUND);
+  gmark_css_sheet_free(sheet);
+}
+
+TEST(CssHtmlUa, TheQuirksSheetIsAnotherUserAgentSheetThatTheCallerRegistersForADocumentInQuirksMode) {
+  Cs m(kPage);
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, nullptr, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#fm", "margin-bottom"), "0px");
+  EXPECT_EQ(m.value("#lone", "list-style-position"), "outside");
+  GMARK_CSS_Sheet * quirks = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_QUIRKS, &quirks, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#fm", "margin-bottom"), "16px") << "`form { margin-block-end: 1em }` in quirks mode";
+  EXPECT_EQ(m.value("#lone", "list-style-position"), "inside") << "`li { list-style-position: inside }` for a list item outside a list";
+  EXPECT_EQ(m.value("#li1", "list-style-position"), "outside") << "`:is(dir, menu, ol, ul) :is(dir, menu, ol, ul, li) { list-style-position: unset }`: inherited from the list";
+  EXPECT_EQ(m.value("#ul2", "list-style-position"), "outside") << "`li :is(dir, menu, ol, ul)` puts it back";
+  EXPECT_EQ(m.value("#d", "display"), "block");
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), quirks, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#fm", "margin-bottom"), "0px");
+  EXPECT_EQ(m.value("#d", "display"), "block") << "the standard sheet stays";
+  gmark_css_sheet_free(quirks);
+}
+
+TEST(CssHtmlUa, TheEncodingSheetIsRegisteredLikeTheOthers) {
+  Cs m("<!DOCTYPE html><html><body><div id=d><p id=p>x</p></div></body></html>");
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, nullptr, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#p", "unicode-bidi"), "isolate");
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_ISO_8859_8, nullptr, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#p", "unicode-bidi"), "bidi-override") << "\"the following rules are additionally expected to apply, following those above\"";
+}
+
+TEST(CssHtmlUa, ASheetThatIsNotAUserAgentSheetIsRefusedAndRegistersNothing) {
+  Cs m(kPage);
+  GMARK_CSS_Sheet * sheet = reinterpret_cast<GMARK_CSS_Sheet *>(0x1);
+  GMARK_CSSOM_Outcome o{};
+  EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS, &sheet, &o), GMARK_CSS_E_INVALID) << "the hint origin is not the user agent's";
+  EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_WIDGET_STATE, &sheet, nullptr), GMARK_CSS_E_INVALID) << "conditioned on the state of a control";
+  EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_KIND_COUNT, &sheet, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(nullptr, GMARK_CSS_HTML_UA_STANDARD, &sheet, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(sheet, reinterpret_cast<GMARK_CSS_Sheet *>(0x1));
+  EXPECT_EQ(m.value("#d", "display"), "inline");
+}
+
+TEST(CssHtmlUa, RegisteringAKindTwiceIsTwoSheetsEachTakenOutByItsOwnHandle) {
+  Cs m(kPage);
+  GMARK_CSS_Sheet * a = nullptr;
+  GMARK_CSS_Sheet * b = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, &a, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, &b, nullptr), GMARK_CSS_OK);
+  EXPECT_NE(a, b);
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), a, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#d", "display"), "block");
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), b, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#d", "display"), "inline");
+  gmark_css_sheet_free(a);
+  gmark_css_sheet_free(b);
+}
+
+}  // namespace

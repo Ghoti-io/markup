@@ -1,0 +1,84 @@
+@page format_css_html_ua_sheet The HTML user-agent style sheet
+
+# The HTML user-agent style sheet
+
+The library ships the style sheet that the HTML Standard's Rendering section gives for HTML elements (`display: none` for `head` and `script`, `display: block` for `div`, the
+margins of `p` and of the headings, the markers of lists, the table display types, the default styles of form controls and more) as an **opt-in user-agent sheet**: a document gets
+none of it until the caller registers it. Back to \ref markup_format_references "Formats". Include `<ghoti.io/markup/css.h>` (`css/css_html_ua.h`).
+
+The sheet is **data read from the Standard**, not text written by hand. `tools/css/gen-html-ua-sheet.py` extracts the CSS of the Rendering section from a pinned commit of
+`whatwg/html` and writes it into `src/css/css_html_ua_table.c`; `make check-css-html-ua` fails unless the committed table is what the script writes from the pinned source, and shows
+the script refuse a source that is not the pinned bytes, a section whose blocks are not the ones the classification was written for, and a table that was edited.
+
+## Quick start
+
+```c
+#include <ghoti.io/markup/css.h>
+
+/* A CSSOM document over a Markup page (css/css_cssom.h, css/css_markup.h) ... */
+
+GMARK_CSS_Sheet * ua = NULL;
+gmark_cssom_document_register_html_ua_sheet(document, GMARK_CSS_HTML_UA_STANDARD, &ua, NULL);
+
+/* getComputedStyle() now says "none" for head, "block" for div, "16px" for the margin-top of p, ... */
+
+gmark_cssom_document_unregister_sheet(document, ua, NULL);   /* the opt-out */
+gmark_css_sheet_free(ua);                                   /* the caller's own reference */
+```
+
+The sheet is registered as a user-agent-origin sheet of the CSSOM document (`gmark_cssom_document_register_sheet()`), so the cascade, `getComputedStyle()` and any layout that reads
+the document's computed styles see the same rules from one compiled copy. It loses to every user and author declaration (CSS Cascade 5, 6.1: "Normal user agent declarations" are the
+last of the origins) except where it says `!important`, as `input[type=hidden i] { display: none !important; }` does. `revert` on an author declaration rolls back to it.
+
+The text is available without a document: `gmark_css_html_ua_sheet_text()` (the CSS), `gmark_css_html_ua_sheet_new()` (parsed and compiled, with a report of what the parse and the
+compile found), `gmark_css_html_ua_commit()` and `gmark_css_html_ua_source_sha256()` (the pin).
+
+## The kinds
+
+The Standard does not call a block of CSS "the user-agent sheet". A sentence before each block says when the rules in it are expected to apply, and the sentence decides the kind. Each
+kind is a sheet of its own: one `@namespace "http://www.w3.org/1999/xhtml";` rule (the Standard's blocks each begin with it, and a sheet can have it only once, first) and then the bodies of
+the kind's blocks, in the order of the Standard.
+
+| Kind | Blocks | The sentence | Registrable |
+|---|---|---|---|
+| `GMARK_CSS_HTML_UA_STANDARD` | 19 | none, or "In HTML documents", "The following CSS rules are expected to apply" | yes: always |
+| `GMARK_CSS_HTML_UA_QUIRKS` | 5 | "In quirks mode, the following rules are also expected to apply" | yes: for a document in quirks mode |
+| `GMARK_CSS_HTML_UA_ISO_8859_8` | 1 | "When the document's character encoding is ISO-8859-8, the following rules are additionally expected to apply, following those above" | yes: for such a document |
+| `GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS` | 6 | "... expected to apply, as presentational hints" | no |
+| `GMARK_CSS_HTML_UA_WIDGET_STATE` | 6 | "... when they are being rendered as a drop-down box / as a list box / with native, primitive or base appearance" | no |
+
+The 38th block of the section, the styles of the shadow tree of `details` (`:host summary`), is for a tree that belongs to the element, not to a document, and is in no sheet.
+
+* **Register what applies.** The library has no document-mode or encoding state to read, and a second source of a fact the caller already has is one that can disagree: the caller
+  registers `GMARK_CSS_HTML_UA_QUIRKS` for a document in quirks mode (after the standard sheet, so its rules come later in the user-agent origin, as "also expected to apply" says),
+  and `GMARK_CSS_HTML_UA_ISO_8859_8` for one whose encoding is ISO-8859-8.
+* **Presentational hints are not user-agent rules.** `pre[wrap] { white-space: pre-wrap }`, `ol[type=a s]` and the `align`, `valign`, `border` and `rules` attributes of tables are an
+  author-level origin of their own between the user's and the author's (CSS Cascade 5, 6.5; `presentational_hint` in `css/css_cascade.h`). Registering them as user-agent rules would
+  put them below the user's styles, which the Standard does not say. The kind is available as text and as a compiled sheet for a caller that maps the attributes through its own
+  presentational-hint table (`css/css_presentation.h`), and `gmark_cssom_document_register_html_ua_sheet()` refuses it with GMARK_CSS_E_INVALID.
+* **The widget-state rules are conditioned on a state no selector says**: a `select` rendered as a drop-down box with base appearance is a state of the control, not of the element's
+  attributes. The kind is not registrable for the same reason, and is available as text and as a compiled sheet for a caller that knows the state.
+
+## What the library does not take
+
+Every rule is given to the parser and to the compile, and nothing is dropped before: a construct the library does not support is dropped by the compile, as it is from any sheet, and
+is counted and kept in the sheet's diagnostics (`gmark_css_sheet_diagnostic()`) and in the `GMARK_CSS_HTML_UA_Report` of `gmark_css_html_ua_sheet_new()`. For the pinned commit:
+
+* **No parse error in any kind.** The Standard's CSS is well-formed.
+* **One property is unknown**: `display-outside`, written twice in the standard sheet (`br { display-outside: newline; }` and `wbr { display-outside: break-opportunity; }`). No CSS
+  specification of the pinned data has a property of that name; the Standard's own comment says "this also has bidi implications". The compile drops the two declarations as it drops any
+  unknown property (CSS Syntax 5.5.6), and keeps them as `GMARK_CSS_SHEET_DIAG_UNKNOWN_PROPERTY` diagnostics. The effect is that `br` and `wbr` have no rule of their own: a layout that
+  breaks a line at `br` and offers a break opportunity at `wbr` has to do it by the element name.
+* **Everything else is taken**: `:dir()`, `:heading` and `:heading()`, `:is()`, `:any-link`, `:autofill`, `:popover-open`, `:modal`, `::picker()`, `::checkmark`,
+  `::file-selector-button`, `::backdrop`, `@media (scripting)`, `attr()` with a type, `calc-size()`, `anchor-size()`, `position-area`, `color-mix()`, the `*|*` selector and
+  attribute selectors with the `i` and `s` flags all compile. A test (`tests/unit/test_css_html_ua.cpp`) keeps the list of diagnostics equal to what the sheets give, so a new
+  pin or a change of the registry that rejects another construct fails it and has to be written down.
+
+What a construct compiles to is not the same as what an engine does with it: `@media (scripting)` is a condition of the sheet, evaluated against the document's conditions object, so
+`noscript` is `display: none !important` only when the conditions say scripting is enabled.
+
+## Raising the pin
+
+The pin is `tools/css/HTML_COMMIT` (a commit of `whatwg/html`) and `tools/css/HTML_SHA256` (the SHA-256 of the file `source` at it). `tools/css/fetch.sh` downloads the one file, checks the
+commit and the hash, and keeps nothing that does not match; nothing is fetched at test time. Raising it is a deliberate edit of the two files, in one commit with the classification
+(`EXPECTED` in `tools/css/gen-html-ua-sheet.py`, which is the number of blocks the sentences were read for), the regenerated table and the diagnostics the test expects.
