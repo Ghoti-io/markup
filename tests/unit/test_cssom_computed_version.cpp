@@ -1,0 +1,356 @@
+/*
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * Copyright (C) 2026 Corey Pennycuff
+ *
+ * This file is part of Ghoti.io Markup.
+ *
+ * Ghoti.io Markup is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * Ghoti.io Markup is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * @file
+ *
+ * The cached computed style as an object and its versions (css_cssom_computed.h: gmark_cssom_document_computed_style(),
+ * gmark_cssom_document_computed_style_document_version() and gmark_cssom_document_computed_style_version()): the style is the one a read shows, the document version moves exactly when
+ * the cache's state does, and the version of an element changes if and only if the value of its style does, across invalidations and evictions, for pseudo-elements too, with every
+ * allocation failed in turn.
+ */
+
+#include <string>
+
+#include <gtest/gtest.h>
+
+#include "../cssom_computed_test_support.h"
+
+using namespace cc;
+
+namespace {
+
+const char * kHtml =
+    "<!DOCTYPE html><html><head><style id=s>"
+    "div{color:red} #a{margin-top:3px} #b{margin-top:4px} #a.x{color:green} #b.x{color:blue} #p.w{width:10px} #p.q{color:black} p::before{color:red} #p.on::before{color:blue}"
+    "</style></head><body><div id=p><span id=a>a</span><span id=b>b</span></div><div id=h><span id=i>i</span></div><p id=t>t</p></body></html>";
+
+struct Vs {
+  Layout lay;
+  Cs m;
+  explicit Vs(const std::string & html = kHtml, size_t bound = 0, const GMARK_Allocator * alloc = nullptr, bool hide = true)
+      : m(html, [&](GMARK_CSSOM_Config & c) {
+          lay.install(c);
+          if (bound) {
+            c.max_cached_styles = bound;
+          }
+        }, alloc) {
+    if (hide) {
+      lay.unrendered.insert(m.handle("#h"));
+      lay.unrendered.insert(m.handle("#i"));
+    }
+  }
+  uint64_t version(const char * selector, const char * pseudo = nullptr, GMARK_CSS_Status * status = nullptr) {
+    uint64_t v = 12345;
+    const GMARK_CSS_Status st = gmark_cssom_document_computed_style_version(m.d(), m.handle(selector), pseudo, pseudo ? std::strlen(pseudo) : 0, &v);
+    if (status) {
+      *status = st;
+    }
+    else {
+      EXPECT_EQ(st, GMARK_CSS_OK) << selector;
+    }
+    return v;
+  }
+  uint64_t doc_version() {
+    uint64_t v = 12345;
+    EXPECT_EQ(gmark_cssom_document_computed_style_document_version(m.d(), &v), GMARK_CSS_OK);
+    return v;
+  }
+  void set_class(const char * selector, const char * value) {
+    set_attr(m.el(selector), "class", value);
+  }
+  /// The color and margin of an element's cached style, through a style object.
+  std::string text(const char * selector, const char * pseudo = nullptr) {
+    GMARK_CSS_Computed_Style * s = nullptr;
+    const GMARK_CSS_Status st = gmark_cssom_document_computed_style(m.d(), m.handle(selector), pseudo, pseudo ? std::strlen(pseudo) : 0, &s);
+    EXPECT_EQ(st, GMARK_CSS_OK);
+    if (!s) {
+      return "<none>";
+    }
+    unsigned char h[GMARK_CSS_COMPUTED_HASH_LENGTH];
+    EXPECT_EQ(gmark_css_computed_hash(s, h), GMARK_CSS_OK);
+    gmark_css_computed_free(s);
+    return std::string(reinterpret_cast<char *>(h), sizeof h);
+  }
+};
+
+/* ---- the style ------------------------------------------------------------------------------------------------------------------------------------------ */
+
+TEST(CssomComputedVersion, TheStyleIsTheOneAReadShowsAndIsCached) {
+  Vs v;
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(v.m.d(), v.m.handle("#a"), nullptr, 0, &s), GMARK_CSS_OK);
+  ASSERT_NE(s, nullptr);
+  const GMARK_CSS_Property_Id mt = gmark_css_registry_find_property(R(), "margin-top", 10);
+  const GMARK_CSS_Value * root = gmark_css_computed_root(s, mt);
+  ASSERT_NE(root, nullptr);
+  gmark_css_computed_free(s);
+  Decl d = v.m.computed("#a");
+  EXPECT_EQ(get(d.d, "margin-top"), "3px");
+  const uint64_t computes = v.m.dc().computed_computes;
+  const std::string first = v.text("#a");
+  EXPECT_EQ(v.m.dc().computed_computes, computes) << "the style of the declaration's read is the cached one: nothing is computed again";
+  EXPECT_EQ(v.text("#a"), first);
+  EXPECT_NE(v.text("#b"), first);
+}
+
+TEST(CssomComputedVersion, ANotRenderedElementAndAPseudoThatIsNotOneHaveNoStyle) {
+  Vs v;
+  GMARK_CSS_Computed_Style * s = reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1);
+  EXPECT_EQ(gmark_cssom_document_computed_style(v.m.d(), v.m.handle("#i"), nullptr, 0, &s), GMARK_CSS_OK);
+  EXPECT_EQ(s, nullptr);
+  for (const char * p : {"::nonsense", "::slotted(a)", "::part(x)", ":hover"}) {
+    s = reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1);
+    EXPECT_EQ(gmark_cssom_document_computed_style(v.m.d(), v.m.handle("#a"), p, std::strlen(p), &s), GMARK_CSS_OK) << p;
+    EXPECT_EQ(s, nullptr) << p;
+    uint64_t n = 7;
+    EXPECT_EQ(gmark_cssom_document_computed_style_version(v.m.d(), v.m.handle("#a"), p, std::strlen(p), &n), GMARK_CSS_OK) << p;
+    EXPECT_EQ(n, 0u) << p;
+  }
+  uint64_t n = 7;
+  EXPECT_EQ(gmark_cssom_document_computed_style_version(v.m.d(), v.m.handle("#i"), nullptr, 0, &n), GMARK_CSS_OK);
+  EXPECT_EQ(n, 0u);
+}
+
+TEST(CssomComputedVersion, BadArgumentsAreInvalid) {
+  Vs v;
+  const void * a = v.m.handle("#a");
+  GMARK_CSS_Computed_Style * s = nullptr;
+  uint64_t n = 99;
+  EXPECT_EQ(gmark_cssom_document_computed_style(nullptr, a, nullptr, 0, &s), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_computed_style(v.m.d(), nullptr, nullptr, 0, &s), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_computed_style(v.m.d(), a, nullptr, 0, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_computed_style(v.m.d(), a, nullptr, 3, &s), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(s, nullptr);
+  EXPECT_EQ(gmark_cssom_document_computed_style_version(nullptr, a, nullptr, 0, &n), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_computed_style_version(v.m.d(), nullptr, nullptr, 0, &n), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_computed_style_version(v.m.d(), a, nullptr, 0, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_computed_style_version(v.m.d(), a, nullptr, 3, &n), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(n, 99u) << "written only on success";
+  EXPECT_EQ(gmark_cssom_document_computed_style_document_version(nullptr, &n), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_computed_style_document_version(v.m.d(), nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(n, 99u);
+}
+
+/* ---- the document version ------------------------------------------------------------------------------------------------------------------------------- */
+
+TEST(CssomComputedVersion, TheDocumentVersionMovesWhenTheTreeDoesAndOnlyThen) {
+  Vs v;
+  const uint64_t d0 = v.doc_version();
+  EXPECT_NE(d0, 0u);
+  EXPECT_EQ(v.doc_version(), d0);
+  (void)v.text("#a");
+  (void)v.version("#b");
+  EXPECT_EQ(v.doc_version(), d0) << "reading styles moves nothing";
+  GMARK_CSS_Computed_Style * after = nullptr;
+  ASSERT_EQ(gmark_cssom_document_after_change_style(v.m.d(), v.m.handle("#a"), nullptr, 0, &after), GMARK_CSS_OK);
+  gmark_css_computed_free(after);
+  EXPECT_EQ(v.doc_version(), d0) << "the after-change style drops the cache, and nothing a style is made from moved";
+  v.set_class("#b", "x");
+  const uint64_t d1 = v.doc_version();
+  EXPECT_NE(d1, d0);
+  EXPECT_EQ(v.doc_version(), d1);
+}
+
+TEST(CssomComputedVersion, TheDocumentVersionMovesWhenTheSheetsDo) {
+  Vs v;
+  const uint64_t d0 = v.doc_version();
+  GMARK_CSSOM_Sheet * sh = v.m.sheet(v.m.el("#s"));
+  ASSERT_NE(sh, nullptr);
+  const char * rule = "#a{margin-top:9px}";
+  ASSERT_EQ(gmark_cssom_sheet_insert_rule(sh, rule, std::strlen(rule), 0, nullptr, nullptr), GMARK_CSS_OK);
+  gmark_cssom_sheet_release(sh);
+  EXPECT_NE(v.doc_version(), d0);
+}
+
+/* ---- the version of an element -------------------------------------------------------------------------------------------------------------------------- */
+
+TEST(CssomComputedVersion, AnIdenticalRecomputeKeepsTheVersionAndARealChangeMovesIt) {
+  Vs v;
+  const uint64_t a0 = v.version("#a");
+  EXPECT_NE(a0, 0u);
+  EXPECT_EQ(v.version("#a"), a0) << "nothing moved";
+  const uint64_t doc = v.doc_version();
+  const uint64_t computes = v.m.dc().computed_computes;
+  set_attr(v.m.el("#a"), "title", "irrelevant");   /* the tree moved: the cache is dropped and the style is made again, with the same value */
+  EXPECT_EQ(v.version("#a"), a0) << "an identical recompute";
+  EXPECT_GT(v.m.dc().computed_computes, computes) << "the style was made again";
+  EXPECT_NE(v.doc_version(), doc);
+  v.set_class("#a", "x");   /* color: green */
+  const uint64_t a1 = v.version("#a");
+  EXPECT_NE(a1, a0) << "a real change";
+  EXPECT_NE(a1, 0u);
+  v.set_class("#a", "");
+  const uint64_t a2 = v.version("#a");
+  EXPECT_NE(a2, a1);
+  EXPECT_NE(a2, a0) << "a version is never made twice: a value that comes back is a new version";
+}
+
+TEST(CssomComputedVersion, ASiblingsChangeDoesNotMoveTheVersionButTheChangedElementsDoes) {
+  Vs v;
+  const uint64_t a0 = v.version("#a");
+  const uint64_t b0 = v.version("#b");
+  const uint64_t t0 = v.version("#t");
+  v.set_class("#b", "x");
+  EXPECT_EQ(v.version("#a"), a0);
+  EXPECT_NE(v.version("#b"), b0);
+  EXPECT_EQ(v.version("#t"), t0);
+}
+
+TEST(CssomComputedVersion, AChangeToAnAncestorMovesTheVersionOfWhatInheritsIt) {
+  Vs v;
+  const uint64_t a0 = v.version("#a");
+  const uint64_t p0 = v.version("#p");
+  v.set_class("#p", "w");   /* width: not inherited */
+  EXPECT_NE(v.version("#p"), p0);
+  EXPECT_EQ(v.version("#a"), a0) << "a property the child does not inherit";
+  const uint64_t p1 = v.version("#p");
+  v.set_class("#p", "q");   /* color: inherited, so #a and #b change too (#a's own color is not set, #b's is not) */
+  EXPECT_NE(v.version("#p"), p1);
+  EXPECT_NE(v.version("#a"), a0) << "the child inherits the color";
+}
+
+TEST(CssomComputedVersion, TheVersionSurvivesAnEvictionAndAnIdenticalRecompute) {
+  std::string html = "<!DOCTYPE html><html><head><style>div{color:red} #leaf{margin-top:2px}</style></head><body>";
+  for (int i = 0; i < 12; i++) {
+    html += "<div>";
+  }
+  html += "<p id=leaf>x</p><p id=other>y</p>";
+  for (int i = 0; i < 12; i++) {
+    html += "</div>";
+  }
+  html += "</body></html>";
+  Vs v(html, 3, nullptr, false);
+  const uint64_t l0 = v.version("#leaf");
+  EXPECT_NE(l0, 0u);
+  const uint64_t evictions = v.m.dc().computed_cache_evictions;
+  EXPECT_GT(evictions, 0u) << "the bound is smaller than the chain";
+  EXPECT_LE(v.m.dc().cached_styles, 3u);
+  (void)v.text("#other");
+  (void)v.text("#leaf");
+  EXPECT_EQ(v.version("#leaf"), l0) << "evicted, made again, the same value, the same version";
+  EXPECT_GT(v.m.dc().computed_cache_evictions, evictions);
+  /* and a change is still seen through the bound */
+  set_attr(v.m.el("#leaf"), "style", "margin-top: 5px");
+  EXPECT_NE(v.version("#leaf"), l0);
+}
+
+TEST(CssomComputedVersion, APseudoElementHasItsOwnVersion) {
+  Vs v;
+  const uint64_t e0 = v.version("#p");
+  const uint64_t b0 = v.version("#p", "::before");
+  EXPECT_NE(b0, 0u);
+  EXPECT_EQ(v.version("#p", "::before"), b0);
+  EXPECT_EQ(v.version("#p", ":before"), b0) << "the one-colon spelling is the same pseudo-element";
+  v.set_class("#p", "on");   /* #p.on::before{color:blue}: the pseudo-element's color, and not the element's */
+  EXPECT_NE(v.version("#p", "::before"), b0);
+  EXPECT_EQ(v.version("#p"), e0);
+  const uint64_t b1 = v.version("#p", "::before");
+  v.set_class("#p", "w");   /* the element's width, not the pseudo-element's, which is back at red */
+  EXPECT_NE(v.version("#p"), e0);
+  EXPECT_NE(v.version("#p", "::before"), b1);
+  EXPECT_EQ(v.version("#p", "::before"), v.version("#p", "::before"));
+  EXPECT_EQ(v.text("#p", "::before") == v.text("#p"), false);
+}
+
+TEST(CssomComputedVersion, AnElementThatIsNotRenderedHasVersionZeroAndComesBackWithANewOne) {
+  Vs v;
+  const uint64_t i0 = v.version("#a");
+  v.lay.unrendered.insert(v.m.handle("#a"));
+  set_attr(v.m.el("#a"), "title", "t");
+  EXPECT_EQ(v.version("#a"), 0u);
+  v.lay.unrendered.erase(v.m.handle("#a"));
+  set_attr(v.m.el("#a"), "title", "u");
+  const uint64_t i1 = v.version("#a");
+  EXPECT_NE(i1, 0u);
+  EXPECT_NE(i1, i0);
+}
+
+TEST(CssomComputedVersion, ReleasingAnElementForgetsItsVersionsAndAReusedHandleGetsANewOne) {
+  Vs v;
+  const uint64_t a0 = v.version("#a");
+  const uint64_t b0 = v.version("#p", "::before");
+  gmark_cssom_document_element_released(v.m.d(), v.m.handle("#a"));
+  gmark_cssom_document_element_released(v.m.d(), v.m.handle("#p"));
+  EXPECT_NE(v.version("#a"), a0);
+  EXPECT_NE(v.version("#p", "::before"), b0);
+}
+
+/* ---- allocation failure --------------------------------------------------------------------------------------------------------------------------------- */
+
+/* Every allocation of the first read and of the first version is failed in turn: a failure is E_OOM with nothing written and nothing leaked, and the next call with memory gives the healthy
+   answer (a version that is not zero, and the same one when asked again). */
+TEST(CssomComputedVersion, EveryAllocationOfAVersionAndOfAStyleIsFailedInTurn) {
+  for (int what = 0; what < 3; what++) {
+    size_t failed_runs = 0;
+    for (size_t n = 1; n < 4000; n++) {
+      FaultAllocator fa;
+      bool fired = false;
+      {
+        Vs v(kHtml, 0, &fa.alloc);
+        (void)v.text("#t");   /* the compute context is made: the sweep is of the read */
+        const void * h = what == 2 ? v.m.handle("#p") : v.m.handle("#a");
+        const char * pseudo = what == 2 ? "::before" : nullptr;
+        const size_t pl = pseudo ? std::strlen(pseudo) : 0;
+        uint64_t ver = 777;
+        GMARK_CSS_Computed_Style * s = reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1);
+        GMARK_CSS_Status st;
+        fa.arm(n);
+        if (what == 1) {
+          st = gmark_cssom_document_computed_style(v.m.d(), h, pseudo, pl, &s);
+        }
+        else {
+          st = gmark_cssom_document_computed_style_version(v.m.d(), h, pseudo, pl, &ver);
+        }
+        fa.disarm();
+        fired = fa.failed;
+        if (st != GMARK_CSS_OK) {
+          failed_runs++;
+          EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
+          if (what == 1) {
+            EXPECT_EQ(s, reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1)) << "written only on success";
+          }
+          else {
+            EXPECT_EQ(ver, 777u) << "written only on success";
+          }
+        }
+        else if (what == 1) {
+          gmark_css_computed_free(s);
+        }
+        if (what != 1) {
+          const uint64_t first = v.version(what == 2 ? "#p" : "#a", pseudo);
+          EXPECT_NE(first, 0u);
+          EXPECT_EQ(v.version(what == 2 ? "#p" : "#a", pseudo), first);
+          if (st == GMARK_CSS_OK) {
+            EXPECT_EQ(first, ver) << "the version a tolerated failure gave is the one that stands";
+          }
+        }
+      }
+      EXPECT_TRUE(fa.live.empty()) << "a leak after failing allocation " << n;
+      EXPECT_EQ(fa.bad_frees, 0u);
+      if (!fired) {
+        break;
+      }
+    }
+    EXPECT_GT(failed_runs, 0u);
+  }
+}
+
+}  // namespace

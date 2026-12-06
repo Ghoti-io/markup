@@ -89,6 +89,7 @@ struct css_rec {
   css_rec * fprev, * fnext;           ///< The records that hold a style, the one cached first at the head.
   bool in_fifo;
   struct GMARK_CSSOM_Decl * decls;    ///< The computed declarations of this element, linked through their `comp`.
+  struct css_ver * vers;              ///< The value versions of the element and its pseudo-elements (gmark_cssom_document_computed_style_version()); they outlive the cached style.
 };
 
 /// The state of a computed declaration.
@@ -133,6 +134,9 @@ typedef struct css_cmps {
   size_t nreleased, released_cap;
   bool released_lost;                 ///< One of them could not be written down: the whole computed state goes when the read ends.
   GMARK_CSSOM_Computed_Failure failure;
+  uint64_t vseq;                      ///< The last version handed out, by either kind: every new version is one more, so none is made twice (a reused element handle starts from nothing and still differs).
+  bool dv_valid;                      ///< `dv_*` is the state the last gmark_cssom_document_computed_style_document_version() saw.
+  uint64_t dv_version, dv_gen, dv_tree, dv_epoch, dv_cepoch, dv_time;
   bool anim_failed;                   ///< The animation time callback of the layout failed in the style being computed (the failure note names it).
 } css_cmps;
 

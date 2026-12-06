@@ -595,3 +595,8 @@ style-of-a-pass-whose-rollback-list-failed-is-not-freed	css_style.c	      gmark_
 computed-box-shadow-of-no-shadow-is-empty	cssom_decl.c	  return decl->owner_kind == GMARK_CSSOM_DECL_COMPUTED && gmark_css_registry_resolve_alias	  return 0 && decl->owner_kind == GMARK_CSSOM_DECL_COMPUTED && gmark_css_registry_resolve_alias	computed
 computed-background-position-edge-is-not-the-same-position	css_shorthand_serialize.c	        same = same_but_edge(want, got, "left ");	        same = false;	computed
 initial-position-with-its-edges-is-written-in-the-shorthand	css_shorthand_serialize.c	            is_init = is_init || (tmp.data && texteq(tmp.data, txt));	            	computed
+version-bumps-on-an-identical-recompute	cssom_computed.c	      if (memcmp((*pv)->hash, hash, sizeof hash) != 0) {	      if (1) {	computedversion
+version-ignores-a-real-change	cssom_computed.c	      if (memcmp((*pv)->hash, hash, sizeof hash) != 0) {	      if (0) {	computedversion
+document-version-ignores-the-tree-version	cssom_computed.c	 && cs->dv_gen == core->generation && cs->dv_tree == tree && 	 && cs->dv_gen == core->generation && 	computedversion
+document-version-ignores-the-generation	cssom_computed.c	 && cs->dv_gen == core->generation && cs->dv_tree == tree && 	 && cs->dv_tree == tree && 	computedversion
+version-hash-lost-when-the-cached-style-goes	cssom_computed.c	static void rec_drop_style(css_cmps * cs, css_rec * r) {\n  if (r->style) {	static void rec_drop_style(css_cmps * cs, css_rec * r) {\n  if (r->style) {\n    if (r->vers) {\n      r->vers->hash[0] ^= 1;\n    }	computedversion

@@ -107,6 +107,65 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_D
     GMARK_CSS_Computed_Style ** out);
 
 /**
+ * @brief The computed style of an element or one of its pseudo-elements as the document's style cache holds it: the style a read of getComputedStyle() shows (gmark_cssom_computed_style()), with the
+ * running transitions and animations the layout interface gives, as a style object and not as a declaration.
+ *
+ * **Cost.** The cache is filled from the root down: a read of an element finds the nearest cached ancestor, computes the styles below it down to the element and caches each. A walk of the tree
+ * parent first therefore costs O(1) amortised for each element (each style is computed once and the read of its parent is a hit), and the first read of an element nothing above it was read for costs
+ * the depth of the element. A read after the cache was dropped (see below) starts again. The style of a highlight pseudo-element (`::selection`, `::highlight()`, ...) is not cached: it is made
+ * from the root down by every read, and costs the depth of the element times a cascade of the pseudo-element. The style of any other pseudo-element is made from the style of its element, which is cached.
+ *
+ * **The cache bound.** The cache holds at most GMARK_CSSOM_Config::max_cached_styles styles (default 65,536) and drops the one cached first when it is full (first in, first out: what it holds is a
+ * function of the sequence of reads and never of a clock). The answer never depends on the cache; the cost does. In a tree larger than the bound an element evicted before its children were read is
+ * made again by each of them, so a bound smaller than the tree makes the parent-first walk cost the depth of the tree for each element instead of O(1): size the bound to the tree. The cache is
+ * dropped whole whenever the document, the tree or the compute context moves (gmark_cssom_document_computed_style_document_version() says when).
+ *
+ * @param document The document. @param element The element (the tree's own handle). @param pseudo The pseudo-element as `getComputedStyle()` takes it (`"::marker"`), or NULL.
+ * @param pseudo_length Its length. @param out Receives a retained style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when `pseudo` is not a pseudo-element selector
+ * (or is `::slotted()` or `::part()`) or the element is not rendered, exactly as for gmark_cssom_document_after_change_style(). Not NULL; written only on success.
+ * @return The statuses of gmark_cssom_document_after_change_style(): GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_UNSUPPORTED (the document has no element interface); GMARK_CSS_E_OOM; any
+ *   status the tree's callbacks fail with; the limits of the computed layer.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, GMARK_CSS_Computed_Style ** out);
+
+/**
+ * @brief A number that is different whenever anything a computed style is made from may have moved, and the same while nothing has: the cache's own state (the document's generation, the tree's version, the
+ * epoch of the `tree_changed` calls, the compute context and the animation timeline's version).
+ *
+ * It changes exactly when that state does, and only then. It is one more than some earlier value of the same document, never repeated, and not zero. If the document cannot know when its tree changes (no
+ * tree version callback, no `tree_changed` calls, and GMARK_CSSOM_Config::computed_trust_tree_changed unset), the cache is never trusted and every call returns a new number. It says nothing about which
+ * element changed: for that, gmark_cssom_document_computed_style_version(). Reading styles does not move it, and neither does a read of the after-change style, which drops the cache without anything
+ * a style is made from having moved.
+ *
+ * @param document The document. @param out Receives the number. Not NULL; written only on success.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_UNSUPPORTED (no element interface); GMARK_CSS_E_OOM; any status the tree's callbacks fail with.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_document_version(GMARK_CSSOM_Document * document, uint64_t * out);
+
+/**
+ * @brief The version of the *value* of the computed style of an element or one of its pseudo-elements (each pseudo-element has its own): it changes if and only if the style's value changes.
+ *
+ * "The value" is what gmark_css_computed_dump() writes: every property's computed value and every custom property, in a canonical order, and not which declaration it came from. The first call for an
+ * element gives it a version; a call after anything moved (the tree, the sheets, the cache dropping or evicting the style) recomputes the style and gives the same version if the recomputed style has the
+ * same value, and a new one if it does not. So an invalidation that changes nothing for this element (a change to a sibling, a rebuilt cache, an eviction followed by a recompute) leaves it alone, and a
+ * change to the element, or to something it inherits, always moves it. Versions are never repeated for the document, so a version seen for one element or handle is never the version of another value later.
+ *
+ * **How it is decided.** The version stands for the SHA-256 (the security library's) of the dump of the style, held for each element and pseudo-element a version was asked for (32 bytes, kept until the
+ * element handle is released or the document is) and compared at each call. The cache does not hold it, so an eviction does not forget it: a style evicted and made again with the same value has the same
+ * version. A hash is not a proof of equality, but the chance that two different styles of one element have the same SHA-256 is that of a collision of that function. The cost of a call is a read of the style
+ * (gmark_cssom_document_computed_style(): O(1) amortised in a parent-first walk, subject to the cache bound explained there) and the hash of the style, which is the size of the style; it is not O(1) for
+ * a style that is wide.
+ *
+ * Version 0 means no style (the element is not rendered, or `pseudo` is not a pseudo-element selector): the call succeeds, and what was held for the element is dropped, so an element that is rendered again
+ * has a new version even if its style is the one it had.
+ *
+ * @param document The document. @param element The element. @param pseudo The pseudo-element, or NULL. @param pseudo_length Its length.
+ * @param out Receives the version. Not NULL; written only on success.
+ * @return The statuses of gmark_cssom_document_computed_style(), and GMARK_CSS_E_INTERNAL when the style could not be hashed.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, uint64_t * out);
+
+/**
  * @brief The *starting style* of an element or one of its pseudo-elements (CSS Transitions 2, "Defining before-change style: the @starting-style rule"): "the after-change style with @starting-style
  * rules applied in addition". It is what an element that has no before-change style at a style change event (it was not rendered or not in the document at the previous one) is compared with.
  *

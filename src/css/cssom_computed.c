@@ -139,8 +139,30 @@ static void rec_unlink_free(css_core * core, css_cmps * cs, css_rec * r) {
   gmark_allocator_free(&core->alloc, r);
 }
 
+/// The value version of one element or pseudo-element: the SHA-256 of the dump of the style it was last seen with, and the version that stands for that value.
+typedef struct css_ver {
+  struct css_ver * next;
+  char * key;                                   ///< The pseudo-element as css_pseudo_target() names it, "" for the element (NULL for the element).
+  size_t key_length;
+  uint64_t version;
+  unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH];
+} css_ver;
+
+static void ver_free(css_core * core, css_ver * v) {
+  gmark_allocator_free(&core->alloc, v->key);
+  gmark_allocator_free(&core->alloc, v);
+}
+
+static void vers_free_all(css_core * core, css_rec * r) {
+  while (r->vers) {
+    css_ver * v = r->vers;
+    r->vers = v->next;
+    ver_free(core, v);
+  }
+}
+
 static void rec_maybe_free(css_core * core, css_cmps * cs, css_rec * r) {
-  if (!r->style && !r->decls) {
+  if (!r->style && !r->decls && !r->vers) {
     rec_unlink_free(core, cs, r);
   }
 }
@@ -303,6 +325,7 @@ static void release_now(css_core * core, css_cmps * cs, const void * element) {
   if (!r) {
     return;
   }
+  vers_free_all(core, r);
   rec_drop_style(cs, r);
   while (r->decls) {
     GMARK_CSSOM_Decl * d = r->decls;
@@ -376,11 +399,23 @@ void css_computed_teardown(css_core * core) {
   cs->nreleased = 0;
   cs->released_lost = false;
   cache_clear(core, cs);
+  for (size_t i = 0; i < cs->nbuckets; i++) {
+    css_rec * r = cs->buckets[i];
+    while (r) {
+      css_rec * next = r->hnext;
+      if (r->vers) {
+        vers_free_all(core, r);
+        rec_maybe_free(core, cs, r);
+      }
+      r = next;
+    }
+  }
   while (cs->all_head) {
     GMARK_CSSOM_Decl * d = cs->all_head;
     all_unlink(cs, d);
     comp_detach(core, cs, d);
   }
+  cs->dv_valid = false;
   session_free_contexts(cs);
   gmark_css_compute_context_free(cs->own);
   cs->own = NULL;
@@ -1598,6 +1633,234 @@ GMARK_CSS_Status css_document_keyframes_probe(GMARK_CSSOM_Document * document, c
 GMARK_CSS_Status gmark_cssom_document_starting_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
     GMARK_CSS_Computed_Style ** out) {
   return after_change_style(document, element, pseudo, pseudo_length, true, false, NULL, out);
+}
+
+/* ---- the cached style as a read, and its versions ------------------------------------------------------------------------------------------------- */
+
+/// The end of a read that was begun with `core->computing++`.
+static void read_end(css_core * core) {
+  if (--core->computing == 0) {
+    if (core->computed_teardown_pending) {
+      core->computed_teardown_pending = false;
+      css_computed_teardown(core);
+    }
+    if (core->cs && (core->cs->nreleased || core->cs->released_lost)) {
+      flush_released(core, core->cs);
+    }
+  }
+}
+
+/// The style a read of getComputedStyle() shows for an element (or its pseudo-element `list`), from the cache or made down the chain from the nearest cached ancestor: one count for the caller, NULL (with
+/// GMARK_CSS_OK) for an element that is not rendered. The caller has begun the read (`core->computing`).
+static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, GMARK_CSS_Computed_Style ** out) {
+  *out = NULL;
+  {
+    css_comp probe;
+    memset(&probe, 0, sizeof probe);
+    probe.element = element;
+    probe.pseudo = (GMARK_CSS_Selector_List *)(uintptr_t)list;
+    bool rendered = true;
+    core->in_callback++;
+    const GMARK_CSS_Status st = is_rendered(core, &probe, &rendered);
+    core->in_callback--;
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+    if (!rendered) {
+      return GMARK_CSS_OK;   /* no style */
+    }
+  }
+  bool hook = false;
+  const uint64_t tree = css_core_tree_version(core, &hook);
+  bool cacheable = hook || core->tree_epoch > 0 || core->config.computed_trust_tree_changed;
+  const uint64_t time = timeline_version(core, &cacheable);
+  const GMARK_CSS_Rule_Index * index = NULL;
+  GMARK_CSS_Status st = css_index_current(core, &index);
+  if (st == GMARK_CSS_OK) {
+    st = ensure_context(core, cs);
+  }
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  core->in_callback++;
+  sync_pair(core, cs, cacheable, tree, time);
+  st = ensure_match(core, cs);
+  GMARK_CSS_Computed_Style * of_element = NULL;
+  GMARK_CSS_Computed_Style * style = NULL;
+  if (st == GMARK_CSS_OK) {
+    st = style_of(core, cs, index, element, &of_element);
+  }
+  if (st == GMARK_CSS_OK && list) {
+    st = pseudo_style_of(core, cs, index, element, of_element, list, &style);
+    gmark_css_computed_free(of_element);
+  }
+  else {
+    style = of_element;
+  }
+  core->in_callback--;
+  if (st != GMARK_CSS_OK) {
+    gmark_css_computed_free(style);
+    return st;
+  }
+  *out = style;
+  return GMARK_CSS_OK;
+}
+
+/// The arguments of both entry points, checked and the pseudo-element parsed. `*list` is the caller's to free; `*none` says the answer is "no style" whatever the element is.
+static GMARK_CSS_Status computed_args(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, const void * out, css_core ** core, css_cmps ** cs,
+    GMARK_CSS_Selector_List ** list, bool * none) {
+  if (!document || !element || !out || (!pseudo && pseudo_length)) {
+    return GMARK_CSS_E_INVALID;
+  }
+  *core = css_document_core(document);
+  if (!(*core)->config.element_interface) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
+  *cs = css_cmps_get(*core);
+  if (!*cs) {
+    return GMARK_CSS_E_OOM;
+  }
+  return parse_pseudo(*core, pseudo, pseudo_length, list, none);
+}
+
+GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, GMARK_CSS_Computed_Style ** out) {
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, out, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  GMARK_CSS_Computed_Style * style = NULL;
+  if (!none) {
+    core->computing++;
+    st = read_cached_style(core, cs, element, list, &style);
+    read_end(core);
+  }
+  gmark_css_selector_list_free(list);
+  if (st == GMARK_CSS_OK) {
+    *out = style;
+  }
+  return st;
+}
+
+GMARK_CSS_Status gmark_cssom_document_computed_style_document_version(GMARK_CSSOM_Document * document, uint64_t * out) {
+  if (!document || !out) {
+    return GMARK_CSS_E_INVALID;
+  }
+  css_core * core = css_document_core(document);
+  if (!core->config.element_interface) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
+  css_cmps * cs = css_cmps_get(core);
+  if (!cs) {
+    return GMARK_CSS_E_OOM;
+  }
+  core->computing++;
+  bool hook = false;
+  const uint64_t tree = css_core_tree_version(core, &hook);
+  bool cacheable = hook || core->tree_epoch > 0 || core->config.computed_trust_tree_changed;
+  const uint64_t time = timeline_version(core, &cacheable);
+  /* the index first: building it can replace the context the document made, and that moves the pair */
+  const GMARK_CSS_Rule_Index * index = NULL;
+  GMARK_CSS_Status st = css_index_current(core, &index);
+  if (st == GMARK_CSS_OK) {
+    st = ensure_context(core, cs);
+  }
+  if (st == GMARK_CSS_OK) {
+    /* the test sync_pair() makes, kept apart from it: a read of the after-change style drops the cache without the tree or the document having moved, and that is not a change of anything a style is made from */
+    const bool same = cs->dv_valid && cacheable && cs->dv_gen == core->generation && cs->dv_tree == tree && cs->dv_epoch == core->tree_epoch && cs->dv_cepoch == cs->cepoch && cs->dv_time == time;
+    if (!same) {
+      cs->dv_version = ++cs->vseq;
+      cs->dv_gen = core->generation;
+      cs->dv_tree = tree;
+      cs->dv_epoch = core->tree_epoch;
+      cs->dv_cepoch = cs->cepoch;
+      cs->dv_time = time;
+      cs->dv_valid = cacheable;
+    }
+    *out = cs->dv_version;
+  }
+  read_end(core);
+  return st;
+}
+
+GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, uint64_t * out) {
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, out, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  uint64_t result = 0;
+  char * key = NULL;
+  size_t key_length = 0;
+  GMARK_CSS_Computed_Style * style = NULL;
+  core->computing++;
+  if (!none) {
+    st = read_cached_style(core, cs, element, list, &style);
+  }
+  if (st == GMARK_CSS_OK && list) {
+    st = effect_key(list, &core->alloc, &key, &key_length);
+  }
+  unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH];
+  if (st == GMARK_CSS_OK && style) {
+    st = gmark_css_computed_hash(style, hash);
+  }
+  if (st == GMARK_CSS_OK) {
+    css_rec * r = style ? rec_get(core, cs, element) : rec_find(cs, element);
+    css_ver ** pv = r ? &r->vers : NULL;
+    while (pv && *pv && !((*pv)->key_length == key_length && (key_length == 0 || memcmp((*pv)->key, key, key_length) == 0))) {
+      pv = &(*pv)->next;
+    }
+    if (style && !r) {
+      st = GMARK_CSS_E_OOM;
+    }
+    else if (!style) {
+      /* no style: no version (0), and nothing is kept; the style that comes back is a new one */
+      if (pv && *pv) {
+        css_ver * gone = *pv;
+        *pv = gone->next;
+        ver_free(core, gone);
+        rec_maybe_free(core, cs, r);
+      }
+    }
+    else if (*pv) {
+      if (memcmp((*pv)->hash, hash, sizeof hash) != 0) {
+        memcpy((*pv)->hash, hash, sizeof hash);
+        (*pv)->version = ++cs->vseq;
+      }
+      result = (*pv)->version;
+    }
+    else {
+      css_ver * v = gmark_allocator_calloc(&core->alloc, 1, sizeof *v);
+      if (!v) {
+        st = GMARK_CSS_E_OOM;
+        rec_maybe_free(core, cs, r);
+      }
+      else {
+        v->key = key_length ? key : NULL;
+        key = key_length ? NULL : key;
+        v->key_length = key_length;
+        memcpy(v->hash, hash, sizeof hash);
+        v->version = ++cs->vseq;
+        v->next = NULL;
+        *pv = v;
+        result = v->version;
+      }
+    }
+  }
+  if (st == GMARK_CSS_OK) {
+    *out = result;
+  }
+  gmark_allocator_free(&core->alloc, key);
+  gmark_css_computed_free(style);
+  read_end(core);
+  gmark_css_selector_list_free(list);
+  return st;
 }
 
 /* ---- the transition tracker ----------------------------------------------------------------------------------------------------------------------- */

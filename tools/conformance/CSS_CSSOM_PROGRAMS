@@ -25,3 +25,4 @@ animworld	test_anim_world.cpp
 animcss	test_anim_css.cpp
 numbers	test_css_numbers.cpp
 canon	test_css_property_canon.cpp
+computedversion	test_cssom_computed_version.cpp
