@@ -150,6 +150,21 @@ override, generated). The at-rules, descriptors, types, selectors and keywords h
 same kind of accessors; a type the pin nests in a property is found for that property
 (`gmark_css_registry_find_type()`).
 
+**The list of pinned specifications.** Every other table names a specification only through what it defines, so a
+specification that defines no property (`css-values`, `css-syntax`, `css-pseudo`, `css-variables`) is in none of
+them. `gmark_css_registry_source_count()` and `gmark_css_registry_source_at(index, &info)` list every file of the
+pin, one `GMARK_CSS_Source_Info` each, whether or not it defines a property: the `shortname` (the file's name:
+`css-values`, `css-anchor-position-2`, `CSS` for CSS 2, `SVG` for SVG 2; the `source` of every property, type and
+selector is one of these), its `title` and `url` as the pin gives them, the `level` (the number that ends the last
+path segment of the address, so `css-values` is Level 4; 0 where there is none), and how many properties, at-rules,
+selectors and types the file lists (`property_count` 0 is a property-less specification). The order is the byte
+order of the shortnames (`CSS` and `SVG` first, `css-anchor-position` before `css-anchor-position-2`) and changes
+only when the pin does; an index past the end is `false`, and `gmark_css_registry_find_source()` finds a row by its
+exact name. The rows are static const data written by the same generator, from the same files, as the rest of the
+tables, so they need no registry and no allocation and cannot drift from them (`make check-css-tables`). The test
+`CssRegistrySources` reads the pinned files itself and compares count, names, order and each field, and
+`make check-css-registry-plants` shows it fail when the table drops a specification, a property-less one included.
+
 ## Registering your own
 
 A caller builds a registry in a `GMARK_CSS_Registry_Builder`, registers properties, aliases and

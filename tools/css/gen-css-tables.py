@@ -16,7 +16,10 @@ What is written (the C side is src/css/tables/css_tables.h):
 * value types and functions, the property-scoped ones scoped;
 * selectors (name and syntax text, for the selector layer);
 * the atom table: every keyword of every grammar;
-* the units and the functions the css-values definitions list (checked against the library by a test).
+* the units and the functions the css-values definitions list (checked against the library by a test);
+* the list of pinned specifications: one row for every file of the pin (``ed/css/*.json``), in the byte order of the shortname, whether
+  or not the file defines a property: shortname, title, URL, level (the trailing ``-N`` of the URL's last path segment, 0 if none) and
+  what the file lists (properties, at-rules, selectors, types).
 
 The consolidation rule is in ``tools/css/webref_model.py``. Determinism is a requirement: everything is emitted from sorted
 input in a fixed format with no timestamp.
@@ -636,7 +639,19 @@ def build(model):
                     if re.fullmatch(r"[a-z-]+\(\)", text):
                         funcs.add(text)
 
-    return {"props": props, "names": names, "index": index, "types": types, "atrows": atrows, "descrows": descrows,
+    # --- the list of pinned specifications: every file of the pin, whether or not it defines a property ---
+    sources = []
+    for s in model["specs"]:
+        segment = s["url"].rstrip("/").rsplit("/", 1)[-1]
+        m = re.search(r"-(\d+)$", segment)
+        sources.append({"shortname": s["shortname"], "title": s["title"], "url": s["url"], "level": int(m.group(1)) if m else 0,
+                        "properties": s["properties"], "atrules": s["atrules"], "selectors": s["selectors"], "types": s["types"]})
+    if len({s["shortname"] for s in sources}) != len(sources):
+        die("two files of the pin have one shortname")
+    if [s["shortname"].encode("utf-8") for s in sources] != sorted(s["shortname"].encode("utf-8") for s in sources):
+        die("the list of pinned specifications is not in the byte order of the shortnames")
+
+    return {"sources": sources, "props": props, "names": names, "index": index, "types": types, "atrows": atrows, "descrows": descrows,
             "sels": sels, "keywords": keywords, "units": sorted(units.items()), "funcs": sorted(funcs),
             "manifest_hash": model["manifest_hash"], "stems": model["stems"]}
 
@@ -756,11 +771,22 @@ const css_tbl_descriptor gmark_css_tbl_descriptors[%d] = {
 
     # selectors, keywords, units, functions
     srows = ["  {.name = %s, .syntax = %s, .source = %s}," % (cstr(pool.add(s["name"])), cstr(pool.add(s["syntax"])), cstr(pool.add(s["source"]))) for s in b["sels"]]
+    # one line a row, the name in the comment at each end: a plant that drops a spec from the table is an edit of the two comments (see
+    # tools/conformance/CSS_REGISTRY_PLANTS)
+    sprows = ["  /* %s */ {.shortname = %s, .title = %s, .url = %s, .level = %d, .property_count = %d, .at_rule_count = %d,"
+              " .selector_count = %d, .type_count = %d}, /* /%s */" % (
+                  s["shortname"], cstr(pool.add(s["shortname"])), cstr(pool.add(s["title"])), cstr(pool.add(s["url"])), s["level"],
+                  s["properties"], s["atrules"], s["selectors"], s["types"], s["shortname"]) for s in b["sources"]]
     krows = ["  %s," % cstr(pool.add(k)) for k in b["keywords"]]
     urows = ["  {%s, %s}," % (cstr(pool.add(n)), cstr(pool.add(m))) for n, m in b["units"]]
     frows = ["  %s," % cstr(pool.add(f)) for f in b["funcs"]]
     commit = open(os.path.join(HERE, "WEBREF_COMMIT")).read().strip()
-    mc = header("The selectors, the keywords, the units and functions of the Values definitions.", mh, "") + """\
+    mc = header("The list of pinned specifications, the selectors, the keywords, the units and functions of the Values definitions.", mh, "") + """\
+const size_t gmark_css_tbl_source_count = %d;
+const css_tbl_source gmark_css_tbl_sources[%d] = {
+%s
+};
+
 const size_t gmark_css_tbl_selector_count = %d;
 const css_tbl_selector gmark_css_tbl_selectors[%d] = {
 %s
@@ -782,7 +808,7 @@ const css_tstr gmark_css_tbl_functions[%d] = {
 };
 
 const char gmark_css_tbl_pin_commit[] = "%s";
-""" % (len(b["sels"]), len(b["sels"]), "\n".join(srows), len(b["keywords"]), len(b["keywords"]), "\n".join(krows),
+""" % (len(b["sources"]), len(b["sources"]), "\n".join(sprows), len(b["sels"]), len(b["sels"]), "\n".join(srows), len(b["keywords"]), len(b["keywords"]), "\n".join(krows),
        len(b["units"]), len(b["units"]), "\n".join(urows), len(b["funcs"]), len(b["funcs"]), "\n".join(frows), commit)
     files["css_tables_misc.c"] = mc
 

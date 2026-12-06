@@ -1,0 +1,2 @@
+# tools/css/plant-atrules.py with CSS_PLANTS_NAME=REGISTRY: the test programs the plants name. Columns (tab separated): key, file under tests/unit/.
+sources	test_css_registry_sources.cpp

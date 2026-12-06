@@ -39,7 +39,11 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 PROGRAMS = {
     "atrule": "test_css_atrule.cpp", "fonts": "test_css_font_rules.cpp", "sets": "test_css_atrule_sets.cpp", "seeds": "test_css_atrule_fuzz_seeds.cpp",
 }
-EXTRA_PROGRAMS = os.path.join(ROOT, "tools", "conformance", "CSS_ATRULES_PROGRAMS")
+# The same procedure serves another layer that keeps its plants in other files: CSS_PLANTS_NAME=REGISTRY reads CSS_REGISTRY_PLANTS and
+# CSS_REGISTRY_PROGRAMS (the registry's list of pinned specifications, `make check-css-registry-plants`) and names itself in what it prints.
+LAYER = os.environ.get("CSS_PLANTS_NAME", "ATRULES")
+EXTRA_PROGRAMS = os.path.join(ROOT, "tools", "conformance", "CSS_%s_PROGRAMS" % LAYER)
+PLANTS_FILE = os.path.join(ROOT, "tools", "conformance", "CSS_%s_PLANTS" % LAYER)
 
 
 def load_programs():
@@ -56,7 +60,7 @@ def load_programs():
 def load_plants():
     grouped = {}
     order = []
-    with open(os.path.join(ROOT, "tools", "conformance", "CSS_ATRULES_PLANTS"), encoding="utf-8") as f:
+    with open(PLANTS_FILE, encoding="utf-8") as f:
         for line in f:
             if line.startswith("#") or not line.strip():
                 continue
@@ -65,7 +69,7 @@ def load_plants():
                 grouped[name] = (rel, [], [], programs.split(","))
                 order.append(name)
             if grouped[name][0] != rel:
-                raise SystemExit("CSS_ATRULES_PLANTS: %s edits two files" % name)
+                raise SystemExit("%s: %s edits two files" % (os.path.basename(PLANTS_FILE), name))
             grouped[name][1].append(old.replace("\\n", "\n"))
             grouped[name][2].append(new.replace("\\n", "\n"))
     return [(n, grouped[n][0], grouped[n][1] if len(grouped[n][1]) > 1 else grouped[n][1][0], grouped[n][2] if len(grouped[n][2]) > 1 else grouped[n][2][0], grouped[n][3]) for n in order]
@@ -157,7 +161,7 @@ def main(argv):
                 failures += 1
             else:
                 print("plant %s: caught by %s" % (name, ", ".join(failed)))
-        print("condition plants: %s" % ("all caught, control passes" if failures == 0 else "%d problems" % failures))
+        print("%s plants: %s" % (LAYER.lower(), ("all caught, control passes" if failures == 0 else "%d problems" % failures)))
         return 0 if failures == 0 else 1
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

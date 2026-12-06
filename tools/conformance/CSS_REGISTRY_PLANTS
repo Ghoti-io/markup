@@ -1,0 +1,23 @@
+# tools/css/plant-atrules.py with CSS_PLANTS_NAME=REGISTRY (make check-css-registry-plants): planted defects of the registry's list of pinned specifications, each seen to fail.
+# Columns (tab separated): name, file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the programs that must fail (keys of CSS_REGISTRY_PROGRAMS).
+# A plant with several lines of one name is one defect. The drops edit the generated table's rows (a row is one line, its name in a comment at each end) and its count.
+source-drops-property-less-css-values	tables/css_tables_misc.c	  /* css-values */ {	#if 0\n  /* css-values */ {	sources
+source-drops-property-less-css-values	tables/css_tables_misc.c	 /* /css-values */	 /* /css-values */\n#endif	sources
+source-drops-property-less-css-values	tables/css_tables_misc.c	gmark_css_tbl_source_count = 122;	gmark_css_tbl_source_count = 121;	sources
+source-drops-property-less-css-syntax	tables/css_tables_misc.c	  /* css-syntax */ {	#if 0\n  /* css-syntax */ {	sources
+source-drops-property-less-css-syntax	tables/css_tables_misc.c	 /* /css-syntax */	 /* /css-syntax */\n#endif	sources
+source-drops-property-less-css-syntax	tables/css_tables_misc.c	gmark_css_tbl_source_count = 122;	gmark_css_tbl_source_count = 121;	sources
+source-drops-property-less-css-pseudo	tables/css_tables_misc.c	  /* css-pseudo */ {	#if 0\n  /* css-pseudo */ {	sources
+source-drops-property-less-css-pseudo	tables/css_tables_misc.c	 /* /css-pseudo */	 /* /css-pseudo */\n#endif	sources
+source-drops-property-less-css-pseudo	tables/css_tables_misc.c	gmark_css_tbl_source_count = 122;	gmark_css_tbl_source_count = 121;	sources
+source-drops-property-less-window-management	tables/css_tables_misc.c	  /* window-management */ {	#if 0\n  /* window-management */ {	sources
+source-drops-property-less-window-management	tables/css_tables_misc.c	 /* /window-management */	 /* /window-management */\n#endif	sources
+source-drops-property-less-window-management	tables/css_tables_misc.c	gmark_css_tbl_source_count = 122;	gmark_css_tbl_source_count = 121;	sources
+source-drops-property-bearing-css-box	tables/css_tables_misc.c	  /* css-box */ {	#if 0\n  /* css-box */ {	sources
+source-drops-property-bearing-css-box	tables/css_tables_misc.c	 /* /css-box */	 /* /css-box */\n#endif	sources
+source-drops-property-bearing-css-box	tables/css_tables_misc.c	gmark_css_tbl_source_count = 122;	gmark_css_tbl_source_count = 121;	sources
+source-drops-the-first-css2	tables/css_tables_misc.c	  /* CSS */ {	#if 0\n  /* CSS */ {	sources
+source-drops-the-first-css2	tables/css_tables_misc.c	 /* /CSS */	 /* /CSS */\n#endif	sources
+source-drops-the-first-css2	tables/css_tables_misc.c	gmark_css_tbl_source_count = 122;	gmark_css_tbl_source_count = 121;	sources
+source-at-past-the-end-answers	css_registry.c	  if (!info || index >= gmark_css_tbl_source_count) {\n    return false;\n  }\n  source_fill	  if (!info) {\n    return false;\n  }\n  if (index >= gmark_css_tbl_source_count) {\n    index = gmark_css_tbl_source_count - 1;\n  }\n  source_fill	sources
+find-source-ignores-the-length	css_registry.c	      order = length < s->shortname.len ? -1 : (length > s->shortname.len ? 1 : 0);	      order = 0;	sources

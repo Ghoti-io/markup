@@ -83,6 +83,13 @@ typedef struct {
   css_tstr name, syntax, source;
 } css_tbl_selector;
 
+/* One specification of the pin (one file of ed/css), whether or not it defines anything. */
+typedef struct {
+  css_tstr shortname, title, url;
+  uint32_t level;                        ///< The trailing -N of the last path segment of the url; 0 when there is none.
+  uint32_t property_count, at_rule_count, selector_count, type_count;  ///< What the file lists, before the entries of several files are consolidated.
+} css_tbl_source;
+
 typedef struct {
   css_tstr name, measures;
 } css_tbl_unit;
@@ -107,6 +114,8 @@ extern const css_tbl_at_rule gmark_css_tbl_at_rules[];
 extern const size_t gmark_css_tbl_descriptor_count;
 extern const css_tbl_descriptor gmark_css_tbl_descriptors[];
 
+extern const size_t gmark_css_tbl_source_count;
+extern const css_tbl_source gmark_css_tbl_sources[];
 extern const size_t gmark_css_tbl_selector_count;
 extern const css_tbl_selector gmark_css_tbl_selectors[];
 extern const size_t gmark_css_tbl_keyword_count;

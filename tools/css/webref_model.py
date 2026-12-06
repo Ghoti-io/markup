@@ -195,12 +195,16 @@ def load(data_dir=DATA, manifest_path=None):
     selectors = {}  # name -> [Entry]
     nested_types = {}  # key -> [(owner, Entry)]: types and functions nested in a type, at-rule, descriptor or selector
     stems = []
+    specs = []      # one row per file of the pin, whether or not it defines anything: the list of pinned specifications
 
     for path in sorted(glob.glob(os.path.join(data_dir, "ed", "css", "*.json"))):
         stem = os.path.basename(path)[:-5]
         stems.append(stem)
         with open(path, encoding="utf-8") as handle:
             doc = json.load(handle)
+        specs.append({"shortname": stem, "title": doc["spec"]["title"], "url": doc["spec"]["url"],
+                      "properties": len(doc["properties"]), "atrules": len(doc["atrules"]),
+                      "selectors": len(doc["selectors"]), "types": len(doc["values"])})
         for p in doc["properties"]:
             props.setdefault(p["name"], []).append(Entry(stem, p))
             for v in p.get("values", []):
@@ -244,5 +248,6 @@ def load(data_dir=DATA, manifest_path=None):
         "selectors": selectors,
         "dfns": dfns,
         "stems": stems,
+        "specs": sorted(specs, key=lambda s: s["shortname"].encode("utf-8")),
         "manifest_hash": manifest_hash,
     }

@@ -2500,6 +2500,62 @@ const char * gmark_css_registry_pin_function_at(size_t index) {
   return index < gmark_css_tbl_function_count ? css_tstr_c(gmark_css_tbl_functions[index]) : NULL;
 }
 
+size_t gmark_css_registry_source_count(void) {
+  return gmark_css_tbl_source_count;
+}
+
+static void source_fill(const css_tbl_source * s, GMARK_CSS_Source_Info * info) {
+  memset(info, 0, sizeof *info);
+  info->shortname = css_tstr_c(s->shortname);
+  info->shortname_length = s->shortname.len;
+  info->title = css_tstr_c(s->title);
+  info->url = css_tstr_c(s->url);
+  info->level = s->level;
+  info->property_count = s->property_count;
+  info->at_rule_count = s->at_rule_count;
+  info->selector_count = s->selector_count;
+  info->type_count = s->type_count;
+}
+
+bool gmark_css_registry_source_at(size_t index, GMARK_CSS_Source_Info * info) {
+  if (!info || index >= gmark_css_tbl_source_count) {
+    return false;
+  }
+  source_fill(&gmark_css_tbl_sources[index], info);
+  return true;
+}
+
+bool gmark_css_registry_find_source(const char * name, size_t length, GMARK_CSS_Source_Info * info) {
+  if (!name || length == 0) {
+    return false;
+  }
+  // The table is in the byte order of the shortnames (the generator refuses any other): a binary search.
+  size_t lo = 0, hi = gmark_css_tbl_source_count;
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+    const css_tbl_source * s = &gmark_css_tbl_sources[mid];
+    const char * have = css_tstr_c(s->shortname);
+    const size_t common = length < s->shortname.len ? length : s->shortname.len;
+    int order = memcmp(name, have, common);
+    if (order == 0) {
+      order = length < s->shortname.len ? -1 : (length > s->shortname.len ? 1 : 0);
+    }
+    if (order == 0) {
+      if (info) {
+        source_fill(s, info);
+      }
+      return true;
+    }
+    if (order < 0) {
+      hi = mid;
+    }
+    else {
+      lo = mid + 1;
+    }
+  }
+  return false;
+}
+
 const char * gmark_css_registry_pin_commit(void) {
   return gmark_css_tbl_pin_commit;
 }
