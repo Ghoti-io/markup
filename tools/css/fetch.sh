@@ -24,7 +24,8 @@
 #                       against, pinned by commit in
 #                       tools/css/CSS_PARSING_TESTS_COMMIT.
 #   wpt/                web-platform-tests, sparse: resources/ and common/ (the harness the scoring interpreter's page record runs pages under; tools/css/WPT_HARNESS_TREES pins
-#                       their trees (and web-animations/'s) at the same commit and the fetch checks them, offline too), web-animations/ and scroll-animations/ (561 files, 3.6 MB: the helper
+#                       their trees (and web-animations/'s and fonts/'s) at the same commit and the fetch checks them, offline too), fonts/ (5.4 MB: the suite's /fonts/ directory, which the pages
+#                       of css/css-inline load Ahem, CSSTest and the baseline diagnostic fonts from; the files that pages name are pinned one by one in tools/css/WPT_FONTS_SHA256), web-animations/ and scroll-animations/ (561 files, 3.6 MB: the helper
 #                       the css/ pages of animations and transitions load, /web-animations/testcommon.js, and the pages of the two directories, which no gate reads yet) and the css/ directory (56,344 files, 246 MB on disk when checked out; the
 #                       css-syntax tables that tools/css/extract-wpt.py turns into vectors, the value tests of the math, color
 #                       and function types that tools/css/extract-wpt-values.py reads, and every property parsing, computed
@@ -41,7 +42,7 @@
 #                       src/css/tables/ are generated from it.
 #
 #   drafts/             The Editors' Drafts of CSS modules that the served-text class of the scoring interpreter quotes (css-values-5, css-fonts-4,
-#                       css-mixins-1, css-grid-3, css-writing-modes-4, css-forms-1, css-color-4, css-values-4, css-pseudo-4, css-lists-3, css-text-decor-4,
+#                       css-mixins-1, css-inline-3, css-grid-3, css-writing-modes-4, css-forms-1, css-color-4, css-values-4, css-pseudo-4, css-lists-3, css-text-decor-4,
 #                       css-text-4, css-tables-3, css-ui-4, css-multicol-2, css-flexbox-1, cssom-1, css-syntax-3, css-animations-1, css-animations-2, web-animations-1, css-easing-1, css-easing-2, css-backgrounds-4, scroll-animations-1, web-animations-2, css-variables-2, css-env-1, css-color-5, css-align-3, css-content-3, css-link-params-1, css-ruby-1, css-transforms-1, filter-effects-1, css-shadow-1: the module that CSS Scoping 1 became, whose tree-scoped names and references the `@function` lookup is read from; the Overview of css-scoping-1 at the pinned commit is a redirect to it), as the Bikeshed sources (Overview.bs) of w3c/csswg-drafts at the commit
 #                       in tools/css/DRAFTS_COMMIT, each pinned by SHA-256 in tools/css/DRAFTS_SHA256. A commit does not move; the rendered pages at drafts.csswg.org do.
 #                       A file already fetched is checked offline.
@@ -96,30 +97,35 @@ fi
 
 # ---- web-platform-tests, css/ ----------------------------------------------
 wpt="$dest/wpt"
-# resources/, common/ and web-animations/ (its testcommon.js is a helper the css/ pages of animations load) are checked against the trees WPT_HARNESS_TREES pins (the commit holds them, so this needs no network) and must be unmodified.
+# resources/, common/, fonts/ and web-animations/ (its testcommon.js is a helper the css/ pages of animations load) are checked against the trees WPT_HARNESS_TREES pins (the commit holds them, so this needs no network) and must be unmodified.
 wpt_harness_ok() {
 	[ -f "$1/resources/testharness.js" ] || return 1
-	[ -z "$(git -C "$1" status --porcelain -- resources common web-animations 2>/dev/null)" ] || return 1
+	[ -z "$(git -C "$1" status --porcelain -- resources common web-animations fonts 2>/dev/null)" ] || return 1
 	while read -r dir tree; do
 		case "$dir" in '#'*|'') continue ;; esac
 		[ "$(git -C "$1" rev-parse "HEAD:$dir" 2>/dev/null)" = "$tree" ] || return 1
 	done < "$root/tools/css/WPT_HARNESS_TREES"
+	# the fonts that pinned pages name, one by one (the tree above covers the directory; these lines are what a page needs and what check-wpt-fonts.py reads)
+	while read -r sum file; do
+		case "$sum" in '#'*|'') continue ;; esac
+		[ -f "$1/fonts/$file" ] && [ "$(sha256sum "$1/fonts/$file" | cut -d' ' -f1)" = "$sum" ] || { printf 'wpt: fonts/%s does not hash as pinned (tools/css/WPT_FONTS_SHA256)\n' "$file" >&2; return 1; }
+	done < "$root/tools/css/WPT_FONTS_SHA256"
 }
 if [ -d "$wpt/.git" ] && [ "$(git -C "$wpt" rev-parse HEAD 2>/dev/null)" = "$want_wpt" ]; then
 	# (a checkout made before the property tests were scored has only some directories of css/: add what it lacks, at the same commit; one made before the page record has no harness)
-	if [ ! -d "$wpt/css/support" ] || [ ! -d "$wpt/css/css-grid/parsing" ] || [ ! -d "$wpt/css/css-values" ] || [ ! -f "$wpt/dom/nodes/selectors.js" ] || [ ! -f "$wpt/resources/testharness.js" ] || [ ! -f "$wpt/web-animations/testcommon.js" ] || [ ! -d "$wpt/scroll-animations" ]; then
-		git -C "$wpt" sparse-checkout set css dom/nodes resources common web-animations scroll-animations
+	if [ ! -d "$wpt/css/support" ] || [ ! -d "$wpt/css/css-grid/parsing" ] || [ ! -d "$wpt/css/css-values" ] || [ ! -f "$wpt/dom/nodes/selectors.js" ] || [ ! -f "$wpt/resources/testharness.js" ] || [ ! -f "$wpt/web-animations/testcommon.js" ] || [ ! -d "$wpt/scroll-animations" ] || [ ! -f "$wpt/fonts/Ahem.ttf" ]; then
+		git -C "$wpt" sparse-checkout set css dom/nodes resources common web-animations scroll-animations fonts
 	fi
-	wpt_harness_ok "$wpt" || { printf 'wpt: resources/, common/ or web-animations/ is not the pinned tree (tools/css/WPT_HARNESS_TREES)\n' >&2; exit 1; }
+	wpt_harness_ok "$wpt" || { printf 'wpt: resources/, common/, fonts/ or web-animations/ is not the pinned tree, or a pinned font differs (tools/css/WPT_HARNESS_TREES, WPT_FONTS_SHA256)\n' >&2; exit 1; }
 	printf 'have    wpt @ %s\n' "$want_wpt"
 else
-	printf 'fetch   wpt (css/, dom/nodes, resources/, common/, web-animations/, scroll-animations/) @ %s\n' "$want_wpt"
+	printf 'fetch   wpt (css/, dom/nodes, resources/, common/, web-animations/, scroll-animations/, fonts/) @ %s\n' "$want_wpt"
 	rm -rf "$wpt.partial"
 	mkdir -p "$wpt.partial"
 	git -C "$wpt.partial" init --quiet
 	git -C "$wpt.partial" remote add origin https://github.com/web-platform-tests/wpt.git
 	git -C "$wpt.partial" sparse-checkout init --cone
-	git -C "$wpt.partial" sparse-checkout set css dom/nodes resources common web-animations scroll-animations
+	git -C "$wpt.partial" sparse-checkout set css dom/nodes resources common web-animations scroll-animations fonts
 	git -C "$wpt.partial" fetch --quiet --depth 1 --filter=blob:none origin "$want_wpt"
 	git -C "$wpt.partial" checkout --quiet --detach FETCH_HEAD
 	got=$(git -C "$wpt.partial" rev-parse HEAD)
@@ -130,7 +136,7 @@ else
 	fi
 	if ! wpt_harness_ok "$wpt.partial"; then
 		rm -rf "$wpt.partial"
-		printf 'wpt: resources/, common/ or web-animations/ is not the pinned tree (tools/css/WPT_HARNESS_TREES). Nothing was kept.\n' >&2
+		printf 'wpt: resources/, common/, fonts/ or web-animations/ is not the pinned tree, or a pinned font differs (tools/css/WPT_HARNESS_TREES, WPT_FONTS_SHA256). Nothing was kept.\n' >&2
 		exit 1
 	fi
 	rm -rf "$wpt"

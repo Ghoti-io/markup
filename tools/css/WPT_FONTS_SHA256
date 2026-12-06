@@ -1,0 +1,11 @@
+# The font files that the pinned pages of web-platform-tests name, with the SHA-256 each must have, at the commit of tools/css/WPT_COMMIT. Columns (two spaces between): the hash,
+# the path under wpt/fonts/ (the suite's /fonts/ directory). They are the closure of what the pages of css/css-inline load: the style sheets they link (/fonts/ahem.css,
+# /fonts/baseline-diagnostic/baseline-diagnostic-font.css), the font files those sheets name, and the fonts that a page's own @font-face names (url(/fonts/...)).
+# tools/css/fetch.sh checks every line (and, with WPT_HARNESS_TREES, that the whole fonts/ tree is the pinned one); tools/css/check-wpt-fonts.py checks that no page
+# names a font that is not listed. Raising WPT_COMMIT changes these in the same commit.
+5d8b9526d7be573871022125d5ec44f4893e4d851c26ab3fb6df44219422111c  ahem.css
+b719ecb31c5b21fc573c03f6421c74ac63c271a5a3ff841e34f9705fb94b8448  Ahem.ttf
+24ca9aa413906dfe700ed1db4f9c25e17934f55e756414476230cbee9af8c521  baseline-diagnostic/baseline-diagnostic-font.css
+31fa519139147013ec5f0cc10da6c6632bc112ef8753b89562eaceea69f12211  baseline-diagnostic/BaselineDiagnostic.ttf
+67389004f5a4d0f4f4d6a7b45c2e44895ab6966dc036efa20484ab3acfd15b69  baseline-diagnostic/BaselineDiagnosticAlphabeticZero.ttf
+29cf73731ef0ec289b763f0d9d69ef26d853beb0ad437faa59e2020914e523d5  CSSTest/csstest-basic-regular.ttf
