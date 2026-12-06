@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "css_compute_internal.h"
+#include "css_exact.h"
 
 /* ---- the font of the element ----------------------------------------------------------------------- */
 
@@ -172,25 +173,29 @@ static bool metric_px(css_state * st, GMARK_CSS_Unit unit, bool root, double * p
 
 /* ---- one unit in px --------------------------------------------------------------------------------- */
 
+/// The size of the viewport on an axis: a hundred units of the viewport are that many px, so one unit is it over `den` (100), which is not a double.
 static double viewport_part(const GMARK_CSS_Size * s, int axis) {
-  return (axis == 0 ? s->width : s->height) / 100.0;
+  return axis == 0 ? s->width : s->height;
 }
 
-bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px) {
+/// The size of one unit as a ratio of two doubles, `*num / *den` px, so that a length of `n` units is `n * num / den` rounded once (css_exact_mul_div()): a viewport or
+/// container unit is a hundredth of a size, and a hundredth is not a double; `5vw` of a 1280 px viewport is 64 and was 5 * 12.8000000000000007.
+bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double * den) {
+  *den = 1.0;
   const GMARK_CSS_Compute_Context * cc = st->cc;
   const GMARK_CSS_Environment * env = st->env;
   const char * name = gmark_css_unit_name(unit);
   switch (unit) {
   case GMARK_CSS_UNIT_EM:
-    *px = css_st_em(st);
+    *num = css_st_em(st);
     return true;
   case GMARK_CSS_UNIT_REM:
-    *px = st->style->root.valid ? st->style->root.font_px : (st->parent ? st->parent->root.font_px : env->default_font_size);
+    *num = st->style->root.valid ? st->style->root.font_px : (st->parent ? st->parent->root.font_px : env->default_font_size);
     return true;
   case GMARK_CSS_UNIT_EX: case GMARK_CSS_UNIT_CH: case GMARK_CSS_UNIT_CAP: case GMARK_CSS_UNIT_IC:
-    return metric_px(st, unit, false, px);
+    return metric_px(st, unit, false, num);
   case GMARK_CSS_UNIT_REX: case GMARK_CSS_UNIT_RCH: case GMARK_CSS_UNIT_RCAP: case GMARK_CSS_UNIT_RIC:
-    return metric_px(st, unit, true, px);
+    return metric_px(st, unit, true, num);
   case GMARK_CSS_UNIT_LH: {
     /* the line height of the element, or of its parent in line-height itself and in font-size (CSS Values 4: "when lh or rlh units are used in the value of the line-height property or font-affecting
        properties on the element they refer to, they resolve against the computed line-height and font metrics of the parent element": the font size being computed is the one the line height would
@@ -198,23 +203,23 @@ bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px) {
     if (st->current == cc->pid[CSS_P_LINE_HEIGHT] || st->current == cc->pid[CSS_P_FONT_SIZE]) {
       if (st->parent) {
         const double fp = css_st_parent_font_px(st);
-        return line_height_px(st, st->parent, gmark_css_value_set_root(st->parent->vals[cc->pid[CSS_P_LINE_HEIGHT] - 1]), fp, false, name, px);
+        return line_height_px(st, st->parent, gmark_css_value_set_root(st->parent->vals[cc->pid[CSS_P_LINE_HEIGHT] - 1]), fp, false, name, num);
       }
-      return line_height_px(st, st->style, NULL, env->default_font_size, false, name, px);
+      return line_height_px(st, st->style, NULL, env->default_font_size, false, name, num);
     }
     const double f = font_px_of(st, st->style);
-    return line_height_px(st, st->style, css_st_root(st, cc->pid[CSS_P_LINE_HEIGHT]), f, false, name, px);
+    return line_height_px(st, st->style, css_st_root(st, cc->pid[CSS_P_LINE_HEIGHT]), f, false, name, num);
   }
   case GMARK_CSS_UNIT_RLH: {
     const css_root_info * r = st->style->root.valid ? &st->style->root : (st->parent ? &st->parent->root : &st->style->root);
-    return line_height_px(st, st->style, gmark_css_value_set_root(r->line_height), r->valid ? r->font_px : env->default_font_size, true, name, px);
+    return line_height_px(st, st->style, gmark_css_value_set_root(r->line_height), r->valid ? r->font_px : env->default_font_size, true, name, num);
   }
-  case GMARK_CSS_UNIT_VW: case GMARK_CSS_UNIT_LVW: *px = viewport_part(&env->large_viewport, 0); return true;
-  case GMARK_CSS_UNIT_SVW: *px = viewport_part(&env->small_viewport, 0); return true;
-  case GMARK_CSS_UNIT_DVW: *px = viewport_part(&env->dynamic_viewport, 0); return true;
-  case GMARK_CSS_UNIT_VH: case GMARK_CSS_UNIT_LVH: *px = viewport_part(&env->large_viewport, 1); return true;
-  case GMARK_CSS_UNIT_SVH: *px = viewport_part(&env->small_viewport, 1); return true;
-  case GMARK_CSS_UNIT_DVH: *px = viewport_part(&env->dynamic_viewport, 1); return true;
+  case GMARK_CSS_UNIT_VW: case GMARK_CSS_UNIT_LVW: *num = viewport_part(&env->large_viewport, 0); *den = 100.0; return true;
+  case GMARK_CSS_UNIT_SVW: *num = viewport_part(&env->small_viewport, 0); *den = 100.0; return true;
+  case GMARK_CSS_UNIT_DVW: *num = viewport_part(&env->dynamic_viewport, 0); *den = 100.0; return true;
+  case GMARK_CSS_UNIT_VH: case GMARK_CSS_UNIT_LVH: *num = viewport_part(&env->large_viewport, 1); *den = 100.0; return true;
+  case GMARK_CSS_UNIT_SVH: *num = viewport_part(&env->small_viewport, 1); *den = 100.0; return true;
+  case GMARK_CSS_UNIT_DVH: *num = viewport_part(&env->dynamic_viewport, 1); *den = 100.0; return true;
   default:
     break;
   }
@@ -239,13 +244,14 @@ bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px) {
   default: break;
   }
   if (vp) {
-    const double w = vp->width / 100.0, h = vp->height / 100.0;
+    const double w = vp->width, h = vp->height;
     switch (kind) {
-    case 0: *px = root_vertical ? h : w; break;
-    case 1: *px = root_vertical ? w : h; break;
-    case 2: *px = w < h ? w : h; break;
-    default: *px = w < h ? h : w; break;
+    case 0: *num = root_vertical ? h : w; break;
+    case 1: *num = root_vertical ? w : h; break;
+    case 2: *num = w < h ? w : h; break;
+    default: *num = w < h ? h : w; break;
     }
+    *den = 100.0;
     return true;
   }
   /* container query lengths */
@@ -280,9 +286,19 @@ bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px) {
       css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "container_size", "the container_size callback gave a size that is not a finite, non-negative length");
       return false;
     }
-    v[i] = size / 100.0;
+    v[i] = size;
   }
-  *px = naxes == 1 ? v[0] : take_min ? (v[0] < v[1] ? v[0] : v[1]) : take_max ? (v[0] < v[1] ? v[1] : v[0]) : v[0];
+  *num = naxes == 1 ? v[0] : take_min ? (v[0] < v[1] ? v[0] : v[1]) : take_max ? (v[0] < v[1] ? v[1] : v[0]) : v[0];
+  *den = 100.0;
+  return true;
+}
+
+bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px) {
+  double num = 0.0, den = 1.0;
+  if (!css_st_unit_ratio(st, unit, &num, &den)) {
+    return false;
+  }
+  *px = den == 1.0 ? num : css_exact_mul_div(1.0, num, den);
   return true;
 }
 

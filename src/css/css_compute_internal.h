@@ -368,6 +368,8 @@ double css_st_em(css_state * st);
 double css_st_parent_font_px(css_state * st);
 /// The px of one relative unit for the property being computed; false (and the failure set) when the environment cannot say.
 bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px);
+/// The size of one unit as `*num / *den` px (`den` is 1, or 100 for a viewport and a container unit): a length of `n` units is css_exact_mul_div(n, num, den).
+bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double * den);
 /// The environment's font query for this element (its computed font properties so far), or the root's.
 void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q);
 

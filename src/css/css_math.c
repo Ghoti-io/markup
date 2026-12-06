@@ -39,6 +39,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "css_exact.h"
 #include "css_math_internal.h"
 
 #define DEFAULT_MAX_DEPTH ((size_t)256)
@@ -1449,6 +1450,8 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
   GMARK_Allocator alloc = *(allocator ? allocator : gmark_allocator_default());
   rframe * fr = NULL;
   double * vs = NULL;
+  double * vl = NULL; /* per value: the low half of the value, an unevaluated sum with vs (css_exact.h): a unit's or a percentage's size, a sum and a product are carried unrounded and rounded once, where something other than those takes them */
+  unsigned char * vinv = NULL; /* per value: 1 for the operand of an inverted factor that a product divides by (the value is the operand's, not its reciprocal) */
   size_t nf = 0, capf = 0, nv = 0, capv = 0;
   bool ok = true;
   GMARK_CSS_Status st = GMARK_CSS_OK;
@@ -1469,9 +1472,24 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
       const size_t c_ = capv ? capv * 2 : 32; \
       double * p_ = gmark_allocator_realloc(&alloc, vs, c_ * sizeof *p_); \
       if (!p_) { st = GMARK_CSS_E_OOM; goto out; } \
-      vs = p_; capv = c_; \
+      vs = p_; \
+      unsigned char * q_ = gmark_allocator_realloc(&alloc, vinv, c_); \
+      if (!q_) { st = GMARK_CSS_E_OOM; goto out; } \
+      vinv = q_; \
+      double * l_ = gmark_allocator_realloc(&alloc, vl, c_ * sizeof *l_); \
+      if (!l_) { st = GMARK_CSS_E_OOM; goto out; } \
+      vl = l_; capv = c_; \
     } \
+    vinv[nv] = 0; \
+    vl[nv] = 0.0; \
     vs[nv++] = (x); \
+  } while (0)
+/* a value that is the unevaluated sum of two doubles */
+#define PUSHD(d) \
+  do { \
+    const css_dd d_ = (d); \
+    PUSHV(d_.hi); \
+    vl[nv - 1] = d_.lo; \
   } while (0)
   PUSHF(math->root);
   while (nf > 0 && ok) {
@@ -1485,12 +1503,22 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
     case GMARK_CSS_MATH_DIMENSION: {
       double v = n->value;
       if (!gmark_css_unit_is_absolute(n->unit)) {
-        double size;
-        if (!env || !env->unit_size || !env->unit_size(env->user, n->unit, &size)) {
+        double size, num = 0.0, den = 1.0;
+        if (env && env->unit_ratio && env->unit_ratio(env->user, n->unit, &num, &den)) {
+          if (css_exact_ok3(v, num, den) && v != 0.0 && num != 0.0) {
+            PUSHD(css_dd_div(css_dd_mul_d(css_dd_from(v), num), css_dd_from(den))); /* not rounded until the calculation is */
+            nf--;
+            continue;
+          }
+          v = css_exact_mul_div(v, num, den);
+        }
+        else if (!env || !env->unit_size || !env->unit_size(env->user, n->unit, &size)) {
           ok = false;
           break;
         }
-        v *= size;
+        else {
+          v *= size;
+        }
       }
       PUSHV(v);
       nf--;
@@ -1501,7 +1529,12 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
         ok = false;
         break;
       }
-      PUSHV(n->value / 100.0 * env->percent_basis);
+      if (css_exact_ok3(n->value, env->percent_basis, 100.0) && n->value != 0.0 && env->percent_basis != 0.0) {
+        PUSHD(css_dd_div(css_dd_mul_d(css_dd_from(n->value), env->percent_basis), css_dd_from(100.0))); /* p / 100 * basis, not rounded until the calculation is */
+      }
+      else {
+        PUSHV(css_exact_mul_div(n->value, env->percent_basis, 100.0));
+      }
       nf--;
       continue;
     case GMARK_CSS_MATH_SYMBOL: {
@@ -1546,25 +1579,78 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
     /* all operands are on the value stack from f->vbase */
     const double * a = vs + f->vbase;
     const size_t cnt = nv - f->vbase;
-    double r = 0.0;
+    double r = 0.0, rl = 0.0;
+    bool inverted = false;
     switch (n->op) {
-    case GMARK_CSS_MATH_SUM:
-      r = a[0];
-      for (size_t i = 1; i < cnt; i++) {
-        r += a[i];
+    case GMARK_CSS_MATH_SUM: {
+      /* the terms are added exactly and the sum rounded once (css_exact.h): a left to right sum rounds after every term */
+      bool safe = true;
+      for (size_t i = 0; i < cnt && safe; i++) {
+        safe = css_dd_safe(a[i]);
+      }
+      if (safe) {
+        css_dd acc = {a[0], vl[f->vbase]};
+        for (size_t i = 1; i < cnt; i++) {
+          const css_dd t = {a[i], vl[f->vbase + i]};
+          acc = css_dd_add(acc, t);
+        }
+        r = acc.hi;
+        rl = acc.lo;
+      }
+      else {
+        r = a[0];
+        for (size_t i = 1; i < cnt; i++) {
+          r += a[i];
+        }
       }
       break;
-    case GMARK_CSS_MATH_PRODUCT:
-      r = a[0];
-      for (size_t i = 1; i < cnt; i++) {
-        r *= a[i];
+    }
+    case GMARK_CSS_MATH_PRODUCT: {
+      /* the factors are multiplied and the divisors divided by exactly, and the product rounded once */
+      bool safe = true;
+      for (size_t i = 0; i < cnt && safe; i++) {
+        safe = css_dd_safe(a[i]) && (!vinv[f->vbase + i] || a[i] != 0.0);
+      }
+      if (safe) {
+        css_dd acc = css_dd_from(1.0);
+        for (size_t i = 0; i < cnt; i++) {
+          const css_dd t = {a[i], vl[f->vbase + i]};
+          acc = vinv[f->vbase + i] ? css_dd_div(acc, t) : css_dd_mul(acc, t);
+        }
+        r = acc.hi;
+        rl = acc.lo;
+      }
+      else {
+        r = vinv[f->vbase] ? 1.0 / a[0] : a[0];
+        for (size_t i = 1; i < cnt; i++) {
+          if (vinv[f->vbase + i]) {
+            r /= a[i];
+          }
+          else {
+            r *= a[i];
+          }
+        }
       }
       break;
+    }
     case GMARK_CSS_MATH_NEGATE:
       r = -a[0];
+      rl = -vl[f->vbase];
       break;
     case GMARK_CSS_MATH_INVERT:
-      r = 1.0 / a[0];
+      if (nf >= 2 && fr[nf - 2].n->op == GMARK_CSS_MATH_PRODUCT) {
+        r = a[0];
+        rl = vl[f->vbase];
+        inverted = true; /* the product divides by it */
+      }
+      else if (css_dd_safe(a[0]) && a[0] != 0.0) {
+        const css_dd q = css_dd_div(css_dd_from(1.0), (css_dd){a[0], vl[f->vbase]});
+        r = q.hi;
+        rl = q.lo;
+      }
+      else {
+        r = 1.0 / a[0];
+      }
       break;
     default: {
       double args[64];
@@ -1578,7 +1664,7 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
         }
         ap = heap;
       }
-      memcpy(ap, a, cnt * sizeof *ap);
+      memcpy(ap, a, cnt * sizeof *ap); /* a function takes its operands rounded: their high halves are the values rounded to a double (css_dd_value()) */
       const bool angle_in = cnt > 0 && css_math_type_category(&n->kids[0]->type) == GMARK_CSS_MATH_CAT_ANGLE;
       if (angle_in && (n->op == GMARK_CSS_MATH_SIN || n->op == GMARK_CSS_MATH_COS || n->op == GMARK_CSS_MATH_TAN)) {
         {
@@ -1606,9 +1692,11 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
     nv = f->vbase;
     nf--;
     PUSHV(r);
+    vl[nv - 1] = rl;
+    vinv[nv - 1] = inverted ? 1 : 0;
   }
   if (ok && nv == 1) {
-    *value = vs[0];
+    *value = vs[0]; /* the high half of an unevaluated sum is the sum rounded to a double */
   }
   else {
     ok = false;
@@ -1616,6 +1704,9 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
 out:
   gmark_allocator_free(&alloc, fr);
   gmark_allocator_free(&alloc, vs);
+  gmark_allocator_free(&alloc, vinv);
+  gmark_allocator_free(&alloc, vl);
+#undef PUSHD
 #undef PUSHF
 #undef PUSHV
   if (st != GMARK_CSS_OK) {

@@ -34,6 +34,7 @@
 
 #include <string.h>
 
+#include "css_exact.h"
 #include "css_grammar_internal.h"
 
 /// One unit: its spelling, kind, canonical unit and the ratio to it.
@@ -158,11 +159,9 @@ bool gmark_css_unit_to_canonical(GMARK_CSS_Unit unit, double value, double * out
     *out = value;
   }
   else {
-    /* The product is stored before it is divided: on a target that computes in extended precision (x87) an intermediate
-       kept in a register would round once and not twice, and the answer would differ in the last place from the one
-       a target with double arithmetic gives. */
-    volatile double product = value * r->numerator;
-    *out = product / r->denominator;
+    /* `value * numerator / denominator` rounded once (css_exact.h): the product and the quotient each rounded was an error of a second half unit in
+       the last place, which a length snapped to a grid sees; 1cm is 9600/254 px and 1in is 96. */
+    *out = css_exact_mul_div(value, r->numerator, r->denominator);
   }
   return true;
 }

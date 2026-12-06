@@ -35,6 +35,7 @@
 #include <ghoti.io/math/math.h>
 
 #include "css_compute_internal.h"
+#include "css_exact.h"
 
 static GMARK_CSS_Status emit_keyword(css_state * st, const char * word, GMARK_CSS_Value_Set ** out) {
   return css_algo_emit_keyword(st, word, out);
@@ -166,12 +167,18 @@ static bool unit_size_cb(void * user, GMARK_CSS_Unit unit, double * canonical) {
   return css_st_unit_px(c->st, unit, canonical);
 }
 
+static bool unit_ratio_cb(void * user, GMARK_CSS_Unit unit, double * num, double * den) {
+  unit_ctx * c = user;
+  return css_st_unit_ratio(c->st, unit, num, den);
+}
+
 /// The value of a calculation in px, with a percentage resolved against `basis` (Values 4, 10.11); false (and the failure set) when it cannot be.
 static bool resolve_math_px(css_state * st, const GMARK_CSS_Value * v, double basis, double * px) {
   unit_ctx uc = {st};
   GMARK_CSS_Math_Env env;
   memset(&env, 0, sizeof env);
   env.unit_size = unit_size_cb;
+  env.unit_ratio = unit_ratio_cb;
   env.user = &uc;
   env.has_percent_basis = true;
   env.percent_basis = basis;
@@ -223,9 +230,10 @@ double css_value_clamp(const GMARK_CSS_Value * src, double v) {
 /* ---- the font properties -------------------------------------------------------------------------------------- */
 
 static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
-  static const struct { const char * word; double factor; } table[] = {
-    {"xx-small", 3.0 / 5.0}, {"x-small", 3.0 / 4.0}, {"small", 8.0 / 9.0}, {"medium", 1.0},
-    {"large", 6.0 / 5.0}, {"x-large", 3.0 / 2.0}, {"xx-large", 2.0}, {"xxx-large", 3.0},
+  /* the factor of each size is a ratio, so that the size is the default font size times it rounded once */
+  static const struct { const char * word; double num, den; } table[] = {
+    {"xx-small", 3.0, 5.0}, {"x-small", 3.0, 4.0}, {"small", 8.0, 9.0}, {"medium", 1.0, 1.0},
+    {"large", 6.0, 5.0}, {"x-large", 3.0, 2.0}, {"xx-large", 2.0, 1.0}, {"xxx-large", 3.0, 1.0},
   };
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
   const double parent = css_st_parent_font_px(st);
@@ -234,17 +242,17 @@ static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id,
     bool found = false;
     for (size_t i = 0; i < sizeof table / sizeof *table; i++) {
       if (kw(v, table[i].word)) {
-        px = table[i].factor * st->env->default_font_size;
+        px = css_exact_mul_div(st->env->default_font_size, table[i].num, table[i].den);
         found = true;
         break;
       }
     }
     if (!found) {
       if (kw(v, "larger")) {
-        px = parent * 1.2;
+        px = css_exact_mul_div(parent, 6.0, 5.0);
       }
       else if (kw(v, "smaller")) {
-        px = parent / 1.2;
+        px = css_exact_mul_div(parent, 5.0, 6.0);
       }
       else {
         return css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "font-size: math",
@@ -253,7 +261,7 @@ static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id,
     }
   }
   else if (is_pct(v)) {
-    px = v->number / 100.0 * parent;
+    px = css_exact_mul_div(v->number, parent, 100.0);
   }
   else if (is_math(v) && v->math->has_percent) {
     if (!resolve_math_px(st, v, parent, &px)) {
@@ -399,7 +407,7 @@ static GMARK_CSS_Status algo_line_height(css_state * st, GMARK_CSS_Property_Id i
   }
   const GMARK_CSS_Value * b = gmark_css_value_set_root(bt);
   if (is_pct(b)) {
-    const double px = b->number / 100.0 * font;
+    const double px = css_exact_mul_div(b->number, font, 100.0);
     gmark_css_value_set_free(bt);
     return emit_dimension(st, px, GMARK_CSS_UNIT_PX, out);
   }

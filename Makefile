@@ -602,7 +602,7 @@ ALL_TEST_GATES := check-symbols check-aliasing check-allocators check-allocator-
 	check-encoding-tables check-encoding-transcription check-conformance-vectors \
 	check-html-quadratic check-fuzz-plant-anchors check-fuzz-seed-generators check-plant-anchors check-css-numbers check-css-libm check-css-grammar-plants \
 	check-css-tables check-css-package check-css-grammars check-css-depth check-css-table-objects \
-	check-size-shifts check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-color-cross check-css-presentation check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-cssom check-cssom-plants check-cssom-eval
+	check-size-shifts check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-length-audit check-css-length-plants check-css-color-cross check-css-presentation check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-cssom check-cssom-plants check-cssom-eval
 TEST_GATES ?= $(ALL_TEST_GATES)
 
 # A gate that cannot run fails; it does not print "skipped" and exit 0.
@@ -919,7 +919,7 @@ $(foreach pair,$(TEST_PAIRS),$(eval $(call tsan-test-executable-rule,$(word 1,$(
 .PHONY: clean cloc docs docs-pdf examples help coverage fuzz fuzz-clean check-symbols check-aliasing check-allocators check-allocator-callees check-windows-cross check-headers check-oracle-env check-fuzz-harnesses check-fuzz-plant-anchors check-fuzz-seed-generators check-plant-anchors check-size-shifts
 .PHONY: conformance-all conformance-xml conformance-html-tokenizer conformance-html-tree conformance-html-encoding conformance-html-tree-asan conformance-html-serializer conformance-html-serializer-asan conformance-css-syntax conformance-css-values conformance-css-property conformance-css-variables conformance-css-mixins conformance-css-computed conformance-css-selectors conformance-css-cssom conformance-css-atrules conformance-css-conditions conformance-css-selector-queries check-conformance-vectors
 .PHONY: check-html-tables check-xhtml-test-data check-foreign-tables check-encoding-tables check-encoding-transcription check-html-quadratic check-html-quadratic-plants check-html-quadratic-instructions check-xml-fuzz-plants check-html-fuzz-plants check-css-fuzz-plants check-encoding-fuzz-plants check-tree-fuzz-plants check-encoding-unit-plants
-.PHONY: check-css-numbers check-css-libm check-css-tables check-css-package check-css-grammars check-css-depth check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-color-cross check-css-presentation check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-table-objects check-css-registry-controls check-css-grammar-plants check-cssom check-cssom-plants check-cssom-eval check-css-script-plants check-css-page-oracle
+.PHONY: check-css-numbers check-css-libm check-css-tables check-css-package check-css-grammars check-css-depth check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-length-audit check-css-length-plants check-css-color-cross check-css-presentation check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-table-objects check-css-registry-controls check-css-grammar-plants check-cssom check-cssom-plants check-cssom-eval check-css-script-plants check-css-page-oracle
 .PHONY: oracle-images oracle-version oracle-clean check-xml-oracle check-html-oracle check-css-oracle check-css-property-oracle check-css-style-oracle check-css-sheet-oracle check-css-cond-oracle check-css-rule-oracle check-css-ruleops-oracle check-css-cssom-oracle check-html-serialize-oracle check-html-sniff-oracle check-html-pipeline-oracle check-html-sanitizer-oracle check-encoding-oracle testHtmlSanitize
 # Release build commands
 .PHONY: all install test test-quiet test-valgrind test-valgrind-quiet test-watch uninstall watch
@@ -2155,6 +2155,24 @@ check-css-transition-plants: ## Plant a defect in the transitions and show the t
 check-css-transition-plants: $(APP_DIR)/$(STATIC_TARGET)
 	@$(REQUIRE_PYTHON3); \
 	PREFIX="$(PREFIX)" DEP_PCS="$(DEP_PCS)" ARCHIVE="$(APP_DIR)/$(STATIC_TARGET)" python3 tools/css/plant-transition.py
+
+# The driver of the computed-length audit and of the calculation-tree gate (tools/css/length_audit.cpp), linked to the archive like the tests.
+build/length-audit: tools/css/length_audit.cpp $(APP_DIR)/$(STATIC_TARGET)
+	@mkdir -p build
+	PKG_CONFIG_PATH="$(PREFIX)/share/pkgconfig" g++ -std=c++20 -O1 -I include/ -I $(GEN_DIR) $$(PKG_CONFIG_PATH="$(PREFIX)/share/pkgconfig" pkg-config --cflags $(DEP_PCS)) \
+		tools/css/length_audit.cpp $(APP_DIR)/$(STATIC_TARGET) $$(PKG_CONFIG_PATH="$(PREFIX)/share/pkgconfig" pkg-config --libs $(DEP_PCS)) -lm \
+		-Wl,-rpath,"$(PREFIX)/lib/ghoti.io" -o $@
+
+# `make check-css-length-audit LENGTH_TREE_LIST=file` takes the population of the tree gate from a file of property names (one per line) instead of the registry.
+check-css-length-audit: ## Compare computed lengths with exact arithmetic (tools/css/length_audit_bounds.tsv) and check that every length keeps its calculation tree
+check-css-length-audit: build/length-audit
+	@$(REQUIRE_PYTHON3); \
+	python3 tools/css/length-audit.py --exe build/length-audit && python3 tools/css/check-length-tree.py --exe build/length-audit$(if $(LENGTH_TREE_LIST), --list $(LENGTH_TREE_LIST))
+
+check-css-length-plants: ## Plant a defect in one class of length and in one property's calculation tree and show the length gates fail
+check-css-length-plants: $(APP_DIR)/$(STATIC_TARGET)
+	@$(REQUIRE_PYTHON3); \
+	PREFIX="$(PREFIX)" DEP_PCS="$(DEP_PCS)" ARCHIVE="$(APP_DIR)/$(STATIC_TARGET)" python3 tools/css/plant-length.py
 
 check-css-function-plants: ## Plant a defect in the evaluation of custom functions and show the tests that must see it fail
 check-css-function-plants: $(APP_DIR)/$(STATIC_TARGET)

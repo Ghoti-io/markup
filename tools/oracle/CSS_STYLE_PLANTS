@@ -14,7 +14,7 @@
 #     allocator, which the population is below) asks the browsers' recorded answers of the population again of the edited library: the differential
 #     must fail (exit 3: an unlisted divergence, a count that is not the listed one, a witness or a control that does not hold).
 unit-factor	css_units.c	  LEN_ABS(PT, "pt", 4.0, 3.0), /* 96 / 72 */	  LEN_ABS(PT, "pt", 5.0, 3.0), /* 96 / 72 */
-calc-distribution	css_math_simplify.c	          kids[i] = leaf_like(mb, sum->kids[i], num->value * sum->kids[i]->value);	          kids[i] = leaf_like(mb, sum->kids[i], num->value + sum->kids[i]->value);
+calc-distribution	css_math_simplify.c	          kids[i] = leaf_like(mb, sum->kids[i], numfac_scaled(&nf, sum->kids[i]->value, true));	          kids[i] = leaf_like(mb, sum->kids[i], nf.plain + sum->kids[i]->value);
 color-channel	css_color.c	short_form ? d[i] * 17 : d[i * 2] * 16 + d[i * 2 + 1];	short_form ? d[i] * 17 : d[(2 - i) * 2] * 16 + d[(2 - i) * 2 + 1];
 inherited-flag	css_compute.c	    m->inherited = info.inherited == GMARK_CSS_INHERIT_YES;	    m->inherited = info.inherited == GMARK_CSS_INHERIT_YES && info.name_length != 11;
 shorthand-distribution	css_shorthand.c	  static const unsigned char pick[4][4] = {{0, 0, 0, 0}, {0, 1, 0, 1}, {0, 1, 2, 1}, {0, 1, 2, 3}};	  static const unsigned char pick[4][4] = {{0, 0, 0, 0}, {0, 1, 0, 1}, {0, 1, 2, 2}, {0, 1, 2, 3}};

@@ -40,6 +40,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "css_exact.h"
 #include "css_math_internal.h"
 
 #define B_PERCENT GMARK_CSS_MATH_BASE_PERCENT
@@ -828,12 +829,12 @@ const mnode * mk_invert(mbuilder * mb, const mnode * x) {
     return NULL;
   }
   mb->work++;
-  if (x->op == GMARK_CSS_MATH_NUMBER) {
-    return mk_number(mb, 1.0 / x->value);
-  }
   if (x->op == GMARK_CSS_MATH_INVERT) {
     return x->kids[0];
   }
+  /* The reciprocal of a number is not made here: a quotient is the numerator over the divisor, rounded once, and the reciprocal of the divisor is a second rounding
+     (`10px / 3` is 3.3333333333333335px, and 10 * (1 / 3) is 3.333333333333333). The divisor stays an INVERT of its number until mk_product() has the whole product, which
+     divides by it, or makes the number 1/x of it where the product stays a node. */
   mnode * n = mb_node(mb, GMARK_CSS_MATH_INVERT);
   const mnode ** k1 = n ? mb_kids(mb, 1) : NULL;
   if (!n || !k1) {
@@ -876,12 +877,16 @@ const mnode * mk_sum(mbuilder * mb, const mnode * const * terms, size_t n) {
   }
   const GMARK_Allocator * a = &mb->alloc;
   const mnode ** flat = gmark_allocator_malloc(a, total * sizeof *flat);
-  double * vals = gmark_allocator_malloc(a, total * sizeof *vals);
+  double * vals = gmark_allocator_malloc(a, total * sizeof *vals);   /* the plain sum of a group, which is the answer when a term is not a number the exact sum can take */
+  css_dd * exact = gmark_allocator_malloc(a, total * sizeof *exact); /* the exact sum of a group (css_exact.h): the sum of its terms rounded once */
+  bool * exact_ok = gmark_allocator_calloc(a, total, sizeof *exact_ok);
   int32_t * slot = gmark_allocator_malloc(a, GROUPS * sizeof *slot);
   unsigned char * mf = gmark_allocator_calloc(a, total, 1);
-  if (!flat || !vals || !slot || !mf) {
+  if (!flat || !vals || !exact || !exact_ok || !slot || !mf) {
     gmark_allocator_free(a, flat);
     gmark_allocator_free(a, vals);
+    gmark_allocator_free(a, exact);
+    gmark_allocator_free(a, exact_ok);
     gmark_allocator_free(a, slot);
     gmark_allocator_free(a, mf);
     mb_fail(mb, GMARK_CSS_E_OOM);
@@ -902,13 +907,20 @@ const mnode * mk_sum(mbuilder * mb, const mnode * const * terms, size_t n) {
       if (css_math_is_numeric(c)) {
         const size_t key = group_key(c);
         if (slot[key] >= 0) {
-          vals[slot[key]] += c->value;
-          mf[slot[key]] = 1;
+          const int32_t k = slot[key];
+          vals[k] += c->value;
+          exact_ok[k] = exact_ok[k] && css_dd_safe(c->value);
+          if (exact_ok[k]) {
+            exact[k] = css_dd_add_d(exact[k], c->value);
+          }
+          mf[k] = 1;
           merged = true;
           continue;
         }
         slot[key] = (int32_t)m;
         vals[m] = c->value;
+        exact_ok[m] = css_dd_safe(c->value);
+        exact[m] = css_dd_from(c->value);
       }
       flat[m++] = c;
     }
@@ -917,7 +929,8 @@ const mnode * mk_sum(mbuilder * mb, const mnode * const * terms, size_t n) {
   if (merged) {
     for (size_t i = 0; i < m; i++) {
       if (mf[i]) {
-        flat[i] = leaf_like(mb, flat[i], vals[i]);
+        /* an exact sum that is zero takes the sign the plain sum gives it (-0 + -0 is -0, anything else that cancels is +0) */
+        flat[i] = leaf_like(mb, flat[i], exact_ok[i] && css_dd_value(exact[i]) != 0.0 ? css_dd_value(exact[i]) : vals[i]);
         if (!flat[i]) {
           goto done;
         }
@@ -950,6 +963,8 @@ const mnode * mk_sum(mbuilder * mb, const mnode * const * terms, size_t n) {
 done:
   gmark_allocator_free(a, flat);
   gmark_allocator_free(a, vals);
+  gmark_allocator_free(a, exact);
+  gmark_allocator_free(a, exact_ok);
   gmark_allocator_free(a, slot);
   gmark_allocator_free(a, mf);
   return result;
@@ -968,6 +983,56 @@ static const mnode * leaf_of_category(mbuilder * mb, GMARK_CSS_Math_Category cat
   case GMARK_CSS_MATH_CAT_PERCENTAGE: return mk_percent(mb, v);
   default: return mk_dimension(mb, v, css_math_category_unit(cat));
   }
+}
+
+/// The numbers of a product (its plain factors and the divisors it was written with) as one exact quotient: `n / d`, rounded once where a value is made of it.
+typedef struct {
+  css_dd n, d;       ///< the product of the factors, and of the divisors
+  double plain;      ///< the same in plain arithmetic, factors multiplied and divisors multiplied by their reciprocal: the answer where a value is not in the exact range
+  bool exact;        ///< every factor and divisor is a number the exact arithmetic takes (css_dd_safe(), a divisor not zero)
+  bool has_d;        ///< a divisor was written
+  size_t count;      ///< the factors and divisors
+} numfac;
+
+static void numfac_init(numfac * f) {
+  f->n = css_dd_from(1.0);
+  f->d = css_dd_from(1.0);
+  f->plain = 1.0;
+  f->exact = true;
+  f->has_d = false;
+  f->count = 0;
+}
+
+static void numfac_mul(numfac * f, double v) {
+  f->plain = f->count ? f->plain * v : v;
+  f->exact = f->exact && css_dd_safe(v);
+  if (f->exact) {
+    f->n = css_dd_mul_d(f->n, v);
+  }
+  f->count++;
+}
+
+static void numfac_div(numfac * f, double v) {
+  f->plain = f->count ? f->plain * (1.0 / v) : 1.0 / v;
+  f->exact = f->exact && css_dd_safe(v) && v != 0.0;
+  if (f->exact) {
+    f->d = css_dd_mul_d(f->d, v);
+  }
+  f->has_d = true;
+  f->count++;
+}
+
+/// The value of the numbers times `a` (NAN for no `a`: the numbers alone), rounded once.
+static double numfac_scaled(const numfac * f, double a, bool with_a) {
+  if (!f->exact || (with_a && !css_dd_safe(a))) {
+    return with_a ? f->plain * a : f->plain;
+  }
+  css_dd v = with_a ? css_dd_mul_d(f->n, a) : f->n;
+  if (f->has_d) {
+    v = css_dd_div(v, f->d);
+  }
+  const double r = css_dd_value(v);
+  return r != 0.0 ? r : with_a ? f->plain * a : f->plain; /* a zero has the sign of the plain product */
 }
 
 const mnode * mk_product(mbuilder * mb, const mnode * const * factors, size_t n) {
@@ -989,33 +1054,38 @@ const mnode * mk_product(mbuilder * mb, const mnode * const * factors, size_t n)
     return NULL;
   }
   const mnode * result = NULL;
-  size_t m = 0, nums = 0;
-  double numprod = 1.0;
+  size_t m = 0;
+  numfac nf;
+  numfac_init(&nf);
   size_t first_num = 0;
+  bool has_div = false;
   for (size_t i = 0; i < n; i++) {
     const mnode * f = factors[i];
     const size_t cnt = f->op == GMARK_CSS_MATH_PRODUCT ? f->kid_count : 1;
     for (size_t j = 0; j < cnt; j++) {
       const mnode * c = f->op == GMARK_CSS_MATH_PRODUCT ? f->kids[j] : f;
       mb->work++;
-      if (c->op == GMARK_CSS_MATH_NUMBER) {
-        if (nums == 0) {
+      const bool divisor = c->op == GMARK_CSS_MATH_INVERT && c->kids[0]->op == GMARK_CSS_MATH_NUMBER;
+      if (c->op == GMARK_CSS_MATH_NUMBER || divisor) {
+        if (nf.count == 0) {
           first_num = m;
-          numprod = c->value;
+          flat[m++] = c; /* the place of the number the product has; made below */
+        }
+        if (divisor) {
+          numfac_div(&nf, c->kids[0]->value);
+          has_div = true;
         }
         else {
-          numprod *= c->value;
+          numfac_mul(&nf, c->value);
         }
-        nums++;
-        if (nums > 1) {
-          continue;
-        }
+        continue;
       }
       flat[m++] = c;
     }
   }
-  if (nums > 1) {
-    flat[first_num] = mk_number(mb, numprod);
+  if (nf.count > 1 || has_div) {
+    /* the numbers of the product are one number: the factors over the divisors, rounded once (a divisor is not turned into its reciprocal, which is a rounding) */
+    flat[first_num] = mk_number(mb, numfac_scaled(&nf, 0.0, false));
     if (!flat[first_num]) {
       goto done;
     }
@@ -1042,7 +1112,8 @@ const mnode * mk_product(mbuilder * mb, const mnode * const * factors, size_t n)
           goto done;
         }
         for (size_t i = 0; i < sum->kid_count; i++) {
-          kids[i] = leaf_like(mb, sum->kids[i], num->value * sum->kids[i]->value);
+          /* each term is the number times it over the divisors, rounded once */
+          kids[i] = leaf_like(mb, sum->kids[i], numfac_scaled(&nf, sum->kids[i]->value, true));
           if (!kids[i]) {
             goto done;
           }
@@ -1096,18 +1167,16 @@ const mnode * mk_product(mbuilder * mb, const mnode * const * factors, size_t n)
     if (!numeric) {
       const mnode * dim = NULL;
       size_t at = m, merged = 0;
-      double acc = 1.0;
       for (size_t i = 0; i < m; i++) {
         const mnode * c = flat[i];
         if (c->op == GMARK_CSS_MATH_NUMBER || (c->op == GMARK_CSS_MATH_DIMENSION && !dim)) {
           dim = c->op == GMARK_CSS_MATH_DIMENSION ? c : dim;
-          acc *= c->value;
           at = at == m ? i : at;
           merged++;
         }
       }
       if (dim && merged > 1) {
-        const mnode * leaf = leaf_like(mb, dim, acc);
+        const mnode * leaf = leaf_like(mb, dim, numfac_scaled(&nf, dim->value, true));
         if (!leaf) {
           goto done;
         }
@@ -1127,29 +1196,39 @@ const mnode * mk_product(mbuilder * mb, const mnode * const * factors, size_t n)
     const GMARK_CSS_Math_Category cat = css_math_type_category(&t);
     if (numeric && cat != GMARK_CSS_MATH_CAT_NONE) {
       if (dims == 1 && !any_inverted) {
-        double acc = 1.0;
         const mnode * like = NULL;
         for (size_t i = 0; i < m; i++) {
-          acc *= flat[i]->value;
           if (flat[i]->op != GMARK_CSS_MATH_NUMBER) {
             like = flat[i];
           }
         }
-        /* the multiplication above started from 1, which changes nothing in IEEE arithmetic */
-        result = leaf_like(mb, like, acc);
+        /* the one dimension times the numbers, over the divisors: one rounding */
+        result = leaf_like(mb, like, nf.count ? numfac_scaled(&nf, like->value, true) : like->value);
         goto done;
       }
       if (all_canonical) {
-        double acc = 1.0;
+        /* the numbers over the divisors, times the leaves and over the inverted ones, in exact arithmetic when every value is in its range, and rounded once */
+        bool exact = nf.exact;
+        css_dd acc = nf.has_d ? css_dd_div(nf.n, nf.d) : nf.n;
+        double plain = nf.count ? nf.plain : 1.0;
         for (size_t i = 0; i < m; i++) {
-          if (flat[i]->op == GMARK_CSS_MATH_INVERT) {
-            acc /= flat[i]->kids[0]->value;
+          if (flat[i]->op == GMARK_CSS_MATH_NUMBER) {
+            continue;
+          }
+          const bool inv = flat[i]->op == GMARK_CSS_MATH_INVERT;
+          const double v = inv ? flat[i]->kids[0]->value : flat[i]->value;
+          exact = exact && css_dd_safe(v) && (!inv || v != 0.0);
+          if (exact) {
+            acc = inv ? css_dd_div(acc, css_dd_from(v)) : css_dd_mul_d(acc, v);
+          }
+          if (inv) {
+            plain /= v;
           }
           else {
-            acc *= flat[i]->value;
+            plain *= v;
           }
         }
-        result = leaf_of_category(mb, cat, acc);
+        result = leaf_of_category(mb, cat, exact && css_dd_value(acc) != 0.0 ? css_dd_value(acc) : plain);
         goto done;
       }
     }

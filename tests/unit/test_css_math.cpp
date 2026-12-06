@@ -952,3 +952,65 @@ TEST(CssMathResolve, ATreeCountingFunctionIsResolvedByTheEnvironmentsCallbackOnl
     EXPECT_FALSE(resolved) << "anything else unresolved stays so";
   }
 }
+
+// ---- a size handed over as a ratio ------------------------------------------------------------------------------
+
+namespace {
+bool vw_ratio(void *, GMARK_CSS_Unit unit, double * num, double * den) {
+  if (unit == GMARK_CSS_UNIT_VW) {
+    *num = 1366.0;
+    *den = 100.0;
+    return true;
+  }
+  return false;
+}
+bool vw_size(void *, GMARK_CSS_Unit unit, double * canonical) {
+  if (unit == GMARK_CSS_UNIT_VW) {
+    *canonical = 1366.0 / 100.0;
+    return true;
+  }
+  return false;
+}
+}  // namespace
+
+TEST(CssMathResolve, ASizeGivenAsARatioIsMultipliedOnceAndTheSumRoundedOnce) {
+  Calc c;
+  read(c, "calc(3vw + 1px)");
+  ASSERT_TRUE(c.valid);
+  GMARK_CSS_Math_Env env;
+  std::memset(&env, 0, sizeof env);
+  double v = 0;
+  bool resolved = false;
+  // the size alone: 3 * 13.66 is 40.980000000000004, and 1 more
+  env.unit_size = vw_size;
+  ASSERT_EQ(gmark_css_math_resolve(c.math, &env, nullptr, &v, &resolved), GMARK_CSS_OK);
+  ASSERT_TRUE(resolved);
+  EXPECT_EQ(v, 41.980000000000004);
+  // the ratio, which is asked first: 3 * 1366 / 100 is 40.98 exactly, and the sum 41.98 rounded once
+  env.unit_ratio = vw_ratio;
+  ASSERT_EQ(gmark_css_math_resolve(c.math, &env, nullptr, &v, &resolved), GMARK_CSS_OK);
+  ASSERT_TRUE(resolved);
+  EXPECT_EQ(v, 41.98);
+  // a unit the ratio does not answer falls back to the size
+  Calc d;
+  read(d, "calc(2em + 3vw)");
+  env.unit_size = unit_size;
+  ASSERT_EQ(gmark_css_math_resolve(d.math, &env, nullptr, &v, &resolved), GMARK_CSS_OK);
+  ASSERT_TRUE(resolved);
+  EXPECT_EQ(v, 72.98);  // 32 + 3 * 1366 / 100, rounded once (the sum of the rounded 32 and 40.98 is 72.97999999999999)
+}
+
+TEST(CssMathResolve, APercentageAndAQuotientAreNotRoundedBeforeTheirSum) {
+  Calc c;
+  read(c, "calc(33.3% / 3 * 3 + 0px)");
+  ASSERT_TRUE(c.valid);
+  GMARK_CSS_Math_Env env;
+  std::memset(&env, 0, sizeof env);
+  env.has_percent_basis = true;
+  env.percent_basis = 17.0;
+  double v = 0;
+  bool resolved = false;
+  ASSERT_EQ(gmark_css_math_resolve(c.math, &env, nullptr, &v, &resolved), GMARK_CSS_OK);
+  ASSERT_TRUE(resolved);
+  EXPECT_EQ(v, 5.661);  // 33.3% of 17, whichever way the number it is multiplied by is written
+}

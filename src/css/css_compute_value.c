@@ -47,6 +47,7 @@
 #include "css_color_compute.h"
 #include "css_color_internal.h"
 #include "css_compute_internal.h"
+#include "css_exact.h"
 #include "css_substitute_internal.h"
 
 typedef struct {
@@ -121,11 +122,12 @@ bool css_cv_length_px(css_state * st, const GMARK_CSS_Value * v, double * px) {
   if (gmark_css_unit_is_absolute(v->unit)) {
     return gmark_css_unit_to_canonical(v->unit, v->number, px);
   }
-  double per = 0.0;
-  if (!css_st_unit_px(st, v->unit, &per)) {
+  double num = 0.0, den = 1.0;
+  if (!css_st_unit_ratio(st, v->unit, &num, &den)) {
     return false;
   }
-  *px = v->number * per;
+  /* the length is `number * num / den` rounded once: a viewport or container unit is a hundredth of a size, and a hundredth is not a double */
+  *px = den == 1.0 ? v->number * num : css_exact_mul_div(v->number, num, den);
   return true;
 }
 

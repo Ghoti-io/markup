@@ -320,6 +320,10 @@ typedef struct {
    *  (Values 5, 6.1: "an <integer>"), or false when this environment has no element or no table that counts the tree.
    *  NULL knows neither: such a calculation is not resolved. */
   bool (*tree_count)(void * user, bool index, double * value);
+  /** As `unit_size`, for an environment whose unit is a ratio of two doubles: one unit is `*num / *den` px (a viewport or a container unit is a hundredth of a
+   *  size, and a hundredth is not a double). A value of `n` units is then `n * num / den` rounded once, which `n * unit_size` is not: `5vw` of 1280 px is 64, and
+   *  5 times the double nearest 12.8 is within an ulp of it. Asked first; when it is NULL or returns false, `unit_size` is. */
+  bool (*unit_ratio)(void * user, GMARK_CSS_Unit unit, double * num, double * den);
 } GMARK_CSS_Math_Env;
 
 /**

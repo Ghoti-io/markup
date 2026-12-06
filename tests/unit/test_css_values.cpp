@@ -913,10 +913,11 @@ TEST(CssValues, AnIdentIsGivenTheAtomOfTheKeywordTheGrammarNamesAndNoneOtherwise
   EXPECT_EQ(css_test::str(k.root()->text), "auto") << "(a keyword the grammar names is in the grammar's spelling)";
 }
 
-TEST(CssUnits, ConversionRoundsTheProductBeforeTheDivisionOnEveryTarget) {
-  // The expression is value * numerator / denominator with the product stored: on a target with excess precision
-  // (FLT_EVAL_METHOD != 0, x87) a product kept in a register would round once instead of twice. Where the evaluation is
-  // plain double, as on x86-64, the two are the same by construction; the i686 run is what shows the difference.
+TEST(CssUnits, ConversionIsTheDoubleNearestTheExactQuotientOnEveryTarget) {
+  // value * numerator / denominator is rounded once (css_exact.h): the product and the quotient each rounded was an error of a second half unit in the
+  // last place. The check is in exact arithmetic with no wider type: the product is p + e (an fma gives e), the quotient's candidate q times the
+  // denominator is h + l, and the remainder (p - h) + (e - l) is exact; q is the nearest double when the remainder is not more than half the
+  // denominator times the unit in the last place of q.
   const struct {
     GMARK_CSS_Unit unit;
     double num, den;
@@ -926,11 +927,15 @@ TEST(CssUnits, ConversionRoundsTheProductBeforeTheDivisionOnEveryTarget) {
   for (const auto & r : rows) {
     for (int i = 1; i <= 2000; i++) {
       const double v = i * 0.37 - 111.1;
-      volatile double product = v * r.num;
-      const double want = product / r.den;
       double got = 0;
       ASSERT_TRUE(gmark_css_unit_to_canonical(r.unit, v, &got));
-      ASSERT_EQ(got, want) << gmark_css_unit_name(r.unit) << " " << v;
+      const double p = v * r.num;
+      const double e = std::fma(v, r.num, -p);
+      const double h = got * r.den;
+      const double l = std::fma(got, r.den, -h);
+      const double remainder = (p - h) + (e - l);
+      const double ulp = std::nextafter(std::fabs(got), INFINITY) - std::fabs(got);
+      ASSERT_LE(std::fabs(remainder), r.den * ulp / 2.0 * (1.0 + 1e-12)) << gmark_css_unit_name(r.unit) << " " << v;
     }
   }
 }
