@@ -410,6 +410,12 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
       }
     }
     style->flow = origin->flow;
+    /* the values of the properties not listed were copied, and so were the initial values that go with them (a parent-dependent one is of a property that is not listed) */
+    for (size_t k = 0; k < style->npinit && k < origin->npinit; k++) {
+      GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(origin->pinit[k]);
+      gmark_css_value_set_free(style->pinit[k]);
+      style->pinit[k] = copy;
+    }
   }
   for (size_t k = 0; k < sizeof HIGHLIGHT_PROPERTIES / sizeof *HIGHLIGHT_PROPERTIES; k++) {
     const char * name = HIGHLIGHT_PROPERTIES[k];
@@ -480,10 +486,12 @@ static bool is_before_after(const GMARK_CSS_Selector_List * pseudo) {
 /// for elements is not none", where the pseudo-element's is).
 static GMARK_CSS_Status content_normal_is_none(const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Computed_Style * style) {
   const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(cc->registry, "content", 7);
-  if (!id || id > cc->nprops || id > style->n || !css_val_is_keyword(gmark_css_value_set_root(style->vals[id - 1]), "normal")) {
+  if (!id || id > cc->nprops || id > style->n || !cc->content_none) {
     return GMARK_CSS_OK;
   }
-  if (!cc->content_none) {
+  /* the value of the initial `normal` here is `none` (gmark_css_computed_is_initial() compares against that) */
+  style->content_initial_none = true;
+  if (!css_val_is_keyword(gmark_css_value_set_root(style->vals[id - 1]), "normal")) {
     return GMARK_CSS_OK;
   }
   gmark_css_value_set_free(style->vals[id - 1]);

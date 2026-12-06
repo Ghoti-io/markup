@@ -132,7 +132,7 @@ enum {
   CSS_P_WRITING_MODE = 0, CSS_P_DIRECTION, CSS_P_TEXT_ORIENTATION, CSS_P_FONT_FAMILY, CSS_P_FONT_STYLE, CSS_P_FONT_WEIGHT,
   CSS_P_FONT_WIDTH, CSS_P_FONT_SIZE, CSS_P_FONT_SIZE_ADJUST, CSS_P_LINE_HEIGHT, CSS_P_FLOAT, CSS_P_POSITION, CSS_P_DISPLAY,
   CSS_P_COLOR, CSS_P_MATH_DEPTH, CSS_P_MATH_STYLE, CSS_P_TEXT_ALIGN_ALL, CSS_P_ALL, CSS_P_UNICODE_BIDI, CSS_P_COLOR_SCHEME, CSS_P_CUSTOM, CSS_P_OVERFLOW_X, CSS_P_OVERFLOW_Y,
-  CSS_P_ANIMATION_NAME,
+  CSS_P_ANIMATION_NAME, CSS_P_CONTENT,
   CSS_P_COUNT
 };
 
@@ -152,6 +152,8 @@ typedef struct {
   GMARK_CSS_Value_Set * initial; ///< The computed initial value, shared by every style; NULL when `initial_dependent` or there is none.
   GMARK_CSS_Value_Set * initial_spec; ///< The specified initial value (parsed); NULL when the property has none.
   bool initial_dependent;        ///< The computed initial value depends on the element: it is computed for each style.
+  bool initial_unit;             ///< The specified initial value has a length in a unit that is the element's own (font-relative or container): the probes do not vary what it is computed against, so its computed initial value is made for each style.
+  uint32_t parent_initial;       ///< 1 + the index into a style's `pinit` when the computed initial value depends on the inheritance parent (the probe of a root and the probe of its child differ, or the initial value is `legacy`): every style records it when it computes the property (gmark_css_computed_is_initial()); 0 when it does not.
   const char * name;             ///< The property's name (owned by the registry).
   size_t name_length;
 } css_pmeta;
@@ -194,6 +196,8 @@ struct GMARK_CSS_Compute_Context {
   size_t syntax_bytes;                      ///< The bytes of the texts in the cache (it holds at most 1 MiB of them, and none longer than 4 KiB).
   css_compiled_syntax ** syntax_cache;      ///< The syntaxes of `attr()` calls seen so far (compiled once, kept for the life of the context; entries never change).
   size_t nsyntax, capsyntax;
+  size_t nparent_initial;                   ///< How many properties have a `parent_initial`: the length of every style's `pinit`.
+  unsigned char * all_done;                 ///< `nprops` bytes of 1, never written: the `done` of a computation that only asks for one initial value of a finished style (gmark_css_computed_is_initial()).
   GMARK_CSS_Value_Set * content_none;       ///< The value `none` of `content`, made once: ::before and ::after compute a `normal` to it (css_style.c), and parsing it for each style cost a third of a document read.
 };
 
@@ -241,6 +245,9 @@ struct GMARK_CSS_Computed_Style {
   size_t ndiag, diag_total;
   size_t n;                            ///< Properties.
   GMARK_CSS_Value_Set ** vals;         ///< A set (retained) for every property; NULL where none.
+  GMARK_CSS_Value_Set ** pinit;        ///< `npinit` sets (retained; they follow `vals` in the same allocation): for each property whose computed initial value depends on the inheritance parent (css_pmeta::parent_initial) its computed initial value in the context this style computed it in, NULL where none. A style does not keep its parent.
+  size_t npinit;
+  bool content_initial_none;           ///< The style is a `::before` or `::after`: the computed initial value of `content` is `none` (css_style.c), not `normal`.
   GMARK_CSS_Flow flow;
   uint32_t animation_context;          ///< The context of the tree scope whose `@keyframes` the `animation-name` of the style refers to (the declaration's: GMARK_CSS_Declaration_Item::context); 0 when none is declared.
   uint32_t * decl_context;             ///< For each property the context of the tree scope whose tree-scoped names the value refers to (GMARK_CSS_Declaration_Item::context of the declaration that gave it, or its parent's for an inherited value), or NULL while every one is 0 (no shadow tree is involved: nothing is allocated then). `n` entries.
@@ -307,6 +314,7 @@ typedef struct {
   uint32_t decl_context;          ///< The context of the tree scope whose names the declaration being computed refers to (GMARK_CSS_Declaration_Item::context): what a tree-counting function is a reference of.
   int force_scheme;               ///< While the initial values are probed: 1 makes the used color scheme light, 2 dark, whatever the element and the environment say; else 0.
   bool probing;                   ///< Making the initial values: reads of the style are not traps.
+  bool read_only;                 ///< An initial value is being computed for a property of a style that exists (the pipeline's, gmark_css_computed_is_initial()): the algorithms must not write the style.
   bool in_registered;             ///< The value of a registered custom property is being computed: `currentcolor` in it is the element's color, in a mix too (Properties and Values 1).
   bool used_context;              ///< Set when a value was computed from something that varies by element (the initial values' dependence).
   bool pseudo;                    ///< The style is a pseudo-element's, `element` its originating element (a conditional rule of a function body asks its container query from the element itself).

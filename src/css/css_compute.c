@@ -264,11 +264,14 @@ static GMARK_CSS_Computed_Style * style_new(const GMARK_CSS_Compute_Context * cc
   s->alloc = a;
   gcu_atomic_int_init(&s->refs, 1);
   s->n = cc->nprops;
-  s->vals = gmark_allocator_calloc(&a, cc->nprops ? cc->nprops : 1, sizeof *s->vals);
+  /* the sets of the properties, and after them the sets of the initial values that depend on the inheritance parent (one allocation) */
+  s->vals = gmark_allocator_calloc(&a, (cc->nprops ? cc->nprops : 1) + cc->nparent_initial, sizeof *s->vals);
   if (!s->vals) {
     gmark_allocator_free(&a, s);
     return NULL;
   }
+  s->pinit = s->vals + (cc->nprops ? cc->nprops : 1);
+  s->npinit = cc->nparent_initial;
   return s;
 }
 
@@ -296,6 +299,9 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
   gmark_allocator_free(&a, style->diag);
   for (size_t i = 0; i < style->n; i++) {
     gmark_css_value_set_free(style->vals[i]);
+  }
+  for (size_t i = 0; i < style->npinit; i++) {
+    gmark_css_value_set_free(style->pinit[i]);
   }
   css_cmap_release(style->custom);
   css_regvals_release(style->regvals);
@@ -582,6 +588,35 @@ static char * dup_str(const GMARK_Allocator * a, const char * s) {
   return d;
 }
 
+/// Whether the text of an initial value has a length in a unit that is computed against the element itself (a font-relative unit, or a container's): the probes of the initial values
+/// vary the color scheme and the parent but not the element's own font, so a value like that is told apart here.
+static bool initial_has_element_unit(const char * text, size_t length) {
+  static const char * const units[] = {"em", "ex", "ch", "cap", "ic", "lh", "rem", "rex", "rch", "rcap", "ric", "rlh", "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax"};
+  for (size_t i = 0; text && i < length; i++) {
+    const bool digit = text[i] >= '0' && text[i] <= '9';
+    if (!digit || (i + 1 < length && text[i + 1] >= '0' && text[i + 1] <= '9') || (i + 1 < length && text[i + 1] == '.')) {
+      continue;   /* the last digit of a number */
+    }
+    size_t j = i + 1;
+    while (j < length && ((text[j] >= 'a' && text[j] <= 'z') || (text[j] >= 'A' && text[j] <= 'Z'))) {
+      j++;
+    }
+    for (size_t k = 0; k < sizeof units / sizeof *units; k++) {
+      const size_t n = strlen(units[k]);
+      if (j - i - 1 == n) {
+        size_t c = 0;
+        while (c < n && (text[i + 1 + c] | 0x20) == units[k][c]) {
+          c++;
+        }
+        if (c == n) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 void gmark_css_compute_context_free(GMARK_CSS_Compute_Context * cc) {
   if (!cc) {
     return;
@@ -592,6 +627,7 @@ void gmark_css_compute_context_free(GMARK_CSS_Compute_Context * cc) {
     gmark_css_value_set_free(cc->meta[i].initial_spec);
   }
   gmark_css_value_set_free(cc->content_none);
+  gmark_allocator_free(&a, cc->all_done);
   gmark_allocator_free(&a, cc->meta);
   gmark_allocator_free(&a, cc->groups);
   gmark_allocator_free(&a, cc->order);
@@ -619,7 +655,7 @@ static const struct { int slot; const char * name; } well_known[] = {
   {CSS_P_LINE_HEIGHT, "line-height"}, {CSS_P_FLOAT, "float"}, {CSS_P_POSITION, "position"}, {CSS_P_DISPLAY, "display"},
   {CSS_P_COLOR, "color"}, {CSS_P_MATH_DEPTH, "math-depth"}, {CSS_P_MATH_STYLE, "math-style"}, {CSS_P_TEXT_ALIGN_ALL, "text-align-all"},
   {CSS_P_ALL, "all"}, {CSS_P_UNICODE_BIDI, "unicode-bidi"}, {CSS_P_COLOR_SCHEME, "color-scheme"}, {CSS_P_CUSTOM, "--*"}, {CSS_P_ANIMATION_NAME, "animation-name"},
-  {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"},
+  {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"},
 };
 
 /// The property of a name, 0 if there is none.
@@ -828,7 +864,11 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
   cc->meta = gmark_allocator_calloc(&alloc, cc->nprops ? cc->nprops : 1, sizeof *cc->meta);
   cc->base_url = dup_str(&alloc, e.base_url);
   cc->language = dup_str(&alloc, e.language);
-  if (!cc->meta || (e.base_url && !cc->base_url) || (e.language && !cc->language)) {
+  cc->all_done = gmark_allocator_malloc(&alloc, cc->nprops ? cc->nprops : 1);
+  if (cc->all_done) {
+    memset(cc->all_done, 1, cc->nprops ? cc->nprops : 1);
+  }
+  if (!cc->meta || !cc->all_done || (e.base_url && !cc->base_url) || (e.language && !cc->language)) {
     gmark_css_compute_context_free(cc);
     return result_done(result, GMARK_CSS_E_OOM);
   }
@@ -1004,6 +1044,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
       return result_done(result, st);
     }
     m->initial_dependent = true;
+    m->initial_unit = initial_has_element_unit(text, tl);
   }
   cc->building = true;
   GMARK_CSS_Computed_Style *base = NULL, *other = NULL, *child = NULL, *scheme_light = NULL, *scheme_dark = NULL;
@@ -1039,6 +1080,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
     }
     return result_done(result, st == GMARK_CSS_E_UNSUPPORTED ? GMARK_CSS_E_INTERNAL : st);
   }
+  bool group_member = false;
   for (size_t i = 0; i < cc->nprops; i++) {
     css_pmeta * m = &cc->meta[i];
     if (!base->vals[i]) {
@@ -1050,11 +1092,22 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
     /* Box Alignment 3: the initial value of justify-items is `legacy`, which computes to the inherited value when that includes `legacy`: it depends on the parent, which the probe
        of a child (whose parent holds no legacy value) cannot show */
     const GMARK_CSS_Value * spec = m->initial_spec ? gmark_css_value_set_root(m->initial_spec) : NULL;
-    m->initial_dependent = dependent || css_val_is_keyword(spec, "legacy");
+    const bool legacy = css_val_is_keyword(spec, "legacy");
+    m->initial_dependent = dependent || legacy || m->initial_unit;
     m->initial = gmark_css_value_set_retain(base->vals[i]);
+    /* a value that is not the same under a parent as under none depends on the inheritance parent, which a style does not keep: it records the initial value it computed
+       (record_parent_initial()) */
+    if (legacy || !same_value(base->vals[i], child->vals[i])) {
+      /* a member of a logical group is computed with the others of its slot, and the record is made where one property is computed */
+      group_member = group_member || (m->group >= 0 && cc->groups[m->group].kind != GMARK_CSS_LOGICAL_NONE);
+      m->parent_initial = (uint32_t)++cc->nparent_initial;
+    }
   }
   /* the registered custom properties: the initial value of each is computed in the root's probe, being computationally independent */
-  {
+  if (group_member) {
+    st = GMARK_CSS_E_INTERNAL;
+  }
+  else {
     css_state rst;
     state_init(&rst, cc, NULL);
     rst.style = base;
@@ -1209,6 +1262,153 @@ static GMARK_CSS_Status inherit_value(css_state * st, GMARK_CSS_Property_Id id, 
 
 GMARK_CSS_Status css_st_inherit(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out) {
   return inherit_value(st, id, out);
+}
+
+/* ---- is a computed value its initial value ----------------------------------------------------------------- */
+
+/// Whether two computed values are equal, by what they serialize to (the equality of same_value(), with a failure to serialize told apart from a difference).
+static GMARK_CSS_Status sets_equal(const GMARK_CSS_Compute_Context * cc, const GMARK_CSS_Value_Set * a, const GMARK_CSS_Value_Set * b, bool * equal) {
+  *equal = false;
+  if (a == b) {
+    *equal = true;
+    return GMARK_CSS_OK;
+  }
+  if (!a || !b) {
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_Value * ra = gmark_css_value_set_root(a);
+  const GMARK_CSS_Value * rb = gmark_css_value_set_root(b);
+  if (!ra || !rb) {
+    *equal = ra == rb;
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Serialize_Options so;
+  memset(&so, 0, sizeof so);
+  so.allocator = &cc->alloc;
+  char *sa = NULL, *sb = NULL;
+  size_t la = 0, lb = 0;
+  GMARK_CSS_Status status = gmark_css_serialize_value_buffer(ra, &so, &sa, &la);
+  if (status == GMARK_CSS_OK) {
+    status = gmark_css_serialize_value_buffer(rb, &so, &sb, &lb);
+  }
+  if (status == GMARK_CSS_OK) {
+    *equal = la == lb && memcmp(sa, sb, la) == 0;
+  }
+  gmark_css_serialize_buffer_free(&so, sa);
+  gmark_css_serialize_buffer_free(&so, sb);
+  return status;
+}
+
+static GMARK_CSS_Property_Id physical_member_of_slot(const css_state * st, const css_group * g, size_t slot);
+
+/// The initial value of a property in the style `st` is reading: `initial_value()`, except for a member of a position-axis group (`background-position-inline`), whose slot has the
+/// physical member's initial value when nothing is declared in it, said in the member's own words, as compute_group() makes it.
+static GMARK_CSS_Status initial_in_context(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out) {
+  const css_pmeta * m = &st->cc->meta[id - 1];
+  if (m->group < 0 || m->algo != GMARK_CSS_ALGO_POSITION_AXIS || st->cc->groups[m->group].kind == GMARK_CSS_LOGICAL_NONE) {
+    return initial_value(st, id, out);
+  }
+  const css_group * g = &st->cc->groups[m->group];
+  css_lmember ml;
+  GMARK_CSS_Property_Info info;
+  gmark_css_registry_property_info(st->cc->registry, id, &info);
+  css_logical_describe(g->name, info.name, info.name_length, &ml);
+  const GMARK_CSS_Property_Id physical = physical_member_of_slot(st, g, css_logical_slot_of(&ml, &st->style->flow));
+  if (!physical || physical == id) {
+    return initial_value(st, id, out);
+  }
+  GMARK_CSS_Value_Set * set = NULL;
+  GMARK_CSS_Status status = initial_value(st, physical, &set);
+  if (status != GMARK_CSS_OK) {
+    return status;
+  }
+  css_lmember dl;
+  GMARK_CSS_Property_Info di;
+  gmark_css_registry_property_info(st->cc->registry, physical, &di);
+  css_logical_describe(g->name, di.name, di.name_length, &dl);
+  GMARK_CSS_Value_Set * mapped = NULL;
+  if (set && dl.logical != ml.logical) {
+    status = css_algo_axis_remap(st, set, dl.logical != 0, dl.desc == 0, ml.logical != 0, ml.desc == 0, &mapped);
+  }
+  if (status != GMARK_CSS_OK) {
+    gmark_css_value_set_free(set);
+    return status;
+  }
+  if (mapped) {
+    gmark_css_value_set_free(set);
+    *out = mapped;
+  }
+  else {
+    *out = set;
+  }
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status gmark_css_computed_is_initial_status(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property, bool * is_initial) {
+  if (!style || !is_initial) {
+    return GMARK_CSS_E_INVALID;
+  }
+  const size_t i = prop_index(style, property);
+  if (i == (size_t)-1) {
+    return GMARK_CSS_E_INVALID;
+  }
+  const GMARK_CSS_Compute_Context * cc = style->cc;
+  const css_pmeta * m = &cc->meta[i];
+  const GMARK_CSS_Property_Id id = (GMARK_CSS_Property_Id)(i + 1);
+  if (m->shorthand || m->klass == GMARK_CSS_COMPUTE_CUSTOM) {
+    return GMARK_CSS_E_INVALID;
+  }
+  const GMARK_CSS_Value_Set * current = style->vals[i];
+  if (!current) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
+  /* the computed initial value in this style's context: the one the style recorded where it depends on the parent, the pseudo-element's `none` for `content`, the context's where
+     it depends on nothing, and otherwise the specified initial value computed against this style (the font size, the writing mode, the color scheme: what `initial` would give) */
+  const GMARK_CSS_Value_Set * initial = NULL;
+  GMARK_CSS_Value_Set * made = NULL;
+  /* the members of a position-axis group say the slot's initial value in their own words, which depend on the flow that the probes of the context do not vary */
+  const bool axis_member = m->group >= 0 && m->algo == GMARK_CSS_ALGO_POSITION_AXIS && cc->groups[m->group].kind != GMARK_CSS_LOGICAL_NONE;
+  if (m->parent_initial) {
+    initial = m->parent_initial <= style->npinit ? style->pinit[m->parent_initial - 1] : NULL;
+  }
+  else if (id == cc->pid[CSS_P_CONTENT] && style->content_initial_none && cc->content_none) {
+    initial = cc->content_none;
+  }
+  else if (!m->initial_dependent && !axis_member) {
+    initial = m->initial;
+  }
+  else if (m->initial_spec) {
+    css_state st;
+    state_init(&st, cc, NULL);
+    /* the style is finished and is read, never written: the algorithms are told so, and every property of it is there to be read */
+    st.style = (GMARK_CSS_Computed_Style *)style;
+    st.done = cc->all_done;
+    st.read_only = true;
+    st.element = style->element;
+    st.iface = cc->has_iface ? &cc->iface : NULL;
+    st.current = id;
+    const GMARK_CSS_Status status = initial_in_context(&st, id, &made);
+    if (status != GMARK_CSS_OK) {
+      gmark_css_value_set_free(made);
+      return status == GMARK_CSS_E_UNSUPPORTED || status == GMARK_CSS_E_INVALID ? GMARK_CSS_E_INTERNAL : status;
+    }
+    initial = made;
+  }
+  if (!initial) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
+  bool equal = false;
+  const GMARK_CSS_Status status = sets_equal(cc, current, initial, &equal);
+  gmark_css_value_set_free(made);
+  if (status == GMARK_CSS_OK) {
+    *is_initial = equal;
+  }
+  return status;
+}
+
+bool gmark_css_computed_is_initial(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property) {
+  bool initial = false;
+  return gmark_css_computed_is_initial_status(style, property, &initial) == GMARK_CSS_OK && initial;
 }
 
 static GMARK_CSS_Status from_wide(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Wide_Keyword wide, GMARK_CSS_Value_Set ** out) {
@@ -1821,6 +2021,21 @@ static void set_entry(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_
   st->done[id - 1] = 1;
 }
 
+/// The member of a logical group whose slot is `slot` and that is physical (the one the others of the slot say in their own words, `background-position-x` for
+/// `background-position-inline`), 0 if there is none.
+static GMARK_CSS_Property_Id physical_member_of_slot(const css_state * st, const css_group * g, size_t slot) {
+  for (size_t k = 0; k < g->nmembers; k++) {
+    GMARK_CSS_Property_Info mi;
+    css_lmember ml;
+    gmark_css_registry_property_info(st->cc->registry, g->members[k], &mi);
+    css_logical_describe(g->name, mi.name, mi.name_length, &ml);
+    if (!ml.logical && css_logical_slot_of(&ml, &st->style->flow) == slot) {
+      return g->members[k];
+    }
+  }
+  return 0;
+}
+
 /// The members of a logical group that share the slot of `id`, computed once: the declaration that is last among them decides.
 static GMARK_CSS_Status compute_group(css_state * st, GMARK_CSS_Property_Id id) {
   const css_pmeta * m = &st->cc->meta[id - 1];
@@ -1859,15 +2074,9 @@ static GMARK_CSS_Status compute_group(css_state * st, GMARK_CSS_Property_Id id) 
   if (!winner && m->algo == GMARK_CSS_ALGO_POSITION_AXIS) {
     /* Nothing is declared in the slot, and its members write an origin keyword in their own words (`left` / `start`): the slot has one value, the physical member's
        initial value, which the others say in their words (the members are one property under another name). */
-    for (size_t k = 0; k < g->nmembers; k++) {
-      GMARK_CSS_Property_Info mi;
-      css_lmember ml;
-      gmark_css_registry_property_info(st->cc->registry, g->members[k], &mi);
-      css_logical_describe(g->name, mi.name, mi.name_length, &ml);
-      if (!ml.logical && css_logical_slot_of(&ml, &st->style->flow) == slot) {
-        deciding = g->members[k];
-        break;
-      }
+    const GMARK_CSS_Property_Id physical = physical_member_of_slot(st, g, slot);
+    if (physical) {
+      deciding = physical;
     }
   }
   st->current = deciding;
@@ -1935,6 +2144,24 @@ static GMARK_CSS_Status compute_property_inner(css_state * st, GMARK_CSS_Propert
 static void read_flow(css_state * st);
 static void root_fill(css_state * st, bool after_line_height);
 
+/// The computed initial value of a property that depends on the inheritance parent (css_pmeta::parent_initial), kept in the style: the style does not keep its parent, and the
+/// initial value is what `initial` would have been here, now that the property is computed in the state it is computed in (the same reads, the same parent). The algorithms
+/// are told not to write the style (`read_only`): the value that was just computed stands.
+static GMARK_CSS_Status record_parent_initial(css_state * st, GMARK_CSS_Property_Id id) {
+  const css_pmeta * m = &st->cc->meta[id - 1];
+  GMARK_CSS_Value_Set * initial = NULL;
+  const bool was = st->read_only;
+  st->read_only = true;
+  const GMARK_CSS_Status status = initial_value(st, id, &initial);
+  st->read_only = was;
+  if (status != GMARK_CSS_OK) {
+    return status;
+  }
+  gmark_css_value_set_free(st->style->pinit[m->parent_initial - 1]);
+  st->style->pinit[m->parent_initial - 1] = initial;
+  return GMARK_CSS_OK;
+}
+
 /// Compute a property (once), with what the others need to be able to be computed after it: the root's font when it is the font size or the line height, the flow
 /// when it completes it. A property whose value reaches itself through a custom property (a registered `<length>` in `em` read by `font-size`) is found by `busy`.
 static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id id) {
@@ -1958,6 +2185,12 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
     return status;
   }
   const GMARK_CSS_Compute_Context * cc = st->cc;
+  if (cc->meta[id - 1].parent_initial) {
+    status = record_parent_initial(st, id);
+    if (status != GMARK_CSS_OK) {
+      return status;
+    }
+  }
   if (id == cc->pid[CSS_P_COLOR]) {
     status = set_used_color(st);
     if (status != GMARK_CSS_OK) {

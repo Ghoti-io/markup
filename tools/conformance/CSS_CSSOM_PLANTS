@@ -405,7 +405,7 @@ highlight-made-from-the-element-alone	cssom_computed.c	  if (!is_highlight_pseud
 highlight-currentcolor-not-the-originating-color	css_style.c	    if (!origin || gmark_css_computed_used_color(origin, &used) != GMARK_CSS_OK) {	    if (1 || !origin || gmark_css_computed_used_color(origin, &used) != GMARK_CSS_OK) {	computed
 search-text-current-not-allowed-in-the-arguments	css_selector_parse.c	      if (pe->pclass_extra[k] == s->pseudo) {\n        return false;	      if (0) {\n        return false;	computed
 function-rule-with-a-bad-prelude-kept	css_atrule.c	    if (cx.st == GMARK_CSS_OK && !valid) {\n      bad_prelude = true;\n      prelude_why = "CSS Functions and Mixins 1, @function	    if (0) {\n      bad_prelude = true;\n      prelude_why = "CSS Functions and Mixins 1, @function	rules
-initial-justify-items-shared-by-every-style	css_compute.c	    m->initial_dependent = dependent || css_val_is_keyword(spec, "legacy");	    m->initial_dependent = dependent || (0 && css_val_is_keyword(spec, "legacy"));	completion
+initial-justify-items-shared-by-every-style	css_compute.c	    const bool legacy = css_val_is_keyword(spec, "legacy");	    const bool legacy = (0 && css_val_is_keyword(spec, "legacy"));	completion
 highlight-unsupported-property-honored	css_style.c	      if (!listed) {	      if (0) {	computed
 highlight-supported-property-copied-from-the-element	css_style.c	      if (!listed) {	      if (1) {	computed
 pending-longhand-not-written	css_shorthand_serialize.c	      put_declaration(out, info.name, info.name_length, "", 0, it->important, first);\n      first = false;\n      continue;	      continue;	decl

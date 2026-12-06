@@ -206,6 +206,7 @@ The HTML Standard's presentational hints are the same mechanism with a table of 
 A style is read by property (`gmark_css_computed_get()`, `gmark_css_computed_get_by_name()`), in the registry's order (`gmark_css_computed_next()`), by its
 custom properties (`gmark_css_computed_custom_find()`, `_at()`), and for the **specified value** (`gmark_css_computed_specified()`): the winning declaration
 with its provenance (origin, importance, whether it came from the `style` attribute, a presentation attribute or a rule, and the span in its source).
+Whether a property's computed value is its initial value, in the context of the element, is `gmark_css_computed_is_initial_status()` (\ref format_css_computed "css-computed.md" says what it compares and what it answers for a shorthand).
 
 The declarations of rules are entries (`GMARK_CSS_Style_Entry`): a list of declarations with the keys the cascade sorts by. Once selectors exist a matcher
 supplies them; today a caller who has its own rule matching does.

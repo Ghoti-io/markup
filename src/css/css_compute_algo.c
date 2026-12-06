@@ -735,7 +735,9 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
       container = container || strcmp(words[i], "flex") == 0 || strcmp(words[i], "inline-flex") == 0 || strcmp(words[i], "grid") == 0 ||
           strcmp(words[i], "inline-grid") == 0;
     }
-    st->style->item_container = container || (nw == 1 && strcmp(words[0], "contents") == 0 && parent_makes_items);
+    if (!st->read_only) {
+      st->style->item_container = container || (nw == 1 && strcmp(words[0], "contents") == 0 && parent_makes_items);
+    }
   }
   /* blockification (Display 3, 2.7): a floated, absolutely positioned or root box, and a flex or grid item */
   bool blockify = st->parent == NULL;

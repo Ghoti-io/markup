@@ -50,6 +50,7 @@ LISTS = [
     ("tools/conformance/CSS_ANIMATION_PLANTS", "nfoc"),
     ("tools/conformance/CSS_TRANSITION_PLANTS", "nfoc"),
     ("tools/conformance/CSS_FUNCTION_PLANTS", "nfoc"),
+    ("tools/conformance/CSS_INITIAL_PLANTS", "nfoc"),
     ("tools/conformance/CSS_ATRULES_PLANTS", "nfoc"),
     ("tools/conformance/CSS_COLOR_PLANTS", "nfoc"),
     ("tools/conformance/CSS_COMPUTED_PLANTS", "nfoc"),

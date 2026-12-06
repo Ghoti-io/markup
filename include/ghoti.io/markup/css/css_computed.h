@@ -362,6 +362,48 @@ GMARK_API bool gmark_css_percentage_resolve(const GMARK_CSS_Value * value, doubl
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (no style, or a registry with no `color`). */
 GMARK_API GMARK_CSS_Status gmark_css_computed_used_color(const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set ** set);
 
+/**
+ * @brief Whether the computed value of a property of a style is the property's computed initial value, told apart from the reasons it cannot be said.
+ *
+ * The initial value is the one `property: initial` would have computed to **on this element, in this style's context**, so that a value that depends on the context is
+ * compared after it is computed there: `medium` as a border width is 3px, the `font-size` of the environment is `medium`, an initial value with an `em` is made against the
+ * element's own `font-size`, the initial `color` is the color of the scheme the element uses, and the blockification of an initial `display` (a root, a floated or absolutely
+ * positioned box, an item of a flex or grid container) is applied, so an absolutely positioned element whose `display` is `block` has `display` at its initial value and a
+ * child of a block whose `display` is `block` has not. `legacy`, the initial `justify-items`, is the parent's value when that holds `legacy`; a member of a position group
+ * (`background-position-inline`) says the slot's initial value in its own words; and the `content` of a `::before` or `::after` is initial as `none`, which is what a `normal` there computes to.
+ * A style keeps what it needs of its parent for this (a few value sets, never the parent), so the answer does not depend on the parent being there.
+ *
+ * Two values are equal when they are the same computed value as the library writes it (gmark_css_computed_serialize()): a calculation the computation kept is equal to another
+ * that is written the same, the order of its operands included; a number is equal to the same number however it was spelled (`opacity: 100%`, `1.0` and `1`); and a length is equal to
+ * the same length in another unit (`0.3em` at a font size of 10px and `3px`). What is kept as it was written stays different from another way of writing the same thing: a
+ * percentage is not a length (`margin-top: 0%` is not `0px`), a calculation that keeps a percentage is not the zero it comes to, `currentcolor` is not the color it stands for, and a color
+ * the library keeps as a keyword is not the same color written as a function. The answer for an unstyled element is true for every property that has an initial value; a declaration
+ * of the initial value, of `initial`, of `unset` on a property that is not inherited, or of a calculation or `var()` that comes to it, makes it true as well. The answer is about the value:
+ * a value that is initial because the parent's is, is initial (gmark_css_computed_specified() says where a value came from). `overflow-x` and `overflow-y` are one pair, and a
+ * `visible` that the other makes `auto` is not initial.
+ *
+ * What the answer is for what is not an ordinary longhand:
+ * - **an alias** is its target (as gmark_css_computed_value()), and **a logical property** is asked as it is: it is initial when its value is its own initial value,
+ *   which is the initial value of the physical property that shares its slot (said in the member's own words where a position group needs them);
+ * - **a shorthand**, and an alias of one, has no value: GMARK_CSS_E_INVALID. Ask its longhands (gmark_css_registry_longhand());
+ * - **the custom property pattern `--*`** is not a property with a value of its own: GMARK_CSS_E_INVALID. A custom property is read by its name (gmark_css_computed_custom_find(), where the
+ *   guaranteed-invalid value, which is the initial value of one that is not registered, is the absence of the property);
+ * - **a property the library computes no value for and that has no initial value** is GMARK_CSS_E_UNSUPPORTED, as in gmark_css_computed_value().
+ *
+ * The style is not changed and may be asked by any number of threads.
+ *
+ * @param style The style. Not NULL.
+ * @param property A property of the context's registry.
+ * @param is_initial Receives the answer; written only on GMARK_CSS_OK. Not NULL.
+ * @return GMARK_CSS_OK (the answer is in `is_initial`, true or false); GMARK_CSS_E_INVALID (a NULL argument, an id that is not a property of the registry, a shorthand, the custom
+ *   property pattern); GMARK_CSS_E_UNSUPPORTED (the style has no value for the property, or the property has no initial value); GMARK_CSS_E_OOM.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_computed_is_initial_status(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property, bool * is_initial);
+
+/** @brief gmark_css_computed_is_initial_status() as a `bool`: true only when the answer is "initial". False means "not initial" and also every status that is not GMARK_CSS_OK (a shorthand, the
+ *   custom property pattern, a property with no value, out of memory): a caller that must tell them apart calls the status form. */
+GMARK_API bool gmark_css_computed_is_initial(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property);
+
 /** @brief The context (GMARK_CSS_Cascade_Entry::names_context) of the tree scope whose `@keyframes` the `animation-name` of the style names: the tree scope of the declaration that won it (0 when none did, and
  *   for the document). "A tree-scoped reference ... captures the root of the element hosting the stylesheet that the property is declared in": a `::part()` rule of the outer tree names the outer tree's
  *   animations whatever tree the element is in. */

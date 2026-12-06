@@ -47,6 +47,7 @@
 namespace snippets {
 #include "../doc-snippets/css/computed-quick-start.c"
 #include "../doc-snippets/css/computed-element.c"
+#include "../doc-snippets/css/computed-initial.c"
 #include "../doc-snippets/css/shorthand-quick-start.c"
 } // namespace snippets
 
@@ -60,6 +61,8 @@ struct Snippet {
 
 const Snippet kSnippets[] = {
     {"computed-quick-start.c", snippets::computed_quick_start, "width: 40px\ncolor: rgb(255, 0, 0)\nmargin-left: 5px\nborder-top-width: 3px\n"},
+    {"computed-initial.c", snippets::computed_initial,
+        "margin-top: initial\nwidth: not initial\nborder-top-width: initial\nfont-size: not initial\nmargin: invalid argument\n"},
     {"computed-element.c", snippets::computed_element, "svg: width 20px\nsymbol: width 80px\nuse: width 40px\nsymbol clone: width 40px\n"},
     {"shorthand-quick-start.c", snippets::shorthand_quick_start,
         "25 longhands\nmargin: 5px 2px 1px; border: 2px solid red; flex: 2 1 0%;\nmargin -> \"5px 2px 1px\"\nmargin-right -> \"2px\"\nborder-top-style -> \"solid\"\ngrid -> \"\"\n"},

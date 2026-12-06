@@ -342,6 +342,111 @@ grid -> ""
 `margin-top: 5px` came after `margin: 1px 2px`, and the four sides still make one `margin`. `border-top-style` alone has a value; `grid` has none in
 this block, so its value is the empty string, as CSSOM answers.
 
+## Is a value its initial value
+
+`gmark_css_computed_is_initial_status()` says whether the computed value of a property of a style is the property's computed initial value, and
+`gmark_css_computed_is_initial()` is the same as a `bool`, for a caller that wants to know only whether to do something (a layout that skips a
+property whose value is `auto`, a serializer that leaves out what is initial). Use the status form when "not initial" and "cannot say" must be
+told apart: the `bool` is false for both.
+
+```c
+#include <ghoti.io/markup/css.h>
+#include <stdio.h>
+#include <string.h>
+
+static void say_initial(const GMARK_CSS_Registry * registry, const GMARK_CSS_Computed_Style * style, const char * name) {
+  bool initial = false;
+  const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(registry, name, strlen(name));
+  const GMARK_CSS_Status status = gmark_css_computed_is_initial_status(style, id, &initial);
+  if (status != GMARK_CSS_OK) {
+    printf("%s: %s\n", name, gmark_css_status_string(status));
+    return;
+  }
+  printf("%s: %s\n", name, initial ? "initial" : "not initial");
+}
+
+/* The computed value of a property is initial when it is the value `initial` would have computed to on this element: an `em` or `medium`
+   is compared after it is computed against the element's own font, and a calculation after it is folded. */
+static void computed_initial(void) {
+  GMARK_CSS_Registry * registry = NULL;
+  gmark_css_registry_new(NULL, &registry);
+  GMARK_CSS_Compute_Context * context = NULL;
+  gmark_css_compute_context_new(registry, NULL, NULL, &context, NULL);
+
+  const char * css[][2] = {{"font-size", "10px"}, {"border-top-style", "solid"}, {"border-top-width", "0.3em"}, {"margin-top", "calc(1px - 1px)"}, {"width", "50%"}};
+  GMARK_CSS_Declaration_Block * block = NULL;
+  gmark_css_block_new(registry, NULL, &block);
+  for (size_t i = 0; i < 5; i++) {
+    gmark_css_block_add_text(block, css[i][0], strlen(css[i][0]), css[i][1], strlen(css[i][1]), false, NULL, NULL, NULL);
+  }
+  GMARK_CSS_Computed_Style * style = NULL;
+  gmark_css_compute_style(context, block, NULL, NULL, &style, NULL);
+
+  say_initial(registry, style, "margin-top");
+  say_initial(registry, style, "width");
+  say_initial(registry, style, "border-top-width");
+  say_initial(registry, style, "font-size");
+  say_initial(registry, style, "margin");
+
+  gmark_css_computed_free(style);
+  gmark_css_block_free(block);
+  gmark_css_compute_context_free(context);
+  gmark_css_registry_free(registry);
+}
+```
+
+prints
+
+```
+margin-top: initial
+width: not initial
+border-top-width: initial
+font-size: not initial
+margin: invalid argument
+```
+
+**What "initial" means.** The initial value is the one `property: initial` would have computed to on this element, in this style's context. A
+value that depends on the context is compared after it is computed there: `medium` as a border width is 3px, the `font-size` of the environment
+is `medium`, an initial value with an `em` or an `ex` in it is made against the element's own `font-size`, and the blockification of `display` (a
+root, a floated or absolutely positioned box, an item of a flex or grid container) is applied, so an absolutely positioned element whose `display`
+is `block` has `display` at its initial value, a child of a flex container with `display: inline` has, and a child of a block with `display:
+block` has not. The initial `justify-items`, `legacy`, is the parent's value when that holds `legacy`; the initial `color` is the color of the
+scheme the element uses; a member of a position group (`background-position-inline`) says the slot's initial value in its own words (`end 0%` in
+a right-to-left flow is the initial position); and the `content` of a `::before` or `::after` is initial as `none`, which is what a `normal` there
+computes to. A style keeps what it needs of its parent for this (a few sets, never the parent), so the answer does not depend on whether the
+parent is still there.
+
+**What "equal" means.** Two computed values are equal when they are the same computed value as the library writes it
+(`gmark_css_computed_serialize()`): a calculation the computation kept is equal to another written the same, with its operands in the same order;
+`1.0` and `100%` as an `opacity` are `1`; `0.3em` at a font size of 10px and `3px` are equal. What the library keeps as it was written stays
+different from another way of writing the same thing: a percentage is not a length (`margin-top: 0%` is not `0px`, and nothing is known of
+what a percentage resolves to), a calculation that holds a percentage is not the zero it comes to, `currentcolor` is not the color it
+stands for, and a color the library keeps as a keyword (`canvastext` where the environment has no palette) is not the same color written as a
+function. A value that `unset`, `inherit`, `initial` or a `var()` that resolved computed to is the value, so an element that declares nothing, one
+that declares `initial`, and one whose `inherit` inherited the initial value are alike. Where an inherited property's value is the initial value
+(the parent's is), the answer is true: it does not say where a value came from (`gmark_css_computed_specified()` does).
+
+The answer for an element that declares nothing is true for every property that has an initial value, in every context: the sweep of the
+test suite asks every longhand of the pin of a root, a child of a flex container, a vertical right-to-left element, an element at another font
+size, in the dark scheme, and of an absolutely positioned box, and holds the list of the properties it could not exercise to its few
+members (`overlay`, whose `auto` computes to `none` unless the element is in the top layer).
+
+**What it answers for what is not a longhand.**
+
+| The property | The answer |
+|---|---|
+| a longhand | the answer above |
+| an alias of a longhand (`word-wrap`) | the target's, as `gmark_css_computed_value()` |
+| a logical property (`margin-inline-start`) | its own: it is initial when its value is its own initial value (the physical property of its slot has the same value) |
+| a shorthand, or an alias of one (`margin`, `-webkit-animation`) | `GMARK_CSS_E_INVALID`: a shorthand has no value. Ask its longhands (`gmark_css_registry_longhand()`) |
+| the custom property pattern `--*` | `GMARK_CSS_E_INVALID`. A custom property is read by its name (`gmark_css_computed_custom_find()`); the guaranteed-invalid value, the initial value of one that is not registered, is its absence |
+| a property the style has no value for, which the library does not compute and the pin gives no initial value | `GMARK_CSS_E_UNSUPPORTED`, as `gmark_css_computed_value()` |
+| an id that is not a property of the registry, a NULL style or answer | `GMARK_CSS_E_INVALID` |
+| memory | `GMARK_CSS_E_OOM`, with the answer left alone |
+
+`overflow-x` and `overflow-y` are one pair: `visible` beside a `hidden` computes to `auto`, so the `visible` that was written is not what the
+property has and is not initial. The style is not written by the call and may be asked by any number of threads.
+
 ## Limits
 
 The depth of an element chain, the length of a list and the number of nodes of one computed value are limits (`GMARK_CSS_Compute_Options`), each with

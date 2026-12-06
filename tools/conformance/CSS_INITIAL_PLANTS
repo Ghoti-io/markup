@@ -1,0 +1,13 @@
+# tools/css/plant-initial.py: planted defects of the comparison of a computed value with its initial value (gmark_css_computed_is_initial_status()), each seen to fail. Columns (tab separated): name, file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the test programs that must fail (a key of PROGRAMS in the script).
+initial-always-true	css_compute.c	    *is_initial = equal;	    *is_initial = true;	initial
+initial-always-false	css_compute.c	    *is_initial = equal;	    *is_initial = false;	initial
+initial-compares-only-the-length-of-the-text	css_compute.c	    *equal = la == lb && memcmp(sa, sb, la) == 0;	    *equal = la == lb;	initial
+initial-of-a-property-that-depends-on-the-element-is-the-cached-one	css_compute.c	  else if (!m->initial_dependent && !axis_member) {	  else if (m->initial) {	initial
+initial-with-an-em-in-it-is-not-computed-for-the-element	css_compute.c	m->initial_dependent = dependent || legacy || m->initial_unit;	m->initial_dependent = dependent || legacy;	initial
+initial-of-a-position-axis-member-is-not-said-in-its-own-words	css_compute.c	  const bool axis_member = m->group >= 0 &&	  const bool axis_member = 0 && m->group >= 0 &&	initial
+initial-that-depends-on-the-parent-is-not-recorded	css_compute.c	  if (cc->meta[id - 1].parent_initial) {\n    status = record_parent_initial(st, id);	  if (0 && cc->meta[id - 1].parent_initial) {\n    status = record_parent_initial(st, id);	initial
+initial-recorded-for-the-style-overwrites-what-its-children-read	css_compute_algo.c	    if (!st->read_only) {\n      st->style->item_container	    if (1) {\n      st->style->item_container	initial
+initial-content-of-a-pseudo-element-is-normal	css_style.c	  style->content_initial_none = true;	  style->content_initial_none = false;	initial
+initial-of-a-highlight-does-not-follow-its-origin	css_style.c	      GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(origin->pinit[k]);	      GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(style->pinit[k]);	initial
+initial-shorthand-answers-as-a-longhand	css_compute.c	  if (m->shorthand || m->klass == GMARK_CSS_COMPUTE_CUSTOM) {\n    return GMARK_CSS_E_INVALID;\n  }\n  const GMARK_CSS_Value_Set * current = style->vals[i];	  if (m->klass == GMARK_CSS_COMPUTE_CUSTOM) {\n    return GMARK_CSS_E_INVALID;\n  }\n  const GMARK_CSS_Value_Set * current = style->vals[i];	initial
+initial-failure-leaves-a-guess	css_compute.c	  gmark_css_value_set_free(made);\n  if (status == GMARK_CSS_OK) {\n    *is_initial = equal;	  gmark_css_value_set_free(made);\n  *is_initial = equal;\n  if (status == GMARK_CSS_OK) {	initial
