@@ -2,3 +2,5 @@
 container	test_css_container.cpp
 sheetcond	test_css_sheet_conditions.cpp
 mediathreads	test_css_media_threads.cpp
+reads	test_css_container_reads.cpp
+readsoom	test_css_container_reads_oom.cpp

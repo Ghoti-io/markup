@@ -105,7 +105,23 @@ typedef struct {
   size_t serial;        ///< The serial of the list the root is of (0: the slot is empty); never an address, which a freed list leaves for the next one.
   uint32_t root;        ///< The node of the root query in that list.
   uint8_t result;
+  uint32_t side_start;  ///< The reads of other containers that evaluating the condition made (the call's `side` pool): what a later element that is answered from this entry reads too.
+  uint32_t side_n;
 } cq_result_entry;
+
+/// One read of a container by an element: the report of css_container_reads.c (GMARK_CSS_Container_Read).
+typedef struct {
+  const void * element;
+  const void * pseudo;     ///< The caller's identity of the pseudo-element (never dereferenced), or NULL.
+  const void * container;  ///< NULL with GMARK_CSS_CONTAINER_READ_UNNAMED.
+  uint32_t kinds;
+} cq_read;
+
+/// A read made while a condition was evaluated, kept with its memoized answer.
+typedef struct {
+  const void * container;
+  uint32_t kinds;
+} cq_side;
 
 /// The answer of a supports declaration for the evaluation in progress, by its text: a declaration that a condition repeats is parsed once.
 typedef struct {
@@ -132,6 +148,20 @@ struct GMARK_CSS_Condition_Call_Internal {
   size_t results_used, results_cap;
   const void ** path;  ///< Scratch of a walk up the ancestors.
   size_t path_cap;
+  /* the container-query dependency report (css_container_reads.c); all of it empty and unallocated unless the caller asked */
+  bool track;              ///< The caller asked for the report.
+  bool reads_failed;       ///< A read could not be kept (memory): the report is incomplete until the call is reset.
+  cq_read * reads;
+  size_t nreads, capreads;
+  size_t * rindex;         ///< Open addressing over `reads` (index plus one; 0 is empty).
+  size_t rindex_cap;
+  cq_side * side;
+  size_t nside, capside;
+  bool collecting;         ///< An evaluation is in progress, and the reads it makes go to `side` as well.
+  bool subj_active;        ///< A style computation is in progress for (subj_element, subj_pseudo): the reads are its.
+  const void * subj_element;
+  const void * subj_pseudo;
+  size_t unit_cb, unit_helper, cond_cb, cond_helper; ///< Callbacks the computation made for a container length or a container condition, and how many of them reached the library's own answer.
 };
 
 /// The winner index of a name, or -1.

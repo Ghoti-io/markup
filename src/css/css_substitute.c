@@ -57,6 +57,7 @@
 #include <string.h>
 
 #include "css_cascade_internal.h"
+#include "css_container_reads.h"
 #include "css_fndef.h"
 #include "css_readings.h"
 #include "css_style_range.h"
@@ -4887,6 +4888,9 @@ static GMARK_CSS_Status body_rule_applies(css_sub * sub, const GMARK_CSS_Rule * 
   GMARK_CSS_String arg = {text ? text : "", len};
   GMARK_CSS_Tristate answer = GMARK_CSS_TRI_UNKNOWN;
   GMARK_CSS_Status st = GMARK_CSS_OK;
+  if (kind == GMARK_CSS_CONDITION_CONTAINER || kind == GMARK_CSS_CONDITION_CONTAINER_PSEUDO) {
+    css_cq_note_condition_callback(); /* the dependency report counts the callbacks that are made, to see that the caller's reached the library's answer */
+  }
   if (env->condition_status) {
     const char * detail = NULL;
     st = env->condition_status(env->user, kind, &arg, sub->st->element, &answer, &detail);

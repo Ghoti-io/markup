@@ -45,6 +45,7 @@ struct css_cq_ctx {
   GMARK_CSS_Condition_Call * call;
   const GMARK_CSS_Element_Interface * iface;
   GMARK_CSS_Element_Handle container;
+  GMARK_CSS_Element_Handle subject;    ///< The element whose style is being computed: who reads what the evaluation reads (css_container_reads.c).
   const GMARK_CSS_Computed_Style * style;
   uint32_t types;                      ///< GMARK_CSS_CONTAINER_TYPE_*
   GMARK_CSS_Flow flow;
@@ -59,6 +60,9 @@ typedef struct css_cq_ctx css_cq_ctx;
 /// The nearest inclusive ancestor of `start` (its parent's, with `from_element` false) that is a query container for the request; NULL if none.
 GMARK_CSS_Status css_cq_resolve(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle start,
     bool from_element, const char * name, size_t name_len, uint32_t mask, GMARK_CSS_Element_Handle * out);
+
+/// The GMARK_CSS_CONTAINER_READ_* kinds a condition's MQC_* bits ask of its container.
+uint32_t css_cq_read_kinds(uint32_t bits);
 
 /// One condition (root) of a container list for an element, memoized by (container, root).
 GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface,

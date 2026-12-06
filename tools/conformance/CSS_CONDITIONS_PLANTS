@@ -35,9 +35,9 @@ a-skipped-empty-forgiving-entry-is-supported	css_supports.c	(l->count == 0 || l-
 a-selector-that-never-matches-is-supported	css_supports.c	    if (n->sel->unmatchable) {	    if (0) {	supports
 charset-is-an-at-rule-here	css_supports.c	"namespace", "layer",	"namespace", "charset", "layer",	supports
 the-property-policy-narrows-custom-properties	css_supports.c	if (ok && !custom && c->policy.property_supported) {	if (ok && c->policy.property_supported) {	supports
-the-container-memo-is-keyed-by-the-query-address	css_container.c	if (results_get(ci, container, list->serial, root, &memo)) {	if (results_get(ci, container, (size_t)q, 0, &memo)) {	container
-the-container-memo-is-keyed-by-the-query-address	css_container.c	st = results_put(ci, container, list->serial, root, (uint8_t)t);	st = results_put(ci, container, (size_t)q, 0, (uint8_t)t);	container
-the-container-answer-memo-is-dropped	css_container.c	if (results_get(ci, container, list->serial, root, &memo)) {	if (0) {	container
+the-container-memo-is-keyed-by-the-query-address	css_container.c	const cq_result_entry * hit = results_get(ci, container, list->serial, root);	const cq_result_entry * hit = results_get(ci, container, (size_t)q, 0);	container
+the-container-memo-is-keyed-by-the-query-address	css_container.c	st = results_put(ci, container, list->serial, root, (uint8_t)t, side_start, side_n);	st = results_put(ci, container, (size_t)q, 0, (uint8_t)t, side_start, side_n);	container
+the-container-answer-memo-is-dropped	css_container.c	const cq_result_entry * hit = results_get(ci, container, list->serial, root);\n  if (hit) {	const cq_result_entry * hit = results_get(ci, container, list->serial, root);\n  if (0) {	container
 the-container-cache-is-dropped	css_container.c	const cq_cache_entry * hit = cache_get(ci, e, req);	const cq_cache_entry * hit = NULL;	container
 the-container-cache-ignores-the-request	css_container.c	const cq_cache_entry * hit = cache_get(ci, e, req);	const cq_cache_entry * hit = cache_get(ci, e, 1);	container
 the-container-cache-ignores-the-request	css_container.c	st = cache_put(ci, e, req, e);	st = cache_put(ci, e, 1, e);	container
@@ -65,3 +65,22 @@ selector-function-accepts-an-unknown-webkit-pseudo-element	css_media_parse.c	   
 bare-media-feature-not-parenthesized	css_conditions.c	    wrapped[0] = '(';	    wrapped[0] = ' ';	media
 a-style-range-em-is-not-the-containers-font-size	css_container_style.c	gmark_css_unit_lookup(tok->unit.data, tok->unit.length) == GMARK_CSS_UNIT_EM) {	gmark_css_unit_lookup(tok->unit.data, tok->unit.length) == GMARK_CSS_UNIT_EM && 0) {	container
 negative-calc-ratio-is-unknown	css_media_eval.c	        if (*dst[k] < 0) {\n          *dst[k] = 0;\n        }	        if (*dst[k] < 0) {\n          return GMARK_CSS_TRI_UNKNOWN;\n        }	media
+report-drops-the-size-read	css_container.c	  if (bits & MQC_SIZE) {\n    k |= GMARK_CSS_CONTAINER_READ_SIZE;	  if (0) {\n    k |= GMARK_CSS_CONTAINER_READ_SIZE;	reads
+report-drops-the-scroll-state-read	css_container.c	  if (bits & MQC_SCROLL) {\n    k |= GMARK_CSS_CONTAINER_READ_SCROLL_STATE;	  if (0) {\n    k |= GMARK_CSS_CONTAINER_READ_SCROLL_STATE;	reads
+report-drops-the-style-read	css_container.c	  if (bits & MQC_STYLE) {\n    k |= GMARK_CSS_CONTAINER_READ_STYLE;	  if (0) {\n    k |= GMARK_CSS_CONTAINER_READ_STYLE;	reads
+report-drops-the-anchored-read	css_container.c	  if (bits & MQC_ANCHORED) {\n    k |= GMARK_CSS_CONTAINER_READ_ANCHORED;	  if (0) {\n    k |= GMARK_CSS_CONTAINER_READ_ANCHORED;	reads
+report-notes-the-read-only-at-the-match	css_container.c	  if (kinds) {\n    st = css_cq_note(call, element, container, kinds);	  if (0) {\n    st = css_cq_note(call, element, container, kinds);	reads
+report-notes-the-read-only-at-the-match	css_container.c	  *out = t;\n  return GMARK_CSS_OK;\n}\n\nGMARK_CSS_Status gmark_css_conditions_evaluate_container	  if (t == GMARK_CSS_TRI_TRUE && kinds) {\n    st = css_cq_note(call, element, container, kinds);\n    if (st != GMARK_CSS_OK) {\n      return st;\n    }\n  }\n  *out = t;\n  return GMARK_CSS_OK;\n}\n\nGMARK_CSS_Status gmark_css_conditions_evaluate_container	reads
+report-skips-an-element-answered-from-the-memo	css_container.c	  if (kinds) {\n    st = css_cq_note(call, element, container, kinds);	  if (kinds && !results_get(call->internal, container, list->serial, root)) {\n    st = css_cq_note(call, element, container, kinds);	reads
+report-drops-the-cq-unit-read	css_container.c	      (void)css_cq_note(call, subject, a, GMARK_CSS_CONTAINER_READ_UNIT);	      (void)0;	reads
+report-does-not-replay-the-side-reads-of-a-memoized-answer	css_container.c	    st = css_cq_side_replay(call, element, hit->side_start, hit->side_n);	    st = GMARK_CSS_OK;	reads
+report-drops-the-parent-style-read-of-a-wide-keyword	css_container_style.c	  (void)css_cq_note(cq->call, cq->subject, p, GMARK_CSS_CONTAINER_READ_STYLE);	  (void)0;	reads
+report-ignores-a-caller-callback-that-bypassed-the-library	css_container_reads.c	  if (ci->unit_cb > ci->unit_helper) {	  if (0) {	reads
+report-ignores-a-condition-callback-that-bypassed-the-library	css_container_reads.c	  if (ci->cond_cb > ci->cond_helper) {	  if (0) {	reads
+report-forgets-the-pseudo-element	css_container_reads.c	  ci->subj_pseudo = pseudo;\n  ci->unit_cb	  ci->subj_pseudo = NULL;\n  ci->unit_cb	reads
+report-keeps-the-first-kinds-of-a-line-only	css_container_reads.c	      e->kinds |= r->kinds;	      (void)r;	reads
+report-forgets-that-a-read-was-not-kept	css_container_reads.c	  if (st != GMARK_CSS_OK) {\n    ci->reads_failed = true;\n  }\n  return st;	  return st;	readsoom
+report-forgets-that-a-side-read-was-not-kept	css_container_reads.c	    if (st != GMARK_CSS_OK && ci->track) {\n      ci->reads_failed = true;\n    }	    (void)0;	readsoom
+report-forgets-a-container-length-that-ran-out-of-memory	css_container.c	    css_cq_note_failed(call); /* the callback returns a bool	    (void)0; /* the callback returns a bool	readsoom
+report-forgets-a-container-search-that-ran-out-of-memory	css_container.c	      if (found == GMARK_CSS_E_OOM) {\n        css_cq_note_failed(call);\n      }	      (void)found;	readsoom
+report-is-whole-after-an-out-of-memory-at-the-end-of-the-computation	css_container_reads.c	  const bool ok = f->failed_before || !ci->reads_failed;	  const bool ok = true;	readsoom

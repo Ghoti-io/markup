@@ -28,6 +28,7 @@
 #include "css_anim_internal.h"
 #include "css_cascade_internal.h"
 #include "css_compute_internal.h"
+#include "css_container_reads.h"
 
 #include <ghoti.io/markup/css/css_presentation.h>
 #include <ghoti.io/markup/css/css_style.h>
@@ -904,12 +905,31 @@ GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * conte
   style_picks picks;
   memset(&picks, 0, sizeof picks);
   GMARK_CSS_Status st;
+  /* the container-query dependency report (css_condition.h): the reads of the rules' conditions and of the units are this element's and this pseudo-element's, and a read that could not
+     be kept fails the computation, so that no style is handed out whose report is missing a line */
+  css_cq_frame frame;
+  css_cq_frame_begin(&frame, options ? options->container_call : NULL, element, options ? options->pseudo : NULL);
+  GMARK_CSS_Computed_Style * held = NULL;
+  GMARK_CSS_Computed_Style ** target = frame.ci && out ? &held : out;
   for (unsigned pass = 1;; pass++) {
     bool again = false;
-    st = style_compute_pass(context, element, parent_style, entries, count, options, &picks, pass >= MAX_ROLL_PASSES, &again, out, result);
+    st = style_compute_pass(context, element, parent_style, entries, count, options, &picks, pass >= MAX_ROLL_PASSES, &again, target, result);
     if (st != GMARK_CSS_OK || !again) {
       break;
     }
+  }
+  if (!css_cq_frame_end(&frame) && st == GMARK_CSS_OK) {
+    gmark_css_computed_free(held);
+    held = NULL;
+    st = GMARK_CSS_E_OOM;
+    if (result) {
+      result->status = st;
+      result->message = gmark_css_status_string(st);
+      result->detail = "a container read could not be kept in the dependency report";
+    }
+  }
+  if (target == &held && st == GMARK_CSS_OK) {
+    *out = held;
   }
   if (picks.v) {
     GMARK_Allocator a = context->alloc;

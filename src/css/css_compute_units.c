@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "css_compute_internal.h"
+#include "css_container_reads.h"
 #include "css_exact.h"
 
 /* ---- the font of the element ----------------------------------------------------------------------- */
@@ -276,6 +277,7 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
   double v[2] = {0, 0};
   for (size_t i = 0; i < naxes; i++) {
     double size = 0;
+    css_cq_note_unit_callback(); /* the dependency report counts the callbacks that are made, to see that the caller's reached the library's answer */
     if (!env->container_size(env->user, st->element, axes[i], &size)) {
       /* "If no eligible query container is available, then use the small viewport size for that axis" (Values 4, 6.1.3) */
       const bool vertical_axis = axes[i] == GMARK_CSS_CONTAINER_HEIGHT ||

@@ -44,6 +44,7 @@
 
 #include "css_compute_internal.h"
 #include "css_container_internal.h"
+#include "css_container_reads.h"
 #include "css_style_range.h"
 
 void css_cq_style_free(struct GMARK_CSS_Condition_Call_Internal * ci) {
@@ -95,6 +96,8 @@ static const GMARK_CSS_Computed_Style * parent_style(css_cq_ctx * cq) {
   if (!cq->iface || gmark_css_element_get_inheritance_parent(cq->iface, cq->container, &p, NULL) != GMARK_CSS_OK || !p) {
     return NULL;
   }
+  /* the style of the container's parent is read: its change makes the answer stale as the container's own does (and is kept with the answer, for the elements that find it in the memo) */
+  (void)css_cq_note(cq->call, cq->subject, p, GMARK_CSS_CONTAINER_READ_STYLE);
   return cq->c->container.computed_style ? cq->c->container.computed_style(cq->c->container.user, p) : NULL;
 }
 

@@ -34,6 +34,7 @@
 #include <string.h>
 
 #include "css_condition_internal.h"
+#include "css_container_reads.h"
 
 /* ---- definitions -------------------------------------------------------- */
 
@@ -830,6 +831,7 @@ GMARK_CSS_Status gmark_css_conditions_condition_element(const GMARK_CSS_Conditio
     *answer = gmark_css_conditions_condition(c, kind, text);
     return GMARK_CSS_OK;
   }
+  css_cq_note_condition_helper();
   *answer = GMARK_CSS_TRI_FALSE;
   if (!c || !text || !element) {
     return GMARK_CSS_OK;

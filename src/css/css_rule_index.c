@@ -31,6 +31,7 @@
 #include <string.h>
 
 #include "css_container_internal.h"
+#include "css_container_reads.h"
 #include "css_pseudo_apply.h"
 #include "css_registry_internal.h"
 #include "css_sheet_internal.h"
@@ -1396,7 +1397,7 @@ static int hit_cmp(const void * pa, const void * pb) {
   return a->ei < b->ei ? -1 : a->ei > b->ei;
 }
 
-GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
+static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
   ires_init(res);
   if (!x || !ctx || !element || !set) {
@@ -1580,6 +1581,18 @@ GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_C
   (void)added;
   if (st != GMARK_CSS_OK && res && res->status == GMARK_CSS_OK) {
     ires(res, st, NULL, NULL);
+  }
+  return st;
+}
+
+GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
+    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
+  /* the container reads of the conditions of the rules are the element's (and the pseudo-element's) in the call's dependency report; inside gmark_css_style_compute() that frame is already open */
+  css_cq_frame frame;
+  css_cq_frame_begin(&frame, options ? options->call : NULL, element, pseudo);
+  GMARK_CSS_Status st = rules_collect(x, ctx, element, pseudo, set, options, res);
+  if (!css_cq_frame_end(&frame) && st == GMARK_CSS_OK) {
+    st = ires(res, GMARK_CSS_E_OOM, "container reads", "a container read could not be kept in the dependency report");
   }
   return st;
 }

@@ -213,8 +213,96 @@ GMARK_API void gmark_css_condition_call_init(GMARK_CSS_Condition_Call * call);
 /** @brief Release a call's memo and reset it. Safe on NULL and on a zeroed call. */
 GMARK_API void gmark_css_condition_call_free(GMARK_CSS_Condition_Call * call);
 
-/** @brief Forget the container cache and the memo of the call, keeping its buffers and the counters: do this when the tree, a computed style or a size has changed. Safe on NULL. */
+/** @brief Forget the container cache and the memo of the call, keeping its buffers and the counters: do this when the tree, a computed style or a size has changed. The container-query dependency report below is forgotten with them. Safe on NULL. */
 GMARK_API void gmark_css_condition_call_reset(GMARK_CSS_Condition_Call * call);
+
+/* ---- what an element read of its containers --------------------------------------------------------------- */
+
+/**
+ * @name The kinds of read
+ * The bits of GMARK_CSS_Container_Read::kinds, kept apart because each has its own trigger: **a size change** of a container makes stale the elements that read its SIZE and its UNIT; a **scroll
+ * change** (its scroll-state: stuck, snapped, scrollable, scrolled) those that read its SCROLL_STATE; a **change of its computed style** those that read its STYLE; a change of the position-try
+ * fallback applied to an anchored container those that read it ANCHORED.
+ * @{
+ */
+#define GMARK_CSS_CONTAINER_READ_SIZE 0x1u         ///< A size feature of an `@container` condition (`width`, `inline-size`, `aspect-ratio` ...), or of a `container()` condition of a function body.
+#define GMARK_CSS_CONTAINER_READ_SCROLL_STATE 0x2u ///< A `scroll-state()` feature.
+#define GMARK_CSS_CONTAINER_READ_STYLE 0x4u        ///< A `style()` feature (the container's computed style; with a CSS-wide keyword also its inheritance parent's).
+#define GMARK_CSS_CONTAINER_READ_UNIT 0x8u         ///< A `cq*` unit that resolved to a length for the element (also one in a size feature's value, which reads the container's own query container).
+#define GMARK_CSS_CONTAINER_READ_ANCHORED 0x10u    ///< An `anchored()` feature.
+#define GMARK_CSS_CONTAINER_READ_ALL 0x1fu         ///< Every kind above.
+/** With the kinds that were asked for: the read is of a container the library could not name, so `container` is NULL, and the element is stale after a change of *any* container of these kinds. It
+ *  stands for a callback of the caller (the environment's `container_size`, `condition`) that answered a container question without the library's answer (gmark_css_container_environment_size(),
+ *  gmark_css_conditions_condition_element()), which is the one place the library cannot see what was read. */
+#define GMARK_CSS_CONTAINER_READ_UNNAMED 0x20u
+/** @} */
+
+/**
+ * @struct GMARK_CSS_Container_Read
+ * @brief One line of the report: an element (or a pseudo-element of it) read a container, in the ways `kinds` says. Size-prefixed: set `size` to `sizeof` before the call.
+ */
+typedef struct {
+  size_t size;                               ///< `sizeof` this struct as the caller's header has it; the call fills the fields that size covers.
+  GMARK_CSS_Element_Handle element;          ///< The element whose style was computed (for a pseudo-element, the element it belongs to).
+  const GMARK_CSS_Selector_List * pseudo;    ///< NULL for the element's own style, else the pointer the caller gave as GMARK_CSS_Style_Options::pseudo for that style: an identity to compare (the library keeps it
+                                             ///< and never reads it again, so it is valid to compare, not to dereference, once the caller has freed the list).
+  GMARK_CSS_Element_Handle container;        ///< The query container it read; NULL with GMARK_CSS_CONTAINER_READ_UNNAMED.
+  uint32_t kinds;                            ///< GMARK_CSS_CONTAINER_READ_* of what it read of that container (one line for each element, pseudo-element and container, its kinds joined).
+} GMARK_CSS_Container_Read;
+
+/**
+ * @brief Ask a call to keep the container-query dependency report (or stop keeping it).
+ *
+ * After a layout engine has laid out a query container's box, the style of the elements inside depends on it: "when a size changes, make a new call (or reset)" would leave only the
+ * recomputation of *every* element. The report says which elements need recomputing instead. With tracking on, every style computation that is given this call as its
+ * GMARK_CSS_Style_Options::container_call (and every gmark_css_rules_collect() given it as GMARK_CSS_Rules_Collect_Options::call) records, for the element and pseudo-element it computes, **which
+ * container it read, and how** (GMARK_CSS_CONTAINER_READ_*). Nothing is allocated, and nothing is recorded, until this is called, and no struct of this header changes: a caller that does not ask pays nothing.
+ *
+ * **What is a read.** The report may over-report and never under-reports.
+ * - A container condition reads the container it selects (its nearest eligible ancestor, or for a pseudo-element its originating element too) **whether it matched or not**: a failed
+ *   `@container (min-width: 400px)` depends on the size exactly as a true one. It is recorded where the container is read, so an element answered from the call's memo is in the report too.
+ *   A condition that selects no container (no ancestor qualifies, an unknown feature) reads none: a container appearing or disappearing is a change of `container-type` or `container-name`, which
+ *   is ordinary style invalidation and not this report. A rule whose selector did not match the element is not evaluated for it, and reads nothing.
+ * - A `cq*` unit is a read of the element where it **resolves to a length**: in a standard property, or in a custom property registered with a `<length>` syntax. An unregistered custom
+ *   property keeps its tokens, so the elements that substitute it are the ones that read; an element that inherits an already computed length reads nothing (it is recomputed when its
+ *   parent's style changes, which is the caller's tree-order pass). A unit that falls back to the small viewport because no container qualifies reads none.
+ * - A pseudo-element is reported on the element it belongs to, once for each pseudo-element, keyed by `pseudo`; `::slotted()` and `::part()` find their containers up the flat tree
+ *   (the element interface's `inheritance_parent`), as the resolution of the container does.
+ *
+ * **The order is the caller's.** An element inside a container whose own style depends on a second container is reached because the caller recomputes in tree order: compute an element
+ * when it is in the report for a container that changed, or when its inheritance parent's computed style changed. The library keeps no such order, and the report has none: it is a **set**, and
+ * its lines come out in the order they were first made, which depends on the order of the computations; the same snapshot of the tree gives the same set whatever the order and the thread.
+ *
+ * **Reset.** gmark_css_condition_call_reset() forgets the report with the memo. A caller that recomputes only the reported elements after a reset therefore reads the report after
+ * the recomputation and replaces, in its own map, the lines of exactly the elements it recomputed (the report then holds nothing else).
+ *
+ * **The callbacks.** The environment's `container_size` and `condition` callbacks are the caller's. A callback that answers through gmark_css_container_environment_size() and
+ * gmark_css_conditions_condition_element() is attributed to the element being computed by the thread's open computation, with no call needed: pass `NULL` for `call` there if the callback has none.
+ * A callback that does not is detected by counting and the element is reported with GMARK_CSS_CONTAINER_READ_UNNAMED.
+ *
+ * **Memory.** A read that cannot be kept (GMARK_CSS_E_OOM) fails the style computation it was made in, and leaves the report incomplete: the accessors below return GMARK_CSS_E_OOM until the call is reset.
+ *
+ * @param conditions The conditions object the call is used with. Not NULL.
+ * @param call The call. Not NULL. Turning tracking off frees the report.
+ * @param track Whether to keep the report.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_condition_call_track_reads(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, bool track);
+
+/** @brief How many lines the report has. GMARK_CSS_E_INVALID: the call does not track; GMARK_CSS_E_OOM: the report is incomplete (see gmark_css_condition_call_track_reads()). */
+GMARK_API GMARK_CSS_Status gmark_css_condition_call_read_count(const GMARK_CSS_Condition_Call * call, size_t * count);
+
+/** @brief The `index`th line of the report, in the order the lines were first made; GMARK_CSS_E_INVALID past the end or for a call that does not track; GMARK_CSS_E_OOM for an incomplete report. `out->size` must be set. */
+GMARK_API GMARK_CSS_Status gmark_css_condition_call_read(const GMARK_CSS_Condition_Call * call, size_t index, GMARK_CSS_Container_Read * out);
+
+/**
+ * @brief The lines of the elements that must be recomputed after a change of `container`: those that read it in a way `kinds` names (GMARK_CSS_CONTAINER_READ_*), and, always, those with
+ *   GMARK_CSS_CONTAINER_READ_UNNAMED in one of those kinds, which read some container nobody can name.
+ *
+ * Calls `visit` for each such line until it returns false. Same errors as gmark_css_condition_call_read().
+ */
+GMARK_API GMARK_CSS_Status gmark_css_condition_call_visit_readers(const GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, uint32_t kinds,
+    bool (*visit)(void * user, const GMARK_CSS_Container_Read * read), void * user);
 
 /**
  * @brief Whether a media query list is true: some query of it is true; unknown is false (Media Queries 4, 3.1). The empty list is true.
