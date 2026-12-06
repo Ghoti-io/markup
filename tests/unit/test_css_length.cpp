@@ -142,4 +142,111 @@ TEST(CssLength, AFontSizeKeywordPercentageAndSteppingAreRoundedOnce) {
   EXPECT_EQ(px("font-size: 13px", "font-size: 7.7%; width: 1em", "width"), 1.0010000000000001);
 }
 
+/// The tie that a folded percentage leaf put on the wrong side of a boundary of 1/64 px: the basis 0x1.5fff5p-1 is 11 times 0x1.ffff000000000p-5 (65535.5 points of 2^-20,
+/// a tie that rounds up to 65536, which is 4/64 px), and `p / 100 * basis` over the double nearest 100 / 11 is a unit in the last place below it, which truncates to 3/64 px.
+constexpr double kTieBasis = 0x1.5fff500000000p-1;
+constexpr double kTie = 0x1.ffff000000000p-5;
+
+/// The computed value of `margin-left` for a declaration, kept alive with its style.
+struct Computed {
+  Context ctx;
+  Block block;
+  Style style;
+  const GMARK_CSS_Value_Set * set = nullptr;
+  const GMARK_CSS_Value * root = nullptr;
+  explicit Computed(const std::string & value) : ctx(R()), block(R(), "margin-left: " + value) {
+    style.compute(ctx, &block);
+    if (style.s && gmark_css_computed_value(style.s, find(R(), "margin-left"), &set) == GMARK_CSS_OK) {
+      root = gmark_css_value_set_root(set);
+    }
+  }
+};
+
+double resolve_math(const GMARK_CSS_Value * v, double basis) {
+  GMARK_CSS_Math_Env env;
+  std::memset(&env, 0, sizeof env);
+  env.has_percent_basis = true;
+  env.percent_basis = basis;
+  double out = NAN;
+  bool resolved = false;
+  EXPECT_EQ(gmark_css_math_resolve(v->math, &env, nullptr, &out, &resolved), GMARK_CSS_OK);
+  EXPECT_TRUE(resolved);
+  return out;
+}
+
+TEST(CssLengthPercentage, AFoldedPercentageKeepsWhatADoubleCannotHold) {
+  Computed c("calc(100% / 11)");
+  ASSERT_NE(c.root, nullptr);
+  ASSERT_EQ(c.root->kind, GMARK_CSS_VAL_PERCENTAGE);
+  EXPECT_EQ(c.root->flags & GMARK_CSS_VFLAG_MATH, 0u);
+  EXPECT_EQ(c.root->number, 100.0 / 11.0);
+  EXPECT_NE(c.root->number_lo, 0.0) << "100 / 11 is not a double: the number is its rounding and number_lo the rest";
+  // the sum of the two is 100 / 11 to about 104 bits: eleven times it is 100
+  const css_dd eleven = css_dd_mul_d(css_dd{c.root->number, c.root->number_lo}, 11.0);
+  EXPECT_EQ(eleven.hi, 100.0);
+  EXPECT_LT(std::fabs(eleven.lo), 1e-26);
+  // a percentage that is written is a double and has no remainder
+  Computed t("9.0909090909090917%");
+  ASSERT_NE(t.root, nullptr);
+  EXPECT_EQ(t.root->number_lo, 0.0);
+  // nor does one that a calculation did not fold
+  Computed e("calc(25% + 25%)");
+  ASSERT_NE(e.root, nullptr);
+  EXPECT_EQ(e.root->number, 50.0);
+  EXPECT_EQ(e.root->number_lo, 0.0);
+}
+
+TEST(CssLengthPercentage, AFoldedPercentageIsResolvedOnceAndAGridTieStaysATie) {
+  double px = NAN;
+  Computed c("calc(100% / 11)");
+  ASSERT_NE(c.root, nullptr);
+  ASSERT_TRUE(gmark_css_percentage_resolve(c.root, kTieBasis, &px));
+  EXPECT_EQ(px, kTie) << "100% / 11 of 11 * kTie is kTie";
+  EXPECT_NE(c.root->number * kTieBasis / 100.0, kTie) << "the double arithmetic over the rounded percentage is not: the case is a discriminating one";
+  // a written percentage is the nearest double to p * basis / 100
+  Computed w("50%");
+  ASSERT_NE(w.root, nullptr);
+  ASSERT_TRUE(gmark_css_percentage_resolve(w.root, 3.0, &px));
+  EXPECT_EQ(px, 1.5);
+  // what is not a percentage, and no place to put the answer, are refused
+  Computed len("5px");
+  ASSERT_NE(len.root, nullptr);
+  px = 7.0;
+  EXPECT_FALSE(gmark_css_percentage_resolve(len.root, 3.0, &px));
+  EXPECT_EQ(px, 7.0);
+  EXPECT_FALSE(gmark_css_percentage_resolve(nullptr, 3.0, &px));
+  EXPECT_FALSE(gmark_css_percentage_resolve(c.root, 3.0, nullptr));
+}
+
+TEST(CssLengthPercentage, ASumOfFoldedLeavesAndAProductOfFoldedNumbersKeepTheirRemainders) {
+  for (const char * text : {"calc(50% / 11 + 50% / 11)", "calc(100% / 11 * 3 / 3)", "calc(-1 * -100% / 11)", "calc(3 * 100% / 11 / 3)"}) {
+    Computed c(text);
+    ASSERT_NE(c.root, nullptr) << text;
+    ASSERT_EQ(c.root->kind, GMARK_CSS_VAL_PERCENTAGE) << text;
+    double px = NAN;
+    ASSERT_TRUE(gmark_css_percentage_resolve(c.root, kTieBasis, &px)) << text;
+    EXPECT_EQ(px, kTie) << text;
+  }
+}
+
+TEST(CssLengthPercentage, ATreeThatKeepsAFoldedLeafResolvesItExactly) {
+  for (const char * text : {"min(100% / 11, 1000000000px)", "max(100% / 11, -1000000000px)", "calc(100% / 11 + 0px)", "calc(100% / 11 + 1px - 1px)", "clamp(0px, 100% / 11, 1000000000px)"}) {
+    Computed c(text);
+    ASSERT_NE(c.root, nullptr) << text;
+    ASSERT_TRUE(c.root->flags & GMARK_CSS_VFLAG_MATH) << text << ": a calculation with a percentage and a length stays a calculation";
+    EXPECT_EQ(resolve_math(c.root, kTieBasis), kTie) << text;
+  }
+}
+
+TEST(CssLengthPercentage, ANegativeFoldedPercentageIsTheTieOfTheOppositeSign) {
+  Computed c("calc(-100% / 11)");
+  ASSERT_NE(c.root, nullptr);
+  double px = NAN;
+  ASSERT_TRUE(gmark_css_percentage_resolve(c.root, kTieBasis, &px));
+  EXPECT_EQ(px, -kTie);
+  Computed n("calc(-1 * (100% / 11 + 0px))");
+  ASSERT_NE(n.root, nullptr);
+  EXPECT_EQ(resolve_math(n.root, kTieBasis), -kTie);
+}
+
 }  // namespace

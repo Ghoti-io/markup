@@ -116,7 +116,8 @@ def main(argv):
                     print("control: both gates pass")
                 continue
             gate, target = plant[4], plant[5]
-            cmd = audit + ["--classes", target] if gate == "audit" else tree
+            # the boundary ties are a part of the `tie` class, reported and bounded on their own row (`tie-edge`)
+            cmd = audit + ["--classes", "tie" if target == "tie-edge" else target] if gate == "audit" else tree
             run = sh(cmd, cwd=ROOT)
             seen = run.returncode == 1 and (target + ":") in run.stderr
             print("%s: %s" % (name, "seen to fail (%s gate: %s)" % (gate, target) if seen else "NOT SEEN: the %s gate exited %d and did not name %s" % (gate, run.returncode, target)))

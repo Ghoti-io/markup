@@ -126,8 +126,25 @@ bool css_cv_length_px(css_state * st, const GMARK_CSS_Value * v, double * px) {
   if (!css_st_unit_ratio(st, v->unit, &num, &den)) {
     return false;
   }
-  /* the length is `number * num / den` rounded once: a viewport or container unit is a hundredth of a size, and a hundredth is not a double */
+  /* the length is `number * num / den` rounded once: a viewport or container unit is a hundredth of a size, and a hundredth is not a double; a number a calculation
+     folded (`10em / 3`) is the sum of two doubles, which is what is multiplied */
+  if (v->number_lo != 0.0 && v->number != 0.0 && css_exact_ok3(v->number, num, den)) {
+    *px = css_dd_value(css_dd_div(css_dd_mul_d(((css_dd){v->number, v->number_lo}), num), css_dd_from(den)));
+    return true;
+  }
   *px = den == 1.0 ? v->number * num : css_exact_mul_div(v->number, num, den);
+  return true;
+}
+
+bool gmark_css_percentage_resolve(const GMARK_CSS_Value * value, double basis, double * px) {
+  if (!value || !px || value->kind != GMARK_CSS_VAL_PERCENTAGE) {
+    return false;
+  }
+  if (value->number_lo != 0.0 && value->number != 0.0 && basis != 0.0 && css_exact_ok3(value->number, basis, 100.0)) {
+    *px = css_dd_value(css_dd_div(css_dd_mul_d(((css_dd){value->number, value->number_lo}), basis), css_dd_from(100.0)));
+    return true;
+  }
+  *px = css_exact_mul_div(value->number, basis, 100.0);
   return true;
 }
 
@@ -734,23 +751,33 @@ static bool anchor_unresolvable(css_state * st, GMARK_CSS_Property_Id property, 
   return css_val_is_keyword(av, "normal") && css_val_is_keyword(gmark_css_value_set_root(st->style->vals[area - 1]), "none");
 }
 
+/// A leaf the rebuild just made, with the remainder of the leaf it stands for (GMARK_CSS_Math_Node::value_lo); the node is not shared yet.
+static const GMARK_CSS_Math_Node * mr_with_lo(const GMARK_CSS_Math_Node * n, double lo) {
+  if (n && lo != 0.0) {
+    ((GMARK_CSS_Math_Node *)n)->value_lo = lo;
+  }
+  return n;
+}
+
 /// One node of the calculation with its operands (already rebuilt) made again.
 static const GMARK_CSS_Math_Node * mr_node(cv_walk * w, mrebuild * r, const GMARK_CSS_Math_Node * n, const GMARK_CSS_Math_Node * const * args) {
   mbuilder * mb = &r->mb;
   switch (n->op) {
   case GMARK_CSS_MATH_NUMBER:
-    return mk_number(mb, n->value);
+    return mr_with_lo(mk_number(mb, n->value), n->value_lo);
   case GMARK_CSS_MATH_PERCENT:
     mb->saw_percent = true;
-    return mk_percent(mb, n->value);
+    return mr_with_lo(mk_percent(mb, n->value), n->value_lo);
   case GMARK_CSS_MATH_DIMENSION: {
     double v = n->value;
+    double lo = n->value_lo;
     GMARK_CSS_Unit unit = n->unit;
     if (!gmark_css_unit_is_absolute(unit)) {
       GMARK_CSS_Value tmp;
       memset(&tmp, 0, sizeof tmp);
       tmp.kind = GMARK_CSS_VAL_DIMENSION;
       tmp.number = n->value;
+      tmp.number_lo = n->value_lo;
       tmp.unit = unit;
       double px = 0;
       if (!css_cv_length_px(w->st, &tmp, &px)) {
@@ -758,9 +785,10 @@ static const GMARK_CSS_Math_Node * mr_node(cv_walk * w, mrebuild * r, const GMAR
         return NULL;
       }
       v = px;
+      lo = 0.0; /* the length in px is the one rounding */
       unit = GMARK_CSS_UNIT_PX;
     }
-    return mk_dimension(mb, v, unit);
+    return mr_with_lo(mk_dimension(mb, v, unit), lo);
   }
   case GMARK_CSS_MATH_UNRESOLVED: {
     /* sibling-index() and sibling-count() are numbers the element tree answers (the callbacks of that name); a computation with no table for the tree fails
@@ -940,7 +968,8 @@ static GMARK_CSS_Status leaf_math(cv_walk * w, const GMARK_CSS_Value * src, GMAR
       }
     }
     else if (root->op == GMARK_CSS_MATH_PERCENT) {
-      css_v_percentage(out, v);
+      /* the remainder is kept only for the value the leaf has: a value the slot's range clamped is another number */
+      css_v_percentage_dd(out, v, v == root->value ? root->value_lo : 0.0);
     }
     else {
       css_v_dimension(out, v, root->unit);

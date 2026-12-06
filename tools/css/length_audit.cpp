@@ -33,7 +33,7 @@
  * `medium`), cqw cqh); the declarations of the ancestors from the root down, separated by ` @@ ` (`-` for none); the declarations of the
  * element; the property whose computed value is read; the percentage basis in px (`-` for none). The answer is `id`, a tab, and either
  * `px` and the number as a hexadecimal float (a length that is one number, or a calculation that was resolved against the basis through
- * gmark_css_math_resolve()), `num`, `pct` and the same, `tree` (a calculation that is still one: no basis was given), or `err` and what
+ * gmark_css_math_resolve()), `num`, `pct` (the number, its remainder, and the length gmark_css_percentage_resolve() makes of it against the basis, `-` for none) and the same, `tree` (a calculation that is still one: no basis was given), or `err` and what
  * the library said.
  *
  * The answers of `tree` are `property`, a tab, the probe, a tab, and a verdict: `ok`, `collapsed` (the value has no calculation and no
@@ -154,12 +154,13 @@ const GMARK_CSS_Registry * registry() {
 }
 
 /// The chain of styles of the ancestors and the element; the last is returned in `out`.
-bool compute_chain(const GMARK_CSS_Compute_Context * cc, const std::vector<std::string> & texts, Style & out, std::string * why) {
+bool compute_chain(const GMARK_CSS_Compute_Context * cc, const std::vector<std::string> & texts, Style & out, std::string * why,
+    const GMARK_CSS_Registry * reg = nullptr) {
   std::vector<Style> keep(texts.size());
   const GMARK_CSS_Computed_Style * parent = nullptr;
   for (size_t i = 0; i < texts.size(); i++) {
     GMARK_CSS_Declaration_Block * b = nullptr;
-    if (gmark_css_block_new(registry(), nullptr, &b) != GMARK_CSS_OK) {
+    if (gmark_css_block_new(reg ? reg : registry(), nullptr, &b) != GMARK_CSS_OK) {
       *why = "no block";
       return false;
     }
@@ -262,7 +263,18 @@ int audit() {
       std::printf("%s\tnum\t%s\n", id.c_str(), hexd(root->number).c_str());
     }
     else if (root->kind == GMARK_CSS_VAL_PERCENTAGE && !(root->flags & GMARK_CSS_VFLAG_MATH)) {
-      std::printf("%s\tpct\t%s\n", id.c_str(), hexd(root->number).c_str());
+      // The percentage is the number and the remainder a fold left (`calc(100% / 9)`); the length layout makes of it is the library's own answer.
+      std::string px = "-";
+      if (f[5] != "-") {
+        double length = 0.0;
+        if (!gmark_css_percentage_resolve(root, std::strtod(f[5].c_str(), nullptr), &length)) {
+          std::printf("%s\terr\tgmark_css_percentage_resolve refused a percentage\n", id.c_str());
+          gmark_css_compute_context_free(cc);
+          continue;
+        }
+        px = hexd(length);
+      }
+      std::printf("%s\tpct\t%s\t%s\t%s\n", id.c_str(), hexd(root->number).c_str(), hexd(root->number_lo).c_str(), px.c_str());
     }
     else if ((root->flags & GMARK_CSS_VFLAG_MATH) && root->math) {
       if (f[5] == "-") {
@@ -310,6 +322,7 @@ struct Probe {
   double basis;        // the percentage basis the calculation is resolved with (PERCENT)
   double expect;       // what the calculation resolves to against `basis` (PERCENT, LENGTH)
   const char * text;   // a word the serialization of a kept calculation holds (SYMBOL)
+  bool exact = false;  // the number must be exactly `expect`, not within a rounding of it: a calculation that folds to a number a double cannot hold (PERCENT, LENGTH)
 };
 
 // Borders, outlines and rules have no width under a style of `none`: every probe is made of elements that have a style.
@@ -328,6 +341,13 @@ const Probe kProbes[] = {
     {"anchor-size", SYMBOL, "calc(anchor-size(--a width) + 5px)", "-", "position: absolute", 0.0, 0.0, "anchor-size(--a width)"},
     {"calc-size", SYMBOL, "calc-size(auto, size + 5px)", "-", "", 0.0, 0.0, "size"},
     {"length", LENGTH, "calc(5px + 2em)", "font-size: 10px", "font-size: 20px", 0.0, 45.0, nullptr},
+};
+
+// What a registered custom property is asked besides: a calculation that folds to a number a double cannot hold (a third, an eleventh of a percentage), which must come
+// out as the nearest double and not as a number with fewer digits. The probes of the properties of the registry take them as the control of the registered route.
+const Probe kPrecisionProbes[] = {
+    {"fold-percent", PERCENT, "calc(100% / 11)", "-", "", 1100.0, 100.0, nullptr, true},
+    {"fold-length", LENGTH, "calc(1px / 3)", "-", "", 0.0, 1.0 / 3.0, nullptr, true},
 };
 
 // A length inside a function of a value: the arguments of these are lengths and percentages of the property's own grammar, and `@` is the calculation.
@@ -367,7 +387,8 @@ const Form kForms[] = {
     {"shape-inside", "linear-gradient(red @, blue)", true},
 };
 
-void walk(const GMARK_CSS_Value * v, std::vector<const GMARK_CSS_Value *> & maths, std::vector<const GMARK_CSS_Value *> & numbers, size_t & percentages) {
+void walk(const GMARK_CSS_Value * v, std::vector<const GMARK_CSS_Value *> & maths, std::vector<const GMARK_CSS_Value *> & numbers, size_t & percentages,
+    std::vector<const GMARK_CSS_Value *> * percent_values = nullptr) {
   if (!v) {
     return;
   }
@@ -376,12 +397,15 @@ void walk(const GMARK_CSS_Value * v, std::vector<const GMARK_CSS_Value *> & math
   }
   else if (v->kind == GMARK_CSS_VAL_PERCENTAGE) {
     percentages++;
+    if (percent_values) {
+      percent_values->push_back(v);
+    }
   }
   else if (v->kind == GMARK_CSS_VAL_DIMENSION && v->unit == GMARK_CSS_UNIT_PX) {
     numbers.push_back(v);
   }
   for (size_t i = 0; i < v->child_count; i++) {
-    walk(&v->children[i], maths, numbers, percentages);
+    walk(&v->children[i], maths, numbers, percentages, percent_values);
   }
 }
 
@@ -389,21 +413,42 @@ bool close_to(double a, double b) {
   return std::fabs(a - b) <= 1e-9 * (1.0 + std::fabs(b));
 }
 
+/// Whether a number is the one the probe means: within a rounding of it, or exactly it where the probe says it must be (a calculation that folds to a number a double cannot hold).
+bool same_as(double a, const Probe & p) {
+  return p.exact ? a == p.expect : close_to(a, p.expect);
+}
+
 /// What the computed value of one property is, against the probe: "ok", or "collapsed" / "wrong" and what was seen.
 std::string judge(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id pid, const Probe & p) {
   const GMARK_CSS_Value * root = gmark_css_computed_root(style, pid);
-  std::vector<const GMARK_CSS_Value *> maths, numbers;
+  std::vector<const GMARK_CSS_Value *> maths, numbers, percent_values;
   size_t percentages = 0;
-  walk(root, maths, numbers, percentages);
+  walk(root, maths, numbers, percentages, &percent_values);
   if (p.kind == LENGTH) {
     for (const GMARK_CSS_Value * n : numbers) {
-      if (close_to(n->number, p.expect)) {
+      if (same_as(n->number, p)) {
         return "ok";
       }
     }
     char buf[128];
     std::snprintf(buf, sizeof buf, "expected %.17g px as a number; %zu calculations, %zu numbers", p.expect, maths.size(), numbers.size());
     return std::string("wrong\t") + buf;
+  }
+  if (maths.empty() && p.kind == PERCENT && !percent_values.empty()) {
+    // a calculation that folded to one percentage is that percentage, kept as a percentage: layout resolves it against the basis (gmark_css_percentage_resolve())
+    std::string got;
+    for (const GMARK_CSS_Value * pv : percent_values) {
+      double px = 0.0;
+      if (gmark_css_percentage_resolve(pv, p.basis, &px) && same_as(px, p)) {
+        return "ok";
+      }
+      char buf[64];
+      std::snprintf(buf, sizeof buf, "%s%.17g", got.empty() ? "" : ",", px);
+      got += buf;
+    }
+    char buf[96];
+    std::snprintf(buf, sizeof buf, "expected %.17g, got ", p.expect);
+    return std::string("wrong\t") + buf + got;
   }
   if (maths.empty()) {
     return std::string("collapsed\t") + (root ? gmark_css_val_kind_name(root->kind) : "no value");
@@ -424,7 +469,7 @@ std::string judge(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id 
     double v = 0.0;
     bool resolved = false;
     if (gmark_css_math_resolve(m->math, &menv, nullptr, &v, &resolved) == GMARK_CSS_OK && resolved) {
-      if (close_to(v, p.expect)) {
+      if (same_as(v, p)) {
         return "ok";
       }
       char buf[64];
@@ -438,6 +483,183 @@ std::string judge(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id 
   char buf[96];
   std::snprintf(buf, sizeof buf, "expected %.17g, got ", p.expect);
   return std::string("wrong\t") + (p.kind == SYMBOL ? "no calculation holding " + std::string(p.text) + ", got " : std::string(buf)) + seen;
+}
+
+/* ---- registered custom properties ----------------------------------------------------------------------- */
+
+/// A registry that registers `--x` with a syntax, by the caller (`CSS.registerProperty()`) or by an `@property` rule, and a context that computes with it.
+struct CustomWorld {
+  GMARK_CSS_Registry * reg = nullptr;
+  GMARK_CSS_Tree * sheet = nullptr;
+  GMARK_CSS_At_Property_Set * rules = nullptr;
+  GMARK_CSS_Compute_Context * cc = nullptr;
+  EnvSpec spec;
+  CustomWorld() = default;
+  CustomWorld(const CustomWorld &) = delete;
+  CustomWorld & operator=(const CustomWorld &) = delete;
+  ~CustomWorld() {
+    gmark_css_compute_context_free(cc);
+    gmark_css_at_property_set_free(rules);
+    gmark_css_tree_free(sheet);
+    gmark_css_registry_free(reg);
+  }
+  bool build(const std::string & syntax, bool by_rule, std::string * why) {
+    GMARK_CSS_Compute_Options options = gmark_css_compute_options_default();
+    if (by_rule) {
+      if (gmark_css_registry_new(nullptr, &reg) != GMARK_CSS_OK || gmark_css_at_property_set_new(reg, nullptr, &rules) != GMARK_CSS_OK) {
+        *why = "no registry for the rule";
+        return false;
+      }
+      const std::string css = "@property --x { syntax: \"" + syntax + "\"; inherits: true }";
+      GMARK_CSS_At_Property_Result res;
+      memset(&res, 0, sizeof res);
+      if (gmark_css_parse_stylesheet(css.data(), css.size(), nullptr, &sheet, nullptr) != GMARK_CSS_OK || gmark_css_at_property_collect(rules, sheet, &res) != GMARK_CSS_OK ||
+          gmark_css_at_property_count(rules) != 1) {
+        *why = "the @property rule was not taken";
+        return false;
+      }
+      options.property_rules = rules;
+    }
+    else {
+      GMARK_CSS_Registry_Builder * builder = nullptr;
+      GMARK_CSS_Custom_Def def;
+      memset(&def, 0, sizeof def);
+      def.name = "--x";
+      def.syntax = syntax.c_str();
+      def.inherits = true;
+      if (gmark_css_registry_builder_new(nullptr, &builder) != GMARK_CSS_OK || gmark_css_registry_register_custom(builder, &def, nullptr) != GMARK_CSS_OK ||
+          gmark_css_registry_freeze(builder, &reg, nullptr) != GMARK_CSS_OK) {
+        gmark_css_registry_builder_free(builder);
+        *why = "the registration was refused";
+        return false;
+      }
+    }
+    spec.env = gmark_css_environment_default();
+    spec.env.user = &spec;
+    GMARK_CSS_Compute_Result cres;
+    memset(&cres, 0, sizeof cres);
+    if (gmark_css_compute_context_new(reg, &spec.env, &options, &cc, &cres) != GMARK_CSS_OK) {
+      *why = "no context";
+      return false;
+    }
+    return true;
+  }
+};
+
+/// The probes through a registered custom property: `--x: <probe>` computed under a registration of `<length>` or `<length-percentage>` (by the caller and by an `@property`
+/// rule), the computed value of `--x` read as text, and that text declared as `margin-left` and judged as the probe is for a property of the registry. A computed value that
+/// has lost the percentage or the layout-time size of the declaration reads back as a number, and is `collapsed`; a value the syntax does not take is `rejected`.
+void custom_probes() {
+  struct Syntax {
+    const char * text;
+    bool percent;  // a percentage is a value of the syntax
+  };
+  const Syntax syntaxes[] = {{"<length>", false}, {"<length-percentage>", true}};
+  const GMARK_CSS_Property_Id pid = gmark_css_registry_find_property(registry(), "margin-left", 11);
+  EnvSpec spec;
+  spec.env = gmark_css_environment_default();
+  spec.env.user = &spec;
+  GMARK_CSS_Compute_Context * plain = nullptr;
+  GMARK_CSS_Compute_Result cres;
+  memset(&cres, 0, sizeof cres);
+  if (gmark_css_compute_context_new(registry(), &spec.env, nullptr, &plain, &cres) != GMARK_CSS_OK) {
+    std::printf("--x\t-\terr\tno context\n");
+    return;
+  }
+  std::vector<const Probe *> probes;
+  for (const Probe & p : kProbes) {
+    probes.push_back(&p);
+  }
+  for (const Probe & p : kPrecisionProbes) {
+    probes.push_back(&p);
+  }
+  // The control: the same precision probes declared on `margin-left` itself, where the calculation is not text in between.
+  for (const Probe & p : kPrecisionProbes) {
+    Style style;
+    std::string why;
+    if (!compute_chain(plain, {std::string(kStyles) + "; margin-left: " + p.value}, style, &why)) {
+      std::printf("margin-left(control)\t%s\terr\t%s\n", p.name, why.c_str());
+      continue;
+    }
+    std::printf("margin-left(control)\t%s\t%s\n", p.name, judge(style.s, pid, p).c_str());
+  }
+  for (const Syntax & syn : syntaxes) {
+    for (int route = 0; route < 4; route++) {
+      const int by_rule = route & 1;
+      const bool inherited = route >= 2;
+      const std::string name = std::string("--x(") + syn.text + (by_rule ? ", @property" : ", registered") + (inherited ? ", inherited)" : ")");
+      CustomWorld world;
+      std::string why;
+      if (!world.build(syn.text, by_rule != 0, &why)) {
+        std::printf("%s\t-\terr\t%s\n", name.c_str(), why.c_str());
+        continue;
+      }
+      for (const Probe * pp : probes) {
+        const Probe & p = *pp;
+        // An inherited value is the computed value of the parent's: `em` is the parent's, so a probe that holds one is not asked.
+        if (inherited && std::strstr(p.value, "em")) {
+          continue;
+        }
+        std::vector<std::string> chain;
+        if (inherited) {
+          chain.push_back(std::string(kStyles) + "; --x: " + p.value);
+          chain.push_back("-");
+        }
+        else {
+          if (std::strcmp(p.parent, "-") != 0) {
+            chain.push_back(p.parent);
+          }
+          std::string own = kStyles;
+          if (p.own[0]) {
+            own += std::string("; ") + p.own;
+          }
+          own += std::string("; --x: ") + p.value;
+          chain.push_back(own);
+        }
+        Style style;
+        if (!compute_chain(world.cc, chain, style, &why, world.reg)) {
+          std::printf("%s\t%s\terr\t%s\n", name.c_str(), p.name, why.c_str());
+          continue;
+        }
+        const GMARK_CSS_Custom_Value * value = nullptr;
+        if (!gmark_css_computed_custom_find(style.s, "--x", 3, &value)) {
+          // the declaration is not a value of the syntax: the property is invalid at computed-value time and is the guaranteed-invalid value. A percentage is not a
+          // `<length>`; `anchor-size()` and `calc-size()` are not a value of any syntax (the size is the box's, which a custom property has none of: they are read through
+          // `var()` of an unregistered property, probed with the registry's properties above).
+          const bool expected = (p.kind == PERCENT && !syn.percent) || p.kind == SYMBOL;
+          std::printf("%s\t%s\t%s\n", name.c_str(), p.name, expected ? "rejected" : "collapsed\tthe value of the syntax was dropped");
+          continue;
+        }
+        char * text = nullptr;
+        size_t length = 0;
+        if (gmark_css_custom_value_text(value, nullptr, &text, &length) != GMARK_CSS_OK) {
+          std::printf("%s\t%s\terr\tno text\n", name.c_str(), p.name);
+          continue;
+        }
+        const std::string computed(text, length);
+        gmark_css_serialize_buffer_free(nullptr, text);
+        // the value `--x` computed to, declared where layout reads it: in the element of the probe
+        std::vector<std::string> again;
+        if (!inherited && std::strcmp(p.parent, "-") != 0) {
+          again.push_back(p.parent);
+        }
+        std::string own2 = kStyles;
+        if (!inherited && p.own[0]) {
+          own2 += std::string("; ") + p.own;
+        }
+        own2 += "; margin-left: " + computed;
+        again.push_back(own2);
+        Style read;
+        if (!compute_chain(plain, again, read, &why)) {
+          std::printf("%s\t%s\terr\tthe computed value `%s` is not a value of margin-left (%s)\n", name.c_str(), p.name, computed.c_str(), why.c_str());
+          continue;
+        }
+        const std::string verdict = judge(read.s, pid, p);
+        std::printf("%s\t%s\t%s%s\n", name.c_str(), p.name, verdict.c_str(), verdict == "ok" ? "" : (std::string("\t`") + computed + "`").c_str());
+      }
+    }
+  }
+  gmark_css_compute_context_free(plain);
 }
 
 int tree(int argc, char ** argv) {
@@ -661,6 +883,7 @@ int tree(int argc, char ** argv) {
       std::printf("%s\t%s\t%s\n", fm.property, label.c_str(), judge(style.s, pid, p).c_str());
     }
   }
+  custom_probes();
   gmark_css_compute_context_free(cc);
   return 0;
 }

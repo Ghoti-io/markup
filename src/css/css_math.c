@@ -1497,16 +1497,17 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
     const mnode * n = f->n;
     switch (n->op) {
     case GMARK_CSS_MATH_NUMBER:
-      PUSHV(n->value);
+      PUSHD(((css_dd){n->value, n->value_lo})); /* a number a fold made keeps its remainder (GMARK_CSS_Math_Node::value_lo) */
       nf--;
       continue;
     case GMARK_CSS_MATH_DIMENSION: {
       double v = n->value;
+      const css_dd vd = {n->value, n->value_lo};
       if (!gmark_css_unit_is_absolute(n->unit)) {
         double size, num = 0.0, den = 1.0;
         if (env && env->unit_ratio && env->unit_ratio(env->user, n->unit, &num, &den)) {
           if (css_exact_ok3(v, num, den) && v != 0.0 && num != 0.0) {
-            PUSHD(css_dd_div(css_dd_mul_d(css_dd_from(v), num), css_dd_from(den))); /* not rounded until the calculation is */
+            PUSHD(css_dd_div(css_dd_mul_d(vd, num), css_dd_from(den))); /* not rounded until the calculation is */
             nf--;
             continue;
           }
@@ -1520,6 +1521,11 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
           v *= size;
         }
       }
+      else if (vd.lo != 0.0) {
+        PUSHD(vd);
+        nf--;
+        continue;
+      }
       PUSHV(v);
       nf--;
       continue;
@@ -1530,7 +1536,8 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
         break;
       }
       if (css_exact_ok3(n->value, env->percent_basis, 100.0) && n->value != 0.0 && env->percent_basis != 0.0) {
-        PUSHD(css_dd_div(css_dd_mul_d(css_dd_from(n->value), env->percent_basis), css_dd_from(100.0))); /* p / 100 * basis, not rounded until the calculation is */
+        /* p / 100 * basis, not rounded until the calculation is; p is the leaf's double and the remainder a fold left (`100% / 9` is not a double) */
+        PUSHD(css_dd_div(css_dd_mul_d(((css_dd){n->value, n->value_lo}), env->percent_basis), css_dd_from(100.0)));
       }
       else {
         PUSHV(css_exact_mul_div(n->value, env->percent_basis, 100.0));

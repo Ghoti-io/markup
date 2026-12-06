@@ -408,6 +408,10 @@ struct GMARK_CSS_Value {
                                     ///< [1,inf]>`): the ranges, as `range_set_count` pairs of (lower, upper), starting with the one that matched, or NULL. The value is
                                     ///< clamped to the nearest bound of the union, a tie to the lower one, instead of to `range_lo`/`range_hi`.
   size_t range_set_count;           ///< The number of pairs in `range_set`.
+  double number_lo;                 ///< A computed percentage that a calculation folded: `number + number_lo` is its exact value (an unevaluated sum of two
+                                    ///< doubles, `number` being the sum rounded), so that a percentage such as `calc(100% / 9)` is rounded once, where it is resolved
+                                    ///< against a basis (gmark_css_percentage_resolve()). Zero for a value that was read as a token and for every value that is not a
+                                    ///< folded percentage; nothing but gmark_css_percentage_resolve() reads it.
 };
 
 /** @brief A set of typed values and the memory they live in (the struct is private). */

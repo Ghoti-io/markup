@@ -186,6 +186,11 @@ struct GMARK_CSS_Math_Node {
   size_t kid_count;                          ///< Their number.
   GMARK_CSS_String text;                     ///< SYMBOL and UNRESOLVED; RANDOM: the key as written (empty when there is none).
   GMARK_CSS_Span span;                       ///< The source of a leaf or a function (the zero span for a made node).
+  /** The leaves' remainder: the exact value of a leaf is the unevaluated sum `value + value_lo` (two doubles, about 104 bits), where `value` is that sum rounded to a double.
+   *  Zero for a leaf that was read as one token. A leaf that the simplification made (`100% / 9`, a sum of percentages, a number times a dimension) keeps what the double
+   *  rounding would lose, so that the calculation is rounded once, where it is resolved against a basis or a unit's size (gmark_css_math_resolve()), and not at every fold.
+   *  Nothing but the arithmetic reads it: the serialization, the types, the comparisons of min() and max() and the functions use `value`. */
+  double value_lo;
 };
 
 /**

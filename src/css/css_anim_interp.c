@@ -532,6 +532,7 @@ static const GMARK_CSS_Value * blend(bctx * c, const GMARK_CSS_Value * a, const 
         r = gmath_floor(r + 0.5);
       }
       v->number = r;
+      v->number_lo = 0.0; /* the blend of two numbers is a number of its own: the remainder of `a` is not its */
       v->unit = unit;
       v->flags = 0;
       v->component = 0;

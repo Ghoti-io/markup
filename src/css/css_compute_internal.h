@@ -117,6 +117,8 @@ void css_v_integer(GMARK_CSS_Value * v, double number);
 /** The value `v` of a calculation clamped to the range of its slot (the union of ranges when `src` has a `range_set`: the nearest bound, a tie to the lower). */
 double css_value_clamp(const GMARK_CSS_Value * src, double v);
 void css_v_percentage(GMARK_CSS_Value * v, double number);
+/// A percentage whose exact value is `number + remainder` (GMARK_CSS_Value::number_lo): what a calculation that folded to one percentage leaves.
+void css_v_percentage_dd(GMARK_CSS_Value * v, double number, double remainder);
 void css_v_dimension(GMARK_CSS_Value * v, double number, GMARK_CSS_Unit unit);
 /// A list whose children array is `kids` (already in the arena or in a set the builder depends on).
 void css_v_list(GMARK_CSS_Value * v, const GMARK_CSS_Value * kids, size_t n, GMARK_CSS_List_Separator sep);

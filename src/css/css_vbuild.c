@@ -143,6 +143,12 @@ void css_v_percentage(GMARK_CSS_Value * v, double number) {
   v->kind = GMARK_CSS_VAL_PERCENTAGE;
   v->interp = GMARK_CSS_INTERP_PERCENTAGE;
   v->number = number;
+  v->number_lo = 0.0;
+}
+
+void css_v_percentage_dd(GMARK_CSS_Value * v, double number, double remainder) {
+  css_v_percentage(v, number);
+  v->number_lo = remainder;
 }
 
 void css_v_dimension(GMARK_CSS_Value * v, double number, GMARK_CSS_Unit unit) {

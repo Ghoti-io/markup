@@ -283,7 +283,7 @@ def ulp_of(f):
 
 
 class Case:
-    __slots__ = ("id", "klass", "env", "chain", "decl", "prop", "basis", "exact", "scale", "css", "steps")
+    __slots__ = ("id", "klass", "env", "chain", "decl", "prop", "basis", "exact", "scale", "css", "steps", "tag")
 
     def __init__(self, **kw):
         for k in self.__slots__:
@@ -307,31 +307,59 @@ def sink_declaration(prop, node):
     return "%s: %s" % (prop, css)
 
 
-def tie_case(g, env):
-    """An expression whose exact value is a tie of the 2^-20 snap, written so that the order of operations matters; (node, basis)."""
+TIE_FORMS = 9
+EDGE_RESIDUES = (0, (1 << 14) - 1)
+
+
+def tie_case(g, env, edge=None):
+    """An expression whose exact value is a tie of the 2^-20 snap, written so that the order of operations matters; (node, basis, tag).
+
+    The tie is halfway between the points m and m+1 of the 2^-20 grid and rounds (half away from zero) to m+1. Layout then truncates to a multiple of
+    2^14 (1/64 px). A one-step miss of the tie changes the 1/64 result only beside a boundary: where m mod 2^14 is 2^14-1 the exact value rounds up
+    to k/64 and a miss low truncates to (k-1)/64; where it is 0 a miss high does not cross, but is pinned. `edge` is None for an m drawn over the grid
+    (what a population of ties meets about twice in 16384 draws), or (form, residue) for an m whose residue is forced and a form that is chosen, so
+    that every form meets both residues in a known share. The tag is "edge:<form>:<residue>" or "grid:<form>"."""
     r = g.rng
-    m = r.randint(0, (1 << 20) - 1) + r.choice([0, 0, 1 << 20, 3 << 20, 100 << 20])
+    m = r.randint(0, (1 << 20) - 1)
+    if edge is not None:
+        m = (m & ~((1 << 14) - 1)) | edge[1]
+    m += r.choice([0, 0, 1 << 20, 3 << 20, 100 << 20])
     t = Fraction(2 * m + 1, 1 << 21)  # a dyadic: a double
     T = float(t)
     if r.random() < 0.5:
         T = -T
         t = -t
-    D = r.choice([3, 5, 7, 9, 10, 11, 12, 13, 100, 1000])
-    form = r.randrange(5)
+    # Divisors: the small ones an author writes, and primes and odd numbers for which the double nearest 100 / D is *below* 100 / D (71, 97, 161, 167, 193, 199, 273, 289):
+    # a percentage leaf folded to that double, applied to the basis, lands on the low side of the tie and a one-step miss there changes the layout's result (the other
+    # divisors round their quotient up, where a miss is invisible to round-half-away).
+    D = r.choice([3, 5, 7, 9, 10, 11, 12, 13, 100, 1000, 71, 97, 161, 167, 193, 199, 273, 289])
+    form = r.randrange(TIE_FORMS) if edge is None else edge[0]
+    tag = ("grid:%d" % form) if edge is None else ("edge:%d:%d" % (form, edge[1]))
     basis = "-"
     if form == 0:
-        return Node("(%spx / %d * %d)" % (rep(T), D, D), t, abs(t)), basis
+        return Node("(%spx / %d * %d)" % (rep(T), D, D), t, abs(t)), basis, tag
     if form == 1:
-        return Node("(%spx * %d / %d)" % (rep(T), D, D), t, abs(t)), basis
+        return Node("(%spx * %d / %d)" % (rep(T), D, D), t, abs(t)), basis, tag
     if form == 2:
-        return Node("(%s * %dpx / %d)" % (rep(T), D, D), t, abs(t)), basis
+        return Node("(%s * %dpx / %d)" % (rep(T), D, D), t, abs(t)), basis, tag
     if form == 3:
         basis = float(abs(t) * D)
         sign = "-" if t < 0 else ""
-        return Node("(%s100%% / %d)" % (sign, D), t, abs(t)), basis
+        return Node("(%s100%% / %d)" % (sign, D), t, abs(t)), basis, tag
     basis = float(abs(t) * D)
     sign = "-" if t < 0 else ""
-    return Node("(%s%d%% / %d * 100 / %d)" % (sign, D, D, D), t, abs(t)), basis
+    if form == 4:
+        return Node("(%s%d%% / %d * 100 / %d)" % (sign, D, D, D), t, abs(t)), basis, tag
+    # The forms that fold a percentage leaf again, or keep it in a tree: its remainder must survive a sum of leaves, a product of folded numbers, a min()/max() that
+    # keeps the leaf, and a sum with a length that does not merge with it.
+    if form == 5:
+        return Node("(%s50%% / %d + %s50%% / %d)" % (sign, D, sign, D), t, abs(t)), basis, tag
+    if form == 6:
+        return Node("(%s100%% / %d * 3 / 3)" % (sign, D), t, abs(t)), basis, tag
+    if form == 7:
+        fn = "max" if t < 0 else "min"
+        return Node("%s(%s100%% / %d, %s1000000000px)" % (fn, sign, D, sign), t, abs(t)), basis, tag
+    return Node("(%s100%% / %d + 0px)" % (sign, D), t, abs(t)), basis, tag
 
 
 def make_cases(klass, n, seed):
@@ -342,7 +370,7 @@ def make_cases(klass, n, seed):
         env = g.env()
         efont = Fraction(env["font"])
         prop = rng.choice(SINKS)
-        chain, basis, decl, steps = "-", "-", "", 0
+        chain, basis, decl, steps, tag = "-", "-", "", 0, ""
         if klass == "abs":
             node = g.abs_leaf()
         elif klass == "abs-calc":
@@ -379,7 +407,9 @@ def make_cases(klass, n, seed):
         elif klass == "container":
             node = g.container_leaf(env)
         elif klass == "tie":
-            node, basis = tie_case(g, env)
+            # Every fourth case sits beside a 1/64 boundary: the forms in turn, the two residues alternating.
+            edge = ((i // 8) % TIE_FORMS, EDGE_RESIDUES[(i // 4) % 2]) if i % 4 == 0 else None
+            node, basis, tag = tie_case(g, env, edge)
         else:
             rs, rv = font_size_spec(g, efont, efont) if rng.random() < 0.5 else ("%spx" % rep(env["font"]), efont)
             fs, fv = font_size_spec(g, rv, efont) if rng.random() < 0.7 else ("%spx" % rep(env["font"]), efont)
@@ -446,7 +476,7 @@ def make_cases(klass, n, seed):
         else:
             declaration = (decl + "; " if decl else "") + sink_declaration(prop, node)
             css = node.css
-        cases.append(Case(id="%s:%d" % (klass, i), klass=klass, env=env, chain=chain, decl=declaration, prop=prop, basis=basis, exact=node.val, scale=node.scale, css=css, steps=steps))
+        cases.append(Case(id="%s:%d" % (klass, i), klass=klass, env=env, chain=chain, decl=declaration, prop=prop, basis=basis, exact=node.val, scale=node.scale, css=css, steps=steps, tag=tag))
     return cases
 
 
@@ -502,8 +532,8 @@ def run_driver(exe, cases):
 def judge(case, answer):
     """(error in ulps of the result, error in ulps of the scale, snap20 differs, snap64 differs, error text or None).
 
-    A calculation that simplified to one percentage is answered in percent (`pct`): the error is measured there, in units of the percentage, and the
-    snap is of the length layout makes of it, `p / 100 * basis` taken exactly (the library's part ends at p)."""
+    A calculation that simplified to one percentage is answered in percent (`pct`): the error is measured there, in units of the percentage, of the number
+    and the remainder a fold left together, and the snap is of the length gmark_css_percentage_resolve() makes of it against the basis (`p / 100 * basis`, rounded once)."""
     if answer is None:
         return None, None, False, False, "no answer"
     if answer[0] == "err":
@@ -514,16 +544,20 @@ def judge(case, answer):
     if lib != lib or lib in (math.inf, -math.inf):
         return None, None, False, False, "not finite: %s" % answer[1]
     exact, scale = case.exact, case.scale
+    lib_exact = Fraction(lib)
     if answer[0] == "pct":
-        if case.basis == "-":
+        if case.basis == "-" or len(answer) != 4 or answer[3] == "-":
             return None, None, False, False, "a percentage with no basis"
+        # The percentage is the unevaluated sum of two doubles (the number and the remainder a fold left); the length is the one layout makes of it, which the
+        # library resolves (gmark_css_percentage_resolve(), `p / 100 * basis` rounded once) and the driver prints.
+        lib_exact += Fraction(float.fromhex(answer[2]))
         k = Fraction(100) / Fraction(case.basis)
-        length = Fraction(lib) / k
+        length = Fraction(float.fromhex(answer[3]))
         exact_p, scale_p = exact * k, scale * k
     else:
         length = Fraction(lib)
         exact_p, scale_p = exact, scale
-    err = abs(Fraction(lib) - exact_p)
+    err = abs(lib_exact - exact_p)
     res_ulp = ulp_of(float(exact_p))
     scale_ulp = ulp_of(float(scale_p))
     if err == 0:
@@ -537,6 +571,26 @@ def judge(case, answer):
     ln, l64 = snap(length)
     en, e64 = snap(exact)
     return ur, us, ln != en, l64 != e64, None
+
+
+TIE_FORM_NAMES = ["x/D*D (px)", "x*D/D (px)", "x*Dpx/D", "100%/D (percentage leaf)", "D%/D*100/D (percentage, constant quotient)",
+                  "50%/D + 50%/D (sum of leaves)", "100%/D*3/3 (folded numbers)", "min/max(100%/D, 1e9px) (kept in a tree)", "100%/D + 0px (a sum that does not merge)"]
+
+
+def report_edge(edge, edge_fail, fmt):
+    """The boundary ties, form by form: the cases whose m mod 2^14 is forced to 0 or 2^14-1, and how many snap to another point / another 1/64 px."""
+    print("    boundary ties (m mod 2^14 forced to 0 or 2^14-1): cases / snap20 / snap64, by form and residue")
+    for form in range(TIE_FORMS):
+        parts = []
+        tot = [0, 0, 0]
+        for res in EDGE_RESIDUES:
+            v = edge.get("edge:%d:%d" % (form, res), [0, 0, 0])
+            tot = [a + b for a, b in zip(tot, v)]
+            parts.append("m%%2^14=%-5d %4d / %3d / %3d" % (res, v[0], v[1], v[2]))
+        print("      form %d %-42s %s   total %4d / %3d / %3d" % (form, TIE_FORM_NAMES[form], "   ".join(parts), tot[0], tot[1], tot[2]))
+    print("      all forms: %d / %d / %d" % tuple(sum(v[i] for v in edge.values()) for i in range(3)))
+    for c in edge_fail[:3]:
+        print("    BOUNDARY SNAP64 %s: %s  [env %s]" % (c.tag, fmt(c), env_text(c.env)))
 
 
 def load_bounds(path):
@@ -575,6 +629,8 @@ def main(argv):
         s20 = s64 = 0
         errors = []
         snap_cases = []
+        edge = {}  # tag -> [cases, snap20, snap64] of the boundary ties
+        edge_fail = []
         for c in cases:
             ur, us, d20, d64, why = judge(c, answers.get(c.id))
             if why:
@@ -582,6 +638,13 @@ def main(argv):
                 continue
             s20 += d20
             s64 += d64
+            if c.tag.startswith("edge:"):
+                row = edge.setdefault(c.tag, [0, 0, 0])
+                row[0] += 1
+                row[1] += d20
+                row[2] += d64
+                if d64:
+                    edge_fail.append(c)
             if d64 or d20:
                 snap_cases.append(c)
             if ur > worst_r[0]:
@@ -605,8 +668,23 @@ def main(argv):
             print("    first snap difference: %s  [env %s] [chain %s]" % (fmt(c), env_text(c.env), c.chain))
         for c, why in errors[:5]:
             print("    ERROR %s: %s  (%s)" % (c.id, why, c.decl))
+        if edge:
+            report_edge(edge, edge_fail, fmt)
         if bounds is None:
             continue
+        if edge:
+            e = bounds.get("tie-edge")
+            ne, e20, e64 = (sum(v[i] for v in edge.values()) for i in range(3))
+            if e is None:
+                failures.append("tie-edge: no row in %s" % args.bounds)
+            else:
+                if ne < e["min_cases"]:
+                    failures.append("tie-edge: %d boundary cases answered, the row asks for %d" % (ne, e["min_cases"]))
+                if e20 > e["snap20"]:
+                    failures.append("tie-edge: %d boundary cases snap to another point of the 2^-20 grid, the row allows %d" % (e20, e["snap20"]))
+                if e64 > e["snap64"]:
+                    failures.append("tie-edge: %d boundary cases snap to another 1/64 px, the row allows %d (forms: %s)" % (
+                        e64, e["snap64"], ", ".join(sorted({"form %s" % t.split(":")[1] for t in edge if edge[t][2]}))))
         row = bounds.get(klass)
         if row is None:
             failures.append("%s: no row in %s" % (klass, args.bounds))

@@ -339,6 +339,22 @@ GMARK_API GMARK_CSS_Status gmark_css_computed_value(const GMARK_CSS_Computed_Sty
 /** @brief The root value of the computed value of a property (gmark_css_value_set_root() of the above); NULL where there is none. */
 GMARK_API const GMARK_CSS_Value * gmark_css_computed_root(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property);
 
+/**
+ * @brief The length of a computed percentage against a basis: `p / 100 * basis`, rounded to a double once.
+ *
+ * A percentage that a calculation folded (`calc(100% / 9)`, `calc(50% + 50%)`) is the number `p` and the remainder `p` could not hold
+ * (GMARK_CSS_Value::number_lo); the length is the exact product of both, rounded once, so that a basis for which the length is exactly
+ * halfway between two points of a grid is halfway between them here as well, which `p / 100 * basis` over the double `p` is not. For a
+ * percentage that was read as a token the remainder is zero and the result is the nearest double to `p * basis / 100`. A caller that
+ * resolves a computed percentage against a basis calls this and not its own arithmetic.
+ *
+ * @param value A value of kind GMARK_CSS_VAL_PERCENTAGE (not a calculation).
+ * @param basis The basis in px (any finite or infinite double; the arithmetic is plain double arithmetic outside the range 1e-100 to 1e100).
+ * @param px Receives the length.
+ * @return true; false (nothing written) when `value` is NULL or not a percentage, or `px` is NULL.
+ */
+GMARK_API bool gmark_css_percentage_resolve(const GMARK_CSS_Value * value, double basis, double * px);
+
 /** @brief The used value of `color`: a color, never the keyword. The computed value of `color` is `currentcolor` when that is what the declaration said ("The currentcolor keyword
  *   computes to itself", Color 4), and its used value is then "the resolved inherited value": the used value of `color` of the parent, and at the root the initial value. This is the
  *   color a painter, or a `currentcolor` in any other property, needs. For a highlight pseudo-element that inherited the keyword it is the used `color` of its originating element.

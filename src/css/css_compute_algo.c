@@ -1363,7 +1363,13 @@ static const mnode * value_mnode(mbuilder * mb, const GMARK_CSS_Value * v) {
     return v->math->root;
   }
   switch (v->kind) {
-  case GMARK_CSS_VAL_PERCENTAGE: return mk_percent(mb, v->number);
+  case GMARK_CSS_VAL_PERCENTAGE: {
+    const mnode * p = mk_percent(mb, v->number);
+    if (p && v->number_lo != 0.0) {
+      ((mnode *)p)->value_lo = v->number_lo; /* made just above, not shared yet */
+    }
+    return p;
+  }
   case GMARK_CSS_VAL_DIMENSION: return mk_dimension(mb, v->number, v->unit);
   case GMARK_CSS_VAL_ZERO: return mk_dimension(mb, 0.0, GMARK_CSS_UNIT_PX);
   case GMARK_CSS_VAL_NUMBER:
@@ -1378,7 +1384,7 @@ static GMARK_CSS_Status emit_mnode(css_state * st, ab * a, mbuilder * mb, const 
   }
   memset(out, 0, sizeof *out);
   if (root->op == GMARK_CSS_MATH_PERCENT) {
-    css_v_percentage(out, root->value);
+    css_v_percentage_dd(out, root->value, root->value_lo);
     return GMARK_CSS_OK;
   }
   if (root->op == GMARK_CSS_MATH_DIMENSION) {
