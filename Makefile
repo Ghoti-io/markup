@@ -2121,7 +2121,7 @@ check-css-presentation:
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/svg2,tools/css/fetch.sh); \
 	python3 tools/css/gen-presentation-table.py --check --controls && python3 tools/css/check-pinned-quotes.py && python3 tools/css/check-pinned-quotes.py --control
 
-check-css-wpt-fonts: ## Fail if the pinned CSS Inline 3 draft or a font that a pinned css/css-inline page names is missing or not the pinned bytes, and show the gate refuse each defect
+check-css-wpt-fonts: ## Fail if a pinned layout draft (CSS Inline 3, CSS Text 5) or a font that a pinned css/css-inline page names is missing or not the pinned bytes, and show the gate refuse each defect
 check-css-wpt-fonts:
 	@$(REQUIRE_PYTHON3); \
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/wpt/fonts,tools/css/fetch.sh); \

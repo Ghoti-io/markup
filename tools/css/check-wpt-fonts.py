@@ -15,17 +15,17 @@
 # License for more details.
 #
 # You should have received a copy of the GNU Lesser General Public License
-"""Fail when the pinned CSS Inline 3 draft or a font that a pinned css/css-inline page names is missing, or is not the bytes that were pinned.
+"""Fail when a pinned layout draft (CSS Inline 3, CSS Text 5) or a font that a pinned css/css-inline page names is missing, or is not the bytes that were pinned.
 
     tools/css/check-wpt-fonts.py [--control]
 
 Three things are read after tools/css/fetch.sh:
-  * third_party/css/drafts/css-inline-3.bs exists and hashes as tools/css/DRAFTS_SHA256 says;
+  * third_party/css/drafts/css-inline-3.bs and css-text-5.bs exist and hash as tools/css/DRAFTS_SHA256 says;
   * every file of tools/css/WPT_FONTS_SHA256 exists under third_party/css/wpt/fonts/ and hashes as pinned;
   * every font that a page of third_party/css/wpt/css/css-inline names is a file of that manifest: a page's own url(/fonts/...), a style sheet it links from /fonts/, and the
     url() of that sheet (resolved against the sheet), so a page that comes to need a font nobody pinned is reported, not silently run without it.
 
---control shows that the check can fail: a manifest line with one altered hash, a pinned font that is missing, a pinned draft whose bytes differ, a page that names a font the
+--control shows that the check can fail: a manifest line with one altered hash, a pinned font that is missing, a pinned draft (each of the two) whose bytes differ or that is missing or has no pin, a page that names a font the
 manifest lacks, and a style sheet whose font is not listed are each reported (and the unaltered inputs pass).
 
 Copyright 2026 by Corey Pennycuff
@@ -39,7 +39,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-DRAFT = "css-inline-3.bs"
+DRAFTS = (("css-inline-3.bs", "css-inline-3/Overview.bs"), ("css-text-5.bs", "css-text-5/Overview.bs"))
 PAGES = "css/css-inline"
 
 REF = re.compile(r"""(?:url\(\s*|\b(?:href|src)\s*=\s*)(["']?)([^"')\s>]+)\1""", re.I)
@@ -87,12 +87,13 @@ def check(drafts, drafts_manifest, wpt, fonts_manifest):
             p = line.rstrip("\n").split("\t")
             if len(p) >= 2 and not line.startswith("#"):
                 pins[p[1]] = p[0]
-    if DRAFT not in pins:
-        out.append("DRAFT: %s is not in DRAFTS_SHA256" % DRAFT)
-    elif not os.path.isfile(os.path.join(drafts, DRAFT)):
-        out.append("DRAFT: %s is not fetched (tools/css/fetch.sh)" % DRAFT)
-    elif sha(os.path.join(drafts, DRAFT)) != pins[DRAFT]:
-        out.append("DRAFT: %s does not hash as pinned" % DRAFT)
+    for draft, _ in DRAFTS:
+        if draft not in pins:
+            out.append("DRAFT: %s is not in DRAFTS_SHA256" % draft)
+        elif not os.path.isfile(os.path.join(drafts, draft)):
+            out.append("DRAFT: %s is not fetched (tools/css/fetch.sh)" % draft)
+        elif sha(os.path.join(drafts, draft)) != pins[draft]:
+            out.append("DRAFT: %s does not hash as pinned" % draft)
 
     pinned = manifest(fonts_manifest)
     if not pinned:
@@ -161,12 +162,15 @@ def control(drafts, drafts_manifest, wpt, fonts_manifest):
         m = os.path.join(tmp, "WPT_FONTS_SHA256")
         open(m, "w").write("\n".join(lines))
         expect("an altered manifest hash", check(drafts, drafts_manifest, wpt, m), "does not hash as pinned")
-        # (2) an altered draft pin
+        # (2) an altered pin of each draft, and a draft with no pin line
         dm = os.path.join(tmp, "DRAFTS_SHA256")
         txt = open(drafts_manifest).read()
-        pin = next(l.split("\t")[0] for l in txt.split("\n") if l.endswith("\t" + DRAFT + "\tcss-inline-3/Overview.bs"))
-        open(dm, "w").write(txt.replace(pin, ("0" if pin[0] != "0" else "1") + pin[1:]))
-        expect("an altered draft pin", check(drafts, dm, wpt, fonts_manifest), DRAFT + " does not hash")
+        for draft, path in DRAFTS:
+            pin = next(l.split("\t")[0] for l in txt.split("\n") if l.endswith("\t" + draft + "\t" + path))
+            open(dm, "w").write(txt.replace(pin, ("0" if pin[0] != "0" else "1") + pin[1:]))
+            expect("an altered pin of " + draft, check(drafts, dm, wpt, fonts_manifest), draft + " does not hash")
+            open(dm, "w").write("\n".join(l for l in txt.split("\n") if not l.endswith("\t" + draft + "\t" + path)))
+            expect("a draft with no pin line (" + draft + ")", check(drafts, dm, wpt, fonts_manifest), draft + " is not in DRAFTS_SHA256")
         # (3) a manifest that lacks a font a page names
         names = manifest(fonts_manifest)
         keep = [l for l in lines if not l.endswith("  CSSTest/csstest-basic-regular.ttf")]
@@ -183,7 +187,14 @@ def control(drafts, drafts_manifest, wpt, fonts_manifest):
         shutil.copytree(os.path.join(wpt, "fonts"), os.path.join(cp, "fonts"))
         os.remove(os.path.join(cp, "fonts", "Ahem.ttf"))
         expect("a missing pinned font", check(drafts, drafts_manifest, cp, fonts_manifest), "fonts/Ahem.ttf is not fetched")
-        expect("a missing draft", check(os.path.join(tmp, "none"), drafts_manifest, wpt, fonts_manifest), DRAFT + " is not fetched")
+        for draft, _ in DRAFTS:
+            only = os.path.join(tmp, "drafts-" + draft)   # every draft but this one is present
+            shutil.copytree(drafts, only)
+            os.remove(os.path.join(only, draft))
+            expect("a missing draft (" + draft + ")", check(only, drafts_manifest, wpt, fonts_manifest), draft + " is not fetched")
+            with open(os.path.join(only, draft), "wb") as f:
+                f.write(b"altered")
+            expect("a draft whose bytes differ (" + draft + ")", check(only, drafts_manifest, wpt, fonts_manifest), draft + " does not hash")
         # (6) a font file whose bytes differ
         shutil.copy(os.path.join(wpt, "fonts", "Ahem.ttf"), os.path.join(cp, "fonts", "Ahem.ttf"))
         with open(os.path.join(cp, "fonts", "Ahem.ttf"), "ab") as f:
@@ -207,7 +218,7 @@ def main(argv):
         what = "the gate shows each defect it is meant to catch"
     else:
         out = check(*args)
-        what = "css-inline-3 and the fonts of the css-inline pages are as pinned"
+        what = "css-inline-3, css-text-5 and the fonts of the css-inline pages are as pinned"
     for line in out:
         print(line)
     if out:
