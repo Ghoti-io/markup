@@ -1016,6 +1016,7 @@ typedef struct {
   bool from_element;                    ///< The query container search begins with the element (a pseudo-element of it), not its parent.
   GMARK_CSS_Condition_Call * call;      ///< The container cache.
   GMARK_CSS_Rule_Index_Result * res;
+  bool outer_origins;                   ///< The document's rules are tested for an element of a shadow tree: only those of the user-agent and user origins take part.
 } walk;
 
 static El parent_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
@@ -1271,6 +1272,9 @@ static bool test_list(walk * w, const u32vec * v, El slot, El host, const void *
     if (((r->flags & REC_PSEUDO) != 0) != (w->request != NULL)) {
       continue;
     }
+    if (w->outer_origins && pl->origin == GMARK_CSS_ORIGIN_AUTHOR) {
+      continue; /* the document's own sheets stop at the shadow root */
+    }
     const uint8_t tv = r->cond ? pl->tv[r->cond] : 0;
     if ((tv & TV_STARTING) && !w->starting_style) {
       continue; /* the starting style's rules take part only when asked for */
@@ -1463,6 +1467,16 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       if (own) {
         (void)test_list(&w, &g0->part, NULL, own, g0->scope);
       }
+    }
+  }
+  /* An element of a shadow tree: the user-agent and user sheets are no tree's own (CSS Scoping 1: only author style sheets are scoped to a tree), and the ones registered for the document
+     reach it. */
+  if (w.status == GMARK_CSS_OK && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST) && ctx->iface.containing_host(ctx->iface.user, element)) {
+    group * outer = find_group_scope(x, NULL);
+    if (outer && outer != g0) {
+      w.outer_origins = true;
+      (void)test_group(&w, outer);
+      w.outer_origins = false;
     }
   }
   /* the shadow tree the element is the host of: its `:host` rules */

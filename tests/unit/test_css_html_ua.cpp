@@ -33,6 +33,7 @@
 
 #include <gtest/gtest.h>
 
+#include "../css_synth_tree.h"
 #include "../cssom_computed_test_support.h"
 
 using namespace cc;
@@ -348,6 +349,75 @@ TEST(CssHtmlUa, RegisteringAKindTwiceIsTwoSheetsEachTakenOutByItsOwnHandle) {
   EXPECT_EQ(m.value("#d", "display"), "inline");
   gmark_css_sheet_free(a);
   gmark_css_sheet_free(b);
+}
+
+// The user-agent and user sheets are no tree's own: those registered for the document reach an element of a shadow tree, in which the document's author sheets say nothing.
+TEST(CssHtmlUa, TheUserAgentAndUserSheetsOfTheDocumentReachAShadowTree) {
+  synth::Tree t;
+  const int host = t.add(0, "div", "host");
+  const int root = t.attach_shadow(host);
+  const int div = t.add_in_shadow(root, "div", "d");
+  for (synth::El & e : t.e) {
+    e.ns = "http://www.w3.org/1999/xhtml";
+  }
+  GMARK_CSS_Conditions * conditions = nullptr;
+  ASSERT_EQ(gmark_css_conditions_new(R(), nullptr, &conditions), GMARK_CSS_OK);
+  GMARK_CSS_Rule_Index_Options io = gmark_css_rule_index_options_default();
+  io.conditions = conditions; /* the user-agent sheet has `@media (scripting)` */
+  GMARK_CSS_Rule_Index * index = nullptr;
+  ASSERT_EQ(gmark_css_rule_index_new(R(), &io, &index), GMARK_CSS_OK);
+  gmark_css_conditions_free(conditions);
+  GMARK_CSS_Sheet_Registration reg{};
+  auto add = [&](GMARK_CSS_Origin origin, const std::string & css) {
+    GMARK_CSS_Sheet * sheet = nullptr;
+    GMARK_CSS_Tree * tree = nullptr;
+    ASSERT_EQ(gmark_css_parse_stylesheet(css.data(), css.size(), nullptr, &tree, nullptr), GMARK_CSS_OK);
+    ASSERT_EQ(gmark_css_sheet_compile(tree, R(), nullptr, &sheet, nullptr), GMARK_CSS_OK);
+    gmark_css_tree_free(tree);
+    reg.origin = origin;
+    ASSERT_EQ(gmark_css_rule_index_add_sheet(index, sheet, &reg, nullptr), GMARK_CSS_OK);
+    gmark_css_sheet_free(sheet);
+  };
+  GMARK_CSS_Sheet * ua = nullptr;
+  ASSERT_EQ(gmark_css_html_ua_sheet_new(R(), GMARK_CSS_HTML_UA_STANDARD, nullptr, &ua, nullptr), GMARK_CSS_OK);
+  reg.origin = GMARK_CSS_ORIGIN_USER_AGENT;
+  ASSERT_EQ(gmark_css_rule_index_add_sheet(index, ua, &reg, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(ua);
+  add(GMARK_CSS_ORIGIN_USER, "div{margin-left:3px}");
+  add(GMARK_CSS_ORIGIN_AUTHOR, "div{margin-right:4px}");
+  ASSERT_EQ(gmark_css_rule_index_freeze(index, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Selector_Match_Context * match = nullptr;
+  ASSERT_EQ(gmark_css_selector_match_context_new(&t.table, nullptr, &match), GMARK_CSS_OK);
+  GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
+  co.elements = &t.table;
+  GMARK_CSS_Compute_Context * cc = nullptr;
+  ASSERT_EQ(gmark_css_compute_context_new(R(), nullptr, &co, &cc, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Style_Options so = gmark_css_style_options_default();
+  so.rules = index;
+  so.match = match;
+  GMARK_CSS_Computed_Style * above = nullptr, * style = nullptr;
+  ASSERT_EQ(gmark_css_style_compute(cc, synth::Tree::H(host), nullptr, nullptr, 0, &so, &above, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_style_compute(cc, synth::Tree::H(div), above, nullptr, 0, &so, &style, nullptr), GMARK_CSS_OK);
+  auto value = [&](const GMARK_CSS_Computed_Style * s, const char * property) {
+    std::string out;
+    GMARK_Tree_Sink sink;
+    sink.user = &out;
+    sink.write = [](void * u, const char * bytes, size_t n) -> GMARK_Tree_Status {
+      static_cast<std::string *>(u)->append(bytes, n);
+      return GMARK_TREE_OK;
+    };
+    EXPECT_EQ(gmark_css_computed_serialize(s, gmark_css_registry_find_property(R(), property, std::strlen(property)), nullptr, &sink), GMARK_CSS_OK);
+    return out;
+  };
+  EXPECT_EQ(value(style, "display"), "block") << "the user-agent sheet";
+  EXPECT_EQ(value(style, "margin-left"), "3px") << "the user sheet";
+  EXPECT_EQ(value(style, "margin-right"), "0px") << "the document's author sheet stays out";
+  EXPECT_EQ(value(above, "margin-right"), "4px");
+  gmark_css_computed_free(style);
+  gmark_css_computed_free(above);
+  gmark_css_compute_context_free(cc);
+  gmark_css_selector_match_context_free(match);
+  gmark_css_rule_index_free(index);
 }
 
 }  // namespace
