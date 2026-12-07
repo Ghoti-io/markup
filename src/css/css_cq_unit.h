@@ -1,0 +1,91 @@
+/*
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * Copyright (C) 2026 Corey Pennycuff
+ *
+ * This file is part of Ghoti.io Markup.
+ *
+ * Ghoti.io Markup is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * Ghoti.io Markup is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * @file
+ *
+ * Who answers a container query length (`cqw` ... `cqmax`) when the environment has no `container_size` callback, and where the search for the query container of the computation in progress
+ * begins. Both are set around a computation and restored after it, per thread, because the computations that reach a unit (a style, a keyframe, the value of a `style()` query) are made from
+ * several places with no argument that could carry them. Private.
+ */
+
+#ifndef GHOTI_IO_GMARK_SRC_CSS_CSS_CQ_UNIT_H
+#define GHOTI_IO_GMARK_SRC_CSS_CSS_CQ_UNIT_H
+
+#include <ghoti.io/markup/macros.h>
+#include <ghoti.io/markup/css/css_computed.h>
+#include <ghoti.io/markup/css/css_condition.h>
+#include <ghoti.io/markup/css/css_selector.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/// What a resolver says about one axis.
+typedef enum {
+  CSS_CQ_UNIT_NOT_MINE,     ///< The computation is not one the resolver answers for.
+  CSS_CQ_UNIT_SIZE,         ///< The size of the query container.
+  CSS_CQ_UNIT_NO_CONTAINER, ///< No eligible query container: the small viewport (Conditional 5).
+  CSS_CQ_UNIT_FAILED        ///< It cannot be answered: `*status`, and `*name` for what is missing.
+} css_cq_unit_answer;
+
+typedef struct css_cq_resolver {
+  /** `from_element`: the walk begins at `element` itself (the style is a pseudo-element's that may query its originating element), not at its parent. */
+  css_cq_unit_answer (*size)(void * user, const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element, bool from_element, GMARK_CSS_Container_Axis axis, double * px,
+      GMARK_CSS_Status * status, const char ** name);
+  void * user;
+} css_cq_resolver;
+
+/// Make `resolver` (NULL: none) the one of this thread, and return the one it replaces, which the caller puts back.
+const css_cq_resolver * css_cq_resolver_set(const css_cq_resolver * resolver);
+
+const css_cq_resolver * css_cq_resolver_get(void);
+
+/// The computation in progress on this thread: the element, and whether its search begins with the element.
+typedef struct {
+  const void * element;
+  bool from_element;
+} css_cq_subject;
+
+/// Make `subject` the computation of this thread and return the one it replaces, which the caller puts back.
+css_cq_subject css_cq_subject_set(css_cq_subject subject);
+
+/**
+ * The size of the query container on an axis, with the cases a computation tells apart (gmark_css_container_environment_size() folds them into a `bool`): SIZE; NO_CONTAINER (none qualifies, or the one
+ * that does has no principal box); FAILED (a container qualifies and the conditions have no `content_box` callback, or the search itself failed). `reader` is the element that reads, for the
+ * dependency report.
+ */
+css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle reader, GMARK_CSS_Element_Handle element,
+    bool from_element, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name);
+
+/**
+ * Whether the style of the pseudo-element `pseudo` may query its originating element: every pseudo-element but `::part()` and `::slotted()`, which stand for elements of their own, and
+ * `::scroll-marker-group` and `::scroll-button()`, whose boxes are siblings of the originating element (Conditional 5, "Container Queries"). False for NULL.
+ */
+bool css_pseudo_queries_originating(const GMARK_CSS_Selector_List * pseudo);
+
+/// Forget the memo of a call and keep its dependency report.
+void css_cq_call_forget_memo(GMARK_CSS_Condition_Call * call);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

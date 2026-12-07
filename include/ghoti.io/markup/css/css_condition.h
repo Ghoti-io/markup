@@ -401,7 +401,8 @@ GMARK_API GMARK_CSS_Status gmark_css_conditions_evaluate_container(const GMARK_C
  * @brief The size of the query container of an element on an axis, for a `cqw`, `cqh`, `cqi` or `cqb` unit: the shape of GMARK_CSS_Environment::container_size, with the
  *   conditions and the call context as `user`. A caller's `container_size` callback calls it, so that a `cqw` in a declaration and a `width` in a `@container` query are one fact.
  *
- * "The query container for each axis is the nearest ancestor container that accepts container size queries on that axis." Returns false if there is none (the unit then falls back
+ * "The query container for each axis is the nearest ancestor container that accepts container size queries on that axis." Called from a `container_size` callback while the style of a
+ * pseudo-element that may query its originating element is being computed, for that element, the search begins with the element itself. Returns false if there is none (the unit then falls back
  * to the small viewport), or the container has no principal box.
  */
 GMARK_API bool gmark_css_container_environment_size(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle element,

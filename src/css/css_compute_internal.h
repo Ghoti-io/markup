@@ -335,6 +335,10 @@ bool css_st_roll(css_state * st, GMARK_CSS_Property_Id property, const char * na
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
     GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
 
+/// Whether the sizes of the query container of the element can be had at all (a `container_size` callback, or a resolver that can answer both axes): what a color channel asks first,
+/// because a color whose channel cannot be computed is left as written rather than failing the style.
+bool css_st_cq_available(css_state * st);
+
 /// Whether the style computation of these options is of a document in quirks mode: the match context's mode where the caller gave one, else the options' own.
 bool css_style_options_quirks(const GMARK_CSS_Style_Options * options);
 

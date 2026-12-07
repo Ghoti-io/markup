@@ -74,6 +74,9 @@ struct GMARK_CSS_Conditions {
   const GMARK_CSS_Element_Interface * iface;
   struct GMARK_CSS_Condition_Defs * defs; ///< Sealed; never NULL (an empty one stands for none).
   GMARK_CSS_Container_Interface container; ///< A copy of the caller's; `size` 0 when the caller gave none.
+  /** Where the styles of containers are read from when `container.computed_style` is NULL: set only in the copy a document makes to find the container of a `cq*` unit. */
+  const GMARK_CSS_Computed_Style * (*fallback_style)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Pseudo pseudo);
+  void * fallback_user;
   size_t max_requests;
 };
 
@@ -154,6 +157,7 @@ struct GMARK_CSS_Condition_Call_Internal {
   size_t path_cap;
   /* the container-query dependency report (css_container_reads.c); all of it empty and unallocated unless the caller asked */
   bool track;              ///< The caller asked for the report.
+  bool merge_pseudo;       ///< A read of a pseudo-element's style is a line of its element (a document's report).
   bool reads_failed;       ///< A read could not be kept (memory): the report is incomplete until the call is reset.
   cq_read * reads;
   size_t nreads, capreads;

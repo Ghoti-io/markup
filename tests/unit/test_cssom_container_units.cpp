@@ -1,0 +1,573 @@
+/*
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * Copyright (C) 2026 Corey Pennycuff
+ *
+ * This file is part of Ghoti.io Markup.
+ *
+ * Ghoti.io Markup is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * Ghoti.io Markup is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * @file
+ *
+ * The container query lengths (`cqw`, `cqh`, `cqi`, `cqb`, `cqmin`, `cqmax`) of the styles a CSSOM document computes (css_cssom_computed.h, "Container query lengths"): the query container of
+ * each axis, the fallback to the small viewport, the caller's own `container_size`, what a caller with no layout gets, the pseudo-elements, the invalidation and the dependency report.
+ */
+
+#include <map>
+#include <memory>
+#include <string>
+
+#include <gtest/gtest.h>
+
+#include "../cssom_computed_test_support.h"
+#include "../tree_test_support.h"
+
+using namespace cc;
+
+namespace {
+
+/* The default environment's small viewport is 1280 by 800. */
+
+std::string html(const std::string & css, const std::string & body) {
+  return "<!DOCTYPE html><html><head><style>" + css + "</style></head><body>" + body + "</body></html>";
+}
+
+const char * kUnits = "#t { width: 1cqw; height: 1cqh; margin-left: 1cqi; margin-top: 1cqb; margin-right: 1cqmin; margin-bottom: 1cqmax }";
+const char * kNested = "<div id=o><div id=i><div id=t>x</div></div></div>";
+
+std::string nested_page(const std::string & more = "") {
+  return html(std::string("#o { container-type: size } #i { container-type: inline-size } ") + kUnits + more, kNested);
+}
+
+/// The boxes a layout would have: the content box of each container, by element; every call counted.
+struct Boxes {
+  std::map<const void *, GMARK_CSS_Container_Metrics> of;
+  size_t asked = 0;
+  static bool box(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Pseudo, GMARK_CSS_Container_Metrics * out);
+};
+
+/* The interface's `user` is the document's, so the test's table is found through a global, as a caller with a table of its own would keep it. */
+Boxes * g_boxes = nullptr;
+
+bool Boxes::box(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Pseudo, GMARK_CSS_Container_Metrics * out) {
+  g_boxes->asked++;
+  const auto it = g_boxes->of.find(element);
+  if (it == g_boxes->of.end()) {
+    return false;
+  }
+  *out = it->second;
+  return true;
+}
+
+/// A page, with the document's container interface given to a conditions object: with the layout's `content_box`, or without it (a caller with no layout).
+struct Page : Cs {
+  GMARK_CSS_Conditions * conditions = nullptr;
+  Boxes boxes;
+  explicit Page(const std::string & source, bool with_boxes = true, const std::function<void(GMARK_CSSOM_Config &)> & tweak = nullptr, const GMARK_Allocator * alloc = nullptr)
+      : Cs(source, tweak, alloc) {
+    g_boxes = &boxes;
+    GMARK_CSS_Container_Interface ci;
+    EXPECT_EQ(gmark_cssom_document_container_interface(d(), &ci), GMARK_CSS_OK);
+    if (with_boxes) {
+      ci.content_box = &Boxes::box;
+    }
+    GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
+    co.element_interface = gmark_css_markup_interface(page->adapter);
+    co.container = &ci;
+    EXPECT_EQ(gmark_css_conditions_new(R(), &co, &conditions), GMARK_CSS_OK);
+    EXPECT_EQ(gmark_cssom_document_set_conditions(d(), conditions, nullptr), GMARK_CSS_OK);
+  }
+  ~Page() {
+    gmark_cssom_document_set_conditions(d(), nullptr, nullptr);
+    gmark_css_conditions_free(conditions);
+  }
+  void size(const char * selector, double width, double height) {
+    boxes.of[handle(selector)] = {width, height};
+  }
+  std::string of(const char * selector, const std::string & property, const char * pseudo = nullptr) {
+    Decl x = computed(selector, pseudo);
+    return x.d ? get(x.d, property) : "<no declaration>";
+  }
+  /// The status of a read of `property`, and the name the failure gives.
+  GMARK_CSS_Status read_status(const char * selector, std::string * callback, const char * pseudo = nullptr) {
+    Decl x = computed(selector, pseudo);
+    size_t n = 0;
+    const GMARK_CSS_Status st = gmark_cssom_decl_length(x.d, &n);
+    GMARK_CSSOM_Computed_Failure f;
+    std::memset(&f, 0, sizeof f);
+    EXPECT_EQ(gmark_cssom_computed_failure(d(), &f), GMARK_CSS_OK);
+    *callback = st == GMARK_CSS_OK ? "" : f.callback;
+    return st;
+  }
+  std::string six(const char * selector = "#t") {
+    return of(selector, "width") + " " + of(selector, "height") + " " + of(selector, "margin-left") + " " + of(selector, "margin-top") + " " + of(selector, "margin-right") + " " +
+        of(selector, "margin-bottom");
+  }
+};
+
+TEST(CssomContainerUnits, EachAxisHasTheNearestContainerThatAcceptsIt) {
+  Page p(nested_page());
+  p.size("#o", 800, 600);
+  p.size("#i", 400, 300);
+  /* the inline-size container answers the width and the inline axis; the height and the block axis are the size container's */
+  EXPECT_EQ(p.six(), "4px 6px 4px 6px 4px 6px");
+}
+
+TEST(CssomContainerUnits, TheInlineAndBlockAxesAreThoseOfTheContainerThatAnswersThem) {
+  Page p(nested_page(" #i, #o { writing-mode: vertical-rl } #t { writing-mode: horizontal-tb }"));
+  p.size("#o", 800, 600);
+  p.size("#i", 400, 300);
+  /* the inline axis of both containers is the vertical one: `#i` contains the height, so cqw comes from `#o`, cqh from `#i`, cqi (inline: vertical) from `#i`, cqb (block: horizontal) from `#o` */
+  EXPECT_EQ(p.six(), "8px 3px 3px 8px 3px 8px");
+}
+
+TEST(CssomContainerUnits, WithNoContainerAUnitIsOfTheSmallViewport) {
+  Page p(html(kUnits, kNested));
+  EXPECT_EQ(p.six(), "12.8px 8px 12.8px 8px 8px 12.8px");
+  EXPECT_EQ(p.boxes.asked, 0u);
+}
+
+TEST(CssomContainerUnits, AnAxisWithNoContainerFallsBackAloneAndSoDoesAContainerWithNoBox) {
+  Page p(html(std::string("#i { container-type: inline-size } ") + kUnits, kNested));
+  p.size("#i", 400, 300);
+  EXPECT_EQ(p.six(), "4px 8px 4px 8px 4px 8px");
+  /* `content_box` says false: the container has no principal box */
+  p.boxes.of.clear();
+  gmark_cssom_document_containers_changed(p.d());
+  EXPECT_EQ(p.six(), "12.8px 8px 12.8px 8px 8px 12.8px");
+}
+
+/* A caller with no layout: no `content_box`. Where nothing is a container the viewport is the answer the specification gives; where something is, only the caller knows its size. */
+TEST(CssomContainerUnits, ACallerWithNoLayoutGetsTheViewportOrIsToldWhatIsMissing) {
+  Page p(html("#o { container-type: size } #t { width: 1cqw } #u { width: 1cqw; color: rgb(1 2 3) }", "<div id=o><div id=t></div></div><div id=u></div>"), false);
+  EXPECT_EQ(p.of("#u", "width"), "12.8px");
+  std::string callback;
+  EXPECT_EQ(p.read_status("#t", &callback), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_EQ(callback, "container.size");
+  /* and with no conditions object given at all, which is the default of a document */
+  Cs bare(html("#o { container-type: size } #t { width: 1cqw }", "<div id=o><div id=t></div></div><div id=u></div>"));
+  Decl x = bare.computed("#t");
+  size_t n = 0;
+  EXPECT_EQ(gmark_cssom_decl_length(x.d, &n), GMARK_CSS_E_UNSUPPORTED);
+  GMARK_CSSOM_Computed_Failure f;
+  ASSERT_EQ(gmark_cssom_computed_failure(bare.doc->d, &f), GMARK_CSS_OK);
+  EXPECT_STREQ(f.callback, "container.size");
+  EXPECT_EQ(bare.value("#u", "width"), "auto") << "an element that uses no unit is read as before";
+}
+
+TEST(CssomContainerUnits, AColorThatCannotBeAnsweredStaysAsWritten) {
+  Page p(html("#o { container-type: size } #t { color: rgb(calc(1cqw / 1px) 0 0) }", "<div id=o><div id=t></div></div>"), false);
+  const std::string without = p.of("#t", "color");
+  EXPECT_NE(without.find("cqw"), std::string::npos) << without;
+  Page q(html("#o { container-type: size } #t { color: rgb(calc(1cqw / 1px) 0 0) }", "<div id=o><div id=t></div></div>"));
+  q.size("#o", 800, 600);
+  EXPECT_EQ(q.of("#t", "color"), "rgb(8, 0, 0)");
+}
+
+/* The caller's own `container_size` answers every unit and the document asks nothing; its `false` is "no eligible container". */
+struct Override {
+  static std::map<int, double> by_axis;
+  static size_t asked;
+  static bool size(void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis axis, double * px) {
+    asked++;
+    const auto it = by_axis.find(static_cast<int>(axis));
+    if (it == by_axis.end()) {
+      return false;
+    }
+    *px = it->second;
+    return true;
+  }
+  static void install(GMARK_CSSOM_Config & config) {
+    static GMARK_CSS_Environment env;
+    env = gmark_css_environment_default();
+    env.container_size = &Override::size;
+    config.environment = &env;
+  }
+};
+std::map<int, double> Override::by_axis;
+size_t Override::asked = 0;
+
+TEST(CssomContainerUnits, TheCallersContainerSizeWins) {
+  Override::by_axis = {{GMARK_CSS_CONTAINER_WIDTH, 1000}, {GMARK_CSS_CONTAINER_INLINE, 2000}};
+  Override::asked = 0;
+  Page p(nested_page(), true, &Override::install);
+  p.size("#o", 800, 600);
+  p.size("#i", 400, 300);
+  EXPECT_EQ(p.six(), "10px 8px 20px 8px 8px 20px") << "the height and the block axis got `false`: the small viewport, not the document's containers";
+  EXPECT_GT(Override::asked, 0u);
+  EXPECT_EQ(p.boxes.asked, 0u) << "the document has no size source of its own beside the caller's";
+}
+
+TEST(CssomContainerUnits, AComputeContextOfTheCallersWithoutContainerSizeIsAnsweredByTheDocument) {
+  Page p(nested_page());
+  p.size("#o", 800, 600);
+  p.size("#i", 400, 300);
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.small_viewport.width = 1000;
+  GMARK_CSS_Compute_Context * context = nullptr;
+  GMARK_CSS_Compute_Options options = gmark_css_compute_options_default();
+  options.elements = gmark_css_markup_interface(p.page->adapter);
+  ASSERT_EQ(gmark_css_compute_context_new(R(), &env, &options, &context, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_set_compute_context(p.d(), context), GMARK_CSS_OK);
+  EXPECT_EQ(p.six(), "4px 6px 4px 6px 4px 6px");
+  ASSERT_EQ(gmark_cssom_document_set_compute_context(p.d(), nullptr), GMARK_CSS_OK);
+  gmark_css_compute_context_free(context);
+}
+
+TEST(CssomContainerUnits, APseudoElementQueriesItsOriginatingElementButTheScrollerPseudoElementsDoNot) {
+  const std::string css =
+      "#o { container-type: inline-size } #t { container-type: inline-size }"
+      "#t::before, #t::after { content: 'x'; width: 1cqw } #t::scroll-marker-group { width: 1cqw }";
+  Page p(html(css, "<div id=o><div id=t></div></div>"));
+  p.size("#o", 800, 600);
+  p.size("#t", 200, 100);
+  EXPECT_EQ(p.of("#t", "width", "::before"), "2px");
+  EXPECT_EQ(p.of("#t", "width", "::after"), "2px");
+  EXPECT_EQ(p.of("#t", "width", "::scroll-marker-group"), "8px");
+}
+
+/* The public helper, called from the caller's `container_size`, begins the search where the style being computed says. */
+TEST(CssomContainerUnits, TheHelperOfTheCallersCallbackKnowsThatTheStyleIsAPseudoElements) {
+  static GMARK_CSS_Conditions * conditions;
+  struct Through {
+    static bool size(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px) {
+      return gmark_css_container_environment_size(conditions, nullptr, element, axis, px);
+    }
+    static void install(GMARK_CSSOM_Config & config) {
+      static GMARK_CSS_Environment env;
+      env = gmark_css_environment_default();
+      env.container_size = &Through::size;
+      config.environment = &env;
+    }
+  };
+  Page p(html("#o { container-type: inline-size } #t { container-type: inline-size; width: 1cqw } #t::before { content: 'x'; width: 1cqw }", "<div id=o><div id=t></div></div>"), true,
+      &Through::install);
+  conditions = p.conditions;
+  p.size("#o", 800, 600);
+  p.size("#t", 200, 100);
+  EXPECT_EQ(p.of("#t", "width"), "8px");
+  EXPECT_EQ(p.of("#t", "width", "::before"), "2px");
+  conditions = nullptr;
+}
+
+/* "the values of style() queries are computed with respect to the query container": a cq unit in the queried value is of the container's own query container. */
+TEST(CssomContainerUnits, AUnitInAStyleQueryValueIsOfTheQueryContainersContainer) {
+  const std::string css =
+      "@property --w { syntax: '<length>'; inherits: false; initial-value: 0px }"
+      "#o { container-type: inline-size } #c { --w: 8px; container-name: c }"
+      "@container c style(--w: 1cqw) { #t { --hit: yes } }";
+  Page p(html(css, "<div id=o><div id=c><div id=t></div></div></div>"));
+  p.size("#o", 800, 600);
+  EXPECT_EQ(p.of("#t", "--hit"), "yes");
+}
+
+TEST(CssomContainerUnits, AChangedBoxIsReadAfterContainersChanged) {
+  Page p(nested_page());
+  p.size("#o", 800, 600);
+  p.size("#i", 400, 300);
+  EXPECT_EQ(p.of("#t", "width"), "4px");
+  uint64_t version = 0;
+  ASSERT_EQ(gmark_cssom_document_computed_style_document_version(p.d(), &version), GMARK_CSS_OK);
+  p.size("#i", 500, 300);
+  const size_t asked = p.boxes.asked;
+  EXPECT_EQ(p.of("#t", "width"), "4px") << "the document cannot see a box change: the cached style stands until it is told";
+  EXPECT_EQ(p.boxes.asked, asked);
+  gmark_cssom_document_containers_changed(p.d());
+  uint64_t after = 0;
+  ASSERT_EQ(gmark_cssom_document_computed_style_document_version(p.d(), &after), GMARK_CSS_OK);
+  EXPECT_NE(after, version);
+  EXPECT_EQ(p.of("#t", "width"), "5px");
+  Decl held = p.computed("#t");
+  EXPECT_EQ(get(held.d, "width"), "5px");
+  p.size("#i", 600, 300);
+  gmark_cssom_document_containers_changed(p.d());
+  EXPECT_EQ(get(held.d, "width"), "6px") << "a declaration is live";
+  gmark_cssom_document_containers_changed(nullptr);
+}
+
+/* A style that read a container through `@container` is invalidated the same way. */
+TEST(CssomContainerUnits, AContainerConditionIsReadAgainToo) {
+  Page p(html("#o { container-type: inline-size } @container (width > 500px) { #t { --wide: yes } }", "<div id=o><div id=t></div></div>"));
+  p.size("#o", 400, 100);
+  EXPECT_EQ(p.of("#t", "--wide"), "");
+  p.size("#o", 600, 100);
+  gmark_cssom_document_containers_changed(p.d());
+  EXPECT_EQ(p.of("#t", "--wide"), "yes");
+}
+
+struct Line {
+  const void * element;
+  const void * container;
+  uint32_t kinds;
+};
+
+std::vector<Line> report(GMARK_CSSOM_Document * document) {
+  const GMARK_CSS_Condition_Call * call = nullptr;
+  EXPECT_EQ(gmark_cssom_document_container_reads(document, &call), GMARK_CSS_OK);
+  size_t n = 0;
+  EXPECT_EQ(gmark_css_condition_call_read_count(call, &n), GMARK_CSS_OK);
+  std::vector<Line> out;
+  for (size_t i = 0; i < n; i++) {
+    GMARK_CSS_Container_Read r;
+    std::memset(&r, 0, sizeof r);
+    r.size = sizeof r;
+    EXPECT_EQ(gmark_css_condition_call_read(call, i, &r), GMARK_CSS_OK);
+    EXPECT_EQ(r.pseudo, nullptr) << "the document reports a pseudo-element's reads as lines of its element";
+    out.push_back({r.element, r.container, r.kinds});
+  }
+  return out;
+}
+
+uint32_t kinds_of(const std::vector<Line> & lines, const void * element, const void * container) {
+  uint32_t kinds = 0;
+  for (const Line & l : lines) {
+    if (l.element == element && l.container == container) {
+      kinds |= l.kinds;
+    }
+  }
+  return kinds;
+}
+
+TEST(CssomContainerUnits, TheDocumentReportsWhoReadWhichContainer) {
+  Page p(html(std::string("#o { container-type: size } #i { container-type: inline-size } @container (width > 1px) { #u { color: red } } #t::before { content: 'x'; height: 1cqh }") + kUnits,
+      "<div id=o><div id=i><div id=t></div><div id=u></div></div></div>"));
+  p.size("#o", 800, 600);
+  p.size("#i", 400, 300);
+  const GMARK_CSS_Condition_Call * call = nullptr;
+  EXPECT_EQ(gmark_cssom_document_container_reads(p.d(), &call), GMARK_CSS_E_INVALID) << "not asked for";
+  EXPECT_EQ(p.of("#t", "width"), "4px");   /* cached before the report is turned on */
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+  EXPECT_EQ(report(p.d()).size(), 0u);
+  EXPECT_EQ(p.of("#t", "width"), "4px");
+  EXPECT_EQ(p.of("#t", "height", "::before"), "6px");
+  EXPECT_EQ(p.of("#u", "color"), "rgb(255, 0, 0)");
+  const std::vector<Line> lines = report(p.d());
+  EXPECT_EQ(kinds_of(lines, p.handle("#t"), p.handle("#i")), GMARK_CSS_CONTAINER_READ_UNIT);
+  EXPECT_EQ(kinds_of(lines, p.handle("#t"), p.handle("#o")), GMARK_CSS_CONTAINER_READ_UNIT);
+  EXPECT_EQ(kinds_of(lines, p.handle("#u"), p.handle("#i")), GMARK_CSS_CONTAINER_READ_SIZE);
+  EXPECT_EQ(kinds_of(lines, p.handle("#u"), p.handle("#o")), 0u);
+  /* a change of a container does not clear the report */
+  gmark_cssom_document_containers_changed(p.d());
+  EXPECT_EQ(report(p.d()).size(), lines.size());
+  size_t readers = 0;
+  ASSERT_EQ(gmark_cssom_document_container_reads(p.d(), &call), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_condition_call_visit_readers(call, p.handle("#o"), GMARK_CSS_CONTAINER_NO_PSEUDO, GMARK_CSS_CONTAINER_READ_UNIT,
+      [](void * user, const GMARK_CSS_Container_Read *) {
+        ++*static_cast<size_t *>(user);
+        return true;
+      }, &readers), GMARK_CSS_OK);
+  EXPECT_EQ(readers, 1u) << "#t, its own style and its ::before on one line";
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), false), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_cssom_document_container_reads(p.d(), &call), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_track_container_reads(nullptr, true), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_container_reads(p.d(), nullptr), GMARK_CSS_E_INVALID);
+}
+
+/* The cache is bounded; a style of an ancestor that was evicted must not stop the ancestor being a container. */
+TEST(CssomContainerUnits, ASmallStyleCacheKeepsTheContainers) {
+  for (size_t bound : {1, 2, 3}) {
+    static size_t max;
+    max = bound;
+    Page p(nested_page(), true, [](GMARK_CSSOM_Config & c) { c.max_cached_styles = max; });
+    p.size("#o", 800, 600);
+    p.size("#i", 400, 300);
+    EXPECT_EQ(p.six(), "4px 6px 4px 6px 4px 6px") << bound;
+    EXPECT_EQ(p.of("#t", "width"), "4px") << bound;
+  }
+}
+
+TEST(CssomContainerUnits, ASmallStyleCacheKeepsTheContainersOfAPseudoElement) {
+  for (size_t bound : {1, 2}) {
+    static size_t max;
+    max = bound;
+    Page p(html("#o { container-type: inline-size } #t::before { content: 'x'; width: 1cqw }", "<div id=o><div><div id=t></div></div></div>"), true,
+        [](GMARK_CSSOM_Config & c) { c.max_cached_styles = max; });
+    p.size("#o", 800, 600);
+    EXPECT_EQ(p.of("#t", "width", "::before"), "8px") << bound;
+    EXPECT_EQ(p.of("#t", "width", "::before"), "8px") << bound;
+  }
+}
+
+/* The after-change style, the starting style and a style change event see the containers too. */
+TEST(CssomContainerUnits, TheStylesOfAStyleChangeEventSeeTheContainers) {
+  static GMARK_CSSOM_Transition_Tracker * tracker;
+  static GMARK_CSSOM_Layout_Interface iface;
+  struct Hooks {
+    static GMARK_CSS_Status sets(void *, const void * element, const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Transition_Set ** set, double * ms) {
+      *set = nullptr;
+      *ms = 0;
+      return tracker ? gmark_cssom_transition_tracker_lookup(tracker, element, pseudo, set, ms) : GMARK_CSS_OK;
+    }
+    static uint64_t version(void *) {
+      return tracker ? gmark_cssom_transition_tracker_version(tracker) : 0;
+    }
+    static void install(GMARK_CSSOM_Config & c) {
+      iface = {};
+      iface.size = sizeof iface;
+      iface.transitions = &Hooks::sets;
+      iface.transition_version = &Hooks::version;
+      c.layout = &iface;
+    }
+  };
+  for (size_t bound : {0, 1}) {
+    static size_t max;
+    max = bound;
+    tracker = nullptr;
+    Page p(html("#o { container-type: inline-size } #t { transition: width 1s linear; width: 10cqw } @starting-style { #t { width: 1cqw } }", "<div id=o><div><div id=t></div></div></div>"), true,
+        [](GMARK_CSSOM_Config & c) {
+          Hooks::install(c);
+          if (max) {
+            c.max_cached_styles = max;
+          }
+        });
+    p.size("#o", 1000, 100);
+    GMARK_CSS_Computed_Style * after = nullptr;
+    ASSERT_EQ(gmark_cssom_document_after_change_style(p.d(), p.handle("#t"), nullptr, 0, &after), GMARK_CSS_OK) << bound;
+    ASSERT_NE(after, nullptr) << bound;
+    std::string width;
+    GMARK_Tree_Sink sink;
+    sink.user = &width;
+    sink.write = [](void * u, const char * bytes, size_t n) -> GMARK_Tree_Status {
+      static_cast<std::string *>(u)->append(bytes, n);
+      return GMARK_TREE_OK;
+    };
+    ASSERT_EQ(gmark_css_computed_serialize(after, gmark_css_registry_find_property(R(), "width", 5), nullptr, &sink), GMARK_CSS_OK) << bound;
+    EXPECT_EQ(width, "100px") << bound;
+    gmark_css_computed_free(after);
+    ASSERT_EQ(gmark_cssom_transition_tracker_new(p.d(), nullptr, &tracker), GMARK_CSS_OK);
+    gmark_cssom_transition_tracker_set_time(tracker, 0);
+    ASSERT_EQ(gmark_cssom_transition_tracker_flush(tracker, p.handle("#t"), nullptr, 0), GMARK_CSS_OK) << bound;
+    gmark_cssom_transition_tracker_set_time(tracker, 500);
+    EXPECT_EQ(p.of("#t", "width"), "55px") << bound << ": half way from the starting 10px to 100px";
+    /* a container that changed size is a change of the computed value: the event after it starts a transition from the value before */
+    gmark_cssom_transition_tracker_set_time(tracker, 2000);
+    ASSERT_EQ(gmark_cssom_transition_tracker_flush(tracker, p.handle("#t"), nullptr, 0), GMARK_CSS_OK) << bound;
+    p.size("#o", 2000, 100);
+    gmark_cssom_document_containers_changed(p.d());
+    ASSERT_EQ(gmark_cssom_transition_tracker_flush(tracker, p.handle("#t"), nullptr, 0), GMARK_CSS_OK) << bound;
+    gmark_cssom_transition_tracker_set_time(tracker, 2500);
+    EXPECT_EQ(p.of("#t", "width"), "150px") << bound;
+    gmark_cssom_transition_tracker_free(tracker);
+    tracker = nullptr;
+  }
+}
+
+/* An after-change style is made without transitions, so the answer a query had for the shown styles is not its answer, and its answers are not a read's either. */
+TEST(CssomContainerUnits, AnAfterChangeStyleAsksItsContainersAgain) {
+  static GMARK_CSSOM_Transition_Tracker * tracker;
+  static GMARK_CSSOM_Layout_Interface iface;
+  tracker = nullptr;
+  Page p(html("#c { container-type: inline-size; font-size: 10px; transition: font-size 1s linear } #c.on { font-size: 20px } #t { --wide: no } @container (width > 15em) { #t { --wide: yes } }",
+             "<div id=c><div id=t></div></div>"),
+      true, [](GMARK_CSSOM_Config & c) {
+        iface = {};
+        iface.size = sizeof iface;
+        iface.transitions = [](void *, const void * element, const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Transition_Set ** set, double * ms) {
+          *set = nullptr;
+          *ms = 0;
+          return tracker ? gmark_cssom_transition_tracker_lookup(tracker, element, pseudo, set, ms) : GMARK_CSS_OK;
+        };
+        iface.transition_version = [](void *) -> uint64_t { return tracker ? gmark_cssom_transition_tracker_version(tracker) : 0; };
+        c.layout = &iface;
+      });
+  p.size("#c", 200, 100);
+  ASSERT_EQ(gmark_cssom_transition_tracker_new(p.d(), nullptr, &tracker), GMARK_CSS_OK);
+  gmark_cssom_transition_tracker_set_time(tracker, 0);
+  ASSERT_EQ(gmark_cssom_transition_tracker_flush(tracker, p.handle("#c"), nullptr, 0), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_tree_element_set_attribute(p.el("#c"), nullptr, nullptr, "class", "on", 2), GMARK_TREE_OK);
+  ASSERT_EQ(gmark_cssom_transition_tracker_flush(tracker, p.handle("#c"), nullptr, 0), GMARK_CSS_OK);
+  EXPECT_EQ(p.of("#t", "--wide"), "yes") << "the transition shows 10px at its start, and 200px is wider than 15 of those";
+  auto after_wide = [&] {
+    GMARK_CSS_Computed_Style * after = nullptr;
+    EXPECT_EQ(gmark_cssom_document_after_change_style(p.d(), p.handle("#t"), nullptr, 0, &after), GMARK_CSS_OK);
+    std::string out;
+    GMARK_Tree_Sink sink;
+    sink.user = &out;
+    sink.write = [](void * u, const char * bytes, size_t n) -> GMARK_Tree_Status {
+      static_cast<std::string *>(u)->append(bytes, n);
+      return GMARK_TREE_OK;
+    };
+    EXPECT_EQ(gmark_css_computed_dump(after, &sink), GMARK_CSS_OK);
+    gmark_css_computed_free(after);
+    return out.find("--wide: yes") != std::string::npos ? std::string("yes") : out.find("--wide: no") != std::string::npos ? std::string("no") : out;
+  };
+  EXPECT_EQ(after_wide(), "no") << "after the change the font is 20px";
+  EXPECT_EQ(p.of("#t", "--wide"), "yes");
+  gmark_cssom_transition_tracker_free(tracker);
+  tracker = nullptr;
+}
+
+TEST(CssomContainerUnits, KeyframesOfAPseudoElementAreComputedAgainstItsOriginatingElement) {
+  static Layout lay;
+  lay.timeline = true;
+  lay.now = 500;
+  Page p(html("@keyframes k { from { width: 0px } to { width: 10cqw } }"
+              "#t { container-type: inline-size; animation: k 1s linear } #t::before { content: 'x'; animation: k 1s linear } #o { container-type: inline-size }",
+              "<div id=o><div id=t></div></div>"),
+      true, [](GMARK_CSSOM_Config & c) {
+        lay.has_used = false;
+        lay.install(c);
+      });
+  p.size("#o", 1000, 100);
+  p.size("#t", 200, 100);
+  EXPECT_EQ(p.of("#t", "width"), "50px");
+  EXPECT_EQ(p.of("#t", "width", "::before"), "10px");
+}
+
+/* Every allocation of a read that finds a container fails in turn: the read says so, nothing leaks, and the same read afterwards is right. */
+TEST(CssomContainerUnitsOom, EveryAllocationOfAReadThroughAContainerFailsCleanly) {
+  size_t failures = 0;
+  for (size_t n = 1; n < 100000; n++) {
+    FaultAllocator fa;
+    bool done = false;
+    {
+      Page p(nested_page(), true, nullptr, &fa.alloc);
+      p.size("#o", 800, 600);
+      p.size("#i", 400, 300);
+      ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+      fa.arm(n);
+      GMARK_CSSOM_Decl * d = nullptr;
+      GMARK_CSS_Status st = gmark_cssom_computed_style(p.d(), p.handle("#t"), nullptr, 0, &d);
+      std::string shown;
+      if (st == GMARK_CSS_OK) {
+        Decl dd(d);
+        size_t count = 0;
+        st = gmark_cssom_decl_length(dd.d, &count);
+        if (st == GMARK_CSS_OK && !fa.failed) {
+          shown = get(dd.d, "width");
+        }
+      }
+      fa.disarm();
+      if (!fa.failed) {
+        EXPECT_EQ(st, GMARK_CSS_OK) << n;
+        EXPECT_EQ(shown, "4px") << n;
+        done = true;
+      }
+      else {
+        failures++;
+        EXPECT_TRUE(st == GMARK_CSS_OK || st == GMARK_CSS_E_OOM) << n << ": " << st;
+        EXPECT_EQ(p.of("#t", "width"), "4px") << n;
+      }
+    }
+    EXPECT_EQ(fa.live.size(), 0u) << n << ": a block is left";
+    EXPECT_EQ(fa.bad_frees, 0u) << n;
+    if (done || ::testing::Test::HasFailure()) {
+      break;
+    }
+  }
+  EXPECT_GT(failures, 10u);
+}
+
+}  // namespace

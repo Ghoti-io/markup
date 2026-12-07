@@ -278,6 +278,12 @@ void gmark_cssom_document_tree_changed(GMARK_CSSOM_Document * document) {
   }
 }
 
+void gmark_cssom_document_containers_changed(GMARK_CSSOM_Document * document) {
+  if (document) {
+    document->core->container_epoch++;
+  }
+}
+
 GMARK_CSS_Status gmark_cssom_document_counters(const GMARK_CSSOM_Document * document, GMARK_CSSOM_Counters * out) {
   if (!document || !out) {
     return GMARK_CSS_E_INVALID;

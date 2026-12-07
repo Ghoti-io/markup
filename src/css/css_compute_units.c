@@ -31,6 +31,7 @@
 
 #include "css_compute_internal.h"
 #include "css_container_reads.h"
+#include "css_cq_unit.h"
 #include "css_exact.h"
 
 /* ---- the font of the element ----------------------------------------------------------------------- */
@@ -179,6 +180,29 @@ static double viewport_part(const GMARK_CSS_Size * s, int axis) {
   return axis == 0 ? s->width : s->height;
 }
 
+/// The answer of this thread's resolver (a document's) for one axis of the query container of the element being computed.
+static css_cq_unit_answer cq_resolve(const css_state * st, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name) {
+  const css_cq_resolver * r = css_cq_resolver_get();
+  return r && st->element ? r->size(r->user, st->cc, st->element, st->pseudo, axis, px, status, name) : CSS_CQ_UNIT_NOT_MINE;
+}
+
+bool css_st_cq_available(css_state * st) {
+  if (st->env->container_size) {
+    return true;
+  }
+  static const GMARK_CSS_Container_Axis axes[] = {GMARK_CSS_CONTAINER_WIDTH, GMARK_CSS_CONTAINER_HEIGHT};
+  for (size_t i = 0; i < 2; i++) {
+    double px = 0;
+    GMARK_CSS_Status status = GMARK_CSS_E_UNSUPPORTED;
+    const char * name = NULL;
+    const css_cq_unit_answer a = cq_resolve(st, axes[i], &px, &status, &name);
+    if (a == CSS_CQ_UNIT_NOT_MINE || (a == CSS_CQ_UNIT_FAILED && status == GMARK_CSS_E_UNSUPPORTED)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// The size of one unit as a ratio of two doubles, `*num / *den` px, so that a length of `n` units is `n * num / den` rounded once (css_exact_mul_div()): a viewport or
 /// container unit is a hundredth of a size, and a hundredth is not a double; `5vw` of a 1280 px viewport is 64 and was 5 * 12.8000000000000007.
 bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double * den) {
@@ -270,22 +294,37 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
     css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, name ? name : "unit", "this unit is not a length that has a pixel size");
     return false;
   }
-  if (!env->container_size) {
-    css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, name, "the environment has no container_size callback");
-    return false;
-  }
   double v[2] = {0, 0};
   for (size_t i = 0; i < naxes; i++) {
     double size = 0;
-    css_cq_note_unit_callback(); /* the dependency report counts the callbacks that are made, to see that the caller's reached the library's answer */
-    if (!env->container_size(env->user, st->element, axes[i], &size)) {
-      /* "If no eligible query container is available, then use the small viewport size for that axis" (Values 4, 6.1.3) */
+    bool found = false;
+    if (env->container_size) {
+      /* the caller's answer, whoever else could give one */
+      css_cq_note_unit_callback(); /* the dependency report counts the callbacks that are made, to see that the caller's reached the library's answer */
+      found = env->container_size(env->user, st->element, axes[i], &size);
+    }
+    else {
+      GMARK_CSS_Status failed = GMARK_CSS_E_UNSUPPORTED;
+      const char * missing = NULL;
+      const css_cq_unit_answer a = cq_resolve(st, axes[i], &size, &failed, &missing);
+      if (a == CSS_CQ_UNIT_NOT_MINE) {
+        css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, name, "the environment has no container_size callback");
+        return false;
+      }
+      if (a == CSS_CQ_UNIT_FAILED) {
+        css_st_fail(st, failed, missing, "the size of the query container could not be had");
+        return false;
+      }
+      found = a == CSS_CQ_UNIT_SIZE;
+    }
+    if (!found) {
+      /* "If no eligible query container is available, then use the small viewport size for that axis" (Conditional 5, "Container Relative Lengths") */
       const bool vertical_axis = axes[i] == GMARK_CSS_CONTAINER_HEIGHT ||
           (axes[i] == GMARK_CSS_CONTAINER_INLINE && root_vertical) || (axes[i] == GMARK_CSS_CONTAINER_BLOCK && !root_vertical);
       size = vertical_axis ? env->small_viewport.height : env->small_viewport.width;
     }
     else if (!callback_length_ok(size)) {
-      css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "container_size", "the container_size callback gave a size that is not a finite, non-negative length");
+      css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "container_size", "the container's size is not a finite, non-negative length");
       return false;
     }
     v[i] = size;

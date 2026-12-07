@@ -36,6 +36,7 @@
 
 #include "css_anim_internal.h"
 #include "css_compute_internal.h"
+#include "css_cq_unit.h"
 #include "css_substitute_internal.h"
 
 #define DEFAULT_MAX_ELEMENTS 100000u
@@ -2497,7 +2498,9 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
     gmark_css_computed_free(style);
     return result_done(result, GMARK_CSS_E_OOM);
   }
+  const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, pseudo});
   GMARK_CSS_Status status = run_pipeline(&st);
+  css_cq_subject_set(was);
   if (result) {
     result->work = st.work;
     css_sub_report(st.sub, result);

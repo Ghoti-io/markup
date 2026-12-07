@@ -47,6 +47,27 @@
  * the caching across calls: each call computes its chain again (gmark_cssom_document_counters(): `computed_computes`).
  *
  * `:visited` never matches in this library, so the privacy rule of `getComputedStyle()` has nothing to hide.
+ *
+ * ## Container query lengths
+ *
+ * `cqw`, `cqh`, `cqi`, `cqb`, `cqmin` and `cqmax` in a style the document computes are answered in one of two ways, and the library has no size of its own in either.
+ *
+ * **The caller's `container_size` wins.** If the environment the document computes in has a GMARK_CSS_Environment::container_size callback (GMARK_CSSOM_Config::environment, or the environment of a
+ * compute context the caller supplies), it answers every `cq*` unit and the document is not consulted: `true` with the size of the query container of that element on that axis, or `false` for
+ * "no eligible query container", which is the small viewport. The caller then finds the container itself, or through gmark_css_container_environment_size().
+ *
+ * **Otherwise the document answers**, from what the caller gave for container queries. It finds the query container of each axis as Conditional 5 says ("the nearest ancestor container that accepts
+ * container size queries on that axis"; for a pseudo-element the originating element is one, except `::scroll-marker-group` and `::scroll-button()`), reading `container-type` from the styles it
+ * computes, and asks the `content_box` callback of the conditions object it evaluates with (GMARK_CSS_Conditions_Options::container) for that container's size: the same call that answers an
+ * `@container (width > ...)` condition.
+ * - No eligible container, or one `content_box` returns `false` for (it has no principal box): the small viewport of the environment, for that axis.
+ * - An eligible container and **no `content_box` callback** (a caller with no layout): the read is GMARK_CSS_E_UNSUPPORTED naming `container.size`. Nothing is guessed. A color whose channel uses
+ *   such a unit stays as written.
+ *
+ * So a caller with no layout at all gets the small viewport where no element is a size container, and GMARK_CSS_E_UNSUPPORTED where one is.
+ *
+ * A style that read a container is kept like any other: tell the document with gmark_cssom_document_containers_changed() when a box changes. Which elements read which container is
+ * gmark_cssom_document_track_container_reads().
  */
 
 #ifndef GHOTI_IO_GMARK_CSS_CSS_CSSOM_COMPUTED_H
@@ -118,7 +139,9 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_D
  * **The cache bound.** The cache holds at most GMARK_CSSOM_Config::max_cached_styles styles (default 65,536) and drops the one cached first when it is full (first in, first out: what it holds is a
  * function of the sequence of reads and never of a clock). The answer never depends on the cache; the cost does. In a tree larger than the bound an element evicted before its children were read is
  * made again by each of them, so a bound smaller than the tree makes the parent-first walk cost the depth of the tree for each element instead of O(1): size the bound to the tree. The cache is
- * dropped whole whenever the document, the tree or the compute context moves (gmark_cssom_document_computed_style_document_version() says when).
+ * dropped whole whenever the document, the tree or the compute context moves, and after gmark_cssom_document_containers_changed()
+ * (gmark_cssom_document_computed_style_document_version() says when). A read that would evict the ancestors of the element it is computing keeps them until it ends, so that they are still
+ * the query containers of what is inside them.
  *
  * @param document The document. @param element The element (the tree's own handle). @param pseudo The pseudo-element as `getComputedStyle()` takes it (`"::marker"`), or NULL.
  * @param pseudo_length Its length. @param out Receives a retained style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when `pseudo` is not a pseudo-element selector
@@ -130,7 +153,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Docum
 
 /**
  * @brief A number that is different whenever anything a computed style is made from may have moved, and the same while nothing has: the cache's own state (the document's generation, the tree's version, the
- * epoch of the `tree_changed` calls, the compute context and the animation timeline's version).
+ * epoch of the `tree_changed` calls and of the `containers_changed` calls, the compute context and the animation timeline's version).
  *
  * It changes exactly when that state does, and only then. It is one more than some earlier value of the same document, never repeated, and not zero. If the document cannot know when its tree changes (no
  * tree version callback, no `tree_changed` calls, and GMARK_CSSOM_Config::computed_trust_tree_changed unset), the cache is never trusted and every call returns a new number. It says nothing about which
@@ -324,9 +347,8 @@ GMARK_API GMARK_CSS_Status gmark_cssom_computed_failure(const GMARK_CSSOM_Docume
  *   container's box, scroll state and anchored fallback are facts about a layout.
  *
  * Pass the result as GMARK_CSS_Conditions_Options::container of the conditions object the document evaluates with, then give the document that object
- * (gmark_cssom_document_set_conditions()); a `@container` rule and `if(style())` are then answered from the styles the document computes. A container query length is the answer of the
- * `container_size` callback of the document's environment (GMARK_CSSOM_Config::environment), which the caller writes with gmark_css_container_environment_size() and that conditions object;
- * without it a `cq*` unit is GMARK_CSS_E_UNSUPPORTED. The conditions object
+ * (gmark_cssom_document_set_conditions()); a `@container` rule, `if(style())` and a `cq*` unit are then answered from the styles the document computes and the boxes `content_box` gives
+ * (see "Container query lengths" above). The conditions object
  * copies the struct, so `compute_context` is the one at the time of the call: make the interface again (and give the document the new conditions object) after replacing the compute context.
  *
  * `computed_style` returns **the style the document has already computed** for the element in the state of the tree it is computing, and NULL for one it has not (the library asks
@@ -338,6 +360,27 @@ GMARK_API GMARK_CSS_Status gmark_cssom_computed_failure(const GMARK_CSSOM_Docume
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM (the document could not make its compute context).
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_document_container_interface(GMARK_CSSOM_Document * document, GMARK_CSS_Container_Interface * out);
+
+/**
+ * @brief Keep (or stop keeping) the container-query dependency report of the document's computations (gmark_css_condition_call_track_reads(), css_condition.h): which element read which query
+ *   container, and how, through an `@container` condition, a `style()` query or a `cq*` unit.
+ *
+ * Turning it on starts an empty report and drops the cached styles, so that every style read afterwards is in it; turning it on again starts again. The report only grows until then: a change of the
+ * tree, of a sheet or of a container does not clear it, so it may name an element that no longer reads (or one the caller has since released: its handles are identities to compare), and it never
+ * leaves a reader out. One difference from the report of a caller's own call: a pseudo-element's reads are lines of its element, with `pseudo` NULL.
+ *
+ * With a `container_size` callback of the caller's own that does not go through gmark_css_container_environment_size(), a unit's reader is reported with GMARK_CSS_CONTAINER_READ_UNNAMED.
+ *
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_REENTRANT (from a callback of a read); GMARK_CSS_E_OOM.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_track_container_reads(GMARK_CSSOM_Document * document, bool track);
+
+/**
+ * @brief The call that holds the report, for gmark_css_condition_call_read_count(), gmark_css_condition_call_read() and gmark_css_condition_call_visit_readers(). Borrowed: valid until the report
+ *   is turned off or the document is released.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL argument, or the report is not being kept).
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_container_reads(const GMARK_CSSOM_Document * document, const GMARK_CSS_Condition_Call ** out);
 
 /**
  * @brief The registrations that the `@property` rules of the document's style sheets make.

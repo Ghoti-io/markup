@@ -391,6 +391,16 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_set_compute_context(GMARK_CSSOM_
 GMARK_API void gmark_cssom_document_tree_changed(GMARK_CSSOM_Document * document);
 
 /**
+ * @brief The caller's notice that a fact about a query container changed: its box (after a layout or a resize), its scroll state or its anchored fallback, whichever the callbacks of the container
+ *   interface or GMARK_CSS_Environment::container_size would now answer differently.
+ *
+ * The document cannot see those facts change. A computed style that read one (an `@container` condition, a `cq*` unit) is kept until the document is told: call this after any such change, or the
+ * next read can show the old answer. It drops the cached styles and computed declarations as a change of the tree does and moves gmark_cssom_document_computed_style_document_version(). Unlike
+ * gmark_cssom_document_tree_changed() it says nothing about the tree, so it does not make a document that has no tree hook start caching. NULL is ignored.
+ */
+GMARK_API void gmark_cssom_document_containers_changed(GMARK_CSSOM_Document * document);
+
+/**
  * @brief The caller's notice that an element handle is about to be freed or reused.
  *
  * Drops that element's inline-style entry: an element-owned declaration that is still held becomes **detached** from the element (it keeps what it last held and

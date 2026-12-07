@@ -131,7 +131,7 @@ static GMARK_CSS_Status note_in(struct GMARK_CSS_Condition_Call_Internal * ci, c
   }
   cq_read r;
   r.element = ci->subj_active ? ci->subj_element : fallback;
-  r.pseudo = ci->subj_active ? ci->subj_pseudo : NULL;
+  r.pseudo = ci->subj_active && !ci->merge_pseudo ? ci->subj_pseudo : NULL;
   r.container = container;
   r.container_pseudo = container_pseudo;
   r.kinds = kinds;

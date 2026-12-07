@@ -43,6 +43,7 @@
 #include <ghoti.io/markup/css/css_animation.h>
 #include <ghoti.io/markup/css/css_style.h>
 
+#include "css_cq_unit.h"
 #include "css_anim_internal.h"
 #include "css_cascade_internal.h"
 #include "css_compute_internal.h"
@@ -614,7 +615,7 @@ static GMARK_CSS_Status add_declaration(sampler * s, GMARK_CSS_Declaration_Block
 
 static GMARK_CSS_Status compute_block(sampler * s, const GMARK_CSS_Declaration_Block * block, GMARK_CSS_Computed_Style ** out) {
   GMARK_CSS_Compute_Result res;
-  const GMARK_CSS_Status st = css_compute_style_rolling(s->cc, block, s->parent, s->element, NULL, false, css_style_options_quirks(s->options), out, &res);
+  const GMARK_CSS_Status st = css_compute_style_rolling(s->cc, block, s->parent, s->element, NULL, css_pseudo_queries_originating(s->options->pseudo), css_style_options_quirks(s->options), out, &res);
   if (st != GMARK_CSS_OK && s->failure) {
     *s->failure = res;
   }

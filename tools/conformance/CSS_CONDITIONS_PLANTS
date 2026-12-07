@@ -81,8 +81,8 @@ report-forgets-the-pseudo-element	css_container_reads.c	  ci->subj_pseudo = pseu
 report-keeps-the-first-kinds-of-a-line-only	css_container_reads.c	      e->kinds |= r->kinds;	      (void)r;	reads
 report-forgets-that-a-read-was-not-kept	css_container_reads.c	  if (st != GMARK_CSS_OK) {\n    ci->reads_failed = true;\n  }\n  return st;	  return st;	readsoom
 report-forgets-that-a-side-read-was-not-kept	css_container_reads.c	    if (st != GMARK_CSS_OK && ci->track) {\n      ci->reads_failed = true;\n    }	    (void)0;	readsoom
-report-forgets-a-container-length-that-ran-out-of-memory	css_container.c	    css_cq_note_failed(call); /* the callback returns a bool	    (void)0; /* the callback returns a bool	readsoom
-report-forgets-a-container-search-that-ran-out-of-memory	css_container.c	      if (found == GMARK_CSS_E_OOM) {\n        css_cq_note_failed(call);\n      }	      (void)found;	readsoom
+report-forgets-a-container-length-that-ran-out-of-memory	css_container.c	      css_cq_note_failed(call); /* a `bool` callback	      (void)0; /* a `bool` callback	readsoom
+report-forgets-a-container-search-that-ran-out-of-memory	css_container.c	        if (found == GMARK_CSS_E_OOM) {\n          css_cq_note_failed(call);\n        }	        (void)found;	readsoom
 report-is-whole-after-an-out-of-memory-at-the-end-of-the-computation	css_container_reads.c	  const bool ok = f->failed_before || !ci->reads_failed;	  const bool ok = true;	readsoom
 the-details-content-is-never-a-query-container	css_container.c	return content ? qualifies(c, parent, GMARK_CSS_CONTAINER_DETAILS_CONTENT, r, out) : GMARK_CSS_OK;	return GMARK_CSS_OK;	reads
 a-length-skips-the-details-of-its-pseudo-container	css_container.c	from = ap != GMARK_CSS_CONTAINER_NO_PSEUDO;	from = false;	reads

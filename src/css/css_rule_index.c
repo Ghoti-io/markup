@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "css_cq_unit.h"
 #include "css_container_internal.h"
 #include "css_container_reads.h"
 #include "css_html_hints_internal.h"
@@ -1493,9 +1494,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       return ires(res, GMARK_CSS_E_INVALID, NULL, "the pseudo-element asked for is not a list of one complex selector made of pseudo-elements");
     }
     w.request = &pseudo->complex[0];
-    /* the originating element of a pseudo-element is a candidate query container, except for ::slotted() and ::part(), which stand for elements of their own */
-    const GMARK_CSS_Simple * first = &pseudo->complex[0].compounds[0].simples[0];
-    w.from_element = !(first->pseudo == GMARK_CSS_SEL_PE_SLOTTED_FN || first->pseudo == GMARK_CSS_SEL_PE_PART_FN);
+    w.from_element = css_pseudo_queries_originating(pseudo);
   }
   ctx->request_flow = pseudo && options ? options->flow : NULL;   /* a pointer of the caller's: no other call of the context sees it */
   w.starting_style = options && options->starting_style;
@@ -1663,6 +1662,14 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     ires(res, st, NULL, NULL);
   }
   return st;
+}
+
+bool css_pseudo_queries_originating(const GMARK_CSS_Selector_List * pseudo) {
+  if (!pseudo || pseudo->count != 1 || !pseudo->complex[0].compound_count || !pseudo->complex[0].compounds[0].simple_count) {
+    return false;
+  }
+  const unsigned first = pseudo->complex[0].compounds[0].simples[0].pseudo;
+  return first != GMARK_CSS_SEL_PE_SLOTTED_FN && first != GMARK_CSS_SEL_PE_PART_FN && first != GMARK_CSS_SEL_PE_SCROLL_MARKER_GROUP && first != GMARK_CSS_SEL_PE_SCROLL_BUTTON_FN;
 }
 
 GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,

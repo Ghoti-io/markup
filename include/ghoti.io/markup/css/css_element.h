@@ -460,8 +460,9 @@ typedef struct {
   const char * base_url;             ///< The URL that a relative `url()` is resolved against, or NULL for none (then a relative URL stays one).
   const char * default_font_family;  ///< The initial value of `font-family`, as CSS text; NULL for `serif`. (The standard leaves it to the user agent.)
   void * user;                       ///< Passed to every callback below.
-  /** The size of the query container for an axis, in px, or false if the element has none. NULL: a container query length is
-   *  GMARK_CSS_E_UNSUPPORTED naming its unit. */
+  /** The size of the query container for an axis, in px, or false if the element has none (the small viewport is then used). It answers every `cq*` unit when it is given. NULL: a CSSOM document
+   *  answers for the styles it computes, from its conditions object's `content_box` (css_cssom_computed.h, "Container query lengths"); every other computation is GMARK_CSS_E_UNSUPPORTED
+   *  naming the unit. */
   bool (*container_size)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px);
   /** A metric of a font, in px at the query's size. Returns false if the font has none. NULL: `ex`, `ch`, `cap`, `ic` and the `r` forms are
    *  GMARK_CSS_E_UNSUPPORTED naming the unit. */

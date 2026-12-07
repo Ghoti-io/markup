@@ -35,6 +35,7 @@
 
 #include "css_container_internal.h"
 #include "css_container_reads.h"
+#include "css_cq_unit.h"
 #include "css_element_internal.h"
 
 /* ---- the info of a computed style ----------------------------------------------------------------------------- */
@@ -184,7 +185,24 @@ void css_cq_call_free(struct GMARK_CSS_Condition_Call_Internal * ci) {
   ci->nreq = ci->capreq = ci->cache_used = ci->cache_cap = ci->results_used = ci->results_cap = ci->path_cap = 0;
 }
 
+static void forget_memo(GMARK_CSS_Condition_Call * call);
+
 void gmark_css_condition_call_reset(GMARK_CSS_Condition_Call * call) {
+  if (!call || !call->internal) {
+    return;
+  }
+  forget_memo(call);
+  css_cq_reads_clear(call->internal);
+}
+
+void css_cq_call_forget_memo(GMARK_CSS_Condition_Call * call) {
+  if (call && call->internal) {
+    forget_memo(call);
+    call->internal->nside = 0; /* the side reads belong to the answers that were just forgotten */
+  }
+}
+
+static void forget_memo(GMARK_CSS_Condition_Call * call) {
   if (!call || !call->internal) {
     return;
   }
@@ -202,7 +220,6 @@ void gmark_css_condition_call_reset(GMARK_CSS_Condition_Call * call) {
   if (ci->memo) {
     memset(ci->memo, 0, ci->memo_n);
   }
-  css_cq_reads_clear(ci);
   css_cq_style_reset(ci);
 }
 
@@ -361,7 +378,8 @@ static GMARK_CSS_Status request_id(const GMARK_CSS_Conditions * c, GMARK_CSS_Con
 /* ---- the query container ---------------------------------------------------------------------------------------- */
 
 static const GMARK_CSS_Computed_Style * style_of(const GMARK_CSS_Conditions * c, GMARK_CSS_Element_Handle e, GMARK_CSS_Container_Pseudo pseudo) {
-  return c->container.computed_style ? c->container.computed_style(c->container.user, e, pseudo) : NULL;
+  return c->container.computed_style ? c->container.computed_style(c->container.user, e, pseudo)
+                                     : c->fallback_style ? c->fallback_style(c->fallback_user, e, pseudo) : NULL;
 }
 
 /// Whether an element, or a pseudo-element of it, is a query container for a request. A style that cannot be read is not a container.
@@ -420,7 +438,7 @@ static GMARK_CSS_Status parent_of(const GMARK_CSS_Element_Interface * iface, GMA
 static GMARK_CSS_Status slot_qualifies(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle e,
     GMARK_CSS_Element_Handle parent, const cq_request * r, bool * out) {
   *out = false;
-  if (!c->container.computed_style || !parent) {
+  if ((!c->container.computed_style && !c->fallback_style) || !parent) {
     return GMARK_CSS_OK;
   }
   bool content = false;
@@ -856,22 +874,23 @@ GMARK_CSS_Status gmark_css_conditions_evaluate_container(const GMARK_CSS_Conditi
   return st;
 }
 
-static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element, bool from_element,
-    GMARK_CSS_Container_Axis axis, double * px) {
-  if (!c || !element || !px || !c->container.content_box || !c->iface) {
-    return false;
-  }
+css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element,
+    bool from_element, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name) {
   GMARK_CSS_Condition_Call local;
   if (!call) {
     gmark_css_condition_call_init(&local);
     call = &local;
   }
-  bool ok = false;
-  const GMARK_CSS_Status prepared = css_conditions_prepare_call(c, call);
-  if (prepared == GMARK_CSS_E_OOM) {
-    css_cq_note_failed(call); /* the callback returns a bool: the dependency report says that it is not whole, and the computation fails */
+  css_cq_unit_answer answer = CSS_CQ_UNIT_NO_CONTAINER;
+  *status = css_conditions_prepare_call(c, call);
+  *name = "container.size";
+  if (*status != GMARK_CSS_OK) {
+    answer = CSS_CQ_UNIT_FAILED;
+    if (*status == GMARK_CSS_E_OOM) {
+      css_cq_note_failed(call); /* a `bool` callback cannot return it: the dependency report says that it is not whole, and the computation fails */
+    }
   }
-  if (prepared == GMARK_CSS_OK) {
+  else {
     /* the nearest ancestor that accepts container size queries on the axis: a `size` container for any, an `inline-size` one for its inline axis */
     GMARK_CSS_Element_Handle cur = element;
     bool from = from_element;
@@ -879,10 +898,16 @@ static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition
       GMARK_CSS_Element_Handle a = NULL;
       GMARK_CSS_Container_Pseudo ap = GMARK_CSS_CONTAINER_NO_PSEUDO;
       const GMARK_CSS_Status found = css_cq_resolve(c, call, c->iface, cur, from, NULL, 0, MQC_SIZE, &a, &ap);
-      if (found == GMARK_CSS_E_OOM) {
-        css_cq_note_failed(call);
+      if (found != GMARK_CSS_OK) {
+        if (found == GMARK_CSS_E_OOM) {
+          css_cq_note_failed(call);
+        }
+        *status = found;
+        *name = call->detail ? call->detail : "container.size";
+        answer = CSS_CQ_UNIT_FAILED;
+        break;
       }
-      if (found != GMARK_CSS_OK || !a) {
+      if (!a) {
         break;
       }
       css_cq_ctx cq;
@@ -899,9 +924,13 @@ static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition
       /* the length is this container's size, whether or not it has a box: the element reads it (an out of memory here is kept in the report, which says it is incomplete, and fails the computation) */
       (void)css_cq_note(call, subject, a, (uint8_t)ap, GMARK_CSS_CONTAINER_READ_UNIT);
       GMARK_CSS_Container_Metrics m;
-      if (c->container.content_box(c->container.user, a, ap, &m)) {
+      if (!c->container.content_box) {
+        *status = GMARK_CSS_E_UNSUPPORTED;
+        answer = CSS_CQ_UNIT_FAILED;
+      }
+      else if (c->container.content_box(c->container.user, a, ap, &m)) {
         *px = horizontal ? m.width : m.height;
-        ok = true;
+        answer = CSS_CQ_UNIT_SIZE;
       }
       break;
     }
@@ -909,11 +938,43 @@ static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition
   if (call == &local) {
     gmark_css_condition_call_free(&local);
   }
-  return ok;
+  return answer;
+}
+
+static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element, bool from_element,
+    GMARK_CSS_Container_Axis axis, double * px) {
+  if (!c || !element || !px || !c->container.content_box || !c->iface) {
+    return false;
+  }
+  GMARK_CSS_Status status = GMARK_CSS_OK;
+  const char * name = NULL;
+  return css_cq_unit_size(c, call, subject, element, from_element, axis, px, &status, &name) == CSS_CQ_UNIT_SIZE;
+}
+
+/* ---- who answers a unit, and where its search begins -------------------------------------------------------------- */
+
+static _Thread_local const css_cq_resolver * tls_resolver;
+static _Thread_local css_cq_subject tls_subject;
+
+const css_cq_resolver * css_cq_resolver_set(const css_cq_resolver * resolver) {
+  const css_cq_resolver * was = tls_resolver;
+  tls_resolver = resolver;
+  return was;
+}
+
+const css_cq_resolver * css_cq_resolver_get(void) {
+  return tls_resolver;
+}
+
+css_cq_subject css_cq_subject_set(css_cq_subject subject) {
+  const css_cq_subject was = tls_subject;
+  tls_subject = subject;
+  return was;
 }
 
 bool gmark_css_container_environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis,
     double * px) {
   css_cq_note_unit_helper();
-  return environment_size(c, call, element, element, false, axis, px);
+  /* the callback is not told that the style is a pseudo-element's: the computation in progress is */
+  return environment_size(c, call, element, element, element && tls_subject.element == element && tls_subject.from_element, axis, px);
 }

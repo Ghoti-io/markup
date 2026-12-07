@@ -39,6 +39,7 @@
 #include <ghoti.io/markup/css/css_cssom.h>
 #include <ghoti.io/markup/macros.h>
 
+#include "css_cq_unit.h"
 #include "cssom_internal.h"
 
 #include <stdbool.h>
@@ -102,6 +103,7 @@ typedef struct css_comp {
   bool empty;                         ///< The first steps made the list empty.
   bool detached;                      ///< The element was released or the document was: the declarations are frozen as they were.
   uint64_t gen, tree, epoch, cepoch;  ///< The pair (and the epochs) the declarations were made for.
+  uint64_t box, report;               ///< ... and the containers' epoch and the dependency report's.
   uint64_t time;                      ///< ... and the version of the animation timeline (GMARK_CSSOM_Layout_Interface::timeline_version) they were sampled at.
   char * untimed_custom;              ///< The custom properties an animation targets and was not sampled for lack of a time, each NUL-terminated, the list ended by an empty name; NULL when none.
   uint8_t * origins;                  ///< GMARK_CSSOM_Origin by property id (`norigins` entries).
@@ -112,6 +114,19 @@ typedef struct css_comp {
   struct GMARK_CSSOM_Decl * all_prev, * all_next;   ///< Every computed declaration of the document.
   css_rec * rec;                      ///< The record of the element (while the declaration is linked in it).
 } css_comp;
+
+/**
+ * An element and its inheritance ancestors with their styles, `element[0]` the element and `element[n - 1]` the root: what the container queries and units of a computation read when the cache
+ * cannot be relied on to hold every ancestor (it has dropped one, or the pass makes styles that are never cached: the after-change styles). `content[i]` is the style of the `::details-content`
+ * of `element[i]`, where `element[i - 1]` is in it. Each style has one count.
+ */
+typedef struct css_pass {
+  const void * const * element;
+  GMARK_CSS_Computed_Style ** style;
+  GMARK_CSS_Computed_Style ** content;
+  size_t n;
+  size_t cursor;                      ///< Where the last lookup found its element: the next is usually the one above.
+} css_pass;
 
 /// The document's session for `getComputedStyle()`.
 typedef struct css_cmps {
@@ -125,7 +140,7 @@ typedef struct css_cmps {
   bool call_init;
   bool pair_valid;
   bool links_current;                 ///< The link colors of `own` are those of the tree as it is (the HTML presentational hints).
-  uint64_t pgen, ptree, pepoch, pcepoch, ptime;
+  uint64_t pgen, ptree, pepoch, pcepoch, ptime, pbox;
   uint64_t cepoch;                    ///< Advances when the compute context is replaced.
   css_rec ** buckets;
   size_t nbuckets, nrecs;
@@ -138,9 +153,14 @@ typedef struct css_cmps {
   GMARK_CSSOM_Computed_Failure failure;
   uint64_t vseq;                      ///< The last version handed out, by either kind: every new version is one more, so none is made twice (a reused element handle starts from nothing and still differs).
   bool dv_valid;                      ///< `dv_*` is the state the last gmark_cssom_document_computed_style_document_version() saw.
-  uint64_t dv_version, dv_gen, dv_tree, dv_epoch, dv_cepoch, dv_time;
+  uint64_t dv_version, dv_gen, dv_tree, dv_epoch, dv_cepoch, dv_time, dv_box;
   bool anim_failed;                   ///< The animation time callback of the layout failed in the style being computed (the failure note names it).
   GMARK_CSS_Selector_List * details_content;   ///< `::details-content`, parsed at the first element under a `details` (owned); NULL until then.
+  css_pass * pass;                    ///< The chain of the computation in progress, or NULL: then the records alone are read.
+  bool lossy;                         ///< A cached style was dropped since the cache was last emptied: a cached element's ancestors may be missing.
+  GMARK_CSS_Condition_Call unit_call; ///< The memo of the search for the container of a unit when the conditions object cannot read styles itself (kept apart from `call`, whose answers it could not make).
+  css_cq_resolver resolver;           ///< The document's answer to a `cq*` unit (css_computed_cq_begin()).
+  uint64_t report_epoch;              ///< Advances when the dependency report is started: every computed declaration computes again, and is then in it.
 } css_cmps;
 
 /// A compute context that a registration change replaced after the document had handed it out, and the registrations it borrows.
@@ -266,6 +286,9 @@ GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_C
 
 /// Note why a read failed (for gmark_cssom_computed_failure()).
 void css_computed_note_failure(css_core * core, GMARK_CSS_Status status, const char * callback, size_t callback_length, GMARK_CSS_Property_Id property);
+
+/// Make the document the one that answers `cq*` units on this thread; give the result to css_cq_resolver_set() when the computation is done.
+const css_cq_resolver * css_computed_cq_begin(css_core * core);
 
 #ifdef __cplusplus
 }

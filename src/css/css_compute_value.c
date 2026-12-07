@@ -295,7 +295,7 @@ static bool color_unit_cb(void * user, GMARK_CSS_Unit unit, double * canonical) 
   css_state * st = user;
   switch (unit) {
   case GMARK_CSS_UNIT_CQW: case GMARK_CSS_UNIT_CQH: case GMARK_CSS_UNIT_CQI: case GMARK_CSS_UNIT_CQB: case GMARK_CSS_UNIT_CQMIN: case GMARK_CSS_UNIT_CQMAX:
-    if (!st->env->container_size) {
+    if (!css_st_cq_available(st)) {
       return false;
     }
     break;
