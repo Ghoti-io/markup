@@ -513,65 +513,6 @@ static GMARK_CSS_Status algo_border_width(css_state * st, GMARK_CSS_Property_Id 
   return emit_dimension(st, px, GMARK_CSS_UNIT_PX, out);
 }
 
-/// Apply `fn` to the value, or to each child of a list of values; share what it leaves.
-typedef GMARK_CSS_Status (*item_fn)(css_state * st, void * ctx, const GMARK_CSS_Value * in, GMARK_CSS_Value * out, bool * changed);
-
-static GMARK_CSS_Status map_top(css_state * st, const GMARK_CSS_Value_Set * set, bool through_list, item_fn fn, void * ctx, GMARK_CSS_Value_Set ** out) {
-  const GMARK_CSS_Value * root = gmark_css_value_set_root(set);
-  if (!root) {
-    *out = gmark_css_value_set_retain(set);
-    return GMARK_CSS_OK;
-  }
-  ab a;
-  GMARK_CSS_Status s = ab_open(&a, st);
-  if (s != GMARK_CSS_OK) {
-    return s;
-  }
-  GMARK_CSS_Value * rv = css_vb_value(&a.vb);
-  bool any = false;
-  if (!rv) {
-    return ab_close(&a, NULL, NULL, NULL, out);
-  }
-  if (through_list && root->kind == GMARK_CSS_VAL_LIST && root->child_count) {
-    if (root->child_count > st->cc->options.max_list_items) {
-      css_vb_abort(&a.vb);
-      return css_st_fail(st, GMARK_CSS_E_LIMIT_LIST, NULL, "a list has more items than max_list_items");
-    }
-    GMARK_CSS_Value * kids = css_vb_values(&a.vb, root->child_count);
-    if (!kids) {
-      return ab_close(&a, NULL, NULL, NULL, out);
-    }
-    for (size_t i = 0; i < root->child_count; i++) {
-      bool changed = false;
-      kids[i] = root->children[i];
-      s = fn(st, ctx, &root->children[i], &kids[i], &changed);
-      if (s != GMARK_CSS_OK) {
-        css_vb_abort(&a.vb);
-        return s;
-      }
-      any = any || changed;
-    }
-    *rv = *root;
-    rv->children = kids;
-  }
-  else {
-    bool changed = false;
-    *rv = *root;
-    s = fn(st, ctx, root, rv, &changed);
-    if (s != GMARK_CSS_OK) {
-      css_vb_abort(&a.vb);
-      return s;
-    }
-    any = changed;
-  }
-  if (!any) {
-    css_vb_abort(&a.vb);
-    *out = gmark_css_value_set_retain(set);
-    return GMARK_CSS_OK;
-  }
-  return ab_close(&a, rv, set, NULL, out);
-}
-
 typedef struct {
   bool snap;
   bool numbers_are_px;
