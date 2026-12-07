@@ -1,0 +1,86 @@
+# The places of the pinned CSS drafts (tools/css/DRAFTS_SHA256, tools/css/HOUDINI_SHA256) that speak of a user agent's style sheet, which tools/css/gen-html-ua-sheet.py reads.
+# Columns (tab separated): draft, anchor, disposition, note. A row claims every line of the draft that the generator's pattern finds and that holds the anchor; every found line
+# must be claimed by exactly one row, and every row must claim one. For `sheet` the rules of the first code block after the anchor's line are written into the sheet of
+# GMARK_CSS_HTML_UA_CSS_MODULES, in the order of the rows.
+#
+# Dispositions: sheet (in the sheet); informative (an appendix or sample the draft marks informative); not-a-rule (prose that states no rule of its own); unstated (the draft asks
+# for rules and writes none); open-issue (an issue of the draft, not a requirement); in-html-sheet (the HTML Standard's sheet has it); not-implemented (a part of a module the
+# library does not implement); unvetted (a rule of a section that the draft itself says is not vetted, and that the browsers contradict).
+css-lists-3.bs	UAs must add the following rule to their default style sheet:	sheet	::marker
+css-pseudo-4.bs	The following additions are recommended for the default UA stylesheet:	sheet	spelling and grammar errors (recommended)
+css-ui-4.bs	The following additions are made to the UA stylesheet for HTML:	sheet	user-select of controls
+css-text-decor-4.bs	The following addition is made to the default UA stylesheet for HTML:	unvetted	`ins, del { text-decoration-skip: none }`, in a section the draft marks as not vetted, with an open issue on `none`: it turns ink skipping off, which no browser does for ins or del
+css-inline-3.bs	UAs must include in their default UA style sheet the following rules:	sheet	initial-letter-align by language
+css-writing-modes-4.bs	SVG UAs must add the following style sheet rules to their default UA stylesheet:	sheet	the writing-mode attribute of SVG
+css-transforms-1.bs	as if the user agent style sheet contained:	sheet	transform-origin of SVG elements with no CSS layout box
+css-cascade-5.bs	''display: block'' from the UA style sheet	not-a-rule	an example
+css-cascade-5.bs	<dt><dfn export id='cascade-origin-ua'	not-a-rule	the definition of the origin
+css-cascade-5.bs	Conforming user agents must apply a default style sheet	not-a-rule	the general requirement
+css-cascade-5.bs	A user agent's default style sheet should present	not-a-rule	the general requirement
+css-cascade-5.bs	See e.g. the <a href=	not-a-rule	a reference to the HTML Standard
+css-cascade-5.bs	override those in the user-agent's default style sheet	not-a-rule	the order of the origins
+css-cascade-5.bs	may also contain [=important=] declarations	not-a-rule	the order of the origins
+css-cascade-5.bs	Note: Presentational hints entering the	not-a-rule	a note on hints
+css-color-4.bs	They are typically used in the browser default stylesheet	not-a-rule	the use of system colors
+css-color-4.bs	Default Style Rules</h2>	informative	link colors, `not normative`
+css-color-4.bs	<li>Update default style rules</li>	not-a-rule	a changelog
+css-color-5.bs	<li>If the user, author, or user-agent stylesheet	not-a-rule	prose of color-scheme
+css-color-5.bs	Default Style Rules	informative	link colors, `not normative`
+css-fonts-4.bs	is not recommended for use in user agent stylesheets	not-a-rule	advice against a property
+css-forms-1.bs	applied through the required user agent stylesheet	not-implemented	`appearance: base` of CSS Forms 1; the appendix is marked non-normative
+css-forms-1.bs	ISSUE: Refine these examples	open-issue	CSS Forms 1
+css-forms-1.bs	Appendix A: Basic Appearance User Agent Stylesheet	informative	marked non-normative, with open issues
+css-inline-3.bs	UA Default Stylesheet for 'initial-letter-align'	not-a-rule	the heading of the rules
+css-inline-3.bs	Should we include any other / all script tags	open-issue	more script tags
+css-link-params-1.bs	A rule in the SVG UA stylesheet	not-implemented	link parameters
+css-link-params-1.bs	UA Stylesheet {#ua-stylesheet}	not-implemented	link parameters
+css-link-params-1.bs	The UA stylesheet for SVG documents	not-implemented	link parameters: env(color) is set by no URL here
+css-lists-3.bs	as the UA default style sheet takes care of	not-a-rule	an introduction
+css-lists-3.bs	by setting a [=user-agent origin=] ''!important'' rule	not-a-rule	a `may`: one of two ways to restrict the properties of a marker box
+css-lists-3.bs	in their UA style sheet and presentational hint style mappings	in-html-sheet	the list-item counter
+css-lists-3.bs	See, e.g. [[#ua-stylesheet]].	not-a-rule	a reference to the appendix
+css-lists-3.bs	<h2 id='ua-stylesheet'>	informative	a sample sheet for HTML lists; the Rendering section is normative
+css-lists-3.bs	<li>Added ''text-transform: none''	not-a-rule	a changelog
+css-lists-3.bs	<li>Added ''white-space: pre''	not-a-rule	a changelog
+css-page-3.bs	page margin via the user agent stylesheet	not-implemented	no page context is cascaded
+css-page-3.bs	default style sheet.	not-implemented	page-margin boxes: no page context is cascaded
+css-page-3.bs	borders or padding set in the UA default style sheet	not-a-rule	prose on the page area
+css-pseudo-4.bs	Default UA Styles</h3>	not-a-rule	the heading of the rules
+css-pseudo-4.bs	Note: The default UA styles defined for HTML	in-html-sheet	a note
+css-pseudo-4.bs	Note: The default UA stylesheet styles a closed	in-html-sheet	::details-content
+css-pseudo-4.bs	<li>Improved the [[#highlight-ua-styles	not-a-rule	a changelog
+css-pseudo-4.bs	<li>Specified ''spelling-error''	not-a-rule	a changelog
+css-ruby-1.bs	(See <a href="#default-stylesheet">Appendix A</a>.)	not-a-rule	a reference
+css-ruby-1.bs	The [[#default-ua-ruby|default UA style sheet]] applies	not-a-rule	a reference
+css-ruby-1.bs	<h2 id="default-stylesheet"	informative	Appendix A is informative; the Rendering section has the ruby rules
+css-ruby-1.bs	Default UA Style Sheet</h3>	informative	Appendix A.1
+css-ruby-1.bs	The following represents a default UA style sheet	informative	Appendix A.1
+css-ruby-1.bs	<li>Added <code>text-justify: ruby</code>	not-a-rule	a changelog
+css-ruby-1.bs	<li>Tweak the <a href="#default-stylesheet">	not-a-rule	a changelog
+css-ruby-1.bs	<dt>Added <a href="#default-stylesheet">	not-a-rule	a changelog
+css-shadow-1.bs	Default Styles for Custom Elements	not-a-rule	an API of authors
+css-shadow-1.bs	They must be interpreted as user agent stylesheets	not-a-rule	an API of authors
+css-shadow-1.bs	via a rule in the <a>UA origin</a>	in-html-sheet	`slot { display: contents }`
+css-tables-3.bs	The default style sheet for HTML4 illustrates	informative	an illustration; the Rendering section has the table rules
+css-text-4.bs	Assuming a UA style sheet of	not-a-rule	an example
+css-text-4.bs	<h2 class="no-num" id="default-stylesheet">	informative	Appendix: informative
+css-text-4.bs	Default UA Stylesheet</h2>	informative	Appendix: informative
+css-text-4.bs	and is to help UA developers to implement a default stylesheet	informative	Appendix: informative
+css-text-4.bs	* Added <{listing}>	not-a-rule	a changelog
+css-text-4.bs	* Prevent pre from inheriting hanging-punctuation	not-a-rule	a changelog
+css-text-4.bs	updated UA default stylesheet to exclude	not-a-rule	a changelog
+css-text-decor-4.bs	should be assigned ''text-decoration-skip-spaces/none''	open-issue	the initial value of text-decoration-skip-spaces
+css-text-decor-4.bs	<h2 class="no-num" id="default-stylesheet">	informative	Appendix B is informative
+css-text-decor-4.bs	Appendix B: Default UA Stylesheet	informative	Appendix B
+css-text-decor-4.bs	and is to help UA developers to implement default stylesheet	informative	Appendix B
+css-ui-4.bs	UAs should include in their user agent stylesheet style rules	unstated	shapes for widgets with appearance none; the Rendering section styles the controls
+css-ui-4.bs	Note: Authors may therefore need to override these UA style rules	not-a-rule	a note
+css-ui-4.bs	without interference from the user agent's stylesheet	not-a-rule	advice to authors
+css-ui-4.bs	provided by the same UA stylesheet	not-a-rule	advice to authors
+css-ui-4.bs	Issue: Documenting what UAs need to put	open-issue	CSS UI
+css-ui-4.bs	<h2 class="no-num" id="default-style-sheet">	informative	Appendix E is informative
+css-ui-4.bs	Appendix E: Default style sheet additions	informative	Appendix E
+cssom-1.bs	Default-Style	not-a-rule	an HTTP header
+mediaqueries-5.bs	in all stylesheets applied to an	not-a-rule	preference overrides
+mediaqueries-5.bs	* Removed the user agent style sheet rule	not-a-rule	a changelog: there is no rule for inverted-colors
+mediaqueries-5.bs	Added a UA style sheet rule for	not-a-rule	a changelog of the rule that was removed again

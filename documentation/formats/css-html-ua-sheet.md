@@ -48,6 +48,8 @@ the kind's blocks, in the order of the Standard.
 | `GMARK_CSS_HTML_UA_WIDGET_STATE` | 6 | "... when they are being rendered as a drop-down box / as a list box / with native, primitive or base appearance" | no |
 | `GMARK_CSS_HTML_UA_DETAILS_SHADOW` | 1 | "The third child element is either a `link` or `style` element with the following styles for the default summary" | no |
 
+One more kind is not the Standard's: `GMARK_CSS_HTML_UA_CSS_MODULES`, below.
+
 * **Register what applies.** The library has no document-mode or encoding state to read, and a second source of a fact the caller already has is one that can disagree: the caller
   registers `GMARK_CSS_HTML_UA_QUIRKS` for a document in quirks mode (after the standard sheet, so its rules come later in the user-agent origin, as "also expected to apply" says),
   and `GMARK_CSS_HTML_UA_ISO_8859_8` for one whose encoding is ISO-8859-8.
@@ -104,6 +106,48 @@ The browsers differ: Firefox gives the computed margins of the quirks as the Sta
 `tools/css/html_prose_inventory.tsv` claims every other paragraph of the section that says what is "expected" and is not about an attribute, each exactly once, as implemented, layout (the
 consumer's boxes, used values and drawing), not-applicable or context; `make check-css-html-hints` fails on a paragraph no row claims.
 
+## The rules of the CSS modules
+
+Several CSS modules state rules for a user agent's style sheet that the Rendering section does not repeat. `GMARK_CSS_HTML_UA_CSS_MODULES` holds them, written from the pinned Editors'
+Drafts (`tools/css/DRAFTS_SHA256`) by the same generator. It is registered like the standard sheet, and beside it:
+
+```c
+gmark_cssom_document_register_html_ua_sheet(document, GMARK_CSS_HTML_UA_STANDARD, NULL, NULL);
+gmark_cssom_document_register_html_ua_sheet(document, GMARK_CSS_HTML_UA_CSS_MODULES, NULL, NULL);
+```
+
+It is a sheet of its own so that the standard sheet stays what the Standard says and so that a caller who renders SVG alone can take these rules without the HTML ones. Neither
+contradicts the other, so their order does not matter. It declares the `html` and `svg` namespaces; the drafts write the rules for one language without a namespace, and the generator adds
+it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` for the SVG elements).
+
+| Draft | Rules | What the draft says |
+|---|---|---|
+| CSS Lists 3 | `::marker, ::before::marker, ::after::marker { unicode-bidi: isolate; font-variant-numeric: tabular-nums; white-space: pre; text-transform: none }` | "UAs must add" |
+| CSS Pseudo-Elements 4 | `:root::spelling-error`, `:root::grammar-error`: the `text-decoration` of the same name | "recommended" |
+| CSS UI 4 | `button, meter, progress, select { user-select: none }` | "The following additions are made" |
+| CSS Inline 3 | `initial-letter-align` by `lang` (ideographic, hanging, alphabetic) | "UAs must include" |
+| CSS Writing Modes 4 | the SVG 1.1 values of the `writing-mode` attribute | "SVG UAs must add" |
+| CSS Transforms 1 | `transform-origin: 0 0` for SVG elements with no CSS layout box | "as if the user agent style sheet contained" |
+
+Where the pinned browsers differ: Chromium 156 and Firefox 158 give the `::marker`, `writing-mode` and `transform-origin` results of the sheet. Neither implements
+`initial-letter-align`. Neither gives `button`, `meter` or `progress` a computed `user-select` of `none` (Firefox does for `select`); the draft says the list is incomplete, and the
+sheet follows it.
+
+**The inventory.** Every line of the pinned drafts that speaks of a user-agent style sheet is claimed by one row of `tools/css/modules_ua_inventory.tsv` with a disposition, and
+`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 86 lines in 78
+rows: 6 rows are the rules above; 16 are informative appendices and samples (CSS Color, Forms, Lists, Ruby, Tables, Text, Text Decoration, UI); 4 are rules the HTML sheet has
+(`list-item` counters, `::details-content`, `slot`); 4 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 40 state no rule (definitions,
+examples, changelogs); and what is not in the sheet for another reason is:
+
+* **CSS Text Decoration 4**, `ins, del { text-decoration-skip: none }`: the section says it is a rough draft that the working group has not vetted and has an open issue on whether `none`
+  is compatible with the web; `none` turns ink skipping off, which no browser does for `ins` or `del`.
+* **Link Parameters** (the `color` and `accent-color` of an SVG root from `env()`): the library does not implement link parameters, so nothing sets those variables.
+* **CSS Paged Media 3** (a default page margin and the default values of the page-margin boxes): the library parses `@page` and cascades no page context.
+* **CSS Forms 1** (`appearance: base`): the appendix is marked non-normative.
+
+The pinned drafts state no user-agent rule for `::placeholder`. The rules for `::backdrop` and `::file-selector-button` are in the HTML sheet. Modules whose drafts are not pinned (CSS
+Positioned Layout and Fullscreen among them) are not read.
+
 ## What the library does not take
 
 Every rule is given to the parser and to the compile, and nothing is dropped before: a construct the library does not support is dropped by the compile, as it is from any sheet, and
@@ -123,6 +167,8 @@ What a construct compiles to is not the same as what an engine does with it: `@m
 `noscript` is `display: none !important` only when the conditions say scripting is enabled.
 
 ## Raising the pin
+
+The drafts' pin is `tools/css/DRAFTS_COMMIT`; raising it means reading each new or changed line the generator refuses into `tools/css/modules_ua_inventory.tsv`.
 
 The pin is `tools/css/HTML_COMMIT` (a commit of `whatwg/html`) and `tools/css/HTML_SHA256` (the SHA-256 of the file `source` at it). `tools/css/fetch.sh` downloads the one file, checks the
 commit and the hash, and keeps nothing that does not match; nothing is fetched at test time. Raising it is a deliberate edit of the two files, in one commit with the classification

@@ -79,7 +79,8 @@ bool is_hex(const char * s, size_t n) {
 }
 
 const GMARK_CSS_HTML_UA_Kind kKinds[] = {GMARK_CSS_HTML_UA_STANDARD, GMARK_CSS_HTML_UA_QUIRKS, GMARK_CSS_HTML_UA_ISO_8859_8, GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS,
-                                         GMARK_CSS_HTML_UA_WIDGET_STATE, GMARK_CSS_HTML_UA_DETAILS_SHADOW};
+                                         GMARK_CSS_HTML_UA_WIDGET_STATE, GMARK_CSS_HTML_UA_DETAILS_SHADOW,
+                                         GMARK_CSS_HTML_UA_CSS_MODULES};
 
 /* ---- the text and the pin -------------------------------------------------------------------------------------------------------------------------------- */
 
@@ -93,12 +94,17 @@ TEST(CssHtmlUa, TheTextOfEveryKindIsTheStandardsAndBeginsWithTheXhtmlNamespace) 
       EXPECT_EQ(std::string(text).find("@namespace"), std::string::npos) << "the Standard writes none for the shadow tree";
       EXPECT_EQ(std::string(text, 13), ":host summary") << k;
     }
+    else if (k == GMARK_CSS_HTML_UA_CSS_MODULES) {
+      EXPECT_EQ(std::string(text).find("@namespace html \"http://www.w3.org/1999/xhtml\";\n@namespace svg \"http://www.w3.org/2000/svg\";\n\n"), 0u) << "the drafts' rules are of HTML, of SVG and of any element";
+    }
     else {
       EXPECT_EQ(std::string(text, 44), "@namespace \"http://www.w3.org/1999/xhtml\";\n\n") << k;
     }
     EXPECT_EQ(text[length - 1], '\n') << k << ": ends with a line end";
     EXPECT_EQ(std::string(text).find('\r'), std::string::npos) << k;
-    EXPECT_EQ(std::string(text).find("@namespace", 10), std::string::npos) << k << ": one namespace rule, which has to come before every other rule";
+    if (k != GMARK_CSS_HTML_UA_CSS_MODULES) {
+      EXPECT_EQ(std::string(text).find("@namespace", 10), std::string::npos) << k << ": one namespace rule, which has to come before every other rule";
+    }
     for (const char * markup : {"<!--", "</", "<span", "<a ", "<code", "&lt;", "&gt;", "&amp;"}) {
       EXPECT_EQ(std::string(text).find(markup), std::string::npos) << k << ": no markup or entity of the Standard's source is left: " << markup;
     }
@@ -118,6 +124,8 @@ TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_DETAILS_SHADOW), 1u);
+  // tools/css/modules_ua_inventory.tsv: the rows of the CSS drafts that are in the sheet
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 6u);
 }
 
 TEST(CssHtmlUa, ThePinIsACommitAndTheHashOfTheFileItNames) {
@@ -181,8 +189,8 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
    21 and 2, and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {344, 9, 49, 203, 21, 2};
-  const size_t emptied[] = {2, 0, 0, 0, 0, 0};
+  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 21};
+  const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
     GMARK_CSS_HTML_UA_Report r;
@@ -228,6 +236,49 @@ TEST(CssHtmlUa, WithoutTheOptInAnHtmlElementHasTheInitialValuesOfEveryProperty) 
   EXPECT_EQ(m.value("#h1", "font-weight"), "400");
   EXPECT_EQ(m.value("#li1", "display"), "inline");
   EXPECT_EQ(m.value("#td", "display"), "inline");
+}
+
+/* The sheet of the CSS modules' rules. The values of `::marker`, of the SVG `transform-origin` and of the `writing-mode` attribute are those Chromium 156 and Firefox 158 give with
+   their own sheets; neither implements `initial-letter-align`, and neither sets `user-select` on `button`, which CSS UI 4 asks for. */
+TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas) {
+  Cs m("<!DOCTYPE html><html><body><ul style='text-transform:uppercase;white-space:normal'><li id=li>x</li></ul>"
+       "<button id=btn>b</button><meter id=mt></meter><progress id=pg></progress><select id=sel></select><textarea id=ta></textarea><ins id=ins>i</ins>"
+       "<p lang=ja id=ja>x</p><p lang=zh-Hant id=zh>x</p><p lang=hi id=hi>x</p><p lang=hi-Latn id=hl>x</p><p lang=en id=en>x</p>"
+       "<svg id=s><rect id=r /><svg id=s2></svg><foreignObject id=fo><svg id=s3></svg></foreignObject><text id=tx writing-mode=tb>t</text><text id=tl writing-mode=lr>t</text></svg></body></html>");
+  Decl before = m.computed("#li", "::marker");
+  EXPECT_EQ(get(before.d, "white-space"), "normal") << "no sheet of the library's is registered";
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, nullptr), GMARK_CSS_OK);
+  Decl marker = m.computed("#li", "::marker");
+  EXPECT_EQ(get(marker.d, "unicode-bidi"), "isolate");
+  EXPECT_EQ(get(marker.d, "font-variant-numeric"), "tabular-nums");
+  EXPECT_EQ(get(marker.d, "white-space"), "pre");
+  EXPECT_EQ(get(marker.d, "text-transform"), "none");
+  EXPECT_EQ(m.value("#li", "text-transform"), "uppercase") << "the marker's, not the list item's";
+  Decl spelling = m.computed("#li", "::spelling-error");
+  EXPECT_EQ(get(spelling.d, "text-decoration-line"), "spelling-error") << "inherited down the highlight tree from the root";
+  Decl grammar = m.computed("#li", "::grammar-error");
+  EXPECT_EQ(get(grammar.d, "text-decoration-line"), "grammar-error");
+  for (const char * id : {"#btn", "#mt", "#pg", "#sel"}) {
+    EXPECT_EQ(m.value(id, "user-select"), "none") << id;
+  }
+  EXPECT_EQ(m.value("#ta", "user-select"), "auto");
+  EXPECT_EQ(m.value("#ins", "text-decoration-skip-ink"), "auto") << "the unvetted rule of CSS Text Decoration is not in the sheet";
+  EXPECT_EQ(m.value("#ja", "initial-letter-align"), "ideographic");
+  EXPECT_EQ(m.value("#zh", "initial-letter-align"), "ideographic");
+  EXPECT_EQ(m.value("#hi", "initial-letter-align"), "hanging");
+  EXPECT_EQ(m.value("#hl", "initial-letter-align"), "alphabetic") << "the script tag overrides the language";
+  EXPECT_EQ(m.value("#en", "initial-letter-align"), "alphabetic");
+  for (const char * id : {"#r", "#s2", "#fo", "#tx"}) {
+    EXPECT_EQ(m.value(id, "transform-origin"), "0px 0px 0px") << id;
+  }
+  for (const char * id : {"#s", "#s3", "#li"}) {
+    EXPECT_EQ(m.value(id, "transform-origin"), "50% 50% 0px") << id << ": it has a CSS layout box";
+  }
+  EXPECT_EQ(m.value("#tx", "writing-mode"), "vertical-rl");
+  EXPECT_EQ(m.value("#tl", "writing-mode"), "horizontal-tb");
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(sheet);
 }
 
 TEST(CssHtmlUa, TheStandardSheetMakesTheElementsTheStandardNames) {

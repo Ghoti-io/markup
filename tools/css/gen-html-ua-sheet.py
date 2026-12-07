@@ -42,6 +42,10 @@ because no block holds them: the `style` attribute of the second slot of its sha
 of the standard sheet's rules for a bare `summary`, then those of the `:host` rules, closed and open), written as two declaration lists. A sentence that no longer reads as it did is refused. The checks refuse an input that does not hash as pinned, a section that holds a number of
 blocks the classification has not been written for, and a block with no class.
 
+One more sheet is not the Standard's: the rules that the pinned CSS drafts state for a user agent's style sheet (GMARK_CSS_HTML_UA_CSS_MODULES). modules_ua_inventory.tsv claims every
+line of the drafts that speaks of such a sheet, each with a disposition; the `sheet` rows' code blocks make the text. A line with no row, a row with no line, a block that is gone and a
+selector that changed are refused.
+
 --check fails unless the committed table is what this writes. --controls shows each refusal fail on a planted defect. --list prints what was read.
 
 Copyright 2026 by Corey Pennycuff
@@ -58,6 +62,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOURCE_DEFAULT = os.path.join(ROOT, "third_party", "css", "html-standard", "source")
 OUT_DEFAULT = os.path.join(ROOT, "src", "css", "css_html_ua_table.c")
+DRAFTS_DEFAULT = os.path.join(ROOT, "third_party", "css", "drafts")
+INVENTORY_DEFAULT = os.path.join(HERE, "modules_ua_inventory.tsv")
+DRAFT_PINS = ("DRAFTS_SHA256", "HOUDINI_SHA256")
 COMMIT_FILE = os.path.join(HERE, "HTML_COMMIT")
 SHA_FILE = os.path.join(HERE, "HTML_SHA256")
 
@@ -71,6 +78,128 @@ ENUMS = {"standard": "GMARK_CSS_HTML_UA_STANDARD", "quirks": "GMARK_CSS_HTML_UA_
 
 # The number of blocks of the pinned section by class. Raising the pin is a deliberate edit of these with the sentences re-read.
 EXPECTED = {"standard": 19, "quirks": 5, "iso-8859-8": 1, "presentational-hints": 6, "widget-state": 6, "details-shadow": 1}
+
+# ---- the rules the CSS drafts state for a user agent's sheet ----------------------------------------------------------------------------------------------------------------------
+
+MODULES_ENUM = "GMARK_CSS_HTML_UA_CSS_MODULES"
+MODULES_NAMESPACES = '@namespace html "http://www.w3.org/1999/xhtml";\n@namespace svg "http://www.w3.org/2000/svg";\n'
+DISPOSITIONS = ("sheet", "informative", "not-a-rule", "unstated", "open-issue", "in-html-sheet", "not-implemented", "unvetted")
+
+# A line of a draft that speaks of a user agent's style sheet: the denominator of the inventory.
+UA_SHEET_LINE = re.compile(
+    r"(?i)(\b(UA|user[- ]agent|browser)(['\u2019]s)?[- ]+(default[- ]+)?(style[- ]?sheet|style rule|style[- ]sheet additions))"
+    r"|\bdefault[- ]+(UA[- ]+|user[- ]agent[- ]+)?(style[- ]?sheet|style rules?\b)"
+    r"|\bdefault-style\b"
+    r"|\b(UA|user[- ]agent)[- ](origin|level)\b[^.]*\brule"
+    r"|default UA styl|UA default styl|rule in the <a>UA origin|default styles for custom elements|all stylesheets applied to an|default style sheet\.")
+
+# The selectors a block is written with and the selectors it means: the drafts write the rules for one language without a namespace.
+REWRITES = {
+    "css-ui-4.bs": (("button, meter, progress, select", "html|button, html|meter, html|progress, html|select"),),
+    "css-writing-modes-4.bs": (('@namespace svg "http://www.w3.org/2000/svg";\n', ""),),
+    "css-transforms-1.bs": (("*:not(svg), *:not(foreignObject) > svg", "svg|*:not(svg|svg), svg|*:not(svg|foreignObject) > svg|svg"),),
+}
+
+
+def draft_pins():
+    pins = {}
+    for name in DRAFT_PINS:
+        with open(os.path.join(HERE, name), encoding="utf-8") as f:
+            for line in f:
+                if not line.strip() or line.startswith("#"):
+                    continue
+                digest, kept, _ = line.split()
+                pins[kept] = digest
+    return pins
+
+
+def load_drafts(directory):
+    """name -> text of every pinned draft, each hashing as pinned."""
+    out = {}
+    for name, digest in sorted(draft_pins().items()):
+        if not name.endswith(".bs"):
+            continue
+        with open(os.path.join(directory, name), "rb") as f:
+            raw = f.read()
+        got = hashlib.sha256(raw).hexdigest()
+        if got != digest:
+            raise Refusal("%s hashes to %s, pinned %s (tools/css/DRAFTS_SHA256)" % (name, got, digest))
+        out[name] = raw.decode("utf-8")
+    return out
+
+
+def read_inventory(path):
+    rows = []
+    with open(path, encoding="utf-8") as f:
+        for number, line in enumerate(f, 1):
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) != 4 or parts[2] not in DISPOSITIONS:
+                raise Refusal("inventory line %d: not `draft anchor disposition note` with a disposition of %s" % (number, ", ".join(DISPOSITIONS)))
+            rows.append({"draft": parts[0], "anchor": parts[1], "disposition": parts[2], "note": parts[3]})
+    return rows
+
+
+def block_after(name, text, at):
+    """The CSS of the first code block after offset `at`."""
+    m = re.compile(r"<pre\b[^>]*>(.*?)</pre>|^```css\n(.*?)^```", re.S | re.M).search(text, at)
+    if not m or text.count("\n", at, m.start()) > 12:
+        raise Refusal("%s: no code block follows the sentence of a rule" % name)
+    css = re.sub(r"<!--.*?-->", "", m.group(1) or m.group(2), flags=re.S)
+    css = html.unescape(re.sub(r"</?(code|span|a)\b[^>]*>", "", css))
+    lines = [l.rstrip() for l in css.split("\n")]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    indent = min(len(l) - len(l.lstrip()) for l in lines if l)
+    out = []
+    for l in lines:
+        l = l[indent:]
+        if l or (out and out[-1]):
+            out.append(l)
+    css = "\n".join(out) + "\n"
+    if "{" not in css:
+        raise Refusal("%s: the block after the sentence of a rule has no rule" % name)
+    return css
+
+
+def modules_sheet(drafts, rows):
+    """(the text of the sheet, the number of its blocks, the number of found lines)."""
+    claimed = [0] * len(rows)
+    found = 0
+    for name, text in sorted(drafts.items()):
+        for number, line in enumerate(text.split("\n"), 1):
+            if not UA_SHEET_LINE.search(line):
+                continue
+            found += 1
+            squeezed = " ".join(line.split())
+            by = [i for i, r in enumerate(rows) if r["draft"] == name and r["anchor"] in squeezed]
+            if len(by) != 1:
+                raise Refusal("%s line %d speaks of a user-agent style sheet and %d rows of the inventory claim it, not one: %s" % (name, number, len(by), squeezed[:90]))
+            claimed[by[0]] += 1
+    for r, n in zip(rows, claimed):
+        if not n:
+            raise Refusal("a row of the inventory claims no line: %s %r" % (r["draft"], r["anchor"]))
+    bodies = []
+    for r, n in zip(rows, claimed):
+        if r["disposition"] != "sheet":
+            continue
+        if n != 1:
+            raise Refusal("the anchor of a rule is not one line: %s %r" % (r["draft"], r["anchor"]))
+        text = drafts[r["draft"]]
+        lines = text.split("\n")
+        index = next(i for i, l in enumerate(lines) if r["anchor"] in " ".join(l.split()))
+        css = block_after(r["draft"], text, len("\n".join(lines[:index + 1])))
+        for written, meant in REWRITES.get(r["draft"], ()):
+            if css.count(written) != 1:
+                raise Refusal("%s: the selector %r is not in the block as it was read" % (r["draft"], written))
+            css = css.replace(written, meant).lstrip("\n")
+        bodies.append("/* %s: %s */\n%s" % (r["draft"][:-3], r["note"], css))
+    return MODULES_NAMESPACES + "\n" + "\n".join(bodies), len(bodies), found
+
 
 LICENSE = """/*
  * SPDX-License-Identifier: LGPL-3.0-only
@@ -339,7 +468,9 @@ def carray(text):
     return "\n".join(rows)
 
 
-def render(commit, digest, blocks, text):
+def render(commit, digest, blocks, text, modules=None):
+    if modules is None:
+        modules = modules_sheet(load_drafts(DRAFTS_DEFAULT), read_inventory(INVENTORY_DEFAULT))
     made = sheets(blocks, details_content_rules(text), input_text_state_rule(text))
     margins = default_margin_elements(text)
     summaries = default_summary(blocks)
@@ -350,13 +481,17 @@ def render(commit, digest, blocks, text):
         name = c.replace("-", "_")
         bodies.append("/* %s: %d blocks, %d bytes */\nstatic const char css_html_ua_%s[] = {\n%s\n};\n" % (ENUMS[c], n, len(text.encode("utf-8")), name, carray(text)))
         entries.append("  {css_html_ua_%s, sizeof css_html_ua_%s - 1, %d}, /* %s */" % (name, name, n, ENUMS[c]))
+    body, n, _ = modules
+    bodies.append("/* %s: %d blocks of the CSS drafts, %d bytes */\nstatic const char css_html_ua_css_modules[] = {\n%s\n};\n" % (MODULES_ENUM, n, len(body.encode("utf-8")), carray(body)))
+    entries.append("  {css_html_ua_css_modules, sizeof css_html_ua_css_modules - 1, %d}, /* %s */" % (n, MODULES_ENUM))
     for name, value in zip(("closed", "open"), summaries):
         bodies.append("/* the cascade of the default summary of details, %s */\nstatic const char css_html_ua_default_summary_%s_text[] = {\n%s\n};\n" % (name, name, carray(value)))
     return LICENSE + """
 /**
  * @file
  *
- * GENERATED by tools/css/gen-html-ua-sheet.py from the Rendering section of the HTML Standard (whatwg/html, `source`, SHA-256 %s). Do not edit.
+ * GENERATED by tools/css/gen-html-ua-sheet.py from the Rendering section of the HTML Standard (whatwg/html, `source`, SHA-256 %s) and,
+ * for GMARK_CSS_HTML_UA_CSS_MODULES, from the pinned CSS drafts that tools/css/modules_ua_inventory.tsv names. Do not edit.
  *
  * Regenerate with:  tools/css/gen-html-ua-sheet.py
  * Verify with:      make check-css-html-ua
@@ -442,6 +577,28 @@ def controls(source):
             load(copy)
     expect("a source that does not hash as pinned", hashed, "hashes to")
 
+    drafts = load_drafts(DRAFTS_DEFAULT)
+    rows = read_inventory(INVENTORY_DEFAULT)
+
+    def with_draft(name, old, new):
+        if old not in drafts[name]:
+            raise Refusal("control not built: %r is not in %s" % (old, name))
+        modules_sheet(dict(drafts, **{name: drafts[name].replace(old, new, 1)}), rows)
+    expect("a draft that speaks of a sheet once more", lambda: with_draft("css-lists-3.bs", "UAs must add", "UAs add to the UA stylesheet.\nUAs must add"), "claim it, not one")
+    expect("a draft whose rule sentence changed", lambda: with_draft("css-lists-3.bs", "to their default style sheet:", "to their default style sheet."), "claim")
+    expect("a draft rule that lost its block", lambda: with_draft("css-ui-4.bs", '<pre><code class="lang-css">\n\tbutton, meter', '<p><code class="lang-css">\n\tbutton, meter'), "block")
+    expect("a draft selector that changed", lambda: with_draft("css-ui-4.bs", "button, meter, progress, select {", "button, meter, progress {"), "is not in the block")
+    expect("an inventory row with nothing to claim", lambda: modules_sheet(drafts, rows + [{"draft": "css-lists-3.bs", "anchor": "no such words", "disposition": "not-a-rule", "note": ""}]), "claims no line")
+    expect("an inventory with a rule left out", lambda: modules_sheet(drafts, [r for r in rows if r["draft"] != "css-inline-3.bs"]), "claim it, not one")
+
+    def draft_hashed():
+        with tempfile.TemporaryDirectory() as d:
+            for name, body in drafts.items():
+                with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                    f.write(body if name != "css-lists-3.bs" else body + "!")
+            load_drafts(d)
+    expect("a draft that does not hash as pinned", draft_hashed, "hashes to")
+
     with tempfile.TemporaryDirectory() as d:
         table = os.path.join(d, "table.c")
         for what, content in (("a table with a changed byte", good.replace("0x61, 0x72, 0x65, 0x61", "0x61, 0x72, 0x65, 0x62", 1)),
@@ -479,7 +636,8 @@ def main():
     try:
         commit, digest, text = load(args.source)
         blocks = extract(text)
-        table = render(commit, digest, blocks, text)
+        modules = modules_sheet(load_drafts(DRAFTS_DEFAULT), read_inventory(INVENTORY_DEFAULT))
+        table = render(commit, digest, blocks, text, modules)
     except (Refusal, OSError) as e:
         sys.stderr.write("gen-html-ua-sheet: %s\n" % e)
         return 1
@@ -487,6 +645,10 @@ def main():
     if args.list:
         for b in blocks:
             print("%7d  %-20s %s" % (b["line"], b["class"], b["intro"][-100:]))
+    if args.list:
+        rows = read_inventory(INVENTORY_DEFAULT)
+        counts = {d: sum(1 for r in rows if r["disposition"] == d) for d in DISPOSITIONS}
+        print("CSS drafts: %d lines speak of a user-agent style sheet, claimed by %d rows (%s)" % (modules[2], len(rows), ", ".join("%d %s" % (counts[d], d) for d in DISPOSITIONS)))
     if args.check:
         if not committed_matches(args.out, table):
             sys.stderr.write("gen-html-ua-sheet: %s is not what tools/css/gen-html-ua-sheet.py writes from the pinned source\n" % args.out)

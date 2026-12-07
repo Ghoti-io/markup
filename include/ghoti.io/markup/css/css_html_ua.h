@@ -64,6 +64,15 @@ extern "C" {
  * | GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS | "... as presentational hints" | **not registrable**: the hint origin of the cascade (css_cascade.h, `presentational_hint`) is not the user agent's |
  * | GMARK_CSS_HTML_UA_WIDGET_STATE | "... when being rendered as a drop-down box / with native, primitive or base appearance" | **not registrable**: conditioned on a state of the control that no selector says |
  * | GMARK_CSS_HTML_UA_DETAILS_SHADOW | the `:host` rules of the shadow tree of `details`, as written (no `@namespace`) | **not registrable**: they are the sheet of that tree, not of a document |
+ * | GMARK_CSS_HTML_UA_CSS_MODULES | not the Standard's: the rules that the CSS modules state for a user agent's sheet | user-agent origin, beside the standard sheet |
+ *
+ * ## The rules of the CSS modules
+ *
+ * Several CSS modules state user-agent rules of their own that the Rendering section does not repeat: the `::marker` rule of CSS Lists 3 among them. They are one more sheet,
+ * GMARK_CSS_HTML_UA_CSS_MODULES, written from the pinned drafts by the same generator, with namespaces of its own (it styles HTML and SVG elements, and `::marker` of any element). It
+ * is separate so that the standard sheet stays what the Standard says; a caller that renders HTML registers both, and one that renders SVG alone may register this one. Neither
+ * sheet has a rule the other contradicts, so the order of the two registrations does not matter. The documentation (documentation/formats/css-html-ua-sheet.md) lists every
+ * place of the drafts that speaks of a user-agent sheet and what became of it.
  *
  * ## Rules the Standard states in prose
  *
@@ -99,6 +108,7 @@ typedef enum {
   GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS,   ///< The rules that apply as presentational hints (not a user-agent sheet).
   GMARK_CSS_HTML_UA_WIDGET_STATE,           ///< The rules for a form control in a rendering state (not a user-agent sheet).
   GMARK_CSS_HTML_UA_DETAILS_SHADOW,         ///< The `:host` rules of the shadow tree of `details` (not a sheet of a document: they have no `@namespace`).
+  GMARK_CSS_HTML_UA_CSS_MODULES,            ///< The user-agent rules that the CSS modules state (not the HTML Standard's).
   GMARK_CSS_HTML_UA_KIND_COUNT              ///< Not a kind: the number of them.
 } GMARK_CSS_HTML_UA_Kind;
 
@@ -152,7 +162,7 @@ GMARK_API GMARK_CSS_Status gmark_css_html_ua_sheet_new(const GMARK_CSS_Registry 
  * rules later in the user-agent origin, as the Standard says ("also expected to apply"). Take the sheet out again with gmark_cssom_document_unregister_sheet().
  *
  * @param document The document. Not NULL.
- * @param kind GMARK_CSS_HTML_UA_STANDARD, GMARK_CSS_HTML_UA_QUIRKS or GMARK_CSS_HTML_UA_ISO_8859_8: the kinds that are user-agent rules.
+ * @param kind GMARK_CSS_HTML_UA_STANDARD, GMARK_CSS_HTML_UA_QUIRKS, GMARK_CSS_HTML_UA_ISO_8859_8 or GMARK_CSS_HTML_UA_CSS_MODULES: the kinds that are user-agent rules.
  * @param out NULL, or receives the compiled sheet (an owner reference for the caller, which frees it with gmark_css_sheet_free(); the document holds its own) to unregister it by or to
  *   read its diagnostics. Written only on success.
  * @param outcome NULL, or the outcome of the registration (gmark_cssom_document_register_sheet()).

@@ -21,3 +21,4 @@ prose-rule-in-the-author-origin	css_style.c	keys.origin = GMARK_CSS_ORIGIN_USER_
 ua-sheet-not-recognised	css_rule_index.c	x->html_ua |= 1u << (sheet->html_ua - 1u);	x->html_ua |= 0u;	prose
 the-slot-style-is-not-kept	cssom_computed.c	r->content = gmark_css_computed_retain(*out);	(void)r;	details
 the-parent-of-the-slot-is-not-the-details	css_container_style.c	pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;\n  }	pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;\n  }\n  else {\n    return NULL;\n  }	details
+modules-sheet-not-registrable	css_html_ua.c	 && kind != GMARK_CSS_HTML_UA_CSS_MODULES)) {	)) {	ua

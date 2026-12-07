@@ -211,7 +211,7 @@ GMARK_CSS_Status css_html_ua_prose_rules(const GMARK_CSS_Element_Interface * ifa
 }
 
 GMARK_CSS_Status gmark_cssom_document_register_html_ua_sheet(GMARK_CSSOM_Document * document, GMARK_CSS_HTML_UA_Kind kind, GMARK_CSS_Sheet ** out, GMARK_CSSOM_Outcome * outcome) {
-  if (!document || (kind != GMARK_CSS_HTML_UA_STANDARD && kind != GMARK_CSS_HTML_UA_QUIRKS && kind != GMARK_CSS_HTML_UA_ISO_8859_8)) {
+  if (!document || (kind != GMARK_CSS_HTML_UA_STANDARD && kind != GMARK_CSS_HTML_UA_QUIRKS && kind != GMARK_CSS_HTML_UA_ISO_8859_8 && kind != GMARK_CSS_HTML_UA_CSS_MODULES)) {
     return GMARK_CSS_E_INVALID;
   }
   GMARK_CSS_Sheet * sheet = NULL;
