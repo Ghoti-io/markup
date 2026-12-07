@@ -230,7 +230,7 @@ TEST(CssComputedInitial, ARootThatDeclaresNothingHasEveryPropertyAtItsInitialVal
   EXPECT_GT(n.longhands, 400u);
   EXPECT_GT(n.shorthands, 40u);
   EXPECT_EQ(n.customs, 1u);
-  EXPECT_LT(n.no_value, 20u) << "the properties the library has no value for are few: " << n.no_value;
+  EXPECT_EQ(n.no_value, 0u) << "every property of the pin has a value";
 }
 
 TEST(CssComputedInitial, ThePropertiesThatHaveNoValueAreTheOnesThatHaveNoInitialValueToo) {
@@ -1083,22 +1083,15 @@ TEST(CssComputedInitial, TheStatusTellsAnErrorApartFromNotInitial) {
   Chain w(kDefaultEnv, "", "overflow-wrap: anywhere", false);
   EXPECT_EQ(gmark_css_computed_is_initial_status(w.style.s, find(R(), "word-wrap"), &out), GMARK_CSS_OK);
   EXPECT_FALSE(out);
-  // a property the library computes no value for is UNSUPPORTED, whatever the answer would be
-  size_t unsupported = 0;
+  // no longhand of the pin is UNSUPPORTED: the library computes a value for every one (tests/unit/test_css_legacy_properties.cpp counts them)
   for (const Row & r : rows()) {
     const GMARK_CSS_Value_Set * set = nullptr;
     if (r.kind != LONGHAND && r.kind != ALIAS) {
       continue;
     }
-    if (gmark_css_computed_value(c.style.s, r.id, &set) == GMARK_CSS_E_UNSUPPORTED) {
-      unsupported++;
-      out = true;
-      EXPECT_EQ(gmark_css_computed_is_initial_status(c.style.s, r.id, &out), GMARK_CSS_E_UNSUPPORTED) << r.name;
-      EXPECT_TRUE(out) << r.name;
-      EXPECT_FALSE(gmark_css_computed_is_initial(c.style.s, r.id)) << r.name;
-    }
+    EXPECT_NE(gmark_css_computed_value(c.style.s, r.id, &set), GMARK_CSS_E_UNSUPPORTED) << r.name;
+    EXPECT_NE(gmark_css_computed_is_initial_status(c.style.s, r.id, &out), GMARK_CSS_E_UNSUPPORTED) << r.name;
   }
-  EXPECT_GT(unsupported, 0u) << "the pin has properties the library has no value for (css_computed.h lists them)";
 }
 
 TEST(CssComputedInitial, ACustomPropertyIsReadByNameNotByThisCall) {

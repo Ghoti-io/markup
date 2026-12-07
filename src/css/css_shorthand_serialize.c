@@ -1843,6 +1843,21 @@ static bool text_align_text(sctx * c, const directs * d, const lhv * v, stext * 
   return out->text != NULL;
 }
 
+/* glyph-orientation-vertical (Writing Modes 4): the shorthand's value for the keyword text-orientation holds. The table of the draft maps `auto` to `mixed`, `0deg` and `0` to `upright` and
+ * `90deg` and `90` to `sideways`; the angle is written with its unit (`0deg`, `90deg`: the first of each pair in the table). A text-orientation that no value of the legacy property
+ * maps to has none. */
+static bool glyph_orientation_text(sctx * c, const directs * d, const lhv * v, stext * out) {
+  if (d->nlong != 1) {
+    return false;
+  }
+  const char * res = texteq(v[0].text, "mixed") ? "auto" : texteq(v[0].text, "upright") ? "0deg" : texteq(v[0].text, "sideways") ? "90deg" : NULL;
+  if (!res) {
+    return false;
+  }
+  out->text = dupn(c, res, strlen(res));
+  return out->text != NULL;
+}
+
 static bool font_synthesis_text(sctx * c, const directs * d, const lhv * v, stext * out) {
   static const char * const kinds[] = {"weight", "style", "small-caps", "position"};
   tbuf buf;
@@ -2089,6 +2104,7 @@ static void compute_stext(sctx * c, GMARK_CSS_Property_Id sh, stext * t) {
     case GMARK_CSS_SHORTHAND_FONT_SYNTHESIS: font_synthesis_text(c, &d, v, t); break;
     case GMARK_CSS_SHORTHAND_TEXT_BOX: text_box_text(c, &d, v, t); break;
     case GMARK_CSS_SHORTHAND_LINE_CLAMP: line_clamp_text(c, &d, v, t); break;
+    case GMARK_CSS_SHORTHAND_GLYPH_ORIENTATION: glyph_orientation_text(c, &d, v, t); break;
     default: break;
     }
     /* what the shorthand resets must be its initial value, or the shorthand cannot say what the block says */
@@ -2580,7 +2596,12 @@ GMARK_CSS_Status css_block_text(const GMARK_CSS_Declaration_Block * block, tbuf 
          shorthand" (css/css-sizing/size-shorthand-serialization.tentative.html, csswg-drafts issue 820: a tentative page; neither Chromium 156.0.8078.47 nor Firefox 158.0.1 has the properties,
          and both write the longhands). The value of the shorthand itself is still serialized by getPropertyValue(), and longhands that are pending because the shorthand holds var() have no
          text of their own, so they are written as the shorthand that set them. */
-      if (present && (nm(&c, (GMARK_CSS_Property_Id)id, "min-size") || nm(&c, (GMARK_CSS_Property_Id)id, "max-size") || nm(&c, (GMARK_CSS_Property_Id)id, "size"))) {
+      /* a legacy shorthand that maps a value to the one keyword of its only longhand is never formed from that longhand: `text-orientation: upright` is not an author's
+         `glyph-orientation-vertical: 0deg` (Writing Modes 4 makes the property "a shorthand of 'text-orientation'" so that the old value is accepted, not so that the new one is
+         written in the old terms). The value of the shorthand itself is still serialized by getPropertyValue(). */
+      /* as for the sizing shorthands, a longhand that is pending because the shorthand holds var() has no text of its own and is written as the shorthand that set it */
+      if (present && (nm(&c, (GMARK_CSS_Property_Id)id, "min-size") || nm(&c, (GMARK_CSS_Property_Id)id, "max-size") || nm(&c, (GMARK_CSS_Property_Id)id, "size") ||
+                      nm(&c, (GMARK_CSS_Property_Id)id, "glyph-orientation-vertical"))) {
         bool pend = false;
         for (size_t m = 0; m < nl; m++) {
           pend = pend || block->items[c.last[lv[m]] - 1].outcome == GMARK_CSS_PROP_RESULT_PENDING;

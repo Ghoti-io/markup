@@ -135,11 +135,11 @@ property	-webkit-border-bottom-right-radius	1	1	1	1	alias of border-bottom-right
 property	-webkit-border-radius	1	1	1	1	alias of border-radius
 property	-webkit-border-top-left-radius	1	1	1	1	alias of border-top-left-radius
 property	-webkit-border-top-right-radius	1	1	1	1	alias of border-top-right-radius
-property	-webkit-box-align	0	0	0	0	none
-property	-webkit-box-flex	0	0	0	0	none
-property	-webkit-box-ordinal-group	0	0	0	0	none
-property	-webkit-box-orient	0	0	0	0	none
-property	-webkit-box-pack	0	0	0	0	none
+property	-webkit-box-align	1	1	1	0	alias of align-items
+property	-webkit-box-flex	1	1	1	0	alias of flex-grow
+property	-webkit-box-ordinal-group	1	1	1	0	alias of order
+property	-webkit-box-orient	1	1	1	0	alias of flex-direction
+property	-webkit-box-pack	1	1	1	0	alias of justify-content
 property	-webkit-box-shadow	1	1	1	0	alias of box-shadow
 property	-webkit-box-sizing	1	1	1	0	alias of box-sizing
 property	-webkit-filter	1	1	1	0	alias of filter
@@ -182,7 +182,7 @@ property	-webkit-transition-delay	1	1	1	0	alias of transition-delay
 property	-webkit-transition-duration	1	1	1	0	alias of transition-duration
 property	-webkit-transition-property	1	1	1	0	alias of transition-property
 property	-webkit-transition-timing-function	1	1	1	0	alias of transition-timing-function
-property	-webkit-user-select	1	1	0	0	
+property	-webkit-user-select	1	1	1	0	alias of user-select
 property	accent-color	1	1	1	1	
 property	align-content	1	1	1	0	
 property	align-items	1	1	1	0	
@@ -503,7 +503,7 @@ property	footnote-policy	1	1	1	0
 property	forced-color-adjust	1	1	1	1	
 property	frame-sizing	1	1	1	1	
 property	gap	1	1	1	1	
-property	glyph-orientation-vertical	0	0	1	0	failed not a Value Definition Syntax definition@7
+property	glyph-orientation-vertical	1	1	1	0	
 property	grid	1	1	1	1	
 property	grid-area	1	1	1	1	
 property	grid-auto-columns	1	1	1	1	
@@ -908,7 +908,7 @@ property	view-transition-scope	1	1	1	0
 property	visibility	1	1	1	1	
 property	voice-balance	1	1	1	0	
 property	voice-duration	1	1	1	0	
-property	voice-family	0	0	1	0	unresolved <voice-family-name>
+property	voice-family	1	1	1	0	
 property	voice-pitch	1	1	1	0	
 property	voice-range	1	1	1	0	
 property	voice-rate	1	1	1	0	

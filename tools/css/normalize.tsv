@@ -8,7 +8,7 @@ inherited	yes	YES
 inherited	see individual properties	DERIVE	a shorthand: derived from its longhands (all alike: that value; else MIXED)
 inherited	no (but see prose, above)	NO	the exception is prose of the specification (text-decoration-line); computed by the exception table of the computed-value layer
 inherited	no (but see prose)	NO	same (page)
-inherited	n/a	UNKNOWN	glyph-orientation-vertical: the pin gives no answer
+inherited	n/a	DERIVE	glyph-orientation-vertical: the pin gives no answer; it is a shorthand of text-orientation (Writing Modes 4), so its value is derived from it
 inherited	yes?	YES	fill-break: the pin's own question mark; the value is kept, the string stays beside it
 inherited	?	UNKNOWN	stroke-break: the pin does not know
 animation	discrete	DISCRETE	

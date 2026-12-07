@@ -93,6 +93,7 @@ font	FONT
 font-synthesis	FONT_SYNTHESIS	
 font-variant	ANY	
 gap	PAIR	
+glyph-orientation-vertical	GLYPH_ORIENTATION	
 grid	GRID	
 grid-area	GRID_LINE	
 grid-column	GRID_LINE	

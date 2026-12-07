@@ -116,7 +116,7 @@ TEST(CssRegistryTables, EveryRelationPointsAtAProperty) {
       EXPECT_GE(info.style_name_count, 1u) << info.name << ": every property has a CSSStyleDeclaration name";
     }
   }
-  EXPECT_EQ(aliases, 64u);
+  EXPECT_EQ(aliases, 70u);
   EXPECT_GT(shorthands, 80u);
 }
 
@@ -271,19 +271,19 @@ TEST(CssRegistryConsolidation, AFieldTheBaseLacksIsAbsentAndNotTakenFromAnotherL
   const GMARK_CSS_Property_Info c = info(r, "continue");
   EXPECT_EQ(str(c.initial), "normal");
   EXPECT_EQ(str(c.grammar), "normal | discard | collapse | -webkit-legacy | overflow | paginate | fragments");
-  // the pin's `column-width` and the legacy -webkit-user-select have a grammar and no initial value
+  // the pin's `column-width` has a grammar and no initial value; the legacy -webkit-user-select, which had none either, is an alias of user-select (UI 4) and has no field of its own
   EXPECT_EQ(info(r, "column-width").initial, nullptr);
-  EXPECT_EQ(info(r, "-webkit-user-select").initial, nullptr);
-  EXPECT_EQ(info(r, "-webkit-user-select").inherited, GMARK_CSS_INHERIT_UNKNOWN);
-  EXPECT_EQ(info(r, "-webkit-user-select").animation, GMARK_CSS_ANIM_UNSPECIFIED);
+  EXPECT_NE(info(r, "-webkit-user-select").alias_of, 0u);
+  EXPECT_EQ(info(r, "-webkit-user-select").alias_of, find(r, "user-select"));
 }
 
-TEST(CssRegistryConsolidation, ANameWithoutAGrammarIsListedAsSuch) {
+TEST(CssRegistryConsolidation, NoNameOfThePinIsLeftWithoutAGrammar) {
   const GMARK_CSS_Registry * r = shared();
+  // the -webkit-box-* names the pin gave no grammar are aliases (Compat 7.2), so they have their targets'
   for (const char * name : {"-webkit-box-align", "-webkit-box-flex", "-webkit-box-ordinal-group", "-webkit-box-orient", "-webkit-box-pack"}) {
     const GMARK_CSS_Property_Info i = info(r, name);
-    EXPECT_NE(i.flags & GMARK_CSS_PROP_NO_GRAMMAR, 0u) << name;
-    EXPECT_EQ(i.grammar, nullptr) << name;
+    EXPECT_EQ(i.flags & GMARK_CSS_PROP_NO_GRAMMAR, 0u) << name;
+    EXPECT_NE(i.alias_of, 0u) << name;
   }
 }
 
@@ -1462,19 +1462,17 @@ TEST(CssRegistryGrammars, AGrammarIsCompiledWhenAskedForAndItsStateIsReported) {
   GMARK_CSS_Grammar_Result gr;
   ASSERT_EQ(gmark_css_registry_property_state(r, find(r, "margin"), &s, &gr), GMARK_CSS_OK);
   EXPECT_EQ(s, GMARK_CSS_GRAMMAR_OK);
-  // the pin's `voice-family` names <voice-family-name> and nothing defines it (Speech 1 gives examples only; `clip`'s <top> is supplied: tools/css/supplement-types.tsv)
+  // the pin's `voice-family` names <voice-family-name>, which Speech 1 gives as examples only; the registry supplies it (tools/css/supplement-types.tsv), as it does `clip`'s <top>
   ASSERT_EQ(gmark_css_registry_property_state(r, find(r, "voice-family"), &s, &gr), GMARK_CSS_OK);
-  EXPECT_EQ(s, GMARK_CSS_GRAMMAR_UNRESOLVED);
-  EXPECT_EQ(std::string(gr.name), "<voice-family-name>");
+  EXPECT_EQ(s, GMARK_CSS_GRAMMAR_OK);
   ASSERT_EQ(gmark_css_registry_property_state(r, find(r, "clip"), &s, &gr), GMARK_CSS_OK);
   EXPECT_EQ(s, GMARK_CSS_GRAMMAR_OK);
-  // a property the pin names and gives no grammar
+  // a property the pin names and gives no grammar is an alias now, and reports its target's
   ASSERT_EQ(gmark_css_registry_property_state(r, find(r, "-webkit-box-align"), &s, nullptr), GMARK_CSS_OK);
-  EXPECT_EQ(s, GMARK_CSS_GRAMMAR_NONE);
-  // a grammar whose text is not a definition
+  EXPECT_EQ(s, GMARK_CSS_GRAMMAR_OK);
+  // a grammar whose text was not a definition is replaced
   ASSERT_EQ(gmark_css_registry_property_state(r, find(r, "glyph-orientation-vertical"), &s, &gr), GMARK_CSS_OK);
-  EXPECT_EQ(s, GMARK_CSS_GRAMMAR_FAILED);
-  EXPECT_EQ(gr.status, GMARK_CSS_E_GRAMMAR);
+  EXPECT_EQ(s, GMARK_CSS_GRAMMAR_OK);
   // an alias reports its target's
   ASSERT_EQ(gmark_css_registry_property_state(r, find(r, "-webkit-transform"), &s, nullptr), GMARK_CSS_OK);
   EXPECT_EQ(s, GMARK_CSS_GRAMMAR_OK);
@@ -1483,8 +1481,7 @@ TEST(CssRegistryGrammars, AGrammarIsCompiledWhenAskedForAndItsStateIsReported) {
   EXPECT_EQ(gmark_css_registry_property_state(nullptr, 1, &s, nullptr), GMARK_CSS_E_INVALID);
   // the answer is the same the second time
   ASSERT_EQ(gmark_css_registry_property_state(r, find(r, "voice-family"), &s, &gr), GMARK_CSS_OK);
-  EXPECT_EQ(s, GMARK_CSS_GRAMMAR_UNRESOLVED);
-  EXPECT_EQ(std::string(gr.name), "<voice-family-name>");
+  EXPECT_EQ(s, GMARK_CSS_GRAMMAR_OK);
   gmark_css_registry_free(r);
 }
 

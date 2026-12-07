@@ -1683,6 +1683,18 @@ static int native_one(M * m, const gnode * g, uint32_t pos) {
       return !is_css_wide(&v->value);
     }
     return !css_is_reserved_family_word(&v->value);
+  case NT_VOICE_IDENT:
+    /* Speech 1 (11.1, voice-family), <voice-family-name>: "Voice names that happen to be the same as the gender keywords (male, female and neutral) or that happen to match the
+       CSS-wide keywords or preserve must be quoted to disambiguate with these keywords. The keyword default is reserved for future use and must also be quoted when used as voice
+       names." (`default` is not excluded here: the identifier a name is made of is a <custom-ident>, which never is `default`.) */
+    return tok(v, GMARK_CSS_TOKEN_IDENT) && !is_css_wide(&v->value) && !ident_in(&v->value, "male", "female", "neutral", "preserve", NULL, NULL);
+  case NT_GLYPH_ANGLE:
+    /* Writing Modes 4, glyph-orientation-vertical: the values are "auto | 0deg | 90deg | 0 | 90" and "UAs must ignore and treat as invalid any other values": the two numbers
+       are integers as written (no 0.5, no calculation) and the two angles are in degrees (the radian and gradian values "are not mapped"; 0.25turn is not 90deg) */
+    if (tok(v, GMARK_CSS_TOKEN_NUMBER)) {
+      return (v->flags & GMARK_CSS_FLAG_INTEGER) && (v->number == 0 || v->number == 90);
+    }
+    return tok(v, GMARK_CSS_TOKEN_DIMENSION) && unit_of(v) == GMARK_CSS_UNIT_DEG && (v->number == 0 || v->number == 90);
   case NT_STRING_NONEMPTY:
     /* Animations 1 (served 2026-10-31), <keyframes-name>: "The <string> additionally excludes the empty string (but allows the string "none" and other excluded keywords)." */
     return tok(v, GMARK_CSS_TOKEN_STRING) && v->value.length > 0;
@@ -2860,6 +2872,20 @@ static bool terminal_value(builder * B, uint32_t node, uint32_t pos, uint32_t en
     out->interp = GMARK_CSS_INTERP_NUMBER;
     number_flags(out, v);
     return true;
+  case NT_GLYPH_ANGLE:
+    if (tok(v, GMARK_CSS_TOKEN_NUMBER)) {
+      value_init(out, GMARK_CSS_VAL_INTEGER, node, v);
+      out->number = v->number;
+      out->interp = GMARK_CSS_INTERP_NUMBER;
+      number_flags(out, v);
+      return true;
+    }
+    value_init(out, GMARK_CSS_VAL_DIMENSION, node, v);
+    out->number = v->number;
+    out->unit = GMARK_CSS_UNIT_DEG;
+    out->interp = GMARK_CSS_INTERP_ANGLE;
+    number_flags(out, v);
+    return arena_text(B, v->unit.data, v->unit.length, &out->text) != NULL;
   case NT_NUMBER:
     value_init(out, GMARK_CSS_VAL_NUMBER, node, v);
     out->number = v->number;
@@ -3030,6 +3056,7 @@ static bool terminal_value(builder * B, uint32_t node, uint32_t pos, uint32_t en
   case NT_COUNTER_STYLE_IDENT:
   case NT_IDENT_NOT_NONE:
   case NT_FAMILY_IDENT:
+  case NT_VOICE_IDENT:
   case NT_COLOR_SCHEME_IDENT:
     value_init(out, GMARK_CSS_VAL_CUSTOM_IDENT, node, v);
     return arena_text(B, v->value.data, v->value.length, &out->text) != NULL;

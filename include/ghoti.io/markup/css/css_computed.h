@@ -145,6 +145,7 @@ typedef enum {
   GMARK_CSS_ALGO_VOICE_PITCH,      ///< `voice-pitch`, `voice-range`: a lone keyword is itself and a frequency with `absolute` is that frequency; an offset needs a table the environment lacks.
   GMARK_CSS_ALGO_VOICE_BALANCE,    ///< `voice-balance`: a number between -100 and 100.
   GMARK_CSS_ALGO_VOICE_VOLUME,     ///< `voice-volume`: `silent`, or a keyword and an offset in decibels that is not zero.
+  GMARK_CSS_ALGO_VOICE_FAMILY,     ///< `voice-family`: each voice name written as identifiers is the string of them joined by one space.
   GMARK_CSS_ALGO_HYPHENATE_CHARS,  ///< `hyphenate-limit-chars`: always three values.
   GMARK_CSS_ALGO_IMAGE_ORIENTATION, ///< `image-orientation`: the angle rounded to a quarter turn and normalized.
   GMARK_CSS_ALGO_PAIR_DUP,         ///< `border-spacing`: one length is two.
@@ -388,7 +389,8 @@ GMARK_API GMARK_CSS_Status gmark_css_computed_used_color(const GMARK_CSS_Compute
  * - **a shorthand**, and an alias of one, has no value: GMARK_CSS_E_INVALID. Ask its longhands (gmark_css_registry_longhand());
  * - **the custom property pattern `--*`** is not a property with a value of its own: GMARK_CSS_E_INVALID. A custom property is read by its name (gmark_css_computed_custom_find(), where the
  *   guaranteed-invalid value, which is the initial value of one that is not registered, is the absence of the property);
- * - **a property the library computes no value for and that has no initial value** is GMARK_CSS_E_UNSUPPORTED, as in gmark_css_computed_value().
+ * - **a property the library computes no value for and that has no initial value** is GMARK_CSS_E_UNSUPPORTED, as in gmark_css_computed_value(). No longhand of the pin is one: the legacy `-webkit-box-*` and
+ *   `-webkit-user-select` are aliases, `glyph-orientation-vertical` is a shorthand and `voice-family` has a grammar and a computed value.
  *
  * The style is not changed and may be asked by any number of threads.
  *

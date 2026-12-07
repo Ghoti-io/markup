@@ -44,7 +44,8 @@
  * - COPY: every longhand takes the whole value;
  * - ALL: `all` takes the CSS-wide keywords alone, or a substitution that may yield one (pending); it is written as its longhands, every property that is neither a shorthand, an alias,
  *   a custom property, `direction` nor `unicode-bidi` (CSS Cascade 5, "all"), so that a later declaration of one of them overrides it;
- * - BORDER_RADIUS (the four corners, or the two of one side), FONT, FLEX, GRID_LINE, GRID_TEMPLATE, GRID, OFFSET, TEXT_ALIGN, FONT_SYNTHESIS, TEXT_BOX, LINE_CLAMP: the shorthands whose grammar the
+ * - BORDER_RADIUS (the four corners, or the two of one side), FONT, FLEX, GRID_LINE, GRID_TEMPLATE, GRID, OFFSET, TEXT_ALIGN, FONT_SYNTHESIS, TEXT_BOX, LINE_CLAMP, GLYPH_ORIENTATION (`glyph-orientation-vertical`, whose values are mapped to the keywords of its one longhand,
+ *   `text-orientation`: `auto` is `mixed`, `0deg` and `0` are `upright`, `90deg` and `90` are `sideways`): the shorthands whose grammar the
  *   generic split would misread have algorithms of their own.
  *
  * A CSS-wide keyword sets every longhand to that keyword. A **pending** value (a shorthand holding `var()`) sets every longhand to a pending
@@ -111,6 +112,7 @@ typedef enum {
   GMARK_CSS_SHORTHAND_GRID_TEMPLATE,     ///< `grid-template`: `none`, rows `/` columns, or area strings with their row sizes.
   GMARK_CSS_SHORTHAND_GRID,              ///< `grid`: a `grid-template`, or the rows with `auto-flow` columns, or `auto-flow` rows with the columns.
   GMARK_CSS_SHORTHAND_OFFSET,            ///< `offset`: the position, then the path with its distance and rotation, then `/` and the anchor.
+  GMARK_CSS_SHORTHAND_GLYPH_ORIENTATION, ///< `glyph-orientation-vertical`: the legacy SVG 1.1 value (`auto`, `0deg`, `0`, `90deg`, `90`) mapped to `text-orientation` (`mixed`, `upright`, `sideways`).
   GMARK_CSS_SHORTHAND_HOOK,              ///< A shorthand a caller registered with a hook (css_registry.h): the hook splits it.
   GMARK_CSS_SHORTHAND_KIND_COUNT         ///< The number of kinds; not one.
 } GMARK_CSS_Shorthand_Kind;
@@ -287,7 +289,7 @@ GMARK_API void gmark_css_block_change_free(GMARK_CSS_Block_Change * change);
 /**
  * @brief Keep a declaration whose value the library cannot judge, as it was written.
  *
- * A property the registry has but whose grammar this library cannot decide (`voice-family`), and a shorthand whose value it cannot split into longhands (`font: caption`, a
+ * A property the registry has but whose grammar this library cannot decide (the pin has none today; a caller-registered one can), and a shorthand whose value it cannot split into longhands (`font: caption`, a
  * system font), are valid declarations that a browser keeps and writes back. A block that held typed values only would lose them from a `style` attribute the first time
  * another property was edited, so the block can hold such a declaration as an **opaque** item: the property and the value text, in its place in the order, importance
  * kept. It is CSSOM's "set a CSS declaration" for a value that is not parsed: it replaces the block's declaration of the same property in its place, else it is appended;

@@ -345,16 +345,16 @@ TEST(CssStyleRequirements, TwoCascadesWithEqualResultsHaveTheSameDumpAndHash) {
   EXPECT_NE(a, c);
 }
 
-TEST(CssStyleRequirements, APropertyTheEngineCannotComputeIsUnsupportedAndNamed) {
+TEST(CssStyleRequirements, ALegacyAliasIsComputedAsItsTargetAndNoPropertyOfThePinIsUnsupported) {
   /* | Unsupported | a property outside the computed set | none | `E_UNSUPPORTED` naming it | */
-  /* the pin gives the legacy -webkit-box-* properties no grammar, initial value or computed value, so no declaration of one is valid and the read names it */
+  /* the legacy -webkit-box-* properties are aliases now (Compatibility 3.4.4), so a declaration of one is valid and the read answers as its target does */
   Doc d(svg("<rect id=\"r\" style=\"-webkit-box-align: start\"/>"));
   ASSERT_EQ(d.status, GMARK_CSS_OK) << "an invalid declaration is dropped";
   GMARK_CSS_Compute_Result res;
   const GMARK_CSS_Value_Set * set = nullptr;
   const GMARK_CSS_Status st = gmark_css_computed_get(d.at("r")->style, find(R(), "-webkit-box-align"), &set, &res);
-  EXPECT_EQ(st, GMARK_CSS_E_UNSUPPORTED);
-  EXPECT_EQ(std::string(res.name), "-webkit-box-align");
+  EXPECT_EQ(st, GMARK_CSS_OK);
+  ASSERT_NE(set, nullptr);
 }
 
 /* ---- the call ----------------------------------------------------------------------------------------------------------- */
@@ -1183,7 +1183,7 @@ TEST(CssStyleDiagnostics, TheStyleKeepsTheFirst1024AndCountsTheRest) {
 }
 
 TEST(CssStyleDiagnostics, ADiagnosticSaysHowManyBytesItCoversAndWhyItWasDropped) {
-  Doc d(svg("<rect id=\"r\" style=\"nonsense: 1; stroke-width: banana; voice-family: x\"/>"));
+  Doc d(svg("<rect id=\"r\" style=\"nonsense: 1; stroke-width: banana; font: caption\"/>"));
   ASSERT_EQ(d.status, GMARK_CSS_OK);
   const GMARK_CSS_Computed_Style * s = d.at("r")->style;
   GMARK_CSS_Style_Diagnostic g;
@@ -1195,18 +1195,18 @@ TEST(CssStyleDiagnostics, ADiagnosticSaysHowManyBytesItCoversAndWhyItWasDropped)
   EXPECT_EQ(g.length, std::string("stroke-width: banana").size());
   EXPECT_EQ(g.offset, std::string("nonsense: 1; ").size());
   ASSERT_TRUE(gmark_css_computed_diagnostic(s, 2, &g));
-  EXPECT_EQ(g.kind, GMARK_CSS_STYLE_DIAG_UNJUDGEABLE) << "a property whose value this library cannot judge";
-  EXPECT_EQ(std::string(g.name.data, g.name.length), "voice-family");
+  EXPECT_EQ(g.kind, GMARK_CSS_STYLE_DIAG_UNJUDGEABLE) << "a value this library cannot judge (no longhand of the pin is one now: a system font)";
+  EXPECT_EQ(std::string(g.name.data, g.name.length), "font");
   /* the kinds of a presentation attribute, through a table of the caller's */
   static const GMARK_CSS_Presentation_Row rows[] = {
       {"fill", "fill", false, NULL, GMARK_CSS_PRESENTATION_CSS},
       {"zz", "no-such-property", false, NULL, GMARK_CSS_PRESENTATION_CSS},
-      {"vf", "voice-family", false, NULL, GMARK_CSS_PRESENTATION_CSS},
+      {"vf", "font", false, NULL, GMARK_CSS_PRESENTATION_CSS},
   };
   GMARK_CSS_Presentation_Table table = {rows, 3};
   GMARK_CSS_Style_Options o = gmark_css_style_options_default();
   o.presentation.table = &table;
-  Doc e(svg("<rect id=\"r\" fill=\"12px\" zz=\"1\" vf=\"x\"/>"), false, &o);
+  Doc e(svg("<rect id=\"r\" fill=\"12px\" zz=\"1\" vf=\"caption\"/>"), false, &o);
   ASSERT_EQ(e.status, GMARK_CSS_OK);
   const GMARK_CSS_Computed_Style * es = e.at("r")->style;
   ASSERT_EQ(gmark_css_computed_diagnostic_total(es), 3u);

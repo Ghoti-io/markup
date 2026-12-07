@@ -1,4 +1,4 @@
-# tools/css/plant-initial.py: planted defects of the comparison of a computed value with its initial value (gmark_css_computed_is_initial_status()), each seen to fail. Columns (tab separated): name, file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the test programs that must fail (a key of PROGRAMS in the script).
+# tools/css/plant-initial.py: planted defects of the comparison of a computed value with its initial value (gmark_css_computed_is_initial_status()), each seen to fail, and (the `legacy` plants) of the computed value, grammar and shorthand of the legacy and speech properties of tests/unit/test_css_legacy_properties.cpp. Columns (tab separated): name, file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the test programs that must fail (a key of PROGRAMS in the script, or of tools/conformance/CSS_INITIAL_PROGRAMS).
 initial-always-true	css_compute.c	    *is_initial = equal;	    *is_initial = true;	initial
 initial-always-false	css_compute.c	    *is_initial = equal;	    *is_initial = false;	initial
 initial-compares-only-the-length-of-the-text	css_compute.c	    *equal = la == lb && memcmp(sa, sb, la) == 0;	    *equal = la == lb;	initial
@@ -11,3 +11,15 @@ initial-content-of-a-pseudo-element-is-normal	css_style.c	  style->content_initi
 initial-of-a-highlight-does-not-follow-its-origin	css_style.c	      GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(origin->pinit[k]);	      GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(style->pinit[k]);	initial
 initial-shorthand-answers-as-a-longhand	css_compute.c	  if (m->shorthand || m->klass == GMARK_CSS_COMPUTE_CUSTOM) {\n    return GMARK_CSS_E_INVALID;\n  }\n  const GMARK_CSS_Value_Set * current = style->vals[i];	  if (m->klass == GMARK_CSS_COMPUTE_CUSTOM) {\n    return GMARK_CSS_E_INVALID;\n  }\n  const GMARK_CSS_Value_Set * current = style->vals[i];	initial
 initial-failure-leaves-a-guess	css_compute.c	  gmark_css_value_set_free(made);\n  if (status == GMARK_CSS_OK) {\n    *is_initial = equal;	  gmark_css_value_set_free(made);\n  *is_initial = equal;\n  if (status == GMARK_CSS_OK) {	initial
+legacy-alias-is-read-as-itself	css_compute.c	  const GMARK_CSS_Property_Id r = gmark_css_registry_resolve_alias(style->cc->registry, id);\n  if (r == 0 || r > style->n) {	  const GMARK_CSS_Property_Id r = id;\n  if (r == 0 || r > style->n) {	legacy
+legacy-voice-names-are-joined-by-no-single-space	css_compute_algo.c	        joined[at++] = ' ';	        joined[at++] = '-';	legacy
+legacy-voice-preserve-at-the-root-is-kept	css_compute_algo.c	  if (!st->parent && kw(root, "preserve")) {	  if (0 && !st->parent && kw(root, "preserve")) {	legacy
+legacy-voice-generic-voice-is-a-name	css_compute_algo.c	    if (v->children[i].kind != GMARK_CSS_VAL_CUSTOM_IDENT) {\n      return false;	    if (v->children[i].kind != GMARK_CSS_VAL_CUSTOM_IDENT) {\n      return true;	legacy
+legacy-voice-gender-is-a-name	css_grammar_match.c	!ident_in(&v->value, "male", "female", "neutral", "preserve", NULL, NULL);	!ident_in(&v->value, "preserve", NULL, NULL, NULL, NULL, NULL);	legacy
+legacy-glyph-angle-is-any-number	css_grammar_match.c	      return (v->flags & GMARK_CSS_FLAG_INTEGER) && (v->number == 0 || v->number == 90);	      return v->number == 0 || v->number == 90;	legacy
+legacy-glyph-angle-is-in-any-unit	css_grammar_match.c	tok(v, GMARK_CSS_TOKEN_DIMENSION) && unit_of(v) == GMARK_CSS_UNIT_DEG && (v->number == 0 || v->number == 90);	tok(v, GMARK_CSS_TOKEN_DIMENSION) && (v->number == 0 || v->number == 90);	legacy
+legacy-glyph-auto-is-upright	css_shorthand.c	      word = "mixed";	      word = "upright";	legacy
+legacy-glyph-zero-is-sideways	css_shorthand.c	root->number == 0) {\n      word = "upright";	root->number == 0) {\n      word = "sideways";	legacy
+legacy-glyph-ninety-is-upright	css_shorthand.c	root->number == 90) {\n      word = "sideways";	root->number == 90) {\n      word = "upright";	legacy
+legacy-glyph-shorthand-reads-upright-as-ninety	css_shorthand_serialize.c	texteq(v[0].text, "upright") ? "0deg"	texteq(v[0].text, "upright") ? "90deg"	legacy
+legacy-glyph-shorthand-is-formed-in-css-text	css_shorthand_serialize.c	"glyph-orientation-vertical"))) {	"glyph-orientation-vertical") && false)) {	legacy

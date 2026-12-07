@@ -29,7 +29,7 @@ static void registry_quick_start(void) {
 
   const char * declarations[][2] = {
       {"margin-top", "10px"}, {"margin", "1px 2px"}, {"WIDTH", "revert-layer"}, {"margin", "var(--m)"},
-      {"width", "-1px"}, {"-moz-nosuch", "1"}, {"-webkit-transform", "rotate(3deg)"}, {"voice-family", "male"},
+      {"width", "-1px"}, {"-moz-nosuch", "1"}, {"-webkit-transform", "rotate(3deg)"}, {"voice-family", "child male 2, Mike"},
   };
   for (size_t i = 0; i < sizeof declarations / sizeof declarations[0]; i++) {
     const char * name = declarations[i][0];
@@ -71,12 +71,12 @@ margin: var(--m) -> pending var(--m)
 width: -1px -> invalid
 -moz-nosuch: 1 -> unknown property
 -webkit-transform: rotate(3deg) -> valid rotate(3deg)
-voice-family: male -> not supported
+voice-family: child male 2, Mike -> valid child male 2, Mike
 ```
 
-`voice-family` is the last line because the pin gives its grammar in terms of a type the pin does
-not define (`<voice-family-name>`, which Speech 1 gives as examples only); the library says so and never guesses (see "What the pin does not
-say"). A registry is made once and shared; it is immutable and any number of threads may
+A property whose grammar the library cannot decide is `GMARK_CSS_E_UNSUPPORTED` (the status is
+printed in place of the outcome) and is never guessed at (see "What the pin does not say"); the
+pin has none today. A registry is made once and shared; it is immutable and any number of threads may
 read it.
 
 ## The generated layer
@@ -485,10 +485,12 @@ or alpha dropped.
 ## What the pin does not say
 
 The pin's own gaps are listed in `tools/css/UNRESOLVED_REFERENCES`, one line each with the grammar that
-names it and a reason: types the pin names and does not define (prose only, or no entry: `<voice-family-name>` of
-Speech, `<font-src-list>` of `@font-face src`), the grammars whose text is not a Value Definition Syntax definition,
-the initial values that are prose. Seven properties cannot be decided because of them (the five legacy `-webkit-box-*`
-ones, which have no grammar; `glyph-orientation-vertical`, whose text is not a definition; and `voice-family`). The
+names it and a reason: types the pin names and does not define (prose only, or no entry: `<anchored-feature>` of
+Anchor Positioning 2, `<whole-value>` of Values 5), the grammars whose text is not a Value Definition Syntax definition,
+the initial values that are prose. No property of the pin is undecidable because of them: the five legacy `-webkit-box-*` names and
+`-webkit-user-select` are aliases (Compatibility 3.4.4, UI 4), `glyph-orientation-vertical` is a shorthand of `text-orientation` whose
+grammar is `auto | <glyph-orientation-angle>` (its text in the pin is not a definition, and Writing Modes 4 says any other value is invalid), and
+`<voice-family-name>` is `<string> | <voice-family-custom-ident>+` (Speech 1, 11.1). The
 types that the served drafts define and the pin does not are supplied: `<decibel>` and `<semitones>` of Speech 1 are
 dimensions with the units `dB` and `st` (the units of the library that no calculation takes), `<age>` and `<gender>`
 are keyword lists, `<id>` and `<target-name>` of Spatial Navigation are an ID selector and a string that does not

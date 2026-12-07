@@ -101,27 +101,28 @@ TEST(CssomInline, MutationWritesTheAttributeBackAndAnExternalChangeIsSeenByConte
 // CSSOM "update style attribute for": the attribute is the serialization of the declarations, so a declaration the library cannot judge must be in them, or an edit of
 // another property would take it out of the element: data loss. It survives byte for byte, in its place, whatever else is set, removed or written as the text.
 TEST(CssomInline, ADeclarationTheLibraryCannotJudgeSurvivesTheWriteBack) {
+  // no property of the pin is one the library cannot judge any more; what is left of the path is a declaration it keeps as written, and a system font is written as it was
   Fixture f;
-  f.attrs.change(ea(), "color: red; voice-family: male !important; margin: 1px; font: caption");
+  f.attrs.change(ea(), "color: red; font: caption !important; margin: 1px");
   Decl d(f.style(ea()));
-  EXPECT_EQ(length(d.d), 7u) << "margin is four longhands, the others are one each";
+  EXPECT_EQ(length(d.d), 6u) << "margin is four longhands, the others are one each";
   EXPECT_EQ(set(d.d, "color", "green").o.kind, GMARK_CSSOM_CHANGED);
-  EXPECT_EQ(f.attrs.get(ea()), "color: green; voice-family: male !important; margin: 1px; font: caption;");
+  EXPECT_EQ(f.attrs.get(ea()), "color: green; font: caption !important; margin: 1px;");
   EXPECT_EQ(set(d.d, "width", "2px").o.kind, GMARK_CSSOM_CHANGED);
-  EXPECT_EQ(f.attrs.get(ea()), "color: green; voice-family: male !important; margin: 1px; font: caption; width: 2px;");
+  EXPECT_EQ(f.attrs.get(ea()), "color: green; font: caption !important; margin: 1px; width: 2px;");
   EXPECT_EQ(remove(d.d, "color").o.kind, GMARK_CSSOM_CHANGED);
-  EXPECT_EQ(f.attrs.get(ea()), "voice-family: male !important; margin: 1px; font: caption; width: 2px;");
+  EXPECT_EQ(f.attrs.get(ea()), "font: caption !important; margin: 1px; width: 2px;");
   // the text setter writes what it parsed, the declaration it cannot judge included
-  EXPECT_EQ(set_text(d.d, "glyph-orientation-vertical: auto; color: blue").o.kind, GMARK_CSSOM_CHANGED);
-  EXPECT_EQ(f.attrs.get(ea()), "glyph-orientation-vertical: auto; color: blue;");
+  EXPECT_EQ(set_text(d.d, "font: menu; color: blue").o.kind, GMARK_CSSOM_CHANGED);
+  EXPECT_EQ(f.attrs.get(ea()), "font: menu; color: blue;");
   // a change behind its back is read again, the declaration the library cannot judge included
-  f.attrs.change(ea(), "glyph-orientation-vertical: auto; width: 1px");
-  EXPECT_EQ(get(d.d, "glyph-orientation-vertical"), "auto");
+  f.attrs.change(ea(), "font: menu; width: 1px");
+  EXPECT_EQ(get(d.d, "font"), "menu");
   EXPECT_EQ(set(d.d, "width", "3px").o.kind, GMARK_CSSOM_CHANGED);
-  EXPECT_EQ(f.attrs.get(ea()), "glyph-orientation-vertical: auto; width: 3px;");
-  // and it cannot be set
-  EXPECT_EQ(set(d.d, "glyph-orientation-vertical", "none").st, GMARK_CSS_E_UNSUPPORTED);
-  EXPECT_EQ(f.attrs.get(ea()), "glyph-orientation-vertical: auto; width: 3px;");
+  EXPECT_EQ(f.attrs.get(ea()), "font: menu; width: 3px;");
+  // and it can be set, since no declaration of the pin is one the library cannot split now
+  EXPECT_EQ(set(d.d, "font", "caption").st, GMARK_CSS_OK);
+  EXPECT_EQ(f.attrs.get(ea()), "font: caption; width: 3px;");
 }
 
 // "update style attribute for": an empty block sets the empty string; the attribute is removed only by the specification's steps.

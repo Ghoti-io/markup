@@ -276,39 +276,37 @@ TEST(CssomDeclSet, ASetOfTheCurrentValueIsUnchangedAndEveryChangeBumpsOnce) {
   EXPECT_EQ(gmark_cssom_decl_version(d.d), 3u);
 }
 
-// The property the registry has and the library cannot judge is reported on a set, never guessed; a declaration of it that is read is kept as it was written ("preserved as
-// the cascade does": the cascade drops it only for computing).
-TEST(CssomDeclSet, APropertyTheLibraryCannotJudgeIsReportedNamingItAndKeptWhenRead) {
+// No property of the pin is one the library cannot judge any more (the five -webkit-box-* names and -webkit-user-select are aliases, glyph-orientation-vertical a shorthand and voice-family
+// has a grammar), so none is reported on a set as unsupported or kept opaque by a parse; what a value of such a property does is what any value does. The opaque path itself, which is
+// still there for a shorthand value of a shape its rule cannot split, is tested at the block (test_css_block_edit.cpp).
+TEST(CssomDeclSet, NoPropertyOfThePinIsReportedUnsupportedOnASetNorKeptOpaqueByAParse) {
   Doc doc;
   Decl d(doc);
-  const Result r = set(d.d, "voice-family", "male");
-  EXPECT_EQ(r.st, GMARK_CSS_E_UNSUPPORTED);
-  EXPECT_NE(r.o.property, 0u);
-  EXPECT_NE(r.o.detail, nullptr);
-  EXPECT_EQ(length(d.d), 0u);
-  EXPECT_TRUE(doc.events.empty());
-  // a parse of a list that has one keeps it, in its place, and counts it
+  for (const char * p : {"voice-family", "-webkit-box-align", "glyph-orientation-vertical", "-webkit-user-select"}) {
+    const char * v = std::string(p) == "voice-family" ? "male" : std::string(p) == "-webkit-box-align" ? "center" : std::string(p) == "glyph-orientation-vertical" ? "90" : "none";
+    const Result r = set(d.d, p, v);
+    EXPECT_EQ(r.st, GMARK_CSS_OK) << p;
+    EXPECT_EQ(r.o.kind, GMARK_CSSOM_CHANGED) << p;
+  }
+  EXPECT_EQ(text_of(d.d), "voice-family: male; align-items: center; text-orientation: sideways; user-select: none;");
+  EXPECT_EQ(get(d.d, "voice-family"), "male");
+  EXPECT_EQ(get(d.d, "-webkit-box-align"), "center");
+  EXPECT_EQ(get(d.d, "glyph-orientation-vertical"), "90deg");
+  // a parse of a list that has them judges them
   ASSERT_EQ(set_text(d.d, "color: red; voice-family: male !important; width: 1px").st, GMARK_CSS_OK);
   EXPECT_EQ(text_of(d.d), "color: red; voice-family: male !important; width: 1px;");
   EXPECT_EQ(length(d.d), 3u);
-  EXPECT_EQ(item(d.d, 1), "voice-family");
-  EXPECT_EQ(get(d.d, "voice-family"), "male");
   EXPECT_EQ(priority(d.d, "voice-family"), "important");
   GMARK_CSSOM_Counters c;
   ASSERT_EQ(gmark_cssom_document_counters(doc.d, &c), GMARK_CSS_OK);
-  EXPECT_EQ(c.unjudgeable_preserved, 1u);
-  // it can be set only as the error, and it is removed like any declaration
-  EXPECT_EQ(set(d.d, "voice-family", "female").st, GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_EQ(c.unjudgeable_preserved, 0u);
+  // an invalid value of one is ignored, like any
+  EXPECT_EQ(set(d.d, "voice-family", "male female").o.kind, GMARK_CSSOM_IGNORED_INVALID_VALUE);
   EXPECT_EQ(text_of(d.d), "color: red; voice-family: male !important; width: 1px;");
-  EXPECT_EQ(set(d.d, "color", "blue").o.kind, GMARK_CSSOM_CHANGED);
-  EXPECT_EQ(text_of(d.d), "color: blue; voice-family: male !important; width: 1px;") << "another property's edit leaves it alone";
   const Result rm = remove(d.d, "voice-family");
   EXPECT_EQ(rm.o.kind, GMARK_CSSOM_CHANGED);
   EXPECT_EQ(rm.old, "male");
-  EXPECT_EQ(text_of(d.d), "color: blue; width: 1px;");
-  // the same text again is no change
-  ASSERT_EQ(set_text(d.d, "voice-family: male").st, GMARK_CSS_OK);
-  EXPECT_EQ(set_text(d.d, "voice-family: male").o.kind, GMARK_CSSOM_UNCHANGED);
+  EXPECT_EQ(text_of(d.d), "color: red; width: 1px;");
   // a shorthand the library cannot split is kept too, and is its own value
   ASSERT_EQ(set_text(d.d, "font: caption; color: red").st, GMARK_CSS_OK);
   EXPECT_EQ(text_of(d.d), "font: caption; color: red;");
@@ -785,19 +783,6 @@ TEST(CssomDecl, AParsedListAppendsTheLaterDeclarationAndDropsTheEarlierOne) {
   ASSERT_EQ(set_text(d.d, "color:red;margin:1px").st, GMARK_CSS_OK);
   ASSERT_EQ(set(d.d, "color", "blue").st, GMARK_CSS_OK);
   EXPECT_EQ(text_of(d.d), "color: blue; margin: 1px;");
-}
-
-// found by the libFuzzer soak of fuzz_cssom_decl (reproducer-set-over-opaque-longhand.seed): a longhand kept as written because the library cannot judge it (voice-family) that is set
-// to a value it can judge is updated where it stands, as "set a CSS declaration" says, and not moved to the end
-TEST(CssomDecl, ALonghandKeptAsWrittenIsUpdatedInPlaceWhenItIsSetToAValueTheLibraryCanJudge) {
-  Doc doc;
-  Decl d(doc);
-  ASSERT_EQ(set_text(d.d, "voice-family: male !important; color: red; margin: 1px").st, GMARK_CSS_OK);
-  EXPECT_EQ(text_of(d.d), "voice-family: male !important; color: red; margin: 1px;");
-  ASSERT_EQ(set(d.d, "voice-family", "var(--x)").st, GMARK_CSS_OK);
-  EXPECT_EQ(text_of(d.d), "voice-family: var(--x); color: red; margin: 1px;");
-  ASSERT_EQ(set(d.d, "color", "blue").st, GMARK_CSS_OK);
-  EXPECT_EQ(text_of(d.d), "voice-family: var(--x); color: blue; margin: 1px;");
 }
 
 // found by the libFuzzer soak of fuzz_cssom_decl (reproducer-item-order-after-css-text.seed): cssText set to text that serializes the same as the declarations, but whose longhands stand in

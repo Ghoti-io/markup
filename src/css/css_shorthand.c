@@ -446,6 +446,7 @@ static const char * const kind_names[GMARK_CSS_SHORTHAND_KIND_COUNT] = {
   [GMARK_CSS_SHORTHAND_GRID_TEMPLATE] = "grid-template",
   [GMARK_CSS_SHORTHAND_GRID] = "grid",
   [GMARK_CSS_SHORTHAND_OFFSET] = "offset",
+  [GMARK_CSS_SHORTHAND_GLYPH_ORIENTATION] = "glyph-orientation",
   [GMARK_CSS_SHORTHAND_HOOK] = "hook",
 };
 
@@ -1598,6 +1599,27 @@ static GMARK_CSS_Status split_font_synthesis(xctx * x, GMARK_CSS_Property_Id sh,
 /* CSS Inline 3, text-box: "If the single keyword normal is specified, it sets text-box-trim to none and text-box-edge to auto. Otherwise,
  * omitting the text-box-trim value sets it to trim-both (not the initial value), while omitting the text-box-edge value sets it to auto
  * (the initial value)."  The longhands are text-box-trim and text-box-edge, in the order of the pin. */
+/* glyph-orientation-vertical (Writing Modes 4): "auto" is `mixed`, "0deg" and "0" are `upright`, "90deg" and "90" are `sideways` (the grammar admits nothing else) */
+static GMARK_CSS_Status split_glyph_orientation(xctx * x, GMARK_CSS_Property_Id sh, const GMARK_CSS_Value * root, size_t nl, char ** txt) {
+  const char * word = NULL;
+  if (nl == 1 && root) {
+    if (kw_is(root, "auto")) {
+      word = "mixed";
+    }
+    else if ((root->kind == GMARK_CSS_VAL_DIMENSION || root->kind == GMARK_CSS_VAL_INTEGER) && root->number == 0) {
+      word = "upright";
+    }
+    else if ((root->kind == GMARK_CSS_VAL_DIMENSION || root->kind == GMARK_CSS_VAL_INTEGER) && root->number == 90) {
+      word = "sideways";
+    }
+  }
+  if (!word) {
+    return x_fail(x, GMARK_CSS_E_UNSUPPORTED, sh, "a glyph-orientation-vertical value of this shape");
+  }
+  txt[0] = dup_text(x, word);
+  return txt[0] ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
+}
+
 static GMARK_CSS_Status split_text_box(xctx * x, GMARK_CSS_Property_Id sh, const GMARK_CSS_Value * root, size_t nl, char ** txt) {
   leaves_t l;
   if (nl != 2 || !leaves_of(root, &l)) {
@@ -2453,6 +2475,7 @@ static GMARK_CSS_Status expand_one(xctx * x, qitem * qi) {
   case GMARK_CSS_SHORTHAND_FONT_SYNTHESIS: status = split_font_synthesis(x, sh, root, nlong, ids, txt); break;
   case GMARK_CSS_SHORTHAND_TEXT_BOX: status = split_text_box(x, sh, root, nlong, txt); break;
   case GMARK_CSS_SHORTHAND_LINE_CLAMP: status = split_line_clamp(x, sh, root, nlong, txt); break;
+  case GMARK_CSS_SHORTHAND_GLYPH_ORIENTATION: status = split_glyph_orientation(x, sh, root, nlong, txt); break;
   case GMARK_CSS_SHORTHAND_FONT: status = split_font(x, sh, root, nl, ids, txt); break;
   case GMARK_CSS_SHORTHAND_ANY:
     if (split_keyword_shorthand(x, sh, root, ids, nl, txt, &status)) {

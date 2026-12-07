@@ -1131,6 +1131,101 @@ static GMARK_CSS_Status algo_voice_balance(css_state * st, GMARK_CSS_Property_Id
    negative) relative to the given keyword value, or otherwise to the inherited volume level"; "When the inherited volume level is silent, this voice-volume
    resolves to silent too, regardless of the specified <decibel> value"; and when the inherited value already has an offset "the decibel values are combined
    additively". So an offset by itself is the inherited keyword with the sum of the offsets, and a keyword with an offset is that keyword and that offset. */
+/// Whether a voice-family item is a voice name written as identifiers (an identifier, or a space list of them) and not a `<generic-voice>`, whose gender is a keyword.
+static bool voice_name_run(const GMARK_CSS_Value * v) {
+  /* a run of identifiers is always a list (one identifier is a list of one), which is how the grammar builds `<custom-ident>+` */
+  if (v->kind != GMARK_CSS_VAL_LIST || v->separator != GMARK_CSS_SEP_SPACE || v->child_count == 0) {
+    return false;
+  }
+  for (size_t i = 0; i < v->child_count; i++) {
+    if (v->children[i].kind != GMARK_CSS_VAL_CUSTOM_IDENT) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// `voice-family` (Speech 1, 11.1): "If a sequence of identifiers is given as a voice name, the computed value is the name converted to a string by joining all the identifiers in
+/// the sequence by single spaces." The other items are kept (a string, a `<generic-voice>`). `preserve` "behaves as inherit when applied to the root element": at the root it is the
+/// inherited value, which there is the initial one.
+static GMARK_CSS_Status voice_family_names(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  const GMARK_CSS_Value * root = gmark_css_value_set_root(src);
+  if (!root) {
+    *out = gmark_css_value_set_retain(src);
+    return GMARK_CSS_OK;
+  }
+  if (!st->parent && kw(root, "preserve")) {
+    *out = gmark_css_value_set_retain(css_st_parent_get(st, id));
+    return GMARK_CSS_OK;
+  }
+  const bool comma = root->kind == GMARK_CSS_VAL_LIST && root->separator == GMARK_CSS_SEP_COMMA;
+  const size_t n = comma ? root->child_count : 1;
+  const GMARK_CSS_Value * items = comma ? root->children : root;
+  bool any = false;
+  for (size_t i = 0; i < n && !any; i++) {
+    any = voice_name_run(&items[i]);
+  }
+  if (!any) {
+    *out = gmark_css_value_set_retain(src);
+    return GMARK_CSS_OK;
+  }
+  ab a;
+  GMARK_CSS_Status s = ab_open(&a, st);
+  if (s != GMARK_CSS_OK) {
+    return s;
+  }
+  GMARK_CSS_Value * kids = css_vb_values(&a.vb, n);
+  for (size_t i = 0; kids && i < n; i++) {
+    const GMARK_CSS_Value * it = &items[i];
+    if (!voice_name_run(it)) {
+      kids[i] = *it;
+      continue;
+    }
+    const size_t parts = it->kind == GMARK_CSS_VAL_LIST ? it->child_count : 1;
+    size_t length = 0;
+    for (size_t k = 0; k < parts; k++) {
+      length += (it->kind == GMARK_CSS_VAL_LIST ? it->children[k].text.length : it->text.length) + (k ? 1 : 0);
+    }
+    char * joined = gmark_allocator_calloc(&st->cc->alloc, length + 1, 1);
+    if (!joined) {
+      css_vb_fail(&a.vb, GMARK_CSS_E_OOM);
+      break;
+    }
+    size_t at = 0;
+    for (size_t k = 0; k < parts; k++) {
+      const GMARK_CSS_Value * word = it->kind == GMARK_CSS_VAL_LIST ? &it->children[k] : it;
+      if (k) {
+        joined[at++] = ' ';
+      }
+      memcpy(joined + at, word->text.data, word->text.length);
+      at += word->text.length;
+    }
+    kids[i].kind = GMARK_CSS_VAL_STRING;
+    kids[i].interp = GMARK_CSS_INTERP_DISCRETE;
+    kids[i].text.data = css_vb_str(&a.vb, joined, length);
+    kids[i].text.length = kids[i].text.data ? length : 0;
+    gmark_allocator_free(&st->cc->alloc, joined);
+  }
+  GMARK_CSS_Value * top = kids && comma ? css_vb_value(&a.vb) : kids;
+  if (top && comma) {
+    css_v_list(top, kids, n, GMARK_CSS_SEP_COMMA);
+  }
+  return ab_close(&a, top, src, NULL, out);
+}
+
+/* The integer of a `<generic-voice>` is computed as any integer is (a calculation of one is its number), so the values go through the by-type computation first and the names are
+   joined in what it gives. The result holds on to the set it was made from. */
+static GMARK_CSS_Status algo_voice_family(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  GMARK_CSS_Value_Set * bt = NULL;
+  GMARK_CSS_Status s = bytype(st, id, src, &bt);
+  if (s != GMARK_CSS_OK) {
+    return s;
+  }
+  s = voice_family_names(st, id, bt, out);
+  gmark_css_value_set_free(bt);
+  return s;
+}
+
 static GMARK_CSS_Status algo_voice_volume(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
   if (!v) {
@@ -2539,6 +2634,7 @@ GMARK_CSS_Status css_algo_compute(css_state * st, GMARK_CSS_Property_Id id, cons
   case GMARK_CSS_ALGO_VOICE_PITCH: return algo_voice_pitch(st, id, src, out);
   case GMARK_CSS_ALGO_VOICE_BALANCE: return algo_voice_balance(st, id, src, out);
   case GMARK_CSS_ALGO_VOICE_VOLUME: return algo_voice_volume(st, id, src, out);
+  case GMARK_CSS_ALGO_VOICE_FAMILY: return algo_voice_family(st, id, src, out);
   case GMARK_CSS_ALGO_WRAP_FLOW: return algo_wrap_flow(st, id, src, out);
   case GMARK_CSS_ALGO_HYPHENATE_CHARS: return run_build(st, id, src, 0, build_hyphenate, m, out);
   case GMARK_CSS_ALGO_IMAGE_ORIENTATION: return run_build(st, id, src, 0, build_image_orientation, m, out);

@@ -165,7 +165,7 @@ typedef enum {
  *  @{ */
 #define GMARK_CSS_PROP_SHORTHAND 0x01u      ///< Has longhands (or is `all`).
 #define GMARK_CSS_PROP_ALIAS 0x02u          ///< A legacy name of another property (`alias_of`).
-#define GMARK_CSS_PROP_NO_GRAMMAR 0x04u     ///< The pin lists the name and gives no grammar (the compatibility `-webkit-box-*`).
+#define GMARK_CSS_PROP_NO_GRAMMAR 0x04u     ///< The pin lists the name and gives no grammar (none does today: the compatibility `-webkit-box-*` are aliases).
 #define GMARK_CSS_PROP_QUIRK_UNITLESS 0x08u ///< Accepts a unitless length in quirks mode (Values 4, Appendix C).
 #define GMARK_CSS_PROP_CUSTOM 0x10u         ///< The custom property pattern `--*`.
 #define GMARK_CSS_PROP_OVERRIDE 0x20u       ///< The caller's redefinition of another property.

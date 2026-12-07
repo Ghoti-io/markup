@@ -196,7 +196,7 @@ TEST(CssProperty, ASubstitutionAnywhereGivesAPendingValueValidAtParseTime) {
   EXPECT_EQ(parse(r, "content", "attr(title)"), "pending:attr(title)");
   EXPECT_EQ(parse(r, "color", "VAR(--c)"), "pending:VAR(--c)") << "function names fold";
   EXPECT_EQ(parse(r, "font", "12px var(--family)"), "pending:12px var(--family)");
-  EXPECT_EQ(parse(r, "-webkit-box-align", "var(--a)"), "pending:var(--a)") << "even where the pin gives no grammar";
+  EXPECT_EQ(parse(r, "-webkit-box-align", "var(--a)"), "pending:var(--a)") << "an alias of align-items, whose grammar it has";
   EXPECT_EQ(parse(r, "--x", "var(--y)"), "pending:var(--y)");
   GMARK_CSS_Property_Value pv;
   ASSERT_EQ(gmark_css_parse_property_text(r, "margin", 6, "var(--m)", 8, nullptr, &pv), GMARK_CSS_OK);
@@ -333,19 +333,26 @@ TEST(CssProperty, ARegisteredPropertiesAreParsedLikeTheGeneratedOnes) {
 
 // ---- properties the library cannot decide ------------------------------------------------------------------
 
-TEST(CssProperty, APropertyWithNoUsableGrammarIsNotGuessedAt) {
+TEST(CssProperty, EveryPropertyOfThePinHasAGrammarTheLibraryCanDecide) {
   const GMARK_CSS_Registry * r = R();
-  // no grammar in the pin
-  EXPECT_EQ(parse(r, "-webkit-box-align", "center"), "not supported");
-  // a grammar that names a type nothing defines: Speech 1, 11.1 gives <voice-family-name> as examples only
-  EXPECT_EQ(parse(r, "voice-family", "male"), "not supported") << "\"Values are specific voice instances (e.g., Mike, comedian, mary, carlos2, \"valley girl\").\" names no token form";
-  // a text that is not a definition
-  EXPECT_EQ(parse(r, "glyph-orientation-vertical", "90deg"), "not supported");
-  GMARK_CSS_Property_Value pv;
-  EXPECT_EQ(gmark_css_parse_property_text(r, "voice-family", 12, "male", 4, nullptr, &pv), GMARK_CSS_E_UNSUPPORTED);
-  EXPECT_EQ(pv.property, find(r, "voice-family")) << "the property is named, so the consumer can say which";
-  EXPECT_EQ(pv.set, nullptr);
-  // the CSS-wide keywords and substitutions are still valid for them
+  // the properties that once had none or an undefined one (no grammar in the pin: -webkit-box-*; a type nothing defined: <voice-family-name>; a text that is not a definition:
+  // glyph-orientation-vertical) are decided: parse them to a value or to invalid, never to "not supported" (tests/unit/test_css_legacy_properties.cpp holds the values)
+  EXPECT_EQ(parse(r, "-webkit-box-align", "center"), "valid:center");
+  EXPECT_EQ(parse(r, "voice-family", "male"), "valid:male");
+  EXPECT_EQ(parse(r, "glyph-orientation-vertical", "90deg"), "valid:90deg");
+  EXPECT_EQ(parse(r, "glyph-orientation-vertical", "100grad"), "invalid");
+  // so none of the pin's properties is one the library cannot judge
+  size_t judged = 0;
+  for (size_t i = 1; i <= gmark_css_registry_property_count(r); i++) {
+    GMARK_CSS_Grammar_State state;
+    ASSERT_EQ(gmark_css_registry_property_state(r, static_cast<GMARK_CSS_Property_Id>(i), &state, nullptr), GMARK_CSS_OK);
+    GMARK_CSS_Property_Info pi;
+    ASSERT_TRUE(gmark_css_registry_property_info(r, static_cast<GMARK_CSS_Property_Id>(i), &pi));
+    EXPECT_EQ(state, GMARK_CSS_GRAMMAR_OK) << pi.name;
+    judged++;
+  }
+  EXPECT_GT(judged, 800u);
+  // the CSS-wide keywords and substitutions are valid for every one
   EXPECT_EQ(parse(r, "voice-family", "inherit"), "wide:inherit");
   EXPECT_EQ(parse(r, "voice-family", "var(--c)"), "pending:var(--c)");
 }
@@ -687,11 +694,11 @@ TEST(CssPropertyValidity, WideKeywordsPendingValuesAndCustomPropertiesAreValid) 
   EXPECT_EQ(v.rejected, 1u);
 }
 
-TEST(CssPropertyValidity, AnUndecidablePropertyIsAcceptedAndCounted) {
+TEST(CssPropertyValidity, NoPropertyOfThePinIsUndecidableAnyMore) {
   GMARK_CSS_Property_Validity v;
   const std::string kept = declarations_kept(R(), "-webkit-box-align: center; voice-family: male; color: nope", &v);
-  EXPECT_EQ(kept, "-webkit-box-align:center;voice-family:male;");
-  EXPECT_EQ(v.undecided, 2u);
+  EXPECT_EQ(kept, "-webkit-box-align:center;voice-family:male;") << "both are decided now: valid";
+  EXPECT_EQ(v.undecided, 0u);
   EXPECT_EQ(v.rejected, 1u);
   EXPECT_EQ(v.status, GMARK_CSS_OK);
 }

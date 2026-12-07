@@ -217,11 +217,18 @@ Firefox answer for `getComputedStyle()` (`drop-shadow(rgb(255, 0, 0) 1px 2px 0px
 
 Every property of the pin has a **class** (`gmark_css_compute_class()`), taken from the sentence the pin gives for its computed value and held by a
 gate (`make check-css-compute`): every property is classified, has an algorithm of its own, or is listed as unimplemented with a reason. The
-properties that are inherited, and those of SVG 2's presentation attributes, may not be unimplemented. Fifteen are (`-webkit-box-align`, `-webkit-box-flex`,
-`-webkit-box-ordinal-group`, `-webkit-box-orient`, `-webkit-box-pack`, `-webkit-user-select`, the eight `corner-*-shape` and `position-area`); none of them is
-inherited or an SVG attribute. The required properties whose grammars the pin leaves unresolved (`fill` and `stroke` with `<paint>`, `voice-family` with
-`<voice-family-name>`, `glyph-orientation-vertical` with a value the pin writes as prose) cannot be declared in the generated
-registry, and compute under the grammar of a caller that registers one (`vector` does for `fill` and `stroke`). The speech properties are in the registry:
+properties that are inherited, and those of SVG 2's presentation attributes, may not be unimplemented; none of the pin's properties is, so a style has a computed value for every longhand
+(`gmark_css_computed_is_initial_status()` answers OK for each).
+
+Six legacy names are aliases, which is what the specifications that define them say, and a declaration of one is a declaration of its target: `-webkit-box-align`, `-webkit-box-flex`,
+`-webkit-box-ordinal-group`, `-webkit-box-orient` and `-webkit-box-pack` are "mappings to the corresponding unprefixed property" (Compatibility 3.4.4: `align-items`, `flex-grow`, `order`,
+`flex-direction` and `justify-content`), so they take those properties' values, and the legacy values of the old box model that the targets do not have (`-webkit-box-orient: vertical`,
+which the Compatibility Standard says is "known to not be web compatible") are not valid; `-webkit-user-select` is the alias of `user-select` that UI 4 requires. `glyph-orientation-vertical` is
+the shorthand of `text-orientation` that Writing Modes 4 makes of it: `auto` is `mixed`, `0deg` and `0` are `upright`, `90deg` and `90` are `sideways`, and every other value (`180deg`, `0.25turn`, `90rad`,
+`calc(90deg)`, `45`) is invalid. A block holds `text-orientation` after a declaration of it, and reads the shorthand back as `auto`, `0deg` or `90deg`; `cssText` never writes the
+old property from the new one. `voice-family` is a list of `<string>` or identifier-sequence voice names, `<generic-voice>`s (`child male 2`) and `preserve`; a sequence of identifiers computes to the string of them
+joined by single spaces (`a  b` is `"a b"`), as Speech 1 says, the gender keywords, `preserve`, `default` and the CSS-wide keywords are not names unless quoted, and the initial value, which Speech 1 leaves to the
+implementation, is `neutral` (no preference of gender or age). `preserve` "behaves as inherit when applied to the root element", so it computes to the initial value there. The speech properties are in the registry:
 `voice-volume` computes to `silent`, or a keyword and a decibel offset that is not zero (an offset by itself is relative to the inherited level, and offsets
 combine additively); a `voice-pitch` or `voice-range` that is a keyword by itself, or a frequency with `absolute`, computes, and a keyword with an offset
 (a percentage, a frequency or semitones), or an offset by itself, needs the voice's frequency table and is `GMARK_CSS_E_UNSUPPORTED` naming the property.
