@@ -167,7 +167,7 @@ An attribute's value is mostly a CSS value, and where SVG gives it a spelling th
 | `unitless_lengths` | a number is a length in user units, wherever the property's grammar has a `<length>` or a `<length-percentage>`: `stroke-width="2"` is `2px`, `filter="drop-shadow(blue 4 5 6) blur(2)"`, `clip-path="circle(10 at 5 5)"` (below) |
 | `invalid_is_initial` | off by default: an attribute that is not a value of its property is the property's initial value instead of being ignored (SVG 2): `fill="12px"` is black below a `g` of `fill="orange"` (below) |
 | `svg_transform` | `transform`, `gradientTransform` and `patternTransform` are SVG's list (`rotate(45 10 10)`, `translate(10,20)`, numbers without units), and no other syntax: `translate(10px)` is not a value of the attribute (below) |
-| `path_data` | `d` is path data, and the property `d` holds the string (the pin's grammar of `d` is `none | <string>`; engines that take `path("...")` need a caller that writes it) |
+| `path_data` | `d` is path data, and the property `d` holds it as a `<string>`, SVG 2's form of the value (the property also takes `path(<string>)` from CSS, which is a different value; css-registry.md, "Departures from the pin") |
 | `trim_whitespace` | the white space at both ends of a value is not part of it |
 
 **A bare number.** The pinned text of SVG 2 ("Attribute syntax") says how a presentation attribute is parsed: "Replace all instances of <length> in grammar with

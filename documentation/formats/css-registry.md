@@ -114,6 +114,9 @@ through their keyword values are given those keywords as the grammar) and
 `tools/css/supplement.tsv` (the custom property pattern `--*`, which CSS Variables
 defines and the curated data does not list, the five `-webkit-box-*` properties, which it lists as names alone, and `-webkit-box-direction`, which it does not list). Nothing else of the pin is edited.
 
+One departure is a value that the specification's text does not have. SVG 2 gives the property `d` the grammar `none | <string>`, and no browser accepts the string: they accept `path(<string>)`,
+which is what content writes. The library takes both, so that neither the specification's form nor the web's is dropped. A `d` set by the attribute is the `<string>`.
+
 **Types nested in something that is not a property** are read as global definitions. The pin
 nests `inset()` and `shape()` inside `<basic-shape>`, `<alpha-value>` inside `<color>`, `<page-size>`
 inside `size` of `@page`, `type()` inside `@function` and `attr()`, and the command types of `shape()`

@@ -724,6 +724,24 @@ TEST(CssPropertyValidity, ADeclarationTheRegistryCannotJudgeIsKeptAndCounted) {
   gmark_css_registry_free(small);
 }
 
+// SVG 2 gives `d` the grammar `none | <string>`; `path(<string>)` is taken beside it, because it is the one form of a path that browsers accept. Nothing else is.
+TEST(CssPropertyValidity, TheDPropertyTakesNoneAStringAndAPathFunction) {
+  auto outcome = [](const std::string & value) {
+    GMARK_CSS_Property_Value pv;
+    std::memset(&pv, 0, sizeof pv);
+    EXPECT_EQ(gmark_css_parse_property_text(R(), "d", 1, value.data(), value.size(), nullptr, &pv), GMARK_CSS_OK) << value;
+    const GMARK_CSS_Property_Outcome o = pv.outcome;
+    gmark_css_property_value_free(&pv);
+    return o;
+  };
+  for (const char * value : {"none", "\"M0 0 L1 1\"", "\"\"", "\"not a path\"", "path(\"M0 0 L1 1\")"}) {
+    EXPECT_EQ(outcome(value), GMARK_CSS_PROP_RESULT_VALID) << value;
+  }
+  for (const char * value : {"M0 0", "path(evenodd, \"M0 0\")", "path(\"not a path\")", "path(M0)", "path()", "circle()", "shape(from 0 0, close)", "url(a)"}) {
+    EXPECT_EQ(outcome(value), GMARK_CSS_PROP_RESULT_INVALID) << value;
+  }
+}
+
 TEST(CssPropertyValidity, InsideAnAtRuleThatHasDescriptorsTheNamesAreItsDescriptors) {
   GMARK_CSS_Property_Validity v;
   const std::string kept = declarations_kept(R(),
