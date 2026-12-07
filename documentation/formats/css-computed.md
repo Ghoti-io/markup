@@ -213,6 +213,30 @@ Firefox answer for `getComputedStyle()` (`drop-shadow(rgb(255, 0, 0) 1px 2px 0px
 **System colors.** A system color (`Canvas`, `AccentColor`, ...) or a deprecated one is the caller's: `resolve_color` of the environment is asked, and where there is none, or it returns false, the color stays as written and is flagged `GMARK_CSS_VFLAG_COLOR_UNRESOLVED`, so a caller that resolves them in the scheme and the forced-colors mode it knows (a renderer with its own table) reads the keyword, the initial `color` (`canvastext`) included. With `system_color_palette` set in the environment the color is instead the one of a default light palette, written as `rgb()` in every place a color is computed (a system color alone, in a mix or a relative color, the initial `color`): Color 4 says the computed value of a system color is its color, and Chromium 156 and Firefox 158 both answer `rgb()`. The palette is the twelve values the two answer alike (`Canvas` 255 255 255, `CanvasText` 0 0 0, `LinkText`, `VisitedText`, `Field`, `FieldText`, `ButtonText`, `Mark`, `MarkText`, `HighlightText`, `SelectedItemText`, `AccentColorText`) and Firefox's for the seven they answer differently (`ButtonBorder`, `ButtonFace`, `ActiveText`, `GrayText`, `Highlight`, `SelectedItem`, `AccentColor`); a deprecated system color is the color of the modern one Color 4 names. The scheme is not read: a caller with a dark scheme gives `resolve_color`.
 
 
+## The legacy flexible box
+
+The Compatibility Standard names five properties of the 2009 box model and the pin lists them with no definition. Each is a property of its own, not inherited, with the keywords and numbers
+that Chromium 156 and Firefox 158 take, and **none is tied to the flexbox or alignment property of a similar name** (neither engine does that: `-webkit-box-orient: vertical` does not set
+`flex-direction`, and `flex-direction` does not set it):
+
+| property | values | initial | computed |
+|---|---|---|---|
+| `-webkit-box-align` | `start`, `end`, `center`, `baseline`, `stretch` | `stretch` | as specified |
+| `-webkit-box-flex` | `<number [0,∞]>` | `0` | the number |
+| `-webkit-box-ordinal-group` | `<integer [1,∞]>` | `1` | the integer |
+| `-webkit-box-orient` | `horizontal`, `vertical`, `inline-axis`, `block-axis` | `horizontal` | `inline-axis` is `horizontal` and `block-axis` is `vertical`, whatever the writing mode |
+| `-webkit-box-pack` | `start`, `end`, `center`, `justify` | `start` | as specified |
+
+Where the engines differ: Chromium takes a negative `-webkit-box-flex` and Firefox does not (not negative here); Firefox takes a `-webkit-box-ordinal-group` of `0` and Chromium does not
+(from 1 here); Firefox interpolates `-webkit-box-flex` and Chromium animates none of the five (interpolated here). `-webkit-box-direction`, which both engines also have, is not in the pin and
+not in the registry; nor are Firefox's `-moz-box-*` names.
+
+`display` takes `-webkit-box`, `-webkit-inline-box`, `-webkit-flex` and `-webkit-inline-flex`. The last two compute to `flex` and `inline-flex`. The first two keep their keyword;
+`-webkit-inline-box` is blockified to `-webkit-box`; and their children are not blockified. A box of either that is **vertical** (`-webkit-box-orient`) and whose `continue` is not `normal`
+(`-webkit-line-clamp` sets `-webkit-legacy`) computes to `flow-root`, or to `inline-block` if it is inline-level, as both engines compute it. Since that loses what the box was,
+`gmark_css_computed_is_vertical_webkit_box()` says whether `display` was specified as a legacy box and the box is vertical, which is the condition under which `continue: -webkit-legacy` takes
+effect (CSS Overflow 4). A layout clamps lines when the computed `continue` is `collapse` or `discard`, or is `-webkit-legacy` and that function is true.
+
 ## How a value is computed
 
 Every property of the pin has a **class** (`gmark_css_compute_class()`), taken from the sentence the pin gives for its computed value and held by a
@@ -220,10 +244,7 @@ gate (`make check-css-compute`): every property is classified, has an algorithm 
 properties that are inherited, and those of SVG 2's presentation attributes, may not be unimplemented; none of the pin's properties is, so a style has a computed value for every longhand
 (`gmark_css_computed_is_initial_status()` answers OK for each).
 
-Six legacy names are aliases, which is what the specifications that define them say, and a declaration of one is a declaration of its target: `-webkit-box-align`, `-webkit-box-flex`,
-`-webkit-box-ordinal-group`, `-webkit-box-orient` and `-webkit-box-pack` are "mappings to the corresponding unprefixed property" (Compatibility 3.4.4: `align-items`, `flex-grow`, `order`,
-`flex-direction` and `justify-content`), so they take those properties' values, and the legacy values of the old box model that the targets do not have (`-webkit-box-orient: vertical`,
-which the Compatibility Standard says is "known to not be web compatible") are not valid; `-webkit-user-select` is the alias of `user-select` that UI 4 requires. `glyph-orientation-vertical` is
+`-webkit-user-select` is the alias of `user-select` that UI 4 requires. `glyph-orientation-vertical` is
 the shorthand of `text-orientation` that Writing Modes 4 makes of it: `auto` is `mixed`, `0deg` and `0` are `upright`, `90deg` and `90` are `sideways`, and every other value (`180deg`, `0.25turn`, `90rad`,
 `calc(90deg)`, `45`) is invalid. A block holds `text-orientation` after a declaration of it, and reads the shorthand back as `auto`, `0deg` or `90deg`; `cssText` never writes the
 old property from the new one. `voice-family` is a list of `<string>` or identifier-sequence voice names, `<generic-voice>`s (`child male 2`) and `preserve`; a sequence of identifiers computes to the string of them

@@ -1,4 +1,4 @@
-# tools/css/plant-initial.py: planted defects of the comparison of a computed value with its initial value (gmark_css_computed_is_initial_status()), each seen to fail, and (the `legacy` plants) of the computed value, grammar and shorthand of the legacy and speech properties of tests/unit/test_css_legacy_properties.cpp. Columns (tab separated): name, file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the test programs that must fail (a key of PROGRAMS in the script, or of tools/conformance/CSS_INITIAL_PROGRAMS).
+# tools/css/plant-initial.py: planted defects of the comparison of a computed value with its initial value (gmark_css_computed_is_initial_status()), each seen to fail, and (the `legacy` plants) of the computed value, grammar and shorthand of the legacy and speech properties of tests/unit/test_css_legacy_properties.cpp, and (the `box` plants) of the legacy flexible box of tests/unit/test_css_webkit_box.cpp. Columns (tab separated): name, file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the test programs that must fail (a key of PROGRAMS in the script, or of tools/conformance/CSS_INITIAL_PROGRAMS).
 initial-always-true	css_compute.c	    *is_initial = equal;	    *is_initial = true;	initial
 initial-always-false	css_compute.c	    *is_initial = equal;	    *is_initial = false;	initial
 initial-compares-only-the-length-of-the-text	css_compute.c	    *equal = la == lb && memcmp(sa, sb, la) == 0;	    *equal = la == lb;	initial
@@ -23,3 +23,13 @@ legacy-glyph-zero-is-sideways	css_shorthand.c	root->number == 0) {\n      word =
 legacy-glyph-ninety-is-upright	css_shorthand.c	root->number == 90) {\n      word = "sideways";	root->number == 90) {\n      word = "upright";	legacy
 legacy-glyph-shorthand-reads-upright-as-ninety	css_shorthand_serialize.c	texteq(v[0].text, "upright") ? "0deg"	texteq(v[0].text, "upright") ? "90deg"	legacy
 legacy-glyph-shorthand-is-formed-in-css-text	css_shorthand_serialize.c	"glyph-orientation-vertical"))) {	"glyph-orientation-vertical") && false)) {	legacy
+box-orient-keeps-the-axis-keyword	css_compute_algo.c	return kw(v, "inline-axis") ? "horizontal" : kw(v, "block-axis") ? "vertical" : NULL;	return kw(v, "inline-axis") ? "horizontal" : NULL;	webkitbox
+box-clamp-ignores-continue	css_compute_algo.c	const bool clamps = vertical && more && !kw(more, "normal");	const bool clamps = vertical && more;	webkitbox
+box-clamp-ignores-the-orientation	css_compute_algo.c	const bool clamps = vertical && more && !kw(more, "normal");	const bool clamps = (vertical || true) && more && !kw(more, "normal");	webkitbox
+box-clamping-inline-box-is-a-flow-root	css_compute_algo.c	still_inline ? "inline-block" : "flow-root"	still_inline ? "flow-root" : "flow-root"	webkitbox
+box-blockified-inline-box-stays-inline	css_compute_algo.c	const bool still_inline = inline_level && !blockify;	const bool still_inline = inline_level && (!blockify || true);	webkitbox
+box-legacy-flex-is-not-flex	css_compute_algo.c	words[0] = "flex";	words[0] = "-webkit-flex";	webkitbox
+box-children-are-items	css_compute_algo.c	parent_makes_items = parent_makes_items || strcmp(pw[i], "flex") == 0 ||	parent_makes_items = parent_makes_items || strcmp(pw[i], "-webkit-box") == 0 || strcmp(pw[i], "flex") == 0 ||	webkitbox
+box-clamp-is-not-remembered	css_compute_algo.c	st->style->legacy_clamp = clamps;	st->style->legacy_clamp = false;	webkitbox
+box-vertical-box-ignores-the-orientation	css_compute.c	strcmp(o->text.data, "vertical") == 0;	strcmp(o->text.data, "") != 0;	webkitbox
+box-dump-does-not-say-the-clamp	css_dump.c	if (st == GMARK_CSS_OK && style->legacy_clamp) {	if (st == GMARK_CSS_OK && style->legacy_clamp && false) {	webkitbox

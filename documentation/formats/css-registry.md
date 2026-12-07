@@ -112,7 +112,7 @@ to its longhands has it derived from them (all alike, or `GMARK_CSS_INHERIT_MIXE
 whose value is a prototype and not a grammar is dropped; two types the pin defines only
 through their keyword values are given those keywords as the grammar) and
 `tools/css/supplement.tsv` (the custom property pattern `--*`, which CSS Variables
-defines and the curated data does not list). Nothing else of the pin is edited.
+defines and the curated data does not list, and the five `-webkit-box-*` properties, which it lists as names alone). Nothing else of the pin is edited.
 
 **Types nested in something that is not a property** are read as global definitions. The pin
 nests `inset()` and `shape()` inside `<basic-shape>`, `<alpha-value>` inside `<color>`, `<page-size>`
@@ -487,8 +487,8 @@ or alpha dropped.
 The pin's own gaps are listed in `tools/css/UNRESOLVED_REFERENCES`, one line each with the grammar that
 names it and a reason: types the pin names and does not define (prose only, or no entry: `<anchored-feature>` of
 Anchor Positioning 2, `<whole-value>` of Values 5), the grammars whose text is not a Value Definition Syntax definition,
-the initial values that are prose. No property of the pin is undecidable because of them: the five legacy `-webkit-box-*` names and
-`-webkit-user-select` are aliases (Compatibility 3.4.4, UI 4), `glyph-orientation-vertical` is a shorthand of `text-orientation` whose
+the initial values that are prose. No property of the pin is undecidable because of them: the five legacy `-webkit-box-*` properties, which the pin lists as names
+alone, are defined in `tools/css/supplement.tsv` (from what Chromium and Firefox accept), `-webkit-user-select` is an alias (UI 4), `glyph-orientation-vertical` is a shorthand of `text-orientation` whose
 grammar is `auto | <glyph-orientation-angle>` (its text in the pin is not a definition, and Writing Modes 4 says any other value is invalid), and
 `<voice-family-name>` is `<string> | <voice-family-custom-ident>+` (Speech 1, 11.1). The
 types that the served drafts define and the pin does not are supplied: `<decibel>` and `<semitones>` of Speech 1 are
@@ -504,7 +504,7 @@ with an optional string).
 for the name by then. `tools/css/consolidate.tsv` appends `<light-dark-image>` to `<image>` (Color 5 gives the
 function an image form that the pin's `<image>` does not list) and replaces the `<symbolic-counter-style>` of
 `<content-list>` by the `<symbolic-glyph>` Content 3 writes; both fail when the pin's text is not the one the
-line expects. `tools/css/supplement.tsv` is still only the custom property pattern. These were found by scoring the
+line expects. `display` is given `-webkit-box`, `-webkit-inline-box`, `-webkit-flex` and `-webkit-inline-flex` the same way. These were found by scoring the
 property tests of web-platform-tests (`make conformance-css-property`): the properties they made decidable
 (`animation-range`, `cursor`, `clip`, `content` ...) were the largest block of its failures.
 

@@ -1449,9 +1449,9 @@ TEST(CssStyleDump, ItIsVersionedSortedByTheBytesOfTheNamesAndOneLineAProperty) {
   Doc d(svg("<rect id=\"r\" style=\"--b: 1; --a: 2; -x-unknown: 1; fill: red\"/>"));
   ASSERT_EQ(d.status, GMARK_CSS_OK);
   const std::string text = dump_of(d.at("r")->style);
-  const std::string head = std::string("css-computed 4\nregistry ") + gmark_css_registry_pin_commit() + "\n";
+  const std::string head = std::string("css-computed 5\nregistry ") + gmark_css_registry_pin_commit() + "\n";
   ASSERT_EQ(text.compare(0, head.size(), head), 0);
-  EXPECT_EQ(GMARK_CSS_COMPUTED_DUMP_VERSION, 4);
+  EXPECT_EQ(GMARK_CSS_COMPUTED_DUMP_VERSION, 5);
   std::vector<std::string> names;
   size_t pos = head.size();
   size_t lines = 0;

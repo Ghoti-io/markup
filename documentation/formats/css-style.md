@@ -394,8 +394,8 @@ color-mix(in srgb, red, blue) is color(srgb 0.5 0 0.5)
 
 ## The dump and the hash
 
-`gmark_css_computed_dump()` writes the style as canonical text: a first line `css-computed 4` (`GMARK_CSS_COMPUTED_DUMP_VERSION`, which changes with any
-change of the format), a second naming the commit of the pin the registry's properties come from, then one line `name: value` for every property that has a
+`gmark_css_computed_dump()` writes the style as canonical text: a first line `css-computed 5` (`GMARK_CSS_COMPUTED_DUMP_VERSION`, which changes with any
+change of the format), a second naming the commit of the pin the registry's properties come from, a line `(vertical-webkit-box)` only for a box whose `display` was computed from a vertical legacy box that clamps (`gmark_css_computed_is_vertical_webkit_box()`), then one line `name: value` for every property that has a
 value, **in the byte order of the names** (the custom properties among them, `--` sorting before the letters), each value as a computed value is serialized.
 Which declaration a value came from is not in it. `gmark_css_computed_hash()` is the SHA-256 of that text (`GMARK_CSS_COMPUTED_HASH_LENGTH` bytes), computed
 with the security library as the text is written, so a large style costs no buffer.
@@ -481,8 +481,8 @@ static void style_dump(void) {
 prints
 
 ```
-version 4, begins:
-css-computed 4
+version 5, begins:
+css-computed 5
 a line for each property, after the two of the header: yes
 hash of 32 bytes
 same values, same hash: yes

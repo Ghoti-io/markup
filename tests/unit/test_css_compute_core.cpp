@@ -121,18 +121,18 @@ TEST(CssComputeDefaulting, ARevertIsACascadeResultAndRefusedAsAnInputAndAPending
 }
 
 TEST(CssComputeDefaulting, ALegacyNameIsComputedAsItsTargetAndNoPropertyOfThePinIsLeftWithoutAValue) {
-  // Compatibility 3.4.4 makes -webkit-box-align "a mapping to the corresponding unprefixed property" (align-items): the declaration is valid and the style has the target's value
+  // UI 4 makes -webkit-user-select an alias of user-select: the declaration is valid and the style has the target's value
   Context ctx(R());
-  Block b(R(), "-webkit-box-align: start");
+  Block b(R(), "-webkit-user-select: none");
   EXPECT_TRUE(b.rejected.empty());
   Style s;
   s.compute(ctx, &b);
   ASSERT_EQ(s.status, GMARK_CSS_OK);
   const GMARK_CSS_Value_Set * set = nullptr;
   GMARK_CSS_Compute_Result res{};
-  EXPECT_EQ(gmark_css_computed_get(s.s, find(R(), "-webkit-box-align"), &set, &res), GMARK_CSS_OK);
-  EXPECT_EQ(s.value("-webkit-box-align"), "start");
-  EXPECT_EQ(s.value("align-items"), "start");
+  EXPECT_EQ(gmark_css_computed_get(s.s, find(R(), "-webkit-user-select"), &set, &res), GMARK_CSS_OK);
+  EXPECT_EQ(s.value("-webkit-user-select"), "none");
+  EXPECT_EQ(s.value("user-select"), "none");
   // and no property of the pin is classified as one whose computed value is not implemented: the class is the one the generator wrote, for every one
   size_t counted = 0, unimplemented = 0;
   for (size_t i = 1; i <= gmark_css_registry_property_count(R()); i++) {
@@ -274,7 +274,7 @@ TEST(CssComputeClasses, EveryPropertyOfThePinIsClassifiedAndTheRequiredOnesAreNe
   }
   EXPECT_EQ(n, 823u);
   EXPECT_EQ(counts[GMARK_CSS_COMPUTE_CUSTOM], 1u);
-  EXPECT_EQ(counts[GMARK_CSS_COMPUTE_ALIAS], 70u);
+  EXPECT_EQ(counts[GMARK_CSS_COMPUTE_ALIAS], 65u);
   EXPECT_GT(required, 200u);
   EXPECT_LE(unimplemented.size(), 15u) << "the list of properties whose computed value is not implemented only gets shorter (tools/css/computed_rules.tsv)";
   EXPECT_EQ(gmark_css_compute_class(R(), 0, nullptr, nullptr), GMARK_CSS_COMPUTE_UNIMPLEMENTED);
@@ -534,7 +534,7 @@ TEST(CssComputeDump, TheDumpIsVersionedCanonicalAndEqualStylesHaveEqualHashes) {
   sb.compute(ctx, &b);
   sc.compute(ctx, &c);
   const std::string da = sa.dump();
-  const std::string head = std::string("css-computed 4\nregistry ") + gmark_css_registry_pin_commit() + "\n";
+  const std::string head = std::string("css-computed 5\nregistry ") + gmark_css_registry_pin_commit() + "\n";
   EXPECT_EQ(da.substr(0, head.size()), head) << "the version and the pin the registry comes from";
   EXPECT_EQ(da, sb.dump()) << "the order of the declarations does not change the style";
   EXPECT_NE(da, sc.dump());

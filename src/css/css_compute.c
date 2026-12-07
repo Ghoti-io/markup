@@ -407,6 +407,23 @@ const GMARK_CSS_Value * gmark_css_computed_root(const GMARK_CSS_Computed_Style *
   return gmark_css_value_set_root(set);
 }
 
+bool gmark_css_computed_is_vertical_webkit_box(const GMARK_CSS_Computed_Style * style) {
+  if (!style) {
+    return false;
+  }
+  if (style->legacy_clamp) {
+    return true;
+  }
+  const GMARK_CSS_Property_Id display = style->cc->pid[CSS_P_DISPLAY], orient = style->cc->pid[CSS_P_BOX_ORIENT];
+  if (!display || !orient) {
+    return false;
+  }
+  const GMARK_CSS_Value * d = gmark_css_computed_root(style, display);
+  const GMARK_CSS_Value * o = gmark_css_computed_root(style, orient);
+  return d && o && d->kind == GMARK_CSS_VAL_KEYWORD && o->kind == GMARK_CSS_VAL_KEYWORD && (strcmp(d->text.data, "-webkit-box") == 0 || strcmp(d->text.data, "-webkit-inline-box") == 0) &&
+         strcmp(o->text.data, "vertical") == 0;
+}
+
 uint32_t gmark_css_computed_animation_context(const GMARK_CSS_Computed_Style * style) {
   return style ? style->animation_context : 0;
 }
@@ -656,7 +673,7 @@ static const struct { int slot; const char * name; } well_known[] = {
   {CSS_P_LINE_HEIGHT, "line-height"}, {CSS_P_FLOAT, "float"}, {CSS_P_POSITION, "position"}, {CSS_P_DISPLAY, "display"},
   {CSS_P_COLOR, "color"}, {CSS_P_MATH_DEPTH, "math-depth"}, {CSS_P_MATH_STYLE, "math-style"}, {CSS_P_TEXT_ALIGN_ALL, "text-align-all"},
   {CSS_P_ALL, "all"}, {CSS_P_UNICODE_BIDI, "unicode-bidi"}, {CSS_P_COLOR_SCHEME, "color-scheme"}, {CSS_P_CUSTOM, "--*"}, {CSS_P_ANIMATION_NAME, "animation-name"},
-  {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"},
+  {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"}, {CSS_P_BOX_ORIENT, "-webkit-box-orient"}, {CSS_P_CONTINUE, "continue"},
 };
 
 /// The property of a name, 0 if there is none.

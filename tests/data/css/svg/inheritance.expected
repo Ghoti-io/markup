@@ -1,5 +1,5 @@
 ## root
-hash e9b0486cd4a56971659166b70bfa2a05ea74a2fa7fd448886bfab83fa0fda5ad
+hash 26c992c998c57bc62ebc3dca03dbaa602cae3e8fd45ccfa2b09efa62923d0107
 color: rgb(128, 0, 128)
 fill: rgb(0, 0, 0)
 stroke: none
@@ -8,7 +8,7 @@ font-size: 10px
 letter-spacing: normal
 word-spacing: 0px
 ## outer
-hash f0f8a76443fe497a79d57ea2efb654ec3177c9e980ea525d9cecabfaa85e7bae
+hash 5d070faed84928580a65c7b70a466afce71589daf62bac55053525bb3d1719c5
 color: rgb(128, 0, 128)
 fill: currentcolor
 stroke: rgb(1, 2, 3)
@@ -17,7 +17,7 @@ font-size: 20px
 letter-spacing: normal
 word-spacing: 0px
 ## middle
-hash 0c80038520e9c5b3a22634cc96bf148f8ef4d97cdef9d5a06610136ac1520b39
+hash f2814862c453f120660f5531cf8103085728e8b82cac92e607d4ca91f60a3efb
 color: rgb(128, 0, 128)
 fill: currentcolor
 stroke: rgb(1, 2, 3)
@@ -26,7 +26,7 @@ font-size: 30px
 letter-spacing: normal
 word-spacing: 0px
 ## inner
-hash 6c3344ef245b80c631847304b2b811b4880da16089a548796a70bee1ec4c1e55
+hash 8a4b45123f7736fdbb2dddd1ab9ef5721bddda99f8020aee534bd86fd77acbad
 color: rgb(128, 0, 128)
 fill: currentcolor
 stroke: rgb(1, 2, 3)
@@ -35,7 +35,7 @@ font-size: 15px
 letter-spacing: 10px
 word-spacing: 0px
 ## calc
-hash a40aa9988f8cb8470a99540d17c6a3c5bbbd3b687e15e166258781570b29493b
+hash 83000e536db28fef12babb862e82e2403d6aae9c3328701996fc75b74f4e9f1f
 color: rgb(128, 0, 128)
 fill: currentcolor
 stroke: rgb(1, 2, 3)
@@ -44,7 +44,7 @@ font-size: 30px
 letter-spacing: normal
 word-spacing: calc(10% + 30px)
 ## recolor
-hash 4a7230b71a9b4b8034296cd7aa2fdb602b4cb9f208a38d38fe94e5a1e074849e
+hash f0cdd7115f0a5adb132eb70469970b10e2b26f0caa96dc08fb8eae3768c9a55d
 color: rgb(0, 128, 128)
 fill: currentcolor
 stroke: rgb(1, 2, 3)
@@ -53,7 +53,7 @@ font-size: 20px
 letter-spacing: normal
 word-spacing: 0px
 ## current
-hash 94608b7c713044ed331aafb7b97e63b0e593ecc153341821224ddcd12cd89820
+hash 83e0d1cdf1b865aabb1eef50ccab95ae85093afed11bf9725051fe3d5002feea
 color: rgb(0, 128, 128)
 fill: currentcolor
 stroke: currentcolor
@@ -62,7 +62,7 @@ font-size: 20px
 letter-spacing: normal
 word-spacing: 0px
 ## keywords
-hash 82d3f9f91fbe91766d40a8fa3615ce5f2ebedcbab0cbb4ba0f2f8c55abe18458
+hash a6bd5bd8051c5c4e1b649451a8ad5cc814de39a000ef5113c2dc767a1c7e2217
 color: rgb(128, 0, 128)
 fill: rgb(0, 0, 0)
 stroke: none
@@ -71,7 +71,7 @@ font-size: 19.2px
 letter-spacing: normal
 word-spacing: 0px
 ## larger
-hash ddd4f7936a700678695edae410c3a6309159fdbe504ed05c8e8a4f00b38defbc
+hash d9e06c1f039ef10cfb3c94b18162f81597695e805364c98a54c164fd908c357f
 color: rgb(128, 0, 128)
 fill: rgb(0, 0, 0)
 stroke: none
@@ -80,7 +80,7 @@ font-size: 23.04px
 letter-spacing: normal
 word-spacing: 0px
 ## smaller
-hash 29712511c8e9bd985b66c5358e42aa1265dd8a3711c4dfde0208baa4028f67c1
+hash ebf9bb2bdccdf74833255286cb5d3dd93d26ca6457f5a979915912be27fad904
 color: rgb(128, 0, 128)
 fill: rgb(0, 0, 0)
 stroke: none
@@ -89,7 +89,7 @@ font-size: 16px
 letter-spacing: normal
 word-spacing: 0px
 ## medium
-hash 29712511c8e9bd985b66c5358e42aa1265dd8a3711c4dfde0208baa4028f67c1
+hash ebf9bb2bdccdf74833255286cb5d3dd93d26ca6457f5a979915912be27fad904
 color: rgb(128, 0, 128)
 fill: rgb(0, 0, 0)
 stroke: none

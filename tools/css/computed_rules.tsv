@@ -7,6 +7,7 @@
 # A property of the pin that is in neither this file nor a classified phrase fails the gate, as does a line that names nothing, a required
 # property (inherited, or an SVG 2 presentation attribute) marked unimplemented, and a sentence that the pin does not have.
 --*	custom	CUSTOM	exact	-	draft:https://drafts.csswg.org/css-variables-1/: the computed value of a custom property is its specified value with variables substituted
+-webkit-box-orient	algorithm	KEYWORD_ALIAS	exact	-	specified keyword, with inline-axis as horizontal and block-axis as vertical
 -webkit-text-stroke-width	algorithm	LINE_WIDTH	exact	-	absolute length
 align-content	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-align/: flex-start: A legacy value alias for flow-start.
 align-items	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-align/: flex-start: A legacy value alias for flow-start.

@@ -22,10 +22,9 @@
 /**
  * @file
  *
- * The eight properties that the library once computed no value for (a declaration of one was invisible to every consumer):
+ * Properties that the library once computed no value for (a declaration of one was invisible to every consumer):
  *
- *  - `-webkit-box-align`, `-webkit-box-flex`, `-webkit-box-ordinal-group`, `-webkit-box-orient`, `-webkit-box-pack`: "mappings to the corresponding unprefixed property"
- *    (Compatibility 3.4.4), so aliases of `align-items`, `flex-grow`, `order`, `flex-direction` and `justify-content`;
+ *  - (the five `-webkit-box-*` properties, once among them, are longhands of their own: tests/unit/test_css_webkit_box.cpp);
  *  - `-webkit-user-select`: "must also support -webkit-user-select as an alias" (UI 4), an alias of `user-select`;
  *  - `glyph-orientation-vertical`: "alias 'glyph-orientation-vertical' as a shorthand of 'text-orientation'" (Writing Modes 4), with the table that maps its five values;
  *  - `voice-family`: Speech 1, a list of voice names, `<generic-voice>`s or `preserve`, whose identifier sequences compute to strings.
@@ -61,11 +60,6 @@ struct Alias {
 
 const std::vector<Alias> & aliases() {
   static const std::vector<Alias> all = {
-      {"-webkit-box-align", "align-items", "center", "center", "baseline-last-extra", "normal", false},
-      {"-webkit-box-flex", "flex-grow", "2.5", "2.5", "-1", "0", false},
-      {"-webkit-box-ordinal-group", "order", "3", "3", "1.5", "0", false},
-      {"-webkit-box-orient", "flex-direction", "column-reverse", "column-reverse", "vertical", "row", false},
-      {"-webkit-box-pack", "justify-content", "space-between", "space-between", "justify", "normal", false},
       {"-webkit-user-select", "user-select", "none", "none", "element", "auto", false},
   };
   return all;
@@ -143,7 +137,6 @@ TEST(CssLegacyProperties, AnAliasParsesTheValuesOfItsTargetAndOnlyThose) {
   }
   EXPECT_EQ(parse(R(), "-webkit-user-select", "ALL"), "valid:all");
   EXPECT_EQ(parse(R(), "-webkit-user-select", "contain"), "valid:contain");
-  EXPECT_EQ(parse(R(), "-webkit-box-flex", "calc(1 + 1)"), "valid:calc(2)");
 }
 
 TEST(CssLegacyProperties, ADeclarationOfAnAliasIsTheComputedValueOfItsTarget) {
@@ -157,9 +150,6 @@ TEST(CssLegacyProperties, ADeclarationOfAnAliasIsTheComputedValueOfItsTarget) {
     EXPECT_EQ(pc("", decl + "; " + a.target + ": initial", a.target), a.initial) << a.name << " then " << a.target;
     EXPECT_EQ(pc("", std::string(a.target) + ": " + a.valid + "; " + a.name + ": initial", a.target), a.initial) << a.target << " then " << a.name;
   }
-  // a value a property computes is computed in the alias too
-  EXPECT_EQ(pc("", "-webkit-box-flex: calc(1 + 1.5)", "flex-grow"), "2.5");
-  EXPECT_EQ(pc("", "-webkit-box-ordinal-group: -2", "order"), "-2");
 }
 
 TEST(CssLegacyProperties, AnAliasIsInitialExactlyWhenItsTargetIs) {
@@ -190,10 +180,10 @@ TEST(CssLegacyProperties, NoLegacyAliasIsInheritedAndInheritTakesTheParentsValue
 }
 
 TEST(CssLegacyProperties, ADeclaredAliasIsWrittenAsItsTarget) {
-  // CSSOM writes a declaration under the name of the property it is for (an alias is the property: the block holds `flex-grow`)
-  Block b(R(), "-webkit-box-flex: 2; -webkit-user-select: none");
+  // CSSOM writes a declaration under the name of the property it is for (an alias is the property: the block holds `user-select`)
+  Block b(R(), "-webkit-user-select: none");
   EXPECT_TRUE(b.rejected.empty());
-  EXPECT_EQ(block_text(b), "flex-grow: 2; user-select: none;");
+  EXPECT_EQ(block_text(b), "user-select: none;");
 }
 
 // ---- glyph-orientation-vertical ------------------------------------------------------------------------------------------------------

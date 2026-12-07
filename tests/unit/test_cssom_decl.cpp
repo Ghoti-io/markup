@@ -276,8 +276,8 @@ TEST(CssomDeclSet, ASetOfTheCurrentValueIsUnchangedAndEveryChangeBumpsOnce) {
   EXPECT_EQ(gmark_cssom_decl_version(d.d), 3u);
 }
 
-// No property of the pin is one the library cannot judge any more (the five -webkit-box-* names and -webkit-user-select are aliases, glyph-orientation-vertical a shorthand and voice-family
-// has a grammar), so none is reported on a set as unsupported or kept opaque by a parse; what a value of such a property does is what any value does. The opaque path itself, which is
+// No property of the pin is one the library cannot judge any more (-webkit-user-select is an alias, glyph-orientation-vertical a shorthand, and the -webkit-box-* properties and voice-family
+// have grammars), so none is reported on a set as unsupported or kept opaque by a parse; what a value of such a property does is what any value does. The opaque path itself, which is
 // still there for a shorthand value of a shape its rule cannot split, is tested at the block (test_css_block_edit.cpp).
 TEST(CssomDeclSet, NoPropertyOfThePinIsReportedUnsupportedOnASetNorKeptOpaqueByAParse) {
   Doc doc;
@@ -288,7 +288,7 @@ TEST(CssomDeclSet, NoPropertyOfThePinIsReportedUnsupportedOnASetNorKeptOpaqueByA
     EXPECT_EQ(r.st, GMARK_CSS_OK) << p;
     EXPECT_EQ(r.o.kind, GMARK_CSSOM_CHANGED) << p;
   }
-  EXPECT_EQ(text_of(d.d), "voice-family: male; align-items: center; text-orientation: sideways; user-select: none;");
+  EXPECT_EQ(text_of(d.d), "voice-family: male; -webkit-box-align: center; text-orientation: sideways; user-select: none;");
   EXPECT_EQ(get(d.d, "voice-family"), "male");
   EXPECT_EQ(get(d.d, "-webkit-box-align"), "center");
   EXPECT_EQ(get(d.d, "glyph-orientation-vertical"), "90deg");

@@ -340,9 +340,11 @@ def build(model):
         props[name] = row
 
     for name, grammar, initial, inherited, animation, computed, applies, percentages, canonical, source in read_supplement():
-        if name in props:
+        # a name the pin does not have, or one it lists alone (no grammar and not an alias), which the line then defines; the pin's IDL names stay
+        listed = props.get(name)
+        if listed is not None and not (listed.get("nogram") and not listed["alias_of"]):
             die("supplement.tsv: %s is in the pin; the supplement is stale" % name)
-        props[name] = {"name": name, "alias_of": None, "source": source, "style": [], "grammar": grammar, "initial": initial,
+        props[name] = {"name": name, "alias_of": None, "source": source, "style": listed["style"] if listed else [], "grammar": grammar, "initial": initial,
                        "applies_to": applies, "percentages": percentages, "computed_value": computed, "canonical_order": canonical,
                        "group": None, "inherited_raw": inherited, "animation_raw": animation, "longhands": [], "resets": []}
 

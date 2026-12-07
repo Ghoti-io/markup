@@ -7,3 +7,17 @@
 # (css-variables.json lists no property). The row is that table, as served by the Editor's Draft on 2026-10-25
 # (drafts.csswg.org/css-variables-1/#defining-variables), word for word.
 --*	<declaration-value>?	the guaranteed-invalid value	yes	discrete	specified value with variables substituted, or the guaranteed-invalid value	all elements and all pseudo-elements (including those with restricted property lists)	n/a	per grammar	css-variables-1 (supplement)
+#
+# A line may also name a property the pin lists and gives no grammar, initial value or anything else (a name alone): the line then defines it, and the pin's IDL names stay. It is stale
+# when the pin gives the property a grammar.
+#
+# The five `-webkit-box-*` properties of the Compatibility Standard, which the pin (compat.json) lists as names alone. The standard's prose is not pinned. Each row is what both pinned browsers do
+# (Chromium 156.0.8078.47 and Firefox 158.0.1, measured 2026-12-06): properties of their own, not inherited, with these keywords and initial values, none of them tied to the flexbox or alignment
+# property that has a similar name. Where the two differ the narrower number range is taken (`-webkit-box-flex` is not negative, as Firefox; `-webkit-box-ordinal-group` starts at 1, as
+# Chromium), `-webkit-box-flex` interpolates as Firefox does (Chromium animates none of the five), and `inline-axis` and `block-axis` stay as specified (Chromium) and compute to `horizontal`
+# and `vertical` (both).
+-webkit-box-align	start | end | center | baseline | stretch	stretch	no	discrete	specified keyword	-webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
+-webkit-box-flex	<number [0,∞]>	0	no	by computed value type	specified number	children of -webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
+-webkit-box-ordinal-group	<integer [1,∞]>	1	no	discrete	specified integer	children of -webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
+-webkit-box-orient	horizontal | vertical | inline-axis | block-axis	horizontal	no	discrete	specified keyword, with inline-axis as horizontal and block-axis as vertical	-webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
+-webkit-box-pack	start | end | center | justify	start	no	discrete	specified keyword	-webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)

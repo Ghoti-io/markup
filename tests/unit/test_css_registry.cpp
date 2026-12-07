@@ -116,7 +116,7 @@ TEST(CssRegistryTables, EveryRelationPointsAtAProperty) {
       EXPECT_GE(info.style_name_count, 1u) << info.name << ": every property has a CSSStyleDeclaration name";
     }
   }
-  EXPECT_EQ(aliases, 70u);
+  EXPECT_EQ(aliases, 65u);
   EXPECT_GT(shorthands, 80u);
 }
 
@@ -279,11 +279,14 @@ TEST(CssRegistryConsolidation, AFieldTheBaseLacksIsAbsentAndNotTakenFromAnotherL
 
 TEST(CssRegistryConsolidation, NoNameOfThePinIsLeftWithoutAGrammar) {
   const GMARK_CSS_Registry * r = shared();
-  // the -webkit-box-* names the pin gave no grammar are aliases (Compat 7.2), so they have their targets'
+  // the -webkit-box-* names the pin gave no grammar are longhands of their own, defined by the generator's supplement
   for (const char * name : {"-webkit-box-align", "-webkit-box-flex", "-webkit-box-ordinal-group", "-webkit-box-orient", "-webkit-box-pack"}) {
     const GMARK_CSS_Property_Info i = info(r, name);
     EXPECT_EQ(i.flags & GMARK_CSS_PROP_NO_GRAMMAR, 0u) << name;
-    EXPECT_NE(i.alias_of, 0u) << name;
+    EXPECT_EQ(i.alias_of, 0u) << name;
+    EXPECT_NE(i.grammar, nullptr) << name;
+    EXPECT_NE(i.initial, nullptr) << name;
+    EXPECT_EQ(i.inherited, GMARK_CSS_INHERIT_NO) << name;
   }
 }
 

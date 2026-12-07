@@ -164,7 +164,7 @@ typedef enum {
   GMARK_CSS_ALGO_LETTER_SPACING,   ///< `letter-spacing`: a length of zero is `normal`.
   GMARK_CSS_ALGO_DASHARRAY,        ///< `stroke-dasharray`: numbers are lengths in px, and the values are one comma separated list.
   GMARK_CSS_ALGO_CARET_COLOR,      ///< `caret-color`: a second value of `auto` is the same as none, and is left out.
-  GMARK_CSS_ALGO_KEYWORD_ALIAS,    ///< `align-content`, `justify-content`, `align-self`, `justify-self`, `align-items`, `justify-items`: the legacy `flex-start` and `flex-end` are their aliases `flow-start` and `flow-end`; `text-justify`: the legacy `distribute` computes to `inter-character`; `writing-mode`: the obsolete SVG 1.1 values `lr`, `lr-tb`, `rl` and `rl-tb` compute to `horizontal-tb`, `tb` and `tb-rl` to `vertical-rl`; `text-orientation`: the legacy `sideways-right` computes to `sideways`.
+  GMARK_CSS_ALGO_KEYWORD_ALIAS,    ///< `align-content`, `justify-content`, `align-self`, `justify-self`, `align-items`, `justify-items`: the legacy `flex-start` and `flex-end` are their aliases `flow-start` and `flow-end`; `text-justify`: the legacy `distribute` computes to `inter-character`; `writing-mode`: the obsolete SVG 1.1 values `lr`, `lr-tb`, `rl` and `rl-tb` compute to `horizontal-tb`, `tb` and `tb-rl` to `vertical-rl`; `text-orientation`: the legacy `sideways-right` computes to `sideways`; `-webkit-box-orient`: `inline-axis` computes to `horizontal` and `block-axis` to `vertical`.
   GMARK_CSS_ALGO_TEXT_COMBINE,     ///< `text-combine-upright`: `digits` without its integer computes to `digits 2`.
   GMARK_CSS_ALGO_SHAPE,            ///< `clip-path`, `shape-outside`, `offset-path`, `border-shape`, `filter`, `backdrop-filter` (filter functions: omitted arguments written, percentages as numbers, amounts clamped) and the image properties (`background-image`, `mask-image`, `border-image-source`, `list-style-image`, `content`): gradients drop their defaults, write positions as percentages and expand double-position stops; `rect()` and `xywh()` are the equivalent `inset()`, positions are percentages, a ray's angle is in degrees, path data is absolute, and a default is not written.
   GMARK_CSS_ALGO_CUSTOM,           ///< `--*`.
@@ -425,6 +425,13 @@ GMARK_API uint32_t gmark_css_computed_declaration_context(const GMARK_CSS_Comput
 /** @brief The element's flow: its computed `writing-mode`, `direction` and `text-orientation`. */
 GMARK_API GMARK_CSS_Flow gmark_css_computed_flow(const GMARK_CSS_Computed_Style * style);
 
+/** @brief Whether the style's box is a vertical legacy box: `display` was specified `-webkit-box` or `-webkit-inline-box` and `-webkit-box-orient` computes to `vertical`.
+ *
+ * It is the condition under which `continue: -webkit-legacy` takes effect (CSS Overflow 4; `-webkit-line-clamp` sets that value), and `display` alone cannot say it: a box of this kind whose
+ * `continue` is not `normal` computes to `flow-root` (`inline-block` for an inline-level one), as an author's `flow-root` does. A caller that lays lines out clamps when the computed
+ * `continue` is `collapse` or `discard`, or is `-webkit-legacy` and this is true. NULL, a style of a registry without these properties and a box of any other `display` are false. */
+GMARK_API bool gmark_css_computed_is_vertical_webkit_box(const GMARK_CSS_Computed_Style * style);
+
 /** @brief How many custom properties the style has a value for. NULL is 0. */
 GMARK_API size_t gmark_css_computed_custom_count(const GMARK_CSS_Computed_Style * style);
 
@@ -459,12 +466,13 @@ GMARK_API GMARK_CSS_Status gmark_css_computed_serialize(const GMARK_CSS_Computed
     const GMARK_CSS_Serialize_Options * options, const GMARK_Tree_Sink * sink);
 
 /** @brief The version of the text gmark_css_computed_dump() writes. It changes with any change of the format, and the golden files of the tests are regenerated in the same commit. */
-#define GMARK_CSS_COMPUTED_DUMP_VERSION 4
+#define GMARK_CSS_COMPUTED_DUMP_VERSION 5
 
 /**
  * @brief Write the whole style in a canonical, versioned text.
- * The first line is `css-computed 4` (GMARK_CSS_COMPUTED_DUMP_VERSION), the second `registry ` and the commit of the pin the registry's generated
- * properties come from, then one line `name: value` for every property that has a value, **in the byte order of the names** (the custom properties, whose
+ * The first line is `css-computed 5` (GMARK_CSS_COMPUTED_DUMP_VERSION), the second `registry ` and the commit of the pin the registry's generated
+ * properties come from, then, only for a box whose `display` was computed from a vertical `-webkit-box` that clamps its lines (gmark_css_computed_is_vertical_webkit_box()), the line
+ * `(vertical-webkit-box)`; then one line `name: value` for every property that has a value, **in the byte order of the names** (the custom properties, whose
  * names begin with `--`, sort among the others by the same rule), each value written as a computed value is serialized (gmark_css_computed_serialize()).
  * Which declaration a value came from is not in it: two cascades with equal results give equal text, and the text of a style is the same on every host.
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM; GMARK_CSS_E_WRITE.

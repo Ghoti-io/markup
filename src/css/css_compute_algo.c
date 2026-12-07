@@ -701,17 +701,50 @@ static bool svg_contents_is_none(css_state * st) {
   return true;
 }
 
+/* The legacy `-webkit-box` and `-webkit-inline-box` (Compatibility Standard; Overflow 4, `continue: -webkit-legacy`: "it only takes effect if the specified value of the display property is
+   -webkit-box or -webkit-inline-box and the value of the -webkit-box-orient property is vertical"). Both pinned browsers keep the keyword as the computed value, blockify `-webkit-inline-box`
+   to `-webkit-box` and do not blockify the children; and a box of either that is vertical and has a `continue` other than `normal` computes to `flow-root`, or `inline-block` for an
+   inline-level one (web-platform-tests, css-overflow/parsing/webkit-box-computed.html). */
+static GMARK_CSS_Status display_legacy_box(css_state * st, const GMARK_CSS_Value_Set * src, bool inline_level, bool blockify, GMARK_CSS_Value_Set ** out) {
+  const GMARK_CSS_Compute_Context * cc = st->cc;
+  const bool vertical = cc->pid[CSS_P_BOX_ORIENT] && kw(css_st_root(st, cc->pid[CSS_P_BOX_ORIENT]), "vertical");
+  const GMARK_CSS_Value * more = cc->pid[CSS_P_CONTINUE] ? css_st_root(st, cc->pid[CSS_P_CONTINUE]) : NULL;
+  const bool clamps = vertical && more && !kw(more, "normal");
+  const bool still_inline = inline_level && !blockify;
+  if (!st->read_only) {
+    st->style->legacy_clamp = clamps;
+  }
+  if (clamps) {
+    return emit_keyword(st, still_inline ? "inline-block" : "flow-root", out);
+  }
+  if (inline_level && !still_inline) {
+    return emit_keyword(st, "-webkit-box", out);
+  }
+  *out = gmark_css_value_set_retain(src);
+  return GMARK_CSS_OK;
+}
+
 static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Compute_Context * cc = st->cc;
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
   const char * words[3] = {NULL, NULL, NULL};
   size_t nw = 0;
+  if (!st->read_only) {
+    st->style->legacy_clamp = false;
+  }
   if (!display_words(v, words, &nw)) {
     *out = gmark_css_value_set_retain(src);
     return GMARK_CSS_OK;
   }
   if (nw == 1 && strcmp(words[0], "contents") == 0 && svg_contents_is_none(st)) {
     return emit_keyword(st, "none", out);
+  }
+  /* `-webkit-flex` and `-webkit-inline-flex` are `flex` and `inline-flex` in the computed value */
+  if (nw == 1 && strcmp(words[0], "-webkit-flex") == 0) {
+    words[0] = "flex";
+  }
+  else if (nw == 1 && strcmp(words[0], "-webkit-inline-flex") == 0) {
+    words[0] = "inline-flex";
   }
   /* whether the children of this element are items of a flex or grid container (Display 3: an element with `display: contents` generates no box, so its children are the items
      of the container above it, through any number of them), remembered in the style for the children's blockification below */
@@ -750,6 +783,9 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     blockify = kw(p, "absolute") || kw(p, "fixed");
   }
   blockify = blockify || parent_makes_items;
+  if (nw == 1 && (strcmp(words[0], "-webkit-box") == 0 || strcmp(words[0], "-webkit-inline-box") == 0)) {
+    return display_legacy_box(st, src, strcmp(words[0], "-webkit-inline-box") == 0, blockify, out);
+  }
   /* the model: outer (0 inline, 1 block, 2 run-in), inner, list-item */
   enum { OUT_NONE = -1, OUT_INLINE = 0, OUT_BLOCK = 1, OUT_RUNIN = 2 };
   static const char * const inner_words[] = {"flow", "flow-root", "table", "flex", "grid", "ruby", "math"};
@@ -845,7 +881,7 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
   };
   for (size_t k = 0; k < sizeof shortest / sizeof *shortest; k++) {
     if (shortest[k].outer == outer && shortest[k].inner == inner && shortest[k].li == li) {
-      if (nw == 1 && strcmp(words[0], shortest[k].w) == 0) {
+      if (nw == 1 && v->kind == GMARK_CSS_VAL_KEYWORD && strcmp(v->text.data, shortest[k].w) == 0) {
         *out = gmark_css_value_set_retain(src);
         return GMARK_CSS_OK;
       }
@@ -2122,6 +2158,10 @@ static const char * align_alias(const GMARK_CSS_Value * v, const char * property
      keyword that was written, as it does for `distribute`. */
   if (strcmp(property, "writing-mode") == 0 || strcmp(property, "text-orientation") == 0) {
     return v->kind == GMARK_CSS_VAL_KEYWORD ? css_flow_legacy_keyword(property, &v->text) : NULL;
+  }
+  /* `inline-axis` and `block-axis` of the legacy box are `horizontal` and `vertical` in the computed value of both pinned browsers, whatever the writing mode */
+  if (strcmp(property, "-webkit-box-orient") == 0) {
+    return kw(v, "inline-axis") ? "horizontal" : kw(v, "block-axis") ? "vertical" : NULL;
   }
   if (kw(v, "flex-start")) {
     return "flow-start";

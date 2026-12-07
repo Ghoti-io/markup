@@ -106,15 +106,20 @@ static GMARK_CSS_Status dump_to(const GMARK_CSS_Computed_Style * style, const GM
   const char * pin = gmark_css_registry_pin_commit();
   GMARK_CSS_Status st = GMARK_CSS_OK;
   {
-    static const char first[] = "css-computed 4\nregistry ";
+    static const char first[] = "css-computed 5\nregistry ";
     /* the version in the first line is the header's: a change of one is a change of the other */
-    _Static_assert(GMARK_CSS_COMPUTED_DUMP_VERSION == 4, "the first line of the dump names the version");
+    _Static_assert(GMARK_CSS_COMPUTED_DUMP_VERSION == 5, "the first line of the dump names the version");
     st = put(sink, first, sizeof first - 1);
     if (st == GMARK_CSS_OK) {
       st = put(sink, pin ? pin : "", pin ? strlen(pin) : 0);
     }
     if (st == GMARK_CSS_OK) {
       st = put(sink, "\n", 1);
+    }
+    /* the one thing a style knows that its values do not say: `display` was `-webkit-box` and now reads `flow-root` or `inline-block` (css_compute_algo.c) */
+    static const char clamp[] = "(vertical-webkit-box)\n";
+    if (st == GMARK_CSS_OK && style->legacy_clamp) {
+      st = put(sink, clamp, sizeof clamp - 1);
     }
   }
   const size_t customs = gmark_css_computed_custom_count(style);

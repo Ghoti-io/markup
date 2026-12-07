@@ -102,6 +102,7 @@ static const deny_row DENY[] = {
   {"animation", true, FL | LT},
   /* the layout models: flex, grid, alignment, multi-column, table, list */
   {"flex", true, FL | LT | MK},
+  {"-webkit-box-", true, FL | LT | MK},
   {"order", false, FL | LT | MK},
   {"align-", true, FL | LT | MK},
   {"justify-", true, FL | LT | MK},
