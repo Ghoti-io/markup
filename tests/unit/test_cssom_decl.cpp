@@ -525,7 +525,8 @@ TEST(CssomDeclIdl, AttributeNamesAreTheGeneratedTable) {
   };
   const Row rows[] = {{"cssFloat", "float"}, {"float", "float"}, {"webkitTransform", "-webkit-transform"}, {"WebkitTransform", "-webkit-transform"},
       {"-webkit-transform", "-webkit-transform"}, {"font-size", "font-size"}, {"fontSize", "font-size"}, {"backgroundColor", "background-color"},
-      {"color", "color"}, {"wordWrap", "word-wrap"}, {"insetBlockStart", "inset-block-start"}, {"webkitBorderRadius", "-webkit-border-radius"}};
+      {"color", "color"}, {"wordWrap", "word-wrap"}, {"insetBlockStart", "inset-block-start"}, {"webkitBorderRadius", "-webkit-border-radius"},
+      {"webkitBoxDirection", "-webkit-box-direction"}, {"WebkitBoxDirection", "-webkit-box-direction"}, {"-webkit-box-direction", "-webkit-box-direction"}};
   for (const Row & r : rows) {
     const char * prop = nullptr;
     size_t n = 0;

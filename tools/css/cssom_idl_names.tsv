@@ -25,6 +25,7 @@ attribute	property	kind
 -webkit-border-top-left-radius	-webkit-border-top-left-radius	dashed
 -webkit-border-top-right-radius	-webkit-border-top-right-radius	dashed
 -webkit-box-align	-webkit-box-align	dashed
+-webkit-box-direction	-webkit-box-direction	dashed
 -webkit-box-flex	-webkit-box-flex	dashed
 -webkit-box-ordinal-group	-webkit-box-ordinal-group	dashed
 -webkit-box-orient	-webkit-box-orient	dashed
@@ -95,6 +96,7 @@ WebkitBorderRadius	-webkit-border-radius	camel
 WebkitBorderTopLeftRadius	-webkit-border-top-left-radius	camel
 WebkitBorderTopRightRadius	-webkit-border-top-right-radius	camel
 WebkitBoxAlign	-webkit-box-align	camel
+WebkitBoxDirection	-webkit-box-direction	camel
 WebkitBoxFlex	-webkit-box-flex	camel
 WebkitBoxOrdinalGroup	-webkit-box-ordinal-group	camel
 WebkitBoxOrient	-webkit-box-orient	camel
@@ -1559,6 +1561,7 @@ webkitBorderRadius	-webkit-border-radius	webkit
 webkitBorderTopLeftRadius	-webkit-border-top-left-radius	webkit
 webkitBorderTopRightRadius	-webkit-border-top-right-radius	webkit
 webkitBoxAlign	-webkit-box-align	webkit
+webkitBoxDirection	-webkit-box-direction	webkit
 webkitBoxFlex	-webkit-box-flex	webkit
 webkitBoxOrdinalGroup	-webkit-box-ordinal-group	webkit
 webkitBoxOrient	-webkit-box-orient	webkit

@@ -19,7 +19,7 @@
 /**
  * @file
  *
- * The legacy flexible box: the five `-webkit-box-*` properties of the Compatibility Standard, the `display` values `-webkit-box`, `-webkit-inline-box`, `-webkit-flex` and
+ * The legacy flexible box: the five `-webkit-box-*` properties of the Compatibility Standard and `-webkit-box-direction`, which no pinned text lists, the `display` values `-webkit-box`, `-webkit-inline-box`, `-webkit-flex` and
  * `-webkit-inline-flex`, and what a vertical box that clamps its lines computes to (CSS Overflow 4, `continue: -webkit-legacy`).
  *
  * The expected values are what Chromium 156 and Firefox 158 do (measured 2026-12-06); where the two differ the test says which is followed. The pin lists the five properties as names
@@ -52,6 +52,8 @@ const std::vector<Box> & boxes() {
   static const std::vector<Box> all = {
       {"-webkit-box-align", {"start", "end", "center", "baseline", "stretch"}, "stretch", "center",
           {"normal", "flex-start", "flex-end", "self-start", "first baseline", "safe center", "auto", "none", "left", "justify", "1", "start end"}, GMARK_CSS_ANIM_DISCRETE},
+      {"-webkit-box-direction", {"normal", "reverse"}, "normal", "reverse", {"row-reverse", "column-reverse", "row", "inherit reverse", "auto", "none", "1", "normal reverse"},
+          GMARK_CSS_ANIM_DISCRETE},
       {"-webkit-box-flex", {"0", "1", "2.5"}, "0", "2.5", {"-1", "-0.5", "auto", "none", "1px", "10%", "1 2", "center"}, GMARK_CSS_ANIM_BY_COMPUTED_VALUE},
       {"-webkit-box-ordinal-group", {"1", "2", "7"}, "1", "3", {"0", "-1", "1.5", "auto", "none", "1px", "1 2"}, GMARK_CSS_ANIM_DISCRETE},
       {"-webkit-box-orient", {"horizontal", "vertical", "inline-axis", "block-axis"}, "horizontal", "vertical",
@@ -100,7 +102,7 @@ bool vertical_box(const std::string & decls) {
   return gmark_css_computed_is_vertical_webkit_box(Chain({"", decls}).last().s);
 }
 
-// ---- the five properties ---------------------------------------------------------------------------------------------------------------
+// ---- the six properties ----------------------------------------------------------------------------------------------------------------
 
 TEST(CssWebkitBox, EachIsALonghandOfItsOwnThatIsNotInheritedWithAGrammarAndAnInitialValue) {
   for (const Box & b : boxes()) {
@@ -133,6 +135,7 @@ TEST(CssWebkitBox, EachParsesItsOwnValuesAndNoneOfThePropertyOfASimilarName) {
     EXPECT_EQ(parse(R(), b.name, ""), "invalid") << b.name;
   }
   EXPECT_EQ(parse(R(), "-webkit-box-orient", "VERTICAL"), "valid:vertical");
+  EXPECT_EQ(parse(R(), "-webkit-box-direction", "REVERSE"), "valid:reverse");
 }
 
 TEST(CssWebkitBox, TheComputedValueIsTheKeywordOrNumberAndAnAxisKeywordIsAPhysicalOne) {
@@ -180,7 +183,7 @@ TEST(CssWebkitBox, NoneIsInheritedAndInheritTakesTheParentsValue) {
 }
 
 TEST(CssWebkitBox, NoneIsTiedToTheFlexboxOrAlignmentPropertyOfASimilarName) {
-  const std::string legacy = "-webkit-box-align: center; -webkit-box-flex: 2; -webkit-box-ordinal-group: 3; -webkit-box-orient: vertical; -webkit-box-pack: end";
+  const std::string legacy = "-webkit-box-align: center; -webkit-box-direction: reverse; -webkit-box-flex: 2; -webkit-box-ordinal-group: 3; -webkit-box-orient: vertical; -webkit-box-pack: end";
   EXPECT_EQ(computed("", legacy, "align-items"), "normal");
   EXPECT_EQ(computed("", legacy, "flex-grow"), "0");
   EXPECT_EQ(computed("", legacy, "order"), "0");
@@ -193,7 +196,7 @@ TEST(CssWebkitBox, NoneIsTiedToTheFlexboxOrAlignmentPropertyOfASimilarName) {
 }
 
 TEST(CssWebkitBox, ADeclarationIsWrittenUnderItsOwnName) {
-  const std::string text = "-webkit-box-orient: block-axis; -webkit-box-align: center; -webkit-box-flex: 1; -webkit-box-pack: justify; -webkit-box-ordinal-group: 2";
+  const std::string text = "-webkit-box-orient: block-axis; -webkit-box-align: center; -webkit-box-flex: 1; -webkit-box-pack: justify; -webkit-box-ordinal-group: 2; -webkit-box-direction: reverse";
   Block b(R(), text);
   EXPECT_TRUE(b.rejected.empty());
   EXPECT_EQ(b.css(), text + ";") << "the specified keyword is kept: `block-axis` computes to `vertical` and is written as it was";

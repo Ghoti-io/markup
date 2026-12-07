@@ -32,13 +32,13 @@
 #include "../css_compute_tables.h"
 
 /* the names of the registry's generated properties, in order, hashed: css_compute_tables.h compares it with the registry's */
-const uint64_t gmark_css_tbl_compute_names_hash = 0xda2dcd6dc47520b4ULL;
+const uint64_t gmark_css_tbl_compute_names_hash = 0xf0a70b69af9303ebULL;
 
-const size_t gmark_css_tbl_compute_count = 823;
+const size_t gmark_css_tbl_compute_count = 824;
 
 /* one row for each property of the pin in the order of its ids: class, algorithm, shorthand kind, flags, position in the order of computation (0: none),
    and the initial value override (length, offset into the pool) */
-const css_tbl_compute gmark_css_tbl_compute[823] = {
+const css_tbl_compute gmark_css_tbl_compute[824] = {
   {6, 43, 0, 1, 0, 0, 0}, /* --* */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-content */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-items */
@@ -63,6 +63,7 @@ const css_tbl_compute gmark_css_tbl_compute[823] = {
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-border-top-left-radius */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-border-top-right-radius */
   {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-align */
+  {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-direction */
   {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-flex */
   {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-ordinal-group */
   {3, 40, 0, 0, 14, 0, 0}, /* -webkit-box-orient */
@@ -874,4 +875,4 @@ const size_t gmark_css_tbl_compute_pool_size = 28;
 
 /* the properties computed first, by property index + 1, in order */
 const size_t gmark_css_tbl_compute_order_count = 18;
-const uint32_t gmark_css_tbl_compute_order[18] = {819, 323, 744, 242, 361, 370, 385, 386, 367, 368, 452, 586, 352, 27, 277, 324, 588, 587};
+const uint32_t gmark_css_tbl_compute_order[18] = {820, 324, 745, 243, 362, 371, 386, 387, 368, 369, 453, 587, 353, 28, 278, 325, 589, 588};

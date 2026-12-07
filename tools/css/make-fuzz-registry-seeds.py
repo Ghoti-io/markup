@@ -72,7 +72,7 @@ def seed(o0, o1, o2, o3, text):
 def main():
     count = 0
     # mode 0: every property by its index
-    for i in range(823):
+    for i in range(824):
         v = VALUES[i % len(VALUES)]
         o0 = 0
         if i % 7 == 0:
@@ -82,7 +82,7 @@ def main():
         write("prop-%03d.seed" % i, seed(o0, i >> 8, i & 255, 0, v))
         count += 1
     # every property again with a second value, for the grammars the first value does not reach
-    for i in range(0, 823, 3):
+    for i in range(0, 824, 3):
         v = VALUES[(i * 5 + 3) % len(VALUES)]
         write("prop2-%03d.seed" % i, seed(0, i >> 8, i & 255, 0, v))
         count += 1
@@ -109,7 +109,7 @@ def main():
         count += 2
     # allocation failures: a spread of counts over a few of each
     for n in range(1, 61):
-        i = (n * 37) % 823
+        i = (n * 37) % 824
         write("fault-prop-%02d.seed" % n, seed(0, i >> 8, i & 255, n, VALUES[(n * 3) % len(VALUES)]))
         g = GRAMMARS[n % len(GRAMMARS)]
         write("fault-reg-%02d.seed" % n, seed(3, n, 0, n, g[0] + "\n" + g[1]))

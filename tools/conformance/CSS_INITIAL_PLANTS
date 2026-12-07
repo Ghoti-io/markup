@@ -34,3 +34,4 @@ box-clamp-is-not-remembered	css_compute_algo.c	st->style->legacy_clamp = clamps;
 box-vertical-box-ignores-the-orientation	css_compute.c	strcmp(o->text.data, "vertical") == 0;	strcmp(o->text.data, "") != 0;	webkitbox
 box-dump-does-not-say-the-clamp	css_dump.c	if (st == GMARK_CSS_OK && style->legacy_clamp) {	if (st == GMARK_CSS_OK && style->legacy_clamp && false) {	webkitbox
 box-inherited-display-is-not-adjusted	css_compute.c	return compute_value(st, id, st->parent->vals[id - 1], true, out);	return inherit_value(st, id, out);	webkitbox
+box-direction-has-no-computed-value	tables/css_tables_compute.c	{1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-direction */	{0, 0, 0, 0, 0, 0, 0}, /* -webkit-box-direction */	webkitbox

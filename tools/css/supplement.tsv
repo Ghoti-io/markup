@@ -11,11 +11,16 @@
 # A line may also name a property the pin lists and gives no grammar, initial value or anything else (a name alone): the line then defines it, and the pin's IDL names stay. It is stale
 # when the pin gives the property a grammar.
 #
-# The five `-webkit-box-*` properties of the Compatibility Standard, which the pin (compat.json) lists as names alone. The standard's prose is not pinned. Each row is what both pinned browsers do
+# The five other `-webkit-box-*` properties of the Compatibility Standard, which the pin (compat.json) lists as names alone. The standard's prose is not pinned. Each row is what both pinned browsers do
 # (Chromium 156.0.8078.47 and Firefox 158.0.1, measured 2026-12-06): properties of their own, not inherited, with these keywords and initial values, none of them tied to the flexbox or alignment
 # property that has a similar name. Where the two differ the narrower number range is taken (`-webkit-box-flex` is not negative, as Firefox; `-webkit-box-ordinal-group` starts at 1, as
 # Chromium), `-webkit-box-flex` interpolates as Firefox does (Chromium animates none of the five), and `inline-axis` and `block-axis` stay as specified (Chromium) and compute to `horizontal`
 # and `vertical` (both).
+#
+# `-webkit-box-direction`, the sixth property of the legacy box: both pinned browsers have it (Chromium 156.0.8078.47 and Firefox 158.0.1, measured 2026-12-07) and a layout of a legacy box needs
+# it, and the pin does not list the name at all. Both take `normal` and `reverse` (matched without regard to case), start at `normal`, do not inherit it, compute the keyword, animate it
+# discretely (it flips halfway) and tie it to no flexbox property. The generator gives the name the CSSOM IDL attributes the algorithm gives, since the pin has none to list.
+-webkit-box-direction	normal | reverse	normal	no	discrete	specified keyword	-webkit-box and -webkit-inline-box containers	N/A	per grammar	not in the pin; as Chromium 156 and Firefox 158 take it (supplement)
 -webkit-box-align	start | end | center | baseline | stretch	stretch	no	discrete	specified keyword	-webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
 -webkit-box-flex	<number [0,∞]>	0	no	by computed value type	specified number	children of -webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
 -webkit-box-ordinal-group	<integer [1,∞]>	1	no	discrete	specified integer	children of -webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)

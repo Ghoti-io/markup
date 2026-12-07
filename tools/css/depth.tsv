@@ -136,6 +136,7 @@ property	-webkit-border-radius	1	1	1	1	alias of border-radius
 property	-webkit-border-top-left-radius	1	1	1	1	alias of border-top-left-radius
 property	-webkit-border-top-right-radius	1	1	1	1	alias of border-top-right-radius
 property	-webkit-box-align	1	1	1	0	
+property	-webkit-box-direction	1	1	1	0	
 property	-webkit-box-flex	1	1	1	0	
 property	-webkit-box-ordinal-group	1	1	1	0	
 property	-webkit-box-orient	1	1	1	0	

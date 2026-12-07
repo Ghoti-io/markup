@@ -40,8 +40,8 @@ typedef struct {
   const char * property;
 } cssom_idl_row;
 
-static const size_t cssom_idl_row_count = 1641;
-static const cssom_idl_row cssom_idl_rows[1641] = {
+static const size_t cssom_idl_row_count = 1644;
+static const cssom_idl_row cssom_idl_rows[1644] = {
   {"-webkit-align-content", "-webkit-align-content"},
   {"-webkit-align-items", "-webkit-align-items"},
   {"-webkit-align-self", "-webkit-align-self"},
@@ -65,6 +65,7 @@ static const cssom_idl_row cssom_idl_rows[1641] = {
   {"-webkit-border-top-left-radius", "-webkit-border-top-left-radius"},
   {"-webkit-border-top-right-radius", "-webkit-border-top-right-radius"},
   {"-webkit-box-align", "-webkit-box-align"},
+  {"-webkit-box-direction", "-webkit-box-direction"},
   {"-webkit-box-flex", "-webkit-box-flex"},
   {"-webkit-box-ordinal-group", "-webkit-box-ordinal-group"},
   {"-webkit-box-orient", "-webkit-box-orient"},
@@ -135,6 +136,7 @@ static const cssom_idl_row cssom_idl_rows[1641] = {
   {"WebkitBorderTopLeftRadius", "-webkit-border-top-left-radius"},
   {"WebkitBorderTopRightRadius", "-webkit-border-top-right-radius"},
   {"WebkitBoxAlign", "-webkit-box-align"},
+  {"WebkitBoxDirection", "-webkit-box-direction"},
   {"WebkitBoxFlex", "-webkit-box-flex"},
   {"WebkitBoxOrdinalGroup", "-webkit-box-ordinal-group"},
   {"WebkitBoxOrient", "-webkit-box-orient"},
@@ -1599,6 +1601,7 @@ static const cssom_idl_row cssom_idl_rows[1641] = {
   {"webkitBorderTopLeftRadius", "-webkit-border-top-left-radius"},
   {"webkitBorderTopRightRadius", "-webkit-border-top-right-radius"},
   {"webkitBoxAlign", "-webkit-box-align"},
+  {"webkitBoxDirection", "-webkit-box-direction"},
   {"webkitBoxFlex", "-webkit-box-flex"},
   {"webkitBoxOrdinalGroup", "-webkit-box-ordinal-group"},
   {"webkitBoxOrient", "-webkit-box-orient"},

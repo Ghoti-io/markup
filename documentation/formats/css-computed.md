@@ -215,21 +215,23 @@ Firefox answer for `getComputedStyle()` (`drop-shadow(rgb(255, 0, 0) 1px 2px 0px
 
 ## The legacy flexible box
 
-The Compatibility Standard names five properties of the 2009 box model and the pin lists them with no definition. Each is a property of its own, not inherited, with the keywords and numbers
-that Chromium 156 and Firefox 158 take, and **none is tied to the flexbox or alignment property of a similar name** (neither engine does that: `-webkit-box-orient: vertical` does not set
-`flex-direction`, and `flex-direction` does not set it):
+The Compatibility Standard names five properties of the 2009 box model and the pin lists them with no definition; `-webkit-box-direction`, which Chromium and Firefox have too, the pin does not
+list at all. Each is a property of its own, not inherited, with the keywords and numbers
+that Chromium 156 and Firefox 158 take, and **none is tied to the flexbox or alignment property of a similar name** (neither engine does that: `-webkit-box-orient: vertical` and
+`-webkit-box-direction: reverse` do not set `flex-direction`, and `flex-direction` does not set it):
 
 | property | values | initial | computed |
 |---|---|---|---|
 | `-webkit-box-align` | `start`, `end`, `center`, `baseline`, `stretch` | `stretch` | as specified |
+| `-webkit-box-direction` | `normal`, `reverse` | `normal` | as specified |
 | `-webkit-box-flex` | `<number [0,∞]>` | `0` | the number |
 | `-webkit-box-ordinal-group` | `<integer [1,∞]>` | `1` | the integer |
 | `-webkit-box-orient` | `horizontal`, `vertical`, `inline-axis`, `block-axis` | `horizontal` | `inline-axis` is `horizontal` and `block-axis` is `vertical`, whatever the writing mode |
 | `-webkit-box-pack` | `start`, `end`, `center`, `justify` | `start` | as specified |
 
 Where the engines differ: Chromium takes a negative `-webkit-box-flex` and Firefox does not (not negative here); Firefox takes a `-webkit-box-ordinal-group` of `0` and Chromium does not
-(from 1 here); Firefox interpolates `-webkit-box-flex` and Chromium animates none of the five (interpolated here). `-webkit-box-direction`, which both engines also have, is not in the pin and
-not in the registry; nor are Firefox's `-moz-box-*` names.
+(from 1 here); Firefox interpolates `-webkit-box-flex` and Chromium animates none of the five (interpolated here); every other of the six, `-webkit-box-direction` among them, is discrete in both. Firefox's
+`-moz-box-*` names are not in the registry.
 
 `display` takes `-webkit-box`, `-webkit-inline-box`, `-webkit-flex` and `-webkit-inline-flex`. The last two compute to `flex` and `inline-flex`. The first two keep their keyword;
 `-webkit-inline-box` is blockified to `-webkit-box`; and their children are not blockified. A box of either that is **vertical** (`-webkit-box-orient`) and whose `continue` is not `normal`

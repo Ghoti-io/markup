@@ -344,7 +344,14 @@ def build(model):
         listed = props.get(name)
         if listed is not None and not (listed.get("nogram") and not listed["alias_of"]):
             die("supplement.tsv: %s is in the pin; the supplement is stale" % name)
-        props[name] = {"name": name, "alias_of": None, "source": source, "style": listed["style"] if listed else [], "grammar": grammar, "initial": initial,
+        # a name the pin does not have at all has no IDL attributes to copy: they are the ones CSSOM's "CSS property to IDL attribute" gives for a prefixed name (camel-cased, dashed
+        # and the webkit-cased one). The custom property pattern has none.
+        style = listed["style"] if listed else []
+        if listed is None and name.startswith("-webkit-"):
+            parts = name[1:].split("-")
+            camel = "".join(w[:1].upper() + w[1:] for w in parts)
+            style = [camel, camel[:1].lower() + camel[1:], name]
+        props[name] = {"name": name, "alias_of": None, "source": source, "style": style, "grammar": grammar, "initial": initial,
                        "applies_to": applies, "percentages": percentages, "computed_value": computed, "canonical_order": canonical,
                        "group": None, "inherited_raw": inherited, "animation_raw": animation, "longhands": [], "resets": []}
 

@@ -54,8 +54,8 @@ std::string str(const char * s) {
 
 TEST(CssRegistryTables, ThePinIsNamedAndItsCountsAreTheMeasuredOnes) {
   EXPECT_EQ(std::string(gmark_css_registry_pin_commit()), "6ac6259c96b11e0aea5c34a16822eb06add278c9");
-  // 892 property entries in 822 names (the pin, measured when it was chosen)
-  EXPECT_EQ(gmark_css_registry_generated_property_count(), 823u) << "the pin's 822 names and the custom property pattern (tools/css/supplement.tsv)";
+  // 892 property entries in 822 names (the pin, measured when it was chosen), and the two the supplement adds
+  EXPECT_EQ(gmark_css_registry_generated_property_count(), 824u) << "the pin's 822 names, the custom property pattern and -webkit-box-direction (tools/css/supplement.tsv)";
   EXPECT_EQ(gmark_css_registry_at_rule_count(), 48u);
   EXPECT_EQ(gmark_css_registry_selector_count(), 159u);
   EXPECT_GT(gmark_css_registry_type_count(), 600u);
@@ -279,8 +279,8 @@ TEST(CssRegistryConsolidation, AFieldTheBaseLacksIsAbsentAndNotTakenFromAnotherL
 
 TEST(CssRegistryConsolidation, NoNameOfThePinIsLeftWithoutAGrammar) {
   const GMARK_CSS_Registry * r = shared();
-  // the -webkit-box-* names the pin gave no grammar are longhands of their own, defined by the generator's supplement
-  for (const char * name : {"-webkit-box-align", "-webkit-box-flex", "-webkit-box-ordinal-group", "-webkit-box-orient", "-webkit-box-pack"}) {
+  // the -webkit-box-* names the pin gave no grammar, and -webkit-box-direction that it does not have, are longhands of their own, defined by the generator's supplement
+  for (const char * name : {"-webkit-box-align", "-webkit-box-direction", "-webkit-box-flex", "-webkit-box-ordinal-group", "-webkit-box-orient", "-webkit-box-pack"}) {
     const GMARK_CSS_Property_Info i = info(r, name);
     EXPECT_EQ(i.flags & GMARK_CSS_PROP_NO_GRAMMAR, 0u) << name;
     EXPECT_EQ(i.alias_of, 0u) << name;
