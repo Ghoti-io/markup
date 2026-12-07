@@ -1,0 +1,278 @@
+/*
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * Copyright (C) 2026 Corey Pennycuff
+ *
+ * This file is part of Ghoti.io Markup.
+ *
+ * Ghoti.io Markup is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * Ghoti.io Markup is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * @file
+ *
+ * `details` and `summary` (HTML, "The details and summary elements"; css_html_ua.h): the rules of the standard sheet for the element, its first summary and `::details-content`, the
+ * inheritance of the content from that pseudo-element, and the style of the default summary. The expected values are those Chromium 156 and Firefox 158 give for the same documents.
+ */
+
+#include <cstring>
+#include <string>
+
+#include <gtest/gtest.h>
+
+#include "../css_synth_tree.h"
+#include "../cssom_computed_test_support.h"
+
+using namespace cc;
+
+namespace {
+
+const char * kPage =
+    "<!DOCTYPE html><html><head><style>#a{color:blue}#a::details-content{color:red}#d::details-content{display:flex}#e::details-content{display:none}"
+    "#f::details-content{content-visibility:visible;display:inline}#c{display:flex}#h::details-content{color:green}#h > *{color:revert}</style></head><body>"
+    "<details id=a><span id=a1>x</span><summary id=a2>s</summary><summary id=a3>t</summary><p id=a4>p</p></details>"
+    "<details id=b open><summary id=b2>s</summary><span id=b1>x</span></details>"
+    "<details id=c open><summary id=c2>s</summary><span id=c1>x</span></details>"
+    "<details id=d open><summary id=d2>s</summary><span id=d1>x</span></details>"
+    "<details id=e><summary id=e2 style='display:flex'><i id=e6>z</i></summary><span id=e1><b id=e3>y</b></span><div style='display:flex'><i id=e5>z</i></div></details>"
+    "<details id=f><span id=f1>x</span></details>"
+    "<details id=h><b id=h1>x</b></details>"
+    "<details id=g style='--v:1'><div id=g1 style='display:contents'><span id=g2>y</span></div></details>"
+    "<div id=n><summary id=n1>x</summary></div></body></html>";
+
+struct Page : Cs {
+  GMARK_CSS_Sheet * ua = nullptr;
+  explicit Page(const std::string & html, bool sheet = true, const std::function<void(GMARK_CSSOM_Config &)> & tweak = nullptr) : Cs(html, tweak) {
+    if (sheet) {
+      EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(d(), GMARK_CSS_HTML_UA_STANDARD, &ua, nullptr), GMARK_CSS_OK);
+    }
+  }
+  ~Page() {
+    gmark_css_sheet_free(ua);
+  }
+  std::string pseudo(const char * selector, const char * pe, const std::string & property) {
+    Decl x = computed(selector, pe);
+    return x.d ? get(x.d, property) : "<no declaration>";
+  }
+};
+
+std::string style_value(const GMARK_CSS_Computed_Style * s, const char * property) {
+  std::string out;
+  GMARK_Tree_Sink sink;
+  sink.user = &out;
+  sink.write = [](void * u, const char * bytes, size_t n) -> GMARK_Tree_Status {
+    static_cast<std::string *>(u)->append(bytes, n);
+    return GMARK_TREE_OK;
+  };
+  EXPECT_EQ(gmark_css_computed_serialize(s, gmark_css_registry_find_property(R(), property, std::strlen(property)), nullptr, &sink), GMARK_CSS_OK) << property;
+  return out;
+}
+
+TEST(CssHtmlDetails, TheDetailsItsFirstSummaryAndTheOthersAreWhatTheStandardsRulesSay) {
+  Page m(kPage);
+  EXPECT_EQ(m.value("#a", "display"), "block");
+  EXPECT_EQ(m.value("#a2", "display"), "list-item") << "the first summary, wherever it is among the children";
+  EXPECT_EQ(m.value("#a2", "list-style-type"), "disclosure-closed");
+  EXPECT_EQ(m.value("#a2", "list-style-position"), "inside");
+  EXPECT_EQ(m.value("#a2", "counter-increment"), "list-item 0");
+  EXPECT_EQ(m.value("#b2", "list-style-type"), "disclosure-open");
+  EXPECT_EQ(m.value("#a3", "display"), "block") << "a second summary is not a list item";
+  EXPECT_EQ(m.value("#a3", "list-style-type"), "disc");
+  EXPECT_EQ(m.value("#n1", "display"), "block");
+}
+
+TEST(CssHtmlDetails, TheContentSlotIsABlockThatHidesItsContentWhileTheDetailsIsNotOpen) {
+  Page m(kPage);
+  EXPECT_EQ(m.pseudo("#a", "::details-content", "display"), "block");
+  EXPECT_EQ(m.pseudo("#a", "::details-content", "content-visibility"), "hidden");
+  EXPECT_EQ(m.pseudo("#b", "::details-content", "display"), "block");
+  EXPECT_EQ(m.pseudo("#b", "::details-content", "content-visibility"), "visible");
+  EXPECT_EQ(m.pseudo("#a", "::details-content", "color"), "rgb(255, 0, 0)");
+  EXPECT_EQ(m.pseudo("#f", "::details-content", "content-visibility"), "visible") << "an author declaration beats the user-agent rule of the closed state";
+  EXPECT_EQ(m.pseudo("#f", "::details-content", "display"), "inline");
+  EXPECT_EQ(m.pseudo("#n", "::details-content", "display"), "inline") << "only a details";
+  EXPECT_EQ(m.pseudo("#n", "::details-content", "content-visibility"), "visible");
+}
+
+TEST(CssHtmlDetails, TheContentInheritsFromTheContentSlotAndTheFirstSummaryFromTheDetails) {
+  Page m(kPage);
+  EXPECT_EQ(m.value("#a1", "color"), "rgb(255, 0, 0)");
+  EXPECT_EQ(m.value("#a3", "color"), "rgb(255, 0, 0)") << "a second summary is content";
+  EXPECT_EQ(m.value("#a4", "color"), "rgb(255, 0, 0)");
+  EXPECT_EQ(m.value("#a2", "color"), "rgb(0, 0, 255)") << "the first summary is in the first slot";
+  EXPECT_EQ(m.value("#h1", "color"), "rgb(0, 128, 0)") << "`revert` rolls back to what is inherited";
+  EXPECT_EQ(m.value("#g2", "--v"), "1") << "through the slot and a contents box";
+  // blockification is by the box that is the parent: the content slot
+  EXPECT_EQ(m.value("#c1", "display"), "inline") << "`details { display: flex }` makes the slot the flex item, not the content";
+  EXPECT_EQ(m.value("#d1", "display"), "block") << "`::details-content { display: flex }` makes the content flex items";
+  EXPECT_EQ(m.value("#e1", "display"), "inline");
+}
+
+TEST(CssHtmlDetails, ContentUnderASlotThatIsNotDisplayedIsUnderDisplayNone) {
+  Page m(kPage);
+  EXPECT_EQ(m.pseudo("#e", "::details-content", "display"), "none");
+  // `min-width: auto` stays `auto` for a flex item and resolves to zero where no box is generated
+  EXPECT_EQ(m.value("#e5", "min-width"), "0px") << "an item of a flex box that is itself under the slot";
+  EXPECT_EQ(m.value("#e6", "min-width"), "auto") << "the first summary is not under it";
+}
+
+TEST(CssHtmlDetails, TheContentSlotInheritanceIsTheTreesAndNeedsNoSheet) {
+  Page m(kPage, false);
+  EXPECT_EQ(m.value("#a1", "color"), "rgb(255, 0, 0)");
+  EXPECT_EQ(m.value("#a2", "color"), "rgb(0, 0, 255)");
+  EXPECT_EQ(m.value("#a", "display"), "inline") << "the sheet is opt-in";
+  EXPECT_EQ(m.pseudo("#a", "::details-content", "content-visibility"), "visible");
+}
+
+TEST(CssHtmlDetails, OpeningTheDetailsChangesTheSlotAndTheSummary) {
+  Page m(kPage);
+  EXPECT_EQ(m.pseudo("#a", "::details-content", "content-visibility"), "hidden");
+  EXPECT_EQ(m.value("#a2", "list-style-type"), "disclosure-closed");
+  GMARK_Tree_Node * a = m.el("#a");
+  ASSERT_NE(a, nullptr);
+  set_attr(a, "open", "");
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(m.pseudo("#a", "::details-content", "content-visibility"), "visible");
+  EXPECT_EQ(m.value("#a2", "list-style-type"), "disclosure-open");
+}
+
+TEST(CssHtmlDetails, ADetailsThatIsNotHtmlHasNoSlot) {
+  Page m("<!DOCTYPE html><html><body><svg><details id=s><g id=t></g></details></svg></body></html>");
+  EXPECT_EQ(m.pseudo("#s", "::details-content", "display"), "inline");
+  EXPECT_EQ(m.value("#t", "display"), "inline");
+}
+
+TEST(CssHtmlDetails, TheAfterChangeStyleOfContentInheritsFromTheSlotToo) {
+  Page m(kPage);
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_after_change_style(m.d(), m.handle("#a1"), nullptr, 0, &s), GMARK_CSS_OK);
+  ASSERT_NE(s, nullptr);
+  EXPECT_EQ(style_value(s, "color"), "rgb(255, 0, 0)");
+  gmark_css_computed_free(s);
+  s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_starting_style(m.d(), m.handle("#a2"), nullptr, 0, &s), GMARK_CSS_OK);
+  ASSERT_NE(s, nullptr);
+  EXPECT_EQ(style_value(s, "color"), "rgb(0, 0, 255)");
+  gmark_css_computed_free(s);
+}
+
+TEST(CssHtmlDetails, TheDefaultSummaryIsAListItemWithADisclosureMarkerThatInheritsFromTheDetails) {
+  for (const bool sheet : {true, false}) {
+    Page m("<!DOCTYPE html><html><head><style>#a{color:blue;font-size:20px}summary{color:red!important;display:none!important}</style></head>"
+           "<body><details id=a></details><details id=b open></details></body></html>", sheet);
+    for (const char * id : {"#a", "#b"}) {
+      const bool open = id[1] == 'b';
+      GMARK_CSS_Computed_Style * s = nullptr;
+      ASSERT_EQ(gmark_cssom_document_html_default_summary_style(m.d(), m.handle(id), nullptr, 0, &s), GMARK_CSS_OK);
+      ASSERT_NE(s, nullptr);
+      EXPECT_EQ(style_value(s, "display"), "list-item") << id << sheet;
+      EXPECT_EQ(style_value(s, "list-style-type"), open ? "disclosure-open" : "disclosure-closed") << id;
+      EXPECT_EQ(style_value(s, "list-style-position"), "inside");
+      EXPECT_EQ(style_value(s, "counter-increment"), "list-item 0");
+      EXPECT_EQ(style_value(s, "unicode-bidi"), "isolate");
+      EXPECT_EQ(style_value(s, "color"), open ? "canvastext" : "rgb(0, 0, 255)") << "inherited; no sheet of the document reaches it";
+      EXPECT_EQ(style_value(s, "font-size"), open ? "16px" : "20px");
+      gmark_css_computed_free(s);
+      s = nullptr;
+      ASSERT_EQ(gmark_cssom_document_html_default_summary_style(m.d(), m.handle(id), "::marker", 8, &s), GMARK_CSS_OK);
+      ASSERT_NE(s, nullptr);
+      EXPECT_EQ(style_value(s, "color"), open ? "canvastext" : "rgb(0, 0, 255)");
+      EXPECT_EQ(style_value(s, "display"), "inline");
+      gmark_css_computed_free(s);
+    }
+  }
+}
+
+TEST(CssHtmlDetails, TheDefaultSummaryRefusesWhatIsNotADetailsAndHasNoOtherPseudoElement) {
+  Page m(kPage);
+  GMARK_CSS_Computed_Style * s = reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1);
+  EXPECT_EQ(gmark_cssom_document_html_default_summary_style(m.d(), m.handle("#n"), nullptr, 0, &s), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_html_default_summary_style(nullptr, m.handle("#a"), nullptr, 0, &s), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_html_default_summary_style(m.d(), nullptr, nullptr, 0, &s), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_html_default_summary_style(m.d(), m.handle("#a"), nullptr, 0, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(s, reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1)) << "written only on success";
+  ASSERT_EQ(gmark_cssom_document_html_default_summary_style(m.d(), m.handle("#a"), "::before", 8, &s), GMARK_CSS_OK);
+  EXPECT_EQ(s, nullptr);
+}
+
+TEST(CssHtmlDetails, ACallerThatModelsTheShadowTreeIsLeftToIt) {
+  synth::Tree t;
+  const int details = t.add(0, "details", "d");
+  const int child = t.add(details, "span", "c");
+  for (synth::El & e : t.e) {
+    e.ns = "http://www.w3.org/1999/xhtml";
+  }
+  t.attach_shadow(details);
+  GMARK_CSSOM_Config config = gmark_cssom_config_default();
+  config.element_interface = &t.table;
+  GMARK_CSSOM_Document * doc = nullptr;
+  config.registry = R();
+  ASSERT_EQ(gmark_cssom_document_new(&config, &doc), GMARK_CSS_OK);
+  const std::string css = "details::details-content{color:red}";
+  GMARK_CSS_Tree * tree = nullptr;
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_css_parse_stylesheet(css.data(), css.size(), nullptr, &tree, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_sheet_compile(tree, R(), nullptr, &sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_tree_free(tree);
+  ASSERT_EQ(gmark_cssom_document_register_sheet(doc, GMARK_CSS_ORIGIN_USER, sheet, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(doc, synth::Tree::H(child), nullptr, 0, &s), GMARK_CSS_OK);
+  ASSERT_NE(s, nullptr);
+  EXPECT_EQ(style_value(s, "color"), "canvastext") << "the host carries a shadow tree of the caller's: the content slot is its business";
+  gmark_css_computed_free(s);
+  gmark_css_sheet_free(sheet);
+  gmark_cssom_document_release(doc);
+}
+
+/* Every allocation of the default summary's style and of the style of content under the slot is failed in turn, with the context of the document made: E_OOM, nothing written, no leak. */
+TEST(CssHtmlDetails, AFailedAllocationIsOomAndLeavesNothingBehind) {
+  for (const bool summary : {true, false}) {
+    size_t failures = 0;
+    for (size_t n = 1;; n++) {
+      FaultAllocator fa;
+      bool fired = false;
+      {
+        Cs m(kPage, nullptr, &fa.alloc);
+        GMARK_CSS_Computed_Style * warm = nullptr;
+        ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#b"), nullptr, 0, &warm), GMARK_CSS_OK);
+        gmark_css_computed_free(warm);
+        const void * h = m.handle(summary ? "#a" : "#a1");
+        GMARK_CSS_Computed_Style * out = nullptr;
+        fa.arm(n);
+        const GMARK_CSS_Status st = summary ? gmark_cssom_document_html_default_summary_style(m.d(), h, "::marker", 8, &out)
+                                            : gmark_cssom_document_computed_style(m.d(), h, nullptr, 0, &out);
+        fa.disarm();
+        fired = fa.failed;
+        if (st != GMARK_CSS_OK) {
+          failures++;
+          EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
+          EXPECT_EQ(out, nullptr) << n;
+        }
+        else {
+          ASSERT_NE(out, nullptr);
+          EXPECT_EQ(style_value(out, "color"), summary ? "rgb(0, 0, 255)" : "rgb(255, 0, 0)") << "allocation " << n;
+        }
+        gmark_css_computed_free(out);
+      }
+      EXPECT_TRUE(fa.live.empty()) << "a leak after failing allocation " << n;
+      EXPECT_EQ(fa.bad_frees, 0u);
+      if (!fired) {
+        break;
+      }
+      ASSERT_LT(n, 20000u);
+    }
+    EXPECT_GT(failures, 3u) << summary;
+  }
+}
+
+}  // namespace

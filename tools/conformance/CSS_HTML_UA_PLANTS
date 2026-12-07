@@ -1,0 +1,11 @@
+# tools/css/plant-html-hints.py --list CSS_HTML_UA_PLANTS: planted defects of what the cascade does for `details` and `summary` (css_html_ua.h), each seen to fail. Columns (tab separated): name,
+# file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_HTML_UA_PROGRAMS that must fail.
+content-inherits-from-the-details	cssom_computed.c	  if (!content) {\n    *out =	  if (true) {\n    *out =	details
+first-summary-is-content	cssom_computed.c	if (st != GMARK_CSS_OK || !earlier) {	if (st != GMARK_CSS_OK) {	details
+every-summary-is-the-first	cssom_computed.c	st = is_html_element(core, e, "summary", &earlier);	st = GMARK_CSS_OK;	details
+modelled-shadow-tree-overridden	cssom_computed.c	if (st != GMARK_CSS_OK || scope) {\n      return st;	if (st != GMARK_CSS_OK) {\n      return st;	details
+hidden-slot-not-seen	cssom_computed.c	if (!none && below) {	if (!none && !below) {	details
+transitions-run-under-a-hidden-slot	cssom_computed.c	if (!hidden && i + 1 < n) {	if (!hidden && i + 1 > n) {	transition
+default-summary-never-open	cssom_computed.c	default_summary_block(core, open, &block)	default_summary_block(core, false, &block)	details
+default-summary-does-not-inherit	cssom_computed.c	gmark_css_compute_style(cs->ctx, block, host,	gmark_css_compute_style(cs->ctx, block, NULL,	details
+default-summary-tables-swapped	css_html_ua_table.c	{css_html_ua_default_summary_open_text, sizeof css_html_ua_default_summary_open_text - 1}	{css_html_ua_default_summary_closed_text, sizeof css_html_ua_default_summary_closed_text - 1}	details

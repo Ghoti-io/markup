@@ -45,6 +45,7 @@
 #include "css_internal.h"
 #include "cssom_computed_internal.h"
 #include "cssom_doc_internal.h"
+#include "css_html_ua_internal.h"
 
 #define DEFAULT_MAX_CACHED_STYLES 65536u
 #define MAX_CHAIN 100000u
@@ -417,6 +418,8 @@ void css_computed_teardown(css_core * core) {
   }
   cs->dv_valid = false;
   session_free_contexts(cs);
+  gmark_css_selector_list_free(cs->details_content);
+  cs->details_content = NULL;
   gmark_css_compute_context_free(cs->own);
   cs->own = NULL;
   cs->own_exported = false;
@@ -836,7 +839,8 @@ static GMARK_CSS_Status refresh_link_colors(css_core * core, css_cmps * cs, cons
   return GMARK_CSS_OK;
 }
 
-static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+/// compute_one_hl() with `parent` already the style the element inherits from.
+static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
     const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, GMARK_CSS_Computed_Style ** out) {
   GMARK_CSS_Style_Options so = gmark_css_style_options_default();
   so.quirks = core->config.quirks;
@@ -913,6 +917,25 @@ static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMA
       css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
     }
   }
+  return st;
+}
+
+static GMARK_CSS_Status inheritance_style(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    GMARK_CSS_Computed_Style ** out);
+
+/// The style of an element (`pseudo` NULL) or pseudo-element. `parent` is the style of the element's inheritance parent, or, for a pseudo-element, of its originating element. An element in the
+/// content of a `details` inherits from the `::details-content` pseudo-element of it (inheritance_style()).
+static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, GMARK_CSS_Computed_Style ** out) {
+  if (pseudo || !parent) {
+    return compute_from(core, cs, index, element, parent, pseudo, highlight, highlight_parent, out);
+  }
+  GMARK_CSS_Computed_Style * from = NULL;
+  GMARK_CSS_Status st = inheritance_style(core, cs, index, element, parent, &from);
+  if (st == GMARK_CSS_OK) {
+    st = compute_from(core, cs, index, element, from, pseudo, highlight, highlight_parent, out);
+  }
+  gmark_css_computed_free(from);
   return st;
 }
 
@@ -1013,6 +1036,151 @@ static GMARK_CSS_Status parent_of(css_core * core, const void * element, const v
   return st;
 }
 
+/* ---- the shadow tree of `details` ------------------------------------------------------------------------------------------------------------------------
+ *
+ * The HTML Standard, "The details and summary elements": a `details` has an internal shadow tree whose first slot takes its first `summary` child and whose second slot takes every other child
+ * and matches `::details-content`. A caller's tree has no such shadow tree (a Markup tree has none at all), so the one thing of it that the cascade shows is done here: a child of an HTML
+ * `details` that the first slot does not take inherits from the `::details-content` pseudo-element of the `details`, as both pinned browsers have it. A caller who models the tree itself
+ * (an inheritance parent that is not the `details`, an assigned slot, a shadow tree on the host) is left to it. */
+
+#define XHTML_NS "http://www.w3.org/1999/xhtml"
+
+/// Whether the element is the HTML element `name`.
+static GMARK_CSS_Status is_html_element(css_core * core, const void * element, const char * name, bool * yes) {
+  const GMARK_CSS_Element_Interface * iface = core->config.element_interface;
+  *yes = false;
+  GMARK_CSS_String s = {NULL, 0};
+  bool found = false;
+  GMARK_CSS_Status st = gmark_css_element_get_local_name(iface, (GMARK_CSS_Element_Handle)element, &s, &found, NULL);
+  if (st == GMARK_CSS_OK && found && s.length == strlen(name) && memcmp(s.data, name, s.length) == 0) {
+    st = gmark_css_element_get_namespace_uri(iface, (GMARK_CSS_Element_Handle)element, &s, &found, NULL);
+    *yes = st == GMARK_CSS_OK && found && s.length == sizeof XHTML_NS - 1 && memcmp(s.data, XHTML_NS, s.length) == 0;
+  }
+  if (st != GMARK_CSS_OK) {
+    css_computed_note_failure(core, st, "local_name", 10, 0);
+  }
+  return st;
+}
+
+/// Whether `element`, whose inheritance parent is `parent`, is in the content of a `details`: slotted into the second slot of its shadow tree.
+static GMARK_CSS_Status in_details_content(css_core * core, const void * element, const void * parent, bool * yes) {
+  const GMARK_CSS_Element_Interface * iface = core->config.element_interface;
+  *yes = false;
+  if (!gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_LOCAL_NAME) || !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_NAMESPACE_URI)) {
+    return GMARK_CSS_OK;
+  }
+  bool details = false;
+  GMARK_CSS_Status st = is_html_element(core, parent, "details", &details);
+  if (st != GMARK_CSS_OK || !details) {
+    return st;
+  }
+  if (gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_ASSIGNED_SLOT)) {
+    GMARK_CSS_Element_Handle slot = NULL;
+    st = gmark_css_element_get_assigned_slot(iface, (GMARK_CSS_Element_Handle)element, &slot, NULL);
+    if (st != GMARK_CSS_OK || slot) {
+      return st;
+    }
+  }
+  if (gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE)) {
+    const void * scope = NULL;
+    st = gmark_css_element_get_shadow_scope(iface, (GMARK_CSS_Element_Handle)parent, &scope, NULL);
+    if (st != GMARK_CSS_OK || scope) {
+      return st;
+    }
+  }
+  if (gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_PARENT)) {
+    GMARK_CSS_Element_Handle tree_parent = NULL;
+    st = gmark_css_element_get_parent(iface, (GMARK_CSS_Element_Handle)element, &tree_parent, NULL);
+    if (st != GMARK_CSS_OK || tree_parent != parent) {
+      return st;
+    }
+  }
+  bool summary = false;
+  st = is_html_element(core, element, "summary", &summary);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (summary) {
+    /* the first summary child is the first slot's. The walk back ends at the summary before this one, so a run of many summaries costs their number once */
+    if (!gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_PREVIOUS_SIBLING)) {
+      return GMARK_CSS_OK;
+    }
+    bool earlier = false;
+    const void * e = element;
+    for (size_t steps = 0; !earlier && steps < MAX_CHAIN; steps++) {
+      GMARK_CSS_Element_Handle previous = NULL;
+      st = gmark_css_element_get_previous_sibling(iface, (GMARK_CSS_Element_Handle)e, &previous, NULL);
+      if (st != GMARK_CSS_OK || !previous) {
+        break;
+      }
+      e = previous;
+      st = is_html_element(core, e, "summary", &earlier);
+      if (st != GMARK_CSS_OK) {
+        break;
+      }
+    }
+    if (st != GMARK_CSS_OK || !earlier) {
+      return st;
+    }
+  }
+  *yes = true;
+  return GMARK_CSS_OK;
+}
+
+static GMARK_CSS_Status parse_pseudo(css_core * core, const char * text, size_t length, GMARK_CSS_Selector_List ** list, bool * null_obj);
+
+/// The `::details-content` selector of the session, parsed once.
+static GMARK_CSS_Status details_content_selector(css_core * core, css_cmps * cs, const GMARK_CSS_Selector_List ** out) {
+  if (!cs->details_content) {
+    bool none = false;
+    const GMARK_CSS_Status st = parse_pseudo(core, "::details-content", 17, &cs->details_content, &none);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+    if (none) {
+      return GMARK_CSS_E_INTERNAL;
+    }
+  }
+  *out = cs->details_content;
+  return GMARK_CSS_OK;
+}
+
+/// The style `element` inherits from, where `parent` is the style of its inheritance parent: `parent` (one more count), or for an element in the content of a `details` the style of the
+/// `::details-content` of it. The pseudo-element's style is made here for each such element (it is not cached), without what belongs to the element being computed.
+static GMARK_CSS_Status inheritance_style(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    GMARK_CSS_Computed_Style ** out) {
+  *out = NULL;
+  const void * up = NULL;
+  GMARK_CSS_Status st = parent_of(core, element, &up);
+  bool content = false;
+  if (st == GMARK_CSS_OK && up) {
+    st = in_details_content(core, element, up, &content);
+  }
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (!content) {
+    *out = gmark_css_computed_retain((GMARK_CSS_Computed_Style *)(uintptr_t)parent);
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_Selector_List * pseudo = NULL;
+  st = details_content_selector(core, cs, &pseudo);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  const bool starting = core->starting_apply;
+  GMARK_CSS_Keyframes_Probe * const probe = core->kf_probe;
+  const struct css_before_change_request * const before = core->before_change;
+  core->starting_apply = false;
+  core->kf_probe = NULL;
+  core->before_change = NULL;
+  st = compute_from(core, cs, index, up, parent, pseudo, false, NULL, out);
+  core->starting_apply = starting;
+  core->kf_probe = probe;
+  core->before_change = before;
+  return st;
+}
+
 /// The style of an element: from the cache, or computed down the chain from the nearest cached ancestor. `*out` has one count of the caller's.
 static GMARK_CSS_Status style_of(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, GMARK_CSS_Computed_Style ** out) {
   css_rec * hit = rec_find(cs, element);
@@ -1085,7 +1253,13 @@ GMARK_CSS_Status css_computed_parent_style(const css_resolve_in * in, GMARK_CSS_
   if (st != GMARK_CSS_OK || !up) {
     return st;
   }
-  return style_of(in->core, in->cs, in->index, up, out);
+  GMARK_CSS_Computed_Style * above = NULL;
+  st = style_of(in->core, in->cs, in->index, up, &above);
+  if (st == GMARK_CSS_OK) {
+    st = inheritance_style(in->core, in->cs, in->index, in->element, above, out);
+  }
+  gmark_css_computed_free(above);
+  return st;
 }
 
 GMARK_CSS_Status css_computed_in_display_none(const css_resolve_in * in, bool * yes) {
@@ -1095,7 +1269,9 @@ GMARK_CSS_Status css_computed_in_display_none(const css_resolve_in * in, bool * 
     return GMARK_CSS_OK;
   }
   const void * e = in->element;
+  const void * below = NULL;   /* the element under `e` on the way up, whose slot of a `details` may be what hides it */
   if (!in->pseudo) {
+    below = e;
     GMARK_CSS_Status st = parent_of(in->core, e, &e);
     if (st != GMARK_CSS_OK) {
       return st;
@@ -1108,12 +1284,25 @@ GMARK_CSS_Status css_computed_in_display_none(const css_resolve_in * in, bool * 
       return st;
     }
     const GMARK_CSS_Value * root = gmark_css_computed_root(s, display);
-    const bool none = root && root->kind == GMARK_CSS_VAL_KEYWORD && root->text.length == 4 && memcmp(root->text.data, "none", 4) == 0;
+    bool none = root && root->kind == GMARK_CSS_VAL_KEYWORD && root->text.length == 4 && memcmp(root->text.data, "none", 4) == 0;
+    if (!none && below) {
+      GMARK_CSS_Computed_Style * from = NULL;
+      st = inheritance_style(in->core, in->cs, in->index, below, s, &from);
+      if (st == GMARK_CSS_OK && from != s) {
+        const GMARK_CSS_Value * slot = gmark_css_computed_root(from, display);
+        none = slot && slot->kind == GMARK_CSS_VAL_KEYWORD && slot->text.length == 4 && memcmp(slot->text.data, "none", 4) == 0;
+      }
+      gmark_css_computed_free(from);
+    }
     gmark_css_computed_free(s);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
     if (none) {
       *yes = true;
       return GMARK_CSS_OK;
     }
+    below = e;
     st = parent_of(in->core, e, &e);
     if (st != GMARK_CSS_OK) {
       return st;
@@ -1773,6 +1962,126 @@ GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * docu
   return st;
 }
 
+/// The declaration block of the default summary of `details` (css_html_ua_table.c), made with the document's allocator.
+static GMARK_CSS_Status default_summary_block(css_core * core, bool open, GMARK_CSS_Declaration_Block ** out) {
+  const css_html_ua_summary * text = &gmark_css_tbl_html_default_summary[open ? 1 : 0];
+  GMARK_CSS_Declaration_Options o = gmark_css_declaration_options_default();
+  o.allocator = &core->alloc;
+  GMARK_CSS_Declaration_Block * block = NULL;
+  GMARK_CSS_Status st = gmark_css_block_new(core->registry, &o, &block);
+  for (size_t at = 0; st == GMARK_CSS_OK && at < text->length;) {
+    size_t end = at;
+    while (end < text->length && text->text[end] != ';') {
+      end++;
+    }
+    size_t colon = at;
+    while (colon < end && text->text[colon] != ':') {
+      colon++;
+    }
+    size_t name = at, value = colon + 1;
+    while (name < colon && text->text[name] == ' ') {
+      name++;
+    }
+    while (value < end && text->text[value] == ' ') {
+      value++;
+    }
+    if (colon == end) {
+      st = GMARK_CSS_E_INTERNAL;
+    }
+    else {
+      GMARK_CSS_Property_Outcome outcome = GMARK_CSS_PROP_RESULT_UNKNOWN;
+      st = gmark_css_block_add_text(block, text->text + name, colon - name, text->text + value, end - value, false, NULL, &outcome, NULL);
+      if (st == GMARK_CSS_OK && outcome != GMARK_CSS_PROP_RESULT_VALID) {
+        st = GMARK_CSS_E_UNSUPPORTED;   /* a registry that does not take the Standard's declarations */
+      }
+    }
+    at = end + 1;
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_css_block_free(block);
+    return st;
+  }
+  *out = block;
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Document * document, const void * details, const char * pseudo, size_t pseudo_length,
+    GMARK_CSS_Computed_Style ** out) {
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  GMARK_CSS_Status st = computed_args(document, details, pseudo, pseudo_length, out, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  /* the one pseudo-element the default summary has is its marker */
+  bool marker = false;
+  if (list) {
+    const GMARK_CSS_Simple * s = &list->complex[0].compounds[0].simples[0];
+    marker = s->name.length == 6 && memcmp(s->name.data, "marker", 6) == 0;
+    none = !marker;
+  }
+  gmark_css_selector_list_free(list);
+  const GMARK_CSS_Element_Interface * iface = core->config.element_interface;
+  bool is_details = false, open = false;
+  if (!gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_LOCAL_NAME) || !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_NAMESPACE_URI) ||
+      !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_ATTRIBUTE)) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
+  core->computing++;
+  core->in_callback++;
+  st = is_html_element(core, details, "details", &is_details);
+  if (st == GMARK_CSS_OK && !is_details) {
+    st = GMARK_CSS_E_INVALID;
+  }
+  if (st == GMARK_CSS_OK) {
+    const GMARK_CSS_String name = {"open", 4};
+    GMARK_CSS_String value = {NULL, 0};
+    st = gmark_css_element_get_attribute(iface, (GMARK_CSS_Element_Handle)details, NULL, &name, &value, &open, NULL);
+  }
+  core->in_callback--;
+  GMARK_CSS_Computed_Style * host = NULL;
+  GMARK_CSS_Computed_Style * summary = NULL;
+  GMARK_CSS_Computed_Style * style = NULL;
+  if (st == GMARK_CSS_OK && !none) {
+    st = read_cached_style(core, cs, details, NULL, &host);
+  }
+  if (st == GMARK_CSS_OK && host) {
+    GMARK_CSS_Declaration_Block * block = NULL;
+    st = default_summary_block(core, open, &block);
+    if (st == GMARK_CSS_OK) {
+      GMARK_CSS_Compute_Result res;
+      memset(&res, 0, sizeof res);
+      core->in_callback++;
+      core->counters.computed_computes++;
+      st = gmark_css_compute_style(cs->ctx, block, host, NULL, &summary, &res);
+      if (st == GMARK_CSS_OK && marker) {
+        st = gmark_css_compute_style(cs->ctx, NULL, summary, NULL, &style, &res);
+      }
+      core->in_callback--;
+      if (st != GMARK_CSS_OK) {
+        css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
+      }
+    }
+    gmark_css_block_free(block);
+  }
+  gmark_css_computed_free(host);
+  if (st == GMARK_CSS_OK && !marker) {
+    style = summary;
+    summary = NULL;
+  }
+  gmark_css_computed_free(summary);
+  read_end(core);
+  if (st == GMARK_CSS_OK) {
+    *out = style;
+  }
+  else {
+    gmark_css_computed_free(style);
+  }
+  return st;
+}
+
 GMARK_CSS_Status gmark_cssom_document_computed_style_document_version(GMARK_CSSOM_Document * document, uint64_t * out) {
   if (!document || !out) {
     return GMARK_CSS_E_INVALID;
@@ -2232,6 +2541,23 @@ static bool style_is_not_rendered(css_core * core, const GMARK_CSS_Computed_Styl
   return !GMARK_CSS_READING_DISPLAY_CONTENTS_RENDERED && root->text.length == 8 && memcmp(root->text.data, "contents", 8) == 0;
 }
 
+/// Whether `element`, whose inheritance parent is `parent`, is in the content of a `details` whose `::details-content` is not being rendered: neither is the element then.
+static GMARK_CSS_Status under_unrendered_slot(GMARK_CSSOM_Transition_Tracker * tracker, css_core * core, const void * element, const void * parent, bool * yes) {
+  *yes = false;
+  bool content = false;
+  core->in_callback++;
+  GMARK_CSS_Status st = in_details_content(core, element, parent, &content);
+  core->in_callback--;
+  if (st != GMARK_CSS_OK || !content) {
+    return st;
+  }
+  GMARK_CSS_Computed_Style * slot = NULL;
+  st = gmark_cssom_document_after_change_style(tracker->document, parent, "::details-content", 17, &slot);
+  *yes = st == GMARK_CSS_OK && slot && style_is_not_rendered(core, slot);
+  gmark_css_computed_free(slot);
+  return st;
+}
+
 static bool ascii_ieq(const char * a, const char * lower, size_t n) {
   for (size_t i = 0; i < n; i++) {
     const char c = a[i] >= 'A' && a[i] <= 'Z' ? (char)(a[i] + 32) : a[i];
@@ -2553,7 +2879,12 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Transition_Tra
     const bool reuse = above && above_version == tracker->version && above_count == tracker->count;
     above_version = tracker->version;
     above_count = tracker->count;
-    st = hidden ? GMARK_CSS_OK : after_change_style_from(tracker->document, chain[i], NULL, 0, false, false, NULL, reuse ? above : NULL, &after);
+    if (!hidden && i + 1 < n) {
+      st = under_unrendered_slot(tracker, core, chain[i], chain[i + 1], &hidden);
+    }
+    if (st == GMARK_CSS_OK) {
+      st = hidden ? GMARK_CSS_OK : after_change_style_from(tracker->document, chain[i], NULL, 0, false, false, NULL, reuse ? above : NULL, &after);
+    }
     if (st == GMARK_CSS_OK && after && i == 0) {
       element_flow = gmark_css_computed_flow(after);
     }

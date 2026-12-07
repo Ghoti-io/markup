@@ -33,8 +33,13 @@ The Standard does not say "this is the user-agent style sheet": it says, before 
   presentational-hints  "... as presentational hints": the author-level hint origin, not the user agent's.
   widget-state          "... when they are being rendered as a drop-down box / with native, primitive or base appearance": conditioned on a state of the control no selector says.
 
-A block with no `@namespace` (the shadow tree of `details`, whose rules are for `:host`) belongs to no sheet of a document and is left out, and is listed as such. Every class is one
-sheet: one `@namespace` rule and then the bodies of its blocks, in the Standard's order. The checks refuse an input that does not hash as pinned, a section that holds a number of
+  details-shadow        the block with no `@namespace` whose rules are for `:host`: the styles of the shadow tree of `details`, which belong to that tree and to no sheet of a document. It is a
+                        kind of its own, as written, with no namespace rule.
+
+Every other class is one sheet: one `@namespace` rule and then the bodies of its blocks, in the Standard's order. Two things the Standard says about `details` in prose are written from it too,
+because no block holds them: the `style` attribute of the second slot of its shadow tree (the `::details-content` pseudo-element), which becomes two rules of the standard sheet after the block of
+`details` and `summary` (the declarations of the closed state that the open state also has apply always; the others only without `open`), and the cascade of the default summary (the declarations
+of the standard sheet's rules for a bare `summary`, then those of the `:host` rules, closed and open), written as two declaration lists. A sentence that no longer reads as it did is refused. The checks refuse an input that does not hash as pinned, a section that holds a number of
 blocks the classification has not been written for, and a block with no class.
 
 --check fails unless the committed table is what this writes. --controls shows each refusal fail on a planted defect. --list prints what was read.
@@ -60,12 +65,12 @@ NAMESPACE = '@namespace "http://www.w3.org/1999/xhtml";'
 SECTION_START = '<h2 split-filename="rendering" id="rendering">'
 
 # The classes, in the order of the enumeration in include/ghoti.io/markup/css/css_html_ua.h (a class that has no block is a defect: the table must be complete).
-CLASSES = ["standard", "quirks", "iso-8859-8", "presentational-hints", "widget-state"]
+CLASSES = ["standard", "quirks", "iso-8859-8", "presentational-hints", "widget-state", "details-shadow"]
 ENUMS = {"standard": "GMARK_CSS_HTML_UA_STANDARD", "quirks": "GMARK_CSS_HTML_UA_QUIRKS", "iso-8859-8": "GMARK_CSS_HTML_UA_ISO_8859_8",
-         "presentational-hints": "GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS", "widget-state": "GMARK_CSS_HTML_UA_WIDGET_STATE"}
+         "presentational-hints": "GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS", "widget-state": "GMARK_CSS_HTML_UA_WIDGET_STATE", "details-shadow": "GMARK_CSS_HTML_UA_DETAILS_SHADOW"}
 
-# The number of blocks of the pinned section by class, and the one left out. Raising the pin is a deliberate edit of these with the sentences re-read.
-EXPECTED = {"standard": 19, "quirks": 5, "iso-8859-8": 1, "presentational-hints": 6, "widget-state": 6, "shadow": 1}
+# The number of blocks of the pinned section by class. Raising the pin is a deliberate edit of these with the sentences re-read.
+EXPECTED = {"standard": 19, "quirks": 5, "iso-8859-8": 1, "presentational-hints": 6, "widget-state": 6, "details-shadow": 1}
 
 LICENSE = """/*
  * SPDX-License-Identifier: LGPL-3.0-only
@@ -124,7 +129,9 @@ def sentence_before(section, start):
 
 def classify(css, intro):
     if not css.lstrip().startswith(NAMESPACE):
-        return "shadow"
+        if css.lstrip().startswith(":host"):
+            return "details-shadow"
+        raise Refusal("a block with no namespace rule is not the shadow tree's: %r" % css[:60])
     lower = intro.lower()
     if "presentational hint" in lower:
         return "presentational-hints"
@@ -183,17 +190,91 @@ def border_rules(blocks):
                 raise Refusal("line %d: the rules marked %r are not the rules with [border]: %s" % (b["line"], mark, " ".join(selector.split())[:80]))
 
 
-def sheets(blocks):
+def plain(text):
+    """The words of the Rendering section: comments and markup dropped, entities decoded, white space collapsed."""
+    begin = text.find(SECTION_START)
+    end = text.find("<h2 ", begin + len(SECTION_START))
+    words = re.sub(r"<!--.*?-->", "", text[begin:end], flags=re.S)
+    words = re.sub(r"<[^>]+>", "", words)
+    return " ".join(html.unescape(words).split())
+
+
+def declarations(body):
+    """The declarations of a rule body, one `name: value` each, comments dropped."""
+    body = re.sub(r"/\*.*?\*/", "", body, flags=re.S)
+    return [" ".join(d.split()) for d in body.split(";") if d.strip()]
+
+
+def rules_of(css):
+    """(selectors, declarations) of each innermost rule of a block."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    if css.lstrip().startswith(NAMESPACE):
+        css = css.lstrip()[len(NAMESPACE):]
+    return [([" ".join(x.split()) for x in m.group(1).split(",")], declarations(m.group(2))) for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", css)]
+
+
+def details_content_rules(text):
+    """The rules the style attribute the Standard gives the `::details-content` slot in prose amounts to."""
+    words = plain(text)
+    closed = re.search(r'This element is expected to have its style attribute set to "([^"]*)" when the details element does not have an open attribute\.', words)
+    opened = re.search(r'When it does have the open attribute, the style attribute is expected to be set to "([^"]*)"\.', words)
+    if not closed or not opened:
+        raise Refusal("the prose about the style attribute of the details content slot is not as it was read")
+    closed, opened = declarations(closed.group(1)), declarations(opened.group(1))
+    if not set(opened) <= set(closed):
+        raise Refusal("the open style of the details content slot has a declaration the closed one lacks")
+    only = [d for d in closed if d not in opened]
+    if not opened or not only:
+        raise Refusal("the two styles of the details content slot do not differ as they did")
+    return ("/* the style attribute of the second slot of the shadow tree, which the Standard states in prose */\n"
+            "details::details-content { %s; }\n"
+            "details:not([open])::details-content { %s; }\n" % ("; ".join(opened), "; ".join(only)))
+
+
+def default_summary(blocks):
+    """The cascade of the default summary (a `summary` with no attributes in the shadow tree of `details`), closed and open, as declaration lists."""
+    ua = [d for b in blocks if b["class"] == "standard" for selectors, ds in rules_of(b["css"]) if "summary" in selectors for d in ds]
+    host, opened = [], []
+    for b in blocks:
+        if b["class"] != "details-shadow":
+            continue
+        for selectors, ds in rules_of(b["css"]):
+            if selectors == [":host summary"]:
+                host += ds
+            elif selectors == [":host([open]) summary"]:
+                opened += ds
+            else:
+                raise Refusal("line %d: a rule of the shadow tree of details is not one of the two read: %r" % (b["line"], selectors))
+    if not ua or not host or not opened:
+        raise Refusal("the declarations of the default summary are not where they were read")
+    closed = ua + host
+    return "; ".join(closed), "; ".join(closed + opened)
+
+
+def sheets(blocks, content_rules):
     out = {}
     for c in CLASSES:
         bodies = []
+        placed = 0
         for b in blocks:
             if b["class"] == c:
                 body = b["css"]
+                if c == "details-shadow":
+                    bodies.append(body)
+                    continue
                 if not body.startswith(NAMESPACE):
                     raise Refusal("line %d: a block of class %s does not start with the namespace rule" % (b["line"], c))
-                bodies.append(body[len(NAMESPACE):].strip("\n") + "\n")
-        out[c] = NAMESPACE + "\n\n" + "\n".join(bodies), len(bodies)
+                body = body[len(NAMESPACE):].strip("\n") + "\n"
+                if c == "standard" and "details > summary:first-of-type" in body:
+                    body += content_rules
+                    placed += 1
+                bodies.append(body)
+        if c == "standard" and placed != 1:
+            raise Refusal("the block of details and summary is not there exactly once, so the rules of ::details-content have no place")
+        if c == "details-shadow":
+            out[c] = "\n".join(bodies), len(bodies)
+        else:
+            out[c] = NAMESPACE + "\n\n" + "\n".join(bodies), len(bodies)
     return out
 
 
@@ -207,8 +288,9 @@ def carray(text):
     return "\n".join(rows)
 
 
-def render(commit, digest, blocks):
-    made = sheets(blocks)
+def render(commit, digest, blocks, text):
+    made = sheets(blocks, details_content_rules(text))
+    summaries = default_summary(blocks)
     entries = []
     bodies = []
     for c in CLASSES:
@@ -216,6 +298,8 @@ def render(commit, digest, blocks):
         name = c.replace("-", "_")
         bodies.append("/* %s: %d blocks, %d bytes */\nstatic const char css_html_ua_%s[] = {\n%s\n};\n" % (ENUMS[c], n, len(text.encode("utf-8")), name, carray(text)))
         entries.append("  {css_html_ua_%s, sizeof css_html_ua_%s - 1, %d}, /* %s */" % (name, name, n, ENUMS[c]))
+    for name, value in zip(("closed", "open"), summaries):
+        bodies.append("/* the cascade of the default summary of details, %s */\nstatic const char css_html_ua_default_summary_%s_text[] = {\n%s\n};\n" % (name, name, carray(value)))
     return LICENSE + """
 /**
  * @file
@@ -234,6 +318,11 @@ const char gmark_css_tbl_html_ua_sha256[] = "%s";
 %s
 const css_html_ua_entry gmark_css_tbl_html_ua[GMARK_CSS_HTML_UA_KIND_COUNT] = {
 %s
+};
+
+const css_html_ua_summary gmark_css_tbl_html_default_summary[2] = {
+  {css_html_ua_default_summary_closed_text, sizeof css_html_ua_default_summary_closed_text - 1},
+  {css_html_ua_default_summary_open_text, sizeof css_html_ua_default_summary_open_text - 1}
 };
 """ % (digest, commit, digest, "\n".join(bodies), "\n".join(entries))
 
@@ -256,7 +345,7 @@ def committed_matches(path, table):
 def controls(source):
     commit, digest, text = load(source)
     blocks = extract(text)
-    good = render(commit, digest, blocks)
+    good = render(commit, digest, blocks, text)
     status = 0
 
     def expect(what, fn, word):
@@ -278,6 +367,9 @@ def controls(source):
     expect("a section with a block fewer", lambda: extract(text.replace('<pre><code class="css">@namespace "http://www.w3.org/1999/xhtml";\n\nhtml, body', '<pre><code class="x">@namespace "http://www.w3.org/1999/xhtml";\n\nhtml, body', 1)), "classification was written")
     at = text.index(SECTION_START)
     expect("a quirks sentence that no longer says so", lambda: extract(text[:at] + text[at:].replace("<p>In <span>quirks mode</span>, the following rules", "<p>The following rules", 1)), "classification was written")
+    expect("a prose style of the content slot that changed", lambda: render(commit, digest, blocks, text.replace("display: block; content-visibility: hidden;</code>", "display: block;</code>", 1)), "do not differ")
+    expect("a prose sentence about the content slot gone", lambda: render(commit, digest, blocks, text.replace("When it does have the <code data-x=\"attr-details-open\">open</code> attribute, the", "The", 1)), "not as it was read")
+    expect("a shadow rule that is not one of the two", lambda: render(commit, digest, extract(text.replace(":host([open]) summary {", ":host([open]) p {", 1)), text), "not one of the two")
     expect("no Rendering heading", lambda: extract(text.replace(SECTION_START, "<h2>", 1)), "exactly once")
 
     def hashed():
@@ -325,7 +417,7 @@ def main():
     try:
         commit, digest, text = load(args.source)
         blocks = extract(text)
-        table = render(commit, digest, blocks)
+        table = render(commit, digest, blocks, text)
     except (Refusal, OSError) as e:
         sys.stderr.write("gen-html-ua-sheet: %s\n" % e)
         return 1

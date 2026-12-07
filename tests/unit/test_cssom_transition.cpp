@@ -537,6 +537,21 @@ TEST(CssomTransitionEvents, AnElementThatIsNotRenderedHasItsTransitionsCancelled
   EXPECT_EQ(frame(u, "#t"), "") << "cancelled before any frame saw it";
 }
 
+/* The content of a `details` is in the box of its `::details-content` (HTML): a `display: none` there is one on the way to the element. */
+TEST(CssomTransitionEvents, ContentOfADetailsWhoseContentSlotIsNotDisplayedIsNotRendered) {
+  Tr t(page("#t { width: 100px; transition: width 1s linear } #t.on { width: 200px } #d.off::details-content { display: none }", "<details id=d open><div id=t></div></details>"));
+  t.at(0);
+  t.flush("#t");
+  t.set_class("#t", "on");
+  t.flush("#t");
+  EXPECT_EQ(frame(t, "#t"), "run::width:0 start::width:0");
+  t.at(400);
+  t.set_class("#d", "off");
+  t.flush("#t");
+  EXPECT_EQ(frame(t, "#t"), "cancel::width:0.4");
+  EXPECT_EQ(frame(t, "#t"), "");
+}
+
 /* The element that fades out and then goes away: `transition: opacity, display allow-discrete` holds it rendered while `display` transitions (Transitions 2), so its opacity transition runs instead of being
    cancelled at the style change event; with no transition of `display` the element is not rendered and nothing runs. */
 TEST(CssomTransitionEvents, ADisplayTransitionKeepsAnElementThatGoesToDisplayNoneRendered) {

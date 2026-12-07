@@ -22,6 +22,7 @@
 #define GHOTI_IO_GMARK_CSS_CSS_HTML_UA_H
 
 #include <ghoti.io/markup/allocator.h>
+#include <ghoti.io/markup/css/css_computed.h>
 #include <ghoti.io/markup/css/css_core.h>
 #include <ghoti.io/markup/css/css_cssom_core.h>
 #include <ghoti.io/markup/css/css_registry.h>
@@ -62,6 +63,14 @@ extern "C" {
  * | GMARK_CSS_HTML_UA_ISO_8859_8 | "When the document's character encoding is ISO-8859-8" | user-agent origin, for such a document |
  * | GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS | "... as presentational hints" | **not registrable**: the hint origin of the cascade (css_cascade.h, `presentational_hint`) is not the user agent's |
  * | GMARK_CSS_HTML_UA_WIDGET_STATE | "... when being rendered as a drop-down box / with native, primitive or base appearance" | **not registrable**: conditioned on a state of the control that no selector says |
+ * | GMARK_CSS_HTML_UA_DETAILS_SHADOW | the `:host` rules of the shadow tree of `details`, as written (no `@namespace`) | **not registrable**: they are the sheet of that tree, not of a document |
+ *
+ * ## `details` and `summary`
+ *
+ * The shadow tree of `details` (HTML, "The details and summary elements") is not in a caller's tree. Its effects reach a consumer three ways. The standard sheet styles `details`, its first
+ * `summary` (a list item with a disclosure marker) and, from the Standard's prose, the `::details-content` pseudo-element: `display: block`, and `content-visibility: hidden` while there is no
+ * `open` attribute. A child of an HTML `details` other than that first `summary` inherits from `::details-content` (gmark_cssom_document_computed_style() and `getComputedStyle()` do it,
+ * whether or not the sheet is registered). A `details` with no `summary` child shows a default summary: gmark_cssom_document_html_default_summary_style() gives its style.
  *
  * The caller decides what the conditions are (the document's mode, its encoding): the library has no document-mode state to read here, and a second source of the same fact would be one
  * that can disagree. A kind that cannot be registered is still available as text (gmark_css_html_ua_sheet_text()) and as a compiled sheet (gmark_css_html_ua_sheet_new()); the
@@ -82,6 +91,7 @@ typedef enum {
   GMARK_CSS_HTML_UA_ISO_8859_8,             ///< The rules for a document whose character encoding is ISO-8859-8.
   GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS,   ///< The rules that apply as presentational hints (not a user-agent sheet).
   GMARK_CSS_HTML_UA_WIDGET_STATE,           ///< The rules for a form control in a rendering state (not a user-agent sheet).
+  GMARK_CSS_HTML_UA_DETAILS_SHADOW,         ///< The `:host` rules of the shadow tree of `details` (not a sheet of a document: they have no `@namespace`).
   GMARK_CSS_HTML_UA_KIND_COUNT              ///< Not a kind: the number of them.
 } GMARK_CSS_HTML_UA_Kind;
 
@@ -143,6 +153,29 @@ GMARK_API GMARK_CSS_Status gmark_css_html_ua_sheet_new(const GMARK_CSS_Registry 
  *   gmark_cssom_document_register_sheet().
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_document_register_html_ua_sheet(GMARK_CSSOM_Document * document, GMARK_CSS_HTML_UA_Kind kind, GMARK_CSS_Sheet ** out, GMARK_CSSOM_Outcome * outcome);
+
+/**
+ * @brief The computed style of the *default summary* of a `details` element: the `summary` its shadow tree shows when it has no `summary` child (HTML, "The details and summary elements").
+ *
+ * The default summary is no element of the caller's tree, so a consumer that lays out a `details` with no HTML `summary` child asks here for the style of the box it makes for it, and puts a text
+ * of its own in it (the Standard leaves the text to the implementation). The cascade is that of a `summary` with no attributes in the shadow tree: the declarations of the Standard's
+ * rules for a bare `summary`, then the shadow tree's `:host summary` rules (`list-style-type: disclosure-open` when the `details` has an `open` attribute). It inherits from the `details`, and
+ * no sheet of the document reaches it. The user-agent sheet need not be registered: these rules belong to the shadow tree. The `::marker` of it inherits from it.
+ *
+ * A `details` that has a `summary` child shows the first of them instead, and the caller does not ask; the function does not look. That child comes first, and the other children are the
+ * contents of the `::details-content` pseudo-element, whose style gmark_cssom_document_computed_style() gives.
+ *
+ * @param document The document. Not NULL; it needs an element interface with `local_name`, `namespace_uri` and `attribute`.
+ * @param details An HTML `details` element. Not NULL.
+ * @param pseudo NULL or empty for the default summary, or `"::marker"`.
+ * @param pseudo_length Its length.
+ * @param out Receives a style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when the `details` has no computed style (it is not rendered) or `pseudo` is another
+ *   pseudo-element or not one. Written only on success.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL argument, an element that is not an HTML `details`); GMARK_CSS_E_UNSUPPORTED (no element interface, a callback it lacks); the statuses of
+ *   gmark_cssom_document_computed_style().
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Document * document, const void * details, const char * pseudo, size_t pseudo_length,
+    GMARK_CSS_Computed_Style ** out);
 
 #ifdef __cplusplus
 }

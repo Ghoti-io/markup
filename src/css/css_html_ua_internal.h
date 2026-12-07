@@ -39,8 +39,16 @@ typedef struct {
   size_t blocks;
 } css_html_ua_entry;
 
+/// A declaration list as text.
+typedef struct {
+  const char * text;
+  size_t length;
+} css_html_ua_summary;
+
 extern const char gmark_css_tbl_html_ua_commit[];
 extern const char gmark_css_tbl_html_ua_sha256[];
 extern const css_html_ua_entry gmark_css_tbl_html_ua[GMARK_CSS_HTML_UA_KIND_COUNT];
+/// The cascade of the default summary of `details`: [0] while it has no `open` attribute, [1] with it.
+extern const css_html_ua_summary gmark_css_tbl_html_default_summary[2];
 
 #endif /* GHOTI_IO_GMARK_CSS_HTML_UA_INTERNAL_H */

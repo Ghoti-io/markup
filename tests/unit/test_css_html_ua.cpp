@@ -79,7 +79,7 @@ bool is_hex(const char * s, size_t n) {
 }
 
 const GMARK_CSS_HTML_UA_Kind kKinds[] = {GMARK_CSS_HTML_UA_STANDARD, GMARK_CSS_HTML_UA_QUIRKS, GMARK_CSS_HTML_UA_ISO_8859_8, GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS,
-                                         GMARK_CSS_HTML_UA_WIDGET_STATE};
+                                         GMARK_CSS_HTML_UA_WIDGET_STATE, GMARK_CSS_HTML_UA_DETAILS_SHADOW};
 
 /* ---- the text and the pin -------------------------------------------------------------------------------------------------------------------------------- */
 
@@ -89,7 +89,13 @@ TEST(CssHtmlUa, TheTextOfEveryKindIsTheStandardsAndBeginsWithTheXhtmlNamespace) 
     const char * text = gmark_css_html_ua_sheet_text(k, &length);
     ASSERT_NE(text, nullptr) << k;
     EXPECT_EQ(std::strlen(text), length) << k << ": terminated, with no NUL inside";
-    EXPECT_EQ(std::string(text, 44), "@namespace \"http://www.w3.org/1999/xhtml\";\n\n") << k;
+    if (k == GMARK_CSS_HTML_UA_DETAILS_SHADOW) {
+      EXPECT_EQ(std::string(text).find("@namespace"), std::string::npos) << "the Standard writes none for the shadow tree";
+      EXPECT_EQ(std::string(text, 13), ":host summary") << k;
+    }
+    else {
+      EXPECT_EQ(std::string(text, 44), "@namespace \"http://www.w3.org/1999/xhtml\";\n\n") << k;
+    }
     EXPECT_EQ(text[length - 1], '\n') << k << ": ends with a line end";
     EXPECT_EQ(std::string(text).find('\r'), std::string::npos) << k;
     EXPECT_EQ(std::string(text).find("@namespace", 10), std::string::npos) << k << ": one namespace rule, which has to come before every other rule";
@@ -105,12 +111,13 @@ TEST(CssHtmlUa, TheTextOfEveryKindIsTheStandardsAndBeginsWithTheXhtmlNamespace) 
 }
 
 TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
-  // tools/css/gen-html-ua-sheet.py EXPECTED: 37 blocks of the Rendering section, and the 38th, the shadow tree of `details`, in no sheet
+  // tools/css/gen-html-ua-sheet.py EXPECTED: the 38 blocks of the Rendering section; the 38th, the shadow tree of `details`, is a kind of its own
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_STANDARD), 19u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_QUIRKS), 5u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_ISO_8859_8), 1u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_DETAILS_SHADOW), 1u);
 }
 
 TEST(CssHtmlUa, ThePinIsACommitAndTheHashOfTheFileItNames) {
@@ -124,6 +131,8 @@ TEST(CssHtmlUa, EachKindHoldsTheRulesTheStandardSaysAreExpectedForIt) {
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_STANDARD, ":heading(1) { margin-block: 0.67em; font-size: 2.00em; }"));
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_STANDARD, "@media (scripting) {\n  noscript { display: none !important; }\n}"));
   EXPECT_FALSE(has(GMARK_CSS_HTML_UA_STANDARD, ":host summary")) << "the shadow tree of details belongs to no sheet of a document";
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_DETAILS_SHADOW, ":host([open]) summary {"));
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_STANDARD, "details::details-content { display: block; }\ndetails:not([open])::details-content { content-visibility: hidden; }"));
   EXPECT_FALSE(has(GMARK_CSS_HTML_UA_STANDARD, "pre[wrap]")) << "a presentational hint is not a user-agent rule";
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS, "pre[wrap] { white-space: pre-wrap; }"));
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_QUIRKS, "form { margin-block-end: 1em; }"));
@@ -168,12 +177,12 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
   }
 }
 
-/* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 341, 9, 49, 203
-   and 21, and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+/* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 343, 9, 49, 203,
+   21 and 2, and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {341, 9, 49, 203, 21};
-  const size_t emptied[] = {2, 0, 0, 0, 0};
+  const size_t selectors[] = {343, 9, 49, 203, 21, 2};
+  const size_t emptied[] = {2, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
     GMARK_CSS_HTML_UA_Report r;
@@ -330,6 +339,7 @@ TEST(CssHtmlUa, ASheetThatIsNotAUserAgentSheetIsRefusedAndRegistersNothing) {
   GMARK_CSSOM_Outcome o{};
   EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS, &sheet, &o), GMARK_CSS_E_INVALID) << "the hint origin is not the user agent's";
   EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_WIDGET_STATE, &sheet, nullptr), GMARK_CSS_E_INVALID) << "conditioned on the state of a control";
+  EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_DETAILS_SHADOW, &sheet, nullptr), GMARK_CSS_E_INVALID) << "the sheet of a shadow tree";
   EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_KIND_COUNT, &sheet, nullptr), GMARK_CSS_E_INVALID);
   EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(nullptr, GMARK_CSS_HTML_UA_STANDARD, &sheet, nullptr), GMARK_CSS_E_INVALID);
   EXPECT_EQ(sheet, reinterpret_cast<GMARK_CSS_Sheet *>(0x1));

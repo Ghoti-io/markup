@@ -1,0 +1,3 @@
+# tools/css/plant-html-hints.py: the programs the plants of CSS_HTML_UA_PLANTS name. Columns (tab separated): key, source under tests/unit/.
+details	test_css_html_details.cpp
+transition	test_cssom_transition.cpp

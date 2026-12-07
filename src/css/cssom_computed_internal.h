@@ -139,6 +139,7 @@ typedef struct css_cmps {
   bool dv_valid;                      ///< `dv_*` is the state the last gmark_cssom_document_computed_style_document_version() saw.
   uint64_t dv_version, dv_gen, dv_tree, dv_epoch, dv_cepoch, dv_time;
   bool anim_failed;                   ///< The animation time callback of the layout failed in the style being computed (the failure note names it).
+  GMARK_CSS_Selector_List * details_content;   ///< `::details-content`, parsed at the first element under a `details` (owned); NULL until then.
 } css_cmps;
 
 /// A compute context that a registration change replaced after the document had handed it out, and the registrations it borrows.

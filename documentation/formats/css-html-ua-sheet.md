@@ -46,8 +46,7 @@ the kind's blocks, in the order of the Standard.
 | `GMARK_CSS_HTML_UA_ISO_8859_8` | 1 | "When the document's character encoding is ISO-8859-8, the following rules are additionally expected to apply, following those above" | yes: for such a document |
 | `GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS` | 6 | "... expected to apply, as presentational hints" | no |
 | `GMARK_CSS_HTML_UA_WIDGET_STATE` | 6 | "... when they are being rendered as a drop-down box / as a list box / with native, primitive or base appearance" | no |
-
-The 38th block of the section, the styles of the shadow tree of `details` (`:host summary`), is for a tree that belongs to the element, not to a document, and is in no sheet.
+| `GMARK_CSS_HTML_UA_DETAILS_SHADOW` | 1 | "The third child element is either a `link` or `style` element with the following styles for the default summary" | no |
 
 * **Register what applies.** The library has no document-mode or encoding state to read, and a second source of a fact the caller already has is one that can disagree: the caller
   registers `GMARK_CSS_HTML_UA_QUIRKS` for a document in quirks mode (after the standard sheet, so its rules come later in the user-agent origin, as "also expected to apply" says),
@@ -58,6 +57,32 @@ The 38th block of the section, the styles of the shadow tree of `details` (`:hos
   hints the section states in prose are applied by their own opt-in, \ref format_css_html_hints "HTML presentational hints". The kind is also available as text and as a compiled sheet.
 * **The widget-state rules are conditioned on a state no selector says**: a `select` rendered as a drop-down box with base appearance is a state of the control, not of the element's
   attributes. The kind is not registrable for the same reason, and is available as text and as a compiled sheet for a caller that knows the state.
+
+## `details` and `summary`
+
+The Standard renders a `details` through a shadow tree of the element: a first slot that takes the first `summary` child (and holds a default summary when there is none), and a second slot,
+matched by `::details-content`, that takes every other child. A caller's tree has no such shadow tree (a Markup tree has none), so the library does the parts of it that the cascade shows:
+
+* **The rules of the content slot** are part of the standard sheet, written from the Standard's prose: `details::details-content { display: block; }` and
+  `details:not([open])::details-content { content-visibility: hidden; }`. They are user-agent declarations, so an author's `::details-content` rule beats them, as in both browsers.
+* **Inheritance.** In the CSSOM computed style (css_cssom_computed.h), a child of an HTML `details` that the first slot does not take inherits from the `::details-content` of the
+  `details`, whether or not the sheet is registered, and is blockified by it. The first `summary` child inherits from the `details`. A resolved value that asks whether a box is generated
+  and the transition tracker see a `display: none` of the slot. A caller who models the shadow tree itself (an inheritance parent that is not the tree parent, an assigned slot, or a
+  shadow tree on the `details`) is left to it. The element interface needs `local_name` and `namespace_uri`, and `previous_sibling` to tell the first `summary`.
+* **The default summary** has no node, so its style is asked for: `gmark_cssom_document_html_default_summary_style()` gives the style (or that of its `::marker`) that the rules for
+  `summary` and for `:host summary` make over the style of the `details`. No sheet of the document reaches it, as no document selector reaches into a user-agent shadow tree. Its text is
+  the caller's ("implementation-defined (and probably locale-specific)").
+* **The shadow tree's rules** are available as text (`GMARK_CSS_HTML_UA_DETAILS_SHADOW`), as the Standard writes them, with no `@namespace`; registering the kind is GMARK_CSS_E_INVALID.
+
+A layout builds the boxes of a `details` in the order of the shadow tree: the first `summary` child (or the default summary), then the `::details-content` box with every other child,
+text included, in tree order.
+
+Not covered:
+
+* **`::details-content` is not a query container.** Both browsers let `container-type` on it establish one, and `style()` queries of the content see its values. The container-query
+  interface (css_container.h) names containers by element, so here a query of the content goes to the `details` and above, and a custom property or `container-type` set on the
+  pseudo-element alone does not answer it.
+* **gmark_css_compute_element()** computes from a caller's declaration source and element interface alone; it knows no pseudo-element and so no content slot.
 
 ## What the library does not take
 
