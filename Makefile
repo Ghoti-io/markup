@@ -2130,7 +2130,7 @@ check-css-html-ua:
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/html-standard,tools/css/fetch.sh); \
 	python3 -I tools/css/gen-html-ua-sheet.py --check --controls
 
-check-css-html-hints: ## Fail if a rule or paragraph of the pinned Rendering section about attributes is not claimed exactly once by tools/css/html_hints_inventory.tsv, and show the check refuse each planted defect
+check-css-html-hints: ## Fail if a rule or requirement of the pinned Rendering section is not claimed exactly once by the inventories in tools/css/, and show the check refuse each planted defect
 check-css-html-hints:
 	@$(REQUIRE_PYTHON3); \
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/html-standard,tools/css/fetch.sh); \
@@ -2217,7 +2217,7 @@ check-css-compute-plants: $(APP_DIR)/$(STATIC_TARGET)
 	@$(REQUIRE_PYTHON3); \
 	PREFIX="$(PREFIX)" DEP_PCS="$(DEP_PCS)" ARCHIVE="$(APP_DIR)/$(STATIC_TARGET)" python3 tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS
 
-check-css-html-ua-plants: ## Plant a defect in what the cascade does for details and summary and show the tests that must see it fail
+check-css-html-ua-plants: ## Plant a defect in what the cascade does for details, summary and the prose rules of the Rendering section and show the tests that must see it fail
 check-css-html-ua-plants: $(APP_DIR)/$(STATIC_TARGET)
 	@$(REQUIRE_PYTHON3); \
 	PREFIX="$(PREFIX)" DEP_PCS="$(DEP_PCS)" ARCHIVE="$(APP_DIR)/$(STATIC_TARGET)" python3 tools/css/plant-html-hints.py --list CSS_HTML_UA_PLANTS

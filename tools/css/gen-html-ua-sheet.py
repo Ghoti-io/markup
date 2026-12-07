@@ -251,11 +251,57 @@ def default_summary(blocks):
     return "; ".join(closed), "; ".join(closed + opened)
 
 
-def sheets(blocks, content_rules):
+# The user-agent rules the Standard states in prose that no selector can say: the library applies them as declarations of its own (src/css/css_html_ua.c), so the sentences they were written from
+# are checked here. The elements with default margins are read from the sentence that lists them.
+MARGIN_LIST = "The elements with default margins are the following elements: "
+CONDITIONAL_SENTENCES = (
+    "User agents are expected to have a rule in their user agent style sheet that matches th elements that have a parent node whose computed value for the 'text-align' property is its initial value, "
+    "whose declaration block consists of just a single declaration that sets the 'text-align' property to the value 'center'.",
+    "A node is substantial if it is a text node that is not inter-element whitespace, or if it is an element node.",
+    "A node is blank if it is an element that contains no substantial nodes.",
+    "In quirks mode, any element with default margins that is the child of a body, td, or th element and has no substantial previous siblings is expected to have a user-agent level style sheet "
+    "rule that sets its 'margin-block-start' property to zero.",
+    "In quirks mode, any element with default margins that is the child of a body, td, or th element, has no substantial previous siblings, and is blank, is expected to have a user-agent level "
+    "style sheet rule that sets its 'margin-block-end' property to zero also.",
+    "In quirks mode, any element with default margins that is the child of a td or th element, has no substantial following siblings, and is blank, is expected to have a user-agent level style "
+    "sheet rule that sets its 'margin-block-start' property to zero.",
+    "In quirks mode, any p element that is the child of a td or th element and has no substantial following siblings, is expected to have a user-agent level style sheet rule that sets its "
+    "'margin-block-end' property to zero.",
+)
+TEXT_STATE_SENTENCE = ("When an input element's dir attribute is in the auto state and its type attribute is in the Text state, then the user agent is expected to act as if it had a "
+                       "user-agent-level style sheet rule setting the 'unicode-bidi' property to 'plaintext'.")
+
+
+def default_margin_elements(text):
+    words = plain(text)
+    for sentence in CONDITIONAL_SENTENCES:
+        if words.count(sentence) != 1:
+            raise Refusal("a sentence the conditional rules were written from is not there as it was read: %s" % sentence[:90])
+    listed = re.search(re.escape(MARGIN_LIST) + r"([a-z0-9, ]+)\.", words)
+    if not listed:
+        raise Refusal("the list of the elements with default margins is not as it was read")
+    return [n.strip() for n in listed.group(1).split(",")]
+
+
+def input_text_state_rule(text):
+    """The rule for an `input` in the Text state with `dir=auto`, which is every `type` that is no keyword of another state (a missing or unknown value is the Text state)."""
+    if plain(text).count(TEXT_STATE_SENTENCE) != 1:
+        raise Refusal("the sentence about the unicode-bidi of an input in the Text state is not there as it was read")
+    table = re.search(r'<table id="attr-input-type-keywords">.*?</table>', text, flags=re.S)
+    keywords = re.findall(r'data-x="attr-input-type-[a-z-]+-keyword">([a-z-]+)</code>', table.group(0)) if table else []
+    if len(keywords) != len(set(keywords)) or "text" not in keywords or len(keywords) < 20:
+        raise Refusal("the table of the input type keywords is not as it was read")
+    others = ", ".join("[type=%s i]" % k for k in keywords if k != "text")
+    return ("/* the prose rule for input elements whose type attribute is in the Text state */\n"
+            "input[dir=auto i]:not(%s) {\n  unicode-bidi: plaintext;\n}\n" % others)
+
+
+def sheets(blocks, content_rules, text_state_rule):
     out = {}
     for c in CLASSES:
         bodies = []
         placed = 0
+        bidi = 0
         for b in blocks:
             if b["class"] == c:
                 body = b["css"]
@@ -268,9 +314,14 @@ def sheets(blocks, content_rules):
                 if c == "standard" and "details > summary:first-of-type" in body:
                     body += content_rules
                     placed += 1
+                if c == "standard" and "input[dir=auto i]:is(" in body:
+                    body += text_state_rule
+                    bidi += 1
                 bodies.append(body)
         if c == "standard" and placed != 1:
             raise Refusal("the block of details and summary is not there exactly once, so the rules of ::details-content have no place")
+        if c == "standard" and bidi != 1:
+            raise Refusal("the block of bidirectional text is not there exactly once, so the rule of the Text state has no place")
         if c == "details-shadow":
             out[c] = "\n".join(bodies), len(bodies)
         else:
@@ -289,7 +340,8 @@ def carray(text):
 
 
 def render(commit, digest, blocks, text):
-    made = sheets(blocks, details_content_rules(text))
+    made = sheets(blocks, details_content_rules(text), input_text_state_rule(text))
+    margins = default_margin_elements(text)
     summaries = default_summary(blocks)
     entries = []
     bodies = []
@@ -324,7 +376,13 @@ const css_html_ua_summary gmark_css_tbl_html_default_summary[2] = {
   {css_html_ua_default_summary_closed_text, sizeof css_html_ua_default_summary_closed_text - 1},
   {css_html_ua_default_summary_open_text, sizeof css_html_ua_default_summary_open_text - 1}
 };
-""" % (digest, commit, digest, "\n".join(bodies), "\n".join(entries))
+
+/* the elements with default margins of the margin collapsing quirks */
+const char * const gmark_css_tbl_html_default_margin_elements[] = {
+%s,
+  NULL
+};
+""" % (digest, commit, digest, "\n".join(bodies), "\n".join(entries), ",\n".join('  "%s"' % n for n in margins))
 
 
 def load(source):
@@ -370,6 +428,10 @@ def controls(source):
     expect("a prose style of the content slot that changed", lambda: render(commit, digest, blocks, text.replace("display: block; content-visibility: hidden;</code>", "display: block;</code>", 1)), "do not differ")
     expect("a prose sentence about the content slot gone", lambda: render(commit, digest, blocks, text.replace("When it does have the <code data-x=\"attr-details-open\">open</code> attribute, the", "The", 1)), "not as it was read")
     expect("a shadow rule that is not one of the two", lambda: render(commit, digest, extract(text.replace(":host([open]) summary {", ":host([open]) p {", 1)), text), "not one of the two")
+    expect("a margin quirk sentence that changed", lambda: render(commit, digest, blocks, text.replace("'margin-block-end'</span> property to zero also", "'margin-block-end'</span> property to nothing also", 1)), "conditional rules were written from")
+    expect("a th centering sentence that changed", lambda: render(commit, digest, blocks, text.replace("matches <code>th</code> elements that have a parent", "matches <code>td</code> elements that have a parent", 1)), "conditional rules were written from")
+    expect("a Text state sentence that changed", lambda: render(commit, digest, blocks, text.replace("property to 'plaintext'.</p>", "property to 'isolate'.</p>", 1)), "Text state is not there")
+    expect("a table of input keywords gone", lambda: render(commit, digest, blocks, text.replace('<table id="attr-input-type-keywords">', "<table>", 1)), "input type keywords")
     expect("no Rendering heading", lambda: extract(text.replace(SECTION_START, "<h2>", 1)), "exactly once")
 
     def hashed():

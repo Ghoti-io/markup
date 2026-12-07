@@ -30,6 +30,7 @@
 #include "css_compute_internal.h"
 #include "css_container_reads.h"
 #include "css_html_hints_internal.h"
+#include "css_html_ua_internal.h"
 #include "css_match_internal.h"
 
 #include <ghoti.io/markup/css/css_presentation.h>
@@ -569,8 +570,28 @@ static GMARK_CSS_Status content_normal_is_none(const GMARK_CSS_Compute_Context *
 
 /// The candidates of one element: the style rules that match it, the presentation attributes, the `style` attribute and the caller's entries. `*early` is set when a failure was reported
 /// and the set is already freed (b->set is then NULL); on another failure the set is left for the caller to free.
-static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, const GMARK_CSS_Style_Entry * entries, size_t count,
-    bool * early) {
+/** One declaration of a user-agent rule the Standard states in prose (css_html_ua_internal.h) into the set: user-agent origin, after the rules of the sheets. */
+static GMARK_CSS_Status add_ua_prose(void * user, const char * property, const char * value, unsigned class_count, unsigned type_count) {
+  build * b = user;
+  GMARK_CSS_Cascade_Entry keys;
+  memset(&keys, 0, sizeof keys);
+  keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;
+  keys.specificity = gmark_css_specificity_make(0, class_count, type_count);
+  keys.sheet = UINT32_MAX;
+  keys.declaration = b->ordinal++;
+  GMARK_CSS_Property_Options po;
+  memset(&po, 0, sizeof po);
+  po.allocator = &b->cc->alloc;
+  GMARK_CSS_Property_Outcome outcome = GMARK_CSS_PROP_RESULT_UNKNOWN;
+  GMARK_CSS_Cascade_Result cr;
+  memset(&cr, 0, sizeof cr);
+  b->work++;
+  const GMARK_CSS_Status st = gmark_css_candidates_add_text(b->set, &keys, property, strlen(property), value, strlen(value), &po, &outcome, &cr);
+  return st == GMARK_CSS_OK ? st : fail_cascade(b, st, &cr);
+}
+
+static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, const GMARK_CSS_Computed_Style * parent,
+    const GMARK_CSS_Style_Entry * entries, size_t count, bool * early) {
   const GMARK_CSS_Compute_Context * context = b->cc;
   const GMARK_CSS_Style_Options * options = b->options;
   *early = false;
@@ -604,8 +625,15 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
       *early = true;
       return fail(b, st, rr.name, strlen(rr.name), rr.detail);
     }
+    if (!options->pseudo) {
+      const char * callback = NULL;
+      st = css_html_ua_prose_rules(iface, element, context->registry, parent, css_rule_index_html_ua_kinds(options->rules), add_ua_prose, b, &callback);
+      if (st != GMARK_CSS_OK && callback) {
+        st = fail(b, st, callback, strlen(callback), "the element interface lacks a callback the user-agent rules of the HTML Standard need");
+      }
+    }
   }
-  if (options->sources & GMARK_CSS_STYLE_PRESENTATION_ATTRIBUTES) {
+  if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_PRESENTATION_ATTRIBUTES)) {
     st = add_presentation_attributes(b, iface, element);
   }
   if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS) && !options->pseudo) {
@@ -677,7 +705,7 @@ static GMARK_CSS_Status style_roll_back(void * user, const char * name, size_t n
   rb.cc = r->cc;
   rb.options = r->options;
   bool early = false;
-  GMARK_CSS_Status st = fill_candidates(&rb, r->element, r->iface, r->entries, r->count, &early);
+  GMARK_CSS_Status st = fill_candidates(&rb, r->element, r->iface, r->parent, r->entries, r->count, &early);
   GMARK_CSS_Tree * tree = NULL;
   char * text = NULL;
   if (st == GMARK_CSS_OK) {
@@ -827,7 +855,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
     return fail(&b, GMARK_CSS_E_UNSUPPORTED, "attribute", 9, "the context has no element interface to read attributes through");
   }
   bool early = false;
-  GMARK_CSS_Status st = fill_candidates(&b, element, iface, entries, count, &early);
+  GMARK_CSS_Status st = fill_candidates(&b, element, iface, parent_style, entries, count, &early);
   if (early) {
     return st;
   }

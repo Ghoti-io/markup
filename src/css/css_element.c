@@ -66,6 +66,7 @@ static const char * const callback_names[GMARK_CSS_ELEMENT_CB_COUNT] = {
   [GMARK_CSS_ELEMENT_CB_CUSTOM_STATE] = "custom_state",
   [GMARK_CSS_ELEMENT_CB_COLUMN_CELL] = "column_cell",
   [GMARK_CSS_ELEMENT_CB_TOP_LAYER] = "top_layer",
+  [GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS] = "substantial_siblings",
 };
 
 const char * gmark_css_element_callback_name(GMARK_CSS_Element_Callback callback) {
@@ -106,6 +107,7 @@ static size_t field_end(GMARK_CSS_Element_Callback cb) {
   case GMARK_CSS_ELEMENT_CB_CUSTOM_STATE: return END(custom_state);
   case GMARK_CSS_ELEMENT_CB_COLUMN_CELL: return END(column_cell);
   case GMARK_CSS_ELEMENT_CB_TOP_LAYER: return END(top_layer);
+  case GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS: return END(substantial_siblings);
   default: return (size_t)-1;
   }
 #undef END
@@ -146,6 +148,7 @@ bool gmark_css_element_has(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_
   case GMARK_CSS_ELEMENT_CB_CUSTOM_STATE: return iface->custom_state != NULL;
   case GMARK_CSS_ELEMENT_CB_COLUMN_CELL: return iface->column_cell != NULL;
   case GMARK_CSS_ELEMENT_CB_TOP_LAYER: return iface->top_layer != NULL;
+  case GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS: return iface->substantial_siblings != NULL;
   default: return false;
   }
 }
@@ -331,6 +334,19 @@ GMARK_CSS_Status gmark_css_element_get_top_layer(const GMARK_CSS_Element_Interfa
     return element_done(result, GMARK_CSS_E_INVALID, NULL);
   }
   *out = iface->top_layer(iface->user, element);
+  return element_done(result, GMARK_CSS_OK, NULL);
+}
+
+GMARK_CSS_Status gmark_css_element_get_substantial_siblings(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
+    uint32_t * out, GMARK_CSS_Element_Result * result) {
+  GMARK_CSS_Status st = element_need(iface, GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS, result);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (!out) {
+    return element_done(result, GMARK_CSS_E_INVALID, NULL);
+  }
+  *out = iface->substantial_siblings(iface->user, element);
   return element_done(result, GMARK_CSS_OK, NULL);
 }
 

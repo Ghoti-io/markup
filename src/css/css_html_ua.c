@@ -27,6 +27,7 @@
 #include <ghoti.io/markup/css/css_html_ua.h>
 
 #include "css_html_ua_internal.h"
+#include "css_sheet_internal.h"
 #include "cssom_internal.h"
 
 #include <string.h>
@@ -91,10 +92,121 @@ GMARK_CSS_Status gmark_css_html_ua_sheet_new(const GMARK_CSS_Registry * registry
     r->status = st;
     return st;
   }
+  sheet->html_ua = (uint8_t)((unsigned)kind + 1u);
   r->diagnostics = gmark_css_sheet_diagnostic_total(sheet);
   r->rules = gmark_css_sheet_record_count(sheet);
   r->status = GMARK_CSS_OK;
   *out = sheet;
+  return GMARK_CSS_OK;
+}
+
+/* ---- the rules the Standard states in prose --------------------------------------------------------------- */
+
+/// Whether the element is an HTML element, `*name` its local name then.
+static GMARK_CSS_Status html_name(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, GMARK_CSS_String * name, bool * html, const char ** callback) {
+  static const char ns[] = "http://www.w3.org/1999/xhtml";
+  *html = false;
+  GMARK_CSS_String uri = {NULL, 0};
+  bool found = false;
+  GMARK_CSS_Status st = gmark_css_element_get_namespace_uri(iface, element, &uri, &found, NULL);
+  if (st != GMARK_CSS_OK) {
+    *callback = "namespace_uri";
+    return st;
+  }
+  if (!found || uri.length != sizeof ns - 1 || memcmp(uri.data, ns, uri.length) != 0) {
+    return GMARK_CSS_OK;
+  }
+  st = gmark_css_element_get_local_name(iface, element, name, html, NULL);
+  if (st != GMARK_CSS_OK) {
+    *callback = "local_name";
+  }
+  return st;
+}
+
+static bool is(const GMARK_CSS_String * s, const char * name) {
+  return s->length == strlen(name) && memcmp(s->data, name, s->length) == 0;
+}
+
+/// "a rule in their user agent style sheet that matches th elements that have a parent node whose computed value for the 'text-align' property is its initial value": the longhand that holds
+/// what `text-align` says of every line but the last, which is what both browsers ask.
+static GMARK_CSS_Status th_center(const GMARK_CSS_Registry * registry, const GMARK_CSS_Computed_Style * parent, css_html_ua_emit emit, void * user) {
+  const GMARK_CSS_Property_Id all = gmark_css_registry_find_property(registry, "text-align-all", 14);
+  const GMARK_CSS_Value * v = all && parent ? gmark_css_computed_root(parent, all) : NULL;
+  if (!v || v->kind != GMARK_CSS_VAL_KEYWORD || v->text.length != 5 || memcmp(v->text.data, "start", 5) != 0) {
+    return GMARK_CSS_OK;
+  }
+  return emit(user, "text-align", "center", 0, 1);
+}
+
+/// "Margin collapsing quirks": the margins of an element with default margins at the start or the end of a `body`, `td` or `th`.
+static GMARK_CSS_Status margin_quirks(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_String * name, css_html_ua_emit emit, void * user,
+    const char ** callback) {
+  GMARK_CSS_Element_Handle parent = NULL;
+  GMARK_CSS_Status st = gmark_css_element_get_parent(iface, element, &parent, NULL);
+  if (st != GMARK_CSS_OK) {
+    *callback = "parent";
+    return st;
+  }
+  if (!parent) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_String pn = {NULL, 0};
+  bool html = false;
+  st = html_name(iface, parent, &pn, &html, callback);
+  if (st != GMARK_CSS_OK || !html) {
+    return st;
+  }
+  const bool cell = is(&pn, "td") || is(&pn, "th");
+  if (!cell && !is(&pn, "body")) {
+    return GMARK_CSS_OK;
+  }
+  const bool p = is(name, "p");   /* read before the next callback: a string a callback returns is good until the next call */
+  uint32_t siblings = 0, content = 0;
+  st = gmark_css_element_get_substantial_siblings(iface, element, &siblings, NULL);
+  if (st != GMARK_CSS_OK) {
+    *callback = "substantial_siblings";
+    return st;
+  }
+  st = gmark_css_element_get_child_content(iface, element, &content, NULL);
+  if (st != GMARK_CSS_OK) {
+    *callback = "child_content";
+    return st;
+  }
+  const bool blank = (content & (GMARK_CSS_CHILD_ELEMENT | GMARK_CSS_CHILD_TEXT_NONSPACE)) == 0;
+  const bool first = !(siblings & GMARK_CSS_SUBSTANTIAL_BEFORE);
+  const bool last = !(siblings & GMARK_CSS_SUBSTANTIAL_AFTER);
+  /* the specificity of `body > p:first-node`: above every rule of the sheets that gives these elements a margin */
+  if (first || (cell && last && blank)) {
+    st = emit(user, "margin-block-start", "0", 2, 1);
+  }
+  if (st == GMARK_CSS_OK && ((first && blank) || (cell && last && p))) {
+    st = emit(user, "margin-block-end", "0", 2, 1);
+  }
+  return st;
+}
+
+GMARK_CSS_Status css_html_ua_prose_rules(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_Registry * registry,
+    const GMARK_CSS_Computed_Style * parent, unsigned kinds, css_html_ua_emit emit, void * user, const char ** callback) {
+  const bool standard = (kinds & (1u << GMARK_CSS_HTML_UA_STANDARD)) != 0;
+  const bool quirks = (kinds & (1u << GMARK_CSS_HTML_UA_QUIRKS)) != 0;
+  if ((!standard && !quirks) || !iface || !element || !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_LOCAL_NAME) ||
+      !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_NAMESPACE_URI)) {
+    return GMARK_CSS_OK;   /* without names no selector of the sheets matches either */
+  }
+  GMARK_CSS_String name = {NULL, 0};
+  bool html = false;
+  const GMARK_CSS_Status st = html_name(iface, element, &name, &html, callback);
+  if (st != GMARK_CSS_OK || !html) {
+    return st;
+  }
+  if (standard && is(&name, "th")) {
+    return th_center(registry, parent, emit, user);
+  }
+  for (size_t i = 0; quirks && gmark_css_tbl_html_default_margin_elements[i]; i++) {
+    if (is(&name, gmark_css_tbl_html_default_margin_elements[i])) {
+      return margin_quirks(iface, element, &name, emit, user, callback);
+    }
+  }
   return GMARK_CSS_OK;
 }
 

@@ -33,6 +33,7 @@
 #include "css_container_internal.h"
 #include "css_container_reads.h"
 #include "css_html_hints_internal.h"
+#include "css_html_ua_internal.h"
 #include "css_pseudo_apply.h"
 #include "css_registry_internal.h"
 #include "css_sheet_internal.h"
@@ -127,6 +128,7 @@ struct GMARK_CSS_Rule_Index {
   bool frozen, failed, has_shadow;
   bool has_starting; ///< some sheet has an `@starting-style` rule (gmark_css_rule_index_has_starting_style())
   bool has_part; ///< some sheet, a document's too, has a rule ending in `::part()`: it reaches into shadow trees whether or not one has a sheet of its own
+  unsigned html_ua; ///< the kinds of the HTML Standard's sheets held in the user-agent origin, bits `1u << kind` (css_rule_index_html_ua_kinds())
   bool has_pseudo_subject; ///< some rule has a pseudo-element in the compound that is its subject (gmark_css_rule_index_has_pseudo_element_rules())
 };
 
@@ -777,7 +779,14 @@ GMARK_CSS_Status gmark_css_rule_index_add_sheet(GMARK_CSS_Rule_Index * x, GMARK_
   // the index owns the sheet it was given (the sheets it imports are owned by it); the top sheet's placement is the last one made
   gmark_css_sheet_retain(sheet);
   x->pls[x->npl - 1]->owned = true;
+  if (reg->origin == GMARK_CSS_ORIGIN_USER_AGENT && sheet->html_ua) {
+    x->html_ua |= 1u << (sheet->html_ua - 1u);
+  }
   return GMARK_CSS_OK;
+}
+
+unsigned css_rule_index_html_ua_kinds(const GMARK_CSS_Rule_Index * index) {
+  return index ? index->html_ua : 0;
 }
 
 GMARK_CSS_Status css_rule_index_add_hint_sheet(GMARK_CSS_Rule_Index * x, GMARK_CSS_Sheet * sheet, GMARK_CSS_Rule_Index_Result * res) {

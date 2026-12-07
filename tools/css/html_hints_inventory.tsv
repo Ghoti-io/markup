@@ -61,7 +61,7 @@ row	font-size	implemented	text:When a font element has a size attribute || text:
 probe	font-size	font-size	48px	<font id=x size=7></font>
 probe	font-size	font-size	19.2px	<font id=x size=+1></font>
 probe	font-size	font-size	12px	<font id=x size=-9></font>
-row	input-dir-auto	not-applicable	text:When an input element's dir attribute is in the auto state	A user-agent-level rule, not a presentational hint; not in the shipped user-agent sheet (it is prose, and conditioned on dir=auto in the Text state)
+row	input-dir-auto	implemented	text:When an input element's dir attribute is in the auto state	A user-agent-level rule, not a presentational hint: tools/css/gen-html-ua-sheet.py writes it into the standard sheet; tests/unit/test_css_html_prose.cpp
 row	input-fields	not-applicable	text:Input fields (i.e. textarea elements	A requirement on the editing interface, no style
 row	list-type-1	implemented	css:ol[type="1"]	-
 probe	list-type-1	list-style-type	decimal	<ol type=1 id=x></ol>
@@ -281,7 +281,7 @@ row	canvas-aspect-ratio	implemented	text:map to the aspect-ratio property on can
 probe	canvas-aspect-ratio	aspect-ratio	auto 300 / 150	<canvas id=x width=300 height=150></canvas>
 row	images-rendering	not-applicable	text:according to the first applicable rules from the f || text:the element has no alt attribute, or || text:already has natural dimensions (e.g., from the dimension attributes	Which box an image makes from its loading state: layout
 row	image-maps	not-applicable	text:if an area element has a style attribute	An example of the cursor of image map shapes
-row	details-shadow	not-applicable	text:This element is expected to have its style attribute set to || text:Because the slots are hidden inside a shadow tree	The style attribute of a slot in the shadow tree of details, which the caller's tree builds
+row	details-shadow	implemented	text:This element is expected to have its style attribute set to || text:Because the slots are hidden inside a shadow tree	The style attribute of the content slot, written by tools/css/gen-html-ua-sheet.py as the ::details-content rules of the standard sheet; tests/unit/test_css_html_details.cpp
 row	widgets-text	not-applicable	text:state is a devolvable widget . Its native appearance is expected to render as an 'inline-block' box depicting a one || text:Text , Telephone , URL , or Email state, is a devolvable || text:used value of the 'line-height' property must be a length value || text:If these text controls provide a text selection || text:is an element with default preferred size , and user agents are expected to apply the 'field-sizing' CSS prop || text:If the 'field-sizing' property on the element has a computed value of 'content' , the inline size is determined	The widgets' rendering and intrinsic size: layout
 row	input-size	not-applicable	text:If the element has a size attribute, and parsing that attribute's value	The default preferred size of a text control, not a computed value (gmark_css_html_parse_non_negative_integer() reads it)
 row	widgets-date	not-applicable	text:depicting a date control || text:depicting a month control || text:depicting a week control || text:depicting a time control || text:depicting a local date and time || text:depicting a number control || text:is expected to be about one line high || text:depicting a slider || text:shown as tick marks on the slider	How the control is drawn

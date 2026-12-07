@@ -169,6 +169,7 @@ struct GMARK_CSS_Sheet {
   size_t ndiags, capdiags, diag_total;
   size_t bytes;
   bool quirks;
+  uint8_t html_ua;                      ///< A sheet of the HTML Standard's Rendering section (gmark_css_html_ua_sheet_new()): its kind plus one; 0 for any other.
   bool uses_mixins;                     ///< The sheet, or a sheet it imports, has an `@apply` that was expanded or looked for a mixin: what it compiled to depends on the `@mixin` rules it was given.
 };
 

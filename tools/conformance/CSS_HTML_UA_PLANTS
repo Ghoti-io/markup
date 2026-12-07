@@ -1,4 +1,5 @@
-# tools/css/plant-html-hints.py --list CSS_HTML_UA_PLANTS: planted defects of what the cascade does for `details` and `summary` (css_html_ua.h), each seen to fail. Columns (tab separated): name,
+# tools/css/plant-html-hints.py --list CSS_HTML_UA_PLANTS: planted defects of what the cascade does for `details` and `summary` and for the rules the Standard
+# states in prose (css_html_ua.h), each seen to fail. Columns (tab separated): name,
 # file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_HTML_UA_PROGRAMS that must fail.
 content-inherits-from-the-details	cssom_computed.c	  if (!content) {\n    *out =	  if (true) {\n    *out =	details
 first-summary-is-content	cssom_computed.c	if (st != GMARK_CSS_OK || !earlier) {	if (st != GMARK_CSS_OK) {	details
@@ -9,3 +10,12 @@ transitions-run-under-a-hidden-slot	cssom_computed.c	if (!hidden && i + 1 < n) {
 default-summary-never-open	cssom_computed.c	default_summary_block(core, open, &block)	default_summary_block(core, false, &block)	details
 default-summary-does-not-inherit	cssom_computed.c	gmark_css_compute_style(cs->ctx, block, host,	gmark_css_compute_style(cs->ctx, block, NULL,	details
 default-summary-tables-swapped	css_html_ua_table.c	{css_html_ua_default_summary_open_text, sizeof css_html_ua_default_summary_open_text - 1}	{css_html_ua_default_summary_closed_text, sizeof css_html_ua_default_summary_closed_text - 1}	details
+th-centred-whatever-the-parent-says	css_html_ua.c	if (!v || v->kind != GMARK_CSS_VAL_KEYWORD || v->text.length != 5 || memcmp(v->text.data, "start", 5) != 0) {	if (!v) {	prose
+quirk-margin-whatever-is-before	css_html_ua.c	const bool first = !(siblings & GMARK_CSS_SUBSTANTIAL_BEFORE);	const bool first = siblings || !siblings;	prose
+quirk-end-margin-of-any-last-element	css_html_ua.c	(cell && last && p)	(cell && last && (p || true))	prose
+quirk-blank-last-cell-child-keeps-its-margin	css_html_ua.c	if (first || (cell && last && blank)) {	if (first) {	prose
+quirk-white-space-is-content	css_html_ua.c	(content & (GMARK_CSS_CHILD_ELEMENT | GMARK_CSS_CHILD_TEXT_NONSPACE))	(content & (GMARK_CSS_CHILD_ELEMENT | GMARK_CSS_CHILD_TEXT))	prose
+white-space-sibling-is-substantial	css_markup.c	      if (!class_space(d[i])) {\n        return true;	      if (d[i]) {\n        return true;	prose
+prose-rule-loses-to-the-sheets	css_style.c	keys.specificity = gmark_css_specificity_make(0, class_count, type_count);	keys.specificity = gmark_css_specificity_make(0, 0, 0 * (class_count + type_count));	prose
+prose-rule-in-the-author-origin	css_style.c	keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;	keys.origin = GMARK_CSS_ORIGIN_AUTHOR;	prose
+ua-sheet-not-recognised	css_rule_index.c	x->html_ua |= 1u << (sheet->html_ua - 1u);	x->html_ua |= 0u;	prose

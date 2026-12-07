@@ -65,6 +65,13 @@ extern "C" {
  * | GMARK_CSS_HTML_UA_WIDGET_STATE | "... when being rendered as a drop-down box / with native, primitive or base appearance" | **not registrable**: conditioned on a state of the control that no selector says |
  * | GMARK_CSS_HTML_UA_DETAILS_SHADOW | the `:host` rules of the shadow tree of `details`, as written (no `@namespace`) | **not registrable**: they are the sheet of that tree, not of a document |
  *
+ * ## Rules the Standard states in prose
+ *
+ * The section says some user-agent rules in sentences. With the standard sheet in the user-agent origin, a `th` whose parent's `text-align` is initial is centred, and (a rule of the sheet's
+ * text) an `input` in the Text state with `dir=auto` has `unicode-bidi: plaintext`. With the quirks sheet there too, the margin collapsing quirks hold, which ask the element interface for
+ * `substantial_siblings` and `child_content`. The first and the last are declarations the cascade makes for the element when the rule index holds a sheet the library compiled
+ * (gmark_css_html_ua_sheet_new()); gmark_css_html_ua_sheet_text() does not have them.
+ *
  * ## `details` and `summary`
  *
  * The shadow tree of `details` (HTML, "The details and summary elements") is not in a caller's tree. Its effects reach a consumer three ways. The standard sheet styles `details`, its first

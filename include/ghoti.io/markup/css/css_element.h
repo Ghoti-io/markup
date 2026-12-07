@@ -176,6 +176,7 @@ typedef enum {
   GMARK_CSS_ELEMENT_CB_CUSTOM_STATE,     ///< Whether an element has a custom state (`:state()`).
   GMARK_CSS_ELEMENT_CB_COLUMN_CELL,      ///< Whether a cell is in a column (reserved: the `||` combinator never matches here).
   GMARK_CSS_ELEMENT_CB_TOP_LAYER,        ///< Whether an element is in the top layer (`overlay`).
+  GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS, ///< Whether an element has substantial siblings (the margin collapsing quirks of css_html_ua.h).
   GMARK_CSS_ELEMENT_CB_COUNT ///< The number of callbacks; not one.
 } GMARK_CSS_Element_Callback;
 
@@ -250,7 +251,17 @@ typedef struct {
   /** Whether `element` is in the top layer (a modal dialog, a popover, a fullscreen element), which is what `overlay: auto` computes to: Positioned Layout 4 says
    *  the computed value of `overlay` is `none` unless the element is in the top layer. When the table has none, no element is. */
   bool (*top_layer)(void * user, GMARK_CSS_Element_Handle element);
+  /** Which sides of `element` have a *substantial* sibling node (HTML, "Margin collapsing quirks": an element, or a text node that is not ASCII white space alone; a CDATA section counts as
+   *  text, comments and processing instructions do not): a bit set of GMARK_CSS_SUBSTANTIAL_*. The siblings are the nodes under the same parent in the tree. Asked only for the quirks-mode
+   *  user-agent rules of css_html_ua.h. */
+  uint32_t (*substantial_siblings)(void * user, GMARK_CSS_Element_Handle element);
 } GMARK_CSS_Element_Interface;
+
+/** @name Which sides have a substantial sibling (the value `substantial_siblings` returns)
+ *  @{ */
+#define GMARK_CSS_SUBSTANTIAL_BEFORE 0x1u ///< Some previous sibling node is an element or text that is not white space.
+#define GMARK_CSS_SUBSTANTIAL_AFTER 0x2u  ///< Some following sibling node is.
+/** @} */
 
 /** @name What an element's children hold (the value `child_content` returns)
  *  @{ */
@@ -333,6 +344,10 @@ GMARK_API GMARK_CSS_Status gmark_css_element_get_last_child(const GMARK_CSS_Elem
 /** @brief Whether the element is in the top layer; GMARK_CSS_E_UNSUPPORTED when the table has no `top_layer`. */
 GMARK_API GMARK_CSS_Status gmark_css_element_get_top_layer(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
     bool * out, GMARK_CSS_Element_Result * result);
+/** @brief `substantial_siblings`: a bit set of GMARK_CSS_SUBSTANTIAL_*. GMARK_CSS_E_UNSUPPORTED naming the callback when the table has none. */
+GMARK_API GMARK_CSS_Status gmark_css_element_get_substantial_siblings(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
+    uint32_t * out, GMARK_CSS_Element_Result * result);
+
 GMARK_API GMARK_CSS_Status gmark_css_element_get_child_content(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
     uint32_t * out, GMARK_CSS_Element_Result * result);
 GMARK_API GMARK_CSS_Status gmark_css_element_get_tree_scope(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,

@@ -84,6 +84,25 @@ Not covered:
   pseudo-element alone does not answer it.
 * **gmark_css_compute_element()** computes from a caller's declaration source and element interface alone; it knows no pseudo-element and so no content slot.
 
+## Rules the Standard states in prose
+
+Some user-agent rules of the section are sentences, not CSS:
+
+| Rule | With the sheet | How |
+|---|---|---|
+| A `th` whose parent's `text-align` is its initial value has `text-align: center`. | standard | A user-agent declaration the cascade makes for the element. "Initial" is asked of `text-align-all`, as both browsers do: what the last line does is not asked. |
+| In quirks mode, the margin collapsing quirks: an element with default margins that begins a `body`, `td` or `th` has `margin-block-start: 0`, and four related cases. | quirks | The same. The element interface answers `substantial_siblings` and `child_content`; a table that cannot is GMARK_CSS_E_UNSUPPORTED naming the callback, for the elements the rules are of. |
+| An `input` in the Text state with `dir=auto` has `unicode-bidi: plaintext`. | standard | A rule of the sheet's text, written by the generator: its selector excludes every `type` keyword of another state, so a missing or unknown `type` is the Text state. |
+
+The first two hold when the library's sheet of that kind is in the user-agent origin of the rule index, and go when it is unregistered. A sheet compiled by gmark_css_html_ua_sheet_new() or
+gmark_cssom_document_register_html_ua_sheet() carries them; the same text compiled by the caller does not. They are not rules of the sheet: gmark_css_html_ua_sheet_text() does not
+have them. The generator refuses a source in which one of the sentences has changed.
+
+The browsers differ: Firefox gives the computed margins of the quirks as the Standard says and Chromium collapses them in layout only; neither applies the `input` rule.
+
+`tools/css/html_prose_inventory.tsv` claims every other paragraph of the section that says what is "expected" and is not about an attribute, each exactly once, as implemented, layout (the
+consumer's boxes, used values and drawing), not-applicable or context; `make check-css-html-hints` fails on a paragraph no row claims.
+
 ## What the library does not take
 
 Every rule is given to the parser and to the compile, and nothing is dropped before: a construct the library does not support is dropped by the compile, as it is from any sheet, and

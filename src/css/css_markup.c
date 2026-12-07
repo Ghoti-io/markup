@@ -432,6 +432,42 @@ static uint32_t cb_child_content(void * user, GMARK_CSS_Element_Handle h) {
   return bits;
 }
 
+/// Whether a node is substantial (HTML, "Margin collapsing quirks"): an element, or text that is not white space alone.
+static bool node_substantial(Node * c) {
+  const GMARK_Tree_Kind k = gmark_tree_node_kind(c);
+  if (k == GMARK_TREE_KIND_ELEMENT || k == GMARK_TREE_KIND_ENTITY_REFERENCE) {
+    return true;
+  }
+  if (k == GMARK_TREE_KIND_TEXT || k == GMARK_TREE_KIND_CDATA) {
+    size_t n = 0;
+    const char * d = gmark_tree_node_data(c, &n);
+    for (size_t i = 0; d && i < n; i++) {
+      if (!class_space(d[i])) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+static uint32_t cb_substantial_siblings(void * user, GMARK_CSS_Element_Handle h) {
+  (void)user;
+  uint32_t bits = 0;
+  /* each walk ends at the first substantial node, so that a long run of siblings is not walked once for each of them */
+  for (Node * c = gmark_tree_node_previous_sibling(h); c && !bits; c = gmark_tree_node_previous_sibling(c)) {
+    if (node_substantial(c)) {
+      bits = GMARK_CSS_SUBSTANTIAL_BEFORE;
+    }
+  }
+  for (Node * c = gmark_tree_node_next_sibling(h); c; c = gmark_tree_node_next_sibling(c)) {
+    if (node_substantial(c)) {
+      bits |= GMARK_CSS_SUBSTANTIAL_AFTER;
+      break;
+    }
+  }
+  return bits;
+}
+
 static const void * cb_tree_scope(void * user, GMARK_CSS_Element_Handle h) {
   struct GMARK_CSS_Markup_Adapter * a = user;
   (void)h;
@@ -943,6 +979,7 @@ GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * docume
   i->first_child = cb_first_child;
   i->last_child = cb_last_child;
   i->child_content = cb_child_content;
+  i->substantial_siblings = cb_substantial_siblings;
   i->tree_scope = cb_tree_scope;
   i->containing_host = cb_no_element;
   i->shadow_scope = cb_no_scope;
