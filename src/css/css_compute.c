@@ -1429,13 +1429,22 @@ bool gmark_css_computed_is_initial(const GMARK_CSS_Computed_Style * style, GMARK
   return gmark_css_computed_is_initial_status(style, property, &initial) == GMARK_CSS_OK && initial;
 }
 
+/// A declared `inherit`. The adjustments that `display` and `float` make for the element's own box (blockification; `float: none` under an absolutely positioned box) are made to an
+/// inherited value as to any other.
+static GMARK_CSS_Status declared_inherit(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out) {
+  if (!st->parent || (id != st->cc->pid[CSS_P_DISPLAY] && id != st->cc->pid[CSS_P_FLOAT])) {
+    return inherit_value(st, id, out);
+  }
+  return compute_value(st, id, st->parent->vals[id - 1], true, out);
+}
+
 static GMARK_CSS_Status from_wide(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Wide_Keyword wide, GMARK_CSS_Value_Set ** out) {
   const css_pmeta * m = &st->cc->meta[id - 1];
   switch (wide) {
   case GMARK_CSS_WIDE_INITIAL:
     return initial_value(st, id, out);
   case GMARK_CSS_WIDE_INHERIT:
-    return inherit_value(st, id, out);
+    return declared_inherit(st, id, out);
   case GMARK_CSS_WIDE_UNSET:
     return m->inherited ? inherit_value(st, id, out) : initial_value(st, id, out);
   default:

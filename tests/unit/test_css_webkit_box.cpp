@@ -329,4 +329,27 @@ TEST(CssWebkitBox, TheDumpAndTheHashTellAClampingBoxFromAnAuthorsFlowRoot) {
   EXPECT_EQ(Chain({"", "display: -webkit-box; -webkit-box-orient: vertical"}).last().dump().find("(vertical-webkit-box)"), std::string::npos);
 }
 
+// Not a matter of the legacy box alone, which is where it shows too: `inherit` takes the parent's computed value, and the element's own box adjusts it.
+TEST(CssWebkitBox, AnInheritedDisplayOrFloatIsAdjustedForTheElementsOwnBox) {
+  auto child = [](const std::string & parent, const std::string & decls, const char * property) { return Chain({"", parent, decls}).last().value(property); };
+  for (const char * inherit : {"display: inherit", "all: inherit", "display: var(--none, inherit)"}) {
+    EXPECT_EQ(child("display: inline", std::string(inherit), "display"), "inline") << inherit;
+    EXPECT_EQ(child("display: inline", std::string(inherit) + "; float: left", "display"), "block") << inherit;
+    EXPECT_EQ(child("display: inline", std::string(inherit) + "; position: absolute", "display"), "block") << inherit;
+  }
+  EXPECT_EQ(child("display: inline-table", "display: inherit; position: fixed", "display"), "table");
+  EXPECT_EQ(child("display: contents", "display: inherit; float: left", "display"), "contents");
+  EXPECT_EQ(root_computed("display: inherit", "display"), "block");
+  EXPECT_EQ(child("float: left", "float: inherit", "float"), "left");
+  EXPECT_EQ(child("float: left", "float: inherit; position: absolute", "float"), "none");
+  EXPECT_EQ(child("float: right", "float: inherit; position: fixed; display: inherit", "float"), "none");
+  // a legacy box taken from the parent clamps when the child's own orientation and `continue` say so
+  const std::string clamp = "display: inherit; -webkit-box-orient: vertical; -webkit-line-clamp: 2";
+  EXPECT_EQ(child("display: -webkit-box", clamp, "display"), "flow-root");
+  EXPECT_EQ(child("display: -webkit-inline-box", clamp, "display"), "inline-block");
+  EXPECT_TRUE(gmark_css_computed_is_vertical_webkit_box(Chain({"", "display: -webkit-box", clamp}).last().s));
+  EXPECT_EQ(child("display: -webkit-box", "display: inherit", "display"), "-webkit-box");
+  EXPECT_EQ(child("display: -webkit-inline-box", "display: inherit; float: left", "display"), "-webkit-box");
+}
+
 } // namespace
