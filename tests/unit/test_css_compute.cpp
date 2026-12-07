@@ -622,7 +622,7 @@ TEST(CssCompute, LineHeightKeepsAKeywordAndANumberAndMakesALengthOfAPercentage) 
   });
 }
 
-TEST(CssCompute, BorderWidthsAreKeywordsOrLengthsSnappedToDevicePixelsAndZeroUnderNoneOrHidden) {
+TEST(CssCompute, BorderWidthsAreKeywordsOrLengthsSnappedToDevicePixelsWhateverTheStyle) {
   run_cases({
     {"", "border-top-style: solid; border-top-width: thin", "border-top-width", "1px"},
     {"", "border-top-style: solid; border-top-width: medium", "border-top-width", "3px"},
@@ -645,6 +645,21 @@ TEST(CssCompute, BorderWidthsAreKeywordsOrLengthsSnappedToDevicePixelsAndZeroUnd
     {"", "border-top-style: solid; border-top-width: 0.2px", "border-top-width", "0.5px"},     // less than a device pixel is one
     {"", "border-top-style: solid; border-top-width: 3px", "border-top-width", "3px"},
   }, &env);
+}
+
+/* CSS Gaps 1: "Computed value: list of absolute lengths, snapped as a border width". Multicol 2 removed the zero a rule of style none or hidden had (its Changes appendix, csswg-drafts issue 11494);
+   Chromium 156 and Firefox 158 keep the length too. The widths inside repeat() are the same widths. */
+TEST(CssCompute, RuleWidthsKeepTheirLengthWhateverTheStyleAndSnapInsideRepeat) {
+  run_cases({
+    {"", "column-rule-width: 10px", "column-rule-width", "10px"},                                  // the initial style is none
+    {"", "column-rule-style: hidden; column-rule-width: 10px", "column-rule-width", "10px"},
+    {"", "row-rule-style: none; row-rule-width: thick, 4px", "row-rule-width", "5px, 4px"},
+    {"column-rule-width: 7px", "column-rule-width: inherit", "column-rule-width", "7px"},
+    {"", "font-size: 20px; column-rule-width: repeat(2, thick, 1em, 0.4px, 2.7px)", "column-rule-width", "repeat(2, 5px, 20px, 1px, 2px)"},
+    {"", "font-size: 20px; row-rule-width: thin, repeat(auto, medium, 2em), 1.5px", "row-rule-width", "1px, repeat(auto, 3px, 40px), 1px"},
+    {"color: lime", "column-rule-color: repeat(2, red, #00f), black", "column-rule-color", "repeat(2, rgb(255, 0, 0), rgb(0, 0, 255)), rgb(0, 0, 0)"},
+    {"", "font-size: 20px; column-rule-inset-cap-start: 0.5em", "column-rule-inset-cap-start", "10px"},
+  });
 }
 
 TEST(CssCompute, DisplayIsBlockifiedUnderFloatPositionTheRootAndAFlexOrGridParent) {

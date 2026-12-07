@@ -87,7 +87,7 @@ border-top-width: 3px
 ```
 
 `width: 2em` is 40px because the parent's `font-size` is 20px; `color` was not declared and is inherited; `margin-inline-start` of a horizontal
-left-to-right element is `margin-left`; a border width keeps its length in the computed value whatever `border-style` is (`medium` is 3px), and is 0 only as the resolved value of a border that is not drawn (Backgrounds 3: the used width is 0 under `none` and `hidden`).
+left-to-right element is `margin-left`; a border width keeps its length in the computed value whatever `border-style` is (`medium` is 3px), and is 0 only as the resolved value of a border that is not drawn (Backgrounds 3: the used width is 0 under `none` and `hidden`). A `column-rule-width` or `row-rule-width` keeps its length too, in the computed value and in the resolved one (CSS Multicol 2 removed the zero it had), and the widths inside `repeat()` are converted and snapped as the others are.
 
 ## The tree and the environment
 
@@ -287,7 +287,7 @@ simplified (Values 5, 9.4.1: `element-scoped ua-width-1` for the key of the firs
 |---|---|
 | identity | the computed value is the specified value |
 | by type | each value type computes as Values 4 says: absolute lengths to `px`, font-relative lengths against the element's computed `font-size` (`rem` against the root's), viewport lengths against the environment, angles to `deg`, times to `s`, frequencies to `Hz`, resolutions to `dppx`; percentages kept; math functions simplified and clamped to their slot; `light-dark()` resolved from the color scheme; `currentcolor` kept; relative URLs resolved against the base URL; lists item by item |
-| algorithm | the property's own: `font-size` keywords, `larger` and `smaller`, `bolder` and `lighter`, `line-height`, border widths under `none` and `hidden`, blockification of `display`, `content`, `text-decoration` and the others the specification writes as prose |
+| algorithm | the property's own: `font-size` keywords, `larger` and `smaller`, `bolder` and `lighter`, `line-height`, border and rule widths (keywords to px, snapped to device pixels), blockification of `display`, `content`, `text-decoration` and the others the specification writes as prose |
 | unimplemented | `GMARK_CSS_E_UNSUPPORTED` naming the property when a declaration needs it computed |
 
 `initial`, `inherit` and `unset` are applied here, and `all` is a declaration at its place in the block (a later declaration of a property beats

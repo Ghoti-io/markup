@@ -181,7 +181,7 @@ TEST(CssComputeLogical, SizesBordersAndRadiiMapAndInheritComesFromTheSameNamedPr
 /* ---- the order, and reading the earlier ------------------------------------------------------------------------------ */
 
 TEST(CssComputeOrder, TheTableIsOrderedWritingModeFirstAndEveryNameIsAPropertyThatIsNotAShorthand) {
-  ASSERT_GE(gmark_css_compute_order_count(), 20u);
+  ASSERT_GE(gmark_css_compute_order_count(), 18u);
   EXPECT_STREQ(gmark_css_compute_order_at(0), "writing-mode");
   EXPECT_STREQ(gmark_css_compute_order_at(1), "direction");
   EXPECT_STREQ(gmark_css_compute_order_at(2), "text-orientation");
@@ -195,18 +195,16 @@ TEST(CssComputeOrder, TheTableIsOrderedWritingModeFirstAndEveryNameIsAPropertyTh
     EXPECT_NE(gmark_css_compute_class(R(), id, nullptr, nullptr), GMARK_CSS_COMPUTE_SHORTHAND) << n;
   }
   // font-size is before everything that reads it
-  size_t font_size = 99999, border_width = 99999, line_height = 99999, display = 99999, float_at = 99999;
+  size_t font_size = 99999, line_height = 99999, display = 99999, float_at = 99999;
   for (size_t i = 0; i < gmark_css_compute_order_count(); i++) {
     const std::string n = gmark_css_compute_order_at(i);
     if (n == "font-size") font_size = i;
     if (n == "line-height") line_height = i;
     if (n == "display") display = i;
     if (n == "float") float_at = i;
-    if (n == "border-top-style") border_width = i;
   }
   EXPECT_LT(font_size, line_height);
   EXPECT_LT(float_at, display);
-  EXPECT_LT(border_width, 99999u);
 }
 
 TEST(CssComputeOrder, EveryPropertyIsComputedWithATrapOnReadingOneThatIsNotYetComputed) {

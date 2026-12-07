@@ -149,7 +149,6 @@ typedef struct {
   int32_t group;                 ///< The logical group (index into the context's groups), or -1.
   uint8_t member_kind;           ///< For a group member: 0 physical, 1 flow-relative.
   uint8_t member_slot;           ///< For a physical member: its slot.
-  GMARK_CSS_Property_Id partner; ///< A border width: the style property of the same side; else 0.
   GMARK_CSS_Value_Set * initial; ///< The computed initial value, shared by every style; NULL when `initial_dependent` or there is none.
   GMARK_CSS_Value_Set * initial_spec; ///< The specified initial value (parsed); NULL when the property has none.
   bool initial_dependent;        ///< The computed initial value depends on the element: it is computed for each style.

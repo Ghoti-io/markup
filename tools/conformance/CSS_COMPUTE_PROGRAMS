@@ -1,0 +1,2 @@
+# tools/css/plant-html-hints.py: the programs the plants of CSS_COMPUTE_PLANTS name. Columns (tab separated): key, source under tests/unit/.
+compute	test_css_compute.cpp

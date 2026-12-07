@@ -131,8 +131,8 @@ typedef enum {
   GMARK_CSS_ALGO_FONT_STYLE,       ///< `font-style`: `oblique` with its angle in degrees.
   GMARK_CSS_ALGO_LINE_HEIGHT,      ///< `line-height`: a number kept, a length or percentage to px.
   GMARK_CSS_ALGO_FONT_SIZE_ADJUST, ///< `font-size-adjust`: a lone number gets `ex-height`.
-  GMARK_CSS_ALGO_BORDER_WIDTH,     ///< Border and outline widths: keywords to px, 0 under `none` and `hidden`, snapped to device pixels.
-  GMARK_CSS_ALGO_RULE_WIDTH,       ///< `column-rule-width`, `row-rule-width`: a list of the above.
+  GMARK_CSS_ALGO_BORDER_WIDTH,     ///< Border and outline widths: keywords to px, snapped to device pixels, whatever the style (a border of style `none` or `hidden` has a used width of 0, which getComputedStyle() answers; the computed value keeps the length).
+  GMARK_CSS_ALGO_RULE_WIDTH,       ///< `column-rule-width`, `row-rule-width`: each width of the list, those inside `repeat()` too, as a border width; the rule's style changes neither the computed nor the resolved value.
   GMARK_CSS_ALGO_LINE_WIDTH,       ///< `<line-width>` keywords and numbers to px (`stroke-width`, `-webkit-text-stroke-width`).
   GMARK_CSS_ALGO_DISPLAY,          ///< `display`: blockification under `float`, `position`, the root and a flex or grid parent (an `inline flow-root` and a layout-internal box become `block`).
   GMARK_CSS_ALGO_FLOAT,            ///< `float`: `none` under `position: absolute` and `fixed`.

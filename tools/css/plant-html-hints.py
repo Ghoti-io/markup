@@ -15,17 +15,21 @@
 # License for more details.
 #
 # You should have received a copy of the GNU Lesser General Public License
-"""Plant a defect in the HTML presentational hints (css_html_hints.h) and show the tests that must see it fail.
+"""Plant a defect in a part of the library and show the unit tests that must see it fail.
 
-    PREFIX=... DEP_PCS=... ARCHIVE=... tools/css/plant-html-hints.py [name ...]
+    PREFIX=... DEP_PCS=... ARCHIVE=... tools/css/plant-html-hints.py [--list NAME] [name ...]
 
-A gate that has never failed has not been shown to be able to. Each plant is a line of tools/conformance/CSS_HTML_HINTS_PLANTS: one edit (or the
+NAME is a list of tools/conformance (the default is CSS_HTML_HINTS_PLANTS, the HTML presentational hints of css_html_hints.h; CSS_COMPUTE_PLANTS is the
+computed values of widths, CSS_HTML_UA_PLANTS the user-agent rules of the HTML Standard's Rendering section); NAME_PROGRAMS beside it, where there is one,
+says which program each key names.
+
+A gate that has never failed has not been shown to be able to. Each plant is a line of the list: one edit (or the
 edits of one defect, as lines of one name) to one file of src/css/, made in a copy of src/ in a scratch directory (the working tree is never
 touched). The edited file is compiled alone and linked ahead of the library's archive into the test programs the plant names, which are run; each
 must fail. The **control** is the same procedure with no edit, and all programs must pass.
 
 Columns (tab separated): name, file under src/css/, the text (exactly once), what replaces it (\\n is a line feed), the programs that must fail
-(comma separated, a key of PROGRAMS).
+(comma separated, a key of PROGRAMS or of the list's programs file).
 """
 import os
 import shutil
@@ -39,10 +43,26 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 PROGRAMS = {"hints": "test_css_html_hints.cpp", "inventory": "test_css_html_hints_inventory.cpp"}
 
 
+LIST = "CSS_HTML_HINTS_PLANTS"
+
+
+def load_programs():
+    path = os.path.join(ROOT, "tools", "conformance", LIST.replace("_PLANTS", "_PROGRAMS"))
+    if not os.path.exists(path):
+        return dict(PROGRAMS)
+    out = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if line.strip() and not line.startswith("#"):
+                key, source = line.rstrip("\n").split("\t")
+                out[key] = source
+    return out
+
+
 def load_plants():
     grouped = {}
     order = []
-    with open(os.path.join(ROOT, "tools", "conformance", "CSS_HTML_HINTS_PLANTS"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "tools", "conformance", LIST), encoding="utf-8") as f:
         for line in f:
             if line.startswith("#") or not line.strip():
                 continue
@@ -51,7 +71,7 @@ def load_plants():
                 grouped[name] = (rel, [], [], programs.split(","))
                 order.append(name)
             if grouped[name][0] != rel:
-                raise SystemExit("CSS_HTML_HINTS_PLANTS: %s edits two files" % name)
+                raise SystemExit("%s: %s edits two files" % (LIST, name))
             grouped[name][1].append(old.replace("\\n", "\n"))
             grouped[name][2].append(new.replace("\\n", "\n"))
     return [(n, grouped[n][0], grouped[n][1] if len(grouped[n][1]) > 1 else grouped[n][1][0], grouped[n][2] if len(grouped[n][2]) > 1 else grouped[n][2][0], grouped[n][3]) for n in order]
@@ -65,13 +85,17 @@ def main(argv):
     if not (prefix and dep_pcs and archive):
         sys.stderr.write("PREFIX, DEP_PCS and ARCHIVE must be set; the Makefile (check-css-html-hints-plants) passes them\n")
         return 2
+    global LIST
+    if len(argv) > 2 and argv[1] == "--list":
+        LIST = argv[2]
+        argv = argv[:1] + argv[3:]
     archive = os.path.abspath(archive)
     generated = os.path.join(os.path.dirname(os.path.dirname(archive)), "generated")
     env = dict(os.environ, PKG_CONFIG_PATH=os.path.join(prefix, "share", "pkgconfig"))
     cflags = sh(["pkg-config", "--cflags"] + dep_pcs.split(), env=env).stdout.split()
     libs = sh(["pkg-config", "--libs"] + dep_pcs.split(), env=env).stdout.split()
     gtest = sh(["pkg-config", "--libs", "--cflags", "gtest", "gtest_main"], env=env).stdout.split()
-    programs_all = dict(PROGRAMS)
+    programs_all = load_programs()
     PLANT_LIST = load_plants()
     needed = {k for p in PLANT_LIST for k in p[4]}
     programs_all = {k: v for k, v in programs_all.items() if k in needed}
@@ -80,7 +104,7 @@ def main(argv):
     if unknown:
         sys.stderr.write("no such plant: %s\n" % " ".join(unknown))
         return 2
-    scratch = tempfile.mkdtemp(prefix="html-hint-plants-")
+    scratch = tempfile.mkdtemp(prefix="unit-plants-")
     try:
         objects = {}
         for key, source in programs_all.items():
@@ -143,7 +167,7 @@ def main(argv):
                 failures += 1
             else:
                 print("plant %s: caught by %s" % (name, ", ".join(failed)))
-        print("html hint plants: %s" % ("all caught, control passes" if failures == 0 else "%d problems" % failures))
+        print("%s: %s" % (LIST, "all caught, control passes" if failures == 0 else "%d problems" % failures))
         return 0 if failures == 0 else 1
     finally:
         shutil.rmtree(scratch, ignore_errors=True)

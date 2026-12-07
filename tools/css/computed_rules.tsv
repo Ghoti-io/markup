@@ -43,7 +43,7 @@ column-rule-inset-cap-end	by-type	-	exact	-	draft:https://drafts.csswg.org/css-v
 column-rule-inset-cap-start	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length
 column-rule-inset-junction-end	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length
 column-rule-inset-junction-start	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length
-column-rule-width	algorithm	RULE_WIDTH	partial: the border style that makes a width 0 is not applied to a list of widths	-	list of absolute lengths, snapped as a border width
+column-rule-width	algorithm	RULE_WIDTH	exact	-	list of absolute lengths, snapped as a border width
 column-rule-color	by-type	-	exact	-	draft:https://drafts.csswg.org/css-color-4/: computed color, see resolving color values
 column-width	by-type	-	exact	auto	as specified, with <length-percentage> values computed
 content	algorithm	SHAPE	exact	-	See prose below
@@ -104,7 +104,7 @@ row-rule-inset-cap-end	by-type	-	exact	-	draft:https://drafts.csswg.org/css-valu
 row-rule-inset-cap-start	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length
 row-rule-inset-junction-end	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length
 row-rule-inset-junction-start	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length
-row-rule-width	algorithm	RULE_WIDTH	partial: the border style that makes a width 0 is not applied to a list of widths	-	list of absolute lengths, snapped as a border width
+row-rule-width	algorithm	RULE_WIDTH	exact	-	list of absolute lengths, snapped as a border width
 scale	algorithm	SCALE	exact	-	the keyword none, or a list of 3 <number>s
 shape-image-threshold	algorithm	OPACITY	exact	-	specified number, clamped to the range [0,1]
 shape-outside	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-shapes-1/: All <basic-shape-rect> functions compute to the equivalent inset() function.

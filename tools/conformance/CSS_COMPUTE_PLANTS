@@ -1,0 +1,6 @@
+# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, each seen to fail. Columns (tab separated): name, file under src/css/,
+# the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_COMPUTE_PROGRAMS that must fail.
+rule-width-inside-repeat-skipped	css_compute_algo.c	if (in->kind == GMARK_CSS_VAL_LIST || is_repeat_function(in)) {	if (in->kind == GMARK_CSS_VAL_LIST) {	compute
+rule-width-zeroed	css_compute_algo.c	css_v_dimension(out, c->snap ? snap_border(st, px) : px, GMARK_CSS_UNIT_PX);	css_v_dimension(out, c->snap ? 0.0 : px, GMARK_CSS_UNIT_PX);	compute
+rule-width-length-unsnapped	css_compute_algo.c	      out->number = snapped;\n      *changed = true;	      *changed = true;	compute
+border-width-zeroed	css_compute_algo.c	  px = snap_border(st, px);\n  return emit_dimension	  px = 0.0;\n  return emit_dimension	compute

@@ -681,22 +681,6 @@ static GMARK_CSS_Property_Id find_named(const GMARK_CSS_Registry * registry, con
   return gmark_css_registry_find_property(registry, name, strlen(name));
 }
 
-/// The property whose name is the member's with `-width` replaced by `-style`, for a width that a style of `none` makes 0; 0 if there is none.
-static GMARK_CSS_Property_Id style_partner(const GMARK_CSS_Registry * registry, const char * name, size_t length) {
-  static const char suffix[] = "-width";
-  const size_t sl = sizeof suffix - 1;
-  if (length <= sl || memcmp(name + length - sl, suffix, sl) != 0) {
-    return 0;
-  }
-  char buf[160];
-  if (length - sl + 6 + 1 > sizeof buf) {
-    return 0;
-  }
-  memcpy(buf, name, length - sl);
-  memcpy(buf + length - sl, "-style", 6);
-  return gmark_css_registry_find_property(registry, buf, length - sl + 6);
-}
-
 /// Parse a property's initial value text into a set; NULL (OK) when it has none that parses.
 static GMARK_CSS_Status parse_initial(const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Property_Id id, const char * text, size_t length,
     GMARK_CSS_Value_Set ** out) {
@@ -996,14 +980,6 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
       m->member_slot = lm.slot;
     }
   }
-  /* the style of the same side that makes a width 0 */
-  for (size_t i = 0; i < cc->nprops; i++) {
-    css_pmeta * m = &cc->meta[i];
-    if (m->klass == GMARK_CSS_COMPUTE_ALGORITHM && (m->algo == GMARK_CSS_ALGO_BORDER_WIDTH || m->algo == GMARK_CSS_ALGO_RULE_WIDTH)) {
-      m->partner = style_partner(registry, m->name, m->name_length);
-    }
-  }
-
   /* the order of computation: the table's, then every other property by id */
   cc->order = gmark_allocator_calloc(&alloc, cc->nprops ? cc->nprops : 1, sizeof *cc->order);
   if (!cc->order) {

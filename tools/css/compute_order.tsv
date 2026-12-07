@@ -13,17 +13,6 @@ font-width	-	a font query
 font-size	-	em, ex, ch, cap, ic and every font-relative length of every property after it
 font-size-adjust	font-size	a font query
 line-height	font-size	lh
-border-top-style	-	border-top-width becomes 0 under none and hidden
-border-right-style	-	border-right-width
-border-bottom-style	-	border-bottom-width
-border-left-style	-	border-left-width
-border-block-start-style	-	border-block-start-width
-border-block-end-style	-	border-block-end-width
-border-inline-start-style	-	border-inline-start-width
-border-inline-end-style	-	border-inline-end-width
-outline-style	-	outline-width
-column-rule-style	-	column-rule-width
-row-rule-style	-	row-rule-width
 position	-	float (computes to none under an absolutely positioned box), display (blockification)
 float	position	display (blockification), wrap-flow
 -webkit-box-orient	-	display (a vertical -webkit-box that clamps lines is a block)

@@ -487,23 +487,7 @@ static bool line_width_keyword(const GMARK_CSS_Value * v, double * px) {
   return true;
 }
 
-/// Whether the style that goes with a width makes it 0 (`none`, `hidden`).
-static bool style_hides(css_state * st, const css_pmeta * m) {
-  if (!m->partner) {
-    return false;
-  }
-  const GMARK_CSS_Value * sv = css_st_root(st, m->partner);
-  return kw(sv, "none") || kw(sv, "hidden");
-}
-
-/// Whether the property is a `border-*-width` (a side, physical or logical), whose style makes the used width 0 without changing the computed one.
-/// The width properties whose computed value is the length whatever their style is: a border's (Backgrounds 3) and an outline's (UI 4: "Computed value: absolute length, snapped as a border width", which
-/// says nothing of the style; both pinned browsers keep `3px` for `outline: blue`, whose style is `none`).
-static bool is_border_width(const css_pmeta * m) {
-  return (m->name_length > 7 && memcmp(m->name, "border-", 7) == 0) || (m->name_length == 13 && memcmp(m->name, "outline-width", 13) == 0);
-}
-
-static GMARK_CSS_Status algo_border_width(css_state * st, GMARK_CSS_Property_Id id, const css_pmeta * m, const GMARK_CSS_Value_Set * src,
+static GMARK_CSS_Status algo_border_width(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src,
     GMARK_CSS_Value_Set ** out) {
   GMARK_CSS_Value_Set * bt = NULL;
   GMARK_CSS_Status s = bytype(st, id, src, &bt);
@@ -522,15 +506,10 @@ static GMARK_CSS_Status algo_border_width(css_state * st, GMARK_CSS_Property_Id 
     }
   }
   gmark_css_value_set_free(bt);
-  /* Backgrounds 3, 4.3 (and Borders 4): the computed value of a border width is "absolute length, snapped as a border width"; that the width is 0 when the style is `none` or
-   * `hidden` is said of the *used* value, and the resolved value is the used value (css_resolved_border_width). So a child that inherits the width of a parent whose border is
-   * not drawn inherits the length, as both pinned browsers do. The other widths that come here (the rule of a column) keep the zero they had; the width of an outline is no longer one of them (UI 4 says nothing of its style). */
-  if (style_hides(st, m) && !is_border_width(m)) {
-    px = 0.0;
-  }
-  else {
-    px = snap_border(st, px);
-  }
+  /* Backgrounds 3, 4.3 (and Borders 4) and UI 4: the computed value of a border width and of an outline width is "absolute length, snapped as a border width", whatever the style is. That the used
+   * width of a border is 0 when its style is `none` or `hidden` is a fact of the used value, which is the resolved value of getComputedStyle() (css_resolved_border_width); so a child that inherits
+   * the width of a parent whose border is not drawn inherits the length, as both pinned browsers do. */
+  px = snap_border(st, px);
   return emit_dimension(st, px, GMARK_CSS_UNIT_PX, out);
 }
 
@@ -598,10 +577,47 @@ typedef struct {
   bool numbers_are_px;
 } width_ctx;
 
-static GMARK_CSS_Status width_item(css_state * st, void * ctx, const GMARK_CSS_Value * in, GMARK_CSS_Value * out, bool * changed) {
-  const width_ctx * c = ctx;
+/* Whether a function is `repeat()`, in any case. */
+static bool is_repeat_function(const GMARK_CSS_Value * v) {
+  static const char word[] = "repeat";
+  if (v->kind != GMARK_CSS_VAL_FUNCTION || v->text.length != sizeof word - 1) {
+    return false;
+  }
+  for (size_t i = 0; i < sizeof word - 1; i++) {
+    const char c = v->text.data[i];
+    if ((c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c) != word[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* One item of a list of widths, and the list that holds it: a comma list of widths is a list, the values after a repeater are lists inside it, and `repeat(count, values)` is a function whose
+   arguments are a list (CSS Gaps 1: "list of absolute lengths, snapped as a border width"). The count is an integer or `auto` and is neither a keyword of a width nor a length. */
+static GMARK_CSS_Status width_value(css_state * st, ab * a, const width_ctx * c, const GMARK_CSS_Value * in, GMARK_CSS_Value * out, bool * changed, unsigned depth) {
   double px;
-  (void)st;
+  *out = *in;
+  if (in->kind == GMARK_CSS_VAL_LIST || is_repeat_function(in)) {
+    if (depth >= 8 || in->child_count > st->cc->options.max_list_items) {
+      return css_st_fail(st, GMARK_CSS_E_LIMIT_LIST, NULL, "a list of widths has more items than max_list_items, or is nested too deeply");
+    }
+    GMARK_CSS_Value * kids = css_vb_values(&a->vb, in->child_count);
+    if (!kids) {
+      return GMARK_CSS_OK;   /* the builder holds the status; ab_close() reports it */
+    }
+    bool any = false;
+    for (size_t i = 0; i < in->child_count; i++) {
+      const GMARK_CSS_Status s = width_value(st, a, c, &in->children[i], &kids[i], &any, depth + 1);
+      if (s != GMARK_CSS_OK) {
+        return s;
+      }
+    }
+    if (any) {
+      out->children = kids;
+      *changed = true;
+    }
+    return GMARK_CSS_OK;
+  }
   if (line_width_keyword(in, &px)) {
     css_v_dimension(out, c->snap ? snap_border(st, px) : px, GMARK_CSS_UNIT_PX);
     out->slot = in->slot;
@@ -615,7 +631,6 @@ static GMARK_CSS_Status width_item(css_state * st, void * ctx, const GMARK_CSS_V
   else if (c->snap && is_px(in)) {
     const double snapped = snap_border(st, in->number);
     if (snapped != in->number) {
-      *out = *in;
       out->number = snapped;
       *changed = true;
     }
@@ -630,8 +645,31 @@ static GMARK_CSS_Status algo_width_list(css_state * st, GMARK_CSS_Property_Id id
   if (s != GMARK_CSS_OK) {
     return s;
   }
-  width_ctx c = {snap, numbers};
-  s = map_top(st, bt, true, width_item, &c, out);
+  const width_ctx c = {snap, numbers};
+  const GMARK_CSS_Value * root = gmark_css_value_set_root(bt);
+  if (!root) {
+    *out = bt;
+    return GMARK_CSS_OK;
+  }
+  ab a;
+  s = ab_open(&a, st);
+  if (s != GMARK_CSS_OK) {
+    gmark_css_value_set_free(bt);
+    return s;
+  }
+  GMARK_CSS_Value * rv = css_vb_value(&a.vb);
+  bool any = false;
+  s = rv ? width_value(st, &a, &c, root, rv, &any, 0) : GMARK_CSS_OK;
+  if (s != GMARK_CSS_OK) {
+    css_vb_abort(&a.vb);
+  }
+  else if (rv && !any && a.vb.status == GMARK_CSS_OK) {
+    css_vb_abort(&a.vb);
+    *out = gmark_css_value_set_retain(bt);
+  }
+  else {
+    s = ab_close(&a, rv, bt, NULL, out);
+  }
   gmark_css_value_set_free(bt);
   return s;
 }
@@ -2660,7 +2698,7 @@ GMARK_CSS_Status css_algo_compute(css_state * st, GMARK_CSS_Property_Id id, cons
   case GMARK_CSS_ALGO_FONT_STYLE: return algo_font_style(st, id, src, out);
   case GMARK_CSS_ALGO_LINE_HEIGHT: return algo_line_height(st, id, src, out);
   case GMARK_CSS_ALGO_FONT_SIZE_ADJUST: return algo_font_size_adjust(st, id, src, out);
-  case GMARK_CSS_ALGO_BORDER_WIDTH: return algo_border_width(st, id, m, src, out);
+  case GMARK_CSS_ALGO_BORDER_WIDTH: return algo_border_width(st, id, src, out);
   case GMARK_CSS_ALGO_RULE_WIDTH: return algo_width_list(st, id, src, true, false, out);
   case GMARK_CSS_ALGO_LINE_WIDTH: return algo_width_list(st, id, src, false, true, out);
   case GMARK_CSS_ALGO_DISPLAY: return algo_display(st, src, out);

@@ -56,6 +56,7 @@ LISTS = [
     ("tools/conformance/CSS_ATRULES_PLANTS", "nfoc"),
     ("tools/conformance/CSS_COLOR_PLANTS", "nfoc"),
     ("tools/conformance/CSS_COMPUTED_PLANTS", "nfoc"),
+    ("tools/conformance/CSS_COMPUTE_PLANTS", "nfoc"),
     ("tools/conformance/CSS_CONDITIONS_PLANTS", "nfoc"),
     ("tools/conformance/CSS_CSSOM_PLANTS", "nfoc"),
     ("tools/conformance/CSS_CSSOM_SCRIPT_PLANTS", "nfoc"),
