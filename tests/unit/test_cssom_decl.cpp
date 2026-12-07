@@ -344,6 +344,18 @@ TEST(CssomDeclSet, AParseKeepsADeclarationTheRegistryCannotJudgeAsItWasWritten) 
   gmark_css_registry_free(small);
 }
 
+// The opaque path with the default registry: a system font is a `font` the library accepts and cannot split into longhands, so a parse keeps the one declaration as written.
+TEST(CssomDeclSet, AParseKeepsASystemFontAsOneDeclaration) {
+  Doc doc;
+  Decl d(doc);
+  ASSERT_EQ(set_text(d.d, "font: caption; color: red").st, GMARK_CSS_OK);
+  EXPECT_EQ(text_of(d.d), "font: caption; color: red;");
+  EXPECT_EQ(get(d.d, "font"), "caption");
+  GMARK_CSSOM_Counters c;
+  ASSERT_EQ(gmark_cssom_document_counters(doc.d, &c), GMARK_CSS_OK);
+  EXPECT_EQ(c.unjudgeable_preserved, 1u);
+}
+
 // A shorthand and its CSS-wide keywords, `revert` kept as written, the legacy alias as its property.
 TEST(CssomDeclSet, CssWideKeywordsRevertAndAliases) {
   Doc doc;

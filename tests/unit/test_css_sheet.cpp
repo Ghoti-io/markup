@@ -851,6 +851,37 @@ std::vector<GMARK_CSS_Cascade_Entry> entries_of(Page & pg, Index & ix, int el, G
   return out;
 }
 
+/* A registry whose grammar limits leave a large built-in grammar uncompiled cannot judge that property: the sheet drops the declaration and says so, and keeps its neighbors. */
+TEST(CssSheet, ADeclarationTheRegistryCannotJudgeIsDroppedWithADiagnostic) {
+  GMARK_CSS_Grammar_Options limits = gmark_css_grammar_options_default();
+  limits.max_definition_nodes = 8;
+  GMARK_CSS_Registry_Options options = gmark_css_registry_options_default();
+  options.grammar = &limits;
+  GMARK_CSS_Registry * small = nullptr;
+  ASSERT_EQ(gmark_css_registry_new(&options, &small), GMARK_CSS_OK);
+  css_test::Parsed p;
+  css_test::parse_into(p, gmark_css_parse_stylesheet, "a { voice-family: male female; -webkit-box-align: center }");
+  GMARK_CSS_Sheet * sheet = nullptr;
+  GMARK_CSS_Sheet_Result res{};
+  ASSERT_EQ(gmark_css_sheet_compile(p.tree, small, nullptr, &sheet, &res), GMARK_CSS_OK);
+  GMARK_CSS_Sheet_Diagnostic d;
+  ASSERT_TRUE(gmark_css_sheet_diagnostic(sheet, 0, &d));
+  EXPECT_EQ(d.kind, GMARK_CSS_SHEET_DIAG_UNJUDGEABLE);
+  EXPECT_FALSE(gmark_css_sheet_diagnostic(sheet, 1, &d));
+  std::string dump;
+  GMARK_Tree_Sink sink;
+  sink.user = &dump;
+  sink.write = [](void * u, const char * bytes, size_t n) {
+    static_cast<std::string *>(u)->append(bytes, n);
+    return GMARK_TREE_OK;
+  };
+  ASSERT_EQ(gmark_css_sheet_dump(sheet, &sink), GMARK_CSS_OK);
+  EXPECT_NE(dump.find("-webkit-box-align"), std::string::npos) << dump;
+  EXPECT_EQ(dump.find("voice-family"), std::string::npos) << dump;
+  gmark_css_sheet_free(sheet);
+  gmark_css_registry_free(small);
+}
+
 }  // namespace
 
 TEST(CssSheetShadow, SlottedAndPartEntriesCarryTheContextOfTheSheetThatOwnsTheRule) {

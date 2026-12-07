@@ -517,6 +517,11 @@ which the list records), so `vector` registers SVG 2's `fill` and `stroke` with 
 prose rule in a grammar (Grid's `<grid-line>` excludes `span` from its `<custom-ident>`) is not in the
 grammar; the scored vectors of the next phase find these.
 
+**A value the library cannot judge** (`GMARK_CSS_E_UNSUPPORTED`) is not met with the default registry and its default limits at the level of a property, but a caller can meet it two ways, and
+the library treats the declaration the same in both: a style sheet and the cascade drop it with an `UNJUDGEABLE` diagnostic, and a CSSOM declaration block keeps it as written
+(`unjudgeable_preserved` counts those a parse kept). The first is `GMARK_CSS_Registry_Options::grammar` with limits that a built-in grammar does not fit. The second is a shorthand the library can
+check and cannot split: `font: caption` and the other system fonts, whose longhands are the environment's.
+
 ## Normative references
 
 - The data: `w3c/webref`, `curated`, `ed/css` and `ed/dfns/css-values-{3,4,5}.json`.

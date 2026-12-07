@@ -288,7 +288,10 @@ typedef struct {
 typedef struct {
   /** The allocator of everything the registry makes, or NULL for the default. The struct is copied; its `ctx` must outlive the registry. */
   const GMARK_Allocator * allocator;
-  /** The options a grammar is parsed and linked under (NULL for the defaults). Copied. Its allocator is replaced by the registry's. */
+  /** The options a grammar is parsed and linked under (NULL for the defaults). Copied. Its allocator is replaced by the registry's.
+   *  They bound the built-in grammars as well as the caller's: a built-in property or descriptor whose grammar does not fit them is not refused here, it is left without a grammar, and the
+   *  library cannot judge its values (GMARK_CSS_E_UNSUPPORTED from a parse of one; a style sheet and the cascade drop such a declaration with an `UNJUDGEABLE` diagnostic, a CSSOM declaration
+   *  block keeps it as written). */
   const GMARK_CSS_Grammar_Options * grammar;
   /** The options registration validates the initial value under (NULL for the defaults). Copied. Its allocator is replaced by the registry's. */
   const GMARK_CSS_Match_Options * match;
