@@ -2597,7 +2597,8 @@ CSS_PROPERTY_FLOOR := CSS_PROPERTY_MIN_SCORED=9301 CSS_PROPERTY_MAX_DEFECTS=0
 CSS_COMPUTED_FLOOR := CSS_COMPUTED_MIN_SCORED=4532 CSS_COMPUTED_MAX_DEFECTS=0
 CSS_CONDITIONS_FLOOR := CSS_CONDITIONS_MIN_SCORED=240
 CSS_CSSOM_FLOOR := CSS_CSSOM_MIN_SCORED=417 CSS_CSSOM_MIN_PAGES=97 CSS_CSSOM_MAX_DEFECTS=0 CSS_CSSOM_MIN_FRACTION=5455 \
-	CSS_CSSOM_SCRIPT_MIN_SCORED=21874 CSS_CSSOM_SCRIPT_MIN_PAGES=1204 CSS_CSSOM_SCRIPT_MAX_DEFECTS=0 CSS_CSSOM_SCRIPT_MAX_LAYOUT=891 CSS_CSSOM_SCRIPT_MAX_TIMELINE=0 CSS_CSSOM_SCRIPT_MAX_UA=3
+	CSS_CSSOM_SCRIPT_MIN_SCORED=21874 CSS_CSSOM_SCRIPT_MIN_PAGES=1204 CSS_CSSOM_SCRIPT_MAX_DEFECTS=0 CSS_CSSOM_SCRIPT_MAX_LAYOUT=891 CSS_CSSOM_SCRIPT_MAX_TIMELINE=0 CSS_CSSOM_SCRIPT_MAX_UA=2
+# What moved with the inheritance of a details' content from ::details-content: css-shadow/slotted-user-agent-part-invalidation.html#0 passes, so the user-agent-sheet ceiling goes DOWN from 3 to 2.
 # What moved with the values a page's control flow depends on (tools/conformance/CSS_CSSOM_SCRIPT_REVEALS), the feature value maps and `constructor.name`: the floors of scored tests and pages go UP, from
 # 21,751 tests of 1,180 pages to 21,822 of 1,194, and the scored fraction from 5,429 to 5,447 in ten thousand. The layout ceiling goes up by 12, from 879 to 891: every one of the twelve is a test that was not read before and reads a value that needs a layout
 # (`width` five times in scroll-marker-group-003.html, `transform` five times in transform-2d-getComputedStyle-001.html and once in trig-functions-with-runtime-angle-arguments.html, `margin-left`
