@@ -246,7 +246,8 @@ typedef struct {
   GMARK_CSS_Element_Handle element;          ///< The element whose style was computed (for a pseudo-element, the element it belongs to).
   const GMARK_CSS_Selector_List * pseudo;    ///< NULL for the element's own style, else the pointer the caller gave as GMARK_CSS_Style_Options::pseudo for that style: an identity to compare (the library keeps it
                                              ///< and never reads it again, so it is valid to compare, not to dereference, once the caller has freed the list).
-  GMARK_CSS_Element_Handle container;        ///< The query container it read; NULL with GMARK_CSS_CONTAINER_READ_UNNAMED.
+  GMARK_CSS_Element_Handle container;        ///< The element of the query container it read; NULL with GMARK_CSS_CONTAINER_READ_UNNAMED.
+  GMARK_CSS_Container_Pseudo container_pseudo; ///< Which box of `container` is the container (css_container.h): the element, or its `::details-content`.
   uint32_t kinds;                            ///< GMARK_CSS_CONTAINER_READ_* of what it read of that container (one line for each element, pseudo-element and container, its kinds joined).
 } GMARK_CSS_Container_Read;
 
@@ -268,6 +269,9 @@ typedef struct {
  *   parent's style changes, which is the caller's tree-order pass). A unit that falls back to the small viewport because no container qualifies reads none.
  * - A pseudo-element is reported on the element it belongs to, once for each pseudo-element, keyed by `pseudo`; `::slotted()` and `::part()` find their containers up the flat tree
  *   (the element interface's `inheritance_parent`), as the resolution of the container does.
+ * - A container that is a pseudo-element is named by `container` and `container_pseudo`: a read of the `::details-content` of a `details` and one of the `details` are two lines, and a
+ *   change of one makes the readers of that one stale. The contents of a `details` inherit from its `::details-content`, so when its style changes the caller's tree-order pass recomputes
+ *   them whatever they read, and the slot's own reads (a line with `element` the `details` and `pseudo` the selector it was computed with) say when to make it again.
  *
  * **The order is the caller's.** An element inside a container whose own style depends on a second container is reached because the caller recomputes in tree order: compute an element
  * when it is in the report for a container that changed, or when its inheritance parent's computed style changed. The library keeps no such order, and the report has none: it is a **set**, and
@@ -296,13 +300,14 @@ GMARK_API GMARK_CSS_Status gmark_css_condition_call_read_count(const GMARK_CSS_C
 GMARK_API GMARK_CSS_Status gmark_css_condition_call_read(const GMARK_CSS_Condition_Call * call, size_t index, GMARK_CSS_Container_Read * out);
 
 /**
- * @brief The lines of the elements that must be recomputed after a change of `container`: those that read it in a way `kinds` names (GMARK_CSS_CONTAINER_READ_*), and, always, those with
+ * @brief The lines of the elements that must be recomputed after a change of the container `container` (or, with `container_pseudo`, of that pseudo-element of it): those that read it in a way
+ *   `kinds` names (GMARK_CSS_CONTAINER_READ_*), and, always, those with
  *   GMARK_CSS_CONTAINER_READ_UNNAMED in one of those kinds, which read some container nobody can name.
  *
  * Calls `visit` for each such line until it returns false. Same errors as gmark_css_condition_call_read().
  */
-GMARK_API GMARK_CSS_Status gmark_css_condition_call_visit_readers(const GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, uint32_t kinds,
-    bool (*visit)(void * user, const GMARK_CSS_Container_Read * read), void * user);
+GMARK_API GMARK_CSS_Status gmark_css_condition_call_visit_readers(const GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo container_pseudo,
+    uint32_t kinds, bool (*visit)(void * user, const GMARK_CSS_Container_Read * read), void * user);
 
 /**
  * @brief Whether a media query list is true: some query of it is true; unknown is false (Media Queries 4, 3.1). The empty list is true.

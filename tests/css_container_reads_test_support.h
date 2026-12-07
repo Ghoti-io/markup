@@ -66,6 +66,9 @@ using Line = std::tuple<int, std::string, int, uint32_t>;
 using Lines = std::set<Line>;
 using Key = std::pair<int, std::string>;
 
+/// Added to a container's index in a Line when the container is the `::details-content` of that element.
+constexpr int SLOT = 1000;
+
 struct SheetSpec {
   std::string css;
   int shadow = 0;       ///< The shadow tree scope the sheet is registered for (0: the document).
@@ -96,6 +99,7 @@ struct Doc {
   synth::Tree t;
   std::map<int, std::string> own;                        ///< Declarations of an element beside the sheets' (as a `style` attribute would write them).
   std::map<int, GMARK_CSS_Container_Metrics> boxes;      ///< The content box of an element; none: no principal box.
+  std::map<int, GMARK_CSS_Container_Metrics> slot_boxes; ///< The content box of an element's `::details-content`.
   std::map<int, GMARK_CSS_Container_Scroll_State> scroll;
   std::map<int, std::string> fallback;                   ///< The position-try fallback applied to an anchored container (default `none`).
   std::map<int, bool> size_container;                    ///< For the Custom callback: an element that is a `size` container (what the callback's own walk looks for).
@@ -183,9 +187,9 @@ struct Doc {
     return synth::Tree::H(i);
   }
 
-  static const GMARK_CSS_Computed_Style * style_cb(void * u, GMARK_CSS_Element_Handle h) {
+  static const GMARK_CSS_Computed_Style * style_cb(void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo pseudo) {
     Doc * d = static_cast<Doc *>(u);
-    auto it = d->styles.find({idx(h), ""});
+    auto it = d->styles.find({idx(h), pseudo == GMARK_CSS_CONTAINER_DETAILS_CONTENT ? "::details-content" : ""});
     return it == d->styles.end() ? nullptr : it->second;
   }
 
@@ -284,16 +288,17 @@ struct Doc {
     ci.user = this;
     ci.compute_context = cc;
     ci.computed_style = style_cb;
-    ci.content_box = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Metrics * out) {
+    ci.content_box = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo pseudo, GMARK_CSS_Container_Metrics * out) {
       Doc * d = static_cast<Doc *>(u);
-      auto it = d->boxes.find(idx(h));
-      if (it == d->boxes.end()) {
+      const std::map<int, GMARK_CSS_Container_Metrics> & of = pseudo == GMARK_CSS_CONTAINER_DETAILS_CONTENT ? d->slot_boxes : d->boxes;
+      auto it = of.find(idx(h));
+      if (it == of.end()) {
         return false;
       }
       *out = it->second;
       return true;
     };
-    ci.scroll_state = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Scroll_State * out) {
+    ci.scroll_state = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo, GMARK_CSS_Container_Scroll_State * out) {
       Doc * d = static_cast<Doc *>(u);
       auto it = d->scroll.find(idx(h));
       if (it == d->scroll.end()) {
@@ -302,7 +307,7 @@ struct Doc {
       *out = it->second;
       return true;
     };
-    ci.anchored_fallback = [](void * u, GMARK_CSS_Element_Handle h, const GMARK_CSS_String * value, bool * matches) {
+    ci.anchored_fallback = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo, const GMARK_CSS_String * value, bool * matches) {
       Doc * d = static_cast<Doc *>(u);
       auto it = d->fallback.find(idx(h));
       *matches = std::string(value->data, value->length) == (it == d->fallback.end() ? "none" : it->second);
@@ -387,7 +392,9 @@ struct Doc {
       parent = styles[{e, ""}];
     }
     else {
-      auto pit = styles.find({flat_parent(e), ""});
+      const int up = flat_parent(e);
+      /* the content of a `details` (everything but its first summary) inherits from the `::details-content` of it */
+      auto pit = styles.find({up, up && t.e[up].name == "details" && t.e[e].name != "summary" && styles.count({up, "::details-content"}) ? "::details-content" : ""});
       parent = pit == styles.end() ? nullptr : pit->second;
     }
     GMARK_CSS_Computed_Style * out = nullptr;
@@ -468,7 +475,8 @@ struct Doc {
       r.size = sizeof r;
       EXPECT_EQ(gmark_css_condition_call_read(&call, i, &r), GMARK_CSS_OK);
       auto pn = pseudo_names.find(r.pseudo);
-      out.insert({idx(r.element), r.pseudo ? (pn == pseudo_names.end() ? "?" : pn->second) : "", r.container ? idx(r.container) : -1, r.kinds});
+      const int slot = r.container_pseudo == GMARK_CSS_CONTAINER_DETAILS_CONTENT ? SLOT : 0;
+      out.insert({idx(r.element), r.pseudo ? (pn == pseudo_names.end() ? "?" : pn->second) : "", r.container ? idx(r.container) + slot : -1, r.kinds});
     }
     EXPECT_EQ(out.size(), n) << "a line of the report is two lines";
     return out;

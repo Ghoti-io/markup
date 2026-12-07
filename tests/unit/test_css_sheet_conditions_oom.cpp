@@ -77,7 +77,7 @@ TEST(CssConditionsOom, CompilingTheIndexingAndTheCollectionFailCleanly) {
     GMARK_CSS_Container_Interface ci;
     std::memset(&ci, 0, sizeof ci);
     ci.size = sizeof ci;
-    ci.computed_style = [](void *, GMARK_CSS_Element_Handle) -> const GMARK_CSS_Computed_Style * { return nullptr; };
+    ci.computed_style = [](void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Pseudo) -> const GMARK_CSS_Computed_Style * { return nullptr; };
     co.container = &ci;
     GMARK_CSS_Conditions * cond = nullptr;
     ASSERT_EQ(gmark_css_conditions_new(R(), &co, &cond), GMARK_CSS_OK);

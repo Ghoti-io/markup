@@ -45,6 +45,15 @@
  * Where no ancestor qualifies the condition is unknown, so false at the top. Each `<container-condition>` of a comma-separated list selects its own container and the list is
  * true if any is.
  *
+ * ## A pseudo-element as a query container
+ *
+ * A container is an element, or a pseudo-element of one that **holds elements of the document**, which is a flat-tree ancestor of them: today `::details-content`, the content slot of an
+ * HTML `details`, which both browsers let be a container. A query container is therefore named by an element **and** a @ref GMARK_CSS_Container_Pseudo, in the callbacks below and in the
+ * dependency report of css_condition.h. The library finds the slot itself, between a child of a `details` that its first slot does not take (every child but the first `summary`) and the
+ * `details`: the element interface must give `local_name`, `namespace_uri` and, to tell the first `summary`, `previous_sibling`. A caller who models the shadow tree of `details` itself (an
+ * `inheritance_parent` that is not the tree parent, an assigned slot, a shadow tree on the `details`) is left to it. The order from such a child up is the slot, then the `details`, then its
+ * ancestors. A `::details-content` queries from the `details` up, and so does anything else of the `details` (the first `summary`, `::before`), never its own slot.
+ *
  * Resolution is memoized in the caller's @ref GMARK_CSS_Condition_Call (css_condition.h), so that a deep chain of containers is not a quadratic walk: the container of an element
  * for a request (a name and the kinds of feature asked) is its parent's answer when the parent does not qualify, one entry for each (element, request).
  * **A call is the memo of one snapshot of the tree**: when the tree, a computed style or a size changes, make a new call (or gmark_css_condition_call_reset()).
@@ -109,6 +118,12 @@ GMARK_API uint32_t gmark_css_container_query_kinds(const GMARK_CSS_Container_Que
 
 /* ---- the interface ---------------------------------------------------------------------------------------- */
 
+/** @brief Which box of an element a query container is: the element's own, or a pseudo-element that holds some of its content. */
+typedef enum {
+  GMARK_CSS_CONTAINER_NO_PSEUDO = 0,     ///< The element itself.
+  GMARK_CSS_CONTAINER_DETAILS_CONTENT,   ///< The `::details-content` of the element, an HTML `details`.
+} GMARK_CSS_Container_Pseudo;
+
 /** @brief The content box of a query container, in CSS pixels. */
 typedef struct {
   double width;  ///< The width of the content box (not the border box).
@@ -142,24 +157,26 @@ typedef struct {
  * @brief What the caller knows about its containers. Size-prefixed; every callback is optional.
  *
  * Ancestors are computed before their descendants (inheritance requires it), so `computed_style` never forces a cycle: it returns the **already computed style** of an
- * element, or NULL for one that has none yet (which is then not a container). The library never asks about the element being styled.
+ * element, or NULL for one that has none yet (which is then not a container). The library never asks about the element being styled. Every callback is told the container as an element and a
+ * @ref GMARK_CSS_Container_Pseudo; for a pseudo-element it asks about the pseudo-element's own style and box. A caller that has no style for a pseudo-element answers NULL, and it is then
+ * no container.
  */
 typedef struct {
   size_t size;  ///< `sizeof` this struct as the caller's header has it.
   void * user;  ///< Passed to the callbacks.
-  /** The computed style of an element, from which `container-type`, `container-name`, `writing-mode`, `direction`, `font-size` and the custom properties are read. NULL: nothing is a container. */
-  const GMARK_CSS_Computed_Style * (*computed_style)(void * user, GMARK_CSS_Element_Handle element);
+  /** The computed style of an element or of its pseudo-element, from which `container-type`, `container-name`, `writing-mode`, `direction`, `font-size` and the custom properties are read. NULL: nothing is a container. */
+  const GMARK_CSS_Computed_Style * (*computed_style)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Pseudo pseudo);
   /** The compute context the caller's styles were computed with. A style query computes the queried value in it, as a declaration of the container (a child of the container's style, so `em` is the
    *  container's font size and `var()` reads its custom properties), and compares it with the container's own computed value; a style belongs to the context that made it, so only the caller can say which.
    *  NULL: a style query that needs a computation (anything but the presence of a custom property) is GMARK_CSS_E_UNSUPPORTED naming `container.compute_context`. */
   const GMARK_CSS_Compute_Context * compute_context;
   /** The content box of a container. Returns false if it has no principal box (the size features are then unknown). NULL: a size query is GMARK_CSS_E_UNSUPPORTED naming `container.size`. */
-  bool (*content_box)(void * user, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Metrics * out);
+  bool (*content_box)(void * user, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo pseudo, GMARK_CSS_Container_Metrics * out);
   /** The scroll state of a container. NULL: a scroll-state query is GMARK_CSS_E_UNSUPPORTED naming `container.scroll_state`. */
-  bool (*scroll_state)(void * user, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Scroll_State * out);
+  bool (*scroll_state)(void * user, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo pseudo, GMARK_CSS_Container_Scroll_State * out);
   /** Whether the `position-try-fallbacks` option applied to an anchored container matches the value of an `anchored(fallback: value)` query (`value` is the query's
    *  text, normalized; `none` asks for no fallback applied). The position-area comparison, which depends on writing modes, is the caller's. NULL: GMARK_CSS_E_UNSUPPORTED naming `container.anchored_fallback`. */
-  bool (*anchored_fallback)(void * user, GMARK_CSS_Element_Handle container, const GMARK_CSS_String * value, bool * matches);
+  bool (*anchored_fallback)(void * user, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo pseudo, const GMARK_CSS_String * value, bool * matches);
 } GMARK_CSS_Container_Interface;
 
 /** @name The kinds of container a computed style makes

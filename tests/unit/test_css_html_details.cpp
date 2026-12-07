@@ -26,6 +26,7 @@
  */
 
 #include <cstring>
+#include <map>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -232,6 +233,96 @@ TEST(CssHtmlDetails, ACallerThatModelsTheShadowTreeIsLeftToIt) {
   gmark_css_computed_free(s);
   gmark_css_sheet_free(sheet);
   gmark_cssom_document_release(doc);
+}
+
+/* What both pinned browsers give: the content of a details queries its ::details-content; the summary, details::before and the pseudo-element itself query the details and up. */
+std::map<const void *, double> * g_slot_widths = nullptr;
+std::map<const void *, double> * g_element_widths = nullptr;
+GMARK_CSS_Conditions * g_conditions = nullptr;
+
+/* The container query lengths of a document are the answer of its environment's callback, which the caller gives. */
+void with_container_lengths(GMARK_CSSOM_Config & config) {
+  static GMARK_CSS_Environment env;
+  env = gmark_css_environment_default();
+  env.container_size = [](void *, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Axis axis, double * px) {
+    return gmark_css_container_environment_size(g_conditions, nullptr, h, axis, px);
+  };
+  config.environment = &env;
+}
+
+const char * kQueryPage =
+    "<!DOCTYPE html><html><head><style>"
+    ".o{container-type:inline-size} .d{--k:details;--same:1;--other:1}"
+    ".d::details-content{--k:slot;--same:inherit;--other:2} .sized::details-content{container-type:inline-size;container-name:slot}"
+    "@container style(--k: slot){ span, summary, .d::before, .d::details-content { --style: slot } }"
+    "@container style(--same: inherit){ .t { --same-as-details: yes } } @container style(--other: inherit){ .t { --other-as-details: yes } }"
+    "@container slot (width < 300px){ span, span::before, summary, .d::before, .d::details-content { --size: slot } }"
+    "span, span::before, summary, .d::before { width: 10cqw; content: 'x' }"
+    "</style></head><body><div class=o id=o>"
+    "<details class='d sized' id=a><summary id=a1>s</summary><span class=t id=a2>x</span><div><span id=a3>y</span></div></details>"
+    "<details class=d id=b open><summary id=b1>s</summary><span id=b2>x</span></details>"
+    "</div></body></html>";
+
+struct Queries : Page {
+  std::map<const void *, double> slots, elements;
+  Queries() : Page(kQueryPage, true, with_container_lengths) {
+    g_slot_widths = &slots;
+    g_element_widths = &elements;
+    slots[handle("#a")] = 200;
+    elements[handle("#o")] = 400;
+    GMARK_CSS_Container_Interface ci;
+    EXPECT_EQ(gmark_cssom_document_container_interface(d(), &ci), GMARK_CSS_OK);
+    ci.content_box = [](void *, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo pseudo, GMARK_CSS_Container_Metrics * out) {
+      const std::map<const void *, double> & of = pseudo == GMARK_CSS_CONTAINER_DETAILS_CONTENT ? *g_slot_widths : *g_element_widths;
+      const auto it = of.find(h);
+      if (it == of.end()) {
+        return false;
+      }
+      *out = {it->second, 100};
+      return true;
+    };
+    GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
+    co.element_interface = gmark_css_markup_interface(page->adapter);
+    co.container = &ci;
+    EXPECT_EQ(gmark_css_conditions_new(R(), &co, &g_conditions), GMARK_CSS_OK);
+    EXPECT_EQ(gmark_cssom_document_set_conditions(d(), g_conditions, nullptr), GMARK_CSS_OK);
+  }
+  ~Queries() {
+    gmark_css_conditions_free(g_conditions);
+    g_conditions = nullptr;
+  }
+};
+
+TEST(CssHtmlDetails, TheContentSlotIsAQueryContainerOfTheContent) {
+  Queries m;
+  for (const char * id : {"#a2", "#a3"}) {
+    EXPECT_EQ(m.value(id, "--style"), "slot") << id;
+    EXPECT_EQ(m.value(id, "--size"), "slot") << id;
+    EXPECT_EQ(m.value(id, "width"), "20px") << id;
+  }
+  EXPECT_EQ(m.pseudo("#a2", "::before", "--size"), "slot");
+  EXPECT_EQ(m.pseudo("#a2", "::before", "width"), "20px");
+  EXPECT_EQ(m.value("#a1", "--style"), "");
+  EXPECT_EQ(m.value("#a1", "--size"), "");
+  EXPECT_EQ(m.value("#a1", "width"), "40px");
+  EXPECT_EQ(m.pseudo("#a", "::before", "--style"), "");
+  EXPECT_EQ(m.pseudo("#a", "::before", "width"), "40px");
+  EXPECT_EQ(m.pseudo("#a", "::details-content", "--style"), "") << "its own query is of the details and above";
+  EXPECT_EQ(m.pseudo("#a", "::details-content", "--size"), "");
+}
+
+TEST(CssHtmlDetails, ASlotThatContainsNoSizeIsStillAStyleContainer) {
+  Queries m;
+  EXPECT_EQ(m.value("#b2", "--style"), "slot");
+  EXPECT_EQ(m.value("#b2", "--size"), "");
+  EXPECT_EQ(m.value("#b2", "width"), "40px") << "no size container but the outer one";
+  EXPECT_EQ(m.value("#b1", "--style"), "");
+}
+
+TEST(CssHtmlDetails, TheParentOfTheSlotInAStyleQueryIsTheDetails) {
+  Queries m;
+  EXPECT_EQ(m.value("#a2", "--same-as-details"), "yes");
+  EXPECT_EQ(m.value("#a2", "--other-as-details"), "");
 }
 
 /* Every allocation of the default summary's style and of the style of content under the slot is failed in turn, with the context of the document made: E_OOM, nothing written, no leak. */

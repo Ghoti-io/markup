@@ -97,11 +97,13 @@ typedef struct {
   const void * element;
   uint32_t request;     ///< Index into the request table, plus one (0: the slot is empty).
   const void * container;
+  uint8_t pseudo;       ///< GMARK_CSS_Container_Pseudo of `container`.
 } cq_cache_entry;
 
 /// The answer of a container condition for a container: (container, root node) to a three-valued result.
 typedef struct {
   const void * container;
+  uint8_t pseudo;       ///< GMARK_CSS_Container_Pseudo of `container`.
   size_t serial;        ///< The serial of the list the root is of (0: the slot is empty); never an address, which a freed list leaves for the next one.
   uint32_t root;        ///< The node of the root query in that list.
   uint8_t result;
@@ -114,12 +116,14 @@ typedef struct {
   const void * element;
   const void * pseudo;     ///< The caller's identity of the pseudo-element (never dereferenced), or NULL.
   const void * container;  ///< NULL with GMARK_CSS_CONTAINER_READ_UNNAMED.
+  uint8_t container_pseudo; ///< GMARK_CSS_Container_Pseudo of `container`.
   uint32_t kinds;
 } cq_read;
 
 /// A read made while a condition was evaluated, kept with its memoized answer.
 typedef struct {
   const void * container;
+  uint8_t pseudo;
   uint32_t kinds;
 } cq_side;
 

@@ -45,6 +45,7 @@ struct css_cq_ctx {
   GMARK_CSS_Condition_Call * call;
   const GMARK_CSS_Element_Interface * iface;
   GMARK_CSS_Element_Handle container;
+  GMARK_CSS_Container_Pseudo container_pseudo;   ///< Which box of `container` it is.
   GMARK_CSS_Element_Handle subject;    ///< The element whose style is being computed: who reads what the evaluation reads (css_container_reads.c).
   const GMARK_CSS_Computed_Style * style;
   uint32_t types;                      ///< GMARK_CSS_CONTAINER_TYPE_*
@@ -57,9 +58,10 @@ struct css_cq_ctx {
 };
 typedef struct css_cq_ctx css_cq_ctx;
 
-/// The nearest inclusive ancestor of `start` (its parent's, with `from_element` false) that is a query container for the request; NULL if none.
+/// The nearest inclusive ancestor of `start` (its parent's, with `from_element` false) that is a query container for the request; NULL if none. An ancestor may be a pseudo-element that holds
+/// the elements below it (`*pseudo`): the `::details-content` between a child of a `details` and the `details`.
 GMARK_CSS_Status css_cq_resolve(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle start,
-    bool from_element, const char * name, size_t name_len, uint32_t mask, GMARK_CSS_Element_Handle * out);
+    bool from_element, const char * name, size_t name_len, uint32_t mask, GMARK_CSS_Element_Handle * out, GMARK_CSS_Container_Pseudo * pseudo);
 
 /// The GMARK_CSS_CONTAINER_READ_* kinds a condition's MQC_* bits ask of its container.
 uint32_t css_cq_read_kinds(uint32_t bits);

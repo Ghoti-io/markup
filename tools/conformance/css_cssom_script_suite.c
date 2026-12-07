@@ -593,13 +593,13 @@ static GMARK_CSS_Status runner_condition_status(void * user, GMARK_CSS_Condition
   return gmark_css_conditions_condition_element(w->conditions, kind, text, element, NULL, answer, detail);
 }
 
-static const GMARK_CSS_Computed_Style * runner_container_style(void * user, GMARK_CSS_Element_Handle element) {
+static const GMARK_CSS_Computed_Style * runner_container_style(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Pseudo pseudo) {
   const world * w = user;
   GMARK_CSS_Container_Interface ci;
   if (!w->doc || gmark_cssom_document_container_interface(w->doc, &ci) != GMARK_CSS_OK) {
     return NULL;
   }
-  return ci.computed_style(ci.user, element);
+  return ci.computed_style(ci.user, element, pseudo);
 }
 
 static int is_element(const GMARK_Tree_Node * n);

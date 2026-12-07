@@ -35,13 +35,13 @@ a-skipped-empty-forgiving-entry-is-supported	css_supports.c	(l->count == 0 || l-
 a-selector-that-never-matches-is-supported	css_supports.c	    if (n->sel->unmatchable) {	    if (0) {	supports
 charset-is-an-at-rule-here	css_supports.c	"namespace", "layer",	"namespace", "charset", "layer",	supports
 the-property-policy-narrows-custom-properties	css_supports.c	if (ok && !custom && c->policy.property_supported) {	if (ok && c->policy.property_supported) {	supports
-the-container-memo-is-keyed-by-the-query-address	css_container.c	const cq_result_entry * hit = results_get(ci, container, list->serial, root);	const cq_result_entry * hit = results_get(ci, container, (size_t)q, 0);	container
-the-container-memo-is-keyed-by-the-query-address	css_container.c	st = results_put(ci, container, list->serial, root, (uint8_t)t, side_start, side_n);	st = results_put(ci, container, (size_t)q, 0, (uint8_t)t, side_start, side_n);	container
-the-container-answer-memo-is-dropped	css_container.c	const cq_result_entry * hit = results_get(ci, container, list->serial, root);\n  if (hit) {	const cq_result_entry * hit = results_get(ci, container, list->serial, root);\n  if (0) {	container
+the-container-memo-is-keyed-by-the-query-address	css_container.c	const cq_result_entry * hit = results_get(ci, container, (uint8_t)cpseudo, list->serial, root);	const cq_result_entry * hit = results_get(ci, container, (uint8_t)cpseudo, (size_t)q, 0);	container
+the-container-memo-is-keyed-by-the-query-address	css_container.c	st = results_put(ci, container, (uint8_t)cpseudo, list->serial, root, (uint8_t)t, side_start, side_n);	st = results_put(ci, container, (uint8_t)cpseudo, (size_t)q, 0, (uint8_t)t, side_start, side_n);	container
+the-container-answer-memo-is-dropped	css_container.c	const cq_result_entry * hit = results_get(ci, container, (uint8_t)cpseudo, list->serial, root);\n  if (hit) {	const cq_result_entry * hit = results_get(ci, container, (uint8_t)cpseudo, list->serial, root);\n  if (0) {	container
 the-container-cache-is-dropped	css_container.c	const cq_cache_entry * hit = cache_get(ci, e, req);	const cq_cache_entry * hit = NULL;	container
 the-container-cache-ignores-the-request	css_container.c	const cq_cache_entry * hit = cache_get(ci, e, req);	const cq_cache_entry * hit = cache_get(ci, e, 1);	container
-the-container-cache-ignores-the-request	css_container.c	st = cache_put(ci, e, req, e);	st = cache_put(ci, e, 1, e);	container
-the-container-cache-ignores-the-request	css_container.c	st = cache_put(ci, ci->path[i], req, result);	st = cache_put(ci, ci->path[i], 1, result);	container
+the-container-cache-ignores-the-request	css_container.c	st = cache_put(ci, e, req, e, GMARK_CSS_CONTAINER_NO_PSEUDO);	st = cache_put(ci, e, 1, e, GMARK_CSS_CONTAINER_NO_PSEUDO);	container
+the-container-cache-ignores-the-request	css_container.c	st = cache_put(ci, ci->path[i], req, result, result_pseudo);	st = cache_put(ci, ci->path[i], 1, result, result_pseudo);	container
 the-query-container-is-the-element-itself	css_container.c	  if (!from_element) {\n    st = parent_of(iface, start, &e);	  if (0) {\n    st = parent_of(iface, start, &e);	container
 an-inline-size-container-answers-the-block-axis	css_container.c	    if ((r->mask & (MQC_AX_B | MQC_AX_BOTH)) || ((r->mask & MQC_AX_W) && !inline_horizontal) || ((r->mask & MQC_AX_H) && inline_horizontal)) {	    if (0) {	container
 style-query-equality-compares-only-lengths	css_container_style.c	    *equal = ba.len == bb.len && (ba.len == 0 || memcmp(ba.data, bb.data, ba.len) == 0);	    *equal = ba.len == bb.len;	container
@@ -69,12 +69,12 @@ report-drops-the-size-read	css_container.c	  if (bits & MQC_SIZE) {\n    k |= GM
 report-drops-the-scroll-state-read	css_container.c	  if (bits & MQC_SCROLL) {\n    k |= GMARK_CSS_CONTAINER_READ_SCROLL_STATE;	  if (0) {\n    k |= GMARK_CSS_CONTAINER_READ_SCROLL_STATE;	reads
 report-drops-the-style-read	css_container.c	  if (bits & MQC_STYLE) {\n    k |= GMARK_CSS_CONTAINER_READ_STYLE;	  if (0) {\n    k |= GMARK_CSS_CONTAINER_READ_STYLE;	reads
 report-drops-the-anchored-read	css_container.c	  if (bits & MQC_ANCHORED) {\n    k |= GMARK_CSS_CONTAINER_READ_ANCHORED;	  if (0) {\n    k |= GMARK_CSS_CONTAINER_READ_ANCHORED;	reads
-report-notes-the-read-only-at-the-match	css_container.c	  if (kinds) {\n    st = css_cq_note(call, element, container, kinds);	  if (0) {\n    st = css_cq_note(call, element, container, kinds);	reads
-report-notes-the-read-only-at-the-match	css_container.c	  *out = t;\n  return GMARK_CSS_OK;\n}\n\nGMARK_CSS_Status gmark_css_conditions_evaluate_container	  if (t == GMARK_CSS_TRI_TRUE && kinds) {\n    st = css_cq_note(call, element, container, kinds);\n    if (st != GMARK_CSS_OK) {\n      return st;\n    }\n  }\n  *out = t;\n  return GMARK_CSS_OK;\n}\n\nGMARK_CSS_Status gmark_css_conditions_evaluate_container	reads
-report-skips-an-element-answered-from-the-memo	css_container.c	  if (kinds) {\n    st = css_cq_note(call, element, container, kinds);	  if (kinds && !results_get(call->internal, container, list->serial, root)) {\n    st = css_cq_note(call, element, container, kinds);	reads
-report-drops-the-cq-unit-read	css_container.c	      (void)css_cq_note(call, subject, a, GMARK_CSS_CONTAINER_READ_UNIT);	      (void)0;	reads
+report-notes-the-read-only-at-the-match	css_container.c	  if (kinds) {\n    st = css_cq_note(call, element, container, (uint8_t)cpseudo, kinds);	  if (0) {\n    st = css_cq_note(call, element, container, (uint8_t)cpseudo, kinds);	reads
+report-notes-the-read-only-at-the-match	css_container.c	  *out = t;\n  return GMARK_CSS_OK;\n}\n\nGMARK_CSS_Status gmark_css_conditions_evaluate_container	  if (t == GMARK_CSS_TRI_TRUE && kinds) {\n    st = css_cq_note(call, element, container, (uint8_t)cpseudo, kinds);\n    if (st != GMARK_CSS_OK) {\n      return st;\n    }\n  }\n  *out = t;\n  return GMARK_CSS_OK;\n}\n\nGMARK_CSS_Status gmark_css_conditions_evaluate_container	reads
+report-skips-an-element-answered-from-the-memo	css_container.c	  if (kinds) {\n    st = css_cq_note(call, element, container, (uint8_t)cpseudo, kinds);	  if (kinds && !results_get(call->internal, container, (uint8_t)cpseudo, list->serial, root)) {\n    st = css_cq_note(call, element, container, (uint8_t)cpseudo, kinds);	reads
+report-drops-the-cq-unit-read	css_container.c	      (void)css_cq_note(call, subject, a, (uint8_t)ap, GMARK_CSS_CONTAINER_READ_UNIT);	      (void)0;	reads
 report-does-not-replay-the-side-reads-of-a-memoized-answer	css_container.c	    st = css_cq_side_replay(call, element, hit->side_start, hit->side_n);	    st = GMARK_CSS_OK;	reads
-report-drops-the-parent-style-read-of-a-wide-keyword	css_container_style.c	  (void)css_cq_note(cq->call, cq->subject, p, GMARK_CSS_CONTAINER_READ_STYLE);	  (void)0;	reads
+report-drops-the-parent-style-read-of-a-wide-keyword	css_container_style.c	  (void)css_cq_note(cq->call, cq->subject, p, (uint8_t)pseudo, GMARK_CSS_CONTAINER_READ_STYLE);	  (void)0;	reads
 report-ignores-a-caller-callback-that-bypassed-the-library	css_container_reads.c	  if (ci->unit_cb > ci->unit_helper) {	  if (0) {	reads
 report-ignores-a-condition-callback-that-bypassed-the-library	css_container_reads.c	  if (ci->cond_cb > ci->cond_helper) {	  if (0) {	reads
 report-forgets-the-pseudo-element	css_container_reads.c	  ci->subj_pseudo = pseudo;\n  ci->unit_cb	  ci->subj_pseudo = NULL;\n  ci->unit_cb	reads
@@ -84,3 +84,7 @@ report-forgets-that-a-side-read-was-not-kept	css_container_reads.c	    if (st !=
 report-forgets-a-container-length-that-ran-out-of-memory	css_container.c	    css_cq_note_failed(call); /* the callback returns a bool	    (void)0; /* the callback returns a bool	readsoom
 report-forgets-a-container-search-that-ran-out-of-memory	css_container.c	      if (found == GMARK_CSS_E_OOM) {\n        css_cq_note_failed(call);\n      }	      (void)found;	readsoom
 report-is-whole-after-an-out-of-memory-at-the-end-of-the-computation	css_container_reads.c	  const bool ok = f->failed_before || !ci->reads_failed;	  const bool ok = true;	readsoom
+the-details-content-is-never-a-query-container	css_container.c	return content ? qualifies(c, parent, GMARK_CSS_CONTAINER_DETAILS_CONTENT, r, out) : GMARK_CSS_OK;	return GMARK_CSS_OK;	reads
+a-length-skips-the-details-of-its-pseudo-container	css_container.c	from = ap != GMARK_CSS_CONTAINER_NO_PSEUDO;	from = false;	reads
+report-drops-the-pseudo-of-the-container	css_container_reads.c	r.container_pseudo = container_pseudo;	r.container_pseudo = 0 * container_pseudo;	reads
+readers-of-the-pseudo-container-are-the-elements	css_container_reads.c	(r->container != container || r->container_pseudo != (uint8_t)container_pseudo)	(r->container != container || (container_pseudo && 0))	reads

@@ -1620,7 +1620,7 @@ TEST(CssomComputed, TheContainerInterfaceOfADocumentAnswersAStyleQueryFromTheSty
   EXPECT_EQ(ci.user, m.d());
   ASSERT_NE(ci.computed_style, nullptr);
   EXPECT_EQ(ci.content_box, nullptr) << "a container's box is the caller's";
-  EXPECT_EQ(ci.computed_style(ci.user, m.handle("#a")), nullptr) << "nothing is computed yet";
+  EXPECT_EQ(ci.computed_style(ci.user, m.handle("#a"), GMARK_CSS_CONTAINER_NO_PSEUDO), nullptr) << "nothing is computed yet";
   GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
   co.element_interface = gmark_css_markup_interface(m.page->adapter);
   co.container = &ci;
@@ -1630,7 +1630,7 @@ TEST(CssomComputed, TheContainerInterfaceOfADocumentAnswersAStyleQueryFromTheSty
   gmark_css_conditions_free(c);
   EXPECT_EQ(m.value("#a", "--hit"), "yes");
   EXPECT_EQ(m.value("#a", "--miss"), "") << "the container's --k is 1, not 2";
-  EXPECT_NE(ci.computed_style(ci.user, m.handle(".c")), nullptr) << "the container's style was computed on the way and is what the query read";
+  EXPECT_NE(ci.computed_style(ci.user, m.handle(".c"), GMARK_CSS_CONTAINER_NO_PSEUDO), nullptr) << "the container's style was computed on the way and is what the query read";
   GMARK_CSSOM_Decl * none = nullptr;
   EXPECT_EQ(gmark_cssom_document_container_interface(nullptr, &ci), GMARK_CSS_E_INVALID);
   EXPECT_EQ(gmark_cssom_document_container_interface(m.d(), nullptr), GMARK_CSS_E_INVALID);

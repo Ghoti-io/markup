@@ -436,10 +436,10 @@ TEST(CssContainerReads, AContainerLengthCallbackThatIsNotTheLibrarysAnswerIsRepo
       // every kind that was asked of any container reaches it, whatever the container
       size_t seen = 0;
       auto count = [](void * u, const GMARK_CSS_Container_Read *) { ++*static_cast<size_t *>(u); return true; };
-      ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(99), UNIT, count, &seen), GMARK_CSS_OK);
+      ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(99), GMARK_CSS_CONTAINER_NO_PSEUDO, UNIT, count, &seen), GMARK_CSS_OK);
       EXPECT_EQ(seen, 1u);
       seen = 0;
-      ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(99), SIZE | SCROLL, count, &seen), GMARK_CSS_OK);
+      ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(99), GMARK_CSS_CONTAINER_NO_PSEUDO, SIZE | SCROLL, count, &seen), GMARK_CSS_OK);
       EXPECT_EQ(seen, 0u) << "the unnamed read is of the kinds it names";
     }
     else {
@@ -569,7 +569,7 @@ TEST(CssContainerReads, TheReadersOfAContainerAreFoundByContainerAndKind) {
       static_cast<std::vector<std::pair<int, uint32_t>> *>(u)->push_back({rd::Doc::idx(r->element), r->kinds});
       return true;
     };
-    EXPECT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(container), kinds, cb, &out), GMARK_CSS_OK);
+    EXPECT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(container), GMARK_CSS_CONTAINER_NO_PSEUDO, kinds, cb, &out), GMARK_CSS_OK);
     std::sort(out.begin(), out.end());
     return out;
   };
@@ -582,9 +582,9 @@ TEST(CssContainerReads, TheReadersOfAContainerAreFoundByContainerAndKind) {
   EXPECT_EQ(readers(b, SIZE | STYLE | UNIT).size(), 2u);
   size_t seen = 0;
   auto stop = [](void * u, const GMARK_CSS_Container_Read *) { ++*static_cast<size_t *>(u); return false; };
-  ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(b), SIZE | STYLE | UNIT, stop, &seen), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(b), GMARK_CSS_CONTAINER_NO_PSEUDO, SIZE | STYLE | UNIT, stop, &seen), GMARK_CSS_OK);
   EXPECT_EQ(seen, 1u) << "the visit ends when the callback says so";
-  EXPECT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(b), SIZE, nullptr, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(b), GMARK_CSS_CONTAINER_NO_PSEUDO, SIZE, nullptr, nullptr), GMARK_CSS_E_INVALID);
 }
 
 TEST(CssContainerReads, TheSetIsTheSameForAnyOrderOfComputationAndAnyThread) {
@@ -1202,4 +1202,97 @@ TEST(CssContainerReads, RecomputingOnlyTheReportedElementsGivesTheStylesOfRecomp
     }
     EXPECT_GT(t.skipped, t.recomputed / 4) << "mode " << static_cast<int>(mode) << ": the report should leave elements alone";
   }
+}
+
+// ---- a pseudo-element as the container ------------------------------------------------------------------------------------------------------------------------------------------
+
+namespace {
+
+/// `div#outer` > `details#d` > (`summary#s`, `p#c`, `div#w` > `span#g`), every element an HTML element, with a document of the sheet `css`.
+struct DetailsPage {
+  Doc d;
+  int outer = 0, details = 0, s = 0, c = 0, w = 0, g = 0;
+  explicit DetailsPage(const std::string & css, const std::string & details_style = "", bool shadow = false) {
+    outer = d.add(0, "div", "outer");
+    details = d.add(outer, "details", "d");
+    s = d.add(details, "summary", "s");
+    c = d.add(details, "p", "c");
+    w = d.add(details, "div", "w");
+    g = d.add(w, "span", "g");
+    for (auto & e : d.t.e) {
+      e.ns = "http://www.w3.org/1999/xhtml";
+    }
+    if (shadow) {
+      d.t.attach_shadow(details);
+    }
+    d.own[outer] = "container-type: size; container-name: outer; --k: outer";
+    d.own[details] = "--k: details; " + details_style;
+    d.boxes[outer] = {400, 300};
+    d.boxes[details] = {600, 50};
+    d.slot_boxes[details] = {200, 100};
+    d.pseudos = {"::details-content"};
+    d.sheets = {{css}};
+    d.build();
+    EXPECT_EQ(d.status, GMARK_CSS_OK);
+    EXPECT_EQ(d.compute_all(), GMARK_CSS_OK) << d.last_detail;
+  }
+};
+
+const char * kSlotSheet = "details::details-content { container-type: inline-size; container-name: slot; --k: slot }"
+                          "@container slot (width < 300px) { p, span, summary { --size: slot } }"
+                          "@container style(--k: slot) { p, span, summary { --style: slot } }"
+                          "@container outer (width > 300px) { span { --outer: yes } }"
+                          "p, span, summary { width: 10cqw }";
+
+}  // namespace
+
+TEST(CssContainerReads, TheContentOfADetailsReadsTheDetailsContentPseudoElementAsItsContainer) {
+  DetailsPage p(kSlotSheet);
+  for (const int e : {p.c, p.g}) {
+    EXPECT_EQ(p.d.get_custom(e, "--size"), "slot") << e;
+    EXPECT_EQ(p.d.get_custom(e, "--style"), "slot") << e;
+    EXPECT_EQ(p.d.get(e, "width"), "20px") << e;
+    EXPECT_EQ(kinds_of(p.d.lines(), e, p.details), 0u) << lines_text(p.d.lines());
+  }
+  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details + rd::SLOT), SIZE | STYLE | UNIT) << lines_text(p.d.lines());
+  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.details + rd::SLOT), SIZE | UNIT) << lines_text(p.d.lines());
+  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.w), STYLE) << "the style query of an element reads its parent, which inherits the pseudo-element's property";
+  EXPECT_EQ(p.d.get_custom(p.g, "--outer"), "yes") << "a name the pseudo-element does not have is looked for above its element";
+  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.outer), SIZE);
+  EXPECT_EQ(p.d.get_custom(p.s, "--size"), "-") << "the summary is not in the content";
+  EXPECT_EQ(p.d.get_custom(p.s, "--style"), "-");
+  EXPECT_EQ(p.d.get(p.s, "width"), "40px");
+  EXPECT_EQ(kinds_of(p.d.lines(), p.s, p.details + rd::SLOT), 0u) << lines_text(p.d.lines());
+  EXPECT_EQ(kinds_of(p.d.lines(), p.s, p.details), STYLE);
+}
+
+TEST(CssContainerReads, TheReadersOfAPseudoElementContainerAreVisitedApartFromTheElements) {
+  DetailsPage p(kSlotSheet);
+  const auto readers = [&p](int element, GMARK_CSS_Container_Pseudo pseudo, uint32_t kinds) {
+    std::set<int> out;
+    bool (*cb)(void *, const GMARK_CSS_Container_Read *) = [](void * u, const GMARK_CSS_Container_Read * r) {
+      EXPECT_NE(r->container, nullptr);
+      static_cast<std::set<int> *>(u)->insert(Doc::idx(r->element));
+      return true;
+    };
+    EXPECT_EQ(gmark_css_condition_call_visit_readers(&p.d.call, Doc::H(element), pseudo, kinds, cb, &out), GMARK_CSS_OK);
+    return out;
+  };
+  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_DETAILS_CONTENT, SIZE | UNIT), (std::set<int>{p.c, p.g}));
+  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_NO_PSEUDO, SIZE | UNIT), (std::set<int>{}));
+  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_NO_PSEUDO, STYLE), (std::set<int>{p.s}));
+}
+
+TEST(CssContainerReads, AnAxisThePseudoElementDoesNotContainIsLookedForFromItsElementUp) {
+  DetailsPage p("details::details-content { container-type: inline-size } p { width: 10cqw; height: 10cqh }", "container-type: size");
+  EXPECT_EQ(p.d.get(p.c, "width"), "20px");
+  EXPECT_EQ(p.d.get(p.c, "height"), "5px") << "the details itself is the pseudo-element's parent, and the size container of the block axis";
+  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details + rd::SLOT), UNIT) << lines_text(p.d.lines());
+  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details), UNIT) << lines_text(p.d.lines());
+}
+
+TEST(CssContainerReads, ADetailsWithAShadowTreeOfTheCallersHasNoPseudoElementContainer) {
+  DetailsPage p(kSlotSheet, "", true);
+  EXPECT_EQ(p.d.get_custom(p.c, "--size"), "-");
+  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details + rd::SLOT), 0u) << lines_text(p.d.lines());
 }

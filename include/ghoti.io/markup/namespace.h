@@ -801,6 +801,7 @@
 #define GMARK_CSS_Compute_Result GHOTIIO_MARKUP(GMARK_CSS_Compute_Result)
 #define GMARK_CSS_Computed_Style GHOTIIO_MARKUP(GMARK_CSS_Computed_Style)
 #define GMARK_CSS_Container_Axis GHOTIIO_MARKUP(GMARK_CSS_Container_Axis)
+#define GMARK_CSS_Container_Pseudo GHOTIIO_MARKUP(GMARK_CSS_Container_Pseudo)
 #define GMARK_CSS_Corner GHOTIIO_MARKUP(GMARK_CSS_Corner)
 #define GMARK_CSS_Declaration_Block GHOTIIO_MARKUP(GMARK_CSS_Declaration_Block)
 #define GMARK_CSS_Declaration_Item GHOTIIO_MARKUP(GMARK_CSS_Declaration_Item)

@@ -45,6 +45,7 @@
 #include "css_compute_internal.h"
 #include "css_container_internal.h"
 #include "css_container_reads.h"
+#include "css_element_internal.h"
 #include "css_style_range.h"
 
 void css_cq_style_free(struct GMARK_CSS_Condition_Call_Internal * ci) {
@@ -90,15 +91,26 @@ static bool ieq_n(const char * a, size_t n, const char * lit) {
   return true;
 }
 
-/// The computed style of the container's inheritance parent (NULL: none, or not computed).
+/// The computed style of the container's inheritance parent (NULL: none, or not computed). The parent of a `::details-content` is its `details`, and the parent of an element in the content of a
+/// `details` is the `::details-content`, as it is for inheritance.
 static const GMARK_CSS_Computed_Style * parent_style(css_cq_ctx * cq) {
-  GMARK_CSS_Element_Handle p = NULL;
-  if (!cq->iface || gmark_css_element_get_inheritance_parent(cq->iface, cq->container, &p, NULL) != GMARK_CSS_OK || !p) {
-    return NULL;
+  GMARK_CSS_Element_Handle p = cq->container;
+  GMARK_CSS_Container_Pseudo pseudo = GMARK_CSS_CONTAINER_NO_PSEUDO;
+  if (cq->container_pseudo == GMARK_CSS_CONTAINER_NO_PSEUDO) {
+    p = NULL;
+    if (!cq->iface || gmark_css_element_get_inheritance_parent(cq->iface, cq->container, &p, NULL) != GMARK_CSS_OK || !p) {
+      return NULL;
+    }
+    bool content = false;
+    const char * callback = NULL;
+    if (css_element_in_details_content(cq->iface, cq->container, p, &content, &callback) != GMARK_CSS_OK) {
+      return NULL;
+    }
+    pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;
   }
   /* the style of the container's parent is read: its change makes the answer stale as the container's own does (and is kept with the answer, for the elements that find it in the memo) */
-  (void)css_cq_note(cq->call, cq->subject, p, GMARK_CSS_CONTAINER_READ_STYLE);
-  return cq->c->container.computed_style ? cq->c->container.computed_style(cq->c->container.user, p) : NULL;
+  (void)css_cq_note(cq->call, cq->subject, p, (uint8_t)pseudo, GMARK_CSS_CONTAINER_READ_STYLE);
+  return cq->c->container.computed_style ? cq->c->container.computed_style(cq->c->container.user, p, pseudo) : NULL;
 }
 
 typedef enum { DECL_OK = 0, DECL_UNKNOWN, DECL_FALSE } decl_result;

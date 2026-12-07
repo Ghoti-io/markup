@@ -2,9 +2,9 @@
 # states in prose (css_html_ua.h), each seen to fail. Columns (tab separated): name,
 # file under src/css/, the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_HTML_UA_PROGRAMS that must fail.
 content-inherits-from-the-details	cssom_computed.c	  if (!content) {\n    *out =	  if (true) {\n    *out =	details
-first-summary-is-content	cssom_computed.c	if (st != GMARK_CSS_OK || !earlier) {	if (st != GMARK_CSS_OK) {	details
-every-summary-is-the-first	cssom_computed.c	st = is_html_element(core, e, "summary", &earlier);	st = GMARK_CSS_OK;	details
-modelled-shadow-tree-overridden	cssom_computed.c	if (st != GMARK_CSS_OK || scope) {\n      return st;	if (st != GMARK_CSS_OK) {\n      return st;	details
+first-summary-is-content	css_element.c	if (st != GMARK_CSS_OK || !earlier) {	if (st != GMARK_CSS_OK) {	details
+every-summary-is-the-first	css_element.c	st = css_element_is_html(iface, e, "summary", &earlier, callback);	st = GMARK_CSS_OK;	details
+modelled-shadow-tree-overridden	css_element.c	if (st != GMARK_CSS_OK || scope) {\n      return st;	if (st != GMARK_CSS_OK) {\n      return st;	details
 hidden-slot-not-seen	cssom_computed.c	if (!none && below) {	if (!none && !below) {	details
 transitions-run-under-a-hidden-slot	cssom_computed.c	if (!hidden && i + 1 < n) {	if (!hidden && i + 1 > n) {	transition
 default-summary-never-open	cssom_computed.c	default_summary_block(core, open, &block)	default_summary_block(core, false, &block)	details
@@ -19,3 +19,5 @@ white-space-sibling-is-substantial	css_markup.c	      if (!class_space(d[i])) {\
 prose-rule-loses-to-the-sheets	css_style.c	keys.specificity = gmark_css_specificity_make(0, class_count, type_count);	keys.specificity = gmark_css_specificity_make(0, 0, 0 * (class_count + type_count));	prose
 prose-rule-in-the-author-origin	css_style.c	keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;	keys.origin = GMARK_CSS_ORIGIN_AUTHOR;	prose
 ua-sheet-not-recognised	css_rule_index.c	x->html_ua |= 1u << (sheet->html_ua - 1u);	x->html_ua |= 0u;	prose
+the-slot-style-is-not-kept	cssom_computed.c	r->content = gmark_css_computed_retain(*out);	(void)r;	details
+the-parent-of-the-slot-is-not-the-details	css_container_style.c	pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;\n  }	pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;\n  }\n  else {\n    return NULL;\n  }	details

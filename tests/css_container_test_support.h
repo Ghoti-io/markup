@@ -144,7 +144,7 @@ struct Doc {
     return t.add(parent, name, id, classes);
   }
 
-  static const GMARK_CSS_Computed_Style * style_cb(void * u, GMARK_CSS_Element_Handle h) {
+  static const GMARK_CSS_Computed_Style * style_cb(void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo) {
     Doc * d = static_cast<Doc *>(u);
     const size_t i = static_cast<size_t>(synth::Tree::idx(h));
     return d->give_style && i < d->styles.size() ? d->styles[i] : nullptr;
@@ -163,7 +163,7 @@ struct Doc {
     ci.compute_context = cc;
     ci.computed_style = style_cb;
     if (give_content_box) {
-      ci.content_box = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Metrics * out) {
+      ci.content_box = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo, GMARK_CSS_Container_Metrics * out) {
         Doc * d = static_cast<Doc *>(u);
         auto it = d->boxes.find(synth::Tree::idx(h));
         if (it == d->boxes.end()) {
@@ -174,7 +174,7 @@ struct Doc {
       };
     }
     if (give_scroll) {
-      ci.scroll_state = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Scroll_State * out) {
+      ci.scroll_state = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo, GMARK_CSS_Container_Scroll_State * out) {
         Doc * d = static_cast<Doc *>(u);
         auto it = d->scroll.find(synth::Tree::idx(h));
         if (it == d->scroll.end()) {
@@ -184,7 +184,7 @@ struct Doc {
         return true;
       };
     }
-    ci.anchored_fallback = [](void * u, GMARK_CSS_Element_Handle, const GMARK_CSS_String * value, bool * matches) {
+    ci.anchored_fallback = [](void * u, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Pseudo, const GMARK_CSS_String * value, bool * matches) {
       Doc * d = static_cast<Doc *>(u);
       *matches = std::string(value->data, value->length) == d->anchored_fallback;
       return true;

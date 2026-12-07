@@ -354,17 +354,17 @@ struct Answer {
 /// below it), and its content box is the size the generator wrote in `data-cw` and `data-ch` beside the `width` and `height` the browsers lay out.
 std::map<Node *, Answer> * g_computed = nullptr;
 
-const GMARK_CSS_Computed_Style * cb_container_style(void *, GMARK_CSS_Element_Handle h) {
-  if (!g_computed) {
+const GMARK_CSS_Computed_Style * cb_container_style(void *, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo pseudo) {
+  if (!g_computed || pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO) { // the generated documents have no pseudo-element container
     return nullptr;
   }
   auto it = g_computed->find(as_node(h));
   return it != g_computed->end() && it->second.status == GMARK_CSS_OK ? it->second.style : nullptr;
 }
 
-bool cb_container_box(void *, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Metrics * out) {
+bool cb_container_box(void *, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Pseudo pseudo, GMARK_CSS_Container_Metrics * out) {
   Node * n = as_node(h);
-  if (!has_attr(n, "data-cw") || !has_attr(n, "data-ch")) {
+  if (pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO || !has_attr(n, "data-cw") || !has_attr(n, "data-ch")) {
     return false;
   }
   out->width = std::atof(attr_of(n, "data-cw").c_str());

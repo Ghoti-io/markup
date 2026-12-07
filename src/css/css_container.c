@@ -35,6 +35,7 @@
 
 #include "css_container_internal.h"
 #include "css_container_reads.h"
+#include "css_element_internal.h"
 
 /* ---- the info of a computed style ----------------------------------------------------------------------------- */
 
@@ -242,7 +243,7 @@ static const cq_cache_entry * cache_get(const struct GMARK_CSS_Condition_Call_In
   }
 }
 
-static GMARK_CSS_Status cache_put(struct GMARK_CSS_Condition_Call_Internal * ci, const void * element, uint32_t request, const void * container) {
+static GMARK_CSS_Status cache_put(struct GMARK_CSS_Condition_Call_Internal * ci, const void * element, uint32_t request, const void * container, uint8_t pseudo) {
   if ((ci->cache_used + 1) * 2 > ci->cache_cap) {
     const GMARK_CSS_Status st = cache_grow(ci);
     if (st != GMARK_CSS_OK) {
@@ -253,17 +254,18 @@ static GMARK_CSS_Status cache_put(struct GMARK_CSS_Condition_Call_Internal * ci,
   while (ci->cache[j].request) {
     if (ci->cache[j].element == element && ci->cache[j].request == request) {
       ci->cache[j].container = container;
+      ci->cache[j].pseudo = pseudo;
       return GMARK_CSS_OK;
     }
     j = (j + 1) & (ci->cache_cap - 1);
   }
-  ci->cache[j] = (cq_cache_entry){element, request, container};
+  ci->cache[j] = (cq_cache_entry){element, request, container, pseudo};
   ci->cache_used++;
   return GMARK_CSS_OK;
 }
 
-static size_t rhash(const void * container, size_t serial, uint32_t root) {
-  return phash(container, (uint32_t)((uint64_t)serial * 0x9e3779b1u) ^ (uint32_t)((uint64_t)serial >> 32) ^ (root * 0x85ebca6bu));
+static size_t rhash(const void * container, uint8_t pseudo, size_t serial, uint32_t root) {
+  return phash(container, (uint32_t)((uint64_t)serial * 0x9e3779b1u) ^ (uint32_t)((uint64_t)serial >> 32) ^ (root * 0x85ebca6bu) ^ ((uint32_t)pseudo * 0xc2b2ae35u));
 }
 
 static GMARK_CSS_Status results_grow(struct GMARK_CSS_Condition_Call_Internal * ci) {
@@ -275,7 +277,7 @@ static GMARK_CSS_Status results_grow(struct GMARK_CSS_Condition_Call_Internal * 
   for (size_t i = 0; i < ci->results_cap; i++) {
     const cq_result_entry * e = &ci->results[i];
     if (e->serial) {
-      size_t j = rhash(e->container, e->serial, e->root) & (ncap - 1);
+      size_t j = rhash(e->container, e->pseudo, e->serial, e->root) & (ncap - 1);
       while (n[j].serial) {
         j = (j + 1) & (ncap - 1);
       }
@@ -288,34 +290,34 @@ static GMARK_CSS_Status results_grow(struct GMARK_CSS_Condition_Call_Internal * 
   return GMARK_CSS_OK;
 }
 
-static const cq_result_entry * results_get(const struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, size_t serial, uint32_t root) {
+static const cq_result_entry * results_get(const struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint8_t pseudo, size_t serial, uint32_t root) {
   if (!ci->results_cap) {
     return NULL;
   }
-  for (size_t j = rhash(container, serial, root) & (ci->results_cap - 1);; j = (j + 1) & (ci->results_cap - 1)) {
+  for (size_t j = rhash(container, pseudo, serial, root) & (ci->results_cap - 1);; j = (j + 1) & (ci->results_cap - 1)) {
     const cq_result_entry * e = &ci->results[j];
     if (!e->serial) {
       return NULL;
     }
-    if (e->container == container && e->serial == serial && e->root == root) {
+    if (e->container == container && e->pseudo == pseudo && e->serial == serial && e->root == root) {
       return e;
     }
   }
 }
 
-static GMARK_CSS_Status results_put(struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, size_t serial, uint32_t root, uint8_t result, uint32_t side_start,
-    uint32_t side_n) {
+static GMARK_CSS_Status results_put(struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint8_t pseudo, size_t serial, uint32_t root, uint8_t result,
+    uint32_t side_start, uint32_t side_n) {
   if ((ci->results_used + 1) * 2 > ci->results_cap) {
     const GMARK_CSS_Status st = results_grow(ci);
     if (st != GMARK_CSS_OK) {
       return st;
     }
   }
-  size_t j = rhash(container, serial, root) & (ci->results_cap - 1);
+  size_t j = rhash(container, pseudo, serial, root) & (ci->results_cap - 1);
   while (ci->results[j].serial) {
     j = (j + 1) & (ci->results_cap - 1);
   }
-  ci->results[j] = (cq_result_entry){container, serial, root, result, side_start, side_n};
+  ci->results[j] = (cq_result_entry){container, pseudo, serial, root, result, side_start, side_n};
   ci->results_used++;
   return GMARK_CSS_OK;
 }
@@ -358,14 +360,14 @@ static GMARK_CSS_Status request_id(const GMARK_CSS_Conditions * c, GMARK_CSS_Con
 
 /* ---- the query container ---------------------------------------------------------------------------------------- */
 
-static const GMARK_CSS_Computed_Style * style_of(const GMARK_CSS_Conditions * c, GMARK_CSS_Element_Handle e) {
-  return c->container.computed_style ? c->container.computed_style(c->container.user, e) : NULL;
+static const GMARK_CSS_Computed_Style * style_of(const GMARK_CSS_Conditions * c, GMARK_CSS_Element_Handle e, GMARK_CSS_Container_Pseudo pseudo) {
+  return c->container.computed_style ? c->container.computed_style(c->container.user, e, pseudo) : NULL;
 }
 
-/// Whether an element is a query container for a request. A style that cannot be read is not a container.
-static GMARK_CSS_Status qualifies(const GMARK_CSS_Conditions * c, GMARK_CSS_Element_Handle e, const cq_request * r, bool * out) {
+/// Whether an element, or a pseudo-element of it, is a query container for a request. A style that cannot be read is not a container.
+static GMARK_CSS_Status qualifies(const GMARK_CSS_Conditions * c, GMARK_CSS_Element_Handle e, GMARK_CSS_Container_Pseudo pseudo, const cq_request * r, bool * out) {
   *out = false;
-  const GMARK_CSS_Computed_Style * style = style_of(c, e);
+  const GMARK_CSS_Computed_Style * style = style_of(c, e, pseudo);
   if (!style) {
     return GMARK_CSS_OK;
   }
@@ -414,11 +416,30 @@ static GMARK_CSS_Status parent_of(const GMARK_CSS_Element_Interface * iface, GMA
   return gmark_css_element_get_inheritance_parent(iface, e, out, NULL);
 }
 
-/// The nearest inclusive ancestor of `start` that is a query container for the request (NULL: none). Memoized: every element on the way is given the answer.
+/// Whether the `::details-content` of `parent` holds `e` and is a query container for the request.
+static GMARK_CSS_Status slot_qualifies(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle e,
+    GMARK_CSS_Element_Handle parent, const cq_request * r, bool * out) {
+  *out = false;
+  if (!c->container.computed_style || !parent) {
+    return GMARK_CSS_OK;
+  }
+  bool content = false;
+  const char * callback = NULL;
+  GMARK_CSS_Status st = css_element_in_details_content(iface, e, parent, &content, &callback);
+  if (st != GMARK_CSS_OK) {
+    call->detail = callback;
+    return st;
+  }
+  return content ? qualifies(c, parent, GMARK_CSS_CONTAINER_DETAILS_CONTENT, r, out) : GMARK_CSS_OK;
+}
+
+/// The nearest inclusive ancestor of `start` that is a query container for the request (NULL: none), the pseudo-elements that hold elements among the ancestors. Memoized: every element on the
+/// way is given the answer.
 GMARK_CSS_Status css_cq_resolve(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle start,
-    bool from_element, const char * name, size_t name_len, uint32_t mask, GMARK_CSS_Element_Handle * out) {
+    bool from_element, const char * name, size_t name_len, uint32_t mask, GMARK_CSS_Element_Handle * out, GMARK_CSS_Container_Pseudo * pseudo) {
   struct GMARK_CSS_Condition_Call_Internal * ci = call->internal;
   *out = NULL;
+  *pseudo = GMARK_CSS_CONTAINER_NO_PSEUDO;
   uint32_t req = 0;
   GMARK_CSS_Status st = request_id(c, call, name_len ? name : NULL, name_len, mask, &req);
   if (st != GMARK_CSS_OK) {
@@ -432,34 +453,46 @@ GMARK_CSS_Status css_cq_resolve(const GMARK_CSS_Conditions * c, GMARK_CSS_Condit
     call->detail = "container.computed_style";
     return GMARK_CSS_E_UNSUPPORTED;
   }
+  const cq_request * r = &ci->reqs[req - 1];
   GMARK_CSS_Element_Handle e = start;
+  const void * result = NULL;
+  uint8_t result_pseudo = GMARK_CSS_CONTAINER_NO_PSEUDO;
   if (!from_element) {
     st = parent_of(iface, start, &e);
     if (st != GMARK_CSS_OK) {
       call->detail = "parent";
       return st;
     }
+    /* the slot between the element and its parent is the first ancestor; it is not memoized for the element itself, whose entry means "from the element inclusive" */
+    bool q = false;
+    st = slot_qualifies(c, call, iface, start, e, r, &q);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+    if (q) {
+      *out = e;
+      *pseudo = GMARK_CSS_CONTAINER_DETAILS_CONTENT;
+      return GMARK_CSS_OK;
+    }
   }
-  const cq_request * r = &ci->reqs[req - 1];
   size_t np = 0;
-  const void * result = NULL;
-  const GMARK_CSS_Element_Handle first = e;
   while (e) {
     const cq_cache_entry * hit = cache_get(ci, e, req);
     if (hit) {
       call->container_hits++;
       result = hit->container;
+      result_pseudo = hit->pseudo;
       break;
     }
     call->container_steps++;
     bool q = false;
-    st = qualifies(c, e, r, &q);
+    st = qualifies(c, e, GMARK_CSS_CONTAINER_NO_PSEUDO, r, &q);
     if (st != GMARK_CSS_OK) {
       return st;
     }
     if (q) {
       result = e;
-      st = cache_put(ci, e, req, e);
+      st = cache_put(ci, e, req, e, GMARK_CSS_CONTAINER_NO_PSEUDO);
       if (st != GMARK_CSS_OK) {
         return st;
       }
@@ -481,16 +514,25 @@ GMARK_CSS_Status css_cq_resolve(const GMARK_CSS_Conditions * c, GMARK_CSS_Condit
       call->detail = "parent";
       return st;
     }
+    st = slot_qualifies(c, call, iface, e, up, r, &q);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+    if (q) {
+      result = up;
+      result_pseudo = GMARK_CSS_CONTAINER_DETAILS_CONTENT;
+      break;
+    }
     e = up;
   }
   for (size_t i = 0; i < np; i++) {
-    st = cache_put(ci, ci->path[i], req, result);
+    st = cache_put(ci, ci->path[i], req, result, result_pseudo);
     if (st != GMARK_CSS_OK) {
       return st;
     }
   }
-  (void)first;
   *out = result;
+  *pseudo = (GMARK_CSS_Container_Pseudo)result_pseudo;
   return GMARK_CSS_OK;
 }
 
@@ -508,15 +550,16 @@ static double font_px(const GMARK_CSS_Computed_Style * style, double fallback) {
   return fallback;
 }
 
-static void cq_init(css_cq_ctx * cq, const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, const GMARK_CSS_Element_Interface * iface,
-    GMARK_CSS_Element_Handle subject) {
+static void cq_init(css_cq_ctx * cq, const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo container_pseudo,
+    const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle subject) {
   memset(cq, 0, sizeof *cq);
   cq->subject = subject;
   cq->c = c;
   cq->call = call;
   cq->iface = iface;
   cq->container = container;
-  cq->style = style_of(c, container);
+  cq->container_pseudo = container_pseudo;
+  cq->style = style_of(c, container, container_pseudo);
   GMARK_CSS_Container_Info info;
   memset(&info, 0, sizeof info);
   if (cq->style && gmark_css_container_info(cq->style, &info) == GMARK_CSS_OK) {
@@ -528,14 +571,15 @@ static void cq_init(css_cq_ctx * cq, const GMARK_CSS_Conditions * c, GMARK_CSS_C
   cq->inline_horizontal = gmark_css_flow_axis(&cq->flow, true) == GMARK_CSS_AXIS_HORIZONTAL;
 }
 
-/// A `cq*` unit in a feature value is relative to the container's own query container (its ancestors).
-static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element,
+/// A `cq*` unit in a feature value is relative to the container's own query container (its ancestors). With `from_element` the walk begins at `element` itself (the ancestors of a pseudo-element
+/// of it); else above it.
+static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element, bool from_element,
     GMARK_CSS_Container_Axis axis, double * px);
 
 static bool cq_size_cb(void * user, GMARK_CSS_Container_Axis axis, double * px) {
   css_cq_ctx * cq = user;
   /* the container's own query container is a container the element reads too (and is kept with the answer of the condition) */
-  return environment_size(cq->c, cq->call, cq->subject, cq->container, axis, px);
+  return environment_size(cq->c, cq->call, cq->subject, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, axis, px);
 }
 
 GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status, const char ** detail) {
@@ -561,7 +605,7 @@ GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Medi
   }
   if (!cq->size_loaded) {
     cq->size_loaded = true;
-    cq->size_ok = cq->c->container.content_box(cq->c->container.user, cq->container, &cq->size);
+    cq->size_ok = cq->c->container.content_box(cq->c->container.user, cq->container, cq->container_pseudo, &cq->size);
   }
   if (!cq->size_ok) {
     return GMARK_CSS_TRI_UNKNOWN; /* no principal box */
@@ -640,7 +684,7 @@ static GMARK_CSS_Tristate eval_scroll(css_cq_ctx * cq, const mq_node * n, GMARK_
   if (!cq->scroll_loaded) {
     cq->scroll_loaded = true;
     memset(&cq->scroll, 0, sizeof cq->scroll);
-    cq->scroll_ok = cq->c->container.scroll_state(cq->c->container.user, cq->container, &cq->scroll);
+    cq->scroll_ok = cq->c->container.scroll_state(cq->c->container.user, cq->container, cq->container_pseudo, &cq->scroll);
   }
   if (!cq->scroll_ok) {
     return GMARK_CSS_TRI_UNKNOWN;
@@ -695,7 +739,7 @@ static GMARK_CSS_Tristate eval_anchored(css_cq_ctx * cq, const mq_node * n, GMAR
   const bool boolean = n->form == MQFORM_BOOLEAN;
   GMARK_CSS_String v = {boolean ? "none" : n->value, boolean ? 4 : n->value_length};
   bool matches = false;
-  if (!cq->c->container.anchored_fallback(cq->c->container.user, cq->container, &v, &matches)) {
+  if (!cq->c->container.anchored_fallback(cq->c->container.user, cq->container, cq->container_pseudo, &v, &matches)) {
     return GMARK_CSS_TRI_UNKNOWN;
   }
   return (boolean ? !matches : matches) ? GMARK_CSS_TRI_TRUE : GMARK_CSS_TRI_FALSE;
@@ -738,7 +782,8 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
     return GMARK_CSS_OK; /* an invalid rule; a feature that is unknown or unsupported selects no container */
   }
   GMARK_CSS_Element_Handle container = NULL;
-  GMARK_CSS_Status st = css_cq_resolve(c, call, iface, element, from_element, q->text, q->text_length, q->bits, &container);
+  GMARK_CSS_Container_Pseudo cpseudo = GMARK_CSS_CONTAINER_NO_PSEUDO;
+  GMARK_CSS_Status st = css_cq_resolve(c, call, iface, element, from_element, q->text, q->text_length, q->bits, &container, &cpseudo);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -749,13 +794,13 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
   /* the read is of the container, whether the condition holds or not, and whether this element's answer is computed or comes from the memo: so it is noted here, before the memo is asked */
   const uint32_t kinds = css_cq_read_kinds(q->bits);
   if (kinds) {
-    st = css_cq_note(call, element, container, kinds);
+    st = css_cq_note(call, element, container, (uint8_t)cpseudo, kinds);
     if (st != GMARK_CSS_OK) {
       return st;
     }
   }
   struct GMARK_CSS_Condition_Call_Internal * ci = call->internal;
-  const cq_result_entry * hit = results_get(ci, container, list->serial, root);
+  const cq_result_entry * hit = results_get(ci, container, (uint8_t)cpseudo, list->serial, root);
   if (hit) {
     const uint8_t memo = hit->result;
     st = css_cq_side_replay(call, element, hit->side_start, hit->side_n);
@@ -766,7 +811,7 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
     return GMARK_CSS_OK;
   }
   css_cq_ctx cq;
-  cq_init(&cq, c, call, container, iface, element);
+  cq_init(&cq, c, call, container, cpseudo, iface, element);
   GMARK_CSS_Tristate t = GMARK_CSS_TRI_UNKNOWN;
   call->container_evaluations++;
   css_cq_side_mark mark;
@@ -777,7 +822,7 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  st = results_put(ci, container, list->serial, root, (uint8_t)t, side_start, side_n);
+  st = results_put(ci, container, (uint8_t)cpseudo, list->serial, root, (uint8_t)t, side_start, side_n);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -811,7 +856,7 @@ GMARK_CSS_Status gmark_css_conditions_evaluate_container(const GMARK_CSS_Conditi
   return st;
 }
 
-static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element,
+static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element, bool from_element,
     GMARK_CSS_Container_Axis axis, double * px) {
   if (!c || !element || !px || !c->container.content_box || !c->iface) {
     return false;
@@ -829,9 +874,11 @@ static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition
   if (prepared == GMARK_CSS_OK) {
     /* the nearest ancestor that accepts container size queries on the axis: a `size` container for any, an `inline-size` one for its inline axis */
     GMARK_CSS_Element_Handle cur = element;
+    bool from = from_element;
     for (size_t guard = 0; guard < ((size_t)1 << 24); guard++) {
       GMARK_CSS_Element_Handle a = NULL;
-      const GMARK_CSS_Status found = css_cq_resolve(c, call, c->iface, cur, false, NULL, 0, MQC_SIZE, &a);
+      GMARK_CSS_Container_Pseudo ap = GMARK_CSS_CONTAINER_NO_PSEUDO;
+      const GMARK_CSS_Status found = css_cq_resolve(c, call, c->iface, cur, from, NULL, 0, MQC_SIZE, &a, &ap);
       if (found == GMARK_CSS_E_OOM) {
         css_cq_note_failed(call);
       }
@@ -839,19 +886,20 @@ static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition
         break;
       }
       css_cq_ctx cq;
-      cq_init(&cq, c, call, a, c->iface, subject);
+      cq_init(&cq, c, call, a, ap, c->iface, subject);
       const bool inline_axis = axis == GMARK_CSS_CONTAINER_INLINE || axis == GMARK_CSS_CONTAINER_BLOCK;
       const bool want_inline = axis == GMARK_CSS_CONTAINER_INLINE;
       const bool horizontal = inline_axis ? (want_inline == cq.inline_horizontal) : axis == GMARK_CSS_CONTAINER_WIDTH;
       const bool contained = (cq.types & GMARK_CSS_CONTAINER_TYPE_SIZE) || horizontal == cq.inline_horizontal;
       if (!contained) {
-        cur = a; /* an inline-size container does not accept the other axis: look further up */
+        cur = a; /* an inline-size container does not accept the other axis: look further up, which for a pseudo-element begins at its element */
+        from = ap != GMARK_CSS_CONTAINER_NO_PSEUDO;
         continue;
       }
       /* the length is this container's size, whether or not it has a box: the element reads it (an out of memory here is kept in the report, which says it is incomplete, and fails the computation) */
-      (void)css_cq_note(call, subject, a, GMARK_CSS_CONTAINER_READ_UNIT);
+      (void)css_cq_note(call, subject, a, (uint8_t)ap, GMARK_CSS_CONTAINER_READ_UNIT);
       GMARK_CSS_Container_Metrics m;
-      if (c->container.content_box(c->container.user, a, &m)) {
+      if (c->container.content_box(c->container.user, a, ap, &m)) {
         *px = horizontal ? m.width : m.height;
         ok = true;
       }
@@ -867,5 +915,5 @@ static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition
 bool gmark_css_container_environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis,
     double * px) {
   css_cq_note_unit_helper();
-  return environment_size(c, call, element, element, axis, px);
+  return environment_size(c, call, element, element, false, axis, px);
 }

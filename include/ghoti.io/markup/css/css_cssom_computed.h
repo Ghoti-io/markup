@@ -324,7 +324,9 @@ GMARK_API GMARK_CSS_Status gmark_cssom_computed_failure(const GMARK_CSSOM_Docume
  *   container's box, scroll state and anchored fallback are facts about a layout.
  *
  * Pass the result as GMARK_CSS_Conditions_Options::container of the conditions object the document evaluates with, then give the document that object
- * (gmark_cssom_document_set_conditions()); a `@container` rule, a container query length and `if(style())` are then answered from the styles the document computes. The conditions object
+ * (gmark_cssom_document_set_conditions()); a `@container` rule and `if(style())` are then answered from the styles the document computes. A container query length is the answer of the
+ * `container_size` callback of the document's environment (GMARK_CSSOM_Config::environment), which the caller writes with gmark_css_container_environment_size() and that conditions object;
+ * without it a `cq*` unit is GMARK_CSS_E_UNSUPPORTED. The conditions object
  * copies the struct, so `compute_context` is the one at the time of the call: make the interface again (and give the document the new conditions object) after replacing the compute context.
  *
  * `computed_style` returns **the style the document has already computed** for the element in the state of the tree it is computing, and NULL for one it has not (the library asks

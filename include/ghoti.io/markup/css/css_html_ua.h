@@ -77,7 +77,7 @@ extern "C" {
  * The shadow tree of `details` (HTML, "The details and summary elements") is not in a caller's tree. Its effects reach a consumer three ways. The standard sheet styles `details`, its first
  * `summary` (a list item with a disclosure marker) and, from the Standard's prose, the `::details-content` pseudo-element: `display: block`, and `content-visibility: hidden` while there is no
  * `open` attribute. A child of an HTML `details` other than that first `summary` inherits from `::details-content` (gmark_cssom_document_computed_style() and `getComputedStyle()` do it,
- * whether or not the sheet is registered). A `details` with no `summary` child shows a default summary: gmark_cssom_document_html_default_summary_style() gives its style.
+ * whether or not the sheet is registered), and the pseudo-element is a query container of those children (css_container.h). A `details` with no `summary` child shows a default summary: gmark_cssom_document_html_default_summary_style() gives its style.
  *
  * The caller decides what the conditions are (the document's mode, its encoding): the library has no document-mode state to read here, and a second source of the same fact would be one
  * that can disagree. A kind that cannot be registered is still available as text (gmark_css_html_ua_sheet_text()) and as a compiled sheet (gmark_css_html_ua_sheet_new()); the

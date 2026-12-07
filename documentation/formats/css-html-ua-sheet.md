@@ -69,6 +69,10 @@ matched by `::details-content`, that takes every other child. A caller's tree ha
   `details`, whether or not the sheet is registered, and is blockified by it. The first `summary` child inherits from the `details`. A resolved value that asks whether a box is generated
   and the transition tracker see a `display: none` of the slot. A caller who models the shadow tree itself (an inheritance parent that is not the tree parent, an assigned slot, or a
   shadow tree on the `details`) is left to it. The element interface needs `local_name` and `namespace_uri`, and `previous_sibling` to tell the first `summary`.
+* **Container queries.** The `::details-content` of a `details` is a query container of its contents, as it is in both browsers: `container-type` and `container-name` on it establish one, and
+  `style()` queries see its values. The `details`, its first `summary`, its other pseudo-elements and `::details-content` itself query the `details` and above. The interface and the
+  dependency report name it as the pair of the `details` and `GMARK_CSS_CONTAINER_DETAILS_CONTENT` (css_container.h). The document's container interface answers its computed style; its box
+  is the caller's, as every container's is.
 * **The default summary** has no node, so its style is asked for: `gmark_cssom_document_html_default_summary_style()` gives the style (or that of its `::marker`) that the rules for
   `summary` and for `:host summary` make over the style of the `details`. No sheet of the document reaches it, as no document selector reaches into a user-agent shadow tree. Its text is
   the caller's ("implementation-defined (and probably locale-specific)").
@@ -79,9 +83,6 @@ text included, in tree order.
 
 Not covered:
 
-* **`::details-content` is not a query container.** Both browsers let `container-type` on it establish one, and `style()` queries of the content see its values. The container-query
-  interface (css_container.h) names containers by element, so here a query of the content goes to the `details` and above, and a custom property or `container-type` set on the
-  pseudo-element alone does not answer it.
 * **gmark_css_compute_element()** computes from a caller's declaration source and element interface alone; it knows no pseudo-element and so no content slot.
 
 ## Rules the Standard states in prose

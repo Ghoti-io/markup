@@ -53,9 +53,9 @@ void css_cq_frame_begin(css_cq_frame * f, GMARK_CSS_Condition_Call * call, const
 /// Close it. False: a read could not be kept (memory) during the frame, and the computation must fail with GMARK_CSS_E_OOM.
 bool css_cq_frame_end(css_cq_frame * f);
 
-/// Note that the element read `container` (NULL: any) in the way `kinds` says (GMARK_CSS_CONTAINER_READ_*): in the report of the call whose frame is open, and of `call` when it tracks.
+/// Note that the element read `container` (NULL: any; `container_pseudo` says which box of it) in the way `kinds` says (GMARK_CSS_CONTAINER_READ_*): in the report of the call whose frame is open, and of `call` when it tracks.
 /// `element` is the reader when no frame is open. OOM is also kept in the report (it is incomplete); the status is for the callers that can return one.
-GMARK_CSS_Status css_cq_note(GMARK_CSS_Condition_Call * call, const void * element, const void * container, uint32_t kinds);
+GMARK_CSS_Status css_cq_note(GMARK_CSS_Condition_Call * call, const void * element, const void * container, uint8_t container_pseudo, uint32_t kinds);
 
 /** A step that makes a container length (an out of memory the `bool` callback cannot return) did not finish: the report of the open computation, and of `call`, is incomplete and the computation fails. */
 void css_cq_note_failed(GMARK_CSS_Condition_Call * call);

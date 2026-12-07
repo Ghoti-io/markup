@@ -30,6 +30,7 @@
 
 #include <string.h>
 
+#include "css_element_internal.h"
 #include "css_internal.h"
 
 /* NaN and the infinities are tested by comparison: src/css takes no <math.h> (make check-css-libm). */
@@ -493,4 +494,92 @@ GMARK_CSS_Status gmark_css_environment_check(const GMARK_CSS_Environment * env, 
     *detail = why;
   }
   return why ? GMARK_CSS_E_INVALID : GMARK_CSS_OK;
+}
+
+/* ---- the content slot of `details` ------------------------------------------------------------------------------------------------------------------- */
+
+#define XHTML_NS "http://www.w3.org/1999/xhtml"
+#define MAX_SIBLINGS 100000u   ///< Most siblings walked back looking for an earlier `summary`.
+
+GMARK_CSS_Status css_element_is_html(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const char * name, bool * yes, const char ** callback) {
+  *yes = false;
+  if (!gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_LOCAL_NAME) || !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_NAMESPACE_URI)) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_String s = {NULL, 0};
+  bool found = false;
+  *callback = "local_name";
+  GMARK_CSS_Status st = gmark_css_element_get_local_name(iface, element, &s, &found, NULL);
+  if (st != GMARK_CSS_OK || !found || s.length != strlen(name) || memcmp(s.data, name, s.length) != 0) {
+    return st;
+  }
+  *callback = "namespace_uri";
+  st = gmark_css_element_get_namespace_uri(iface, element, &s, &found, NULL);
+  *yes = st == GMARK_CSS_OK && found && s.length == sizeof XHTML_NS - 1 && memcmp(s.data, XHTML_NS, s.length) == 0;
+  return st;
+}
+
+GMARK_CSS_Status css_element_in_details_content(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, GMARK_CSS_Element_Handle parent, bool * yes,
+    const char ** callback) {
+  *yes = false;
+  bool details = false;
+  GMARK_CSS_Status st = css_element_is_html(iface, parent, "details", &details, callback);
+  if (st != GMARK_CSS_OK || !details) {
+    return st;
+  }
+  if (gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_ASSIGNED_SLOT)) {
+    GMARK_CSS_Element_Handle slot = NULL;
+    *callback = "assigned_slot";
+    st = gmark_css_element_get_assigned_slot(iface, element, &slot, NULL);
+    if (st != GMARK_CSS_OK || slot) {
+      return st;
+    }
+  }
+  if (gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE)) {
+    const void * scope = NULL;
+    *callback = "shadow_scope";
+    st = gmark_css_element_get_shadow_scope(iface, parent, &scope, NULL);
+    if (st != GMARK_CSS_OK || scope) {
+      return st;
+    }
+  }
+  if (gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_PARENT)) {
+    GMARK_CSS_Element_Handle tree_parent = NULL;
+    *callback = "parent";
+    st = gmark_css_element_get_parent(iface, element, &tree_parent, NULL);
+    if (st != GMARK_CSS_OK || tree_parent != parent) {
+      return st;
+    }
+  }
+  bool summary = false;
+  st = css_element_is_html(iface, element, "summary", &summary, callback);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (summary) {
+    /* the first summary child is the first slot's. The walk back ends at the summary before this one, so a run of many summaries costs their number once */
+    if (!gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_PREVIOUS_SIBLING)) {
+      return GMARK_CSS_OK;
+    }
+    bool earlier = false;
+    GMARK_CSS_Element_Handle e = element;
+    for (size_t steps = 0; !earlier && steps < MAX_SIBLINGS; steps++) {
+      GMARK_CSS_Element_Handle previous = NULL;
+      *callback = "previous_sibling";
+      st = gmark_css_element_get_previous_sibling(iface, e, &previous, NULL);
+      if (st != GMARK_CSS_OK || !previous) {
+        break;
+      }
+      e = previous;
+      st = css_element_is_html(iface, e, "summary", &earlier, callback);
+      if (st != GMARK_CSS_OK) {
+        break;
+      }
+    }
+    if (st != GMARK_CSS_OK || !earlier) {
+      return st;
+    }
+  }
+  *yes = true;
+  return GMARK_CSS_OK;
 }

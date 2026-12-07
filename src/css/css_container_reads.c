@@ -50,7 +50,7 @@
 static _Thread_local struct GMARK_CSS_Condition_Call_Internal * tls_active;
 
 static size_t read_hash(const cq_read * r) {
-  uint64_t h = (uint64_t)(uintptr_t)r->element * 0x9e3779b97f4a7c15ull ^ (uint64_t)(uintptr_t)r->pseudo * 0xc2b2ae3d27d4eb4full ^ (uint64_t)(uintptr_t)r->container * 0xff51afd7ed558ccdull;
+  uint64_t h = (uint64_t)(uintptr_t)r->element * 0x9e3779b97f4a7c15ull ^ (uint64_t)(uintptr_t)r->pseudo * 0xc2b2ae3d27d4eb4full ^ (uint64_t)(uintptr_t)r->container * 0xff51afd7ed558ccdull ^ (uint64_t)r->container_pseudo * 0x85ebca6bull;
   h ^= h >> 31;
   h *= 0xff51afd7ed558ccdull;
   h ^= h >> 29;
@@ -58,7 +58,7 @@ static size_t read_hash(const cq_read * r) {
 }
 
 static bool read_same(const cq_read * a, const cq_read * b) {
-  return a->element == b->element && a->pseudo == b->pseudo && a->container == b->container;
+  return a->element == b->element && a->pseudo == b->pseudo && a->container == b->container && a->container_pseudo == b->container_pseudo;
 }
 
 static GMARK_CSS_Status index_grow(struct GMARK_CSS_Condition_Call_Internal * ci) {
@@ -110,7 +110,7 @@ static GMARK_CSS_Status record(struct GMARK_CSS_Condition_Call_Internal * ci, co
   return GMARK_CSS_OK;
 }
 
-static GMARK_CSS_Status side_push(struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint32_t kinds) {
+static GMARK_CSS_Status side_push(struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint8_t container_pseudo, uint32_t kinds) {
   if (ci->nside == ci->capside) {
     const size_t nc = ci->capside ? ci->capside * 2 : 16;
     cq_side * g = gmark_allocator_realloc(&ci->alloc, ci->side, nc * sizeof *g);
@@ -120,12 +120,12 @@ static GMARK_CSS_Status side_push(struct GMARK_CSS_Condition_Call_Internal * ci,
     ci->side = g;
     ci->capside = nc;
   }
-  ci->side[ci->nside++] = (cq_side){container, kinds};
+  ci->side[ci->nside++] = (cq_side){container, container_pseudo, kinds};
   return GMARK_CSS_OK;
 }
 
 /// Note one read in one call's report, for the call's subject (or `fallback` and no pseudo-element outside a frame).
-static GMARK_CSS_Status note_in(struct GMARK_CSS_Condition_Call_Internal * ci, const void * fallback, const void * container, uint32_t kinds) {
+static GMARK_CSS_Status note_in(struct GMARK_CSS_Condition_Call_Internal * ci, const void * fallback, const void * container, uint8_t container_pseudo, uint32_t kinds) {
   if (!ci->track) {
     return GMARK_CSS_OK;
   }
@@ -133,6 +133,7 @@ static GMARK_CSS_Status note_in(struct GMARK_CSS_Condition_Call_Internal * ci, c
   r.element = ci->subj_active ? ci->subj_element : fallback;
   r.pseudo = ci->subj_active ? ci->subj_pseudo : NULL;
   r.container = container;
+  r.container_pseudo = container_pseudo;
   r.kinds = kinds;
   GMARK_CSS_Status st = record(ci, &r);
   if (st != GMARK_CSS_OK) {
@@ -141,23 +142,23 @@ static GMARK_CSS_Status note_in(struct GMARK_CSS_Condition_Call_Internal * ci, c
   return st;
 }
 
-GMARK_CSS_Status css_cq_note(GMARK_CSS_Condition_Call * call, const void * element, const void * container, uint32_t kinds) {
+GMARK_CSS_Status css_cq_note(GMARK_CSS_Condition_Call * call, const void * element, const void * container, uint8_t container_pseudo, uint32_t kinds) {
   struct GMARK_CSS_Condition_Call_Internal * ci = call ? call->internal : NULL;
   struct GMARK_CSS_Condition_Call_Internal * active = tls_active;
   GMARK_CSS_Status st = GMARK_CSS_OK;
   if (ci && ci->collecting) {
     /* an evaluation of this call is in progress: what it reads besides its container is part of its answer, and goes with the answer into the memo */
-    st = side_push(ci, container, kinds);
+    st = side_push(ci, container, container_pseudo, kinds);
     if (st != GMARK_CSS_OK && ci->track) {
       ci->reads_failed = true;
     }
   }
   if (active) {
-    const GMARK_CSS_Status s2 = note_in(active, element, container, kinds);
+    const GMARK_CSS_Status s2 = note_in(active, element, container, container_pseudo, kinds);
     st = st != GMARK_CSS_OK ? st : s2;
   }
   if (ci && ci != active) {
-    const GMARK_CSS_Status s3 = note_in(ci, element, container, kinds);
+    const GMARK_CSS_Status s3 = note_in(ci, element, container, container_pseudo, kinds);
     st = st != GMARK_CSS_OK ? st : s3;
   }
   return st;
@@ -187,7 +188,7 @@ GMARK_CSS_Status css_cq_side_replay(GMARK_CSS_Condition_Call * call, const void 
   /* the pool may grow while an inner evaluation is noted again inside an outer one: copy each entry out before using it */
   for (uint32_t i = 0; i < n; i++) {
     const cq_side s = ci->side[start + i];
-    const GMARK_CSS_Status s2 = css_cq_note(call, element, s.container, s.kinds);
+    const GMARK_CSS_Status s2 = css_cq_note(call, element, s.container, s.pseudo, s.kinds);
     st = st != GMARK_CSS_OK ? st : s2;
   }
   return st;
@@ -228,10 +229,10 @@ bool css_cq_frame_end(css_cq_frame * f) {
   }
   /* a callback of the caller that answered a container length or a container condition without the library's answer read some container we cannot name */
   if (ci->unit_cb > ci->unit_helper) {
-    (void)note_in(ci, NULL, NULL, GMARK_CSS_CONTAINER_READ_UNIT | GMARK_CSS_CONTAINER_READ_UNNAMED);
+    (void)note_in(ci, NULL, NULL, GMARK_CSS_CONTAINER_NO_PSEUDO, GMARK_CSS_CONTAINER_READ_UNIT | GMARK_CSS_CONTAINER_READ_UNNAMED);
   }
   if (ci->cond_cb > ci->cond_helper) {
-    (void)note_in(ci, NULL, NULL, GMARK_CSS_CONTAINER_READ_ALL | GMARK_CSS_CONTAINER_READ_UNNAMED);
+    (void)note_in(ci, NULL, NULL, GMARK_CSS_CONTAINER_NO_PSEUDO, GMARK_CSS_CONTAINER_READ_ALL | GMARK_CSS_CONTAINER_READ_UNNAMED);
   }
   const bool ok = f->failed_before || !ci->reads_failed;
   tls_active = f->prev_active;
@@ -346,6 +347,7 @@ static void fill(const cq_read * r, GMARK_CSS_Container_Read * out) {
   full.element = r->element;
   full.pseudo = r->pseudo;
   full.container = r->container;
+  full.container_pseudo = (GMARK_CSS_Container_Pseudo)r->container_pseudo;
   full.kinds = r->kinds;
   /* a caller built before a field was added has a shorter struct: it gets the fields it knows */
   const size_t had = out->size;
@@ -369,8 +371,8 @@ GMARK_CSS_Status gmark_css_condition_call_read(const GMARK_CSS_Condition_Call * 
   return GMARK_CSS_OK;
 }
 
-GMARK_CSS_Status gmark_css_condition_call_visit_readers(const GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, uint32_t kinds,
-    bool (*visit)(void * user, const GMARK_CSS_Container_Read * read), void * user) {
+GMARK_CSS_Status gmark_css_condition_call_visit_readers(const GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo container_pseudo,
+    uint32_t kinds, bool (*visit)(void * user, const GMARK_CSS_Container_Read * read), void * user) {
   if (!visit) {
     return GMARK_CSS_E_INVALID;
   }
@@ -385,7 +387,7 @@ GMARK_CSS_Status gmark_css_condition_call_visit_readers(const GMARK_CSS_Conditio
     if (!(r->kinds & kinds & GMARK_CSS_CONTAINER_READ_ALL)) {
       continue;
     }
-    if (!unnamed && r->container != container) {
+    if (!unnamed && (r->container != container || r->container_pseudo != (uint8_t)container_pseudo)) {
       continue;
     }
     GMARK_CSS_Container_Read out;

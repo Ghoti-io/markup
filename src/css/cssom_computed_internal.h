@@ -85,6 +85,7 @@ typedef struct css_rec css_rec;
 struct css_rec {
   const void * element;
   GMARK_CSS_Computed_Style * style;   ///< The cached style (one count), or NULL.
+  GMARK_CSS_Computed_Style * content; ///< The style of `::details-content` over `style` (one count), of an HTML `details` whose content was computed; NULL else. It goes with `style`.
   css_rec * hnext;                    ///< The next record of the same bucket.
   css_rec * fprev, * fnext;           ///< The records that hold a style, the one cached first at the head.
   bool in_fifo;
