@@ -703,6 +703,27 @@ TEST(CssPropertyValidity, NoPropertyOfThePinIsUndecidableAnyMore) {
   EXPECT_EQ(v.status, GMARK_CSS_OK);
 }
 
+// A property the registry has and cannot judge: here, one whose grammar is past the limit the registry was given. Its declaration is counted and kept, not dropped as invalid, while
+// a property whose grammar fits is judged as ever.
+TEST(CssPropertyValidity, ADeclarationTheRegistryCannotJudgeIsKeptAndCounted) {
+  GMARK_CSS_Grammar_Options limits;
+  std::memset(&limits, 0, sizeof limits);
+  limits.max_definition_nodes = 8;
+  GMARK_CSS_Registry_Options options;
+  std::memset(&options, 0, sizeof options);
+  options.grammar = &limits;
+  GMARK_CSS_Registry * small = nullptr;
+  ASSERT_EQ(gmark_css_registry_new(&options, &small), GMARK_CSS_OK);
+  GMARK_CSS_Property_Validity v;
+  const std::string kept = declarations_kept(small, "voice-family: male female; -webkit-box-align: center; -webkit-box-align: nope", &v);
+  EXPECT_EQ(kept, "voice-family:male female;-webkit-box-align:center;");
+  EXPECT_EQ(v.checked, 3u);
+  EXPECT_EQ(v.undecided, 1u);
+  EXPECT_EQ(v.rejected, 1u);
+  EXPECT_EQ(v.status, GMARK_CSS_OK);
+  gmark_css_registry_free(small);
+}
+
 TEST(CssPropertyValidity, InsideAnAtRuleThatHasDescriptorsTheNamesAreItsDescriptors) {
   GMARK_CSS_Property_Validity v;
   const std::string kept = declarations_kept(R(),

@@ -278,7 +278,7 @@ TEST(CssomDeclSet, ASetOfTheCurrentValueIsUnchangedAndEveryChangeBumpsOnce) {
 
 // No property of the pin is one the library cannot judge any more (-webkit-user-select is an alias, glyph-orientation-vertical a shorthand, and the -webkit-box-* properties and voice-family
 // have grammars), so none is reported on a set as unsupported or kept opaque by a parse; what a value of such a property does is what any value does. The opaque path itself, which is
-// still there for a shorthand value of a shape its rule cannot split, is tested at the block (test_css_block_edit.cpp).
+// still there for a shorthand value of a shape its rule cannot split and for a registry that cannot compile a grammar, is tested below and at the block (test_css_block_edit.cpp).
 TEST(CssomDeclSet, NoPropertyOfThePinIsReportedUnsupportedOnASetNorKeptOpaqueByAParse) {
   Doc doc;
   Decl d(doc);
@@ -312,6 +312,32 @@ TEST(CssomDeclSet, NoPropertyOfThePinIsReportedUnsupportedOnASetNorKeptOpaqueByA
   EXPECT_EQ(text_of(d.d), "font: caption; color: red;");
   EXPECT_EQ(get(d.d, "font"), "caption");
   EXPECT_EQ(length(d.d), 2u);
+}
+
+// The opaque path of a parse: a declaration of a property the registry cannot judge (its grammar is past the limit the registry was given) is kept as it was written, in its place,
+// and counted.
+TEST(CssomDeclSet, AParseKeepsADeclarationTheRegistryCannotJudgeAsItWasWritten) {
+  GMARK_CSS_Grammar_Options limits;
+  std::memset(&limits, 0, sizeof limits);
+  limits.max_definition_nodes = 8;
+  GMARK_CSS_Registry_Options options;
+  std::memset(&options, 0, sizeof options);
+  options.grammar = &limits;
+  GMARK_CSS_Registry * small = nullptr;
+  ASSERT_EQ(gmark_css_registry_new(&options, &small), GMARK_CSS_OK);
+  {
+    Doc doc([small](GMARK_CSSOM_Config & c) { c.registry = small; });
+    ASSERT_EQ(doc.status, GMARK_CSS_OK);
+    Decl d(doc);
+    ASSERT_EQ(set_text(d.d, "-webkit-box-align: center; voice-family: male  female !important").st, GMARK_CSS_OK);
+    EXPECT_EQ(text_of(d.d), "-webkit-box-align: center; voice-family: male female !important;");
+    EXPECT_EQ(get(d.d, "voice-family"), "male female");
+    EXPECT_EQ(priority(d.d, "voice-family"), "important");
+    GMARK_CSSOM_Counters c;
+    ASSERT_EQ(gmark_cssom_document_counters(doc.d, &c), GMARK_CSS_OK);
+    EXPECT_EQ(c.unjudgeable_preserved, 1u);
+  }
+  gmark_css_registry_free(small);
 }
 
 // A shorthand and its CSS-wide keywords, `revert` kept as written, the legacy alias as its property.

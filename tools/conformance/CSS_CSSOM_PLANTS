@@ -14,7 +14,7 @@ generation-limit-ignored	cssom_core.c	  if (core->generation == UINT64_MAX) {	  
 block-index-not-used	css_block.c	  GMARK_CSS_Declaration_Block * b = (GMARK_CSS_Declaration_Block *)cb;\n  if (b->index) {	  GMARK_CSS_Declaration_Block * b = (GMARK_CSS_Declaration_Block *)cb;\n  if (0) {	block,cost
 cssText-set-keeps-the-old-declarations	cssom_decl.c	  decl->block = neu;\n  /* the names	  gmark_css_block_free(neu);\n  /* the names	decl
 invalid-value-reaches-the-block	cssom_decl.c	  if (pv.outcome == GMARK_CSS_PROP_RESULT_UNKNOWN || pv.outcome == GMARK_CSS_PROP_RESULT_INVALID) {\n    const bool unknown	  if (pv.outcome == GMARK_CSS_PROP_RESULT_UNKNOWN) {\n    const bool unknown	decl
-opaque-dropped-by-the-text-parse	cssom_decl.c	      st = keep_opaque(core, block, d);\n      continue;	      st = GMARK_CSS_OK;\n      continue;	decl,inline,seeds
+opaque-dropped-by-the-text-parse	cssom_decl.c	      st = keep_opaque(core, block, d);\n      continue;	      st = GMARK_CSS_OK;\n      continue;	decl
 opaque-shorthand-longhand-replaced-in-place	css_block.c	    if ((block->items[slots[i] - 1].opaque && is_shorthand_id(reg, block->items[slots[i] - 1].property)) || opaque_covers_after(block, slots[i] - 1, lh.property, shorthand ? prop : 0)) {	    if (0) {	block
 opaque-not-written-back	css_shorthand_serialize.c	      put_declaration(out, oi.name, oi.name_length, it->raw, it->raw_length, it->important, first);	      (void)oi;	block,decl,inline
 opaque-importance-lost	css_shorthand_serialize.c	      put_declaration(out, oi.name, oi.name_length, it->raw, it->raw_length, it->important, first);	      put_declaration(out, oi.name, oi.name_length, it->raw, it->raw_length, false, first);	block,decl,inline
