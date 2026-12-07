@@ -1,0 +1,307 @@
+# The inventory of the presentational hints of the HTML Standard's Rendering section (the pin in HTML_COMMIT).
+# row <id> <status> <anchors, separated by " || "> <note>;  probe <id> <property> <computed value> <html; the element is #x>
+# status: implemented, layout (reported by gmark_css_html_alignment()), not-applicable (no computed value of an element; the note says why), context (definitions, introductions).
+# tools/css/check-html-hints-inventory.py checks that every rule and every paragraph of the section is claimed exactly once; tests/unit/test_css_html_hints_inventory.cpp runs the probes.
+row	intro	context	text:Some rules are intended for the author-level || text:The CSS user agent style sheet and presentational hints || text:The following rules are also expected to apply, as presentational hints || text:The following CSS rules are expected to apply as presentational hints || text:Attributes for embedded content and images	The cascade position and headings; the position is the cascade module's hint origin
+row	def-pixel-length	implemented	text:maps to the pixel length property (or properties)	The definition: non-negative integer, pixels
+probe	def-pixel-length	border-spacing	3px 3px	<table id=x cellspacing=3><tbody><tr><td>x</td></tr></tbody></table>
+row	def-dimension	implemented	text:maps to the dimension property (or properties)	The definition: dimension value, pixels or percentage
+probe	def-dimension	height	25%	<table id=x height=25%><tbody><tr><td>x</td></tr></tbody></table>
+row	def-dimension-nonzero	implemented	text:maps to the dimension property (ignoring zero) (or properties)	The definition: nonzero dimension value
+probe	def-dimension-nonzero	width	12px	<table id=x width=12><tbody><tr><td>x</td></tr></tbody></table>
+row	def-aspect-ratio	implemented	text:map to the aspect-ratio property , it means	The definition: non-negative integers
+probe	def-aspect-ratio	aspect-ratio	auto 4 / 3	<canvas id=x width=4 height=3></canvas>
+row	def-aspect-ratio-dimension	implemented	text:map to the aspect-ratio property (using dimension rules) , it	The definition: dimension values, no percentage
+probe	def-aspect-ratio-dimension	aspect-ratio	auto 1.5 / 2	<img id=x width=1.5 height=2>
+row	def-align-descendants	layout	text:When a user agent is to align descendants of a node	A used-value rule of layout; gmark_css_html_alignment() says which elements ask for it
+row	body-margins	implemented	text:given a body element, the first attribute that exists maps to || text:Property Source 'margin-top'	Default 8px; the container frame element comes from the options
+probe	body-margins	margin-top	3px	<body id=x marginheight=3>
+probe	body-margins	margin-bottom	4px	<body id=x topmargin=4>
+probe	body-margins	margin-left	5px	<body id=x marginwidth=5>
+probe	body-margins	margin-right	6px	<body id=x leftmargin=6>
+probe	body-margins	margin-top	8px	<body id=x>
+row	frame-scrolling	not-applicable	text:that element has a scrolling attribute	Scrollbars of the viewport of a child navigable: a property of the frame that holds the document, no computed value of it
+row	body-background	implemented	text:When a body element has a background attribute	-
+probe	body-background	background-image	url("a.png")	<body id=x background=a.png>
+row	body-bgcolor	implemented	text:When a body element has a bgcolor attribute	-
+probe	body-bgcolor	background-color	rgb(255, 0, 0)	<body id=x bgcolor=red>
+row	body-text	implemented	text:When a body element has a text attribute	-
+probe	body-text	color	rgb(0, 0, 255)	<body id=x text=blue>
+row	body-link	implemented	text:When a body element has a link attribute	The LinkText system color of the document
+probe	body-link	color	rgb(1, 2, 3)	<style>#x{color:LinkText}</style><body link=#010203><div id=x></div>
+row	body-vlink	implemented	text:When a body element has a vlink attribute	VisitedText
+probe	body-vlink	color	rgb(4, 5, 6)	<style>#x{color:VisitedText}</style><body vlink=#040506><div id=x></div>
+row	body-alink	implemented	text:When a body element has an alink attribute	ActiveText
+probe	body-alink	color	rgb(7, 8, 9)	<style>#x{color:ActiveText}</style><body alink=#070809><div id=x></div>
+row	pre-wrap	implemented	css:pre[wrap]	-
+probe	pre-wrap	white-space-collapse	preserve	<pre id=x wrap></pre>
+row	align-center	implemented	text:The center element, and the div element when it has an align	The text-align hint; the alignment of descendants is gmark_css_html_alignment()
+probe	align-center	text-align	center	<center id=x></center>
+probe	align-center	text-align	center	<div id=x align=center></div>
+probe	align-center	text-align	center	<div id=x align=MIDDLE></div>
+row	div-align-left	implemented	text:The div element, when it has an align attribute whose value is an ASCII case-insensitive match for the string " left "	-
+probe	div-align-left	text-align	left	<div id=x align=left></div>
+row	div-align-right	implemented	text:The div element, when it has an align attribute whose value is an ASCII case-insensitive match for the string " right "	-
+probe	div-align-right	text-align	right	<div id=x align=right></div>
+row	div-align-justify	implemented	text:The div element, when it has an align attribute whose value is an ASCII case-insensitive match for the string " justify "	-
+probe	div-align-justify	text-align	justify	<div id=x align=justify></div>
+row	br-clear-left	implemented	css:br[clear=left i]	-
+probe	br-clear-left	clear	left	<br id=x clear=LEFT>
+row	br-clear-right	implemented	css:br[clear=right i]	-
+probe	br-clear-right	clear	right	<br id=x clear=right>
+row	br-clear-all	implemented	css:br[clear=all i]	-
+probe	br-clear-all	clear	both	<br id=x clear=all>
+probe	br-clear-all	clear	both	<br id=x clear=both>
+row	br-clear-inline	not-applicable	text:support the 'clear' property on inline elements	A requirement on layout, which reads the computed `clear`
+row	font-color	implemented	text:When a font element has a color attribute	-
+probe	font-color	color	rgb(192, 0, 0)	<font id=x color=chucknorris></font>
+row	font-face	implemented	text:When a font element has a face attribute	Only a value of the font-family grammar: no CSS-wide keyword, no substitution function
+probe	font-face	font-family	monospace	<font id=x face=monospace></font>
+row	font-size	implemented	text:When a font element has a size attribute || text:Let input be the attribute's value || text:If position is past the end of input || text:If digits is the empty string	The legacy font size steps
+probe	font-size	font-size	48px	<font id=x size=7></font>
+probe	font-size	font-size	19.2px	<font id=x size=+1></font>
+probe	font-size	font-size	12px	<font id=x size=-9></font>
+row	input-dir-auto	not-applicable	text:When an input element's dir attribute is in the auto state	A user-agent-level rule, not a presentational hint; not in the shipped user-agent sheet (it is prose, and conditioned on dir=auto in the Text state)
+row	input-fields	not-applicable	text:Input fields (i.e. textarea elements	A requirement on the editing interface, no style
+row	list-type-1	implemented	css:ol[type="1"]	-
+probe	list-type-1	list-style-type	decimal	<ol type=1 id=x></ol>
+row	list-type-a	implemented	css:ol[type=a s]	-
+probe	list-type-a	list-style-type	lower-alpha	<ol type=a id=x></ol>
+row	list-type-A	implemented	css:ol[type=A s]	-
+probe	list-type-A	list-style-type	upper-alpha	<ol><li type=A id=x></li></ol>
+row	list-type-i	implemented	css:ol[type=i s]	-
+probe	list-type-i	list-style-type	lower-roman	<ol type=i id=x></ol>
+row	list-type-I	implemented	css:ol[type=I s]	-
+probe	list-type-I	list-style-type	upper-roman	<ol type=I id=x></ol>
+row	list-type-none	implemented	css:ul[type=none i]	-
+probe	list-type-none	list-style-type	none	<ul type=NONE id=x></ul>
+row	list-type-disc	implemented	css:ul[type=disc i]	-
+probe	list-type-disc	list-style-type	disc	user:li{list-style-type:square}|<ul><li type=disc id=x></li></ul>
+row	list-type-circle	implemented	css:ul[type=circle i]	-
+probe	list-type-circle	list-style-type	circle	<ul type=circle id=x></ul>
+row	list-type-square	implemented	css:ul[type=square i]	-
+probe	list-type-square	list-style-type	square	<ul type=square id=x></ul>
+row	list-mappings	context	text:some aspects of rendering list items are defined by the CSS Lists	Introduces the two mappings below
+row	li-value	implemented	text:When an li element has a value attribute	counter-set
+probe	li-value	counter-set	list-item -4	<ol><li id=x value=-4></li></ol>
+row	ol-start-reversed	implemented	text:When an ol element has a start attribute or a reversed attribute || text:If the element has a start attribute, then set || text:If the element has a reversed attribute: || text:Either the start attribute was absent || text:Otherwise, there is no presentational hint	counter-reset
+probe	ol-start-reversed	counter-reset	list-item 4	<ol id=x start=5></ol>
+probe	ol-start-reversed	counter-reset	reversed(list-item) 11	<ol id=x start=10 reversed></ol>
+probe	ol-start-reversed	counter-reset	reversed(list-item)	<ol id=x reversed></ol>
+row	table-align-left	implemented	css:table[align=left i]	-
+probe	table-align-left	float	left	<table id=x align=left><tbody><tr><td>x</td></tr></tbody></table>
+row	table-align-right	implemented	css:table[align=right i]	-
+probe	table-align-right	float	right	<table id=x align=right><tbody><tr><td>x</td></tr></tbody></table>
+row	table-align-center	implemented	css:table[align=center i]	-
+probe	table-align-center	margin-left	auto	<table id=x align=center><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-align-center	margin-right	auto	<table id=x align=CENTER><tbody><tr><td>x</td></tr></tbody></table>
+row	part-align-absmiddle	implemented	css:thead[align=absmiddle i]	-
+probe	part-align-absmiddle	text-align	center	<table ><tbody><tr><td id=x align=absmiddle>x</td></tr></tbody></table>
+row	caption-align-bottom	implemented	css:caption[align=bottom i]	-
+probe	caption-align-bottom	caption-side	bottom	<table><caption id=x align=bottom>c</caption></table>
+row	p-align-left	implemented	css:p[align=left i]	-
+probe	p-align-left	text-align	left	<p id=x align=left></p>
+probe	p-align-left	text-align	left	<h6 id=x align=left></h6>
+row	p-align-right	implemented	css:p[align=right i]	-
+probe	p-align-right	text-align	right	<p id=x align=right></p>
+probe	p-align-right	text-align	right	<h6 id=x align=right></h6>
+row	p-align-center	implemented	css:p[align=center i]	-
+probe	p-align-center	text-align	center	<p id=x align=center></p>
+probe	p-align-center	text-align	center	<h6 id=x align=center></h6>
+row	p-align-justify	implemented	css:p[align=justify i]	-
+probe	p-align-justify	text-align	justify	<p id=x align=justify></p>
+probe	p-align-justify	text-align	justify	<h6 id=x align=justify></h6>
+row	valign-top	implemented	css:thead[valign=top i]	-
+probe	valign-top	vertical-align	top	<table ><tbody><tr><td id=x valign=top>x</td></tr></tbody></table>
+row	valign-middle	implemented	css:thead[valign=middle i]	-
+probe	valign-middle	vertical-align	middle	<table ><tbody><tr><td id=x valign=middle>x</td></tr></tbody></table>
+row	valign-bottom	implemented	css:thead[valign=bottom i]	-
+probe	valign-bottom	vertical-align	bottom	<table ><tbody><tr><td id=x valign=bottom>x</td></tr></tbody></table>
+row	valign-baseline	implemented	css:thead[valign=baseline i]	-
+probe	valign-baseline	vertical-align	baseline	ua:<table><tbody><tr valign=top><td id=x valign=baseline>x</td></tr></tbody></table>
+row	cell-nowrap	implemented	css:td[nowrap]	-
+probe	cell-nowrap	text-wrap-mode	nowrap	<table ><tbody><tr><td id=x nowrap>x</td></tr></tbody></table>
+row	table-rules-collapse	implemented	css:table[rules=none i]	-
+probe	table-rules-collapse	border-collapse	collapse	<table id=x rules=groups><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-rules-collapse	border-top-style	hidden	<table id=x rules=none><tbody><tr><td>x</td></tr></tbody></table>
+row	table-border-style	implemented	css:table[border] || text:Rules marked " only if border is not equivalent to zero "	Only when the border is not zero
+probe	table-border-style	border-top-style	outset	<table id=x border=2><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-border-style	border-left-style	outset	<table id=x border=x><tbody><tr><td>x</td></tr></tbody></table>
+row	frame-void	implemented	css:table[frame=void i]	-
+probe	frame-void	border-top-style	hidden	<table id=x frame=void><tbody><tr><td>x</td></tr></tbody></table>
+row	frame-above	implemented	css:table[frame=above i]	-
+probe	frame-above	border-top-style	outset	<table id=x frame=above><tbody><tr><td>x</td></tr></tbody></table>
+row	frame-below	implemented	css:table[frame=below i]	-
+probe	frame-below	border-bottom-style	outset	<table id=x frame=below><tbody><tr><td>x</td></tr></tbody></table>
+row	frame-hsides	implemented	css:table[frame=hsides i]	-
+probe	frame-hsides	border-bottom-style	outset	<table id=x frame=hsides><tbody><tr><td>x</td></tr></tbody></table>
+row	frame-lhs	implemented	css:table[frame=lhs i]	-
+probe	frame-lhs	border-left-style	outset	<table id=x frame=lhs><tbody><tr><td>x</td></tr></tbody></table>
+row	frame-rhs	implemented	css:table[frame=rhs i]	-
+probe	frame-rhs	border-right-style	outset	<table id=x frame=rhs><tbody><tr><td>x</td></tr></tbody></table>
+row	frame-vsides	implemented	css:table[frame=vsides i]	-
+probe	frame-vsides	border-right-style	outset	<table id=x frame=vsides><tbody><tr><td>x</td></tr></tbody></table>
+row	frame-box	implemented	css:table[frame=box i]	-
+probe	frame-box	border-top-style	outset	<table id=x frame=box><tbody><tr><td>x</td></tr></tbody></table>
+probe	frame-box	border-left-style	outset	<table id=x frame=border><tbody><tr><td>x</td></tr></tbody></table>
+row	cell-border	implemented	css:table[border] > tr > td	Only when the border is not zero
+probe	cell-border	border-top-style	inset	<table border=1><tbody><tr><td id=x >x</td></tr></tbody></table>
+probe	cell-border	border-left-width	1px	<table border=7><tbody><tr><td id=x >x</td></tr></tbody></table>
+row	cell-rules-rows	implemented	css:table[rules=none i] > tr > td	-
+probe	cell-rules-rows	border-top-width	0px	user:td{border:9px solid}|<table rules=rows><tbody><tr><td id=x >x</td></tr></tbody></table>
+probe	cell-rules-rows	border-top-style	none	user:td{border:9px solid}|<table rules=groups><tbody><tr><td id=x >x</td></tr></tbody></table>
+row	cell-rules-cols	implemented	css:table[rules=cols i] > tr > td	-
+probe	cell-rules-cols	border-left-style	solid	<table rules=cols><tbody><tr><td id=x >x</td></tr></tbody></table>
+row	cell-rules-all	implemented	css:table[rules=all i] > tr > td	-
+probe	cell-rules-all	border-top-style	solid	<table rules=all><tbody><tr><td id=x >x</td></tr></tbody></table>
+row	colgroup-rules	implemented	css:table[rules=groups i] > colgroup	-
+probe	colgroup-rules	border-left-style	solid	<table rules=groups><colgroup id=x></colgroup></table>
+row	section-rules	implemented	css:table[rules=groups i] > thead	-
+probe	section-rules	border-top-style	solid	<table rules=groups><tbody id=x><tr><td></td></tr></tbody></table>
+row	row-rules	implemented	css:table[rules=rows i] > tr	-
+probe	row-rules	border-bottom-style	solid	<table rules=rows><tbody><tr id=x><td></td></tr></tbody></table>
+row	col-span	not-applicable	text:the col element is expected to be treated as if it was present as many times || text:the colgroup element, if it contains no col element || text:the colspan and rowspan attributes	The table model of layout, no computed value
+row	table-cellspacing	implemented	text:cellspacing attribute maps to the pixel length property 'border-spacing'	-
+probe	table-cellspacing	border-spacing	7px 7px	<table id=x cellspacing=7><tbody><tr><td>x</td></tr></tbody></table>
+row	table-cellpadding	implemented	text:cellpadding attribute maps to the pixel length	On the cells of that table
+probe	table-cellpadding	padding-top	9px	<table cellpadding=9><tbody><tr><td id=x >x</td></tr></tbody></table>
+probe	table-cellpadding	padding-right	9px	<table cellpadding=9><tbody><tr><td id=x >x</td></tr></tbody></table>
+probe	table-cellpadding	padding-bottom	9px	<table cellpadding=9><tbody><tr><td id=x >x</td></tr></tbody></table>
+probe	table-cellpadding	padding-left	9px	<table cellpadding=9><tbody><tr><td id=x >x</td></tr></tbody></table>
+row	table-height	implemented	text:The table element's height attribute maps to the dimension property 'height'	-
+probe	table-height	height	0px	<table id=x height=0><tbody><tr><td>x</td></tr></tbody></table>
+row	table-width	implemented	text:The table element's width attribute maps	Zero is ignored
+probe	table-width	width	50%	<table id=x width=50%><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-width	width	33px	<table id=x width=33px><tbody><tr><td>x</td></tr></tbody></table>
+row	col-width	implemented	text:The col element's width attribute maps	-
+probe	col-width	width	13px	<table><colgroup><col id=x width=13></colgroup></table>
+row	section-height	implemented	text:The thead , tbody , and tfoot elements' height attribute	-
+probe	section-height	height	14px	<table><tbody id=x height=14><tr><td></td></tr></tbody></table>
+row	row-height	implemented	text:The tr element's height attribute	-
+probe	row-height	height	15px	<table><tbody><tr id=x height=15><td></td></tr></tbody></table>
+row	cell-height	implemented	text:The td and th elements' height attributes	Zero is ignored
+probe	cell-height	height	16px	<table ><tbody><tr><td id=x height=16>x</td></tr></tbody></table>
+row	cell-width	implemented	text:The td and th elements' width attributes	Zero is ignored
+probe	cell-width	width	17%	<table ><tbody><tr><td id=x width=17%>x</td></tr></tbody></table>
+row	part-align-center	implemented	text:td , and th elements, when they have an align attribute whose value is an ASCII case-insensitive match for either the string " center "	The text-align hint; descendants through gmark_css_html_alignment()
+probe	part-align-center	text-align	center	<table ><tbody><tr><td id=x align=center>x</td></tr></tbody></table>
+probe	part-align-center	text-align	center	<table><tbody><tr id=x align=middle><td></td></tr></tbody></table>
+row	part-align-left	implemented	text:td , and th elements, when they have an align attribute whose value is an ASCII case-insensitive match for the string " left "	The text-align hint; descendants through gmark_css_html_alignment()
+probe	part-align-left	text-align	left	<table ><tbody><tr><td id=x align=left>x</td></tr></tbody></table>
+row	part-align-right	implemented	text:td , and th elements, when they have an align attribute whose value is an ASCII case-insensitive match for the string " right "	The text-align hint; descendants through gmark_css_html_alignment()
+probe	part-align-right	text-align	right	<table ><tbody><tr><td id=x align=right>x</td></tr></tbody></table>
+row	part-align-justify	implemented	text:td , and th elements, when they have an align attribute whose value is an ASCII case-insensitive match for the string " justify "	The text-align hint; descendants through gmark_css_html_alignment()
+probe	part-align-justify	text-align	justify	<table ><tbody><tr><td id=x align=justify>x</td></tr></tbody></table>
+row	table-background	implemented	text:td , or th element has a background attribute	-
+probe	table-background	background-image	url("t.png")	<table id=x background=t.png><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-background	background-image	url("c.png")	<table ><tbody><tr><td id=x background=c.png>x</td></tr></tbody></table>
+row	table-bgcolor	implemented	text:td , or th element has a bgcolor attribute	-
+probe	table-bgcolor	background-color	rgb(0, 128, 0)	<table ><tbody><tr><td id=x bgcolor=green>x</td></tr></tbody></table>
+row	table-bordercolor	implemented	text:When a table element has a bordercolor attribute	-
+probe	table-bordercolor	border-top-color	rgb(255, 0, 0)	<table id=x bordercolor=red><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-bordercolor	border-right-color	rgb(255, 0, 0)	<table id=x bordercolor=red><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-bordercolor	border-bottom-color	rgb(255, 0, 0)	<table id=x bordercolor=red><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-bordercolor	border-left-color	rgb(255, 0, 0)	<table id=x bordercolor=red><tbody><tr><td>x</td></tr></tbody></table>
+row	table-border-width	implemented	text:The table element's border attribute maps to the pixel length	An error is 1px
+probe	table-border-width	border-top-width	1px	<table id=x border=x frame=box><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-border-width	border-left-width	5px	<table id=x border=5><tbody><tr><td>x</td></tr></tbody></table>
+row	cell-nowrap-quirks	implemented	text:In quirks mode , a td element or a th element that has a nowrap	-
+probe	cell-nowrap-quirks	text-wrap-mode	wrap	quirks:user:td{white-space:nowrap}|<table ><tbody><tr><td id=x nowrap width=100>x</td></tr></tbody></table>
+row	input-states	not-applicable	text:For input elements where the type attribute is not in the Hidden state or the Image Button state, and that are being rendered	How the control behaves and is drawn
+row	hr-align-left	implemented	css:hr[align=left i]	-
+probe	hr-align-left	margin-left	0px	user:hr{margin-left:5px}|<hr id=x align=left>
+probe	hr-align-left	margin-right	auto	<hr id=x align=left>
+row	hr-align-right	implemented	css:hr[align=right i]	-
+probe	hr-align-right	margin-left	auto	<hr id=x align=right>
+row	hr-align-center	implemented	css:hr[align=center i]	-
+probe	hr-align-center	margin-left	auto	<hr id=x align=center>
+probe	hr-align-center	margin-right	auto	<hr id=x align=center>
+row	hr-solid	implemented	css:hr[color]	-
+probe	hr-solid	border-top-style	solid	<hr id=x color=red>
+probe	hr-solid	border-top-style	solid	<hr id=x noshade>
+row	hr-size-solid	implemented	text:If an hr element has either a color attribute or a noshade	size / 2
+probe	hr-size-solid	border-top-width	2px	<hr id=x noshade size=5>
+probe	hr-size-solid	border-right-width	2px	<hr id=x noshade size=5>
+probe	hr-size-solid	border-bottom-width	2px	<hr id=x noshade size=5>
+probe	hr-size-solid	border-left-width	2px	<hr id=x noshade size=5>
+row	hr-size	implemented	text:if an hr element has neither a color attribute nor a noshade	-
+probe	hr-size	height	8px	<hr id=x size=10>
+probe	hr-size	border-bottom-width	0px	<hr id=x size=1 style="border-style:solid">
+row	hr-width	implemented	text:The width attribute on an hr element	-
+probe	hr-width	width	44px	<hr id=x width=44>
+row	hr-color	implemented	text:When an hr element has a color attribute	-
+probe	hr-color	color	rgb(255, 0, 0)	<hr id=x color=red>
+row	replaced-align-left	implemented	css:embed[align=left i]	-
+probe	replaced-align-left	float	left	<img id=x align=left>
+probe	replaced-align-left	float	left	<input id=x type=image align=left>
+row	replaced-align-right	implemented	css:embed[align=right i]	-
+probe	replaced-align-right	float	right	<img id=x align=right>
+probe	replaced-align-right	float	right	<input id=x type=image align=right>
+row	replaced-align-top	implemented	css:embed[align=top i]	-
+probe	replaced-align-top	vertical-align	top	<img id=x align=top>
+probe	replaced-align-top	vertical-align	top	<input id=x type=image align=top>
+row	replaced-align-baseline	implemented	css:embed[align=baseline i]	-
+probe	replaced-align-baseline	vertical-align	baseline	user:img{vertical-align:top}|<img id=x align=baseline>
+row	replaced-align-texttop	implemented	css:embed[align=texttop i]	-
+probe	replaced-align-texttop	vertical-align	text-top	<img id=x align=texttop>
+probe	replaced-align-texttop	vertical-align	text-top	<input id=x type=image align=texttop>
+row	replaced-align-absmiddle	implemented	css:embed[align=absmiddle i]	-
+probe	replaced-align-absmiddle	vertical-align	middle	<img id=x align=absmiddle>
+probe	replaced-align-absmiddle	vertical-align	middle	<input id=x type=image align=absmiddle>
+probe	replaced-align-absmiddle	vertical-align	middle	<iframe id=x align=abscenter></iframe>
+row	replaced-align-bottom	implemented	css:embed[align=bottom i]	-
+probe	replaced-align-bottom	vertical-align	bottom	<img id=x align=bottom>
+probe	replaced-align-bottom	vertical-align	bottom	<input id=x type=image align=bottom>
+row	replaced-align-middle	layout	text:has an align attribute whose value is an ASCII case-insensitive match for the string " center " or the string " middle ", the user	No CSS value aligns the middle on the parent baseline: gmark_css_html_alignment() reports middle_on_baseline
+row	hspace	implemented	text:The hspace attribute of embed	-
+probe	hspace	margin-left	3px	<img id=x hspace=3>
+probe	hspace	margin-right	3%	<object id=x hspace=3%></object>
+row	vspace	implemented	text:The vspace attribute of embed	-
+probe	vspace	margin-top	4px	<embed id=x vspace=4>
+probe	vspace	margin-bottom	4px	<input id=x type=IMAGE vspace=4>
+row	iframe-frameborder	implemented	text:When an iframe element has a frameborder attribute	-
+probe	iframe-frameborder	border-top-width	0px	<iframe id=x frameborder=no style="border-style:solid"></iframe>
+row	replaced-border	implemented	text:has a border attribute whose value, when parsed using the rules for parsing non-negative integers , is found to be a number greater	Eight hints
+probe	replaced-border	border-top-width	2px	<img id=x border=2>
+probe	replaced-border	border-left-style	solid	<object id=x border=2></object>
+row	img-dimensions	implemented	text:on an img element's dimension attribute source	The source comes from the options
+probe	img-dimensions	width	20px	<img id=x width=20>
+probe	img-dimensions	height	30%	<img id=x height=30%>
+probe	img-dimensions	aspect-ratio	auto 20 / 30	<img id=x width=20 height=30>
+row	replaced-dimensions	implemented	text:attributes on embed , iframe , object , and video elements	An image button is taken to represent, or to be expected to represent, an image
+probe	replaced-dimensions	width	21px	<embed id=x width=21>
+probe	replaced-dimensions	height	22px	<iframe id=x height=22></iframe>
+probe	replaced-dimensions	width	23px	<object id=x width=23></object>
+probe	replaced-dimensions	height	24px	<video id=x height=24></video>
+probe	replaced-dimensions	width	25px	<input id=x type=image width=25>
+row	replaced-aspect-ratio	implemented	text:map to the aspect-ratio property (using dimension rules) on img and video elements	-
+probe	replaced-aspect-ratio	aspect-ratio	auto 8 / 6	<video id=x width=8 height=6></video>
+probe	replaced-aspect-ratio	aspect-ratio	auto 8 / 6	<input id=x type=image width=8 height=6>
+row	canvas-aspect-ratio	implemented	text:map to the aspect-ratio property on canvas elements	-
+probe	canvas-aspect-ratio	aspect-ratio	auto 300 / 150	<canvas id=x width=300 height=150></canvas>
+row	images-rendering	not-applicable	text:according to the first applicable rules from the f || text:the element has no alt attribute, or || text:already has natural dimensions (e.g., from the dimension attributes	Which box an image makes from its loading state: layout
+row	image-maps	not-applicable	text:if an area element has a style attribute	An example of the cursor of image map shapes
+row	details-shadow	not-applicable	text:This element is expected to have its style attribute set to || text:Because the slots are hidden inside a shadow tree	The style attribute of a slot in the shadow tree of details, which the caller's tree builds
+row	widgets-text	not-applicable	text:state is a devolvable widget . Its native appearance is expected to render as an 'inline-block' box depicting a one || text:Text , Telephone , URL , or Email state, is a devolvable || text:used value of the 'line-height' property must be a length value || text:If these text controls provide a text selection || text:is an element with default preferred size , and user agents are expected to apply the 'field-sizing' CSS prop || text:If the 'field-sizing' property on the element has a computed value of 'content' , the inline size is determined	The widgets' rendering and intrinsic size: layout
+row	input-size	not-applicable	text:If the element has a size attribute, and parsing that attribute's value	The default preferred size of a text control, not a computed value (gmark_css_html_parse_non_negative_integer() reads it)
+row	widgets-date	not-applicable	text:depicting a date control || text:depicting a month control || text:depicting a week control || text:depicting a time control || text:depicting a local date and time || text:depicting a number control || text:is expected to be about one line high || text:depicting a slider || text:shown as tick marks on the slider	How the control is drawn
+row	input-color-well	not-applicable	text:depict a color well || text:shown in the color picker interface	The background color of a box inside the color well, which no element of the document has
+row	widgets-checkbox	not-applicable	text:switch attribute is not set is a non-devolvable || text:switch attribute is set is a non-devolvable || text:Radio Button state is a non-devolvable || text:File Upload state, when it generates || text:may handle an input element whose type attribute is in the File Upload || text:Submit Button , Reset Button , or Button state, when it generates	How the control is drawn
+row	marquee-animation	not-applicable	text:is expected to render in an animated fashion || text:behavior attribute is in the scroll state || text:behavior attribute is in the slide state || text:behavior attribute is in the alternate state || text:Slide the contents of the element in the direction || text:For example, if the direction attribute is left || text:When the marquee current loop index is even || text:When the marquee current loop index is odd || text:The direction attribute has the meanings || text:direction attribute state Direction of animation	The animation of the marquee, which no property describes
+row	marquee-bgcolor	implemented	text:When a marquee element has a bgcolor	-
+probe	marquee-bgcolor	background-color	rgb(0, 0, 255)	<marquee id=x bgcolor=blue></marquee>
+row	marquee-dimensions	implemented	text:attributes on a marquee element map to the dimension	-
+probe	marquee-dimensions	width	31px	<marquee id=x width=31></marquee>
+probe	marquee-dimensions	height	32px	<marquee id=x height=32></marquee>
+row	marquee-natural-height	not-applicable	text:The natural height of a marquee element	A natural size, which layout reads
+row	marquee-space	implemented	text:The vspace attribute of a marquee element	-
+probe	marquee-space	margin-top	5px	<marquee id=x vspace=5></marquee>
+probe	marquee-space	margin-right	6px	<marquee id=x hspace=6></marquee>
+row	select	not-applicable	text:is either a list box or a drop-down box || text:multiple attribute is present is expected to render || text:multiple attribute is absent is expected to render || text:If the size attribute is absent or it has no valid value || text:support a base appearance in addition to native || text:If select is being rendered as a drop-down box with base appearance || text:An option contents slot || text:An option label element || text:The width of the select 's labels	The widget's rendering state and shadow tree; the CSS of the states is GMARK_CSS_HTML_UA_WIDGET_STATE
+row	textarea-intrinsic	not-applicable	text:The textarea element is a devolvable widget || text:the intrinsic size is determined from the text which the element shows	The intrinsic size of a textarea from cols and rows: layout (gmark_css_html_parse_non_negative_integer() reads them)
+row	textarea-wrap	implemented	text:For historical reasons, if the element has a wrap attribute	-
+probe	textarea-wrap	white-space-collapse	preserve	<textarea id=x wrap=OFF></textarea>
+row	frameset	not-applicable	text:Use the rules for parsing a list of dimensions to parse the value of the element's cols || text:to parse the value of the element's rows || text:does not abut a rectangle || text:If the element has a frameborder attribute whose value is not the empty string || text:Otherwise, if the element has a frameborder attribute, return false || text:If the element has a bordercolor attribute, and applying	The layout and drawing of frame grids
+row	interactive	not-applicable	text:cite attributes on q , blockquote || text:The title attribute || text:elements with a title attribute focusable || text:Unicode semantics of text that is exposed || text:The directionality of attributes depends || text:If the abbr attributes are rendered || text:attribute was not a directionality-capable || text:expose the data-abbr attribute	User interface behavior, no style
+row	hidden-note	context	text:presence of the hidden attribute normally means	A note about being rendered; the rule is in the user-agent sheet
+row	unstyled	context	text:None of the elements in the Document have any presentational hints || text:None of the elements in the Document have any style attributes	The definition of the unstyled XML document view

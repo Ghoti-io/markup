@@ -39,6 +39,8 @@
 #include "cssom_computed_internal.h"
 #include "cssom_doc_internal.h"
 
+#include <ghoti.io/markup/css/css_html_ua.h>
+
 void css_index_teardown(css_core * core) {
   gmark_css_rule_index_free(core->index);
   core->index = NULL;
@@ -47,6 +49,7 @@ void css_index_teardown(css_core * core) {
     gmark_css_sheet_free(core->regs[i].sheet);
   }
   core->nregs = 0;
+  css_hints_teardown(core);
 }
 
 /* ---- the user-agent and user sheets ------------------------------------------------------------------------------------------------------------- */
@@ -118,6 +121,74 @@ GMARK_CSS_Status gmark_cssom_document_unregister_sheet(GMARK_CSSOM_Document * do
   }
   css_cssom_commit(core, &ev, outcome);
   gmark_css_sheet_free(held);   /* the caller's pointer stays valid only if the caller holds its own reference */
+  return GMARK_CSS_OK;
+}
+
+/* ---- the presentational hints of HTML ----------------------------------------------------------------------------------------------------------- */
+
+void css_hints_teardown(css_core * core) {
+  if (core->html_hints) {
+    css_html_hint_config_free(&core->html_hint_config, &core->alloc);
+    gmark_css_sheet_free(core->html_hint_sheet);
+    core->html_hint_sheet = NULL;
+    core->html_hints = false;
+  }
+}
+
+static void hints_changed(css_core * core, GMARK_CSSOM_Event_Kind kind, GMARK_CSSOM_Outcome * outcome) {
+  core->registration_version++;
+  css_cssom_event ev;
+  memset(&ev, 0, sizeof ev);
+  ev.kind = kind;
+  if (outcome) {
+    outcome->kind = GMARK_CSSOM_CHANGED;
+  }
+  css_cssom_commit(core, &ev, outcome);
+}
+
+GMARK_CSS_Status gmark_cssom_document_register_html_presentational_hints(GMARK_CSSOM_Document * document, const GMARK_CSS_HTML_Hint_Options * options, GMARK_CSSOM_Outcome * outcome) {
+  if (!document) {
+    return GMARK_CSS_E_INVALID;
+  }
+  css_core * core = css_document_core(document);
+  css_outcome_reset(outcome, core);
+  GMARK_CSS_Status st = css_cssom_enter(core);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (core->html_hints) {
+    return GMARK_CSS_E_INVALID_STATE;
+  }
+  st = css_html_hint_config_set(&core->html_hint_config, options, &core->alloc);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  /* the rules are compiled once, now, so that a failure is this call's and not a later read's */
+  st = gmark_css_html_ua_sheet_new(core->registry, GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS, &core->alloc, &core->html_hint_sheet, NULL);
+  if (st != GMARK_CSS_OK) {
+    css_html_hint_config_free(&core->html_hint_config, &core->alloc);
+    return st;
+  }
+  core->html_hints = true;
+  hints_changed(core, GMARK_CSSOM_EVENT_SHEET_ADDED, outcome);
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status gmark_cssom_document_unregister_html_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome) {
+  if (!document) {
+    return GMARK_CSS_E_INVALID;
+  }
+  css_core * core = css_document_core(document);
+  css_outcome_reset(outcome, core);
+  const GMARK_CSS_Status st = css_cssom_enter(core);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (!core->html_hints) {
+    return GMARK_CSS_E_NOT_FOUND;
+  }
+  css_hints_teardown(core);
+  hints_changed(core, GMARK_CSSOM_EVENT_SHEET_REMOVED, outcome);
   return GMARK_CSS_OK;
 }
 
@@ -252,6 +323,9 @@ static GMARK_CSS_Status build(css_core * core, GMARK_CSS_Rule_Index ** out) {
     return st;
   }
   GMARK_CSS_Rule_Index_Result res;
+  if (core->html_hints) {
+    st = css_rule_index_add_hint_sheet(index, core->html_hint_sheet, &res);
+  }
   for (size_t pass = 0; pass < 2 && st == GMARK_CSS_OK; pass++) {
     for (size_t i = 0; i < core->nregs && st == GMARK_CSS_OK; i++) {
       if ((core->regs[i].origin == GMARK_CSS_ORIGIN_USER_AGENT) != (pass == 0)) {

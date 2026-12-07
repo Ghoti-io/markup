@@ -179,6 +179,27 @@ TEST(CssomDocumentOom, EveryCallThatAllocatesIsAllOrNothing) {
       {"an HTML user-agent sheet", [](Env &) {},
           [](Env & e) { return gmark_cssom_document_register_html_ua_sheet(e.w->d(), GMARK_CSS_HTML_UA_QUIRKS, nullptr, nullptr); },
           [](Env &) { return std::string(); }},
+      {"the HTML presentational hints", [](Env &) {},
+          [](Env & e) {
+            GMARK_CSS_HTML_Hint_Options options{};
+            options.size = sizeof options;
+            options.frame_marginwidth = "3";
+            options.frame_marginwidth_length = 1;
+            return gmark_cssom_document_register_html_presentational_hints(e.w->d(), &options, nullptr);
+          },
+          [](Env &) { return std::string(); }},
+      {"the index of a document with the HTML presentational hints", [](Env & e) {
+            EXPECT_EQ(gmark_cssom_document_register_html_presentational_hints(e.w->d(), nullptr, nullptr), GMARK_CSS_OK);
+          },
+          [](Env & e) {
+            const GMARK_CSS_Rule_Index * x = nullptr;
+            return gmark_cssom_document_index(e.w->d(), &x);
+          },
+          [](Env & e) {
+            const GMARK_CSS_Rule_Index * x = nullptr;
+            gmark_cssom_document_index(e.w->d(), &x);
+            return x ? std::to_string(gmark_css_rule_index_record_count(x)) : std::string("none");
+          }},
       {"matchMedia", [](Env &) {},
           [](Env & e) {
             GMARK_CSSOM_Media_Query_List * l = nullptr;

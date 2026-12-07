@@ -32,9 +32,12 @@
 
 #include "css_container_internal.h"
 #include "css_container_reads.h"
+#include "css_html_hints_internal.h"
 #include "css_pseudo_apply.h"
 #include "css_registry_internal.h"
 #include "css_sheet_internal.h"
+
+#include <ghoti.io/markup/css/css_html_ua.h>
 
 #define DEF_MAX_RECORDS ((size_t)16777216)
 #define MAX_PLACE_DEPTH ((size_t)70)
@@ -81,6 +84,7 @@ typedef struct {
   uint8_t * tv;               ///< By condition node (id): the truth of the node's chain for the index's conditions, TV_* bits. NULL: the sheet has no node.
   const sheet_scope * scope0; ///< The `@scope` an `@import ... scope()` wraps the sheet in (NULL: none): a record with no scope of its own is in it.
   size_t live;                ///< Records of the sheet whose chain is not false.
+  bool hint;                  ///< The HTML Standard's rules that apply as presentational hints (gmark_css_rule_index_add_html_presentational_hints()).
 } placed;
 
 /// Bits of a placement's per-node truth.
@@ -776,6 +780,33 @@ GMARK_CSS_Status gmark_css_rule_index_add_sheet(GMARK_CSS_Rule_Index * x, GMARK_
   return GMARK_CSS_OK;
 }
 
+GMARK_CSS_Status css_rule_index_add_hint_sheet(GMARK_CSS_Rule_Index * x, GMARK_CSS_Sheet * sheet, GMARK_CSS_Rule_Index_Result * res) {
+  const size_t first = x->npl;
+  GMARK_CSS_Sheet_Registration reg;
+  memset(&reg, 0, sizeof reg);
+  reg.origin = GMARK_CSS_ORIGIN_AUTHOR;
+  const GMARK_CSS_Status st = gmark_css_rule_index_add_sheet(x, sheet, &reg, res);
+  for (size_t i = first; st == GMARK_CSS_OK && i < x->npl; i++) {
+    x->pls[i]->hint = true;
+  }
+  return st;
+}
+
+GMARK_CSS_Status gmark_css_rule_index_add_html_presentational_hints(GMARK_CSS_Rule_Index * x, const GMARK_Allocator * allocator, GMARK_CSS_Rule_Index_Result * res) {
+  ires_init(res);
+  if (!x) {
+    return ires(res, GMARK_CSS_E_INVALID, NULL, "a NULL argument");
+  }
+  GMARK_CSS_Sheet * sheet = NULL;
+  GMARK_CSS_Status st = gmark_css_html_ua_sheet_new(x->registry, GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS, allocator, &sheet, NULL);
+  if (st != GMARK_CSS_OK) {
+    return ires(res, st, NULL, "the presentational hint rules could not be compiled");
+  }
+  st = css_rule_index_add_hint_sheet(x, sheet, res);
+  gmark_css_sheet_free(sheet); /* the index retained it */
+  return st;
+}
+
 /* ---- freezing ------------------------------------------------------------------------------------------------- */
 
 static void lower_copy(char * dst, const char * s, size_t n) {
@@ -1016,7 +1047,7 @@ typedef struct {
   bool from_element;                    ///< The query container search begins with the element (a pseudo-element of it), not its parent.
   GMARK_CSS_Condition_Call * call;      ///< The container cache.
   GMARK_CSS_Rule_Index_Result * res;
-  bool outer_origins;                   ///< The document's rules are tested for an element of a shadow tree: only those of the user-agent and user origins take part.
+  bool outer_origins;                   ///< The document's rules are tested for an element of a shadow tree: only those of the user-agent and user origins and the presentational hints take part.
 } walk;
 
 static El parent_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
@@ -1261,6 +1292,21 @@ static bool chain_containers_hold(walk * w, const placed * pl, uint32_t node) {
   return true;
 }
 
+/// Whether the selector has the attribute selector `[border]`: in the Standard's presentational hint rules exactly the rules marked "only if border is not equivalent to zero" do
+/// (tools/css/gen-html-ua-sheet.py refuses a section where that is not so).
+static bool asks_table_border(const GMARK_CSS_Complex * cx) {
+  for (size_t i = 0; i < cx->compound_count; i++) {
+    const GMARK_CSS_Compound * cp = &cx->compounds[i];
+    for (size_t j = 0; j < cp->simple_count; j++) {
+      const GMARK_CSS_Simple * s = &cp->simples[j];
+      if (s->kind == GMARK_CSS_SIMPLE_ATTRIBUTE && s->op == GMARK_CSS_ATTR_EXISTS && s->name.length == 6 && !memcmp(s->name.data, "border", 6)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /// Test the records of a list (indexes into `all`), those that apply to what is asked (the element, or the pseudo-element).
 static bool test_list(walk * w, const u32vec * v, El slot, El host, const void * tree_scope) {
   struct GMARK_CSS_Selector_Match_Context * ctx = w->ctx;
@@ -1272,7 +1318,7 @@ static bool test_list(walk * w, const u32vec * v, El slot, El host, const void *
     if (((r->flags & REC_PSEUDO) != 0) != (w->request != NULL)) {
       continue;
     }
-    if (w->outer_origins && pl->origin == GMARK_CSS_ORIGIN_AUTHOR) {
+    if (w->outer_origins && pl->origin == GMARK_CSS_ORIGIN_AUTHOR && !pl->hint) {
       continue; /* the document's own sheets stop at the shadow root */
     }
     const uint8_t tv = r->cond ? pl->tv[r->cond] : 0;
@@ -1290,6 +1336,16 @@ static bool test_list(walk * w, const u32vec * v, El slot, El host, const void *
     if (m && (tv & TV_ELEM)) {
       m = chain_containers_hold(w, pl, r->cond); /* after the selector: the cheap test first, then the memoized conditions */
       if (w->status != GMARK_CSS_OK) {
+        return false;
+      }
+    }
+    if (m && pl->hint && asks_table_border(&r->list->complex[r->cx])) {
+      /* "only if border is not equivalent to zero": the selector says the attribute is there, and the Standard's prose what it has to be */
+      const char * callback = NULL;
+      const GMARK_CSS_Status st = css_html_hints_table_has_border(&ctx->iface, w->element, &m, &callback);
+      if (st != GMARK_CSS_OK) {
+        w->status = st;
+        ires(w->res, st, callback, "a callback the presentational hints need is absent from the element interface");
         return false;
       }
     }
@@ -1469,8 +1525,8 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       }
     }
   }
-  /* An element of a shadow tree: the user-agent and user sheets are no tree's own (CSS Scoping 1: only author style sheets are scoped to a tree), and the ones registered for the document
-     reach it. */
+  /* An element of a shadow tree: the user-agent and user sheets and the presentational hints belong to no tree (only author style sheets are scoped to one), and the
+     ones registered for the document reach it. */
   if (w.status == GMARK_CSS_OK && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST) && ctx->iface.containing_host(ctx->iface.user, element)) {
     group * outer = find_group_scope(x, NULL);
     if (outer && outer != g0) {
@@ -1580,6 +1636,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       k.rule_id = run->rule_id;
       k.declaration_id = d->id;
       k.span = d->span;
+      k.presentational_hint = pl->hint;
       GMARK_CSS_Cascade_Result cr;
       memset(&cr, 0, sizeof cr);
       st = d->custom ? gmark_css_candidates_add_custom(set, &k, d->name, d->name_len, &d->pv, &cr) : gmark_css_candidates_add(set, &k, &d->pv, &cr);

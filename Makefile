@@ -602,7 +602,7 @@ ALL_TEST_GATES := check-symbols check-aliasing check-allocators check-allocator-
 	check-encoding-tables check-encoding-transcription check-conformance-vectors \
 	check-html-quadratic check-fuzz-plant-anchors check-fuzz-seed-generators check-plant-anchors check-css-numbers check-css-libm check-css-grammar-plants \
 	check-css-tables check-css-package check-css-grammars check-css-depth check-css-table-objects \
-	check-size-shifts check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-tree-stamp-plants check-css-length-audit check-css-length-plants check-css-color-cross check-css-presentation check-css-html-ua check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-registry-plants check-cssom check-cssom-plants check-cssom-eval
+	check-size-shifts check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-tree-stamp-plants check-css-length-audit check-css-length-plants check-css-color-cross check-css-presentation check-css-html-ua check-css-html-hints check-css-html-hints-plants check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-registry-plants check-cssom check-cssom-plants check-cssom-eval
 TEST_GATES ?= $(ALL_TEST_GATES)
 
 # A gate that cannot run fails; it does not print "skipped" and exit 0.
@@ -919,7 +919,7 @@ $(foreach pair,$(TEST_PAIRS),$(eval $(call tsan-test-executable-rule,$(word 1,$(
 .PHONY: clean cloc docs docs-pdf examples help coverage fuzz fuzz-clean check-symbols check-aliasing check-allocators check-allocator-callees check-windows-cross check-headers check-oracle-env check-fuzz-harnesses check-fuzz-plant-anchors check-fuzz-seed-generators check-plant-anchors check-size-shifts
 .PHONY: conformance-all conformance-xml conformance-html-tokenizer conformance-html-tree conformance-html-encoding conformance-html-tree-asan conformance-html-serializer conformance-html-serializer-asan conformance-css-syntax conformance-css-values conformance-css-property conformance-css-variables conformance-css-mixins conformance-css-computed conformance-css-selectors conformance-css-cssom conformance-css-atrules conformance-css-conditions conformance-css-selector-queries check-conformance-vectors
 .PHONY: check-html-tables check-xhtml-test-data check-foreign-tables check-encoding-tables check-encoding-transcription check-html-quadratic check-html-quadratic-plants check-html-quadratic-instructions check-xml-fuzz-plants check-html-fuzz-plants check-css-fuzz-plants check-encoding-fuzz-plants check-tree-fuzz-plants check-encoding-unit-plants
-.PHONY: check-css-numbers check-css-libm check-css-tables check-css-package check-css-grammars check-css-depth check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-tree-stamp-plants check-css-length-audit check-css-length-plants check-css-color-cross check-css-presentation check-css-html-ua check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-registry-plants check-css-table-objects check-css-registry-controls check-css-grammar-plants check-cssom check-cssom-plants check-cssom-eval check-css-script-plants check-css-page-oracle
+.PHONY: check-css-numbers check-css-libm check-css-tables check-css-package check-css-grammars check-css-depth check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-tree-stamp-plants check-css-length-audit check-css-length-plants check-css-color-cross check-css-presentation check-css-html-ua check-css-html-hints check-css-html-hints-plants check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-registry-plants check-css-table-objects check-css-registry-controls check-css-grammar-plants check-cssom check-cssom-plants check-cssom-eval check-css-script-plants check-css-page-oracle
 .PHONY: oracle-images oracle-version oracle-clean check-xml-oracle check-html-oracle check-css-oracle check-css-property-oracle check-css-style-oracle check-css-sheet-oracle check-css-cond-oracle check-css-rule-oracle check-css-ruleops-oracle check-css-cssom-oracle check-html-serialize-oracle check-html-sniff-oracle check-html-pipeline-oracle check-html-sanitizer-oracle check-encoding-oracle testHtmlSanitize
 # Release build commands
 .PHONY: all install test test-quiet test-valgrind test-valgrind-quiet test-watch uninstall watch
@@ -1087,6 +1087,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/css_math_serialize.c \
 	src/css/css_math_simplify.c \
 	src/css/css_parser.c \
+	src/css/css_html_hints.c \
 	src/css/css_html_ua.c \
 	src/css/css_html_ua_table.c \
 	src/css/css_presentation.c \
@@ -2129,6 +2130,12 @@ check-css-html-ua:
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/html-standard,tools/css/fetch.sh); \
 	python3 -I tools/css/gen-html-ua-sheet.py --check --controls
 
+check-css-html-hints: ## Fail if a rule or paragraph of the pinned Rendering section about attributes is not claimed exactly once by tools/css/html_hints_inventory.tsv, and show the check refuse each planted defect
+check-css-html-hints:
+	@$(REQUIRE_PYTHON3); \
+	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/html-standard,tools/css/fetch.sh); \
+	python3 -B tools/css/check-html-hints-inventory.py --controls
+
 check-css-wpt-fonts: ## Fail if a pinned layout draft (CSS Inline 3, CSS Text 5) or a font that a pinned css/css-inline page names is missing or not the pinned bytes, and show the gate refuse each defect
 check-css-wpt-fonts:
 	@$(REQUIRE_PYTHON3); \
@@ -2198,6 +2205,12 @@ check-css-initial-plants: ## Plant a defect in the comparison of a computed valu
 check-css-initial-plants: $(APP_DIR)/$(STATIC_TARGET)
 	@$(REQUIRE_PYTHON3); \
 	PREFIX="$(PREFIX)" DEP_PCS="$(DEP_PCS)" ARCHIVE="$(APP_DIR)/$(STATIC_TARGET)" python3 tools/css/plant-initial.py
+
+check-css-html-hints-plants: ## Plant a defect in the HTML presentational hints and show the tests that must see it fail
+check-css-html-hints-plants: $(APP_DIR)/$(STATIC_TARGET)
+	@$(REQUIRE_PYTHON3); \
+	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/html-standard,tools/css/fetch.sh); \
+	PREFIX="$(PREFIX)" DEP_PCS="$(DEP_PCS)" ARCHIVE="$(APP_DIR)/$(STATIC_TARGET)" python3 tools/css/plant-html-hints.py
 
 check-tree-stamp-plants: ## Plant a defect in the per-node stamps of the tree and show the tests that must see it fail
 check-tree-stamp-plants: $(APP_DIR)/$(STATIC_TARGET)

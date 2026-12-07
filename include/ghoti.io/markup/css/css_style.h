@@ -66,6 +66,7 @@
 #ifndef GHOTI_IO_GMARK_CSS_CSS_STYLE_H
 #define GHOTI_IO_GMARK_CSS_CSS_STYLE_H
 
+#include <ghoti.io/markup/css/css_html_hints.h>
 #include <ghoti.io/markup/css/css_animation.h>
 #include <ghoti.io/markup/css/css_transition.h>
 #include <ghoti.io/markup/css/css_atrule_set.h>
@@ -105,6 +106,10 @@ typedef struct {
 /** @brief Where the call reads declarations from, besides its entries (a bit set). */
 #define GMARK_CSS_STYLE_PRESENTATION_ATTRIBUTES 0x1u ///< The presentation attributes of the table (css_presentation.h), through the element interface.
 #define GMARK_CSS_STYLE_STYLE_ATTRIBUTE 0x2u         ///< The `style` attribute, through the element interface.
+/** The presentational hints the HTML Standard states in prose, from the attributes of HTML elements, in the author presentational hint origin (css_html_hints.h; the hints it states
+ *  as CSS are rules: gmark_css_rule_index_add_html_presentational_hints()). Not in the default options: a style has no HTML hint unless the caller asks. Needs `attribute`,
+ *  `local_name`, `namespace_uri` and `parent`. */
+#define GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS 0x4u
 
 /**
  * @struct GMARK_CSS_Script_Effect
@@ -296,6 +301,8 @@ typedef struct {
    *  element's `style` attribute belongs to, for the names it refers to (`@function`), and what a tree-counting function in a declaration of an outer tree is (1: the outer tree sees no siblings
    *  of an element of the inner one). Appended after the fields above. */
   uint32_t tree_context;
+  /** With GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS: what the element interface cannot say (css_html_hints.h), or NULL for nothing. Not copied. Appended after the fields above. */
+  const GMARK_CSS_HTML_Hint_Options * html_hints;
 } GMARK_CSS_Style_Options;
 
 /** @brief The defaults, spelled out: both attribute sources, every attribute-only spelling, no quirks. */
@@ -357,7 +364,8 @@ typedef enum {
 typedef enum {
   GMARK_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE = 0, ///< The `style` attribute.
   GMARK_CSS_STYLE_SOURCE_PRESENTATION,        ///< A presentation attribute.
-  GMARK_CSS_STYLE_SOURCE_ENTRY                ///< An entry the caller gave.
+  GMARK_CSS_STYLE_SOURCE_ENTRY,               ///< An entry the caller gave.
+  GMARK_CSS_STYLE_SOURCE_HTML_HINT            ///< A presentational hint of an HTML element's attribute; the name is the attribute's (or `center`).
 } GMARK_CSS_Style_Source;
 
 /** @brief A declaration or attribute that was dropped. */

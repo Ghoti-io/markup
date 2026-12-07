@@ -323,9 +323,18 @@ static bool env_system_palette(const GMARK_CSS_Environment * env) {
   return env && env->size >= offsetof(GMARK_CSS_Environment, system_color_palette) + sizeof env->system_color_palette && env->system_color_palette;
 }
 
+/// A system color the document sets (the `link`, `vlink` and `alink` of an HTML `body`), else the caller's answer.
+static bool resolve_for(css_state * st, const GMARK_CSS_Color * c, GMARK_CSS_Color_Scheme scheme, double rgba[4]) {
+  if (c->kind == GMARK_CSS_COLOR_KEYWORD && (c->keyword == GMARK_CSS_COLOR_KW_SYSTEM || c->keyword == GMARK_CSS_COLOR_KW_DEPRECATED) &&
+      css_html_link_color(&st->cc->link_colors, c->name.data, c->name.length, rgba)) {
+    return true;
+  }
+  return st->env->resolve_color && st->env->resolve_color(st->env->user, c, scheme, rgba);
+}
+
 static bool color_resolve_cb(void * user, const GMARK_CSS_Color * c, double rgba[4]) {
   css_state * st = user;
-  return st->env->resolve_color && st->env->resolve_color(st->env->user, c, css_st_used_scheme(st), rgba);
+  return resolve_for(st, c, css_st_used_scheme(st), rgba);
 }
 
 /// The used value of the element's `color` (the parent's while `color` itself is computed: "the resolved inherited value"), for `currentcolor`.
@@ -442,9 +451,9 @@ static GMARK_CSS_Status leaf_color(cv_walk * w, const GMARK_CSS_Value * src, GMA
   /* what only the caller can resolve is the caller's (system colors, device-cmyk(), a custom space); the rest of what needs computing and could not be stays as written */
   const bool callers = c->kind == GMARK_CSS_COLOR_DEVICE_CMYK || (c->kind == GMARK_CSS_COLOR_KEYWORD && (c->keyword == GMARK_CSS_COLOR_KW_SYSTEM || c->keyword == GMARK_CSS_COLOR_KW_DEPRECATED)) ||
       (c->kind == GMARK_CSS_COLOR_FUNCTION && c->function == GMARK_CSS_COLOR_FN_COLOR && c->space == GMARK_CSS_SPACE_CUSTOM);
-  if (callers && st->env->resolve_color) {
+  if (callers) {
     double rgba[4];
-    if (st->env->resolve_color(st->env->user, c, scheme, rgba)) {
+    if (resolve_for(st, c, scheme, rgba)) {
       for (int k = 0; k < 4; k++) {
         if (!(rgba[k] - rgba[k] == 0.0)) {
           return css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "resolve_color", "the resolve_color callback gave a component that is not a finite number");

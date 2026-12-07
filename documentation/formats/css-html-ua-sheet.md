@@ -26,7 +26,7 @@ gmark_cssom_document_unregister_sheet(document, ua, NULL);   /* the opt-out */
 gmark_css_sheet_free(ua);                                   /* the caller's own reference */
 ```
 
-The sheet is registered as a user-agent-origin sheet of the CSSOM document (`gmark_cssom_document_register_sheet()`), so the cascade, `getComputedStyle()` and any layout that reads
+The sheet reaches the elements of shadow trees too, as user-agent and user sheets do. The sheet is registered as a user-agent-origin sheet of the CSSOM document (`gmark_cssom_document_register_sheet()`), so the cascade, `getComputedStyle()` and any layout that reads
 the document's computed styles see the same rules from one compiled copy. It loses to every user and author declaration (CSS Cascade 5, 6.1: "Normal user agent declarations" are the
 last of the origins) except where it says `!important`, as `input[type=hidden i] { display: none !important; }` does. `revert` on an author declaration rolls back to it.
 
@@ -54,8 +54,8 @@ The 38th block of the section, the styles of the shadow tree of `details` (`:hos
   and `GMARK_CSS_HTML_UA_ISO_8859_8` for one whose encoding is ISO-8859-8.
 * **Presentational hints are not user-agent rules.** `pre[wrap] { white-space: pre-wrap }`, `ol[type=a s]` and the `align`, `valign`, `border` and `rules` attributes of tables are an
   author-level origin of their own between the user's and the author's (CSS Cascade 5, 6.5; `presentational_hint` in `css/css_cascade.h`). Registering them as user-agent rules would
-  put them below the user's styles, which the Standard does not say. The kind is available as text and as a compiled sheet for a caller that maps the attributes through its own
-  presentational-hint table (`css/css_presentation.h`), and `gmark_cssom_document_register_html_ua_sheet()` refuses it with GMARK_CSS_E_INVALID.
+  put them below the user's styles, which the Standard does not say. `gmark_cssom_document_register_html_ua_sheet()` refuses the kind with GMARK_CSS_E_INVALID; these rules and the
+  hints the section states in prose are applied by their own opt-in, \ref format_css_html_hints "HTML presentational hints". The kind is also available as text and as a compiled sheet.
 * **The widget-state rules are conditioned on a state no selector says**: a `select` rendered as a drop-down box with base appearance is a state of the control, not of the element's
   attributes. The kind is not registrable for the same reason, and is available as text and as a compiled sheet for a caller that knows the state.
 

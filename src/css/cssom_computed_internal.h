@@ -123,6 +123,7 @@ typedef struct css_cmps {
   GMARK_CSS_Condition_Call call;
   bool call_init;
   bool pair_valid;
+  bool links_current;                 ///< The link colors of `own` are those of the tree as it is (the HTML presentational hints).
   uint64_t pgen, ptree, pepoch, pcepoch, ptime;
   uint64_t cepoch;                    ///< Advances when the compute context is replaced.
   css_rec ** buckets;

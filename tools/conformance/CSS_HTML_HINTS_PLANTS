@@ -1,0 +1,14 @@
+# Planted defects of the HTML presentational hints (tools/css/plant-html-hints.py): name, file under src/css/, text, replacement, programs that must fail.
+leading-zeros-kept	css_html_hints.c	while (part > 2 && *c0 == '0'	while (part > 8 && *c0 == '0'	hints
+zero-not-ignored	css_html_hints.c	return !(nonzero && v == 0.0);	return !(nonzero && v == 0.0 && false);	hints
+font-size-relative	css_html_hints.c	mode > 0 ? v + 3	mode > 0 ? v + 2	hints,inventory
+prose-hint-is-author-rule	css_style.c	keys.presentational_hint = true;	keys.presentational_hint = false;	hints
+css-hint-is-author-rule	css_rule_index.c	k.presentational_hint = pl->hint;	k.presentational_hint = false;	hints
+border-zero-still-borders	css_rule_index.c	if (m && pl->hint && asks_table_border	if (m && !pl->hint && asks_table_border	hints
+shadow-tree-without-outer-rules	css_rule_index.c	(void)test_group(&w, outer);	(void)outer;	hints
+cellpadding-of-the-cell	css_html_hints.c	pixel_length(h, t, "cellpadding", PADDINGS, 4);	(void)t;\n      pixel_length(h, e, "cellpadding", PADDINGS, 4);	hints,inventory
+link-colors-stay	cssom_computed.c	cache_clear(core, cs);\n  cs->links_current = false;	cache_clear(core, cs);	hints
+body-default-margin	css_html_hints.c	n = 8;	n = 0;	hints,inventory
+ol-start-not-decremented	css_html_hints.c	(reversed ? 1 : -1)	(reversed ? 1 : 0)	inventory
+face-takes-keywords	css_style.c	usable = pv.outcome == GMARK_CSS_PROP_RESULT_VALID;	usable = true;	hints
+aspect-ratio-takes-percentages	css_html_hints.c	&& !dw.percentage && !dh.percentage;	;	hints

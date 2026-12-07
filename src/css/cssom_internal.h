@@ -45,6 +45,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "css_html_hints_internal.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -169,7 +171,10 @@ struct css_core {
   struct GMARK_CSSOM_Scope * doc_scope;
   uint32_t next_context;               ///< The context the next scope that asks for none gets.
   uint64_t structure_version;          ///< Advances when a scope, a `styleSheets` list or an adopted list changed.
-  uint64_t registration_version;       ///< Advances when a user-agent or user sheet was registered or taken out.
+  uint64_t registration_version;       ///< Advances when a user-agent or user sheet, or the HTML presentational hints, were registered or taken out.
+  bool html_hints;                     ///< The presentational hints of HTML are registered (css_html_hints.h).
+  css_html_hint_config html_hint_config;   ///< With `html_hints`: the caller's options, copied.
+  GMARK_CSS_Sheet * html_hint_sheet;       ///< With `html_hints`: the Standard's rules that are hints, compiled once (one owner held).
   css_registered_sheet * regs;
   size_t nregs, capregs;
   GMARK_CSS_Rule_Index * index;        ///< The index last built (one owner held), or NULL.
@@ -261,6 +266,8 @@ GMARK_CSS_Status css_cssom_enter(css_core * core);
 
 /// After a mutation is complete and consistent: advance the generation, deliver the event, and report the first failure of an observer. `outcome` may be NULL.
 void css_cssom_commit(css_core * core, css_cssom_event * event, GMARK_CSSOM_Outcome * outcome);
+/// Release what the registration of the HTML presentational hints holds (nothing when they are not registered).
+void css_hints_teardown(css_core * core);
 
 /// Deliver the event to the observers, or queue it in the open batch (cssom_events.c). Takes `event->selectors_before`.
 void css_events_emit(css_core * core, const css_cssom_event * event, GMARK_CSSOM_Outcome * outcome);

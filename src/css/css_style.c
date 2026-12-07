@@ -29,6 +29,8 @@
 #include "css_cascade_internal.h"
 #include "css_compute_internal.h"
 #include "css_container_reads.h"
+#include "css_html_hints_internal.h"
+#include "css_match_internal.h"
 
 #include <ghoti.io/markup/css/css_presentation.h>
 #include <ghoti.io/markup/css/css_style.h>
@@ -273,6 +275,72 @@ static GMARK_CSS_Status add_presentation_attributes(build * b, const GMARK_CSS_E
     }
   }
   return GMARK_CSS_OK;
+}
+
+/* ---- the presentational hints of HTML attributes --------------------------------------------------------- */
+
+/** One hint into the set: the author presentational hint origin, after the hints that are rules (css_html_hints.h). */
+static GMARK_CSS_Status add_html_hint(void * user, const css_html_hint * hint) {
+  build * b = user;
+  GMARK_CSS_Cascade_Entry keys;
+  memset(&keys, 0, sizeof keys);
+  keys.origin = GMARK_CSS_ORIGIN_AUTHOR;
+  keys.presentational_hint = true;
+  keys.sheet = UINT32_MAX; /* among hints the later wins, and the Standard's prose overrides its CSS (a quirks `td nowrap` with a width) */
+  keys.declaration = b->ordinal++;
+  const char * name = hint->property;
+  const size_t name_length = strlen(name);
+  b->work += hint->length / 8 + 1;
+  GMARK_CSS_Property_Options po;
+  memset(&po, 0, sizeof po);
+  po.allocator = &b->cc->alloc;
+  GMARK_CSS_Property_Outcome outcome = GMARK_CSS_PROP_RESULT_UNKNOWN;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  bool usable = true;
+  if (hint->literal) {
+    /* the attribute is the value itself: a keyword of every property, or a function that would be substituted, is no value of it */
+    GMARK_CSS_Property_Value pv;
+    st = gmark_css_parse_property_text(b->cc->registry, name, name_length, hint->value, hint->length, &po, &pv);
+    if (st == GMARK_CSS_OK) {
+      usable = pv.outcome == GMARK_CSS_PROP_RESULT_VALID;
+      outcome = pv.outcome;
+    }
+    gmark_css_property_value_free(&pv);
+  }
+  GMARK_CSS_Cascade_Result cr;
+  memset(&cr, 0, sizeof cr);
+  if (st == GMARK_CSS_OK && usable) {
+    st = gmark_css_candidates_add_text(b->set, &keys, name, name_length, hint->value, hint->length, &po, &outcome, &cr);
+  }
+  GMARK_CSS_Style_Diagnostic_Kind kind = GMARK_CSS_STYLE_DIAG_INVALID_VALUE;
+  if (st == GMARK_CSS_E_UNSUPPORTED) {
+    kind = GMARK_CSS_STYLE_DIAG_UNJUDGEABLE;
+    usable = false;
+    st = GMARK_CSS_OK;
+  }
+  if (st != GMARK_CSS_OK) {
+    return fail_cascade(b, st, &cr);
+  }
+  if (!usable || outcome == GMARK_CSS_PROP_RESULT_INVALID || outcome == GMARK_CSS_PROP_RESULT_UNKNOWN) {
+    if (outcome == GMARK_CSS_PROP_RESULT_UNKNOWN && kind != GMARK_CSS_STYLE_DIAG_UNJUDGEABLE) {
+      kind = GMARK_CSS_STYLE_DIAG_UNKNOWN_PROPERTY;
+    }
+    st = add_diag(b, kind, GMARK_CSS_STYLE_SOURCE_HTML_HINT, 0, hint->attribute, strlen(hint->attribute), 0, 0, 0, 0);
+    if (st != GMARK_CSS_OK) {
+      return fail(b, st, NULL, 0, NULL);
+    }
+  }
+  return GMARK_CSS_OK;
+}
+
+static GMARK_CSS_Status add_html_hints(build * b, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
+  const char * callback = NULL;
+  const bool quirks = b->options->match ? b->options->match->opt.quirks : b->options->quirks;
+  const GMARK_CSS_Status st = css_html_hints_element(iface, element, b->options->html_hints, quirks, &b->cc->alloc, add_html_hint, b, &callback);
+  if (st != GMARK_CSS_OK && (!b->res || b->res->status == GMARK_CSS_OK)) {
+    return fail(b, st, callback, callback ? strlen(callback) : 0, callback ? "the element interface lacks a callback the presentational hints need" : NULL);
+  }
+  return st;
 }
 
 /* ---- highlight inheritance ---------------------------------------------------------------------------- */
@@ -539,6 +607,9 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
   }
   if (options->sources & GMARK_CSS_STYLE_PRESENTATION_ATTRIBUTES) {
     st = add_presentation_attributes(b, iface, element);
+  }
+  if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS) && !options->pseudo) {
+    st = add_html_hints(b, iface, element);
   }
   if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_STYLE_ATTRIBUTE)) {
     GMARK_CSS_String value = {NULL, 0};

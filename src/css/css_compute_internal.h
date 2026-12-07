@@ -47,6 +47,7 @@
 #include "css_cmap.h"
 #include "css_compute_tables.h"
 #include "css_creg.h"
+#include "css_html_hints_internal.h"
 #include "css_rope.h"
 
 #include "css_internal.h"
@@ -185,6 +186,7 @@ struct GMARK_CSS_Compute_Context {
   char * language;                          ///< A copy of the environment's language, or NULL.
   GMARK_CSS_Element_Interface iface;        ///< The caller's tree (options.elements), copied; zeroed when there is none.
   bool has_iface;
+  css_html_link_colors link_colors;          ///< The system colors an HTML `body` sets (css_html_hints.h); zeroed unless the CSSOM document that made the context set them.
   struct css_regvals * initial_regvals;     ///< The registered values of a style with no parent and no declaration (shared: a style holds a reference).
   struct css_ereg * regs;                   ///< The registered custom properties in effect, sorted by name (bytes); the caller's win over a stylesheet's.
   size_t nregs;

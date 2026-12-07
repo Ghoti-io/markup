@@ -1,0 +1,78 @@
+@page format_css_html_hints HTML presentational hints
+
+# HTML presentational hints
+
+`<table width=300 bgcolor=silver>`, `<font size=5>`, `<img width=100 height=50>`, `<ol start=5>`: the HTML Standard's Rendering section says which attributes of HTML elements are
+**presentational hints**, what they set and how their text is read. The library applies them as an **opt-in**: without it no attribute of an HTML element changes a computed value.
+Back to \ref markup_format_references "Formats". Include `<ghoti.io/markup/css.h>` (`css/css_html_hints.h`).
+
+## Quick start
+
+```c
+#include <ghoti.io/markup/css.h>
+
+/* A CSSOM document over a Markup page (css/css_cssom.h, css/css_markup.h) ... */
+
+gmark_cssom_document_register_html_ua_sheet(document, GMARK_CSS_HTML_UA_STANDARD, NULL, NULL);   /* usually wanted too */
+gmark_cssom_document_register_html_presentational_hints(document, NULL, NULL);
+
+/* getComputedStyle() of <table width=300> now says "300px". */
+
+gmark_cssom_document_unregister_html_presentational_hints(document, NULL);   /* the opt-out */
+```
+
+The two opt-ins are independent: the hints need no user-agent sheet, and the sheet applies no hint.
+
+## The cascade
+
+The hints are the author presentational hint origin of CSS Cascade 5: above the user and user-agent origins, below every author declaration (`* { width: auto }` beats `width=300`), never
+important, in no layer and with no specificity. `revert` removes them with the author origin; `revert-layer` rolls back to them.
+
+## When styles change
+
+The attributes are read as a style is computed. A document with a tree-version hook (`gmark_cssom_markup_tree_version`) or told with `gmark_cssom_document_tree_changed()` sees an
+attribute change as it sees one that a selector reads: that includes the attributes read from another element (`cellpadding` and `border` of a table by its cells, `link` of `body` by
+every element).
+
+## What the caller says
+
+`GMARK_CSS_HTML_Hint_Options`: the `marginwidth` and `marginheight` of the frame that holds the document (the last source of the margins of `body`), and the *dimension attribute
+source* of an `img` (a `source` element of its `picture`, once the caller's image selection chose one). Quirks mode is the document's. A table cell with `nowrap` and a width in
+pixels wraps in quirks mode only.
+
+The element interface needs `attribute`, `local_name`, `namespace_uri` and `parent`; `link`, `vlink` and `alink` also need `first_child` and `next_sibling`. A missing one is
+`GMARK_CSS_E_UNSUPPORTED` naming it.
+
+## What a layout asks
+
+Two instructions have no CSS value: "align descendants" (`center`, `div[align]`, `align` of table sections, rows and cells) and the `align=center` or `align=middle` of an image, which
+puts its vertical middle on the parent's baseline. `gmark_css_html_alignment()` reports both, and whether an element has an `align` of its own, which keeps an ancestor from aligning it.
+
+The values a layout reads from attributes that set no property (`cols`, `rows`, the `size` of a text control, `colspan`, `span`) have no query; the Standard's parsing rules are
+public: `gmark_css_html_parse_integer()`, `..._non_negative_integer()`, `..._dimension()`, `..._legacy_color()` and `..._legacy_font_size()`.
+
+## Without a CSSOM document
+
+`gmark_css_rule_index_add_html_presentational_hints()` puts the rules the Standard writes as CSS into a rule index; `GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS` in the style options
+reads the attributes of the ones it states in prose. Both are needed for the whole. `link`, `vlink` and `alink` are applied by a CSSOM document only.
+
+## The inventory
+
+`tools/css/html_hints_inventory.tsv` claims every style rule of the section's presentational-hint blocks and every paragraph of the section that speaks of an attribute, each exactly
+once (`make check-css-html-hints` reads both from the pinned source and refuses an unclaimed one). A row is `implemented`, `layout` (reported by `gmark_css_html_alignment()`),
+`not-applicable` (with the reason) or `context`. Every implemented row has probes (`tests/unit/test_css_html_hints_inventory.cpp`) whose value differs without the hints.
+
+## Choices the Standard leaves, and where browsers differ
+
+Compared with Chromium 156 and Firefox 158; the library follows the pinned Standard.
+
+* **`link`, `vlink`, `alink`** set the `LinkText`, `VisitedText` and `ActiveText` **system colors** of the document, as the Standard says, so any use of those keywords sees them.
+  Browsers color the links and leave the keywords. Only the first `body` (or `frameset`) child of the root element speaks for the document: the Standard has not defined more than one.
+  With a compute context of the caller's (`GMARK_CSSOM_Config::compute_context`) they are not applied; the system colors are that environment's.
+* **The 8px margins of `body`** are part of the hint, so `revert` removes them. Browsers have them in the user-agent sheet.
+* **`font face`** is a value of the `font-family` grammar only: a CSS-wide keyword or a substitution function is not taken, as in both browsers.
+* **`background`**: the library has no URL parser. The text is trimmed as a URL parser trims it and written as `url()`, which the computed value resolves with the context's base URL
+  and `resolve_url`; a string a URL parser would refuse is not told apart.
+* **Browsers compute vendor values** for `align` of `div`, `p`, headings and cells (`-webkit-center`, `-moz-center`); the computed value here is `center`.
+* **`table bordercolor` and `frame`**: Chromium also forces a solid style; the Standard's `outset` and `inset` stay. **`hr color`** sets `color` (Chromium does not).
+  **`align=bottom`** of an image is `vertical-align: bottom` (both browsers say `baseline`).

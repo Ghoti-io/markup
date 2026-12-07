@@ -64,14 +64,14 @@ extern "C" {
  * | GMARK_CSS_HTML_UA_WIDGET_STATE | "... when being rendered as a drop-down box / with native, primitive or base appearance" | **not registrable**: conditioned on a state of the control that no selector says |
  *
  * The caller decides what the conditions are (the document's mode, its encoding): the library has no document-mode state to read here, and a second source of the same fact would be one
- * that can disagree. A kind that cannot be registered is still available as text (gmark_css_html_ua_sheet_text()) and as a compiled sheet (gmark_css_html_ua_sheet_new()), for a caller
- * that maps the attributes through its own presentational-hint table (css_presentation.h) or applies the widget rules when its control is in that state.
+ * that can disagree. A kind that cannot be registered is still available as text (gmark_css_html_ua_sheet_text()) and as a compiled sheet (gmark_css_html_ua_sheet_new()); the
+ * presentational hints have an opt-in of their own (css_html_hints.h), and a caller applies the widget rules when its control is in that state.
  *
  * ## What the library does not parse, and the report
  *
  * The Standard's CSS is written for engines that implement the newest modules. Every rule is given to this library's parser and compile, and nothing is dropped before: a construct the
  * library does not support is dropped by the compile, as it is from any sheet, and is **counted and kept** in the sheet's diagnostics (gmark_css_sheet_diagnostic()) and in the
- * @ref GMARK_CSS_HTML_UA_Report. The unsupported constructs of the pinned text are listed in the library's documentation (documentation/formats/html-ua-sheet.md) and a test
+ * @ref GMARK_CSS_HTML_UA_Report. The unsupported constructs of the pinned text are listed in the library's documentation (documentation/formats/css-html-ua-sheet.md) and a test
  * keeps the list equal to what the sheet gives.
  */
 

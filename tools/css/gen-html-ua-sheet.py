@@ -164,7 +164,23 @@ def extract(text):
         counts[b["class"]] = counts.get(b["class"], 0) + 1
     if counts != EXPECTED:
         raise Refusal("the section has blocks %r, and the classification was written for %r" % (counts, EXPECTED))
+    border_rules(blocks)
     return blocks
+
+
+def border_rules(blocks):
+    """The library applies a rule of the presentational hints "only if border is not equivalent to zero" when its selector has `[border]` (src/css/css_rule_index.c): refuse a section where the
+    rules the Standard marks so and the rules with that selector are not the same ones."""
+    mark = "only if border is not equivalent to zero"
+    for b in blocks:
+        if b["class"] != "presentational-hints":
+            continue
+        for m in re.finditer(r"([^{}]+)\{([^{}]*)\}([ \t]*/\*[^*]*\*/)?", b["css"][len(NAMESPACE):]):
+            selector = re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S)
+            marked = mark in m.group(2) or mark in (m.group(3) or "")
+            asks = ["[border]" in s for s in selector.split(",")]
+            if any(asks) != marked or (marked and not all(asks)):
+                raise Refusal("line %d: the rules marked %r are not the rules with [border]: %s" % (b["line"], mark, " ".join(selector.split())[:80]))
 
 
 def sheets(blocks):
@@ -257,6 +273,7 @@ def controls(source):
         print("control %-46s NOT caught" % what)
         status = 1
 
+    expect("a border rule with no mark", lambda: extract(text.replace("/* <span>only if border is not equivalent to zero</span> */", "", 1)), "are not the rules with")
     expect("a section with a block more", lambda: extract(text.replace('<h2 split-filename="obsolete"', '<pre><code class="css">@namespace "http://www.w3.org/1999/xhtml";\nb{c:d}</code></pre><h2 split-filename="obsolete"', 1)), "classification was written")
     expect("a section with a block fewer", lambda: extract(text.replace('<pre><code class="css">@namespace "http://www.w3.org/1999/xhtml";\n\nhtml, body', '<pre><code class="x">@namespace "http://www.w3.org/1999/xhtml";\n\nhtml, body', 1)), "classification was written")
     at = text.index(SECTION_START)

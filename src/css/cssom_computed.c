@@ -599,6 +599,7 @@ static GMARK_CSS_Status ensure_context(css_core * core, css_cmps * cs) {
     return st;
   }
   cs->ctx = cs->own;
+  cs->links_current = false;
   return GMARK_CSS_OK;
 }
 
@@ -656,6 +657,7 @@ static void sync_pair(css_core * core, css_cmps * cs, bool cacheable, uint64_t t
     return;
   }
   cache_clear(core, cs);
+  cs->links_current = false;
   gmark_css_selector_match_context_free(cs->match);
   cs->match = NULL;
   if (cs->call_init) {
@@ -816,6 +818,24 @@ static uint32_t element_tree_context(const css_core * core, const void * element
   return 0;
 }
 
+/// The `LinkText`, `VisitedText` and `ActiveText` the `body` of the document asks for (the HTML presentational hints), in the context the document made; a caller's context is not written.
+static GMARK_CSS_Status refresh_link_colors(css_core * core, css_cmps * cs, const void * element) {
+  if (cs->links_current || !cs->own || cs->ctx != cs->own) {
+    return GMARK_CSS_OK;
+  }
+  memset(&cs->own->link_colors, 0, sizeof cs->own->link_colors);
+  if (core->html_hints && core->config.element_interface) {
+    const char * callback = NULL;
+    const GMARK_CSS_Status st = css_html_hints_link_colors(core->config.element_interface, element, &core->alloc, &cs->own->link_colors, &callback);
+    if (st != GMARK_CSS_OK) {
+      css_computed_note_failure(core, st, callback ? callback : "link", callback ? strlen(callback) : 4, 0);
+      return st;
+    }
+  }
+  cs->links_current = true;
+  return GMARK_CSS_OK;
+}
+
 static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
     const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, GMARK_CSS_Computed_Style ** out) {
   GMARK_CSS_Style_Options so = gmark_css_style_options_default();
@@ -827,6 +847,10 @@ static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMA
   so.container_call = &cs->call;
   so.starting_style = core->starting_apply;
   so.tree_context = element_tree_context(core, element);
+  const GMARK_CSS_Status ls = refresh_link_colors(core, cs, element);
+  if (ls != GMARK_CSS_OK) {
+    return ls;
+  }
   GMARK_CSS_Flow origin_flow;
   if (pseudo) {
     so.pseudo = pseudo;
@@ -863,6 +887,10 @@ static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMA
     if (tr.set) {
       so.transitions = &tr;
     }
+  }
+  if (core->html_hints && !pseudo) {
+    so.sources |= GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS;
+    so.html_hints = &core->html_hint_config.options;
   }
   if (!pseudo) {
     /* the element's own declaration object keeps the numbers the page gave; the attribute has at most six decimals of them (css_inline_cascade_text()) */
