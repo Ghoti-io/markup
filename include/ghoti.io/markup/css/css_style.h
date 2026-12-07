@@ -254,7 +254,7 @@ typedef struct {
   size_t style_attribute_offset;
   /** HTML quirks (css_property.h) for the declarations. Where `match` is NULL it is also the document's mode for the presentational hints and for the computed value of the absolute
    *  `font-size` keywords, which have another table in quirks mode at a default font size from 9 to 15 pixels (css_element.h, GMARK_CSS_Environment::default_font_size); where `match` is
-   *  given, those two take the match context's `quirks`. A computation that has no style options (gmark_css_compute_style(), gmark_css_compute_element()) is in standards mode. */
+   *  given, those two take the match context's `quirks`. gmark_css_compute_style() and gmark_css_compute_element() (css_computed.h), which take no style options, are given the mode as an argument. */
   bool quirks;
   /** The frozen layer registry that the layers of the entries belong to (css_layer.h), or NULL if no entry has a layer. It must outlive the call. */
   const GMARK_CSS_Layer_Registry * layers;

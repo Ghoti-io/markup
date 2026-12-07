@@ -273,7 +273,7 @@ struct Computed {
 /// Compute the style of an element from declarations written as text (`--a: 1px; width: var(--a)`), under a parent.
 inline void compute(World & w, Computed & out, const std::string & decls, const Computed * parent = nullptr, const Node * node = nullptr) {
   out.block = std::make_unique<cmp::Block>(w.registry.r, decls);
-  out.status = gmark_css_compute_style(w.ctx, out.block->b, parent ? parent->s : nullptr, node, &out.s, &out.result);
+  out.status = gmark_css_compute_style(w.ctx, out.block->b, parent ? parent->s : nullptr, node, false, &out.s, &out.result);
 }
 
 /// The same from declarations given as (name, value) pairs, for values that hold a `;` (`if()`).
@@ -284,7 +284,7 @@ inline void compute_pairs(World & w, Computed & out, const std::vector<std::pair
     GMARK_CSS_Property_Outcome outcome = GMARK_CSS_PROP_RESULT_UNKNOWN;
     gmark_css_block_add_text(out.block->b, d.first.data(), d.first.size(), d.second.data(), d.second.size(), false, nullptr, &outcome, nullptr);
   }
-  out.status = gmark_css_compute_style(w.ctx, out.block->b, parent ? parent->s : nullptr, node, &out.s, &out.result);
+  out.status = gmark_css_compute_style(w.ctx, out.block->b, parent ? parent->s : nullptr, node, false, &out.s, &out.result);
 }
 
 }  // namespace cust

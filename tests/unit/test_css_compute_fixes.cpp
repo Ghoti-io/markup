@@ -172,7 +172,7 @@ TEST(CssComputeEdges, AnErrorInACustomPropertyNamesNoneOfTheOtherProperties) {
   gmark_css_property_value_free(&pv);
   GMARK_CSS_Computed_Style * out = nullptr;
   GMARK_CSS_Compute_Result r{};
-  EXPECT_EQ(gmark_css_compute_style(ctx.c, rb, nullptr, nullptr, &out, &r), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_compute_style(ctx.c, rb, nullptr, nullptr, false, &out, &r), GMARK_CSS_E_INVALID);
   EXPECT_EQ(std::string(r.name), "--*");
   gmark_css_block_free(rb);
 }
@@ -461,7 +461,7 @@ TEST(CssComputeEdges, EveryRequiredPropertyComputesOnAnEmptyRootWhetherOrNotItIs
       }
       GMARK_CSS_Computed_Style * out = nullptr;
       GMARK_CSS_Compute_Result r{};
-      const GMARK_CSS_Status st = gmark_css_compute_style(ctx.c, b, undeclared.s, nullptr, &out, &r);
+      const GMARK_CSS_Status st = gmark_css_compute_style(ctx.c, b, undeclared.s, nullptr, false, &out, &r);
       tried++;
       if (st != GMARK_CSS_OK) {
         failed.push_back(std::string(info.name) + ": " + value + " -> " + gmark_css_status_string(st) + " " + r.name + " " + (r.detail ? r.detail : ""));

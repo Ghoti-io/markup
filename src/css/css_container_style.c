@@ -154,7 +154,8 @@ static GMARK_CSS_Status compute_decl(css_cq_ctx * cq, const char * name, size_t 
   GMARK_CSS_Computed_Style * child = NULL;
   GMARK_CSS_Compute_Result cr;
   memset(&cr, 0, sizeof cr);
-  st = gmark_css_compute_style(ctx, block, parent, NULL, &child, &cr);
+  /* in the mode of the container's document: `style(font-size: large)` is the size `large` is there */
+  st = gmark_css_compute_style(ctx, block, parent, NULL, cq->style && cq->style->quirks, &child, &cr);
   if (st == GMARK_CSS_E_INVALID || st == GMARK_CSS_E_UNSUPPORTED) {
     /* a `revert` (cascade-dependent), or a unit or callback the computation lacks (a `cqw`, an `ex` without a font): the query cannot be answered as true */
     gmark_css_block_free(block);

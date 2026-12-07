@@ -404,7 +404,7 @@ TEST(CssComputeSharing, ALongChainOfStylesFreesWithoutRecursing) {
   const GMARK_CSS_Computed_Style * parent = nullptr;
   for (int i = 0; i < 3000; i++) {
     GMARK_CSS_Computed_Style * s = nullptr;
-    ASSERT_EQ(gmark_css_compute_style(ctx.c, b.b, parent, nullptr, &s, nullptr), GMARK_CSS_OK);
+    ASSERT_EQ(gmark_css_compute_style(ctx.c, b.b, parent, nullptr, false, &s, nullptr), GMARK_CSS_OK);
     chain.push_back(s);
     parent = s;
   }
@@ -479,11 +479,11 @@ TEST(CssComputeLimits, TheDepthOfAnInheritanceChainIsBoundedAndTheBoundIsExact) 
   Context ctx(R(), nullptr, &o);
   GMARK_CSS_Computed_Style * s = nullptr;
   GMARK_CSS_Compute_Result r;
-  EXPECT_EQ(gmark_css_compute_element(ctx.c, &t, &src, reinterpret_cast<GMARK_CSS_Element_Handle>(20), &s, &r), GMARK_CSS_OK) << "20 elements, the bound";
+  EXPECT_EQ(gmark_css_compute_element(ctx.c, &t, &src, reinterpret_cast<GMARK_CSS_Element_Handle>(20), false, &s, &r), GMARK_CSS_OK) << "20 elements, the bound";
   EXPECT_EQ(r.depth, 20u);
   gmark_css_computed_free(s);
   s = nullptr;
-  EXPECT_EQ(gmark_css_compute_element(ctx.c, &t, &src, reinterpret_cast<GMARK_CSS_Element_Handle>(21), &s, &r), GMARK_CSS_E_LIMIT_ELEMENTS) << "one more";
+  EXPECT_EQ(gmark_css_compute_element(ctx.c, &t, &src, reinterpret_cast<GMARK_CSS_Element_Handle>(21), false, &s, &r), GMARK_CSS_E_LIMIT_ELEMENTS) << "one more";
   EXPECT_EQ(s, nullptr);
 }
 
@@ -591,8 +591,8 @@ TEST(CssComputeAccessors, AnAliasIsItsTargetAShorthandHasNoValueAndTheFlowIsExpo
   Style t;
   t.compute(ctx, &foreign);
   EXPECT_EQ(t.status, GMARK_CSS_E_INVALID);
-  EXPECT_EQ(gmark_css_compute_style(nullptr, nullptr, nullptr, nullptr, &t.s, nullptr), GMARK_CSS_E_INVALID);
-  EXPECT_EQ(gmark_css_compute_style(ctx.c, nullptr, nullptr, nullptr, nullptr, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_compute_style(nullptr, nullptr, nullptr, nullptr, false, &t.s, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_compute_style(ctx.c, nullptr, nullptr, nullptr, false, nullptr, nullptr), GMARK_CSS_E_INVALID);
 }
 
 TEST(CssComputeContext, AnEnvironmentThatFailsItsCheckIsRefusedAndTheContextIsReusableByAnyNumberOfThreads) {

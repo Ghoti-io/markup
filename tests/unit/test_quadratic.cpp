@@ -923,7 +923,7 @@ std::function<Measured(size_t)> css_compute_chain(std::function<std::string(size
       gmark_css_block_add_text(b, text.data(), colon, text.data() + colon + 2, text.size() - colon - 2, false, nullptr, &outcome, nullptr);
       GMARK_CSS_Computed_Style * style = nullptr;
       GMARK_CSS_Compute_Result r{};
-      const GMARK_CSS_Status st = gmark_css_compute_style(ctx, b, parent, nullptr, &style, &r);
+      const GMARK_CSS_Status st = gmark_css_compute_style(ctx, b, parent, nullptr, false, &style, &r);
       gmark_css_block_free(b);
       m.work += r.work;
       if (st != GMARK_CSS_OK) {
@@ -954,7 +954,7 @@ std::function<Measured(size_t)> css_compute_value(const char * property, std::fu
     }
     GMARK_CSS_Computed_Style * style = nullptr;
     GMARK_CSS_Compute_Result r{};
-    const GMARK_CSS_Status st = gmark_css_compute_style(ctx, b, nullptr, nullptr, &style, &r);
+    const GMARK_CSS_Status st = gmark_css_compute_style(ctx, b, nullptr, nullptr, false, &style, &r);
     m.work = r.work;
     if (st != GMARK_CSS_OK) {
       m.ok = false;
@@ -984,7 +984,7 @@ std::function<Measured(size_t)> css_compute_pairs(std::function<std::vector<std:
     }
     GMARK_CSS_Computed_Style * style = nullptr;
     GMARK_CSS_Compute_Result r{};
-    const GMARK_CSS_Status st = gmark_css_compute_style(ctx, b, nullptr, nullptr, &style, &r);
+    const GMARK_CSS_Status st = gmark_css_compute_style(ctx, b, nullptr, nullptr, false, &style, &r);
     m.work = r.work;
     if (st != GMARK_CSS_OK) {
       m.ok = false;
@@ -1159,7 +1159,7 @@ std::function<Measured(size_t)> css_compute_customs(std::function<std::string(si
     }
     GMARK_CSS_Computed_Style * style = nullptr;
     GMARK_CSS_Compute_Result r{};
-    const GMARK_CSS_Status st = gmark_css_compute_style(ctx, b, nullptr, nullptr, &style, &r);
+    const GMARK_CSS_Status st = gmark_css_compute_style(ctx, b, nullptr, nullptr, false, &style, &r);
     m.work = r.work;
     if (st != GMARK_CSS_OK) {
       m.ok = false;

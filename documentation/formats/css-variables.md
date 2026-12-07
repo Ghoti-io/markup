@@ -77,7 +77,7 @@ static void variables_quick_start(void) {
   };
   GMARK_CSS_Declaration_Block * block = block_of(registry, css, 7);
   GMARK_CSS_Computed_Style * style = NULL;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, NULL);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, NULL);
 
   show_custom(style, "--pad");
   show_custom(style, "--cycle-a");
@@ -241,8 +241,8 @@ static void variables_registered(void) {
   GMARK_CSS_Declaration_Block * bad_block = block_of(registry, bad, 1);
   GMARK_CSS_Computed_Style * good_style = NULL;
   GMARK_CSS_Computed_Style * bad_style = NULL;
-  gmark_css_compute_style(context, good_block, NULL, NULL, &good_style, NULL);
-  gmark_css_compute_style(context, bad_block, NULL, NULL, &bad_style, NULL);
+  gmark_css_compute_style(context, good_block, NULL, NULL, false, &good_style, NULL);
+  gmark_css_compute_style(context, bad_block, NULL, NULL, false, &bad_style, NULL);
 
   show_custom(good_style, "--len");
   show_custom(bad_style, "--len");
@@ -319,7 +319,7 @@ static void variables_property_rule(void) {
   gmark_css_block_new(registry, NULL, &block);
   gmark_css_block_add_text(block, "width", 5, "var(--size)", 11, false, NULL, NULL, NULL);
   GMARK_CSS_Computed_Style * style = NULL;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, NULL);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, NULL);
   char * text = NULL;
   size_t length = 0;
   gmark_css_serialize_value_buffer(gmark_css_computed_root(style, gmark_css_registry_find_property(registry, "width", 5)), NULL, &text, &length);
@@ -506,7 +506,7 @@ static void variables_budget(void) {
   }
   GMARK_CSS_Computed_Style * style = NULL;
   GMARK_CSS_Compute_Result result;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, &result);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, &result);
 
   const GMARK_CSS_Custom_Value * value = NULL;
   printf("--v18 %s\n", gmark_css_computed_custom_find(style, "--v18", 5, &value) ? "has a value" : "is guaranteed-invalid");

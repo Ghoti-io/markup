@@ -1123,7 +1123,7 @@ TEST(CssCustom, TheBlockAndTheCascadeAgreeOnAPendingCustomValue) {
   GMARK_CSS_Declaration_Block * fromCascade = nullptr;
   ASSERT_EQ(gmark_css_cascaded_to_block(cas, nullptr, &fromCascade), GMARK_CSS_OK);
   GMARK_CSS_Computed_Style * s = nullptr;
-  ASSERT_EQ(gmark_css_compute_style(w.ctx, fromCascade, nullptr, nullptr, &s, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_compute_style(w.ctx, fromCascade, nullptr, nullptr, false, &s, nullptr), GMARK_CSS_OK);
   Computed viaCascade;
   viaCascade.s = s;
   EXPECT_EQ(viaCascade.custom("--a"), viaBlock.custom("--a"));

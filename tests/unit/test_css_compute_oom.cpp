@@ -283,8 +283,8 @@ void sweep_computed_style(const std::string & parent_decls, const std::string & 
     ASSERT_EQ(make_context(fa, &ctx), GMARK_CSS_OK);
     GMARK_CSS_Computed_Style *ps = nullptr, *cs = nullptr;
     GMARK_CSS_Compute_Result r{};
-    ASSERT_EQ(gmark_css_compute_style(ctx, pb.b, nullptr, nullptr, &ps, &r), GMARK_CSS_OK) << r.name;
-    ASSERT_EQ(gmark_css_compute_style(ctx, cb.b, ps, nullptr, &cs, &r), GMARK_CSS_OK) << r.name;
+    ASSERT_EQ(gmark_css_compute_style(ctx, pb.b, nullptr, nullptr, false, &ps, &r), GMARK_CSS_OK) << r.name;
+    ASSERT_EQ(gmark_css_compute_style(ctx, cb.b, ps, nullptr, false, &cs, &r), GMARK_CSS_OK) << r.name;
     Style tmp;
     tmp.s = cs;
     want = tmp.dump();
@@ -304,9 +304,9 @@ void sweep_computed_style(const std::string & parent_decls, const std::string & 
     ASSERT_EQ(make_context(fa, &ctx), GMARK_CSS_OK);
     GMARK_CSS_Computed_Style *ps = nullptr, *cs = nullptr;
     GMARK_CSS_Compute_Result r{};
-    ASSERT_EQ(gmark_css_compute_style(ctx, pb.b, nullptr, nullptr, &ps, &r), GMARK_CSS_OK);
+    ASSERT_EQ(gmark_css_compute_style(ctx, pb.b, nullptr, nullptr, false, &ps, &r), GMARK_CSS_OK);
     fa.arm(n);
-    const GMARK_CSS_Status st = gmark_css_compute_style(ctx, cb.b, ps, nullptr, &cs, &r);
+    const GMARK_CSS_Status st = gmark_css_compute_style(ctx, cb.b, ps, nullptr, false, &cs, &r);
     fa.disarm();
     const bool failed = fa.failed;
     if (!failed) {

@@ -618,7 +618,7 @@ bool chain_is_refused(size_t depth, int n) {
   }
   add("width", "var(" + name(n) + ")");
   add("height", "6px");
-  c.status = gmark_css_compute_style(w.ctx, c.block->b, nullptr, nullptr, &c.s, &c.result);
+  c.status = gmark_css_compute_style(w.ctx, c.block->b, nullptr, nullptr, false, &c.s, &c.result);
   EXPECT_EQ(c.status, GMARK_CSS_OK) << "the element is computed, whatever the depth of its chains";
   EXPECT_EQ(c.value(w.registry.r, "height"), "6px");
   const bool refused = c.value(w.registry.r, "width") == "auto";

@@ -1257,7 +1257,7 @@ TEST(CssCascadeBlock, TheWinnersComputeAsTheDeclarationsOfTheElement) {
   ASSERT_EQ(gmark_css_cascaded_to_block(o.c, nullptr, &block), GMARK_CSS_OK);
   GMARK_CSS_Computed_Style * style = nullptr;
   GMARK_CSS_Compute_Result cr;
-  ASSERT_EQ(gmark_css_compute_style(ctx.c, block, nullptr, nullptr, &style, &cr), GMARK_CSS_OK) << cr.name << ": " << (cr.detail ? cr.detail : "");
+  ASSERT_EQ(gmark_css_compute_style(ctx.c, block, nullptr, nullptr, false, &style, &cr), GMARK_CSS_OK) << cr.name << ": " << (cr.detail ? cr.detail : "");
   cmp::Style st;
   st.s = style;
   EXPECT_EQ(st.value("direction"), "rtl");
@@ -1294,7 +1294,7 @@ TEST(CssCascadeBlock, AllExpandsToThePropertiesItWon) {
   }
   EXPECT_FALSE(has_all) << "`all` is expanded, not carried";
   cmp::Style st;
-  ASSERT_EQ(gmark_css_compute_style(ctx.c, block, nullptr, nullptr, &st.s, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_compute_style(ctx.c, block, nullptr, nullptr, false, &st.s, nullptr), GMARK_CSS_OK);
   EXPECT_EQ(st.value("width"), "auto");
   EXPECT_EQ(st.value("height"), "30px");
   EXPECT_EQ(st.value("direction"), "rtl");

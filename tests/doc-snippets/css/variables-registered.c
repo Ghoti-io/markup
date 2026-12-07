@@ -53,8 +53,8 @@ static void variables_registered(void) {
   GMARK_CSS_Declaration_Block * bad_block = block_of(registry, bad, 1);
   GMARK_CSS_Computed_Style * good_style = NULL;
   GMARK_CSS_Computed_Style * bad_style = NULL;
-  gmark_css_compute_style(context, good_block, NULL, NULL, &good_style, NULL);
-  gmark_css_compute_style(context, bad_block, NULL, NULL, &bad_style, NULL);
+  gmark_css_compute_style(context, good_block, NULL, NULL, false, &good_style, NULL);
+  gmark_css_compute_style(context, bad_block, NULL, NULL, false, &bad_style, NULL);
 
   show_custom(good_style, "--len");
   show_custom(bad_style, "--len");

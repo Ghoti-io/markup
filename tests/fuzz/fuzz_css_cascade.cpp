@@ -868,7 +868,7 @@ void check_block(const Pipe & p, const std::string & input) {
   {
     GMARK_CSS_Computed_Style * style = nullptr;
     GMARK_CSS_Compute_Result r{};
-    const GMARK_CSS_Status cs = gmark_css_compute_style(shared_context(), block, nullptr, nullptr, &style, &r);
+    const GMARK_CSS_Status cs = gmark_css_compute_style(shared_context(), block, nullptr, nullptr, false, &style, &r);
     if (!allowed(cs) || cs == GMARK_CSS_E_INVALID) {
       fail("a status computing the winners must not return", std::string(gmark_css_status_string(cs)) + " " + r.name + " " + (r.detail ? r.detail : ""), input);
     }

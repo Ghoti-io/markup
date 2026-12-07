@@ -720,7 +720,7 @@ static void run_page(page_t * pg) {
     }
     else {
       const GMARK_CSS_Computed_Style * parent = pg->els[e].parent >= 0 ? styles[pg->els[e].parent] : NULL;
-      st = gmark_css_compute_style(ctx, block, parent, NULL, &styles[e], &cr);
+      st = gmark_css_compute_style(ctx, block, parent, NULL, false, &styles[e], &cr);
       if (st != GMARK_CSS_OK) {
         status_name = gmark_css_status_string(st);
       }

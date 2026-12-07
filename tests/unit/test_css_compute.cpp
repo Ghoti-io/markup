@@ -144,7 +144,7 @@ TEST(CssCompute, OverlayAutoIsKeptOnlyInTheTopLayer) {
   t.top_layer = [](void *, GMARK_CSS_Element_Handle e) { return E(e) == 2; };
   for (int element : {1, 2}) {
     GMARK_CSS_Computed_Style * s = nullptr;
-    ASSERT_EQ(gmark_css_compute_element(ctx.c, &t, &src, H(element), &s, nullptr), GMARK_CSS_OK);
+    ASSERT_EQ(gmark_css_compute_element(ctx.c, &t, &src, H(element), false, &s, nullptr), GMARK_CSS_OK);
     Style out;
     out.s = s;
     EXPECT_EQ(out.value("overlay"), element == 2 ? "auto" : "none") << element;
@@ -165,7 +165,7 @@ TEST(CssCompute, AnElementInheritsFromItsInheritanceParentNotItsTreeParent) {
   {
     GMARK_CSS_Element_Interface t = table_for(d, true);
     GMARK_CSS_Computed_Style * s = nullptr;
-    ASSERT_EQ(gmark_css_compute_element(ctx.c, &t, &src, H(3), &s, nullptr), GMARK_CSS_OK);
+    ASSERT_EQ(gmark_css_compute_element(ctx.c, &t, &src, H(3), false, &s, nullptr), GMARK_CSS_OK);
     Style out;
     out.s = s;
     EXPECT_EQ(out.value("font-size"), "10px") << "from the root, not from the tree parent";
@@ -177,7 +177,7 @@ TEST(CssCompute, AnElementInheritsFromItsInheritanceParentNotItsTreeParent) {
   {
     GMARK_CSS_Element_Interface t = table_for(d, false);   // no inheritance_parent: the parent
     GMARK_CSS_Computed_Style * s = nullptr;
-    ASSERT_EQ(gmark_css_compute_element(ctx.c, &t, &src, H(3), &s, nullptr), GMARK_CSS_OK);
+    ASSERT_EQ(gmark_css_compute_element(ctx.c, &t, &src, H(3), false, &s, nullptr), GMARK_CSS_OK);
     Style out;
     out.s = s;
     EXPECT_EQ(out.value("font-size"), "99px");
@@ -193,7 +193,7 @@ TEST(CssCompute, AnElementInheritsFromItsInheritanceParentNotItsTreeParent) {
     t.size = sizeof t;
     GMARK_CSS_Computed_Style * s = nullptr;
     GMARK_CSS_Compute_Result r;
-    EXPECT_EQ(gmark_css_compute_element(ctx.c, &t, &src, H(3), &s, &r), GMARK_CSS_E_UNSUPPORTED);
+    EXPECT_EQ(gmark_css_compute_element(ctx.c, &t, &src, H(3), false, &s, &r), GMARK_CSS_E_UNSUPPORTED);
     EXPECT_STREQ(r.name, "parent");
     EXPECT_EQ(s, nullptr);
   }
@@ -596,6 +596,41 @@ TEST(CssCompute, TheAbsoluteSizeKeywordsAreTheBrowsersSizesAtEveryDefaultFontSiz
     for (size_t i = 0; i < 8; i++) {
       EXPECT_EQ(computed("", std::string("font-size: ") + words[i], "font-size", &env), row.sizes[i]) << words[i] << " at " << row.medium;
     }
+  }
+}
+
+/* The mode of the document is an argument of both entry points that take no style options: for the one element, and for every element of the chain. */
+TEST(CssCompute, TheDocumentModeReachesComputeStyleAndEveryElementOfAComputeElementChain) {
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.default_font_size = 13;
+  Context ctx(R(), &env);
+  Block root_block(R(), "font-size: xxx-large"), child_block(R(), "width: 1em"), small_block(R(), "font-size: x-small");
+  for (const bool quirks : {false, true}) {
+    GMARK_CSS_Computed_Style * s = nullptr;
+    ASSERT_EQ(gmark_css_compute_style(ctx.c, small_block.b, nullptr, nullptr, quirks, &s, nullptr), GMARK_CSS_OK);
+    Style one;
+    one.s = s;
+    EXPECT_EQ(one.value("font-size"), quirks ? "9px" : "10px") << quirks;
+    /* the element is 2, its parent 1, the root: the keyword is the root's, so the root's computation must be in the mode too */
+    GMARK_CSS_Element_Interface t;
+    std::memset(&t, 0, sizeof t);
+    t.size = sizeof t;
+    t.parent = [](void *, GMARK_CSS_Element_Handle e) { return reinterpret_cast<GMARK_CSS_Element_Handle>(reinterpret_cast<intptr_t>(e) - 1); };
+    struct Blocks {
+      const GMARK_CSS_Declaration_Block * root, * child;
+    } blocks{root_block.b, child_block.b};
+    GMARK_CSS_Declaration_Source src;
+    src.user = &blocks;
+    src.declarations = [](void * u, GMARK_CSS_Element_Handle e, const GMARK_CSS_Declaration_Block ** b) {
+      const Blocks * bl = static_cast<const Blocks *>(u);
+      *b = reinterpret_cast<intptr_t>(e) == 1 ? bl->root : bl->child;
+      return GMARK_CSS_OK;
+    };
+    s = nullptr;
+    ASSERT_EQ(gmark_css_compute_element(ctx.c, &t, &src, reinterpret_cast<GMARK_CSS_Element_Handle>(2), quirks, &s, nullptr), GMARK_CSS_OK);
+    Style chain;
+    chain.s = s;
+    EXPECT_EQ(chain.value("width"), quirks ? "40px" : "39px") << quirks;
   }
 }
 

@@ -279,6 +279,9 @@ GMARK_API const GMARK_CSS_Registry * gmark_css_compute_context_registry(const GM
  * @param parent The computed style of the inheritance parent, or NULL for the root of inheritance (the document element): its inherited
  *   properties are initial, `inherit` is `initial`, and `rem` is its own `font-size`.
  * @param element The element, for the callbacks of the environment that take one (container sizes); NULL for none.
+ * @param quirks Whether the element's document is in quirks mode (GMARK_TREE_MODE_QUIRKS; limited-quirks is not): the absolute `font-size` keywords then take their quirks table
+ *   (GMARK_CSS_Environment::default_font_size). The mode is the document's, not the context's: one context computes for documents of either. Give the same value for an element and the
+ *   elements it inherits from.
  * @param out Receives the style; written only on success. Free it with gmark_css_computed_free(). Not NULL.
  * @param result NULL, or filled.
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL argument; a `revert` or a pending value in the block; the registries differ); GMARK_CSS_E_UNSUPPORTED
@@ -286,7 +289,7 @@ GMARK_API const GMARK_CSS_Registry * gmark_css_compute_context_registry(const GM
  *   GMARK_CSS_E_LIMIT_LIST; GMARK_CSS_E_LIMIT_DECLARATIONS.
  */
 GMARK_API GMARK_CSS_Status gmark_css_compute_style(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
-    const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, GMARK_CSS_Computed_Style ** out,
+    const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, bool quirks, GMARK_CSS_Computed_Style ** out,
     GMARK_CSS_Compute_Result * result);
 
 /** @brief Where gmark_css_compute_element() asks for the declarations of an element. */
@@ -306,13 +309,14 @@ typedef struct {
  * @param iface The element table; it needs `inheritance_parent` or `parent`. Not NULL.
  * @param source The declarations of an element. Not NULL.
  * @param element The element. Not NULL.
+ * @param quirks Whether its document is in quirks mode, for every style of the chain (as for gmark_css_compute_style()).
  * @param out Receives its style. Not NULL.
  * @param result NULL, or filled (its `depth` is where the failure was).
  * @return As gmark_css_compute_style(); GMARK_CSS_E_UNSUPPORTED naming `parent` when the table has neither parent callback;
  *   GMARK_CSS_E_LIMIT_ELEMENTS (the chain is deeper than `max_element_depth`); whatever `declarations` returned.
  */
 GMARK_API GMARK_CSS_Status gmark_css_compute_element(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Element_Interface * iface,
-    const GMARK_CSS_Declaration_Source * source, GMARK_CSS_Element_Handle element, GMARK_CSS_Computed_Style ** out,
+    const GMARK_CSS_Declaration_Source * source, GMARK_CSS_Element_Handle element, bool quirks, GMARK_CSS_Computed_Style ** out,
     GMARK_CSS_Compute_Result * result);
 
 /**

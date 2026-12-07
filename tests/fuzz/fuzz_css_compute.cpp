@@ -523,10 +523,10 @@ GMARK_CSS_Status compute(GMARK_CSS_Compute_Context * ctx, const GMARK_CSS_Declar
     GMARK_CSS_Computed_Style ** parent_out, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * r) {
   GMARK_CSS_Status st = GMARK_CSS_OK;
   if (pb) {
-    st = gmark_css_compute_style(ctx, pb, nullptr, nullptr, parent_out, r);
+    st = gmark_css_compute_style(ctx, pb, nullptr, nullptr, false, parent_out, r);
   }
   if (st == GMARK_CSS_OK) {
-    st = gmark_css_compute_style(ctx, cb, *parent_out, nullptr, out, r);
+    st = gmark_css_compute_style(ctx, cb, *parent_out, nullptr, false, out, r);
   }
   return st;
 }
@@ -584,7 +584,7 @@ void check_compute(const std::string & parent_text, const std::string & child_te
     if (build(decls, nullptr, &rb, input) == GMARK_CSS_OK) {
       GMARK_CSS_Computed_Style * second = nullptr;
       GMARK_CSS_Compute_Result r2{};
-      const GMARK_CSS_Status s2 = gmark_css_compute_style(ctx, rb, parent, nullptr, &second, &r2);
+      const GMARK_CSS_Status s2 = gmark_css_compute_style(ctx, rb, parent, nullptr, false, &second, &r2);
       if (s2 == GMARK_CSS_OK) {
         again = without_customs_and_hash(dump_of(second, input));
         fixed_checked = true;

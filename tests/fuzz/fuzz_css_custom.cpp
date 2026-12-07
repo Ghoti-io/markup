@@ -461,10 +461,10 @@ GMARK_CSS_Status compute(const GMARK_CSS_Compute_Context * ctx, const GMARK_CSS_
     GMARK_CSS_Computed_Style ** parent_out, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * r, const void * element) {
   GMARK_CSS_Status st = GMARK_CSS_OK;
   if (pb) {
-    st = gmark_css_compute_style(ctx, pb, nullptr, element, parent_out, r);
+    st = gmark_css_compute_style(ctx, pb, nullptr, element, false, parent_out, r);
   }
   if (st == GMARK_CSS_OK) {
-    st = gmark_css_compute_style(ctx, cb, *parent_out, element, out, r);
+    st = gmark_css_compute_style(ctx, cb, *parent_out, element, false, out, r);
   }
   return st;
 }
@@ -523,7 +523,7 @@ void check_compute(const std::vector<Decl> & parent_decls, const std::vector<Dec
     if (splittable && build(declarations(decls), nullptr, &rb, input) == GMARK_CSS_OK) {
       GMARK_CSS_Computed_Style * second = nullptr;
       GMARK_CSS_Compute_Result r2{};
-      const GMARK_CSS_Status s2 = gmark_css_compute_style(ctx, rb, parent, element_of(o0), &second, &r2);
+      const GMARK_CSS_Status s2 = gmark_css_compute_style(ctx, rb, parent, element_of(o0), false, &second, &r2);
       if (s2 == GMARK_CSS_OK) {
         again = dump_of(second, input);
         fixed_checked = true;
@@ -556,7 +556,7 @@ void check_compute(const std::vector<Decl> & parent_decls, const std::vector<Dec
       if (!names.empty() && build(probe, nullptr, &pb2, input) == GMARK_CSS_OK) {
         GMARK_CSS_Computed_Style * made = nullptr;
         GMARK_CSS_Compute_Result r4{};
-        if (gmark_css_compute_style(ctx, pb2, nullptr, element_of(o0), &made, &r4) == GMARK_CSS_OK) {
+        if (gmark_css_compute_style(ctx, pb2, nullptr, element_of(o0), false, &made, &r4) == GMARK_CSS_OK) {
           for (const std::string & name : names) {
             const GMARK_CSS_Custom_Value * held = nullptr;
             if (gmark_css_computed_custom_find(made, name.data(), name.size(), &held)) {
@@ -688,8 +688,8 @@ void check_agreement(const std::vector<Decl> & decls, uint8_t o0, const std::str
     const GMARK_CSS_Compute_Context * ctx = shared_context(o0);
     GMARK_CSS_Computed_Style *a = nullptr, *b = nullptr;
     GMARK_CSS_Compute_Result ra{}, rb{};
-    const GMARK_CSS_Status sa = gmark_css_compute_style(ctx, via, nullptr, element_of(o0), &a, &ra);
-    const GMARK_CSS_Status sb = gmark_css_compute_style(ctx, direct, nullptr, element_of(o0), &b, &rb);
+    const GMARK_CSS_Status sa = gmark_css_compute_style(ctx, via, nullptr, element_of(o0), false, &a, &ra);
+    const GMARK_CSS_Status sb = gmark_css_compute_style(ctx, direct, nullptr, element_of(o0), false, &b, &rb);
     if (!allowed_status(sa) || !allowed_status(sb)) {
       fail("a status a computation must not return", std::string(gmark_css_status_string(sa)) + " " + gmark_css_status_string(sb), input);
     }

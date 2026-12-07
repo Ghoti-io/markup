@@ -950,7 +950,7 @@ TEST(CssComputedInitial, ACallersPropertyWhoseInitialValueIsInEmIsComputedAgains
     Block b(reg, t.decls);
     ASSERT_TRUE(b.rejected.empty()) << t.decls;
     GMARK_CSS_Computed_Style * s = nullptr;
-    ASSERT_EQ(gmark_css_compute_style(ctx.c, b.b, nullptr, nullptr, &s, nullptr), GMARK_CSS_OK) << t.decls;
+    ASSERT_EQ(gmark_css_compute_style(ctx.c, b.b, nullptr, nullptr, false, &s, nullptr), GMARK_CSS_OK) << t.decls;
     const GMARK_CSS_Value * v = gmark_css_computed_root(s, gap);
     ASSERT_NE(v, nullptr);
     char * text = nullptr;

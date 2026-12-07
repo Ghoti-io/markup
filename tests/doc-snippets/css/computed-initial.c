@@ -28,7 +28,7 @@ static void computed_initial(void) {
     gmark_css_block_add_text(block, css[i][0], strlen(css[i][0]), css[i][1], strlen(css[i][1]), false, NULL, NULL, NULL);
   }
   GMARK_CSS_Computed_Style * style = NULL;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, NULL);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, NULL);
 
   say_initial(registry, style, "margin-top");
   say_initial(registry, style, "width");

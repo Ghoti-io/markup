@@ -40,8 +40,8 @@ static void computed_quick_start(void) {
 
   GMARK_CSS_Computed_Style * parent = NULL;
   GMARK_CSS_Computed_Style * child = NULL;
-  gmark_css_compute_style(context, parent_block, NULL, NULL, &parent, NULL);
-  gmark_css_compute_style(context, child_block, parent, NULL, &child, NULL);
+  gmark_css_compute_style(context, parent_block, NULL, NULL, false, &parent, NULL);
+  gmark_css_compute_style(context, child_block, parent, NULL, false, &child, NULL);
 
   show(registry, child, "width");
   show(registry, child, "color");

@@ -21,7 +21,7 @@ static void variables_budget(void) {
   }
   GMARK_CSS_Computed_Style * style = NULL;
   GMARK_CSS_Compute_Result result;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, &result);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, &result);
 
   const GMARK_CSS_Custom_Value * value = NULL;
   printf("--v18 %s\n", gmark_css_computed_custom_find(style, "--v18", 5, &value) ? "has a value" : "is guaranteed-invalid");

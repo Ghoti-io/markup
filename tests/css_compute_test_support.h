@@ -132,7 +132,7 @@ struct Style {
   void compute(const Context & ctx, const Block * block, const Style * parent = nullptr, GMARK_CSS_Element_Handle element = nullptr) {
     gmark_css_computed_free(s);
     s = nullptr;
-    status = gmark_css_compute_style(ctx.c, block ? block->b : nullptr, parent ? parent->s : nullptr, element, &s, &result);
+    status = gmark_css_compute_style(ctx.c, block ? block->b : nullptr, parent ? parent->s : nullptr, element, false, &s, &result);
   }
   std::string value(const std::string & name) const {
     if (!s) {

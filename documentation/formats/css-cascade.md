@@ -227,7 +227,7 @@ static void cascade_computed(void) {
   GMARK_CSS_Declaration_Block * block = NULL;
   gmark_css_cascaded_to_block(cascaded, NULL, &block);
   GMARK_CSS_Computed_Style * style = NULL;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, NULL);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, NULL);
   cc_show(registry, style, "color");
   cc_show(registry, style, "margin-left");
   cc_show(registry, style, "margin-right");

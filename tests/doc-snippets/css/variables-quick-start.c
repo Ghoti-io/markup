@@ -57,7 +57,7 @@ static void variables_quick_start(void) {
   };
   GMARK_CSS_Declaration_Block * block = block_of(registry, css, 7);
   GMARK_CSS_Computed_Style * style = NULL;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, NULL);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, NULL);
 
   show_custom(style, "--pad");
   show_custom(style, "--cycle-a");

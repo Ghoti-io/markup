@@ -2007,9 +2007,9 @@ GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Doc
       memset(&res, 0, sizeof res);
       core->in_callback++;
       core->counters.computed_computes++;
-      st = gmark_css_compute_style(cs->ctx, block, host, NULL, &summary, &res);
+      st = gmark_css_compute_style(cs->ctx, block, host, NULL, host->quirks, &summary, &res);
       if (st == GMARK_CSS_OK && marker) {
-        st = gmark_css_compute_style(cs->ctx, NULL, summary, NULL, &style, &res);
+        st = gmark_css_compute_style(cs->ctx, NULL, summary, NULL, host->quirks, &style, &res);
       }
       core->in_callback--;
       if (st != GMARK_CSS_OK) {

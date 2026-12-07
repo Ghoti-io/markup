@@ -60,8 +60,8 @@ static void computed_quick_start(void) {
 
   GMARK_CSS_Computed_Style * parent = NULL;
   GMARK_CSS_Computed_Style * child = NULL;
-  gmark_css_compute_style(context, parent_block, NULL, NULL, &parent, NULL);
-  gmark_css_compute_style(context, child_block, parent, NULL, &child, NULL);
+  gmark_css_compute_style(context, parent_block, NULL, NULL, false, &parent, NULL);
+  gmark_css_compute_style(context, child_block, parent, NULL, false, &child, NULL);
 
   show(registry, child, "width");
   show(registry, child, "color");
@@ -155,7 +155,7 @@ static void computed_element(void) {
 
   for (size_t i = 0; i < 4; i++) {
     GMARK_CSS_Computed_Style * style = NULL;
-    gmark_css_compute_element(context, &iface, &source_of, all[i], &style, NULL);
+    gmark_css_compute_element(context, &iface, &source_of, all[i], false, &style, NULL);
     char * text = NULL;
     size_t length = 0;
     gmark_css_serialize_value_buffer(gmark_css_computed_root(style, gmark_css_registry_find_property(registry, "width", 5)), NULL, &text, &length);
@@ -183,6 +183,10 @@ symbol clone: width 40px
 `gmark_css_compute_element()` follows the chain of inheritance parents from the root down, iteratively and in work linear in the depth, and
 returns the style of the element asked for.
 
+Both functions are told the mode of the element's document with their `quirks` argument (`false` for standards and limited-quirks mode). The mode is
+not part of the context, so one context computes for documents of either. A value computed from a style alone, such as the value of a `style()`
+container query, is in the mode the style was computed in.
+
 What a style depends on that no document says is the `GMARK_CSS_Environment`: the viewport sizes (small, large and dynamic), what `medium` is, the
 device pixel ratio, the color scheme, the language, the base URL, and optional callbacks for what only a font engine, a layout engine or a color
 engine knows (`ex`, `ch`, `cap`, `ic` and their root forms, the `normal` line height, container query lengths, colors that need conversion).
@@ -202,7 +206,7 @@ size from 9 to 16 pixels, which are not the factors, and the factors outside tha
 | 13, quirks mode | 9 | 9 | 10 | 13 | 16 | 20 | 26 | 40 |
 
 and so on for each whole number from 9 to 16 (`<font size>` is these keywords). Quirks mode has a table of its own, equal to the standards one at 16; the mode is that of the style
-computation (`GMARK_CSS_Style_Options::quirks`). At a size that is not a whole number from 9 to 16 the factors apply, as in both browsers above 16; below 9 they apply too (Firefox does
+computation (`GMARK_CSS_Style_Options::quirks`, or the `quirks` argument of `gmark_css_compute_style()` and `gmark_css_compute_element()`). At a size that is not a whole number from 9 to 16 the factors apply, as in both browsers above 16; below 9 they apply too (Firefox does
 this, and Chromium keeps `xx-small` and `x-small` at 6 pixels or more). `larger` and `smaller` are `6/5` and `5/6` of the parent's size.
 
 **Not done: a second default size for `monospace`.** Both browsers keep a user preference of its own for the generic family `monospace` (13px in Chromium 156 and 12px in Firefox 158 on
@@ -430,7 +434,7 @@ static void computed_initial(void) {
     gmark_css_block_add_text(block, css[i][0], strlen(css[i][0]), css[i][1], strlen(css[i][1]), false, NULL, NULL, NULL);
   }
   GMARK_CSS_Computed_Style * style = NULL;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, NULL);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, NULL);
 
   say_initial(registry, style, "margin-top");
   say_initial(registry, style, "width");

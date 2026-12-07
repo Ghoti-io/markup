@@ -2448,9 +2448,9 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
     bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
 
 GMARK_CSS_Status gmark_css_compute_style(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
-    const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, GMARK_CSS_Computed_Style ** out,
+    const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, bool quirks, GMARK_CSS_Computed_Style ** out,
     GMARK_CSS_Compute_Result * result) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, false, false, out, result);
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, false, quirks, out, result);
 }
 
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
@@ -2485,6 +2485,7 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
   if (!style) {
     return result_done(result, GMARK_CSS_E_OOM);
   }
+  style->quirks = quirks;
   st.style = style;
   st.done = gmark_allocator_calloc(&a, context->nprops ? context->nprops : 1, 1);
   st.busy = gmark_allocator_calloc(&a, context->nprops ? context->nprops : 1, 1);
@@ -2522,7 +2523,7 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
 }
 
 GMARK_CSS_Status gmark_css_compute_element(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Element_Interface * iface,
-    const GMARK_CSS_Declaration_Source * source, GMARK_CSS_Element_Handle element, GMARK_CSS_Computed_Style ** out,
+    const GMARK_CSS_Declaration_Source * source, GMARK_CSS_Element_Handle element, bool quirks, GMARK_CSS_Computed_Style ** out,
     GMARK_CSS_Compute_Result * result) {
   result_clear(result);
   if (!context || !iface || !source || !source->declarations || !element || !out) {
@@ -2583,7 +2584,7 @@ GMARK_CSS_Status gmark_css_compute_element(const GMARK_CSS_Compute_Context * con
     GMARK_CSS_Computed_Style * cur = NULL;
     GMARK_CSS_Compute_Result r;
     if (st == GMARK_CSS_OK) {
-      st = compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, &cur, &r);
+      st = compute_style_with(context, block, prev, chain[i], iface, NULL, false, quirks, &cur, &r);
       work += r.work;
       if (st != GMARK_CSS_OK && result) {
         *result = r;

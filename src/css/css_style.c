@@ -431,7 +431,7 @@ static GMARK_CSS_Status highlight_color_for(const GMARK_CSS_Compute_Context * cc
   if (st == GMARK_CSS_OK) {
     GMARK_CSS_Compute_Result res;
     memset(&res, 0, sizeof res);
-    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, false, &made, &res);
+    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, origin && origin->quirks, &made, &res);
   }
   gmark_css_block_free(tmp);
   if (st == GMARK_CSS_OK) {

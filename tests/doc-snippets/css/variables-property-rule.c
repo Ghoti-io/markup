@@ -40,7 +40,7 @@ static void variables_property_rule(void) {
   gmark_css_block_new(registry, NULL, &block);
   gmark_css_block_add_text(block, "width", 5, "var(--size)", 11, false, NULL, NULL, NULL);
   GMARK_CSS_Computed_Style * style = NULL;
-  gmark_css_compute_style(context, block, NULL, NULL, &style, NULL);
+  gmark_css_compute_style(context, block, NULL, NULL, false, &style, NULL);
   char * text = NULL;
   size_t length = 0;
   gmark_css_serialize_value_buffer(gmark_css_computed_root(style, gmark_css_registry_find_property(registry, "width", 5)), NULL, &text, &length);

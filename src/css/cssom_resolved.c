@@ -217,7 +217,7 @@ static GMARK_CSS_Status recompute_text(rctx * r, const GMARK_CSS_Property_Info *
   if (st == GMARK_CSS_OK) {
     GMARK_CSS_Compute_Result res;
     memset(&res, 0, sizeof res);
-    st = gmark_css_compute_style(r->in->cs->ctx, tmp, NULL, r->in->element, &made, &res);
+    st = gmark_css_compute_style(r->in->cs->ctx, tmp, NULL, r->in->element, r->in->core->has_match ? r->in->core->match.quirks : r->in->core->config.quirks, &made, &res);
     if (st != GMARK_CSS_OK) {
       css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
     }

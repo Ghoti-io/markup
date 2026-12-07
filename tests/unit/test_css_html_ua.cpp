@@ -267,6 +267,35 @@ TEST(CssHtmlUa, TheSizeKeywordsFollowTheModeOfTheDocumentAndItsAnimations) {
   }
 }
 
+/* A `style()` query computes its value with no style options: it is in the mode of the container's style, so `x-small` of a quirks document is the quirks `x-small`. */
+TEST(CssHtmlUa, AStyleQueryComputesItsValueInTheModeOfTheDocument) {
+  static GMARK_CSS_Environment env;
+  static GMARK_CSS_Selector_Match_Options match;
+  for (const bool quirks : {false, true}) {
+    env = gmark_css_environment_default();
+    env.default_font_size = 13;
+    Cs m("<!DOCTYPE html><html><head><style>.c{font-size:9px} @container style(font-size: x-small) { #a{--hit: yes} }</style></head><body><div class=c><p id=a>x</p></div></body></html>",
+         [quirks](GMARK_CSSOM_Config & c) {
+           match = *c.match_options;
+           match.quirks = quirks;
+           c.match_options = &match;
+           c.quirks = quirks;
+           c.environment = &env;
+         });
+    GMARK_CSS_Container_Interface ci;
+    ASSERT_EQ(gmark_cssom_document_container_interface(m.d(), &ci), GMARK_CSS_OK);
+    GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
+    co.element_interface = gmark_css_markup_interface(m.page->adapter);
+    co.container = &ci;
+    GMARK_CSS_Conditions * conditions = nullptr;
+    ASSERT_EQ(gmark_css_conditions_new(R(), &co, &conditions), GMARK_CSS_OK);
+    ASSERT_EQ(gmark_cssom_document_set_conditions(m.d(), conditions, nullptr), GMARK_CSS_OK);
+    gmark_css_conditions_free(conditions);
+    /* 9px is `x-small` in quirks mode at 13px, and 10px in standards mode */
+    EXPECT_EQ(m.value("#a", "--hit"), quirks ? "yes" : "") << quirks;
+  }
+}
+
 /* The sheet of the CSS modules' rules. The values of `::marker`, of the SVG `transform-origin` and of the `writing-mode` attribute are those Chromium 156 and Firefox 158 give with
    their own sheets; neither implements `initial-letter-align`, and neither sets `user-select` on `button`, which CSS UI 4 asks for. */
 TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas) {

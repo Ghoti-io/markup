@@ -169,7 +169,7 @@ bool compute_chain(const GMARK_CSS_Compute_Context * cc, const std::vector<std::
     memset(&res, 0, sizeof res);
     GMARK_CSS_Status st = GMARK_CSS_E_INVALID;
     if (ok) {
-      st = gmark_css_compute_style(cc, b, parent, nullptr, &keep[i].s, &res);
+      st = gmark_css_compute_style(cc, b, parent, nullptr, false, &keep[i].s, &res);
     }
     gmark_css_block_free(b);
     if (!ok) {
