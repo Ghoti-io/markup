@@ -88,6 +88,10 @@ static const char * check_node(const GMARK_Tree_Document * doc, node_t * n) {
   if (!kind_valid(n->kind)) {
     return "a node has no valid kind";
   }
+  if (n->data_stamp == 0 || n->children_stamp == 0 || n->data_stamp > doc->stamp_clock
+      || n->children_stamp > doc->stamp_clock) {
+    return "a node's stamp is zero or is newer than the document's clock";
+  }
   const bool container = n->kind == GMARK_TREE_KIND_DOCUMENT
       || n->kind == GMARK_TREE_KIND_FRAGMENT || n->kind == GMARK_TREE_KIND_ELEMENT;
   if (!container && (n->first_child || n->last_child)) {

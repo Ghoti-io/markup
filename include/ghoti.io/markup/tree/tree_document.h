@@ -258,6 +258,37 @@ GMARK_API void gmark_tree_document_set_mode(
 GMARK_API uint64_t gmark_tree_document_generation(const GMARK_Tree_Document * doc);
 
 /**
+ * @brief When a node's data was last set: a per-node stamp, so that a consumer can tell that **this** text changed without walking the document.
+ *
+ * It is the stamp the node got when it was made, and then the one each time its data was set: gmark_tree_node_set_data() (the same data again included, as for the document's
+ * generation), and the parsers appending characters to a text node while they build. A node made later always has a larger stamp than any node made earlier **in the same
+ * document**, and a change gives the node a stamp larger than every stamp the document had issued, so equal stamps of one node mean the data was not set in between, and the stamp
+ * of a node that took the address of a freed one is never the freed node's. The stamps of one document are comparable with each other; those of two documents are not, and the
+ * clone of a node into another document is a new node there and has the stamp the document gave it, however far along the source's was.
+ *
+ * Only a change of the data moves it. Linking the node somewhere else (moving it to another parent), unlinking it, an attribute, a recorded location and a change of another
+ * node do not. A node of a kind with no data (an element, a doctype, a fragment, the document) keeps the stamp it was made with: a doctype's internal subset is not data.
+ * Whenever a stamp moves, gmark_tree_document_generation() moves too, so a consumer that finds the generation as it left it need not read any stamp. Only equality and "greater" mean something;
+ * the value is not a count of anything. It is 0 for NULL. It is O(1), and like every read of a document it is not synchronized with a writer.
+ */
+GMARK_API uint64_t gmark_tree_node_data_generation(const GMARK_Tree_Node * node);
+
+/**
+ * @brief When a node's list of children last changed: a per-node stamp, so that a consumer can tell that **this** node's children changed without walking the document.
+ *
+ * It is the stamp the node got when it was made, and then the one each time a child was linked into its list or unlinked from it: gmark_tree_insert_before() and
+ * gmark_tree_append_child() (for the new parent, and for the old one when the node comes from another parent; a fragment's children moving in change the fragment's list too,
+ * which they empty), gmark_tree_remove(), gmark_tree_replace() (for the parent, and for the old parent of the node that replaces it), and the parsers' own moves while they build. Whatever a caller builds on these (normalize,
+ * replacing all the children, setting the text content or the inner HTML, splitting a text node) is a sequence of those calls and moves the stamp of each parent it touches. A node that is
+ * moved to another parent changes the lists of the two parents and keeps **its own** stamps; a node a call does not name and does not change keeps its stamp, so a change deep in the tree moves
+ * the stamp of the one parent it happened in and not of its ancestors, its siblings or any other node. A move within the same parent (a node inserted before itself, a node moved to the
+ * end of its own parent) counts as a change, as for the document's generation. The content of a `<template>` is a fragment of its own: a change of it moves the fragment's stamp, not the element's,
+ * because the content is not one of the element's children. Setting, removing or replacing an attribute, a document mode and a doctype's internal subset move no stamp, and neither does a refused call.
+ * Ordering and comparing across documents are as for gmark_tree_node_data_generation(). It is 0 for NULL, and O(1).
+ */
+GMARK_API uint64_t gmark_tree_node_children_generation(const GMARK_Tree_Node * node);
+
+/**
  * @brief Record the document's encoding and how it was decided.
  *
  * @param doc The document.

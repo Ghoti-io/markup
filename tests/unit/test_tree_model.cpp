@@ -87,6 +87,11 @@ struct MNode {
   bool is_content = false;
   bool alive = true;
   RNode * real = nullptr;
+  // What the last comparison saw, for the per-node stamps (gmark_tree_node_data_generation() and _children_generation()).
+  bool seen = false;
+  std::vector<MNode *> seen_kids;
+  std::string seen_data;
+  uint64_t seen_data_stamp = 0, seen_children_stamp = 0;
 };
 
 bool container(Kind k) {
@@ -359,6 +364,9 @@ struct World {
   uint64_t rng;
   std::string log;  // the operations so far, printed if something fails
   size_t oom_attempts = 0;
+  uint64_t seen_clock[2] = {0, 0};  // each document's stamp clock at the last comparison
+  size_t stamps_checked = 0;        // how many stamps the comparisons held to the model, for a denominator
+  size_t lists_changed = 0, data_changed = 0;  // and how many times a child list or data had changed and its stamp was required to move
 
   World(uint64_t seed, const GMARK_Tree_Options & o0, const GMARK_Tree_Options & o1)
       : rng(seed * 0x9E3779B97F4A7C15ull + 1) {
@@ -482,6 +490,41 @@ struct World {
       if (is_top(m)) {
         ASSERT_EQ(dump_to_string(m->real), model_dump(m)) << what << "\n" << log;
       }
+      // The stamps: a node made since the last comparison has stamps newer than every stamp the document had issued then; a node whose child list
+      // (or data) is not what the model had at the last comparison has a newer stamp for it; and none ever goes back. The model cannot say that a
+      // node's stamp did NOT move (a node inserted before itself changes nothing and moves the parent's), so that half is the stamp sweep's.
+      const uint64_t ds = gmark_tree_node_data_generation(m->real), cs = gmark_tree_node_children_generation(m->real);
+      ASSERT_LE(ds, doc[m->doc]->stamp_clock) << what << "\n" << log;
+      ASSERT_LE(cs, doc[m->doc]->stamp_clock) << what << "\n" << log;
+      if (!m->seen) {
+        ASSERT_GT(ds, seen_clock[m->doc]) << "a new node's data stamp is newer than the document's earlier ones: " << what << "\n" << log;
+        ASSERT_GT(cs, seen_clock[m->doc]) << "a new node's children stamp is newer than the document's earlier ones: " << what << "\n" << log;
+      }
+      else {
+        if (m->kids != m->seen_kids) {
+          lists_changed++;
+          ASSERT_GT(cs, m->seen_children_stamp) << "the child list changed and its stamp did not: " << what << "\n" << log;
+        }
+        else {
+          ASSERT_GE(cs, m->seen_children_stamp) << what << "\n" << log;
+        }
+        if (m->data != m->seen_data) {
+          data_changed++;
+          ASSERT_GT(ds, m->seen_data_stamp) << "the data changed and its stamp did not: " << what << "\n" << log;
+        }
+        else {
+          ASSERT_GE(ds, m->seen_data_stamp) << what << "\n" << log;
+        }
+      }
+      stamps_checked += 2;
+      m->seen = true;
+      m->seen_kids = m->kids;
+      m->seen_data = m->data;
+      m->seen_data_stamp = ds;
+      m->seen_children_stamp = cs;
+    }
+    for (int d = 0; d < 2; d++) {
+      seen_clock[d] = doc[d]->stamp_clock;
     }
     // Spot checks of the read-only comparisons.
     MNode * a = pick([](const MNode *) { return true; });
@@ -1203,4 +1246,21 @@ TEST(MarkupModel, TheOomSweepActuallyFailsAllocationsInTheOperationsItWraps) {
   run_world(w, 300);
   ASSERT_FALSE(::testing::Test::HasFailure());
   EXPECT_GT(w.oom_attempts, 200u);
+}
+
+TEST(MarkupModel, TheStampsAreHeldToTheModelAtEveryStepNotVacuously) {
+  // The comparison asks of each live node, at each step, whether the model's child list or data differs from the last step's and then that the stamp moved. If no step ever
+  // changed a list or data the comparison would pass with nothing to say, so count what it was asked: the floors are well below what these runs reach.
+  size_t checked = 0, lists = 0, data = 0;
+  for (uint64_t seed = 4242; seed < 4262; seed++) {
+    World w(seed, options(0, 0, 0), options(0, 0, 0));
+    run_world(w, 300);
+    ASSERT_FALSE(::testing::Test::HasFailure()) << "seed " << seed;
+    checked += w.stamps_checked;
+    lists += w.lists_changed;
+    data += w.data_changed;
+  }
+  EXPECT_GT(checked, 300000u);
+  EXPECT_GT(lists, 120u) << "child lists that changed and whose stamp was required to move";
+  EXPECT_GT(data, 50u) << "data that changed and whose stamp was required to move";
 }

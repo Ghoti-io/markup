@@ -63,6 +63,34 @@ removal of what is already out of the tree, an attribute removal that finds noth
 a consumer that derives something from the tree (the CSS object model's style sheets from the `<style>` elements) can skip its walk when the value is the one it saw last. Only equality and "greater"
 mean anything; the value is not a count of anything. It is not synchronized with a writer, as no read of a document is.
 
+## The stamps of a node
+
+The generation says that the document changed; it does not say where. Two stamps on each node say it, so that a consumer which keeps something for a text node or for a parent (a shaped
+run, a box tree for a list of children) can tell that **this** one changed without walking the document:
+
+| Stamp | Moves when | Does not move when |
+|---|---|---|
+| `gmark_tree_node_data_generation()` | the node is made; its data is set (`gmark_tree_node_set_data()`, the same data again included; the parsers appending characters to a text node while they build) | the node is moved, unlinked or inserted; an attribute, a location or another node changes |
+| `gmark_tree_node_children_generation()` | the node is made; a child is linked into its list or unlinked from it (insertion, removal, replacement, a fragment's children moving in and so emptying the fragment, the parsers' own moves) | the node itself is moved to another parent; an attribute, the mode or a doctype's internal subset changes; a node elsewhere in the tree changes |
+
+Both are 0 for NULL. Whatever a binding builds on the primitives (normalizing, replacing all the children, setting the text content or the inner HTML, splitting a text node) is a sequence of
+them, and moves the stamp of each parent or text node it touches and of no other. A change deep in the tree moves the stamp of the node it happened in, not of its ancestors.
+
+- **A moved node keeps its own stamps.** Moving a node to another parent moves the children stamps of the old and the new parent, and neither stamp of the node nor of anything inside it. A node
+  inserted before itself, or moved to the end of its own parent, still counts as a change of that parent's list (as for the generation).
+- **A template's content is a node of its own**, not one of the element's children: a change inside it moves the content fragment's stamp, and the `<template>` element's stamps stay.
+- **Attributes move neither stamp**, nor does the document mode, a doctype's internal subset or a node's recorded location. (The document's generation still moves for all of them but the location.)
+- **A node made later has a larger stamp than every node made earlier**, and a change gives the node a stamp larger than every stamp the document has issued. So a node that takes the address of
+  a freed one never repeats the stamp its predecessor held, and `(node, stamp)` is a key that names one state of one node. The stamps come from a clock of the document that advances when a node is
+  made and when a stamp moves; it is not the generation, which creating a node does not move (a detached node is not part of the tree, and a consumer that skips on the generation should not wake
+  for one). A stamp moves only together with the generation, so a consumer that finds the generation as it left it need not read any stamp.
+- **Stamps are comparable within one document.** A node never belongs to two documents; `gmark_tree_clone()` into another document makes new nodes there, with that document's stamps, however far
+  along the source's clock is, and a stamp is never carried across. A consumer that adopts a copy keeps stamps in the order of the document it lives in.
+- **A refused or failed call moves no stamp of an existing node.** (A call that made nodes and freed them again on failing has advanced the clock, which only means the document will not issue those stamps again.)
+- A node of a kind with no data (an element, a doctype, a fragment, the document) keeps the data stamp it was made with, and a node that cannot have children keeps its children stamp.
+- Reading a stamp is O(1) and, like every read of a document, is not synchronized with a writer. Each node holds two 64-bit stamps, and the document one clock; a document would need 2^64
+  changes to repeat one.
+
 ## What may hold what
 
 | Parent | May hold |

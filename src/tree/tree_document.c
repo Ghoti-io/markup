@@ -55,6 +55,14 @@ uint64_t gmark_tree_document_generation(const GMARK_Tree_Document * doc) {
   return doc ? doc->generation : 0;
 }
 
+uint64_t gmark_tree_node_data_generation(const GMARK_Tree_Node * node) {
+  return node ? node->data_stamp : 0;
+}
+
+uint64_t gmark_tree_node_children_generation(const GMARK_Tree_Node * node) {
+  return node ? node->children_stamp : 0;
+}
+
 /* ---- the detached list -------------------------------------------------- */
 
 static void detached_push(GMARK_Tree_Document * doc, node_t * node) {
@@ -116,6 +124,7 @@ static GMARK_Tree_Status node_new(GMARK_Tree_Document * doc,
   }
   node->kind = (uint8_t)kind;
   node->doc = doc;
+  node->data_stamp = node->children_stamp = markup_stamp_next(doc);
   doc->node_count++;
   *out = node;
   return GMARK_TREE_OK;
@@ -1349,6 +1358,7 @@ GMARK_Tree_Status gmark_tree_node_set_data(
   node->cap_log2 = 0;
   markup_validation_invalidate(node->doc);
   node->doc->generation++;
+  node->data_stamp = markup_stamp_next(node->doc);
   return GMARK_TREE_OK;
 }
 
@@ -1856,6 +1866,7 @@ GMARK_Tree_Status gmark_tree_element_ensure_template_content(
 static void unlink_child(node_t * node) {
   node_t * parent = node->parent;
   parent->doc->generation++;
+  parent->children_stamp = markup_stamp_next(parent->doc);
   if (node->prev) {
     node->prev->next = node->next;
   }
@@ -1877,6 +1888,7 @@ static void unlink_child(node_t * node) {
    end. */
 static void link_before(node_t * parent, node_t * node, node_t * reference) {
   parent->doc->generation++;
+  parent->children_stamp = markup_stamp_next(parent->doc);
   node->parent = parent;
   if (reference) {
     node->prev = reference->prev;
@@ -2378,6 +2390,10 @@ void markup_move_children_unchecked(node_t * from, node_t * to) {
   if (!first) {
     return;
   }
+  /* Both lists change, and so does the tree (the builder moves the children of a node that is in it). */
+  from->doc->generation++;
+  from->children_stamp = markup_stamp_next(from->doc);
+  to->children_stamp = markup_stamp_next(to->doc);
   for (node_t * c = first; c; c = c->next) {
     c->parent = to;
   }
@@ -2429,5 +2445,7 @@ GMARK_Tree_Status markup_text_append(GMARK_Tree_Document * doc, node_t * node,
   memcpy(t->data + t->length, bytes, length);
   t->length += length;
   t->data[t->length] = '\0';
+  doc->generation++;
+  node->data_stamp = markup_stamp_next(doc);
   return GMARK_TREE_OK;
 }

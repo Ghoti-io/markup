@@ -121,6 +121,11 @@ struct GMARK_Tree_Node {
   struct GMARK_Tree_Node * last_child;
   struct GMARK_Tree_Node * prev; ///< Sibling, or detached-list neighbour.
   struct GMARK_Tree_Node * next;
+  /// The document's stamp clock (`GMARK_Tree_Document::stamp_clock`) when this node was made and then when its data was last
+  /// set (gmark_tree_node_data_generation()). Never moved by a change of where the node is, nor of an attribute.
+  uint64_t data_stamp;
+  /// The same clock when the node was made and then when its list of children last changed (gmark_tree_node_children_generation()).
+  uint64_t children_stamp;
 };
 
 typedef struct {
@@ -301,6 +306,10 @@ struct GMARK_Tree_Document {
   struct GMARK_Tree_Node * detached; ///< Head of the detached-node list.
   GMARK_Tree_Mode mode;
   uint64_t generation; ///< Advances on every change of the tree, of an attribute, of a node's data and of the mode (gmark_tree_document_generation()).
+  /// The source of the per-node stamps: it advances when a node is made and when a node's data or child list changes, and each of those
+  /// gives the node the new value, so no stamp is issued twice by one document. It is separate from `generation`, which a node's creation
+  /// must not move (a detached node is not part of the tree).
+  uint64_t stamp_clock;
   char * encoding;
   GMARK_Tree_Encoding_Source encoding_source;
   char * xml_version;
@@ -321,6 +330,11 @@ struct GMARK_Tree_Document {
   unsigned char xml_validation_has_violation;
   unsigned char xml_validation_stale;
 };
+
+/** The next stamp of `doc`'s clock. Every stamp a node of `doc` holds came from here and is smaller than this one. */
+static inline uint64_t markup_stamp_next(struct GMARK_Tree_Document * doc) {
+  return ++doc->stamp_clock;
+}
 
 typedef struct markup_xml_validation_diagnostic {
   uint32_t code;
