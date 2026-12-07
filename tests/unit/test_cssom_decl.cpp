@@ -336,6 +336,10 @@ TEST(CssomDeclSet, AParseKeepsADeclarationTheRegistryCannotJudgeAsItWasWritten) 
     GMARK_CSSOM_Counters c;
     ASSERT_EQ(gmark_cssom_document_counters(doc.d, &c), GMARK_CSS_OK);
     EXPECT_EQ(c.unjudgeable_preserved, 1u);
+    // a CSS-wide keyword needs no grammar, and a set of a longhand kept this way changes it where it stands
+    ASSERT_EQ(set_text(d.d, "voice-family: male; -webkit-box-align: center").st, GMARK_CSS_OK);
+    EXPECT_EQ(set(d.d, "voice-family", "inherit").o.kind, GMARK_CSSOM_CHANGED);
+    EXPECT_EQ(text_of(d.d), "voice-family: inherit; -webkit-box-align: center;");
   }
   gmark_css_registry_free(small);
 }
