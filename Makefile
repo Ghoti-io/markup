@@ -602,7 +602,7 @@ ALL_TEST_GATES := check-symbols check-aliasing check-allocators check-allocator-
 	check-encoding-tables check-encoding-transcription check-conformance-vectors \
 	check-html-quadratic check-fuzz-plant-anchors check-fuzz-seed-generators check-plant-anchors check-css-numbers check-css-libm check-css-grammar-plants \
 	check-css-tables check-css-package check-css-grammars check-css-depth check-css-table-objects \
-	check-size-shifts check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-css-compute-plants check-css-html-ua-plants check-tree-stamp-plants check-css-length-audit check-css-length-plants check-css-color-cross check-css-presentation check-css-html-ua check-css-html-hints check-css-html-hints-plants check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-registry-plants check-cssom check-cssom-plants check-cssom-eval
+	check-size-shifts check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-css-compute-plants check-css-html-ua-plants check-tree-stamp-plants check-css-length-audit check-css-length-plants check-css-color-cross check-css-presentation check-css-html-ua check-css-html-hints check-css-html-hints-plants check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-registry-plants check-cssom check-cssom-plants check-cssom-eval check-sanitizer-build
 TEST_GATES ?= $(ALL_TEST_GATES)
 
 # A gate that cannot run fails; it does not print "skipped" and exit 0.
@@ -926,7 +926,7 @@ $(foreach pair,$(TEST_PAIRS),$(eval $(call tsan-test-executable-rule,$(word 1,$(
 # Debug build commands
 .PHONY: all-debug install-debug test-debug test-watch-debug uninstall-debug watch-debug
 # Sanitizer commands
-.PHONY: test-asan test-asan-quiet test-ubsan test-tsan test-tsan-quiet check-tsan-plants sanitizer-help
+.PHONY: test-asan test-asan-quiet test-ubsan test-tsan test-tsan-quiet check-tsan-plants sanitizer-help check-sanitizer-build
 
 
 watch: ## Watch the file directory for changes and compile the target
@@ -1605,6 +1605,26 @@ endif
 
 test-ubsan: ## Alias for test-asan (ASan+UBSan are run together)
 test-ubsan: test-asan
+
+# The sanitizer trees are built with their own flags (-O1 and the
+# instrumentation), and with -Werror a warning that only those flags raise
+# fails test-asan or test-tsan while `make test` passes; that goes unseen until
+# someone runs one of them, because nothing else builds those trees. So `make
+# test` builds both sanitizer libraries and every ASan+UBSan and
+# ThreadSanitizer test program, library objects and test objects and the link,
+# without running them: running is test-asan's and test-tsan's job. test-tsan
+# also wants a cutil built with ThreadSanitizer, but only to run it
+# (tools/tsan/require-tsan-cutil.sh refuses otherwise); the link is against the
+# plain one, so this gate needs nothing from PREFIX that `make test` does not.
+# Linux only, where both sanitizers are part of the toolchain.
+check-sanitizer-build: ## Fail if the ASan+UBSan or ThreadSanitizer test programs stop building
+ifeq ($(OS_NAME), Linux)
+check-sanitizer-build: $(ASAN_APP_DIR)/$(ASAN_TARGET) $(ASAN_TEST_EXECUTABLES) \
+		$(TSAN_APP_DIR)/$(TSAN_TARGET) $(TSAN_TEST_EXECUTABLES)
+	@printf 'The ASan+UBSan and ThreadSanitizer test programs build.\n'
+else
+	@printf 'check-sanitizer-build: skipped (Linux only)\n'
+endif
 
 # GMARK_TEST_SLOWDOWN=30: the tree scope seed replay (tests/unit/test_cssom_scope_fuzz_seeds.cpp) takes 28 seconds native and 761 under ThreadSanitizer, against a bound of 60 seconds times this factor.
 test-tsan: ## Run all tests with ThreadSanitizer (Linux only)
