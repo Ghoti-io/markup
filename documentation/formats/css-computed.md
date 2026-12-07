@@ -191,6 +191,24 @@ Nothing reads the process, the clock or the network. A computation that needs a 
 stays as written, flagged `GMARK_CSS_VFLAG_COLOR_UNRESOLVED`, unless the environment has a color callback to resolve it. `color-mix()`, relative colors, `alpha()` and
 `contrast-color()` are computed here (\ref format_css_color_computation "css-color-computation.md").
 
+**The `font-size` keywords.** CSS Fonts 4 gives a table of scaling factors for the absolute-size keywords (`3/5`, `3/4`, `8/9`, `1`, `6/5`, `3/2`, `2`, `3`) as "user agent guidelines",
+says the user agent "may fine-tune these values", and asks it to avoid sizes under 9 pixels. Browsers fine-tune: Chromium 156 and Firefox 158 give the same sizes at every default font
+size from 9 to 16 pixels, which are not the factors, and the factors outside that range. The library gives those:
+
+| `default_font_size` | `xx-small` | `x-small` | `small` | `medium` | `large` | `x-large` | `xx-large` | `xxx-large` |
+|---|---|---|---|---|---|---|---|---|
+| 16 | 9 | 10 | 13 | 16 | 18 | 24 | 32 | 48 |
+| 13 | 9 | 10 | 12 | 13 | 16 | 20 | 26 | 39 |
+| 13, quirks mode | 9 | 9 | 10 | 13 | 16 | 20 | 26 | 40 |
+
+and so on for each whole number from 9 to 16 (`<font size>` is these keywords). Quirks mode has a table of its own, equal to the standards one at 16; the mode is that of the style
+computation (`GMARK_CSS_Style_Options::quirks`). At a size that is not a whole number from 9 to 16 the factors apply, as in both browsers above 16; below 9 they apply too (Firefox does
+this, and Chromium keeps `xx-small` and `x-small` at 6 pixels or more). `larger` and `smaller` are `6/5` and `5/6` of the parent's size.
+
+**Not done: a second default size for `monospace`.** Both browsers keep a user preference of its own for the generic family `monospace` (13px in Chromium 156 and 12px in Firefox 158 on
+the system they were read on) and scale a size that was inherited or given by a keyword when the family is that generic alone, so `pre` and `code` are smaller than the text around them. No
+CSS specification says so and the two do not agree on the number; the environment has one `default_font_size`, and `font-size` does not depend on `font-family` here.
+
 `currentcolor` computes to itself in every property, `color` included (Color 4: "The currentcolor keyword computes to itself"; the computed value of `color: currentcolor` is the keyword, and inherits as the
 keyword). Its used value in `color` is "the resolved inherited value", and in any other property the used value of `color` of the same element: `gmark_css_computed_used_color()` gives that color, never
 the keyword (the computed value of the style when it is a color, else the parent's used color, the initial `color` at the root, and for a highlight pseudo-element that inherited the keyword the

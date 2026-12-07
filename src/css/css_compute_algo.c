@@ -229,6 +229,20 @@ double css_value_clamp(const GMARK_CSS_Value * src, double v) {
 
 /* ---- the font properties -------------------------------------------------------------------------------------- */
 
+/*
+ * The absolute-size keywords at a default font size of 9 to 16 whole pixels, `xx-small` to `xxx-large`, in standards mode and in quirks mode. CSS Fonts 4 gives scaling factors as
+ * "user agent guidelines", says the user agent "may fine-tune these values", and asks it to avoid sizes under 9 pixels. These are the sizes that Chromium 156 and Firefox 158 both give,
+ * read from the two browsers (each default font size set as the user's preference). At the default of 16 the factors would make `x-small` 12px and `large` 19.2px; browsers give 10 and 18.
+ */
+#define SIZE_TABLE_FIRST 9
+#define SIZE_TABLE_LAST 16
+static const unsigned char size_table[2][SIZE_TABLE_LAST - SIZE_TABLE_FIRST + 1][8] = {
+  {{9, 9, 9, 9, 11, 14, 18, 27}, {9, 9, 9, 10, 12, 15, 20, 30}, {9, 9, 10, 11, 13, 17, 22, 33}, {9, 9, 10, 12, 14, 18, 24, 36},
+   {9, 10, 12, 13, 16, 20, 26, 39}, {9, 10, 12, 14, 17, 21, 28, 42}, {9, 10, 13, 15, 18, 23, 30, 45}, {9, 10, 13, 16, 18, 24, 32, 48}},
+  {{9, 9, 9, 9, 11, 14, 18, 28}, {9, 9, 9, 10, 12, 15, 20, 31}, {9, 9, 9, 11, 13, 17, 22, 34}, {9, 9, 10, 12, 14, 18, 24, 37},
+   {9, 9, 10, 13, 16, 20, 26, 40}, {9, 9, 11, 14, 17, 21, 28, 42}, {9, 10, 12, 15, 17, 23, 30, 45}, {9, 10, 13, 16, 18, 24, 32, 48}},
+};
+
 static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   /* the factor of each size is a ratio, so that the size is the default font size times it rounded once */
   static const struct { const char * word; double num, den; } table[] = {
@@ -242,7 +256,13 @@ static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id,
     bool found = false;
     for (size_t i = 0; i < sizeof table / sizeof *table; i++) {
       if (kw(v, table[i].word)) {
-        px = css_exact_mul_div(st->env->default_font_size, table[i].num, table[i].den);
+        const double medium = st->env->default_font_size;
+        if (medium >= SIZE_TABLE_FIRST && medium <= SIZE_TABLE_LAST && medium == (double)(int)medium) {
+          px = size_table[st->quirks ? 1 : 0][(int)medium - SIZE_TABLE_FIRST][i];
+        }
+        else {
+          px = css_exact_mul_div(medium, table[i].num, table[i].den);
+        }
         found = true;
         break;
       }

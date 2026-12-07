@@ -451,7 +451,9 @@ typedef struct {
   GMARK_CSS_Size small_viewport;     ///< `svw`, `svh`: the viewport with the dynamic toolbars shown. Default 1280 by 800.
   GMARK_CSS_Size large_viewport;     ///< `vw`, `vh`, `lvw`, `lvh`: the viewport with them hidden. Default 1280 by 800.
   GMARK_CSS_Size dynamic_viewport;   ///< `dvw`, `dvh`: the viewport as it is now. Default 1280 by 800.
-  double default_font_size;          ///< What `medium` is, in px. Default 16.
+  /** What `medium` is, in px. Default 16. At a whole number of pixels from 9 to 16 the absolute-size keywords are the sizes browsers give (`x-small` is 10px and `large` 18px at 16), which
+   *  differ between standards and quirks mode below 16; at any other size they are `medium` times the factors of CSS Fonts 4. */
+  double default_font_size;
   double device_pixel_ratio;         ///< Device pixels per CSS pixel (a border width is snapped to whole ones). Default 1.
   GMARK_CSS_Color_Scheme color_scheme; ///< The user's preference: it chooses a side of `light-dark()` where the element's `color-scheme` supports it (`normal`, the page declaring none, is light). Default light.
   const char * language;             ///< The language of the document (BCP 47), or NULL for none.

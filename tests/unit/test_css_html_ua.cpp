@@ -238,6 +238,35 @@ TEST(CssHtmlUa, WithoutTheOptInAnHtmlElementHasTheInitialValuesOfEveryProperty) 
   EXPECT_EQ(m.value("#td", "display"), "inline");
 }
 
+/* In quirks mode the absolute-size keywords have another table at default font sizes under 16px, which Chromium 156 and Firefox 158 both give; `<font size>` is those keywords. The document's
+   mode is the CSSOM configuration's. */
+TEST(CssHtmlUa, TheSizeKeywordsFollowTheModeOfTheDocumentAndItsAnimations) {
+  static GMARK_CSS_Environment env;
+  static GMARK_CSS_Selector_Match_Options match;
+  for (const bool quirks : {false, true}) {
+    env = gmark_css_environment_default();
+    env.default_font_size = 13;
+    Layout layout;
+    layout.timeline = true;
+    Cs m("<!DOCTYPE html><html><head><style>@keyframes k{from,to{font-size:x-small}} #a{font-size:x-small} #s{font-size:small} #x{font-size:xxx-large}"
+         "#k{animation:k 10s} #p::before{content:'p';font-size:small}</style></head><body><p id=a>x</p><p id=s>x</p><p id=x>x</p><p id=k>x</p><p id=p>x</p></body></html>",
+         [quirks, &layout](GMARK_CSSOM_Config & c) {
+           layout.install(c);
+           match = *c.match_options;
+           match.quirks = quirks;
+           c.match_options = &match;
+           c.quirks = quirks;
+           c.environment = &env;
+         });
+    EXPECT_EQ(m.value("#a", "font-size"), quirks ? "9px" : "10px") << quirks;
+    EXPECT_EQ(m.value("#s", "font-size"), quirks ? "10px" : "12px") << quirks;
+    EXPECT_EQ(m.value("#x", "font-size"), quirks ? "40px" : "39px") << quirks;
+    EXPECT_EQ(m.value("#k", "font-size"), quirks ? "9px" : "10px") << quirks << ": a keyword of a keyframe";
+    Decl before = m.computed("#p", "::before");
+    EXPECT_EQ(get(before.d, "font-size"), quirks ? "10px" : "12px") << quirks;
+  }
+}
+
 /* The sheet of the CSS modules' rules. The values of `::marker`, of the SVG `transform-origin` and of the `writing-mode` attribute are those Chromium 156 and Firefox 158 give with
    their own sheets; neither implements `initial-letter-align`, and neither sets `user-select` on `button`, which CSS UI 4 asks for. */
 TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas) {

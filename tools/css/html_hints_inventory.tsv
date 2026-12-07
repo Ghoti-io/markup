@@ -59,8 +59,8 @@ row	font-face	implemented	text:When a font element has a face attribute	Only a v
 probe	font-face	font-family	monospace	<font id=x face=monospace></font>
 row	font-size	implemented	text:When a font element has a size attribute || text:Let input be the attribute's value || text:If position is past the end of input || text:If digits is the empty string	The legacy font size steps
 probe	font-size	font-size	48px	<font id=x size=7></font>
-probe	font-size	font-size	19.2px	<font id=x size=+1></font>
-probe	font-size	font-size	12px	<font id=x size=-9></font>
+probe	font-size	font-size	18px	<font id=x size=+1></font>
+probe	font-size	font-size	10px	<font id=x size=-9></font>
 row	input-dir-auto	implemented	text:When an input element's dir attribute is in the auto state	A user-agent-level rule, not a presentational hint: tools/css/gen-html-ua-sheet.py writes it into the standard sheet; tests/unit/test_css_html_prose.cpp
 row	input-fields	not-applicable	text:Input fields (i.e. textarea elements	A requirement on the editing interface, no style
 row	list-type-1	implemented	css:ol[type="1"]	-

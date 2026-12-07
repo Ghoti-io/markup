@@ -258,7 +258,7 @@ typedef struct {
    *  NULL: the caller calls gmark_cssom_document_tree_changed() instead, or neither, and no cache is kept across calls. */
   uint64_t (*tree_version)(void * user);
   void * tree_version_user;             ///< Passed to `tree_version`.
-  bool quirks;                          ///< The document is in quirks mode: an element-owned declaration reads a unitless number as a length where the properties allow it (Quirks Mode 3.4); and, when `match_options` is NULL, the rule index's `quirks`. Nothing else is affected.
+  bool quirks;                          ///< The document is in quirks mode: an element-owned declaration reads a unitless number as a length where the properties allow it (Quirks Mode 3.4); and, when `match_options` is NULL, the rule index's `quirks`. The rule index's `quirks` is also the mode of the presentational hints and of the absolute `font-size` keywords (css_style.h, GMARK_CSS_Style_Options::quirks).
   bool inline_trust_notifications;      ///< The caller calls gmark_cssom_inline_style_attribute_changed() when a `style` attribute changes, and the library does not compare the attribute with what it parsed.
   size_t max_live_objects;              ///< Most live objects (declarations, sheets, rules...). Default 16,777,216. One more is GMARK_CSS_E_LIMIT_CSSOM.
   size_t max_live_bytes;                ///< Most bytes the objects hold (their structs and the strings they keep), and the open batch's queue with them (its array and the copies in its events). Default 1 GiB. One more is GMARK_CSS_E_LIMIT_CSSOM; a batch that has filled the budget refuses the next mutation with nothing changed.

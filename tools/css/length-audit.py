@@ -25,7 +25,8 @@ prints; `--exe` is the program the Makefile or the plant script built), and comp
 evaluates in rational numbers (`fractions.Fraction`: no rounding anywhere). Every number a declaration holds is the double its token reads as
 (Python's `float()` and the library's number parser both round a decimal correctly, so both start from the same number), each unit is its exact
 ratio to the pixel (an inch is 96 px, a centimeter 9600/254 px: the table of src/css/css_units.c), the environment's sizes are the doubles the
-driver is given, `larger` and `smaller` are 6/5 and 5/6 of the parent's size, an absolute-size keyword its table's ratio of `medium`, and a
+driver is given, `larger` and `smaller` are 6/5 and 5/6 of the parent's size, an absolute-size keyword the browsers' size for a default of 9 to
+16 whole pixels (KEYWORD_PX) and CSS Fonts 4's ratio of `medium` for any other default, and a
 percentage is `p/100 * basis`. Nothing is rounded between the first operation and the comparison; the comparison is the only place a double is made
 from the exact value (`float(Fraction)` rounds to nearest even).
 
@@ -75,6 +76,11 @@ ABS = {
     "Q": Fraction(960, 1016), "pt": Fraction(4, 3), "pc": Fraction(16),
 }
 KEYWORDS = [("xx-small", 3, 5), ("x-small", 3, 4), ("small", 8, 9), ("medium", 1, 1), ("large", 6, 5), ("x-large", 3, 2), ("xx-large", 2, 1), ("xxx-large", 3, 1)]
+# What Chromium and Firefox both give in standards mode (the driver computes in it) for the keywords above, in their order, at each default font size from 9 to 16.
+KEYWORD_PX = {
+    9: (9, 9, 9, 9, 11, 14, 18, 27), 10: (9, 9, 9, 10, 12, 15, 20, 30), 11: (9, 9, 10, 11, 13, 17, 22, 33), 12: (9, 9, 10, 12, 14, 18, 24, 36),
+    13: (9, 10, 12, 13, 16, 20, 26, 39), 14: (9, 10, 12, 14, 17, 21, 28, 42), 15: (9, 10, 13, 15, 18, 23, 30, 45), 16: (9, 10, 13, 16, 18, 24, 32, 48),
+}
 
 CLASSES = ["abs", "abs-calc", "font", "chain", "viewport", "container", "calc-sum", "cancel", "calc-prod", "percent", "minmax", "tie"]
 
@@ -259,6 +265,9 @@ def font_size_spec(g, parent, default):
         return "smaller", parent * Fraction(5, 6)
     if k == 5:
         word, num, den = r.choice(KEYWORDS)
+        row = KEYWORD_PX.get(default)  # a Fraction that is a whole number finds its int key
+        if row:
+            return word, Fraction(row[[w for w, _, _ in KEYWORDS].index(word)])
         return word, default * Fraction(num, den)
     if k == 6:
         a, b, c = g.double(0, 2, True), g.double(-1, 1, True), g.double(0, 2, True)

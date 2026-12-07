@@ -334,9 +334,13 @@ static GMARK_CSS_Status add_html_hint(void * user, const css_html_hint * hint) {
   return GMARK_CSS_OK;
 }
 
+bool css_style_options_quirks(const GMARK_CSS_Style_Options * options) {
+  return options->match ? options->match->opt.quirks : options->quirks;
+}
+
 static GMARK_CSS_Status add_html_hints(build * b, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
   const char * callback = NULL;
-  const bool quirks = b->options->match ? b->options->match->opt.quirks : b->options->quirks;
+  const bool quirks = css_style_options_quirks(b->options);
   const GMARK_CSS_Status st = css_html_hints_element(iface, element, b->options->html_hints, quirks, &b->cc->alloc, add_html_hint, b, &callback);
   if (st != GMARK_CSS_OK && (!b->res || b->res->status == GMARK_CSS_OK)) {
     return fail(b, st, callback, callback ? strlen(callback) : 0, callback ? "the element interface lacks a callback the presentational hints need" : NULL);
@@ -427,7 +431,7 @@ static GMARK_CSS_Status highlight_color_for(const GMARK_CSS_Compute_Context * cc
   if (st == GMARK_CSS_OK) {
     GMARK_CSS_Compute_Result res;
     memset(&res, 0, sizeof res);
-    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, &made, &res);
+    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, false, &made, &res);
   }
   gmark_css_block_free(tmp);
   if (st == GMARK_CSS_OK) {
@@ -943,7 +947,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
   if (st == GMARK_CSS_OK) {
     const size_t before = b.work;
     GMARK_CSS_Compute_Result cres;
-    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, options->pseudo != NULL, &style, &cres);
+    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, options->pseudo != NULL, css_style_options_quirks(options), &style, &cres);
     if (result) {
       *result = cres;
       result->work += before;

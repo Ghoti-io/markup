@@ -319,6 +319,7 @@ typedef struct {
   bool read_only;                 ///< An initial value is being computed for a property of a style that exists (the pipeline's, gmark_css_computed_is_initial()): the algorithms must not write the style.
   bool in_registered;             ///< The value of a registered custom property is being computed: `currentcolor` in it is the element's color, in a mix too (Properties and Values 1).
   bool used_context;              ///< Set when a value was computed from something that varies by element (the initial values' dependence).
+  bool quirks;                    ///< The document is in quirks mode: the absolute `font-size` keywords have their quirks table (css_style.h, GMARK_CSS_Style_Options::quirks).
   bool pseudo;                    ///< The style is a pseudo-element's, `element` its originating element (a conditional rule of a function body asks its container query from the element itself).
   css_roll_set * roll;            ///< Where a declaration that came to a rolling keyword is recorded (css_compute_style_rolling()); NULL: such a declaration is invalid at computed-value time.
   bool range_invalid;             ///< A calculation of the value being computed was outside the range of a slot that does not clamp (CV_REJECT_RANGE): the value is invalid at computed-value time (compute_value()).
@@ -331,7 +332,10 @@ bool css_st_roll(css_state * st, GMARK_CSS_Property_Id property, const char * na
 
 /// gmark_css_compute_style() that records, in `roll`, the properties whose substituted value is a rolling keyword (each as invalid, for this pass) instead of leaving them only invalid.
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
-    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+
+/// Whether the style computation of these options is of a document in quirks mode: the match context's mode where the caller gave one, else the options' own.
+bool css_style_options_quirks(const GMARK_CSS_Style_Options * options);
 
 /// Replace the candidate at `index` of a candidate set that is not sealed with the CSS-wide keyword `kind` (a rolling one: the cascade then walks back from it as it does from a
 /// declaration of that keyword). GMARK_CSS_E_INVALID for an index past the end or a sealed set.

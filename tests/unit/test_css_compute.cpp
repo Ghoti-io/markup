@@ -549,10 +549,10 @@ TEST(CssCompute, ContainerLengthsComeFromTheCallbackAndFallBackToTheSmallViewpor
 TEST(CssCompute, FontSizeKeywordsLargerSmallerAndPercentagesFollowTheTable) {
   run_cases({
     {"", "font-size: medium", "font-size", "16px"},
-    {"", "font-size: xx-small", "font-size", "9.6px"},
-    {"", "font-size: x-small", "font-size", "12px"},
-    {"", "font-size: small", "font-size", "14.222222px"},
-    {"", "font-size: large", "font-size", "19.2px"},
+    {"", "font-size: xx-small", "font-size", "9px"},
+    {"", "font-size: x-small", "font-size", "10px"},
+    {"", "font-size: small", "font-size", "13px"},
+    {"", "font-size: large", "font-size", "18px"},
     {"", "font-size: x-large", "font-size", "24px"},
     {"", "font-size: xx-large", "font-size", "32px"},
     {"", "font-size: xxx-large", "font-size", "48px"},
@@ -569,6 +569,34 @@ TEST(CssCompute, FontSizeKeywordsLargerSmallerAndPercentagesFollowTheTable) {
   EXPECT_EQ(computed("", "font-size: medium", "font-size", &env), "20px") << "medium is the environment's default size";
   EXPECT_EQ(computed("", "font-size: large", "font-size", &env), "24px");
   EXPECT_EQ(computed("", "", "font-size", &env), "20px") << "the initial value of font-size is medium";
+}
+
+/* The sizes Chromium 156 and Firefox 158 both give for each default font size set as the user's preference: a table of its own from 9 to 16 whole pixels, the factors of CSS Fonts 4
+   (8/9 for `small`) outside it. */
+TEST(CssCompute, TheAbsoluteSizeKeywordsAreTheBrowsersSizesAtEveryDefaultFontSize) {
+  const char * words[] = {"xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large", "xxx-large"};
+  const struct { double medium; const char * sizes[8]; } rows[] = {
+    {6, {"3.6px", "4.5px", "5.333333px", "6px", "7.2px", "9px", "12px", "18px"}},
+    {8, {"4.8px", "6px", "7.111111px", "8px", "9.6px", "12px", "16px", "24px"}},
+    {9, {"9px", "9px", "9px", "9px", "11px", "14px", "18px", "27px"}},
+    {10, {"9px", "9px", "9px", "10px", "12px", "15px", "20px", "30px"}},
+    {11, {"9px", "9px", "10px", "11px", "13px", "17px", "22px", "33px"}},
+    {12, {"9px", "9px", "10px", "12px", "14px", "18px", "24px", "36px"}},
+    {13, {"9px", "10px", "12px", "13px", "16px", "20px", "26px", "39px"}},
+    {14, {"9px", "10px", "12px", "14px", "17px", "21px", "28px", "42px"}},
+    {15, {"9px", "10px", "13px", "15px", "18px", "23px", "30px", "45px"}},
+    {16, {"9px", "10px", "13px", "16px", "18px", "24px", "32px", "48px"}},
+    {17, {"10.2px", "12.75px", "15.111111px", "17px", "20.4px", "25.5px", "34px", "51px"}},
+    {20, {"12px", "15px", "17.777778px", "20px", "24px", "30px", "40px", "60px"}},
+    {13.5, {"8.1px", "10.125px", "12px", "13.5px", "16.2px", "20.25px", "27px", "40.5px"}},
+  };
+  for (const auto & row : rows) {
+    GMARK_CSS_Environment env = gmark_css_environment_default();
+    env.default_font_size = row.medium;
+    for (size_t i = 0; i < 8; i++) {
+      EXPECT_EQ(computed("", std::string("font-size: ") + words[i], "font-size", &env), row.sizes[i]) << words[i] << " at " << row.medium;
+    }
+  }
 }
 
 TEST(CssCompute, FontWeightBolderAndLighterFollowTheTableOfFonts4) {

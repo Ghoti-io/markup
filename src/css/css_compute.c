@@ -2445,22 +2445,22 @@ static GMARK_CSS_Status run_pipeline(css_state * st) {
 
 static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, css_roll_set * roll, bool pseudo,
-    GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+    bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
 
 GMARK_CSS_Status gmark_css_compute_style(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, GMARK_CSS_Computed_Style ** out,
     GMARK_CSS_Compute_Result * result) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, false, out, result);
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, false, false, out, result);
 }
 
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
-    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, roll, pseudo, out, result);
+    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, roll, pseudo, quirks, out, result);
 }
 
 static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, css_roll_set * roll, bool pseudo,
-    GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+    bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
   result_clear(result);
   if (!context || !out) {
     return result_done(result, GMARK_CSS_E_INVALID);
@@ -2479,6 +2479,7 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
   st.iface = iface;
   st.roll = roll;
   st.pseudo = pseudo;
+  st.quirks = quirks;
   GMARK_CSS_Computed_Style * style = style_new(context);
   GMARK_Allocator a = context->alloc;
   if (!style) {
@@ -2582,7 +2583,7 @@ GMARK_CSS_Status gmark_css_compute_element(const GMARK_CSS_Compute_Context * con
     GMARK_CSS_Computed_Style * cur = NULL;
     GMARK_CSS_Compute_Result r;
     if (st == GMARK_CSS_OK) {
-      st = compute_style_with(context, block, prev, chain[i], iface, NULL, false, &cur, &r);
+      st = compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, &cur, &r);
       work += r.work;
       if (st != GMARK_CSS_OK && result) {
         *result = r;
