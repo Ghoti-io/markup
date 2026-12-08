@@ -35,6 +35,7 @@
 #include <ghoti.io/markup/css.h>
 
 #include "../css_cascade_test_support.h"
+#include "../css_counter_style_predefined_text.h"
 #include "../css_test_support.h"
 
 using cas::R;
@@ -192,10 +193,13 @@ TEST(CssAtruleSet, CounterStyleChains) {
   EXPECT_EQ(r->resolved_system, GMARK_CSS_COUNTER_NUMERIC);
   const GMARK_CSS_Counter_Style * f1 = gmark_css_atrule_set_counter_style(s.set, "f1", 2);
   EXPECT_TRUE(f1->fallback_cycle);
-  EXPECT_EQ(f1->fallback_style, nullptr);
+  /* "it is not necessarily an error to specify fallback loops": each names the other, and whoever follows them watches for the loop */
+  const GMARK_CSS_Counter_Style * f2 = gmark_css_atrule_set_counter_style(s.set, "f2", 2);
+  EXPECT_EQ(f1->fallback_style, f2);
+  EXPECT_EQ(f2->fallback_style, f1);
   const GMARK_CSS_Counter_Style * u = gmark_css_atrule_set_counter_style(s.set, "u", 1);
   EXPECT_EQ(u->resolved_system, GMARK_CSS_COUNTER_NUMERIC);
-  EXPECT_EQ(u->base, nullptr);
+  EXPECT_EQ(u->base, gmark_css_counter_style_predefined("decimal", 7));
 }
 
 TEST(CssAtruleSet, ViewTransitionAndPositionTry) {
@@ -559,7 +563,9 @@ TEST(CssAtruleSetScoped, ACounterStyleAndTheNamesItExtendsAreLookedUpInTheTreeAn
   const GMARK_CSS_Counter_Style * local = gmark_css_atrule_set_counter_style(mid, "local", 5);
   ASSERT_NE(local, nullptr);
   EXPECT_EQ(local->resolved_system, GMARK_CSS_COUNTER_NUMERIC);
-  EXPECT_EQ(local->base, gmark_css_atrule_set_counter_style(mid, "mine", 4));
+  const GMARK_CSS_Counter_Style * decimal = gmark_css_counter_style_predefined("decimal", 7);
+  EXPECT_EQ(gmark_css_atrule_set_counter_style(mid, "mine", 4), nullptr) << "`0 1` are numbers, not symbols: the rule defines nothing";
+  EXPECT_EQ(local->base, decimal);
   const GMARK_CSS_Counter_Style * shadows = gmark_css_atrule_set_counter_style(mid, "shadows", 7);
   ASSERT_NE(shadows, nullptr);
   EXPECT_EQ(shadows->resolved_system, GMARK_CSS_COUNTER_FIXED) << "a name the nearer tree defines hides the document's";
@@ -567,15 +573,15 @@ TEST(CssAtruleSetScoped, ACounterStyleAndTheNamesItExtendsAreLookedUpInTheTreeAn
   const GMARK_CSS_Counter_Style * nowhere = gmark_css_atrule_set_counter_style(mid, "nowhere", 7);
   ASSERT_NE(nowhere, nullptr);
   EXPECT_EQ(nowhere->resolved_system, GMARK_CSS_COUNTER_NUMERIC);
-  EXPECT_EQ(nowhere->base, nullptr);
+  EXPECT_EQ(nowhere->base, decimal);
   EXPECT_EQ(gmark_css_atrule_set_counter_style_in(mid, "loop-a", 6, &context), gmark_css_atrule_set_counter_style(doc, "loop-a", 6));
   EXPECT_EQ(context, 0u);
   EXPECT_TRUE(gmark_css_atrule_set_counter_style(doc, "loop-a", 6)->extends_cycle);
   /* the parent given after the freeze resolves what the set names above it; giving none again takes it back */
   ASSERT_EQ(gmark_css_atrule_set_set_parent(mid, nullptr), GMARK_CSS_OK);
   EXPECT_EQ(gmark_css_atrule_set_counter_style(mid, "up", 2)->resolved_system, GMARK_CSS_COUNTER_NUMERIC) << "no parent: `hop` is not defined";
-  EXPECT_EQ(gmark_css_atrule_set_counter_style(mid, "up", 2)->base, nullptr);
-  EXPECT_EQ(gmark_css_atrule_set_counter_style(mid, "fb", 2)->fallback_style, nullptr);
+  EXPECT_EQ(gmark_css_atrule_set_counter_style(mid, "up", 2)->base, decimal);
+  EXPECT_EQ(gmark_css_atrule_set_counter_style(mid, "fb", 2)->fallback_style, decimal);
   EXPECT_EQ(gmark_css_atrule_set_counter_style(mid, "shadows", 7)->resolved_system, GMARK_CSS_COUNTER_FIXED);
   ASSERT_EQ(gmark_css_atrule_set_set_parent(mid, doc), GMARK_CSS_OK);
   EXPECT_EQ(gmark_css_atrule_set_counter_style(mid, "up", 2)->resolved_system, GMARK_CSS_COUNTER_ALPHABETIC);
@@ -584,4 +590,346 @@ TEST(CssAtruleSetScoped, ACounterStyleAndTheNamesItExtendsAreLookedUpInTheTreeAn
   ASSERT_EQ(gmark_css_atrule_set_set_parent(raw, mid), GMARK_CSS_OK);
   EXPECT_EQ(gmark_css_atrule_set_counter_style(raw, "hidden", 6), nullptr);
   EXPECT_EQ(gmark_css_atrule_set_counter_style(raw, "up", 2), gmark_css_atrule_set_counter_style(mid, "up", 2));
+}
+
+// ---- the predefined counter styles ------------------------------------------------------------------------------------------------------------
+
+namespace {
+
+const GMARK_CSS_Counter_Style * UA(const char * name) {
+  return gmark_css_counter_style_predefined(name, std::strlen(name));
+}
+
+const GMARK_CSS_Counter_Style * Found(const GMARK_CSS_Atrule_Set * set, const char * name) {
+  return gmark_css_atrule_set_counter_style(set, name, std::strlen(name));
+}
+
+std::string Sym(const GMARK_CSS_Counter_Symbol & s) {
+  return S(s.text) + (s.string ? "|s" : "|i");
+}
+
+std::string Ranges(const GMARK_CSS_Counter_Style * c) {
+  std::string out = c->range_auto ? "auto" : "";
+  for (size_t i = 0; i < c->range_count; i++) {
+    out += (c->ranges[i].lower_infinite ? std::string("inf") : std::to_string(c->ranges[i].lower)) + ".." + (c->ranges[i].upper_infinite ? std::string("inf") : std::to_string(c->ranges[i].upper)) + ";";
+  }
+  return out;
+}
+
+/// Every member a layout reads or a rule writes, but for `speak-as` and the algorithm, which the draft says in words. `rename` takes the "x-" off the names a rule of the draft could not keep.
+std::string Describe(const GMARK_CSS_Counter_Style * c) {
+  std::string out = "system " + std::to_string(c->system) + " resolved " + std::to_string(c->resolved_system) + " first " + std::to_string(c->fixed_first) + " extends " + S(c->extends_name);
+  out += " negative " + std::to_string(c->has_negative) + Sym(c->negative_prefix) + "," + S(c->negative_suffix.text);
+  out += " prefix " + std::to_string(c->has_prefix) + S(c->prefix.text) + " suffix " + std::to_string(c->has_suffix) + Sym(c->suffix);
+  out += " range " + std::to_string(c->has_range) + Ranges(c) + " pad " + std::to_string(c->has_pad) + std::to_string(c->pad_length) + S(c->pad_symbol.text);
+  out += " fallback " + std::to_string(c->has_fallback) + S(c->fallback) + " -> " + (c->fallback_style ? S(c->fallback_style->name) : std::string("NULL"));
+  out += " base " + (c->base ? S(c->base->name) : std::string("-")) + " symbols";
+  for (size_t i = 0; i < c->symbol_count; i++) {
+    out += " " + Sym(c->symbols[i]);
+  }
+  out += " additive";
+  for (size_t i = 0; i < c->additive_count; i++) {
+    out += " " + std::to_string(c->additive[i].weight) + Sym(c->additive[i].symbol);
+  }
+  return out;
+}
+
+bool NonOverridable(const std::string & name) {
+  return name == "decimal" || name == "disc" || name == "circle" || name == "square" || name == "disclosure-open" || name == "disclosure-closed";
+}
+
+bool Has(const char * const * list, size_t n, const std::string & name) {
+  for (size_t i = 0; i < n; i++) {
+    if (name == list[i]) {
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+// The generated data against the library's own reading of the draft's rules: the generator has a reader of its own, and this is the other one.
+TEST(CssCounterStylePredefined, TheDataIsWhatTheLibraryReadsInTheRulesOfTheDraft) {
+  std::string css = kCounterStyleDraftRules;
+  for (const char * name : {"decimal", "disc", "circle", "square"}) {
+    const std::string head = std::string("@counter-style ") + name + " {";
+    const size_t at = css.find(head);
+    ASSERT_NE(at, std::string::npos) << name;
+    css.replace(at, head.size(), std::string("@counter-style x-") + name + " {");
+  }
+  Conds cd;
+  Sheets s({css.c_str()}, cd.c);
+  ASSERT_EQ(s.add_status, GMARK_CSS_OK);
+  size_t compared = 0;
+  for (const char * name : kCounterStyleNames) {
+    if (Has(kCounterStyleProseNames, std::size(kCounterStyleProseNames), name) || std::strncmp(name, "disclosure-", 11) == 0) {
+      continue;
+    }
+    const bool renamed = NonOverridable(name);
+    const GMARK_CSS_Counter_Style * mine = Found(s.set, (renamed ? std::string("x-") + name : std::string(name)).c_str());
+    const GMARK_CSS_Counter_Style * ua = UA(name);
+    ASSERT_NE(mine, nullptr) << name;
+    ASSERT_NE(ua, nullptr) << name;
+    ASSERT_NE(mine->rule, nullptr) << name << ": the rule's reading, not the data again";
+    std::string want = Describe(mine);
+    if (renamed && mine->fallback_style == mine) {
+      want.replace(want.find("-> x-"), 5, "-> ");
+    }
+    EXPECT_EQ(Describe(ua), want) << name;
+    EXPECT_EQ(S(ua->name), name);
+    compared++;
+  }
+  EXPECT_GE(compared, 46u);
+}
+
+TEST(CssCounterStylePredefined, EveryNameIsFoundAndResolved) {
+  Conds cd;
+  Sheets s({""}, cd.c);
+  const GMARK_CSS_Counter_Style * decimal = UA("decimal");
+  ASSERT_NE(decimal, nullptr);
+  EXPECT_EQ(decimal->fallback_style, decimal);
+  size_t count = 0;
+  for (const char * name : kCounterStyleNames) {
+    std::string upper = name;
+    for (char & c : upper) {
+      c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    }
+    const GMARK_CSS_Counter_Style * ua = UA(name);
+    ASSERT_NE(ua, nullptr) << name;
+    EXPECT_EQ(UA(upper.c_str()), ua) << name;
+    EXPECT_EQ(Found(s.set, name), ua) << name;
+    EXPECT_EQ(Found(s.set, upper.c_str()), ua) << name;
+    EXPECT_TRUE(ua->valid);
+    EXPECT_EQ(ua->rule, nullptr);
+    EXPECT_NE(ua->fallback_style, nullptr) << name;
+    EXPECT_EQ(ua->system == GMARK_CSS_COUNTER_EXTENDS, ua->base != nullptr) << name;
+    EXPECT_NE(ua->resolved_system, GMARK_CSS_COUNTER_EXTENDS) << name;
+    count++;
+  }
+  EXPECT_EQ(count, 61u);
+  EXPECT_EQ(UA("lower-klingon"), nullptr);
+  EXPECT_EQ(UA("lower-roma"), nullptr);
+  EXPECT_EQ(UA("lower-romans"), nullptr);
+  EXPECT_EQ(UA(""), nullptr);
+  EXPECT_EQ(gmark_css_counter_style_predefined(nullptr, 0), nullptr);
+  EXPECT_EQ(Found(s.set, "lower-klingon"), nullptr);
+  EXPECT_EQ(Found(s.set, "Foo"), nullptr);
+  gmark_css_counter_style_free(const_cast<GMARK_CSS_Counter_Style *>(decimal));  // constant data: ignored
+  EXPECT_EQ(S(decimal->name), "decimal");
+}
+
+TEST(CssCounterStylePredefined, WhatTheDraftSaysInWords) {
+  const struct {
+    const char * name;
+    const char * alias;
+    GMARK_CSS_Counter_Algorithm algorithm;
+    const char * negative;
+  } chinese[] = {
+      {"simp-chinese", "simp-chinese-informal", GMARK_CSS_COUNTER_ALGORITHM_SIMP_CHINESE, "\xE8\xB4\x9F"},
+      {"simp-chinese-formal", nullptr, GMARK_CSS_COUNTER_ALGORITHM_SIMP_CHINESE_FORMAL, "\xE8\xB4\x9F"},
+      {"trad-chinese", "trad-chinese-informal", GMARK_CSS_COUNTER_ALGORITHM_TRAD_CHINESE, "\xE8\xB2\xA0"},
+      {"trad-chinese", "cjk-ideographic", GMARK_CSS_COUNTER_ALGORITHM_TRAD_CHINESE, "\xE8\xB2\xA0"},
+      {"trad-chinese-formal", nullptr, GMARK_CSS_COUNTER_ALGORITHM_TRAD_CHINESE_FORMAL, "\xE8\xB2\xA0"},
+  };
+  for (const auto & c : chinese) {
+    for (const char * name : {c.name, c.alias}) {
+      if (!name) {
+        continue;
+      }
+      const GMARK_CSS_Counter_Style * s = UA(name);
+      ASSERT_NE(s, nullptr) << name;
+      EXPECT_EQ(S(s->name), name);
+      EXPECT_EQ(s->resolved_system, GMARK_CSS_COUNTER_ALGORITHMIC) << name;
+      EXPECT_EQ(s->algorithm, c.algorithm) << name;
+      EXPECT_EQ(S(s->negative_prefix.text), c.negative) << name;
+      EXPECT_EQ(S(s->suffix.text), "\xE3\x80\x81") << name;
+      EXPECT_EQ(Ranges(s), "-9999..9999;") << name;
+      EXPECT_EQ(s->fallback_style, UA("cjk-decimal")) << name;
+      EXPECT_EQ(S(s->speak_as), "numbers") << name;
+    }
+  }
+  const GMARK_CSS_Counter_Style * ethiopic = UA("ethiopic-numeric");
+  EXPECT_EQ(ethiopic->algorithm, GMARK_CSS_COUNTER_ALGORITHM_ETHIOPIC_NUMERIC);
+  EXPECT_EQ(ethiopic->resolved_system, GMARK_CSS_COUNTER_ALGORITHMIC);
+  EXPECT_EQ(Ranges(ethiopic), "1..inf;");
+  EXPECT_EQ(S(ethiopic->suffix.text), "/ ");
+  EXPECT_EQ(ethiopic->fallback_style, UA("decimal"));
+  const GMARK_CSS_Counter_Style * nko = UA("nko-ordinal");
+  EXPECT_EQ(nko->resolved_system, GMARK_CSS_COUNTER_NUMERIC);
+  EXPECT_EQ(nko->algorithm, GMARK_CSS_COUNTER_ALGORITHM_NKO_ORDINAL);
+  EXPECT_EQ(nko->symbol_count, 10u);
+  EXPECT_EQ(S(nko->suffix.text), " - ");
+  for (const char * name : {"japanese", "japanese-formal", "korean-hangul", "korean-hanja", "korean-hanja-formal"}) {
+    EXPECT_EQ(UA(name)->resolved_system, GMARK_CSS_COUNTER_ADDITIVE) << name;
+    EXPECT_EQ(UA(name)->algorithm, GMARK_CSS_COUNTER_ALGORITHM_NONE) << name;
+    EXPECT_EQ(UA(name)->fallback_style, UA("cjk-decimal")) << name;
+    EXPECT_EQ(Ranges(UA(name)), "-9999..9999;") << name;
+    EXPECT_EQ(S(UA(name)->speak_as), "numbers") << name;
+  }
+  for (const auto & pair : {std::make_pair("japanese", "japanese-informal"), std::make_pair("korean-hangul", "korean-hangul-formal"), std::make_pair("korean-hanja", "korean-hanja-informal")}) {
+    EXPECT_EQ(Describe(UA(pair.first)), Describe(UA(pair.second))) << pair.second;
+  }
+  EXPECT_EQ(UA("disclosure-open")->algorithm, GMARK_CSS_COUNTER_ALGORITHM_DISCLOSURE_OPEN);
+  EXPECT_EQ(UA("disclosure-closed")->algorithm, GMARK_CSS_COUNTER_ALGORITHM_DISCLOSURE_CLOSED);
+  ASSERT_EQ(UA("disclosure-open")->symbol_count, 1u);
+  ASSERT_EQ(UA("disclosure-closed")->symbol_count, 1u);
+  EXPECT_EQ(S(UA("disclosure-open")->symbols[0].text), "\xE2\x96\xBE");
+  EXPECT_EQ(S(UA("disclosure-closed")->symbols[0].text), "\xE2\x96\xB8");
+}
+
+TEST(CssCounterStylePredefined, AnExtendingStyleTakesWhatItDoesNotWrite) {
+  Conds cd;
+  Sheets s({"@counter-style r { system: extends UPPER-ROMAN; } @counter-style zh { system: extends simp-chinese-informal; range: 1 1; } @counter-style d { system: extends DISC; }"
+            "@counter-style base { system: fixed 3; symbols: a b; negative: '(' ')'; prefix: '<'; suffix: '>'; range: 2 9; pad: 4 '*'; fallback: lower-greek; speak-as: spell-out; }"
+            "@counter-style all { system: extends base; } @counter-style none-of { system: extends base; negative: '~'; prefix: '['; suffix: ']'; range: auto; pad: 0 'x'; fallback: disc; speak-as: bullets; }"
+            "@counter-style twice { system: extends none-of; } @counter-style lz { system: extends decimal-leading-zero; }"},
+      cd.c);
+  const GMARK_CSS_Counter_Style * r = Found(s.set, "r");
+  ASSERT_NE(r, nullptr);
+  EXPECT_EQ(r->base, UA("upper-roman"));
+  EXPECT_EQ(r->resolved_system, GMARK_CSS_COUNTER_ADDITIVE);
+  EXPECT_EQ(Ranges(r), "1..3999;");
+  EXPECT_FALSE(r->has_range);
+  const GMARK_CSS_Counter_Style * zh = Found(s.set, "zh");
+  EXPECT_EQ(zh->resolved_system, GMARK_CSS_COUNTER_ALGORITHMIC);
+  EXPECT_EQ(zh->algorithm, GMARK_CSS_COUNTER_ALGORITHM_SIMP_CHINESE);
+  EXPECT_EQ(Ranges(zh), "1..1;");
+  EXPECT_EQ(zh->fallback_style, UA("cjk-decimal"));
+  EXPECT_EQ(S(zh->suffix.text), "\xE3\x80\x81");
+  const GMARK_CSS_Counter_Style * d = Found(s.set, "d");
+  EXPECT_EQ(d->base, UA("disc"));
+  EXPECT_EQ(S(d->suffix.text), " ");
+  const GMARK_CSS_Counter_Style * base = Found(s.set, "base");
+  const GMARK_CSS_Counter_Style * all = Found(s.set, "all");
+  EXPECT_EQ(all->base, base);
+  EXPECT_EQ(all->fixed_first, 3);
+  EXPECT_EQ(S(all->negative_prefix.text) + S(all->negative_suffix.text) + S(all->prefix.text) + S(all->suffix.text), "()<>");
+  EXPECT_EQ(Ranges(all), "2..9;");
+  EXPECT_EQ(all->pad_length, 4u);
+  EXPECT_EQ(S(all->pad_symbol.text), "*");
+  EXPECT_EQ(all->fallback_style, UA("lower-greek"));
+  EXPECT_EQ(S(all->speak_as), "spell-out");
+  for (const char * name : {"none-of", "twice"}) {
+    const GMARK_CSS_Counter_Style * c = Found(s.set, name);
+    EXPECT_EQ(c->base, base) << name;
+    EXPECT_EQ(S(c->negative_prefix.text) + S(c->negative_suffix.text) + S(c->prefix.text) + S(c->suffix.text), "~[]") << name;
+    EXPECT_EQ(Ranges(c), "auto") << name;
+    EXPECT_EQ(c->pad_length, 0u) << name;
+    EXPECT_EQ(c->fallback_style, UA("disc")) << name;
+    EXPECT_EQ(S(c->speak_as), "bullets") << name;
+  }
+  const GMARK_CSS_Counter_Style * lz = Found(s.set, "lz");
+  EXPECT_EQ(lz->base, UA("decimal"));
+  EXPECT_EQ(lz->pad_length, 2u);
+}
+
+// "the predefined ones always lose in the cascade": a rule of the name replaces the style, for the user agent's own references too.
+TEST(CssCounterStylePredefined, AnAuthorRuleReplacesTheStyleAndThePredefinedStylesThatNameIt) {
+  Conds cd;
+  Sheets s({"@counter-style lower-roman { system: cyclic; symbols: r; } @counter-style Lower-Alpha { system: cyclic; symbols: q; suffix: '!'; }"
+            "@counter-style cjk-decimal { system: cyclic; symbols: w; } @counter-style disc { system: cyclic; symbols: z; } @counter-style upper-roman { system: cyclic; }"},
+      cd.c);
+  const GMARK_CSS_Counter_Style * roman = Found(s.set, "LOWER-ROMAN");
+  ASSERT_NE(roman, nullptr);
+  EXPECT_NE(roman->rule, nullptr);
+  EXPECT_EQ(roman->resolved_system, GMARK_CSS_COUNTER_CYCLIC);
+  EXPECT_EQ(Found(s.set, "disc"), UA("disc")) << "`disc` cannot be defined";
+  EXPECT_EQ(Found(s.set, "upper-roman"), UA("upper-roman")) << "a rule that defines nothing replaces nothing";
+  const GMARK_CSS_Counter_Style * alpha = Found(s.set, "lower-alpha");
+  ASSERT_NE(alpha->rule, nullptr);
+  const GMARK_CSS_Counter_Style * latin = Found(s.set, "lower-latin");
+  ASSERT_NE(latin, nullptr);
+  EXPECT_NE(latin, UA("lower-latin"));
+  EXPECT_EQ(latin->rule, nullptr);
+  EXPECT_EQ(latin->base, alpha);
+  EXPECT_EQ(S(latin->suffix.text), "!");
+  EXPECT_EQ(latin->resolved_system, GMARK_CSS_COUNTER_CYCLIC);
+  const GMARK_CSS_Counter_Style * branch = Found(s.set, "cjk-earthly-branch");
+  EXPECT_NE(branch, UA("cjk-earthly-branch"));
+  EXPECT_EQ(branch->fallback_style, Found(s.set, "cjk-decimal"));
+  EXPECT_NE(branch->fallback_style->rule, nullptr);
+  EXPECT_EQ(Found(s.set, "japanese-informal")->fallback_style, Found(s.set, "cjk-decimal"));
+  EXPECT_EQ(Found(s.set, "trad-chinese")->fallback_style, Found(s.set, "cjk-decimal"));
+  EXPECT_EQ(Found(s.set, "upper-latin"), UA("upper-latin")) << "nothing it names was replaced";
+  EXPECT_EQ(UA("lower-latin")->base, UA("lower-alpha")) << "the constant data is not written";
+
+  /* a cycle through a predefined style is a cycle */
+  Sheets loop({"@counter-style lower-alpha { system: extends lower-latin; }"}, cd.c);
+  EXPECT_TRUE(Found(loop.set, "lower-alpha")->extends_cycle);
+  EXPECT_TRUE(Found(loop.set, "lower-latin")->extends_cycle);
+  EXPECT_EQ(Found(loop.set, "lower-latin")->base, UA("decimal"));
+  /* the set put below another tree: the user agent's `lower-latin` no longer means its rules, and the cycle is gone */
+  Sheets above({""}, cd.c);
+  ASSERT_EQ(gmark_css_atrule_set_set_parent(loop.set, above.set), GMARK_CSS_OK);
+  EXPECT_FALSE(Found(loop.set, "lower-alpha")->extends_cycle);
+  EXPECT_EQ(Found(loop.set, "lower-alpha")->base, UA("lower-alpha"));
+  EXPECT_EQ(Found(loop.set, "lower-latin"), UA("lower-latin"));
+  ASSERT_EQ(gmark_css_atrule_set_set_parent(loop.set, nullptr), GMARK_CSS_OK);
+  EXPECT_TRUE(Found(loop.set, "lower-alpha")->extends_cycle);
+}
+
+TEST(CssCounterStylePredefined, TreeScopes) {
+  Scopes sc;
+  GMARK_CSS_Atrule_Set * doc = sc.make("@counter-style doc-only { system: extends lower-greek; fallback: mark; } @counter-style mark { system: cyclic; symbols: d; } @counter-style khmer { system: cyclic; symbols: k; }", 0);
+  GMARK_CSS_Atrule_Set * shadow = sc.make("@counter-style lower-alpha { system: cyclic; symbols: s; } @counter-style cjk-decimal { system: cyclic; symbols: c; } @counter-style mark { system: cyclic; symbols: m; }"
+                                          "@counter-style up { system: extends doc-only; } @counter-style branch { system: extends cjk-earthly-branch; } @counter-style own { system: extends khmer; }", 4);
+  ASSERT_EQ(gmark_css_atrule_set_set_parent(shadow, doc), GMARK_CSS_OK);
+  uint32_t context = 99;
+  EXPECT_EQ(gmark_css_atrule_set_counter_style_in(shadow, "lower-latin", 11, &context), UA("lower-latin")) << "the user agent's references do not see a shadow tree's rules";
+  EXPECT_EQ(context, 0u);
+  EXPECT_NE(gmark_css_atrule_set_counter_style_in(shadow, "lower-alpha", 11, &context)->rule, nullptr);
+  EXPECT_EQ(context, 4u);
+  EXPECT_EQ(gmark_css_atrule_set_counter_style_in(doc, "lower-alpha", 11, &context), UA("lower-alpha"));
+  EXPECT_EQ(gmark_css_atrule_set_counter_style_in(shadow, "khmer", 5, &context), Found(doc, "khmer")) << "the document's rule over the predefined style";
+  EXPECT_EQ(Found(shadow, "own")->base, Found(doc, "khmer"));
+  /* the fallback of an author's rule above is a name of that rule's tree... */
+  EXPECT_EQ(Found(shadow, "up")->fallback_style, Found(doc, "mark"));
+  EXPECT_EQ(Found(shadow, "up")->base, UA("lower-greek"));
+  /* ...and the user agent's is a name for the rule that extends it, as browsers do */
+  EXPECT_EQ(Found(shadow, "branch")->fallback_style, Found(shadow, "cjk-decimal"));
+  EXPECT_EQ(Found(shadow, "cjk-earthly-branch"), UA("cjk-earthly-branch"));
+}
+
+TEST(CssCounterStylePredefined, AnAllocationFailureIsAStatus) {
+  css_test::Parsed p;
+  css_test::parse_into(p, gmark_css_parse_stylesheet, "@counter-style cjk-decimal { system: cyclic; symbols: w; } @counter-style x { system: extends cjk-earthly-branch; }");
+  Conds cd;
+  struct Failing {
+    long left = 0;
+    GMARK_Allocator a{};
+  } f;
+  f.a.ctx = &f;
+  f.a.malloc_fn = [](void * c, size_t n) -> void * { return static_cast<Failing *>(c)->left-- > 0 ? std::malloc(n ? n : 1) : nullptr; };
+  f.a.calloc_fn = [](void * c, size_t n, size_t m) -> void * { return static_cast<Failing *>(c)->left-- > 0 ? std::calloc(n ? n : 1, m ? m : 1) : nullptr; };
+  f.a.realloc_fn = [](void * c, void * q, size_t n) -> void * { return static_cast<Failing *>(c)->left-- > 0 ? std::realloc(q, n ? n : 1) : nullptr; };
+  f.a.free_fn = [](void *, void * q) { std::free(q); };
+  bool done = false;
+  long n = 0;
+  for (; n < 2000 && !done; n++) {
+    f.left = n;
+    GMARK_CSS_Atrule_Set_Options o = gmark_css_atrule_set_options_default();
+    o.conditions = cd.c;
+    o.allocator = &f.a;
+    GMARK_CSS_Atrule_Set * set = nullptr;
+    GMARK_CSS_Status st = gmark_css_atrule_set_new(R(), &o, &set);
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_atrule_set_add_tree(set, p.tree);
+    }
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_atrule_set_freeze(set);
+    }
+    if (st == GMARK_CSS_OK) {
+      const GMARK_CSS_Counter_Style * x = Found(set, "x");
+      ASSERT_NE(x, nullptr);
+      EXPECT_EQ(x->fallback_style, Found(set, "cjk-decimal"));
+      done = true;
+    }
+    else {
+      EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
+    }
+    gmark_css_atrule_set_free(set);
+  }
+  EXPECT_TRUE(done);
+  EXPECT_GT(n, 10);
 }

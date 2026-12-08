@@ -33,6 +33,7 @@
 #include <ghoti.io/markup/css/css_atrule_set.h>
 
 #include "css_atrule_internal.h"
+#include "css_counter_style_internal.h"
 
 typedef struct {
   GMARK_CSS_Atrule * rule;
@@ -72,6 +73,7 @@ struct GMARK_CSS_Atrule_Set {
   name_ref * palettes; size_t npalettes;
   name_ref * profiles; size_t nprofiles;
   name_ref * counters; size_t ncounters;
+  GMARK_CSS_Counter_Style ** shadowed; size_t nshadowed;  ///< Of a set with no parent: copies of the predefined styles whose `extends` or `fallback` names this set's rules take (arena).
   name_ref * frames; size_t nframes;
   name_ref * tries; size_t ntries;
   size_t view_transition;  ///< entry index + 1, or 0.
@@ -577,10 +579,45 @@ static bool push_ref(GMARK_CSS_Atrule_Set * s, name_ref ** arr, size_t * n, size
   return true;
 }
 
-/// Follow one successor edge of every style (extends in pass 0, fallback in pass 1) as a functional graph: find the cycles, flag their members, and (pass 0) resolve the system and
-/// the base from the end of each path backwards, so the work is linear in the number of styles however long the chains.
-static GMARK_CSS_Status walk_counters(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Counter_Style ** st, long * succ, const GMARK_CSS_Counter_Style * const * ext, int pass) {
-  const size_t n = s->ncounters;
+/// A style takes from the one it extends every descriptor it does not write, with the system, the symbols' owner and what the draft says in words. It writes only those members, so
+/// that it may be done again.
+static void extend_counter(GMARK_CSS_Counter_Style * c, const GMARK_CSS_Counter_Style * from) {
+  c->resolved_system = from->resolved_system;
+  c->algorithm = from->algorithm;
+  c->base = from->system != GMARK_CSS_COUNTER_EXTENDS ? from : from->base;
+  c->fixed_first = from->fixed_first;
+  if (!c->has_negative) {
+    c->negative_prefix = from->negative_prefix;
+    c->negative_suffix = from->negative_suffix;
+  }
+  if (!c->has_prefix) {
+    c->prefix = from->prefix;
+  }
+  if (!c->has_suffix) {
+    c->suffix = from->suffix;
+  }
+  if (!c->has_range) {
+    c->range_auto = from->range_auto;
+    c->ranges = from->ranges;
+    c->range_count = from->range_count;
+  }
+  if (!c->has_pad) {
+    c->pad_length = from->pad_length;
+    c->pad_symbol = from->pad_symbol;
+  }
+  if (!c->has_fallback) {
+    c->fallback = from->fallback;
+  }
+  if (!c->has_speak_as) {
+    c->speak_as = from->speak_as;
+  }
+}
+
+/// Follow one successor edge of every style (extends in pass 0, fallback in pass 1) as a functional graph: find the cycles, flag their members, and resolve from the end of each path
+/// backwards, so the work is linear in the number of styles however long the chains. `ext` is the target outside the graph; `taken` receives, in pass 0, the fallback style an `extends`
+/// style takes already resolved from a rule of a tree scope above.
+static GMARK_CSS_Status walk_counters(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Counter_Style ** st, size_t n, long * succ, const GMARK_CSS_Counter_Style * const * ext,
+    const GMARK_CSS_Counter_Style ** taken, int pass) {
   unsigned char * state = gmark_allocator_calloc(&s->alloc, n, 1);
   size_t * path = gmark_allocator_malloc(&s->alloc, n * sizeof *path);
   size_t * where = gmark_allocator_malloc(&s->alloc, n * sizeof *where);
@@ -590,6 +627,7 @@ static GMARK_CSS_Status walk_counters(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Counte
     gmark_allocator_free(&s->alloc, where);
     return GMARK_CSS_E_OOM;
   }
+  const GMARK_CSS_Counter_Style * decimal = gmark_css_counter_style_predefined("decimal", 7);
   for (size_t i = 0; i < n; i++) {
     if (state[i]) {
       continue;
@@ -624,34 +662,30 @@ static GMARK_CSS_Status walk_counters(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Counte
       }
     }
     for (size_t k = plen; k-- > 0;) {
-      GMARK_CSS_Counter_Style * c = st[path[k]];
-      if (pass == 0) {
-        if (c->system != GMARK_CSS_COUNTER_EXTENDS) {
-          c->resolved_system = c->system;
-          c->base = NULL;
-        }
-        else if (!c->extends_cycle && succ[path[k]] < 0 && ext[path[k]]) {
-          /* `extends` names a style of a tree scope above (the reference is tree-scoped: the search went on to the host's tree), which was resolved when its own set was */
-          c->resolved_system = ext[path[k]]->resolved_system;
-          c->base = ext[path[k]]->system != GMARK_CSS_COUNTER_EXTENDS ? ext[path[k]] : ext[path[k]]->base;
-        }
-        else if (c->extends_cycle || succ[path[k]] < 0) {
-          c->resolved_system = GMARK_CSS_COUNTER_NUMERIC;
-          c->base = NULL;
-        }
-        else {
-          const GMARK_CSS_Counter_Style * nx = st[(size_t)succ[path[k]]];
-          c->resolved_system = nx->resolved_system;
-          c->base = nx->system != GMARK_CSS_COUNTER_EXTENDS ? nx : nx->base;
-        }
+      const size_t at = path[k];
+      GMARK_CSS_Counter_Style * c = st[at];
+      if (pass == 1) {
+        c->fallback_style = succ[at] >= 0 ? st[(size_t)succ[at]] : (ext[at] ? ext[at] : decimal);
       }
-      else if (!c->fallback_cycle && succ[path[k]] >= 0) {
-        c->fallback_style = st[(size_t)succ[path[k]]];
+      else if (c->system != GMARK_CSS_COUNTER_EXTENDS) {
+        c->resolved_system = c->system;
+        c->base = NULL;
       }
-      else if (!c->fallback_cycle && ext[path[k]]) {
-        c->fallback_style = ext[path[k]];
+      else if (c->extends_cycle) {
+        extend_counter(c, decimal);   /* "all of the counter styles participating in the cycle must be treated as if they were extending the decimal counter style" */
       }
-      state[path[k]] = 2;
+      else if (succ[at] >= 0) {
+        extend_counter(c, st[(size_t)succ[at]]);
+        taken[at] = c->has_fallback ? NULL : taken[(size_t)succ[at]];
+      }
+      else {
+        /* a style of a tree scope above, or a predefined one; an unknown name extends decimal */
+        const GMARK_CSS_Counter_Style * from = ext[at] ? ext[at] : decimal;
+        extend_counter(c, from);
+        /* the `fallback` of an author's rule above is a reference of that rule's tree; the user agent's names a style for whoever extends it */
+        taken[at] = c->has_fallback || !from->rule ? NULL : from->fallback_style;
+      }
+      state[at] = 2;
     }
   }
   gmark_allocator_free(&s->alloc, state);
@@ -660,58 +694,156 @@ static GMARK_CSS_Status walk_counters(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Counte
   return GMARK_CSS_OK;
 }
 
-/// The style of `name` in the nearest tree scope above `s` that has one: "if no relevant tree-scoped name is found, and the root is a shadow root, then repeat this search in the root's host's
-/// node tree (recursively)" (CSS Shadow Module 1). Only a frozen set has any.
-static const GMARK_CSS_Counter_Style * counter_above(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length) {
+/// The style the rules of this set give a name, or NULL.
+static GMARK_CSS_Counter_Style * counter_own(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length) {
+  const long i = ref_last(s->counters, s->ncounters, name, length, "", 0);
+  return i < 0 ? NULL : s->ents[s->counters[i].entry].typed;
+}
+
+/// What a name denotes from the set `s`: the style of the nearest tree scope that has a rule for it ("if no relevant tree-scoped name is found, and the root is a shadow root, then repeat
+/// this search in the root's host's node tree (recursively)", CSS Shadow Module 1), else the predefined one, as the outermost set's rules leave it. Only a frozen set has rules. `context` is
+/// that of the set whose rule it is, and of the outermost set for a predefined style.
+static const GMARK_CSS_Counter_Style * counter_find(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length, uint32_t * context) {
+  const GMARK_CSS_Counter_Style * ua = gmark_css_counter_style_predefined(name, length);
+  if (ua) {
+    name = ua->name.data;
+  }
+  const GMARK_CSS_Atrule_Set * root = NULL;
   size_t guard = 0;
-  for (const GMARK_CSS_Atrule_Set * p = s->parent; p && guard <= 4096; p = p->parent, guard++) {
+  for (const GMARK_CSS_Atrule_Set * p = s; p && guard <= 4096; p = p->parent, guard++) {
+    root = p;
     if (!p->frozen) {
       continue;
     }
-    const long i = ref_last(p->counters, p->ncounters, name, length, "", 0);
-    if (i >= 0) {
-      return p->ents[p->counters[i].entry].typed;
+    const GMARK_CSS_Counter_Style * c = counter_own(p, name, length);
+    if (c) {
+      if (context) {
+        *context = p->opt.context;
+      }
+      return c;
     }
   }
-  return NULL;
+  if (!ua) {
+    return NULL;
+  }
+  if (context && root) {
+    *context = root->opt.context;
+  }
+  for (size_t i = 0; root && root->frozen && i < root->nshadowed; i++) {
+    if (!name_cmp_raw(root->shadowed[i]->name.data, root->shadowed[i]->name.length, name, length)) {
+      return root->shadowed[i];
+    }
+  }
+  return ua;
 }
 
-/// Resolve the `extends` and `fallback` chains of the set's styles: within the set, and for a name the set does not define, in the sets above it. It may be run again (the parent of the set is
-/// given or changed after the freeze), so the fields it writes are cleared first.
-static GMARK_CSS_Status resolve_counters(GMARK_CSS_Atrule_Set * s) {
-  const size_t n = s->ncounters;
-  if (!n) {
+/// A set with no parent: the user agent's `lower-latin` extends `lower-alpha`, and its `cjk-earthly-branch` falls back to `cjk-decimal`, whichever rule the cascade gives those names
+/// ("the predefined ones always lose in the cascade"). Copy each predefined style that reaches a name of this set's rules, to resolve it with them.
+static GMARK_CSS_Status shadow_predefined(GMARK_CSS_Atrule_Set * s) {
+  bool taken[CSS_COUNTER_STYLE_PREDEFINED_COUNT] = {false};
+  size_t count = 0;
+  for (bool again = true; again;) {
+    again = false;
+    for (size_t i = 0; i < CSS_COUNTER_STYLE_PREDEFINED_COUNT; i++) {
+      const GMARK_CSS_Counter_Style * p = gmark_css_tbl_counter_styles[i];
+      if (taken[i] || counter_own(s, p->name.data, p->name.length)) {
+        continue;
+      }
+      const GMARK_CSS_String * refs[2] = {p->system == GMARK_CSS_COUNTER_EXTENDS ? &p->extends_name : NULL, p->has_fallback ? &p->fallback : NULL};
+      for (size_t r = 0; r < 2 && !taken[i]; r++) {
+        if (!refs[r]) {
+          continue;
+        }
+        bool reaches = counter_own(s, refs[r]->data, refs[r]->length) != NULL;
+        for (size_t k = 0; k < CSS_COUNTER_STYLE_PREDEFINED_COUNT && !reaches; k++) {
+          reaches = taken[k] && !name_cmp_raw(gmark_css_tbl_counter_styles[k]->name.data, gmark_css_tbl_counter_styles[k]->name.length, refs[r]->data, refs[r]->length);
+        }
+        if (reaches) {
+          taken[i] = true;
+          count++;
+          again = true;
+        }
+      }
+    }
+  }
+  if (!count) {
     return GMARK_CSS_OK;
   }
+  GMARK_CSS_Counter_Style ** list = css_arena_alloc(&s->h->arena, count * sizeof *list);
+  if (!list) {
+    return GMARK_CSS_E_OOM;
+  }
+  size_t w = 0;
+  for (size_t i = 0; i < CSS_COUNTER_STYLE_PREDEFINED_COUNT; i++) {
+    if (!taken[i]) {
+      continue;
+    }
+    list[w] = css_arena_alloc(&s->h->arena, sizeof **list);
+    if (!list[w]) {
+      return GMARK_CSS_E_OOM;
+    }
+    *list[w++] = *gmark_css_tbl_counter_styles[i];
+  }
+  s->shadowed = list;
+  s->nshadowed = count;
+  return GMARK_CSS_OK;
+}
+
+/// Resolve the `extends` and `fallback` chains of the set's styles: within the set, and for a name the set does not define, in the sets above it and the predefined styles. It may be run
+/// again (the parent of the set is given or changed after the freeze), so the fields it writes are cleared or rewritten.
+static GMARK_CSS_Status resolve_counters(GMARK_CSS_Atrule_Set * s) {
+  s->shadowed = NULL;
+  s->nshadowed = 0;
+  if (!s->ncounters) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Status status = s->parent ? GMARK_CSS_OK : shadow_predefined(s);
+  if (status != GMARK_CSS_OK) {
+    return status;
+  }
+  const size_t own = s->ncounters;
+  const size_t n = own + s->nshadowed;
   GMARK_CSS_Counter_Style ** st = gmark_allocator_malloc(&s->alloc, n * sizeof *st);
   long * succ = gmark_allocator_malloc(&s->alloc, n * sizeof *succ);
   const GMARK_CSS_Counter_Style ** ext = gmark_allocator_malloc(&s->alloc, n * sizeof *ext);
-  if (!st || !succ || !ext) {
-    gmark_allocator_free(&s->alloc, st);
-    gmark_allocator_free(&s->alloc, succ);
-    gmark_allocator_free(&s->alloc, ext);
-    return GMARK_CSS_E_OOM;
+  const GMARK_CSS_Counter_Style ** taken = gmark_allocator_calloc(&s->alloc, n, sizeof *taken);
+  if (!st || !succ || !ext || !taken) {
+    status = GMARK_CSS_E_OOM;
   }
-  for (size_t i = 0; i < n; i++) {
-    GMARK_CSS_Counter_Style * c = s->ents[s->counters[i].entry].typed;
-    c->extends_cycle = false;
-    c->fallback_cycle = false;
-    c->base = NULL;
-    c->fallback_style = NULL;
+  for (size_t i = 0; status == GMARK_CSS_OK && i < n; i++) {
+    st[i] = i < own ? s->ents[s->counters[i].entry].typed : s->shadowed[i - own];
+    st[i]->extends_cycle = false;
+    st[i]->fallback_cycle = false;
+    st[i]->fallback_style = NULL;
   }
-  GMARK_CSS_Status status = GMARK_CSS_OK;
   for (int pass = 0; pass < 2 && status == GMARK_CSS_OK; pass++) {
     for (size_t i = 0; i < n; i++) {
-      st[i] = s->ents[s->counters[i].entry].typed;
       const GMARK_CSS_String * nm = pass == 0 ? (st[i]->system == GMARK_CSS_COUNTER_EXTENDS ? &st[i]->extends_name : NULL) : &st[i]->fallback;
-      succ[i] = nm && nm->data ? ref_last(s->counters, n, nm->data, nm->length, "", 0) : -1;
-      ext[i] = nm && nm->data && succ[i] < 0 ? counter_above(s, nm->data, nm->length) : NULL;
+      succ[i] = -1;
+      ext[i] = NULL;
+      if (pass == 1 && taken[i]) {
+        ext[i] = taken[i];
+        continue;
+      }
+      if (!nm || !nm->data) {
+        continue;
+      }
+      succ[i] = ref_last(s->counters, own, nm->data, nm->length, "", 0);
+      for (size_t k = 0; succ[i] < 0 && k < s->nshadowed; k++) {
+        if (!name_cmp_raw(s->shadowed[k]->name.data, s->shadowed[k]->name.length, nm->data, nm->length)) {
+          succ[i] = (long)(own + k);
+        }
+      }
+      if (succ[i] < 0) {
+        ext[i] = s->parent ? counter_find(s->parent, nm->data, nm->length, NULL) : gmark_css_counter_style_predefined(nm->data, nm->length);
+      }
     }
-    status = walk_counters(s, st, succ, ext, pass);
+    status = walk_counters(s, st, n, succ, ext, taken, pass);
   }
   gmark_allocator_free(&s->alloc, st);
   gmark_allocator_free(&s->alloc, succ);
   gmark_allocator_free(&s->alloc, ext);
+  gmark_allocator_free(&s->alloc, taken);
   return status;
 }
 
@@ -1180,19 +1312,7 @@ const GMARK_CSS_Color_Profile * gmark_css_atrule_set_color_profile(const GMARK_C
 }
 
 const GMARK_CSS_Counter_Style * gmark_css_atrule_set_counter_style_in(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length, uint32_t * context) {
-  if (!name) {
-    return NULL;
-  }
-  GMARK_ATRULE_CHAIN(s, s) {
-    const long i = ref_last(s->counters, s->ncounters, name, length, "", 0);
-    if (i >= 0) {
-      if (context) {
-        *context = s->opt.context;
-      }
-      return s->ents[s->counters[i].entry].typed;
-    }
-  }
-  return NULL;
+  return s && name ? counter_find(s, name, length, context) : NULL;
 }
 
 const GMARK_CSS_Counter_Style * gmark_css_atrule_set_counter_style(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length) {

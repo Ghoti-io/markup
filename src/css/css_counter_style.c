@@ -30,6 +30,49 @@
 #include <ghoti.io/markup/css/css_counter_style.h>
 
 #include "css_atrule_internal.h"
+#include "css_counter_style_internal.h"
+
+/// Compare a name, ASCII lowercased, with a lowercase one.
+static int predefined_cmp(const char * name, size_t length, const GMARK_CSS_String * with) {
+  const size_t m = length < with->length ? length : with->length;
+  for (size_t i = 0; i < m; i++) {
+    const unsigned char a = (unsigned char)(name[i] >= 'A' && name[i] <= 'Z' ? name[i] + 32 : name[i]);
+    const unsigned char b = (unsigned char)with->data[i];
+    if (a != b) {
+      return a < b ? -1 : 1;
+    }
+  }
+  return length < with->length ? -1 : (length > with->length);
+}
+
+const GMARK_CSS_Counter_Style * gmark_css_counter_style_predefined(const char * name, size_t length) {
+  if (!name) {
+    return NULL;
+  }
+  size_t lo = 0, hi = CSS_COUNTER_STYLE_PREDEFINED_COUNT;
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+    const int c = predefined_cmp(name, length, &gmark_css_tbl_counter_styles[mid]->name);
+    if (!c) {
+      return gmark_css_tbl_counter_styles[mid];
+    }
+    if (c < 0) {
+      hi = mid;
+    }
+    else {
+      lo = mid + 1;
+    }
+  }
+  return NULL;
+}
+
+/// "The names defined in this specification are ASCII lowercased on parse wherever they are used as counter styles": a reference of a rule to one is kept in its lowercase spelling.
+static void lower_predefined(GMARK_CSS_String * name) {
+  const GMARK_CSS_Counter_Style * p = gmark_css_counter_style_predefined(name->data, name->length);
+  if (p) {
+    *name = p->name;
+  }
+}
 
 static GMARK_CSS_Counter_Symbol symbol_of(holder * h, const GMARK_CSS_Component_Value * v, bool * oom, const GMARK_Allocator * alloc) {
   GMARK_CSS_Counter_Symbol s;
@@ -84,7 +127,7 @@ static void group_span(const GMARK_CSS_Tree * t, size_t g, size_t * from, size_t
 }
 
 void gmark_css_counter_style_free(GMARK_CSS_Counter_Style * style) {
-  if (style) {
+  if (style && style->priv_) {   /* a predefined style is constant data */
     holder * h = style->priv_;
     const GMARK_Allocator a = h->alloc;
     holder_free(h);
@@ -155,6 +198,7 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
     }
     else if (c->system == GMARK_CSS_COUNTER_EXTENDS && b) {
       c->extends_name = copy_string(h, &b->value, &oom);
+      lower_predefined(&c->extends_name);
     }
   }
   gmark_css_tree_free(t);
@@ -248,7 +292,8 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
     const GMARK_CSS_Component_Value * a = next_sig(t->values, t->value_count, &i);
     const GMARK_CSS_Component_Value * b = next_sig(t->values, t->value_count, &i);
     int64_t len = 0;
-    if (read_int(a, &len) && len > 0 && b) {
+    if (read_int(a, &len) && len >= 0 && b) {
+      c->has_pad = true;
       c->pad_length = len > 0xFFFFFFFF ? 0xFFFFFFFFu : (uint32_t)len;
       c->pad_symbol = symbol_of(h, b, &oom, al);
     }
@@ -257,6 +302,7 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
   t = NULL;
   /* range */
   if (st == GMARK_CSS_OK && (st = css_atrule_tokens(rule, "range", &t)) == GMARK_CSS_OK && t) {
+    c->has_range = true;
     const size_t g = groups_of(t);
     if (g > max) {
       st = GMARK_CSS_E_LIMIT_DESCRIPTORS;
@@ -299,6 +345,8 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
     const GMARK_CSS_Component_Value * a = next_sig(t->values, t->value_count, &i);
     if (a) {
       c->fallback = copy_string(h, &a->value, &oom);
+      lower_predefined(&c->fallback);
+      c->has_fallback = true;
     }
   }
   gmark_css_tree_free(t);
@@ -306,6 +354,7 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
   {
     GMARK_CSS_Atrule_Descriptor d;
     if (gmark_css_atrule_descriptor_find(rule, "speak-as", 8, &d)) {
+      c->has_speak_as = true;
       c->speak_as = copy_string(h, &d.text, &oom);
     }
   }
@@ -330,6 +379,9 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
     break;
   case GMARK_CSS_COUNTER_EXTENDS:
     c->valid = c->extends_name.data != NULL;
+    break;
+  case GMARK_CSS_COUNTER_ALGORITHMIC:   /* only a predefined style: no rule writes it */
+    c->valid = false;
     break;
   }
   if (gmark_css_atrule_defines_nothing(rule)) {

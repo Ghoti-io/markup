@@ -150,11 +150,17 @@ GMARK_API const GMARK_CSS_Color_Profile * gmark_css_atrule_set_color_profile(con
 /** @brief As gmark_css_atrule_set_color_profile(), from the nearest tree scope that has the name (gmark_css_atrule_set_font_faces_in()). */
 GMARK_API const GMARK_CSS_Color_Profile * gmark_css_atrule_set_color_profile_in(const GMARK_CSS_Atrule_Set * set, const char * name, size_t length, uint32_t * context);
 
-/** @brief The `@counter-style` of this name (the last in the highest layer wins), its `extends` and `fallback` chains resolved. NULL: none. */
+/**
+ * @brief The counter style a name denotes: the `@counter-style` of this name (the last in the highest layer wins), else the predefined style (css_counter_style.h), its `extends` and `fallback` chains
+ *   resolved. A predefined name is ASCII case-insensitive. NULL: no such style, for which CSS uses `decimal`.
+ *
+ * A predefined style whose `extends` or `fallback` names a style that a rule of the outermost set defines refers to that rule's style (the user agent's rules lose in the cascade). Pointers are
+ * valid while the set is, and until gmark_css_atrule_set_set_parent() resolves it again.
+ */
 GMARK_API const GMARK_CSS_Counter_Style * gmark_css_atrule_set_counter_style(const GMARK_CSS_Atrule_Set * set, const char * name, size_t length);
 
 /** @brief As gmark_css_atrule_set_counter_style(), from the nearest tree scope that has the name (gmark_css_atrule_set_font_faces_in()). The `extends` and `fallback` chains of the style it returns
- *   were resolved in its own tree scope and the ones above it. */
+ *   were resolved in its own tree scope and the ones above it. `context` (may be NULL) is that of the set whose rule it is, and of the outermost set for a predefined style. */
 GMARK_API const GMARK_CSS_Counter_Style * gmark_css_atrule_set_counter_style_in(const GMARK_CSS_Atrule_Set * set, const char * name, size_t length, uint32_t * context);
 
 /**

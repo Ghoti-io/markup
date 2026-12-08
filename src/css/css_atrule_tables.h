@@ -318,7 +318,7 @@ static const css_atrule_property_rule css_atrule_property_rules[CSS_ATRULE_PROPE
 };
 
 /* the predefined counter style names, sorted: ASCII lowercased on parse wherever they are used as counter styles */
-#define CSS_COUNTER_STYLE_NAME_COUNT 55
+#define CSS_COUNTER_STYLE_NAME_COUNT 61
 static const char * const css_counter_style_names[CSS_COUNTER_STYLE_NAME_COUNT] = {
   "arabic-indic",
   "armenian",
@@ -342,13 +342,16 @@ static const char * const css_counter_style_names[CSS_COUNTER_STYLE_NAME_COUNT] 
   "hebrew",
   "hiragana",
   "hiragana-iroha",
+  "japanese",
   "japanese-formal",
   "japanese-informal",
   "kannada",
   "katakana",
   "katakana-iroha",
   "khmer",
+  "korean-hangul",
   "korean-hangul-formal",
+  "korean-hanja",
   "korean-hanja-formal",
   "korean-hanja-informal",
   "lao",
@@ -360,8 +363,10 @@ static const char * const css_counter_style_names[CSS_COUNTER_STYLE_NAME_COUNT] 
   "malayalam",
   "mongolian",
   "myanmar",
+  "nko-ordinal",
   "oriya",
   "persian",
+  "simp-chinese",
   "simp-chinese-formal",
   "simp-chinese-informal",
   "square",
@@ -369,6 +374,7 @@ static const char * const css_counter_style_names[CSS_COUNTER_STYLE_NAME_COUNT] 
   "telugu",
   "thai",
   "tibetan",
+  "trad-chinese",
   "trad-chinese-formal",
   "trad-chinese-informal",
   "upper-alpha",

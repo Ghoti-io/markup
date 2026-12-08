@@ -1,0 +1,546 @@
+#!/usr/bin/env python3
+"""Generate the predefined counter styles of CSS Counter Styles 3 from the pinned draft.
+
+Reads ``third_party/css/drafts/css-counter-styles-3.bs`` (the pin of tools/css/DRAFTS_COMMIT):
+
+  * every ``<pre class=stylesheet>`` block of the sections "Simple Predefined Counter Styles" and "Complex Predefined Counter Styles" (the normative ``@counter-style`` rules);
+  * what the draft says in prose instead of in a rule: the descriptors of the four Chinese styles and of ``ethiopic-numeric`` (whose counter strings are made by algorithms of
+    the draft), the negative signs of the Chinese styles (from the table of characters), the legacy value aliases, the dot of ``nko-ordinal`` and the glyphs of the two disclosure
+    styles (the draft gives no symbols in the rule; the characters are the ones its prose names). Each sentence is matched exactly once, so that a draft that changes them fails
+    here instead of being read past.
+
+and writes
+
+  * ``src/css/css_counter_style_predefined.c``: the styles as constant ``GMARK_CSS_Counter_Style`` data, ``extends`` and ``fallback`` resolved (nothing is parsed at run time);
+  * ``tests/css_counter_style_predefined_text.h``: the text of the draft's rules, which the unit tests read with the library's own ``@counter-style`` parser and compare to the data.
+
+It fails (exit 1) when the names it produced are not exactly those of tools/css/counter_style_names.tsv (the names lowercased on parse), when a rule or a sentence is not what it
+can read, or (``--check``) when a committed file is not what this writes. ``--controls`` makes each of those mistakes in a copy of the inputs and requires the report.
+
+Copyright 2026 by Corey Pennycuff
+"""
+
+import argparse
+import html
+import os
+import re
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+DRAFT_DEFAULT = os.path.join(ROOT, "third_party", "css", "drafts", "css-counter-styles-3.bs")
+NAMES_DEFAULT = os.path.join(HERE, "counter_style_names.tsv")
+SOURCE_DEFAULT = os.path.join(ROOT, "src", "css", "css_counter_style_predefined.c")
+TEXT_DEFAULT = os.path.join(ROOT, "tests", "css_counter_style_predefined_text.h")
+
+LICENSE = """/*
+ * SPDX-License-Identifier: LGPL-3.0-only
+ *
+ * Copyright (C) 2026 Corey Pennycuff
+ *
+ * This file is part of Ghoti.io Markup.
+ *
+ * Ghoti.io Markup is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License version 3 as
+ * published by the Free Software Foundation.
+ *
+ * Ghoti.io Markup is distributed in the hope that it will be useful, but
+ * WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+ * or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Lesser General Public
+ * License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+"""
+
+SYSTEMS = {"cyclic": "CYCLIC", "numeric": "NUMERIC", "alphabetic": "ALPHABETIC", "symbolic": "SYMBOLIC", "fixed": "FIXED", "additive": "ADDITIVE", "extends": "EXTENDS", "algorithmic": "ALGORITHMIC"}
+CHINESE = ["simp-chinese", "simp-chinese-formal", "trad-chinese", "trad-chinese-formal"]
+
+
+class Bad(Exception):
+    pass
+
+
+def once(pattern, text, what):
+    found = list(re.finditer(pattern, text, re.S))
+    if len(found) != 1:
+        raise Bad("the draft says %s %d times, not once" % (what, len(found)))
+    return found[0]
+
+
+# ---- a reader for the little CSS the draft's stylesheet blocks are written in --------------------------------------------------------------
+
+TOKEN = re.compile(r"""
+    (?P<comment>/\*.*?\*/) | (?P<space>\s+) | (?P<string>"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*') |
+    (?P<number>[+-]?\d+(?![\w-])) | (?P<at>@[A-Za-z-]+) | (?P<ident>(?:\\[0-9A-Fa-f]{1,6}\s?|\\[^0-9A-Fa-f\n]|[A-Za-z_]|-(?=[A-Za-z_-]|\\)|[^\x00-\x7f])(?:\\[0-9A-Fa-f]{1,6}\s?|\\[^0-9A-Fa-f\n]|[A-Za-z0-9_-]|[^\x00-\x7f])*) |
+    (?P<punct>[{}:;,])
+""", re.X | re.S)
+
+
+def unescape(s):
+    return re.sub(r"\\([0-9A-Fa-f]{1,6})\s?|\\(.)", lambda m: chr(int(m.group(1), 16)) if m.group(1) else m.group(2), s, flags=re.S)
+
+
+def tokens_of(css):
+    at = 0
+    while at < len(css):
+        m = TOKEN.match(css, at)
+        if not m:
+            raise Bad("a stylesheet block of the draft has text that is not CSS: %r" % css[at:at + 60])
+        at = m.end()
+        kind = m.lastgroup
+        if kind in ("comment", "space"):
+            continue
+        text = m.group()
+        if kind == "string":
+            yield ("string", unescape(text[1:-1]))
+        elif kind == "ident":
+            yield ("ident", unescape(text))
+        else:
+            yield (kind, text)
+
+
+def rules_of(css):
+    """[(name, {descriptor: [tokens]})] of the @counter-style rules."""
+    t = list(tokens_of(css))
+    i = 0
+    while i < len(t):
+        if t[i] != ("at", "@counter-style") or t[i + 1][0] != "ident" or t[i + 2] != ("punct", "{"):
+            raise Bad("expected an @counter-style rule, got %r" % (t[i:i + 3],))
+        name = t[i + 1][1]
+        i += 3
+        decls = {}
+        while t[i] != ("punct", "}"):
+            if t[i][0] != "ident" or t[i + 1] != ("punct", ":"):
+                raise Bad("expected a descriptor in %s, got %r" % (name, t[i:i + 2]))
+            key = t[i][1]
+            i += 2
+            value = []
+            while t[i] not in (("punct", ";"), ("punct", "}")):
+                value.append(t[i])
+                i += 1
+            if t[i] == ("punct", ";"):
+                i += 1
+            if key in decls:
+                raise Bad("%s writes %s twice" % (name, key))
+            decls[key] = value
+        i += 1
+        yield name, decls
+
+
+# ---- the draft ------------------------------------------------------------------------------------------------------------------------------
+
+def new_style(name):
+    return {"name": name, "system": "symbolic", "fixed_first": 1, "extends": None, "negative": None, "prefix": None, "suffix": None, "range": None, "has_range": False, "pad": None,
+            "fallback": None, "symbols": [], "additive": [], "speak_as": None, "algorithm": "NONE"}
+
+
+def symbol(token):
+    kind, text = token
+    if kind not in ("string", "ident"):
+        raise Bad("a <symbol> that is %s %r" % (kind, text))
+    return (text, kind == "string")
+
+
+def style_of(name, decls):
+    s = new_style(name)
+    for key, value in decls.items():
+        if key == "system":
+            s["system"] = value[0][1]
+            if s["system"] == "extends":
+                s["extends"] = value[1][1]
+            elif s["system"] == "fixed" and len(value) > 1:
+                s["fixed_first"] = int(value[1][1])
+            if s["system"] not in SYSTEMS:
+                raise Bad("%s has the system %r" % (name, s["system"]))
+        elif key == "symbols":
+            s["symbols"] = [symbol(v) for v in value]
+        elif key == "additive-symbols":
+            items = [v for v in value if v != ("punct", ",")]
+            if len(items) % 2 or any(w[0] != "number" for w in items[::2]):
+                raise Bad("%s has additive-symbols that are not pairs" % name)
+            s["additive"] = [(int(w[1]), symbol(v)) for w, v in zip(items[::2], items[1::2])]
+        elif key == "negative":
+            s["negative"] = [symbol(v) for v in value]
+        elif key in ("prefix", "suffix"):
+            s[key] = symbol(value[0])
+        elif key == "range":
+            s["has_range"] = True
+            if value != [("ident", "auto")]:
+                items = [v for v in value if v != ("punct", ",")]
+                s["range"] = [(items[i], items[i + 1]) for i in range(0, len(items), 2)]
+        elif key == "pad":
+            s["pad"] = (int(value[0][1]), symbol(value[1]))
+        elif key == "fallback":
+            s["fallback"] = value[0][1]
+        elif key == "speak-as":
+            s["speak_as"] = value[0][1]
+        else:
+            raise Bad("%s has the descriptor %r, which this does not read" % (name, key))
+    return s
+
+
+def section(text, start, end):
+    a = once(start, text, "the heading %r" % start).start()
+    b = once(end, text, "the heading %r" % end).start()
+    return text[a:b]
+
+
+def blocks_of(text):
+    """The text of the <pre class=stylesheet> blocks."""
+    out = []
+    for m in re.finditer(r"<pre\s+class=(?:'stylesheet'|\"stylesheet\"|stylesheet)\s*>(.*?)</pre>", text, re.S):
+        out.append(html.unescape(re.sub(r"</?bdo[^>]*>", "", m.group(1))))
+    return out
+
+
+def read_draft(path):
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    simple = section(text, r"<h2 id='predefined-counters'>", r"<h2 id='complex-predefined-counters'>")
+    cplx = section(text, r"<h2 id='complex-predefined-counters'>", r"<h2 id='additional-predefined'>")
+    stray = '(U+002D HYPHEN MINUS, surrounded by spaces)'
+    once(re.escape('suffix: " - "; ' + stray), cplx, "the nko-ordinal suffix and its parenthesis")
+    cplx = cplx.replace(" " + stray, "")
+    styles = {}
+    css = []
+    for part, is_complex in ((simple, False), (cplx, True)):
+        for block in blocks_of(part):
+            css.append(block)
+            for name, decls in rules_of(block):
+                if name in styles:
+                    raise Bad("the draft defines %s twice" % name)
+                s = style_of(name, decls)
+                if is_complex:
+                    s["speak_as"] = s["speak_as"] or "numbers"
+                styles[name] = s
+    once(r"All of the counter styles defined in this section have a <a lt='speak-as' descriptor>spoken form</a> of ''numbers''", cplx, "that the complex styles are spoken as numbers")
+
+    # the Chinese styles: an algorithm, and descriptors given in prose
+    m = once(r"For all of these counter styles,\s*the '@counter-style/suffix' is \"(.)\" U\+([0-9A-F]{4}),\s*the '@counter-style/fallback' is ''([a-z-]+)'',\s*the '@counter-style/range' is ''(-?\d+) (-?\d+)'',\s*"
+             r"and the '@counter-style/negative' value is given in the table of symbols for each style\.", cplx, "the descriptors of the Chinese styles")
+    if ord(m.group(1)) != int(m.group(2), 16):
+        raise Bad("the Chinese suffix and its code point differ")
+    row = once(r"<th scope=row>Negative Sign\s*((?:<td>\S U\+[0-9A-F]{4}\s*){4})", cplx, "the row of Chinese negative signs").group(1)
+    signs = [chr(int(h, 16)) for h in re.findall(r"U\+([0-9A-F]{4})", row)]
+    head = once(r"<th colspan=4 scope=col>Codepoints\s*<tr>\s*((?:<th>[a-z-]+\s*){4})", cplx, "the heads of the table of Chinese characters").group(1)
+    if re.findall(r"<th>([a-z-]+)", head) != CHINESE:
+        raise Bad("the table of Chinese characters has other columns")
+    for name, sign in zip(CHINESE, signs):
+        s = new_style(name)
+        s.update(system="algorithmic", suffix=(m.group(1), True), fallback=m.group(3), range=[(("number", m.group(4)), ("number", m.group(5)))], has_range=True,
+                 negative=[(sign, True)], speak_as="numbers", algorithm=name.upper().replace("-", "_"))
+        styles[name] = s
+    m = once(r"For this system, the name is \"ethiopic-numeric\",\s*the '@counter-style/range' is ''(\d+) infinite'',\s*the '@counter-style/suffix' is <code>\"/ \"</code> \(U\+002F SOLIDUS followed by a U\+0020 SPACE\),\s*"
+             r"and the rest of the descriptors have their initial value\.", cplx, "the descriptors of ethiopic-numeric")
+    s = new_style("ethiopic-numeric")
+    s.update(system="algorithmic", suffix=("/ ", True), range=[(("number", m.group(1)), ("ident", "infinite"))], has_range=True, speak_as="numbers", algorithm="ETHIOPIC_NUMERIC")
+    styles["ethiopic-numeric"] = s
+    once(r"append to that either a U\+0307 COMBINING DOT ABOVE \(if the final digit has the value 1\)\s*or a U\+0323 COMBINING DOT BELOW \(otherwise\)\.", cplx, "the dot of nko-ordinal")
+    styles["nko-ordinal"]["algorithm"] = "NKO_ORDINAL"
+
+    # the disclosure styles have no symbols in their rules: the characters the prose offers, for a left-to-right horizontal writing mode
+    closed = once(r"U\+([0-9A-F]{4}) BLACK RIGHT-POINTING SMALL TRIANGLE \(.\) for ''ltr'' elements", simple, "the closed disclosure glyph").group(1)
+    opened = once(r"while the ''disclosure-open'' style might use the character\s*U\+([0-9A-F]{4}) BLACK DOWN-POINTING SMALL TRIANGLE", simple, "the open disclosure glyph").group(1)
+    for name, code in (("disclosure-open", opened), ("disclosure-closed", closed)):
+        if styles[name]["symbols"]:
+            raise Bad("%s has symbols now" % name)
+        styles[name]["symbols"] = [(chr(int(code, 16)), True)]
+        styles[name]["algorithm"] = name.upper().replace("-", "_")
+
+    # the legacy value aliases: the same definition under the older name
+    block = once(r"The following \[=legacy value aliases=\] are also defined:\s*<ul [^>]*>(.*?)</ul>", cplx, "the list of legacy value aliases").group(1)
+    aliases = re.findall(r"<dfn>([a-z-]+)</dfn> is an alias for ''([a-z-]+)''", block)
+    if len(aliases) != block.count("<dfn>"):
+        raise Bad("an alias of the list is not read")
+    for alias, target in aliases:
+        if alias in styles or target not in styles:
+            raise Bad("the alias %s of %s cannot be made" % (alias, target))
+        styles[alias] = dict(styles[target], name=alias)
+    return styles, css
+
+
+# ---- extends, initial values, order ---------------------------------------------------------------------------------------------------------
+
+def resolve(styles):
+    """Apply `extends` and the initial values; return the names so that a style comes after those it points at."""
+    done = {}
+    order = []
+
+    def visit(name, trail):
+        if name in done:
+            return done[name]
+        if name in trail:
+            raise Bad("the predefined styles form a cycle at %s" % name)
+        if name not in styles:
+            raise Bad("a predefined style refers to %s, which is not one" % name)
+        written = styles[name]
+        s = dict(written)
+        base = None
+        if written["extends"]:
+            base = visit(written["extends"], trail | {name})
+            for key in ("negative", "prefix", "suffix", "pad", "speak_as", "fallback"):
+                if s[key] is None:
+                    s[key] = base[key]
+            if not s["has_range"]:
+                s["range"] = base["range"]
+            s["fixed_first"] = base["fixed_first"]
+            s["algorithm"] = base["algorithm"]
+            s["resolved_system"] = base["resolved_system"]
+            s["base"] = base["base"] or base["name"]
+        else:
+            s["resolved_system"] = s["system"]
+            s["base"] = None
+        s["written"] = written
+        fallback = s["fallback"] or "decimal"
+        s["fallback_style"] = name if fallback == name else visit(fallback, trail | {name})["name"]
+        if s["base"] is None:
+            need = {"cyclic": 1, "symbolic": 1, "fixed": 1, "alphabetic": 2, "numeric": 2}.get(s["system"])
+            if need and len(s["symbols"]) < need:
+                raise Bad("%s has too few symbols" % name)
+            weights = [w for w, _ in s["additive"]]
+            if s["system"] == "additive" and (not weights or weights != sorted(set(weights), reverse=True)):
+                raise Bad("%s has weights that are not strictly descending" % name)
+        done[name] = s
+        order.append(name)
+        return s
+
+    for name in styles:
+        visit(name, frozenset())
+    return done, order
+
+
+# ---- C ----------------------------------------------------------------------------------------------------------------------------------------
+
+def cbytes(text):
+    out = []
+    for b in text.encode("utf-8"):
+        if b == 0x22 or b == 0x5C:
+            out.append("\\" + chr(b))
+        elif 0x20 <= b < 0x7F:
+            out.append(chr(b))
+        else:
+            out.append("\\%03o" % b)
+    return '"%s"' % "".join(out)
+
+
+def cstring(text):
+    if text is None:
+        return "{NULL, 0}"
+    return "{%s, %d}" % (cbytes(text), len(text.encode("utf-8")))
+
+
+def csymbol(sym):
+    text, string = sym if sym is not None else (None, False)
+    return "{%s, %s}" % (cstring(text), "true" if string else "false")
+
+
+def ident(name):
+    return name.replace("-", "_")
+
+
+def bound(token):
+    kind, text = token
+    if kind == "ident" and text == "infinite":
+        return True, 0
+    return False, int(text)
+
+
+def emit_source(styles, order):
+    out = [LICENSE, """
+/* GENERATED by tools/css/gen-counter-styles.py from the pinned CSS Counter Styles 3 draft. Do not edit.
+ *
+ * The predefined counter styles: the `@counter-style` rules of the draft's user agent style sheet, and the styles it defines by algorithm. `extends` and `fallback` are
+ * resolved, and a descriptor an extending style does not write holds the value of the extended one.
+ */
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "css_counter_style_internal.h"
+"""]
+    for name in order:
+        s = styles[name]
+        w = s["written"]
+        c = ident(name)
+        if s["symbols"]:
+            out.append("\nstatic const GMARK_CSS_Counter_Symbol symbols_%s[] = {\n%s};\n" % (c, "".join("  %s,\n" % csymbol(x) for x in s["symbols"])))
+        if s["additive"]:
+            out.append("\nstatic const GMARK_CSS_Counter_Tuple additive_%s[] = {\n%s};\n" % (c, "".join("  {%d, %s},\n" % (weight, csymbol(x)) for weight, x in s["additive"])))
+        if s["range"]:
+            rows = []
+            for lo, hi in s["range"]:
+                li, lv = bound(lo)
+                ui, uv = bound(hi)
+                rows.append("  {%s, %s, %d, %d},\n" % ("true" if li else "false", "true" if ui else "false", lv, uv))
+            out.append("\nstatic const GMARK_CSS_Counter_Range ranges_%s[] = {\n%s};\n" % (c, "".join(rows)))
+        negative = s["negative"]
+        fields = [
+            ("name", cstring(name)),
+            ("system", "GMARK_CSS_COUNTER_%s" % SYSTEMS[s["system"]]),
+            ("fixed_first", "%d" % s["fixed_first"]),
+            ("extends_name", cstring(s["extends"])),
+            ("has_negative", "true" if w["negative"] is not None else "false"),
+            ("negative_prefix", csymbol(negative[0] if negative else ("-", True))),
+            ("negative_suffix", csymbol(negative[1] if negative and len(negative) > 1 else None)),
+            ("has_prefix", "true" if w["prefix"] is not None else "false"),
+            ("prefix", csymbol(s["prefix"])),
+            ("has_suffix", "true" if w["suffix"] is not None else "false"),
+            ("suffix", csymbol(s["suffix"] or (". ", True))),
+            ("has_range", "true" if w["has_range"] else "false"),
+            ("range_auto", "false" if s["range"] else "true"),
+            ("ranges", "ranges_%s" % c if s["range"] else "NULL"),
+            ("range_count", "%d" % len(s["range"] or [])),
+            ("has_pad", "true" if w["pad"] is not None else "false"),
+            ("pad_length", "%d" % (s["pad"][0] if s["pad"] else 0)),
+            ("pad_symbol", csymbol(s["pad"][1] if s["pad"] else ("", False))),
+            ("has_fallback", "true" if w["fallback"] is not None else "false"),
+            ("fallback", cstring(s["fallback"] or "decimal")),
+            ("symbols", "symbols_%s" % c if s["symbols"] else "NULL"),
+            ("symbol_count", "%d" % len(s["symbols"])),
+            ("additive", "additive_%s" % c if s["additive"] else "NULL"),
+            ("additive_count", "%d" % len(s["additive"])),
+            ("has_speak_as", "true" if w["speak_as"] is not None else "false"),
+            ("speak_as", cstring(s["speak_as"] or "auto")),
+            ("valid", "true"),
+            ("resolved_system", "GMARK_CSS_COUNTER_%s" % SYSTEMS[s["resolved_system"]]),
+            ("algorithm", "GMARK_CSS_COUNTER_ALGORITHM_%s" % s["algorithm"]),
+            ("base", "&style_%s" % ident(s["base"]) if s["base"] else "NULL"),
+            ("fallback_style", "&style_%s" % ident(s["fallback_style"])),
+        ]
+        out.append("\nstatic const GMARK_CSS_Counter_Style style_%s = {\n%s};\n" % (c, "".join("  .%s = %s,\n" % f for f in fields)))
+    names = sorted(order, key=lambda n: n.encode("utf-8"))
+    out.append("\n/* in the order of the names' bytes */\nconst GMARK_CSS_Counter_Style * const gmark_css_tbl_counter_styles[CSS_COUNTER_STYLE_PREDEFINED_COUNT] = {\n%s};\n"
+               % "".join("  &style_%s,\n" % ident(n) for n in names))
+    return "".join(out), names
+
+
+def emit_text(styles, css, names):
+    text = "\n".join(css)
+    lines = "".join("    %s\n" % cbytes(line + "\n") for line in text.split("\n"))
+    prose = sorted(n for n in names if not re.search(r"@counter-style %s\s*\{" % re.escape(n), text))
+    return "".join([LICENSE, """
+/* GENERATED by tools/css/gen-counter-styles.py from the pinned CSS Counter Styles 3 draft. Do not edit.
+ *
+ * The text of the draft's `@counter-style` rules, for the tests to read with the library's own parser, and the names of the predefined styles.
+ */
+
+#ifndef GMARK_TESTS_CSS_COUNTER_STYLE_PREDEFINED_TEXT_H
+#define GMARK_TESTS_CSS_COUNTER_STYLE_PREDEFINED_TEXT_H
+
+static const char kCounterStyleDraftRules[] =
+""", lines.rstrip("\n"), ";\n\n/* every predefined name */\nstatic const char * const kCounterStyleNames[] = {\n", "".join("    %s,\n" % cbytes(n) for n in names),
+                    "};\n\n/* those the draft gives no rule of their own: described in prose, or an alias */\nstatic const char * const kCounterStyleProseNames[] = {\n",
+                    "".join("    %s,\n" % cbytes(n) for n in prose), "};\n\n#endif\n"])
+
+
+def read_names(path):
+    with open(path, encoding="utf-8") as f:
+        return [line.strip() for line in f if line.strip() and not line.startswith("#")]
+
+
+def generate(draft, names_path):
+    styles, css = read_draft(draft)
+    resolved, order = resolve(styles)
+    source, names = emit_source(resolved, order)
+    listed = read_names(names_path)
+    missing = sorted(set(names) - set(listed))
+    extra = sorted(set(listed) - set(names))
+    if missing or extra or len(listed) != len(set(listed)):
+        raise Bad("counter_style_names.tsv is not the predefined names of the draft: missing %s, extra or repeated %s" % (missing, extra))
+    source = source.replace('#include "css_counter_style_internal.h"\n', '#include "css_counter_style_internal.h"\n\n_Static_assert(CSS_COUNTER_STYLE_PREDEFINED_COUNT == %d, "css_counter_style_internal.h has another count");\n' % len(names))
+    return source, emit_text(resolved, css, names), names
+
+
+def compare(path, want):
+    try:
+        with open(path, encoding="utf-8") as f:
+            have = f.read()
+    except OSError as e:
+        return ["%s: %s" % (path, e)]
+    return [] if have == want else ["%s is not what the generator writes: run tools/css/gen-counter-styles.py" % os.path.relpath(path, ROOT)]
+
+
+def check(args):
+    try:
+        source, text, _ = generate(args.draft, args.names)
+    except (Bad, OSError, IndexError, ValueError) as e:
+        return [str(e)]
+    return compare(args.source, source) + compare(args.text, text)
+
+
+def controls(args):
+    with open(args.draft, encoding="utf-8") as f:
+        draft = f.read()
+    with open(args.names, encoding="utf-8") as f:
+        names = f.read()
+    with open(args.source, encoding="utf-8") as f:
+        source = f.read()
+
+    def swap(text, old, new):
+        if old not in text:
+            raise SystemExit("control: %r is not in the input" % old)
+        return text.replace(old, new, 1)
+
+    cases = [
+        ("a symbol of a rule changes", "draft", swap(draft, "symbols: \\2022;", "symbols: \\2023;"), "is not what the generator writes"),
+        ("a rule disappears", "draft", swap(draft, "@counter-style cjk-heavenly-stem {", "@counter-style cjk-heavenly-stems {"), "counter_style_names.tsv"),
+        ("an alias disappears", "draft", swap(draft, "* <dfn>cjk-ideographic</dfn> is an alias for ''trad-chinese''", ""), "counter_style_names.tsv"),
+        ("the Chinese range is reworded", "draft", swap(draft, "the '@counter-style/range' is ''-9999 9999'',", "the range is wide,"), "the descriptors of the Chinese styles"),
+        ("a descriptor appears that is not read", "draft", swap(draft, "symbols: \\2022;", "symbols: \\2022; additive: 1;"), "which this does not read"),
+        ("a name is missing from the list", "names", swap(names, "\nlower-roman\n", "\n"), "counter_style_names.tsv"),
+        ("a name of the list is not predefined", "names", names + "lower-klingon\n", "counter_style_names.tsv"),
+        ("the generated source is edited", "source", source + "\n/* edited */\n", "is not what the generator writes"),
+    ]
+    bad = 0
+    with tempfile.TemporaryDirectory() as d:
+        for label, which, content, expect in cases:
+            path = os.path.join(d, which)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+            changed = argparse.Namespace(**vars(args))
+            setattr(changed, which, path)
+            found = check(changed)
+            if not any(expect in problem for problem in found):
+                print("control NOT seen: %s (%s)" % (label, found), file=sys.stderr)
+                bad += 1
+    print("gen-counter-styles: %d of %d controls seen" % (len(cases) - bad, len(cases)))
+    return 1 if bad else 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--draft", default=DRAFT_DEFAULT)
+    ap.add_argument("--names", default=NAMES_DEFAULT)
+    ap.add_argument("--source", default=SOURCE_DEFAULT)
+    ap.add_argument("--text", default=TEXT_DEFAULT)
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--controls", action="store_true")
+    args = ap.parse_args()
+    if args.check:
+        problems = check(args)
+        for p in problems:
+            print(p, file=sys.stderr)
+        if problems:
+            return 1
+        print("gen-counter-styles: the committed files are what the pinned draft makes")
+    if args.controls:
+        return controls(args)
+    if not args.check:
+        source, text, names = generate(args.draft, args.names)
+        with open(args.source, "w", encoding="utf-8") as f:
+            f.write(source)
+        with open(args.text, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("gen-counter-styles: %d predefined styles" % len(names))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Bad as e:
+        print(e, file=sys.stderr)
+        sys.exit(1)

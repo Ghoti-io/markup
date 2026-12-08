@@ -1,4 +1,4 @@
-# tools/css/gen-atrule-tables.py: the predefined counter style names of CSS Counter Styles 3 (sections 6 and 7, read 2026-10-29). "The names defined in this specification are ASCII lowercased on parse wherever they are
+# tools/css/gen-atrule-tables.py: the predefined counter style names of CSS Counter Styles 3 (sections 6 and 7 of the pinned draft; tools/css/gen-counter-styles.py requires the list to be exactly what the draft defines). "The names defined in this specification are ASCII lowercased on parse wherever they are
 # used as counter styles" (2.1), so `DECIMAL` is `decimal` and `Foo` stays `Foo`. One name a line.
 decimal
 decimal-leading-zero
@@ -44,14 +44,20 @@ disclosure-open
 disclosure-closed
 cjk-earthly-branch
 cjk-heavenly-stem
+japanese
 japanese-informal
 japanese-formal
+korean-hangul
 korean-hangul-formal
+korean-hanja
 korean-hanja-informal
 korean-hanja-formal
+simp-chinese
 simp-chinese-informal
 simp-chinese-formal
+trad-chinese
 trad-chinese-informal
 trad-chinese-formal
 cjk-ideographic
 ethiopic-numeric
+nko-ordinal

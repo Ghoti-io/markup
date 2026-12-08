@@ -4,8 +4,8 @@
 # GMARK_CSS_HTML_UA_CSS_MODULES, in the order of the rows.
 #
 # Dispositions: sheet (in the sheet); informative (an appendix or sample the draft marks informative); not-a-rule (prose that states no rule of its own); unstated (the draft asks
-# for rules and writes none); open-issue (an issue of the draft, not a requirement); in-html-sheet (the HTML Standard's sheet has it); not-implemented (a part of a module the
-# library does not implement); unvetted (a rule of a section that the draft itself says is not vetted, and that the browsers contradict).
+# for rules and writes none); open-issue (an issue of the draft, not a requirement); in-html-sheet (the HTML Standard's sheet has it); predefined-data (the rules are not style
+# rules of the sheet: the library has them as the predefined counter styles tools/css/gen-counter-styles.py writes); not-implemented (a part of a module the library does not implement); unvetted (a rule of a section that the draft itself says is not vetted, and that the browsers contradict).
 css-lists-3.bs	UAs must add the following rule to their default style sheet:	sheet	::marker
 css-pseudo-4.bs	The following additions are recommended for the default UA stylesheet:	sheet	spelling and grammar errors (recommended)
 css-ui-4.bs	The following additions are made to the UA stylesheet for HTML:	sheet	user-select of controls
@@ -85,6 +85,6 @@ mediaqueries-5.bs	in all stylesheets applied to an	not-a-rule	preference overrid
 mediaqueries-5.bs	* Removed the user agent style sheet rule	not-a-rule	a changelog: there is no rule for inverted-colors
 mediaqueries-5.bs	Added a UA style sheet rule for	not-a-rule	a changelog of the rule that was removed again
 css-counter-styles-3.bs	the UA stylesheet occurs before any other stylesheets,	not-a-rule	a note on the cascade of counter styles
-css-counter-styles-3.bs	UAs must include it in their UA stylesheet	not-implemented	the simple predefined counter styles
-css-counter-styles-3.bs	UAs must include these in their UA stylesheet	not-implemented	the complex predefined counter styles
+css-counter-styles-3.bs	UAs must include it in their UA stylesheet	predefined-data	the simple predefined counter styles
+css-counter-styles-3.bs	UAs must include these in their UA stylesheet	predefined-data	the complex predefined counter styles
 css-counter-styles-3.bs	<h2 id='ua-stylesheet'>	informative	a sample style sheet for HTML, which the Rendering section governs

@@ -41,9 +41,14 @@ keyframes-scope-one-set-for-every-tree	cssom_index.c	    if (c->v[i].context == 
 keyframes-scope-found-in-the-wrong-tree	css_atrule_set.c	        *context = s->opt.context;\n      }\n      return s->ents[s->frames[i].entry].typed;	        *context = 0;\n      }\n      return s->ents[s->frames[i].entry].typed;	atruleset
 fontface-scope-search-stops-at-the-own-tree	css_atrule_set.c	    const long last = ref_last(s->faces, s->nfaces, key, kl, "", 0);\n    if (last < 0) {\n      continue;	    const long last = ref_last(s->faces, s->nfaces, key, kl, "", 0);\n    if (last < 0) {\n      return 0;	atruleset
 fontface-scope-found-in-the-wrong-tree	css_atrule_set.c	      *context = s->opt.context;\n    }\n    return total;	      *context = 0;\n    }\n    return total;	atruleset
-counter-style-extends-not-searched-above	css_atrule_set.c	      ext[i] = nm && nm->data && succ[i] < 0 ? counter_above(s, nm->data, nm->length) : NULL;	      ext[i] = NULL;	atruleset
+counter-style-extends-not-searched-above	css_atrule_set.c	        ext[i] = s->parent ? counter_find(s->parent, nm->data, nm->length, NULL) : gmark_css_counter_style_predefined(nm->data, nm->length);	        ext[i] = gmark_css_counter_style_predefined(nm->data, nm->length);	atruleset
 counter-style-set-parent-does-not-resolve-again	css_atrule_set.c	  return s->frozen ? resolve_counters(s) : GMARK_CSS_OK;	  return GMARK_CSS_OK;	atruleset
-counter-style-resolve-keeps-what-it-wrote-before	css_atrule_set.c	    c->extends_cycle = false;\n    c->fallback_cycle = false;\n    c->base = NULL;\n    c->fallback_style = NULL;\n		atruleset
+counter-style-resolve-keeps-what-it-wrote-before	css_atrule_set.c	    st[i]->extends_cycle = false;\n    st[i]->fallback_cycle = false;\n		atruleset
+counter-style-predefined-not-found	css_atrule_set.c	  if (!ua) {\n    return NULL;\n  }	  if (!ua || ua) {\n    return NULL;\n  }	atruleset
+counter-style-predefined-references-not-replaced	css_atrule_set.c	s->parent ? GMARK_CSS_OK : shadow_predefined(s);	s->ncounters ? GMARK_CSS_OK : shadow_predefined(s);	atruleset
+counter-style-extends-takes-no-suffix	css_atrule_set.c	  if (!c->has_suffix) {\n    c->suffix = from->suffix;	  if (!c->has_suffix && !from) {\n    c->suffix = from->suffix;	atruleset
+counter-style-inherited-fallback-moves-tree	css_atrule_set.c	        taken[at] = c->has_fallback || !from->rule ? NULL : from->fallback_style;	        taken[at] = NULL;	atruleset
+counter-style-fallback-loop-cut	css_atrule_set.c	        c->fallback_style = succ[at] >= 0 ? st[(size_t)succ[at]] : (ext[at] ? ext[at] : decimal);	        c->fallback_style = succ[at] >= 0 && !c->fallback_cycle ? st[(size_t)succ[at]] : (ext[at] ? ext[at] : decimal);	atruleset
 computed-context-not-inherited	css_compute.c	  if (*set && st->parent && st->parent->vals[id - 1] == *set) {\n    context = gmark_css_computed_declaration_context(st->parent, id);\n  }\n		scope
 computed-context-of-a-declaration-not-recorded	css_compute.c	  return status == GMARK_CSS_OK ? context_record(st, id, out, it.context) : status;	  return status == GMARK_CSS_OK ? context_record(st, id, out, 0) : status;	scope
 computed-context-of-a-logical-member-not-recorded	css_compute.c	      if (member != deciding) {\n        const GMARK_CSS_Status cs = context_store(	      if (0 && member != deciding) {\n        const GMARK_CSS_Status cs = context_store(	scope

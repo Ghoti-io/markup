@@ -83,7 +83,7 @@ EXPECTED = {"standard": 19, "quirks": 5, "iso-8859-8": 1, "presentational-hints"
 
 MODULES_ENUM = "GMARK_CSS_HTML_UA_CSS_MODULES"
 MODULES_NAMESPACES = '@namespace html "http://www.w3.org/1999/xhtml";\n@namespace svg "http://www.w3.org/2000/svg";\n'
-DISPOSITIONS = ("sheet", "informative", "not-a-rule", "unstated", "open-issue", "in-html-sheet", "not-implemented", "unvetted")
+DISPOSITIONS = ("sheet", "informative", "not-a-rule", "unstated", "open-issue", "in-html-sheet", "predefined-data", "not-implemented", "unvetted")
 
 # A line of a draft that speaks of a user agent's style sheet: the denominator of the inventory.
 UA_SHEET_LINE = re.compile(

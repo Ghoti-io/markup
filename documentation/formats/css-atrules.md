@@ -54,8 +54,23 @@ Each `_from_atrule()` reads the canonical text of the descriptors and returns an
    order. `gmark_css_atrule_set_feature_values()` gives the merge of every `@font-feature-values` rule for a family (a later name replaces an earlier one, per type; names sorted).
    `gmark_css_atrule_set_page_collect()` gives the `@page` rules that match a page in the order of the page cascade: layer rank, then specificity, then place.
 
-A counter style's `extends` chain is followed to a base (a cycle makes each style on it extend `decimal`: `extends_cycle`, `resolved_system` numeric), and its `fallback` chain is followed
-with a cycle cut at its first repeat (`fallback_cycle`). Both walks are linear in the number of styles however long the chains.
+A counter style's `extends` chain is followed to a base (a cycle makes each style on it extend `decimal`: `extends_cycle`, `resolved_system` numeric), and a descriptor the style does not write
+holds the extended style's value. `fallback_style` is the style `fallback` names, `decimal` for an unknown name, never NULL; a loop of fallbacks is not an error, so whoever follows them watches for one
+(`fallback_cycle` marks the styles that are on a loop). Both walks are linear in the number of styles however long the chains.
+
+**Predefined counter styles.** The 61 names of CSS Counter Styles 3 (the "Simple" and "Complex Predefined Counter Styles", the legacy aliases among them) are constant data,
+generated from the draft's own `@counter-style` rules by `tools/css/gen-counter-styles.py` (`make check-css-counter-styles`): `gmark_css_counter_style_predefined()` gives the user agent's
+definition, and a lookup in a set gives it where no rule of the author's has the name. `decimal`, `disc`, `circle`, `square`, `disclosure-open` and `disclosure-closed` cannot be defined by a
+rule. The styles the draft makes by an algorithm have the system `GMARK_CSS_COUNTER_ALGORITHMIC` and `algorithm` says which (the four Chinese styles and `ethiopic-numeric`); `nko-ordinal`
+adds a dot, and the disclosure glyphs turn with the writing mode (`css_counter_style.h`). Choices where the draft leaves one, or browsers differ:
+
+- A predefined style that names another (`lower-latin` extends `lower-alpha`, `cjk-earthly-branch` falls back to `cjk-decimal`) means the style the document's rules give that name ("the
+  predefined ones always lose in the cascade"), not one a shadow tree defines. Firefox does the same in a document; Chromium keeps the user agent's.
+- An author's style that extends a predefined one resolves the `fallback` it takes from it in its own tree scope, as Chromium does; the `fallback` taken from an author's style of a tree above
+  keeps the meaning it had in that tree.
+- The draft calls `japanese-informal` and the others "legacy value aliases". Here they are names of the same definition that are kept as written (neither Chromium nor Firefox knows the names
+  they alias), so a rule for `japanese` does not replace `japanese-informal`.
+- The extended ranges of the longhand East Asian styles are optional in the draft and not claimed. The "Ready-made Counter Styles" the draft also asks for are not predefined.
 
 Names are scoped to the set's `context` (one set for the document and one for each shadow tree). Container names are not.
 
