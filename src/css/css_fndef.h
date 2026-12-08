@@ -66,6 +66,7 @@ typedef struct css_fn_def {
   char * own_text;                 ///< The text the copy was read from (for telling whether a rule changed), when there is a copy.
   size_t own_len;
   GMARK_CSS_Tree * own_tree;       ///< The copy of the rule that `rule` is in, when the set was asked to own its rules (GMARK_CSS_Function_Options::own_rules).
+  uint8_t origin;                  ///< GMARK_CSS_Origin of the sheet it was read from.
   uint32_t layer;                  ///< GMARK_CSS_Layer_Id, in the layer registry of `context`.
   uint32_t context;                ///< The tree-scope context of the sheet that holds the rule (0: the document's): "The name of a @function rule is a tree-scoped name".
   size_t sheet;

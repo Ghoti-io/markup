@@ -216,6 +216,10 @@ GMARK_API GMARK_CSS_Status gmark_cssom_scope_adopted_set(GMARK_CSSOM_Scope * sco
  * @brief Register a compiled sheet of the user-agent or user origin (they are immutable and the caller's: no CSSOM object stands for them). The index takes them first, in order of
  *   registration. The sheet is retained. One `SHEET_ADDED` with no sheet object.
  *
+ * The rules of the sheet that define a name (`@keyframes`, `@property`, those inside `@private` included, `@function`, `@mixin`, `@counter-style`), and those of the sheets it imported when
+ * it was compiled, are read as the author's are (css_cssom_computed.h), under the document's conditions and below the author's. An `@apply` of the registered sheet itself was expanded when it
+ * was compiled, with the mixins its compile was given. `@font-face`, `@page` and the other at-rules the document has no lookup for are not read.
+ *
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (NULL, an origin that is neither); GMARK_CSS_E_INVALID_STATE (the sheet is registered already); GMARK_CSS_E_REENTRANT; GMARK_CSS_E_LIMIT_CSSOM;
  *   GMARK_CSS_E_OOM.
  */

@@ -1240,7 +1240,7 @@ static void found_layer(void * user, const GMARK_CSS_Rule * rule, GMARK_CSS_Laye
   }
 }
 
-GMARK_CSS_Status css_layer_declare_import(GMARK_CSS_Layer_Registry * registry, GMARK_Allocator * alloc, GMARK_CSS_Layer_Id parent, const char * name, size_t length,
+GMARK_CSS_Status css_layer_declare_import(GMARK_CSS_Layer_Registry * registry, GMARK_Allocator * alloc, GMARK_CSS_Origin origin, GMARK_CSS_Layer_Id parent, const char * name, size_t length,
     GMARK_CSS_Layer_Id * out, bool * valid) {
   *valid = false;
   /* the name is read as the prelude of an `@layer` block, which is what the import makes of it (an empty one: an anonymous layer, a new one) */
@@ -1263,7 +1263,7 @@ GMARK_CSS_Status css_layer_declare_import(GMARK_CSS_Layer_Registry * registry, G
     memset(&o, 0, sizeof o);
     o.user = &f;
     o.on_layer = found_layer;
-    st = gmark_css_cascade_collect_layers(registry, GMARK_CSS_ORIGIN_AUTHOR, parent, tree, &o, NULL);
+    st = gmark_css_cascade_collect_layers(registry, origin, parent, tree, &o, NULL);
     if (st == GMARK_CSS_OK && f.found) {
       *out = f.layer;
       *valid = true;

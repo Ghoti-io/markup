@@ -308,6 +308,22 @@ static GMARK_CSS_Status walk_live(css_core * core, live_fn fn, void * user) {
   return st;
 }
 
+/// Call `fn` for the sheets registered for the user-agent origin, then those of the user origin, each in the order they were registered: the cascade order of their rules, which is before
+/// that of every author sheet.
+typedef GMARK_CSS_Status (*registered_fn)(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin);
+
+static GMARK_CSS_Status walk_registered(css_core * core, registered_fn fn, void * user) {
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t pass = 0; pass < 2 && st == GMARK_CSS_OK; pass++) {
+    for (size_t i = 0; i < core->nregs && st == GMARK_CSS_OK; i++) {
+      if ((core->regs[i].origin == GMARK_CSS_ORIGIN_USER_AGENT) == (pass == 0)) {
+        st = fn(core, user, core->regs[i].sheet, core->regs[i].origin);
+      }
+    }
+  }
+  return st;
+}
+
 static GMARK_CSS_Status add_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
   return add_live(core, (GMARK_CSS_Rule_Index *)user, sheet, scope, implicit_root);
 }
@@ -354,6 +370,10 @@ static GMARK_CSS_Status build(css_core * core, GMARK_CSS_Rule_Index ** out) {
 
 /* ---- the registrations of the @property rules ------------------------------------------------------------------------------------------------- */
 
+static GMARK_CSS_Status collect_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  return css_compiled_collect_properties(core, sheet, origin, (GMARK_CSS_At_Property_Set **)user);
+}
+
 static GMARK_CSS_Status collect_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
   (void)scope;
   (void)implicit_root;
@@ -365,11 +385,14 @@ static GMARK_CSS_Status collect_live_fn(css_core * core, void * user, css_sheet 
   return css_sheet_collect_properties(core, sheet, (GMARK_CSS_At_Property_Set **)user);
 }
 
-/// The registrations the rules of the sheets that take part make, in cascade order ("if multiple valid @property rules are defined for the same name, the last one wins"): the sheets
-/// of the user-agent and user origins are compiled sheets without their rules, so they register nothing. NULL when no sheet has a rule that can hold one.
+/// The registrations the rules of the sheets that take part make, in cascade order ("if multiple valid @property rules are defined for the same name, the last one wins"): the user-agent
+/// sheets, the user sheets, then the author's. NULL when no sheet has a rule that can hold one.
 static GMARK_CSS_Status build_properties(css_core * core, GMARK_CSS_At_Property_Set ** out) {
   GMARK_CSS_At_Property_Set * set = NULL;
-  const GMARK_CSS_Status st = walk_live(core, collect_live_fn, &set);
+  GMARK_CSS_Status st = walk_registered(core, collect_registered_fn, &set);
+  if (st == GMARK_CSS_OK) {
+    st = walk_live(core, collect_live_fn, &set);
+  }
   if (st != GMARK_CSS_OK) {
     gmark_css_at_property_set_free(set);
     return st;
@@ -379,6 +402,10 @@ static GMARK_CSS_Status build_properties(css_core * core, GMARK_CSS_At_Property_
 }
 
 /* ---- the functions of the @function rules ----------------------------------------------------------------------------------------------------------- */
+
+static GMARK_CSS_Status collect_functions_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  return css_compiled_collect_functions(core, sheet, origin, (GMARK_CSS_Function_Set **)user);
+}
 
 static GMARK_CSS_Status collect_functions_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
   (void)implicit_root;
@@ -399,7 +426,10 @@ static uint32_t scope_parent_context(const css_scope * scope) {
 /// which tree scope is nested in which (what a call finds: gmark_css_function_set_link()). NULL when no sheet defines one.
 static GMARK_CSS_Status build_functions(css_core * core, GMARK_CSS_Function_Set ** out) {
   GMARK_CSS_Function_Set * set = NULL;
-  GMARK_CSS_Status st = walk_live(core, collect_functions_live_fn, &set);
+  GMARK_CSS_Status st = walk_registered(core, collect_functions_registered_fn, &set);
+  if (st == GMARK_CSS_OK) {
+    st = walk_live(core, collect_functions_live_fn, &set);
+  }
   for (size_t i = 0; st == GMARK_CSS_OK && set && i < core->nscopes; i++) {
     const css_scope * scope = core->scopes[i];
     if (scope->context != 0) {
@@ -445,6 +475,11 @@ static GMARK_CSS_Status collect_mixins_live_fn(css_core * core, void * user, css
   return css_mixin_scan_sheet(w->scan, sheet);
 }
 
+static GMARK_CSS_Status collect_mixins_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  (void)core;
+  return css_mixin_scan_compiled((css_mixin_scan *)user, sheet, origin);
+}
+
 GMARK_CSS_Status css_index_mixin_scan(css_core * core, css_sheet * target, css_mixin_scan ** out) {
   css_mixin_scan * scan = NULL;
   GMARK_CSS_Status st = css_mixin_scan_new(core, &scan);
@@ -469,7 +504,8 @@ GMARK_CSS_Status css_index_mixin_scan(css_core * core, css_sheet * target, css_m
     }
   }
   bool part = false;
-  if (scope) {
+  st = walk_registered(core, collect_mixins_registered_fn, scan);   /* the mixins of the user-agent and user sheets are every sheet's, before the author's */
+  if (st == GMARK_CSS_OK && scope) {
     st = takes_part(core, root, &part);
   }
   if (st == GMARK_CSS_OK && (!scope || !part)) {
@@ -534,6 +570,12 @@ static GMARK_CSS_Status slot_for(css_core * core, kf_collect * c, uint32_t conte
   return GMARK_CSS_OK;
 }
 
+static GMARK_CSS_Status keyframes_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  kf_slot * slot = NULL;
+  const GMARK_CSS_Status st = slot_for(core, (kf_collect *)user, 0, &slot);
+  return st != GMARK_CSS_OK ? st : css_compiled_collect_keyframes(core, sheet, origin, &slot->set);
+}
+
 static GMARK_CSS_Status keyframes_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
   (void)implicit_root;
   kf_collect * c = user;
@@ -556,7 +598,10 @@ static GMARK_CSS_Status keyframes_live_fn(css_core * core, void * user, css_shee
 /// (NULL when none of its sheets has one) and `*scopes`, `*nscopes` the others.
 static GMARK_CSS_Status build_keyframes(css_core * core, GMARK_CSS_Atrule_Set ** doc, GMARK_CSS_Atrule_Set *** scopes, size_t * nscopes) {
   kf_collect c = {NULL, 0, 0};
-  GMARK_CSS_Status st = walk_live(core, keyframes_live_fn, &c);
+  GMARK_CSS_Status st = walk_registered(core, keyframes_registered_fn, &c);
+  if (st == GMARK_CSS_OK) {
+    st = walk_live(core, keyframes_live_fn, &c);
+  }
   for (size_t i = 0; st == GMARK_CSS_OK && i < c.n; i++) {
     if (c.v[i].set) {
       st = gmark_css_atrule_set_freeze(c.v[i].set);
@@ -675,6 +720,12 @@ static GMARK_CSS_Status current(css_core * core, const GMARK_CSS_Rule_Index ** o
 
 /* ---- the @counter-style rules --------------------------------------------------------------------------------------------------------------------- */
 
+static GMARK_CSS_Status counters_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  kf_slot * slot = NULL;
+  const GMARK_CSS_Status st = slot_for(core, (kf_collect *)user, 0, &slot);
+  return st != GMARK_CSS_OK ? st : css_compiled_collect_counter_styles(core, sheet, origin, &slot->set);
+}
+
 static GMARK_CSS_Status counters_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
   (void)implicit_root;
   kf_collect * c = user;
@@ -766,7 +817,10 @@ static GMARK_CSS_Status counter_signature(css_core * core, const kf_slot * v, si
 /// document's rules for that name, and no shadow tree's), each linked to the nearest above it, the outer ones first.
 static GMARK_CSS_Status build_counter_styles(css_core * core) {
   kf_collect c = {NULL, 0, 0};
-  GMARK_CSS_Status st = walk_live(core, counters_live_fn, &c);
+  GMARK_CSS_Status st = walk_registered(core, counters_registered_fn, &c);
+  if (st == GMARK_CSS_OK) {
+    st = walk_live(core, counters_live_fn, &c);
+  }
   /* drop the sets that hold no rule; keep room for the document's */
   size_t n = 0;
   bool document = false;

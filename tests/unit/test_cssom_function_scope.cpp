@@ -949,4 +949,32 @@ TEST(CssomCounterStyle, AnAllocationFailureIsAStatusAndLeavesTheNextCallToAnswer
   EXPECT_GT(refused, 20);
 }
 
+// The names of the user-agent and user sheets are every tree's: they are found from a shadow tree that defines none, however many trees with no sheet are between, and a name an author's tree
+// defines is that tree's.
+TEST(CssomFunctionScope, TheNamesOfARegisteredSheetAreFoundFromEveryShadowTree) {
+  Sw w;
+  const std::string text = "@function --a() { result: 7px; } @mixin --m { --mixed: yes; }";
+  GMARK_CSS_Tree * tree = nullptr;
+  ASSERT_EQ(gmark_css_parse_stylesheet(text.data(), text.size(), nullptr, &tree, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Sheet * user = nullptr;
+  ASSERT_EQ(gmark_css_sheet_compile(tree, R(), nullptr, &user, nullptr), GMARK_CSS_OK);
+  gmark_css_tree_free(tree);
+  ASSERT_EQ(gmark_cssom_document_register_sheet(w.doc->d, GMARK_CSS_ORIGIN_USER, user, nullptr), GMARK_CSS_OK);
+  const int host = w.t.add(0, "div", "host");
+  const int outer = w.shadow(host);
+  const int middle = w.t.add_in_shadow(outer, "div", "middle");
+  const int inner = w.shadow(middle);
+  const int target = w.t.add_in_shadow(inner, "div", "target");
+  w.sheet(inner, "#target { --actual: --a(); @apply --m; }");
+  EXPECT_EQ(w.get(target, "--actual"), "7px");
+  EXPECT_EQ(w.get(target, "--mixed"), "yes");
+  w.sheet(0, "@function --a() { result: 8px; } @mixin --m { --mixed: document; }");
+  EXPECT_EQ(w.get(target, "--actual"), "8px");
+  EXPECT_EQ(w.get(target, "--mixed"), "document");
+  w.sheet(inner, "@function --a() { result: 9px; } @mixin --m { --mixed: own; }");
+  EXPECT_EQ(w.get(target, "--actual"), "9px");
+  EXPECT_EQ(w.get(target, "--mixed"), "own");
+  gmark_css_sheet_free(user);
+}
+
 }  // namespace

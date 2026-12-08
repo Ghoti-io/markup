@@ -36,8 +36,13 @@
 #include <stddef.h>
 
 /// The layer an `@import` with `layer` or `layer(name)` names under `parent`, declared in `registry` ("" is an anonymous one, a new one each time). `*valid` is false for a name that is none.
-GMARK_CSS_Status css_layer_declare_import(GMARK_CSS_Layer_Registry * registry, GMARK_Allocator * alloc, GMARK_CSS_Layer_Id parent, const char * name, size_t length,
+GMARK_CSS_Status css_layer_declare_import(GMARK_CSS_Layer_Registry * registry, GMARK_Allocator * alloc, GMARK_CSS_Origin origin, GMARK_CSS_Layer_Id parent, const char * name, size_t length,
     GMARK_CSS_Layer_Id * out, bool * valid);
+
+/// The origin of the sheets the set reads next (the author's, until said otherwise). A document reads the user-agent sheets first, then the user sheets, then the author's: a rule of a later
+/// origin replaces one of an earlier one, whatever their layers.
+void css_at_property_set_origin(GMARK_CSS_At_Property_Set * set, GMARK_CSS_Origin origin);
+void css_function_set_origin(GMARK_CSS_Function_Set * set, GMARK_CSS_Origin origin);
 
 /// gmark_css_at_property_collect_rules() with the rules in the layer `layer`; `new_sheet` is false for a further part of the sheet of the call before (what a diagnostic's `sheet` counts).
 GMARK_CSS_Status css_at_property_collect_in_layer(GMARK_CSS_At_Property_Set * set, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet);

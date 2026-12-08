@@ -46,6 +46,7 @@
 #include "css_import_layer.h"
 #include "css_internal.h"
 #include "css_pending.h"
+#include "css_sheet_internal.h"
 #include "cssom_doc_internal.h"
 #include "cssom_rule_internal.h"
 #include "cssom_typed.h"
@@ -500,6 +501,68 @@ typedef struct {
   snap_ctx * (*keep)(void * user);
 } sheet_reader;
 
+/* ---- a compiled sheet (the user-agent and user origins) ----------------------------------------------------------------------------------------- */
+
+/// Whether the conditions of an `@import` of a compiled sheet hold: `supports()`, then the media queries.
+static GMARK_CSS_Status compiled_import_holds(css_core * core, const GMARK_CSS_Sheet * sheet, uint32_t node, bool * yes) {
+  *yes = true;
+  if (!node) {
+    return GMARK_CSS_OK;
+  }
+  const sheet_cond * c = &sheet->conds[node - 1];
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  if (c->list2) {
+    GMARK_CSS_Tristate t = GMARK_CSS_TRI_UNKNOWN;
+    st = gmark_css_conditions_evaluate_supports(core->conditions, c->list2, NULL, &t);
+    *yes = t == GMARK_CSS_TRI_TRUE;
+  }
+  if (st == GMARK_CSS_OK && *yes && c->list) {
+    st = gmark_css_conditions_matches_list(core->conditions, c->list, NULL, yes);
+  }
+  return st;
+}
+
+/// The rules `first` to `end` of a compiled sheet's kept rules, in the layer `layer`.
+static GMARK_CSS_Status add_compiled(const sheet_reader * rd, const GMARK_CSS_Sheet * sheet, size_t first, size_t end, GMARK_CSS_Layer_Id layer, bool new_sheet) {
+  if (end <= first) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_Allocator a = rd->core->alloc;
+  const GMARK_CSS_Rule ** nodes = gmark_allocator_malloc(&a, (end - first) * sizeof *nodes);
+  if (!nodes) {
+    return GMARK_CSS_E_OOM;
+  }
+  for (size_t i = first; i < end; i++) {
+    nodes[i - first] = sheet->named[i].rule;
+  }
+  const GMARK_CSS_Status st = rd->add(rd->user, nodes, end - first, layer, new_sheet);
+  gmark_allocator_free(&a, (void *)nodes);
+  return st;
+}
+
+/// read_levels() of a compiled sheet, which kept what that needs (css_sheet_internal.h). The compile bounded the depth of the imports.
+static GMARK_CSS_Status read_compiled(const sheet_reader * rd, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Layer_Id layer) {
+  const size_t head = sheet->nnamed_imports ? sheet->nnamed_head : 0;
+  GMARK_CSS_Status st = add_compiled(rd, sheet, 0, head, layer, true);
+  for (size_t k = 0; st == GMARK_CSS_OK && k < sheet->nnamed_imports; k++) {
+    const sheet_named_import * import = &sheet->named_imports[k];
+    if (import->child == SHEET_NO_IMPORT && !import->layered) {
+      continue;
+    }
+    bool yes = false;
+    st = compiled_import_holds(rd->core, sheet, import->cond, &yes);
+    GMARK_CSS_Layer_Id inner = layer;
+    bool valid = true;
+    if (st == GMARK_CSS_OK && yes && import->layered) {
+      st = rd->import_layer(rd->user, layer, import->layer, import->layer_length, &inner, &valid);
+    }
+    if (st == GMARK_CSS_OK && yes && valid && import->child != SHEET_NO_IMPORT) {
+      st = read_compiled(rd, sheet->imports[import->child], inner);
+    }
+  }
+  return st == GMARK_CSS_OK ? add_compiled(rd, sheet, head, sheet->nnamed, layer, !head) : st;
+}
+
 /// The held rules of a sheet that stand before its first `@import`: `@layer` statements, which order the layers before the imports do.
 static size_t before_imports(const css_sheet * sheet, holds_fn holds) {
   size_t n = 0;
@@ -629,22 +692,31 @@ static GMARK_CSS_Status property_set(css_core * core, GMARK_CSS_At_Property_Set 
 typedef struct {
   css_core * core;
   GMARK_CSS_At_Property_Set ** set;
+  GMARK_CSS_Origin origin;
 } property_reader;
 
 static GMARK_CSS_Status add_properties(void * user, const GMARK_CSS_Rule * const * nodes, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet) {
   property_reader * p = user;
   const GMARK_CSS_Status st = property_set(p->core, p->set);
-  return st != GMARK_CSS_OK ? st : css_at_property_collect_in_layer(*p->set, nodes, count, layer, new_sheet);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  css_at_property_set_origin(*p->set, p->origin);
+  return css_at_property_collect_in_layer(*p->set, nodes, count, layer, new_sheet);
 }
 
 static GMARK_CSS_Status property_layer(void * user, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
   property_reader * p = user;
   const GMARK_CSS_Status st = property_set(p->core, p->set);
-  return st != GMARK_CSS_OK ? st : css_at_property_import_layer(*p->set, parent, name, length, out, valid);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  css_at_property_set_origin(*p->set, p->origin);
+  return css_at_property_import_layer(*p->set, parent, name, length, out, valid);
 }
 
 GMARK_CSS_Status css_sheet_collect_properties(css_core * core, css_sheet * sheet, GMARK_CSS_At_Property_Set ** set) {
-  property_reader p = {core, set};
+  property_reader p = {core, set, GMARK_CSS_ORIGIN_AUTHOR};
   const sheet_reader rd = {core, can_hold_property, &p, add_properties, property_layer, NULL};
   GMARK_CSS_Status st = read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
   if (st == GMARK_CSS_OK && sheet_has_private(sheet, depth_of(sheet))) {
@@ -663,6 +735,38 @@ GMARK_CSS_Status css_sheet_collect_properties(css_core * core, css_sheet * sheet
   return st;
 }
 
+/// Whether a compiled sheet or one it imports registers private properties.
+static bool compiled_has_private(const GMARK_CSS_Sheet * sheet) {
+  if (sheet->npregs) {
+    return true;
+  }
+  for (size_t i = 0; i < sheet->nimports; i++) {
+    if (compiled_has_private(sheet->imports[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+GMARK_CSS_Status css_compiled_collect_properties(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_At_Property_Set ** set) {
+  property_reader p = {core, set, origin};
+  const sheet_reader rd = {core, NULL, &p, add_properties, property_layer, NULL};
+  GMARK_CSS_Status st = read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
+  if (st == GMARK_CSS_OK && compiled_has_private(sheet)) {
+    st = property_set(core, set);
+    if (st == GMARK_CSS_OK) {
+      css_at_property_set_origin(*set, origin);
+      GMARK_CSS_At_Property_Result res;
+      st = gmark_css_at_property_collect_private(*set, sheet, &res);
+    }
+  }
+  /* the set reads the author's sheets next unless told otherwise */
+  if (*set) {
+    css_at_property_set_origin(*set, GMARK_CSS_ORIGIN_AUTHOR);
+  }
+  return st;
+}
+
 /* ---- the @function rules -------------------------------------------------------------------------------------------------------------------------- */
 
 /// Whether a rule of the sheet matters to the reader of `@function` rules (css_custom_function.h): the rule itself (a preserved at-rule), and what matters to `@property`.
@@ -674,6 +778,7 @@ typedef struct {
   css_core * core;
   uint32_t context;
   GMARK_CSS_Function_Set ** set;
+  GMARK_CSS_Origin origin;
 } function_reader;
 
 /// The set of the functions, made on its first use, reading the tree scope of the sheet: "The name of a @function rule is a tree-scoped name".
@@ -688,7 +793,11 @@ static GMARK_CSS_Status function_set(function_reader * f) {
     o.own_rules = true;   /* the trees here are the sheets' and the snapshots', and a context that borrows the set outlives them */
     st = gmark_css_function_set_new(f->core->registry, &o, f->set);
   }
-  return st != GMARK_CSS_OK ? st : gmark_css_function_set_context(*f->set, f->context);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  css_function_set_origin(*f->set, f->origin);
+  return gmark_css_function_set_context(*f->set, f->context);
 }
 
 static GMARK_CSS_Status add_functions(void * user, const GMARK_CSS_Rule * const * nodes, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet) {
@@ -704,9 +813,15 @@ static GMARK_CSS_Status function_layer(void * user, GMARK_CSS_Layer_Id parent, c
 }
 
 GMARK_CSS_Status css_sheet_collect_functions(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Function_Set ** set) {
-  function_reader f = {core, context, set};
+  function_reader f = {core, context, set, GMARK_CSS_ORIGIN_AUTHOR};
   const sheet_reader rd = {core, can_hold_function, &f, add_functions, function_layer, NULL};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
+}
+
+GMARK_CSS_Status css_compiled_collect_functions(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Function_Set ** set) {
+  function_reader f = {core, 0, set, origin};   /* a sheet of these origins is the document's: no tree scope's own */
+  const sheet_reader rd = {core, NULL, &f, add_functions, function_layer, NULL};
+  return read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
 }
 
 /* ---- the @mixin rules ----------------------------------------------------------------------------------------------------------------------------- */
@@ -809,6 +924,18 @@ GMARK_CSS_Status css_mixin_scan_enter(css_mixin_scan * scan, uint32_t context, u
   return st;
 }
 
+GMARK_CSS_Status css_mixin_scan_compiled(css_mixin_scan * scan, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  GMARK_CSS_Status st = gmark_css_function_set_context(scan->set, 0);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  const sheet_reader rd = {scan->core, NULL, scan, add_mixins, mixin_layer, NULL};
+  css_function_set_origin(scan->set, origin);
+  st = read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
+  css_function_set_origin(scan->set, GMARK_CSS_ORIGIN_AUTHOR);
+  return st;
+}
+
 GMARK_CSS_Status css_mixin_scan_sheet(css_mixin_scan * scan, css_sheet * sheet) {
   const sheet_reader rd = {scan->core, can_hold_mixin, scan, add_mixins, mixin_layer, mixin_keep};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
@@ -826,6 +953,7 @@ typedef struct {
   uint32_t context;
   bool keyframes;                   ///< `@keyframes` rules, else `@counter-style` rules.
   GMARK_CSS_Atrule_Set ** set;
+  GMARK_CSS_Origin origin;
 } atrule_reader;
 
 static GMARK_CSS_Status atrule_set(atrule_reader * r) {
@@ -849,17 +977,25 @@ static GMARK_CSS_Status add_atrules(void * user, const GMARK_CSS_Rule * const * 
   (void)new_sheet;
   atrule_reader * r = user;
   const GMARK_CSS_Status st = atrule_set(r);
-  return st != GMARK_CSS_OK ? st : css_atrule_set_add_rules_in_layer(*r->set, nodes, count, layer);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  css_atrule_set_origin(*r->set, r->origin);
+  return css_atrule_set_add_rules_in_layer(*r->set, nodes, count, layer);
 }
 
 static GMARK_CSS_Status atrule_layer(void * user, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
   atrule_reader * r = user;
   const GMARK_CSS_Status st = atrule_set(r);
-  return st != GMARK_CSS_OK ? st : css_atrule_set_import_layer(*r->set, parent, name, length, out, valid);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  css_atrule_set_origin(*r->set, r->origin);
+  return css_atrule_set_import_layer(*r->set, parent, name, length, out, valid);
 }
 
 GMARK_CSS_Status css_sheet_collect_keyframes(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
-  atrule_reader r = {core, context, true, set};
+  atrule_reader r = {core, context, true, set, GMARK_CSS_ORIGIN_AUTHOR};
   const sheet_reader rd = {core, can_hold_keyframes, &r, add_atrules, atrule_layer, NULL};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
@@ -872,9 +1008,28 @@ static bool can_hold_counter_style(const css_rule * r) {
 }
 
 GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
-  atrule_reader r = {core, context, false, set};
+  atrule_reader r = {core, context, false, set, GMARK_CSS_ORIGIN_AUTHOR};
   const sheet_reader rd = {core, can_hold_counter_style, &r, add_atrules, atrule_layer, NULL};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
+}
+
+/// The `@keyframes` or the `@counter-style` rules of a compiled sheet, into the document's own set.
+static GMARK_CSS_Status compiled_atrules(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, bool keyframes, GMARK_CSS_Atrule_Set ** set) {
+  atrule_reader r = {core, 0, keyframes, set, origin};
+  const sheet_reader rd = {core, NULL, &r, add_atrules, atrule_layer, NULL};
+  const GMARK_CSS_Status st = read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
+  if (*set) {
+    css_atrule_set_origin(*set, GMARK_CSS_ORIGIN_AUTHOR);
+  }
+  return st;
+}
+
+GMARK_CSS_Status css_compiled_collect_keyframes(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set) {
+  return compiled_atrules(core, sheet, origin, true, set);
+}
+
+GMARK_CSS_Status css_compiled_collect_counter_styles(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set) {
+  return compiled_atrules(core, sheet, origin, false, set);
 }
 
 /* ---- the compile ---------------------------------------------------------------------------------------------------------------------------------- */

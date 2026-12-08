@@ -33,3 +33,5 @@ fontassumed	test_css_compute_fixes.cpp
 mediaassumed	test_css_media.cpp
 assumed	test_css_assumed.cpp
 computedparents	test_cssom_computed_parents.cpp
+originrules	test_cssom_origin_at_rules.cpp
+functionscope	test_cssom_function_scope.cpp

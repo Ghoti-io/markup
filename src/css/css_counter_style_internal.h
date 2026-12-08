@@ -66,6 +66,9 @@ extern const GMARK_CSS_Counter_Symbol gmark_css_tbl_counter_disclosure[3];  ///<
 /** Make a set that was just made collect `@counter-style` rules only: the other at-rules are skipped without being read. */
 void css_atrule_set_only_counter_styles(GMARK_CSS_Atrule_Set * set);
 
+/** The origin of the rules added next (the options' until this is called). A document reads the user-agent sheets, the user sheets, then the author's into one set: a later origin wins. */
+void css_atrule_set_origin(GMARK_CSS_Atrule_Set * set, GMARK_CSS_Origin origin);
+
 /** As gmark_css_atrule_set_add_rules(), with the rules in the layer `layer` (GMARK_CSS_LAYER_NONE: the top level): the rules of a sheet that an `@import ... layer()` brought in. */
 GMARK_CSS_Status css_atrule_set_add_rules_in_layer(GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer);
 

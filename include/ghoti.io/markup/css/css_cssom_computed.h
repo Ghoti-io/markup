@@ -463,7 +463,9 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_container_reads(const GMARK_CSSO
  * **Imported sheets.** A sheet an `@import` rule loaded takes part where the rule is, before the importing sheet's own rules, when the rule's `supports()` and media hold, in the layer the
  * rule names. The `disabled` flag of an imported sheet takes nothing away (gmark_cssom_sheet_set_disabled()). The same holds for `@function`, `@mixin`, `@keyframes` and `@counter-style` rules.
  *
- * **Not read.** The sheets registered for the user-agent and user origins (gmark_cssom_document_register_sheet()) are compiled sheets and have no rules to read.
+ * **User-agent and user sheets** (gmark_cssom_document_register_sheet()) take part too: their rules are read, the user-agent sheets' first and then the user sheets', each in order of
+ * registration, before the author's. A rule of a later origin wins over one of an earlier origin whatever their layers; within an origin the layers decide, then the order. The same holds
+ * for `@function`, `@mixin`, `@keyframes` and `@counter-style` rules.
  *
  * **Lifetime.** The set is the document's: valid until the next call that makes the index current (a read of a computed declaration, gmark_cssom_document_index()) after the sheets changed. A
  * conditions object given the result of gmark_cssom_document_container_interface() holds the compute context at that time, which stays valid, with its registrations, until the
@@ -490,7 +492,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_property_rules(GMARK_CSSOM_Docum
  * disabled, or its rules edited, or the conditions changing what a conditional rule holds). A compute context the caller supplies (GMARK_CSSOM_Config::compute_context) keeps its own
  * functions: the rules are reported here and `*applied` is false.
  *
- * **Imported sheets** take part as for `@property`. **Not read**, as for `@property`: the sheets registered for the user-agent and user origins, which are compiled and have no rules to read.
+ * **Imported sheets** and the **user-agent and user sheets** take part as for `@property`.
  *
  * **Lifetime.** The set is the document's: valid until the next call that makes the index current after the sheets changed.
  *
@@ -504,7 +506,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_function_rules(GMARK_CSSOM_Docum
 /**
  * @brief The counter style a name denotes in the document: what `list-style-type: <name>`, `counter()` and `counters()` mean.
  *
- * The author's `@counter-style` rules over the predefined styles (css_counter_style.h), each tree scope's names its own and those of the trees above it. The rules are those of the sheets that take
+ * The `@counter-style` rules over the predefined styles (css_counter_style.h), each tree scope's names its own and those of the trees above it. The rules are those of the sheets that take
  * part (not disabled, media true for the conditions) and of the sheets they `@import` (whose `supports()`, media and `layer` apply), cascaded by layer and order. The style's `extends` and `fallback`
  * chains are resolved: see css_counter_style.h for how to read it.
  *
@@ -515,7 +517,8 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_function_rules(GMARK_CSSOM_Docum
  * **Lifetime.** `*out` is valid until a call of this function, after the sheets or the conditions changed, finds other rules; `*version` says so: it is the same while the definitions are the same,
  * and gmark_cssom_document_computed_style_version() does not see them. A predefined style is constant data unless a rule replaced a name it refers to.
  *
- * **Not read.** The sheets registered for the user-agent and user origins are compiled sheets and have no rules to read.
+ * **User-agent and user sheets** (gmark_cssom_document_register_sheet()) take part: an author's rule wins over a user's, a user's over a user-agent's, and each of them over the predefined
+ * style of the name, which stands before every sheet (Counter Styles 3). A name that may not be defined (`decimal`, `disc` and the others of that list, and `none`) is not, by any origin.
  *
  * @param document The document. Not NULL.
  * @param name The counter style name; need not be terminated. A predefined name is ASCII case-insensitive. Not NULL.

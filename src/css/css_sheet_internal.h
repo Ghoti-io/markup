@@ -138,6 +138,24 @@ typedef struct {
   uint32_t cond;    ///< The condition node the occurrence is under (0: none): the layer is declared, the sheet placed, only where its chain holds.
 } sheet_event;
 
+/// A top-level rule that a reader of name-defining at-rules is given (a document reads the ones of its user-agent and user sheets): a `@keyframes`, `@property`, `@function`, `@mixin` or
+/// `@counter-style` rule, an `@layer` rule (its place orders the layers), or a group rule that holds one of those. The tree is retained.
+typedef struct {
+  GMARK_CSS_Tree * tree;
+  const GMARK_CSS_Rule * rule;
+} sheet_named_rule;
+
+/// An `@import` rule of the sheet that is valid where it is, for the same readers: its layer is declared, and its sheet read, where its conditions hold.
+typedef struct {
+  uint32_t cond;           ///< Its condition node (0: none).
+  uint32_t child;          ///< Which of `imports` it loaded; SHEET_NO_IMPORT when it loaded none.
+  bool layered;            ///< It has `layer` or `layer()`.
+  const char * layer;      ///< The name (in `arena`), empty for an anonymous layer.
+  size_t layer_length;
+} sheet_named_import;
+
+#define SHEET_NO_IMPORT UINT32_MAX
+
 struct GMARK_CSS_Sheet {
   GCU_Atomic_Int refs;
   GMARK_Allocator alloc;
@@ -170,6 +188,11 @@ struct GMARK_CSS_Sheet {
   size_t bytes;
   bool quirks;
   uint8_t html_ua;                      ///< A sheet of the HTML Standard's Rendering section (gmark_css_html_ua_sheet_new()): its kind plus one; 0 for any other.
+  sheet_named_rule * named;             ///< The rules above, in order.
+  size_t nnamed, capnamed;
+  size_t nnamed_head;                   ///< How many of them are before the first `@import`: what the imports come after.
+  sheet_named_import * named_imports;
+  size_t nnamed_imports, capnamed_imports;
   bool uses_mixins;                     ///< The sheet, or a sheet it imports, has an `@apply` that was expanded or looked for a mixin: what it compiled to depends on the `@mixin` rules it was given.
 };
 

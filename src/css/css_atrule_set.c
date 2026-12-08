@@ -39,7 +39,8 @@ typedef struct {
   GMARK_CSS_Atrule * rule;
   GMARK_CSS_Atrule_Kind kind;
   GMARK_CSS_Layer_Id layer;
-  size_t rank;
+  GMARK_CSS_Origin origin;
+  size_t rank;        ///< The rank of the layer among those of its origin.
   size_t order;
   size_t tree;
   void * typed;       ///< The face, counter style, keyframes, feature values, palette or color profile (owned).
@@ -244,6 +245,7 @@ static GMARK_CSS_Status add_entry(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Atrule * a
   e->rule = a;
   e->kind = gmark_css_atrule_kind(a);
   e->layer = layer;
+  e->origin = s->opt.origin;
   e->order = s->n;
   e->tree = s->trees - 1;
   s->n++;
@@ -520,6 +522,10 @@ GMARK_CSS_Status css_atrule_set_add_rules_in_layer(GMARK_CSS_Atrule_Set * s, con
   return count ? collect(s, NULL, rules, count, layer) : GMARK_CSS_OK;
 }
 
+void css_atrule_set_origin(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Origin origin) {
+  s->opt.origin = origin;
+}
+
 GMARK_CSS_Status css_atrule_set_import_layer(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
   *valid = false;
   /* read the name as the prelude of an `@layer` block, which is what the import makes of it */
@@ -546,11 +552,14 @@ GMARK_CSS_Status css_atrule_set_import_layer(GMARK_CSS_Atrule_Set * s, GMARK_CSS
 
 /* ---- freezing -------------------------------------------------------------------------------------------------------------------------- */
 
-/// Orders the entries of a set by the cascade: by layer rank, then by the order they were found in. It sorts pointers to the entries so that it needs nothing but its two arguments
+/// Orders the entries of a set by the cascade: by origin (a set of one origin unless css_atrule_set_origin() was called), by layer rank, then by the order they were found in. It sorts pointers to the entries so that it needs nothing but its two arguments
 /// (a comparator that reads the set from a file-scope variable is a data race between two threads that freeze two sets).
 static int cascade_cmp(const void * a, const void * b) {
   const entry * x = *(const entry * const *)a;
   const entry * y = *(const entry * const *)b;
+  if (x->origin != y->origin) {
+    return x->origin < y->origin ? -1 : 1;   /* the user-agent origin is before the user's, and that before the author's */
+  }
   if (x->rank != y->rank) {
     return x->rank < y->rank ? -1 : 1;
   }
@@ -989,7 +998,7 @@ GMARK_CSS_Status gmark_css_atrule_set_freeze(GMARK_CSS_Atrule_Set * s) {
     return st;
   }
   for (size_t i = 0; i < s->n; i++) {
-    st = gmark_css_layer_rank(s->layers, s->opt.origin, s->ents[i].layer, &s->ents[i].rank);
+    st = gmark_css_layer_rank(s->layers, s->ents[i].origin, s->ents[i].layer, &s->ents[i].rank);
     if (st != GMARK_CSS_OK) {
       return st;
     }
@@ -1200,6 +1209,7 @@ bool gmark_css_atrule_set_entry(const GMARK_CSS_Atrule_Set * s, size_t index, GM
   const entry * e = &s->ents[s->sorted[index]];
   out->rule = e->rule;
   out->layer = e->layer;
+  out->origin = e->origin;
   out->layer_rank = e->rank;
   out->order = e->order;
   out->tree = e->tree;

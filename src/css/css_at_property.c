@@ -61,6 +61,7 @@ typedef struct {
 } diag_rec;
 
 struct GMARK_CSS_At_Property_Set {
+  GMARK_CSS_Origin origin;             ///< Of the sheets read now (css_at_property_set_origin()).
   GCU_Atomic_Int refs;                 ///< The caller (until gmark_css_at_property_set_free()) and every compute context made with the set.
   GMARK_Allocator alloc;
   const GMARK_CSS_Registry * registry;
@@ -102,6 +103,7 @@ GMARK_CSS_Status gmark_css_at_property_set_new(const GMARK_CSS_Registry * regist
   }
   gcu_atomic_int_init(&s->refs, 1);
   s->alloc = a;
+  s->origin = GMARK_CSS_ORIGIN_AUTHOR;
   s->registry = registry;
   if (options) {
     s->opt = *options;
@@ -733,8 +735,9 @@ static GMARK_CSS_Status handle_property(GMARK_CSS_At_Property_Set * s, const GMA
       break;
     }
     c->layer = layer;
+    c->origin = (uint8_t)s->origin;
     const css_creg * held = css_creg_store_find(&s->store, nm->data, nm->length, NULL);
-    if (held && layer_compare(s, layer, held->layer) < 0) {
+    if (held && held->origin == c->origin && layer_compare(s, layer, held->layer) < 0) {
       /* "the last one in stylesheet order wins" is the cascade's order: a rule in an earlier layer than the registration there is does not replace it */
       css_creg_free(c);
       st = diagnose(s, GMARK_CSS_AT_PROP_SUPERSEDED, nm->data, nm->length, rule, &rule->span,
@@ -855,7 +858,7 @@ static GMARK_CSS_Status walk_tree(GMARK_CSS_At_Property_Set * s, const GMARK_CSS
     o.active = s->opt.active || s->opt.active_status ? walk_active : NULL;
     o.max_rule_depth = s->opt.max_rule_depth;
     o.on_rule = walk_rule;
-    status = gmark_css_cascade_collect_layers(s->layers, GMARK_CSS_ORIGIN_AUTHOR, base, tree, &o, &lr);
+    status = gmark_css_cascade_collect_layers(s->layers, s->origin, base, tree, &o, &lr);
     if (status == GMARK_CSS_OK && w.active_failure != GMARK_CSS_OK) {
       status = w.active_failure;
     }
@@ -895,6 +898,10 @@ GMARK_CSS_Status gmark_css_at_property_collect(GMARK_CSS_At_Property_Set * s, co
   }
   s->sheets++;
   return walk_tree(s, tree, GMARK_CSS_LAYER_NONE, result);
+}
+
+void css_at_property_set_origin(GMARK_CSS_At_Property_Set * s, GMARK_CSS_Origin origin) {
+  s->origin = origin;
 }
 
 /// The rules of one sheet, or of one part of it, read into the layer `base`.
@@ -948,5 +955,5 @@ GMARK_CSS_Status css_at_property_collect_in_layer(GMARK_CSS_At_Property_Set * s,
 
 GMARK_CSS_Status css_at_property_import_layer(GMARK_CSS_At_Property_Set * s, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
   const GMARK_CSS_Status st = need_layers(s);
-  return st != GMARK_CSS_OK ? st : css_layer_declare_import(s->layers, &s->alloc, parent, name, length, out, valid);
+  return st != GMARK_CSS_OK ? st : css_layer_declare_import(s->layers, &s->alloc, s->origin, parent, name, length, out, valid);
 }

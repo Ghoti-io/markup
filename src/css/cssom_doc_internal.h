@@ -99,7 +99,7 @@ css_scope ** css_scopes_by_context(css_core * core, size_t * count);
 void css_index_teardown(css_core * core);
 
 /// Read the `@property` rules of a live sheet into `*set` (made on the first rule that can hold one; NULL stays NULL for a sheet that has none), in the document's cascade order
-/// when called for each sheet in turn (cssom_snapshot.c). The sheets it imports are not read.
+/// when called for each sheet in turn (cssom_snapshot.c). The sheets it imports are read where their `@import` is, under its conditions and in its layer.
 GMARK_CSS_Status css_sheet_collect_properties(css_core * core, css_sheet * sheet, GMARK_CSS_At_Property_Set ** set);
 /// The same for the `@function` rules (css_custom_function.h): the set owns copies of the rules it defines, and they are the names of the tree scope `context` (a number as the scope's).
 GMARK_CSS_Status css_sheet_collect_functions(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Function_Set ** set);
@@ -109,6 +109,13 @@ GMARK_CSS_Status css_sheet_collect_keyframes(css_core * core, css_sheet * sheet,
 /// The `@counter-style` rules of a live sheet and of the sheets it imports (an import's conditions and layer apply), added to `*set`, made first when it is NULL and a rule can hold one
 /// (cssom_snapshot.c; cssom_index.c freezes it).
 GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set);
+
+/// The same readers for a compiled sheet registered for the user-agent or user origin, `origin`, and the sheets it imports (cssom_snapshot.c): its rules are the document's, of no tree
+/// scope's own. The sets are the ones the live sheets are read into afterwards.
+GMARK_CSS_Status css_compiled_collect_properties(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_At_Property_Set ** set);
+GMARK_CSS_Status css_compiled_collect_functions(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Function_Set ** set);
+GMARK_CSS_Status css_compiled_collect_keyframes(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set);
+GMARK_CSS_Status css_compiled_collect_counter_styles(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set);
 
 /// The set to look a counter style of the tree scope `context` up in, current with the document's sheets: NULL when no sheet has a `@counter-style` rule (the predefined styles are all there is).
 /// `*version` moves when the rules the sets hold change; the sets, and the styles found in them, stay while it does not (cssom_index.c).
@@ -136,9 +143,12 @@ GMARK_CSS_Status css_mixin_scan_new(css_core * core, css_mixin_scan ** out);
 /// the `@apply` that asks for the scan's set is in: the set is made of the rules of that tree scope and those of the ones it is nested in, each under its own tree scope's names.
 GMARK_CSS_Status css_mixin_scan_enter(css_mixin_scan * scan, uint32_t context, uint32_t parent, bool home);
 
-/// Read the `@mixin` rules of a sheet into the scan, after those it has: first those of the sheets it imports (an import is at the top of a sheet), then its own. The layer of an
-/// imported sheet's rules is the one they are in there, whatever `layer()` the import has, and the conditions of an import are not read.
+/// Read the `@mixin` rules of a sheet into the scan, after those it has: first those of the sheets it imports (an import is at the top of a sheet), under each `@import`'s conditions and in
+/// its layer, then its own.
 GMARK_CSS_Status css_mixin_scan_sheet(css_mixin_scan * scan, css_sheet * sheet);
+
+/// The `@mixin` rules of a compiled sheet of the user-agent or user origin, read into the scan before the live sheets'.
+GMARK_CSS_Status css_mixin_scan_compiled(css_mixin_scan * scan, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin);
 
 /// The set the scan made (frozen; owned by the scan).
 const GMARK_CSS_Function_Set * css_mixin_scan_set(const css_mixin_scan * scan);

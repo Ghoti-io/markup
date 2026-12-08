@@ -275,21 +275,22 @@ TEST(CssSheetMixin, ACycleIsNotAnError) {
 
 // What a body makes the compile read is charged to max_compiled_bytes, also when the items are dropped: a body of many items applied many times is stopped by the limit, not run to the end.
 TEST(CssSheetMixin, TheWorkOfReadingABodyIsCharged) {
-  std::string css = "@mixin --m {";
-  for (int i = 0; i < 200; i++) {
-    css += " @layer x;";
+  std::string body = "@mixin --m {", applies;
+  for (int i = 0; i < 400; i++) {
+    body += " @layer x;";
+    applies += " @apply --m;";
   }
-  css += " } p {";
-  for (int i = 0; i < 200; i++) {
-    css += " @apply --m;";
-  }
-  css += " }";
+  body += " } ";
+  const std::string css = body + "p {" + applies + " }";
   Compiled free(css);
   EXPECT_EQ(free.status, GMARK_CSS_OK);
   GMARK_CSS_Sheet_Options o = gmark_css_sheet_options_default();
-  o.max_compiled_bytes = 100000;
+  o.max_compiled_bytes = 1500000;
+  /* the same text with the applications in a mixin that nothing applies: the syntax tree the sheet keeps, which counts too, is well within the limit */
+  Compiled unused(body + "@mixin --n {" + applies + " } p {}", &o);
+  EXPECT_EQ(unused.status, GMARK_CSS_OK);
   Compiled capped(css, &o);
-  EXPECT_EQ(capped.status, GMARK_CSS_E_LIMIT_SHEET_SIZE) << "40,000 items of dropped rules, 16 bytes each, are more than 100,000";
+  EXPECT_EQ(capped.status, GMARK_CSS_E_LIMIT_SHEET_SIZE) << "160,000 items of dropped rules, 16 bytes each, are more than 1,500,000";
 }
 
 /* ---- where what is read is said to come from ------------------------------------------------------------------------------------------------------------- */

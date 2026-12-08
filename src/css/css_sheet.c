@@ -81,6 +81,9 @@ static void sheet_destroy(GMARK_CSS_Sheet * s) {
   for (size_t i = 0; i < s->nimports; i++) {
     gmark_css_sheet_free(s->imports[i]);
   }
+  for (size_t i = 0; i < s->nnamed; i++) {
+    gmark_css_tree_free(s->named[i].tree);
+  }
   for (size_t i = 0; i < s->nconds; i++) {
     gmark_css_media_list_free(s->conds[i].list);
     gmark_css_media_list_free(s->conds[i].list2);
@@ -92,6 +95,8 @@ static void sheet_destroy(GMARK_CSS_Sheet * s) {
   gmark_allocator_free(&a, (void *)s->lists);
   gmark_allocator_free(&a, s->events);
   gmark_allocator_free(&a, s->imports);
+  gmark_allocator_free(&a, s->named);
+  gmark_allocator_free(&a, s->named_imports);
   gmark_allocator_free(&a, s->import_cond);
   gmark_allocator_free(&a, (void *)s->import_scope);
   gmark_allocator_free(&a, s->conds);
@@ -840,6 +845,92 @@ static bool holds_styles(build * b, const GMARK_CSS_Rule * rule, bool * oom) {
   }
   gmark_allocator_free(&b->sheet->alloc, st);
   return found;
+}
+
+/// A rule that defines a name a document reads, or `@layer`, which orders the rules that do.
+static bool defines_name(const GMARK_CSS_String * n) {
+  return css_ascii_ieq(n, "keyframes") || css_ascii_ieq(n, "-webkit-keyframes") || css_ascii_ieq(n, "property") || css_ascii_ieq(n, "function") || css_ascii_ieq(n, "mixin") ||
+      css_ascii_ieq(n, "counter-style") || css_ascii_ieq(n, "layer");
+}
+
+static bool names_group(const GMARK_CSS_String * n) {
+  return conditional_name(n) || css_ascii_ieq(n, "scope");
+}
+
+/// Whether a top-level at-rule is one of those, or a group rule that holds one at any depth.
+static bool names_something(build * b, const GMARK_CSS_Rule * rule, bool * oom) {
+  *oom = false;
+  if (defines_name(&rule->name)) {
+    return true;
+  }
+  if (!names_group(&rule->name) || !rule->content_count) {
+    return false;
+  }
+  struct item {
+    const GMARK_CSS_Block_Item * it;
+    size_t n, i;
+  } * st = NULL;
+  size_t sp = 0, cap = 0;
+  bool found = false;
+  void * first = NULL;
+  if (!grow(&b->sheet->alloc, &first, &cap, 1, sizeof *st)) {
+    *oom = true;
+    return false;
+  }
+  st = first;
+  st[sp++] = (struct item){rule->contents, rule->content_count, 0};
+  while (sp && !found && !*oom) {
+    struct item * f = &st[sp - 1];
+    if (f->i >= f->n) {
+      sp--;
+      continue;
+    }
+    const GMARK_CSS_Block_Item * it = &f->it[f->i++];
+    if (it->kind == GMARK_CSS_ITEM_DECLARATIONS || it->rule->kind != GMARK_CSS_RULE_AT) {
+      continue;
+    }
+    const GMARK_CSS_Rule * r = it->rule;
+    if (defines_name(&r->name)) {
+      found = true;
+    }
+    else if (names_group(&r->name) && r->content_count) {
+      void * grown = st;
+      if (!grow(&b->sheet->alloc, &grown, &cap, sp + 1, sizeof *st)) {
+        *oom = true;
+        break;
+      }
+      st = grown;
+      st[sp++] = (struct item){r->contents, r->content_count, 0};
+    }
+  }
+  gmark_allocator_free(&b->sheet->alloc, st);
+  return found;
+}
+
+/// Keep a top-level rule for the readers of name-defining at-rules, with the tree that holds it. The bytes of a tree that is kept count against `max_compiled_bytes`, once for the rules
+/// of it that stand together.
+static GMARK_CSS_Status keep_named(build * b, const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule * rule) {
+  bool oom = false;
+  if (!names_something(b, rule, &oom)) {
+    return oom ? bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL) : GMARK_CSS_OK;
+  }
+  GMARK_CSS_Sheet * s = b->sheet;
+  const bool another = !s->nnamed || s->named[s->nnamed - 1].tree != tree;
+  if (!account(b, sizeof *s->named + (another ? gmark_css_tree_bytes(tree) : 0), &rule->span)) {
+    return b->status;
+  }
+  void * grown = s->named;
+  if (!grow(&s->alloc, &grown, &s->capnamed, s->nnamed + 1, sizeof *s->named)) {
+    return bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
+  }
+  s->named = grown;
+  s->named[s->nnamed].tree = gmark_css_tree_retain(tree);
+  if (!s->named[s->nnamed].tree) {
+    return bfail(b, GMARK_CSS_E_INVALID, &rule->span, NULL, "a tree that no parse made");
+  }
+  s->named[s->nnamed].rule = rule;
+  s->nnamed++;
+  return GMARK_CSS_OK;
 }
 
 /// Some selector of the list ends in a pseudo-element. A scope's root and limit are elements, not pseudo-elements, so the prelude is invalid and the rule is dropped (the browsers do the same).
@@ -1818,6 +1909,29 @@ static GMARK_CSS_Status import_rule(build * b, const GMARK_CSS_Rule * rule, bool
           ret = emit_declarations(b, rule, node);
         }
       }
+      sheet_named_import * record = NULL;
+      if (ret == GMARK_CSS_OK) {
+        void * grown = s->named_imports;
+        char * name = layer_len ? css_arena_alloc(&s->arena, layer_len) : NULL;
+        if ((layer_len && !name) || !grow(a, &grown, &s->capnamed_imports, s->nnamed_imports + 1, sizeof *s->named_imports)) {
+          ret = bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
+        }
+        else {
+          s->named_imports = grown;
+          if (!s->nnamed_imports) {
+            s->nnamed_head = s->nnamed;
+          }
+          record = &s->named_imports[s->nnamed_imports++];
+          if (layer_len) {
+            memcpy(name, layer_text, layer_len);
+          }
+          record->cond = node;
+          record->child = SHEET_NO_IMPORT;
+          record->layered = rq.layered;
+          record->layer = name ? name : "";
+          record->layer_length = layer_len;
+        }
+      }
       if (ret == GMARK_CSS_OK && b->opt->import) {
         rq.media_list = node ? s->conds[node - 1].list : NULL;
         rq.supports_condition = node ? s->conds[node - 1].list2 : NULL;
@@ -1851,6 +1965,7 @@ static GMARK_CSS_Status import_rule(build * b, const GMARK_CSS_Rule * rule, bool
             s->import_cond[s->nimports] = node;
             s->import_scope[s->nimports] = isc;
             s->nimports++;
+            record->child = idx;
             s->uses_mixins = s->uses_mixins || got->uses_mixins;
             if (got->import_depth + 1 > s->import_depth) {
               s->import_depth = got->import_depth + 1;
@@ -2088,6 +2203,12 @@ static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CS
         imports_open = false;
         st = namespace_rule(&b, r, ns_open);
         continue;
+      }
+      if (r->kind == GMARK_CSS_RULE_AT) {
+        st = keep_named(&b, multi ? sources[i].tree : tree, r);
+        if (st != GMARK_CSS_OK) {
+          break;
+        }
       }
       const bool statement = r->kind == GMARK_CSS_RULE_AT && css_ascii_ieq(&r->name, "layer") && !r->has_block;
       if (!statement) {

@@ -370,7 +370,7 @@ every-pending-longhand-counts-as-left-out	css_shorthand_serialize.c	  return c->
 property-rules-not-given-to-the-context	cssom_computed.c	  co.property_rules = core->props;	  co.property_rules = NULL;	atproperty
 registrations-never-seen-to-change	cssom_index.c	  const bool same_props = same_properties(core->props, props);	  const bool same_props = true;	atproperty
 disabled-sheet-registers	cssom_index.c	  if (st != GMARK_CSS_OK || !yes) {\n    return st;\n  }\n  return css_sheet_collect_properties(	  if (st != GMARK_CSS_OK) {\n    return st;\n  }\n  return css_sheet_collect_properties(	atproperty
-layer-order-ignored-by-property-rules	css_at_property.c	    if (held && layer_compare(s, layer, held->layer) < 0) {	    if (held && 0) {	atproperty
+layer-order-ignored-by-property-rules	css_at_property.c	    if (held && held->origin == c->origin && layer_compare(s, layer, held->layer) < 0) {	    if (held && held->origin == c->origin && 0) {	atproperty
 registered-set-leaks-when-the-index-fails	cssom_index.c	  if (st != GMARK_CSS_OK) {\n    gmark_css_rule_index_free(fresh);\n    return st;\n  }\n  /* ... and the custom functions	  if (st != GMARK_CSS_OK) {\n    return st;\n  }\n  /* ... and the custom functions	atproperty
 math-result-outside-the-range-is-clamped-for-text-combine	css_compute_algo.c	run_build(st, id, src, CV_REJECT_RANGE, build_text_combine, m, out)	run_build(st, id, src, 0, build_text_combine, m, out)	completion
 later-shorthand-replaces-an-important-one-kept-as-written	css_block.c	  if (st == GMARK_CSS_OK && superseded && keep_important && !important && block->items[superseded - 1].important) {	  if (0) {	decl
@@ -389,7 +389,7 @@ shortest-keeps-filled	cssom_resolved.c	memcmp(root->children[0].text.data, "fill
 shortest-writes-the-fill-for-the-shape	cssom_resolved.c	    *rv = root->children[1];	    *rv = root->children[0];	computed
 function-duplicate-parameter-accepted	css_custom_function.c	if (d->params[k].name_len == prm.name_len &&	if (0 && d->params[k].name_len == prm.name_len &&	functionset
 function-default-not-checked-against-its-type	css_custom_function.c	        if (!matched) {	        if (0) {	functionset
-function-weaker-layer-replaces	css_custom_function.c	if (layer_compare(layers_of(s, d->context), layer, held->layer) < 0) {	if (0) {	functionset
+function-weaker-layer-replaces	css_custom_function.c	if (held->origin == d->origin && layer_compare(layers_of(s, d->context), layer, held->layer) < 0) {	if (0) {	functionset
 function-name-needs-no-dashes	css_custom_function.c	if (!css_creg_name_ok(fn->value.data, fn->value.length)) {	if (0) {	functionset
 function-result-takes-important	css_custom_function.c	if (ieq(&decl->name, "result") && !decl->important) {	if (ieq(&decl->name, "result")) {	functionset
 function-anything-follows-the-parameters	css_custom_function.c	|| !ieq(&p[ra].value, "returns")) {	|| 0) {	functionset
@@ -535,7 +535,7 @@ group-rule-that-holds-only-an-apply-is-nothing	css_sheet.c	css_ascii_ieq(&r->nam
 mixin-rules-are-attributed-to-themselves	css_sheet.c	    b->attrib = top->inst ? top->inst->apply : NULL;	    b->attrib = NULL;	sheetmixin
 mixin-in-a-conditional-group-rule-is-read	css_custom_function.c	if (ctx->in_style || ctx->unresolved) {\n      return GMARK_CSS_OK;\n    }\n    const GMARK_CSS_Status st = handle_mixin	if (ctx->in_style) {\n      return GMARK_CSS_OK;\n    }\n    const GMARK_CSS_Status st = handle_mixin	sheetmixin
 earlier-mixin-of-a-name-wins	css_custom_function.c	    css_fn_def_free(s->mdefs[at]);\n    s->mdefs[at] = d;\n    return GMARK_CSS_OK;	    css_fn_def_free(d);\n    return GMARK_CSS_OK;	mixineval
-weaker-layer-mixin-wins	css_custom_function.c	if (layer_compare(layers_of(s, d->context), layer, s->mdefs[at]->layer) < 0) {	if (layer_compare(layers_of(s, d->context), layer, s->mdefs[at]->layer) > 0) {	mixineval,sheetmixin
+weaker-layer-mixin-wins	css_custom_function.c	layer_compare(layers_of(s, d->context), layer, s->mdefs[at]->layer) < 0) {	layer_compare(layers_of(s, d->context), layer, s->mdefs[at]->layer) > 0) {	mixineval,sheetmixin
 snapshot-ignores-what-the-mixins-were	cssom_snapshot.c	(!applies || memcmp(dep, sheet->snap_dep, sizeof dep) == 0)	(1)	mixineval
 mixins-of-other-sheets-are-not-read	cssom_index.c	if (st == GMARK_CSS_OK && (!scope || !part)) {	if (st == GMARK_CSS_OK) {	mixineval
 mixins-of-another-tree-scope-are-read	cssom_index.c	  bool visible = scope == w->scope || (scope->is_document && !w->scope->is_document);	  bool visible = scope == w->scope;	mixinscope
@@ -673,3 +673,11 @@ a-list-made-before-the-import-stays-on-the-sheet	cssom_media.c	    if (import) {
 a-mixin-in-a-conditional-group-is-read	css_custom_function.c	if (w->set->mixins_outside_conditions && rule->span.offset < w->conditional_end) {	if (w->set->mixins_outside_conditions && rule->span.offset > w->conditional_end + rule->span.end) {	sheetmixin,mixinscope,mixineval
 a-layer-in-a-conditional-group-stops-a-compile	css_sheet.c	fo.active = unconditional_only;	fo.active = 0 ? unconditional_only : NULL;	sheetmixin
 a-layer-in-a-conditional-group-stops-a-document	cssom_snapshot.c	  o.active_status = gmark_css_conditions_active_rule_status;\n  const GMARK_CSS_Status st = gmark_css_function_set_new	  const GMARK_CSS_Status st = gmark_css_function_set_new	mixinscope
+a-registered-sheet-defines-no-name	cssom_index.c	        st = fn(core, user, core->regs[i].sheet, core->regs[i].origin);	        st = fn ? GMARK_CSS_OK : GMARK_CSS_E_INTERNAL;	originrules,functionscope
+a-registration-of-a-weaker-origin-wins-by-its-layer	css_at_property.c	if (held && held->origin == c->origin && layer_compare(	if (held && layer_compare(	originrules
+a-function-of-a-weaker-origin-wins-by-its-layer	css_custom_function.c	if (held->origin == d->origin && layer_compare(layers_of(s, d->context), layer, held->layer)	if (layer_compare(layers_of(s, d->context), layer, held->layer)	originrules
+a-mixin-of-a-weaker-origin-wins-by-its-layer	css_custom_function.c	if (s->mdefs[at]->origin == d->origin && layer_compare(	if (layer_compare(	originrules
+a-keyframes-of-a-weaker-origin-wins	css_atrule_set.c	return x->origin < y->origin ? -1 : 1;	return x->origin < y->origin ? 1 : -1;	originrules
+an-import-of-a-registered-sheet-ignores-its-conditions	cssom_snapshot.c	    st = compiled_import_holds(rd->core, sheet, import->cond, &yes);	    st = compiled_import_holds(rd->core, sheet, 0, &yes);	originrules
+an-import-of-a-registered-sheet-ignores-its-layer	cssom_snapshot.c	if (st == GMARK_CSS_OK && yes && import->layered) {	if (st == GMARK_CSS_OK && yes && import->layered && !import->layered) {	originrules
+the-tree-a-sheet-keeps-is-not-counted	css_sheet.c	sizeof *s->named + (another ? gmark_css_tree_bytes(tree) : 0)	sizeof *s->named + (another ? 0 : 0)	originrules

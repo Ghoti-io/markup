@@ -100,7 +100,8 @@ GMARK_API GMARK_CSS_Status gmark_css_atrule_set_freeze(GMARK_CSS_Atrule_Set * se
 typedef struct {
   const GMARK_CSS_Atrule * rule;  ///< Borrowed: it lives as long as the set.
   GMARK_CSS_Layer_Id layer;       ///< The layer the rule is in (GMARK_CSS_LAYER_NONE: unlayered).
-  size_t layer_rank;              ///< Its rank (the unlayered rules are last). Valid after freeze.
+  size_t layer_rank;              ///< Its rank among the layers of its origin (the unlayered rules are last). Valid after freeze.
+  GMARK_CSS_Origin origin;        ///< Its origin: the options' for a set a caller fills. A set a document fills holds the rules of its user-agent and user sheets too, before the author's.
   size_t order;                   ///< The place among the collected rules (document order, across trees).
   size_t tree;                    ///< Which tree: 0 for the first given.
 } GMARK_CSS_Atrule_Entry;

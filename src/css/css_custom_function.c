@@ -70,6 +70,7 @@ typedef struct {
 
 struct GMARK_CSS_Function_Set {
   bool mixins_outside_conditions;  ///< css_function_set_mixins_outside_conditions().
+  GMARK_CSS_Origin origin;     ///< Of the sheets read now (css_function_set_origin()).
   GMARK_Allocator alloc;
   const GMARK_CSS_Registry * registry;
   GMARK_CSS_Function_Options opt;
@@ -115,6 +116,7 @@ GMARK_CSS_Status gmark_css_function_set_new(const GMARK_CSS_Registry * registry,
     return GMARK_CSS_E_OOM;
   }
   s->alloc = a;
+  s->origin = GMARK_CSS_ORIGIN_AUTHOR;
   s->registry = registry;
   if (options) {
     s->opt = *options;
@@ -1090,6 +1092,7 @@ static GMARK_CSS_Status handle_function(GMARK_CSS_Function_Set * s, const GMARK_
     return st;
   }
   d->layer = layer;
+  d->origin = (uint8_t)s->origin;
   d->context = s->context;
   d->sheet = s->sheets ? s->sheets - 1 : 0;
   d->rule_id = rule->id;
@@ -1110,7 +1113,7 @@ static GMARK_CSS_Status handle_function(GMARK_CSS_Function_Set * s, const GMARK_
   }
   if (found) {
     css_fn_def * held = s->defs[at];
-    if (layer_compare(layers_of(s, d->context), layer, held->layer) < 0) {
+    if (held->origin == d->origin && layer_compare(layers_of(s, d->context), layer, held->layer) < 0) {
       /* "the rule in the stronger cascade layer wins": a later rule in a weaker layer does not replace it */
       st = diagnose(s, GMARK_CSS_FN_SUPERSEDED, d->name, d->name_len, rule, &rule->span,
           "\"If more than one @function exists for a given name, then the rule in the stronger cascade layer wins, and rules defined later win within the same layer.\"");
@@ -1164,6 +1167,7 @@ static GMARK_CSS_Status handle_mixin(GMARK_CSS_Function_Set * s, const GMARK_CSS
     return GMARK_CSS_OK;   /* too many parameters: not a mixin (as a function with that many is not valid) */
   }
   d->layer = layer;
+  d->origin = (uint8_t)s->origin;
   d->context = s->context;
   d->sheet = s->sheets ? s->sheets - 1 : 0;
   d->rule_id = rule->id;
@@ -1172,7 +1176,7 @@ static GMARK_CSS_Status handle_mixin(GMARK_CSS_Function_Set * s, const GMARK_CSS
   bool found = false;
   const size_t at = search_in(s->mdefs, s->nmdefs, d->name, d->name_len, d->context, &found, &s->work);
   if (found) {
-    if (layer_compare(layers_of(s, d->context), layer, s->mdefs[at]->layer) < 0) {
+    if (s->mdefs[at]->origin == d->origin && layer_compare(layers_of(s, d->context), layer, s->mdefs[at]->layer) < 0) {
       css_fn_def_free(d);   /* a later rule in a weaker layer does not replace it */
       return GMARK_CSS_OK;
     }
@@ -1541,7 +1545,7 @@ static GMARK_CSS_Status walk_tree(GMARK_CSS_Function_Set * s, const GMARK_CSS_Tr
     o.active = s->opt.active || s->opt.active_status ? walk_active : NULL;
     o.max_rule_depth = s->opt.max_rule_depth;
     o.on_rule = walk_rule;
-    status = gmark_css_cascade_collect_layers(lr_entry->layers, GMARK_CSS_ORIGIN_AUTHOR, base, tree, &o, &lr);
+    status = gmark_css_cascade_collect_layers(lr_entry->layers, s->origin, base, tree, &o, &lr);
     if (status == GMARK_CSS_OK && w.active_failure != GMARK_CSS_OK) {
       status = w.active_failure;
     }
@@ -1580,6 +1584,10 @@ GMARK_CSS_Status gmark_css_function_collect(GMARK_CSS_Function_Set * s, const GM
   }
   s->sheets++;
   return walk_tree(s, tree, GMARK_CSS_LAYER_NONE, result);
+}
+
+void css_function_set_origin(GMARK_CSS_Function_Set * s, GMARK_CSS_Origin origin) {
+  s->origin = origin;
 }
 
 /// The rules of one sheet, or of one part of it, read into the layer `base`.
@@ -1637,5 +1645,5 @@ GMARK_CSS_Status css_function_collect_in_layer(GMARK_CSS_Function_Set * s, const
 GMARK_CSS_Status css_function_import_layer(GMARK_CSS_Function_Set * s, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
   lreg * entry = NULL;
   const GMARK_CSS_Status st = need_layers(s, &entry);
-  return st != GMARK_CSS_OK ? st : css_layer_declare_import(entry->layers, &s->alloc, parent, name, length, out, valid);
+  return st != GMARK_CSS_OK ? st : css_layer_declare_import(entry->layers, &s->alloc, s->origin, parent, name, length, out, valid);
 }

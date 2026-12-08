@@ -197,7 +197,9 @@ typedef struct {
 /**
  * @brief Compile a parsed style sheet.
  *
- * @param tree A tree of a style sheet (GMARK_CSS_TREE_STYLESHEET or _STYLESHEET_CONTENTS). Not NULL; it need not outlive the sheet (everything is copied).
+ * @param tree A tree of a style sheet (GMARK_CSS_TREE_STYLESHEET or _STYLESHEET_CONTENTS). Not NULL. The caller need not keep it: what the sheet needs it copies, except that a sheet with
+ *   rules that define a name (`@keyframes`, `@property`, `@function`, `@mixin`, `@counter-style`) or order layers keeps an owner of the tree for their readers (gmark_css_tree_retain()), so the
+ *   tree's allocator must outlive the sheet; the bytes of a tree kept count against `max_compiled_bytes`.
  * @param registry The property registry the declarations are resolved through. Not NULL; it must outlive the sheet.
  * @param options NULL for the defaults.
  * @param out Receives the sheet (one owner). Not NULL; written only on success.
@@ -217,7 +219,7 @@ GMARK_API GMARK_CSS_Status gmark_css_sheet_compile(const GMARK_CSS_Tree * tree, 
  * source they belong to (`source_index`, `source_id`), and a span is a position in the bytes of that source.
  */
 typedef struct {
-  const GMARK_CSS_Tree * tree;   ///< The tree that holds `rule` (not NULL). It must outlive the call, and no longer: everything is copied.
+  const GMARK_CSS_Tree * tree;   ///< The tree that holds `rule` (not NULL). It must outlive the call; the sheet takes its own owner where it keeps the tree (gmark_css_sheet_compile()).
   const GMARK_CSS_Rule * rule;   ///< A top-level rule of `tree` (not NULL): a node of `tree->rules`.
   uint64_t source_id;            ///< The caller's number for the bytes this tree's spans index; passed through to the records and diagnostics, never read.
 } GMARK_CSS_Rule_Source;
