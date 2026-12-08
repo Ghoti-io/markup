@@ -84,3 +84,7 @@ cssom-1.bs	Default-Style	not-a-rule	an HTTP header
 mediaqueries-5.bs	in all stylesheets applied to an	not-a-rule	preference overrides
 mediaqueries-5.bs	* Removed the user agent style sheet rule	not-a-rule	a changelog: there is no rule for inverted-colors
 mediaqueries-5.bs	Added a UA style sheet rule for	not-a-rule	a changelog of the rule that was removed again
+css-counter-styles-3.bs	the UA stylesheet occurs before any other stylesheets,	not-a-rule	a note on the cascade of counter styles
+css-counter-styles-3.bs	UAs must include it in their UA stylesheet	not-implemented	the simple predefined counter styles
+css-counter-styles-3.bs	UAs must include these in their UA stylesheet	not-implemented	the complex predefined counter styles
+css-counter-styles-3.bs	<h2 id='ua-stylesheet'>	informative	a sample style sheet for HTML, which the Rendering section governs

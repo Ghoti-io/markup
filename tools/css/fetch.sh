@@ -43,7 +43,7 @@
 #
 #   drafts/             The Editors' Drafts of CSS modules that the served-text class of the scoring interpreter quotes (css-values-5, css-fonts-4,
 #                       css-mixins-1, css-inline-3, css-text-5, css-grid-3, css-writing-modes-4, css-forms-1, css-color-4, css-values-4, css-pseudo-4, css-lists-3, css-text-decor-4,
-#                       css-text-4, css-tables-3, css-ui-4, css-multicol-2, css-flexbox-1, cssom-1, css-syntax-3, css-animations-1, css-animations-2, web-animations-1, css-easing-1, css-easing-2, css-backgrounds-4, scroll-animations-1, web-animations-2, css-variables-2, css-env-1, css-color-5, css-align-3, css-content-3, css-link-params-1, css-ruby-1, css-transforms-1, filter-effects-1, css-shadow-1: the module that CSS Scoping 1 became, whose tree-scoped names and references the `@function` lookup is read from; the Overview of css-scoping-1 at the pinned commit is a redirect to it), as the Bikeshed sources (Overview.bs) of w3c/csswg-drafts at the commit
+#                       css-text-4, css-tables-3, css-ui-4, css-multicol-2, css-flexbox-1, cssom-1, css-syntax-3, css-animations-1, css-animations-2, web-animations-1, css-easing-1, css-easing-2, css-backgrounds-4, scroll-animations-1, web-animations-2, css-variables-2, css-env-1, css-color-5, css-align-3, css-content-3, css-link-params-1, css-ruby-1, css-transforms-1, filter-effects-1, css-counter-styles-3, css-display-3, css-conditional-5, css-shadow-1: the module that CSS Scoping 1 became, whose tree-scoped names and references the `@function` lookup is read from; the Overview of css-scoping-1 at the pinned commit is a redirect to it), as the Bikeshed sources (Overview.bs) of w3c/csswg-drafts at the commit
 #                       in tools/css/DRAFTS_COMMIT, each pinned by SHA-256 in tools/css/DRAFTS_SHA256. A commit does not move; the rendered pages at drafts.csswg.org do.
 #                       A file already fetched is checked offline.
 #
@@ -203,23 +203,42 @@ else
 	printf 'fetch   drafts (csswg-drafts, the sources of tools/css/DRAFTS_SHA256) @ %s\n' "$want_drafts"
 	rm -rf "$drafts.src" "$drafts.partial"
 	mkdir -p "$drafts.src" "$drafts.partial"
-	git -C "$drafts.src" init --quiet
-	git -C "$drafts.src" remote add origin https://github.com/w3c/csswg-drafts.git
-	git -C "$drafts.src" sparse-checkout init --no-cone
-	# shellcheck disable=SC2046
-	git -C "$drafts.src" sparse-checkout set $(grep -v '^#' "$drafts_manifest" | awk 'NF { print "/" $3 }')
-	git -C "$drafts.src" fetch --quiet --depth 1 --filter=blob:none origin "$want_drafts"
-	git -C "$drafts.src" checkout --quiet --detach FETCH_HEAD
-	got=$(git -C "$drafts.src" rev-parse HEAD)
-	if [ "$got" != "$want_drafts" ]; then
-		rm -rf "$drafts.src" "$drafts.partial"
-		printf 'drafts: checked out %s, pinned %s. Nothing was kept.\n' "$got" "$want_drafts" >&2
-		exit 1
-	fi
+	# A copy that is here and hashes as pinned is kept and only what is missing or differs is asked for, so adding a draft to the manifest downloads that draft alone. The copies of the
+	# Houdini drafts (the next section) live in the same directory and are carried over in the same way.
+	missing=''
 	while read -r sum file path; do
 		case "$sum" in '#'*|'') continue ;; esac
-		cp "$drafts.src/$path" "$drafts.partial/$file"
+		if [ -f "$drafts/$file" ] && [ "$(sha256sum "$drafts/$file" | cut -d' ' -f1)" = "$sum" ]; then
+			cp "$drafts/$file" "$drafts.partial/$file"
+		else
+			missing="$missing /$path"
+		fi
 	done < "$drafts_manifest"
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		if [ -f "$drafts/$file" ] && [ "$(sha256sum "$drafts/$file" | cut -d' ' -f1)" = "$sum" ]; then
+			cp "$drafts/$file" "$drafts.partial/$file"
+		fi
+	done < "$root/tools/css/HOUDINI_SHA256"
+	if [ -n "$missing" ]; then
+		git -C "$drafts.src" init --quiet
+		git -C "$drafts.src" remote add origin https://github.com/w3c/csswg-drafts.git
+		git -C "$drafts.src" sparse-checkout init --no-cone
+		# shellcheck disable=SC2086
+		git -C "$drafts.src" sparse-checkout set $missing
+		git -C "$drafts.src" fetch --quiet --depth 1 --filter=blob:none origin "$want_drafts"
+		git -C "$drafts.src" checkout --quiet --detach FETCH_HEAD
+		got=$(git -C "$drafts.src" rev-parse HEAD)
+		if [ "$got" != "$want_drafts" ]; then
+			rm -rf "$drafts.src" "$drafts.partial"
+			printf 'drafts: checked out %s, pinned %s. Nothing was kept.\n' "$got" "$want_drafts" >&2
+			exit 1
+		fi
+		while read -r sum file path; do
+			case "$sum" in '#'*|'') continue ;; esac
+			[ -f "$drafts.partial/$file" ] || cp "$drafts.src/$path" "$drafts.partial/$file"
+		done < "$drafts_manifest"
+	fi
 	rm -rf "$drafts.src"
 	if ! drafts_verify "$drafts.partial"; then
 		rm -rf "$drafts.partial"
