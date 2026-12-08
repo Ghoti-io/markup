@@ -849,7 +849,7 @@ TEST(CssomCounterStyle, ConditionsAndLayersAndImportsDecideWhichRuleWins) {
   EXPECT_EQ(symbol_of(w, "deep"), "e");
   EXPECT_EQ(symbol_of(w, "own"), "o");
   ASSERT_EQ(gmark_cssom_sheet_set_disabled(kept[4]->s, true, nullptr), GMARK_CSS_OK);
-  EXPECT_EQ(look(w, "deep").style, nullptr) << "a disabled imported sheet";
+  EXPECT_EQ(symbol_of(w, "deep"), "e") << "the disabled flag of an imported sheet takes nothing away, as in Chromium and Firefox";
   ASSERT_EQ(gmark_cssom_sheet_set_disabled(kept[4]->s, false, nullptr), GMARK_CSS_OK);
   ASSERT_EQ(insert_rule(kept[4]->s, rule_of("later", "z").c_str(), 0).st, GMARK_CSS_OK);
   EXPECT_EQ(symbol_of(w, "later"), "z") << "a rule inserted into an imported sheet";

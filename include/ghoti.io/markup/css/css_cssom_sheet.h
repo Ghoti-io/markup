@@ -179,6 +179,9 @@ GMARK_API bool gmark_cssom_sheet_disabled(const GMARK_CSSOM_Sheet * sheet);
  * @brief The `disabled` setter: a change bumps the sheet's version and sends one notification (GMARK_CSSOM_EVENT_SHEET_DISABLED_CHANGED); setting the value the sheet
  *   has is `GMARK_CSSOM_UNCHANGED` and changes nothing.
  *
+ * A disabled sheet of a `styleSheets` or `adoptedStyleSheets` list takes no part in the document's cascade, nor do the sheets it imports. On a sheet that an `@import` rule holds the flag
+ * is kept and read back but takes nothing away: its rules apply as before. CSSOM does not say what the flag does to such a sheet, and this is what Chromium and Firefox do.
+ *
  * @param sheet The sheet. Not NULL.
  * @param disabled The new value.
  * @param outcome NULL, or receives what the call did.

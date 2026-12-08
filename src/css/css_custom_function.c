@@ -32,6 +32,7 @@
 
 #include "css_creg.h"
 #include "css_fndef.h"
+#include "css_import_layer.h"
 #include "css_internal.h"
 #include "css_registry_internal.h"
 #include "css_syntax_string.h"
@@ -1478,40 +1479,42 @@ static GMARK_CSS_Status walk_rule(void * user, const GMARK_CSS_Rule * rule, cons
   return st;
 }
 
-static GMARK_CSS_Status walk_tree(GMARK_CSS_Function_Set * s, const GMARK_CSS_Tree * tree, GMARK_CSS_Function_Result * result) {
-  GMARK_CSS_Status status = GMARK_CSS_OK;
+/// The layer registry of the context the set is reading, made on its first use.
+static GMARK_CSS_Status need_layers(GMARK_CSS_Function_Set * s, lreg ** out) {
   /* the layers of a tree scope are its own: "Cascade layers are scoped to their origin and context" */
-  lreg * lr_entry = NULL;
+  *out = NULL;
   for (size_t i = 0; i < s->nlregs; i++) {
     if (s->lregs[i].context == s->context) {
-      lr_entry = &s->lregs[i];
+      *out = &s->lregs[i];
+      return GMARK_CSS_OK;
     }
   }
-  if (!lr_entry) {
-    if (s->nlregs == s->caplregs) {
-      const size_t cap = s->caplregs ? s->caplregs * 2 : 4;
-      lreg * bigger = gmark_allocator_realloc(&s->alloc, s->lregs, cap * sizeof *bigger);
-      if (!bigger) {
-        status = GMARK_CSS_E_OOM;
-      }
-      else {
-        s->lregs = bigger;
-        s->caplregs = cap;
-      }
+  if (s->nlregs == s->caplregs) {
+    const size_t cap = s->caplregs ? s->caplregs * 2 : 4;
+    lreg * bigger = gmark_allocator_realloc(&s->alloc, s->lregs, cap * sizeof *bigger);
+    if (!bigger) {
+      return GMARK_CSS_E_OOM;
     }
-    if (status == GMARK_CSS_OK) {
-      GMARK_CSS_Layer_Options lo = gmark_css_layer_options_default();
-      lo.allocator = &s->alloc;
-      GMARK_CSS_Layer_Registry * made = NULL;
-      status = gmark_css_layer_registry_new(&lo, &made);
-      if (status == GMARK_CSS_OK) {
-        lr_entry = &s->lregs[s->nlregs++];
-        memset(lr_entry, 0, sizeof *lr_entry);
-        lr_entry->context = s->context;
-        lr_entry->layers = made;
-      }
-    }
+    s->lregs = bigger;
+    s->caplregs = cap;
   }
+  GMARK_CSS_Layer_Options lo = gmark_css_layer_options_default();
+  lo.allocator = &s->alloc;
+  GMARK_CSS_Layer_Registry * made = NULL;
+  const GMARK_CSS_Status status = gmark_css_layer_registry_new(&lo, &made);
+  if (status == GMARK_CSS_OK) {
+    *out = &s->lregs[s->nlregs++];
+    memset(*out, 0, sizeof **out);
+    (*out)->context = s->context;
+    (*out)->layers = made;
+  }
+  return status;
+}
+
+/// `base` is the layer the tree's rules are in (GMARK_CSS_LAYER_NONE: a top-level sheet).
+static GMARK_CSS_Status walk_tree(GMARK_CSS_Function_Set * s, const GMARK_CSS_Tree * tree, GMARK_CSS_Layer_Id base, GMARK_CSS_Function_Result * result) {
+  lreg * lr_entry = NULL;
+  GMARK_CSS_Status status = need_layers(s, &lr_entry);
   walk_state w;
   memset(&w, 0, sizeof w);
   w.set = s;
@@ -1524,7 +1527,7 @@ static GMARK_CSS_Status walk_tree(GMARK_CSS_Function_Set * s, const GMARK_CSS_Tr
     o.active = s->opt.active || s->opt.active_status ? walk_active : NULL;
     o.max_rule_depth = s->opt.max_rule_depth;
     o.on_rule = walk_rule;
-    status = gmark_css_cascade_collect_layers(lr_entry->layers, GMARK_CSS_ORIGIN_AUTHOR, GMARK_CSS_LAYER_NONE, tree, &o, &lr);
+    status = gmark_css_cascade_collect_layers(lr_entry->layers, GMARK_CSS_ORIGIN_AUTHOR, base, tree, &o, &lr);
     if (status == GMARK_CSS_OK && w.active_failure != GMARK_CSS_OK) {
       status = w.active_failure;
     }
@@ -1562,7 +1565,33 @@ GMARK_CSS_Status gmark_css_function_collect(GMARK_CSS_Function_Set * s, const GM
     return GMARK_CSS_E_INVALID;
   }
   s->sheets++;
-  return walk_tree(s, tree, result);
+  return walk_tree(s, tree, GMARK_CSS_LAYER_NONE, result);
+}
+
+/// The rules of one sheet, or of one part of it, read into the layer `base`.
+static GMARK_CSS_Status collect_each(GMARK_CSS_Function_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id base, GMARK_CSS_Function_Result * result) {
+  size_t work = 0;
+  for (size_t i = 0; i < count; i++) {
+    GMARK_CSS_Tree one;
+    memset(&one, 0, sizeof one);
+    one.kind = GMARK_CSS_TREE_STYLESHEET;
+    one.rules = rules[i];
+    one.rule_count = 1;
+    GMARK_CSS_Function_Result r;
+    const GMARK_CSS_Status st = walk_tree(s, &one, base, &r);
+    work += r.work;
+    if (st != GMARK_CSS_OK) {
+      if (result) {
+        *result = r;
+        result->work = work;
+      }
+      return st;
+    }
+  }
+  if (result) {
+    result->work = work;
+  }
+  return GMARK_CSS_OK;
 }
 
 GMARK_CSS_Status gmark_css_function_collect_rules(GMARK_CSS_Function_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Function_Result * result) {
@@ -1578,26 +1607,17 @@ GMARK_CSS_Status gmark_css_function_collect_rules(GMARK_CSS_Function_Set * s, co
     }
   }
   s->sheets++;
-  size_t work = 0;
-  for (size_t i = 0; i < count; i++) {
-    GMARK_CSS_Tree one;
-    memset(&one, 0, sizeof one);
-    one.kind = GMARK_CSS_TREE_STYLESHEET;
-    one.rules = rules[i];
-    one.rule_count = 1;
-    GMARK_CSS_Function_Result r;
-    const GMARK_CSS_Status st = walk_tree(s, &one, &r);
-    work += r.work;
-    if (st != GMARK_CSS_OK) {
-      if (result) {
-        *result = r;
-        result->work = work;
-      }
-      return st;
-    }
-  }
-  if (result) {
-    result->work = work;
-  }
-  return GMARK_CSS_OK;
+  return collect_each(s, rules, count, GMARK_CSS_LAYER_NONE, result);
+}
+
+GMARK_CSS_Status css_function_collect_in_layer(GMARK_CSS_Function_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet) {
+  s->sheets += new_sheet;
+  GMARK_CSS_Function_Result result;
+  return collect_each(s, rules, count, layer, &result);
+}
+
+GMARK_CSS_Status css_function_import_layer(GMARK_CSS_Function_Set * s, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
+  lreg * entry = NULL;
+  const GMARK_CSS_Status st = need_layers(s, &entry);
+  return st != GMARK_CSS_OK ? st : css_layer_declare_import(entry->layers, &s->alloc, parent, name, length, out, valid);
 }

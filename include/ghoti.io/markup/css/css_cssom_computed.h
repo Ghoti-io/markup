@@ -389,7 +389,8 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_container_reads(const GMARK_CSSO
  * @brief The registrations that the `@property` rules of the document's style sheets make.
  *
  * "If multiple valid @property rules are defined for the same name, the last one wins" (CSS Properties and Values API 1): the rules of the sheets that take part (not disabled, their
- * media true for the conditions), in the order the cascade reads the sheets, entering `@layer` blocks and the `@media`, `@supports` and `@container` rules whose condition holds. A rule
+ * media true for the conditions) and of the sheets they `@import` (see below), in the order the cascade reads them and by cascade layer, entering `@layer` blocks and the `@media`, `@supports`
+ * and `@container` rules whose condition holds. A rule
  * that is not valid is not in the sheet at all (the parse of a sheet drops it, as the browsers do) and registers nothing; the diagnostics the set reports are of the valid rules that another
  * replaced or a caller's registration overrode (css_at_property.h). A name the registry has from a caller's registration is not registered by a rule (the same
  * sentence: "A custom property registration from CSS.registerProperty() further wins over any @property rules").
@@ -400,8 +401,10 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_container_reads(const GMARK_CSSO
  * with no `@property` rule does nothing for them. A compute context the caller supplies (GMARK_CSSOM_Config::compute_context) keeps its own registrations: the rules are reported here
  * and `*applied` is false (the counter `property_unapplied` says how many registrations were not applied).
  *
- * **Not read.** The sheets registered for the user-agent and user origins (gmark_cssom_document_register_sheet()) are compiled sheets and have no rules to read; the sheets an `@import`
- * rule loaded are not entered; and the order of the layers is not applied to the order of the rules (the rules are in the order of the sheet).
+ * **Imported sheets.** A sheet an `@import` rule loaded takes part where the rule is, before the importing sheet's own rules, when the rule's `supports()` and media hold, in the layer the
+ * rule names. The `disabled` flag of an imported sheet takes nothing away (gmark_cssom_sheet_set_disabled()). The same holds for `@function`, `@mixin`, `@keyframes` and `@counter-style` rules.
+ *
+ * **Not read.** The sheets registered for the user-agent and user origins (gmark_cssom_document_register_sheet()) are compiled sheets and have no rules to read.
  *
  * **Lifetime.** The set is the document's: valid until the next call that makes the index current (a read of a computed declaration, gmark_cssom_document_index()) after the sheets changed. A
  * conditions object given the result of gmark_cssom_document_container_interface() holds the compute context at that time, which stays valid, with its registrations, until the
@@ -419,7 +422,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_property_rules(GMARK_CSSOM_Docum
  *
  * What gmark_cssom_document_property_rules() is for `@property`: the set the document's compute context is made with, so that `getComputedStyle()` evaluates `--name(...)` where a
  * custom property takes a value. "If more than one @function exists for a given name, then the rule in the stronger cascade layer wins, and rules defined later win within the same
- * layer" (CSS Functions and Mixins 1, "Defining Custom Functions"); the rules are those of the sheets that take part (not disabled, media true for the conditions), in the order the cascade
+ * layer" (CSS Functions and Mixins 1, "Defining Custom Functions"); the rules are those of the sheets that take part (not disabled, media true for the conditions) and of the sheets they `@import`, in the order the cascade
  * reads the sheets, entering `@layer` blocks and the `@media`, `@supports` and `@container` rules whose condition holds. Inspect the set with gmark_css_function_count(),
  * gmark_css_function_at(), gmark_css_function_find() and gmark_css_function_parameter(), and gmark_css_function_diagnostic_total() and gmark_css_function_diagnostic() for the rules that were not valid.
  * The set keeps copies of the rules (`own_rules`), so what it returns for a function stays valid for the set's life.
@@ -428,7 +431,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_property_rules(GMARK_CSSOM_Docum
  * disabled, or its rules edited, or the conditions changing what a conditional rule holds). A compute context the caller supplies (GMARK_CSSOM_Config::compute_context) keeps its own
  * functions: the rules are reported here and `*applied` is false.
  *
- * **Not read.** As for `@property`: the sheets registered for the user-agent and user origins are compiled and have no rules to read, and the sheets an `@import` rule loaded are not entered.
+ * **Imported sheets** take part as for `@property`. **Not read**, as for `@property`: the sheets registered for the user-agent and user origins, which are compiled and have no rules to read.
  *
  * **Lifetime.** The set is the document's: valid until the next call that makes the index current after the sheets changed.
  *

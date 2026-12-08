@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "css_import_layer.h"
 #include "css_internal.h"
 
 #define DEFAULT_MAX_LAYERS ((size_t)65536)
@@ -1221,4 +1222,54 @@ GMARK_CSS_Status gmark_css_cascade_collect_layers(GMARK_CSS_Layer_Registry * reg
     return result_done(result, GMARK_CSS_OK);
   }
   return status;
+}
+
+/* ---- the layer of an `@import` that is read apart from its rule ------------------------------------------------------------------------------ */
+
+typedef struct {
+  GMARK_CSS_Layer_Id layer;
+  bool found;
+} import_layer_found;
+
+static void found_layer(void * user, const GMARK_CSS_Rule * rule, GMARK_CSS_Layer_Id layer) {
+  (void)rule;
+  import_layer_found * f = user;
+  if (!f->found) {
+    f->layer = layer;
+    f->found = true;
+  }
+}
+
+GMARK_CSS_Status css_layer_declare_import(GMARK_CSS_Layer_Registry * registry, GMARK_Allocator * alloc, GMARK_CSS_Layer_Id parent, const char * name, size_t length,
+    GMARK_CSS_Layer_Id * out, bool * valid) {
+  *valid = false;
+  /* the name is read as the prelude of an `@layer` block, which is what the import makes of it (an empty one: an anonymous layer, a new one) */
+  char * text = gmark_allocator_malloc(alloc, length + 11);
+  if (!text) {
+    return GMARK_CSS_E_OOM;
+  }
+  memcpy(text, "@layer ", 7);
+  if (length) {
+    memcpy(text + 7, name, length);
+  }
+  memcpy(text + 7 + length, " {}", 4);
+  GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+  po.allocator = alloc;
+  GMARK_CSS_Tree * tree = NULL;
+  GMARK_CSS_Status st = gmark_css_parse_stylesheet(text, length + 10, &po, &tree, NULL);
+  if (st == GMARK_CSS_OK && tree->rule_count == 1) {
+    import_layer_found f = {GMARK_CSS_LAYER_NONE, false};
+    GMARK_CSS_Layer_Collect_Options o;
+    memset(&o, 0, sizeof o);
+    o.user = &f;
+    o.on_layer = found_layer;
+    st = gmark_css_cascade_collect_layers(registry, GMARK_CSS_ORIGIN_AUTHOR, parent, tree, &o, NULL);
+    if (st == GMARK_CSS_OK && f.found) {
+      *out = f.layer;
+      *valid = true;
+    }
+  }
+  gmark_css_tree_free(tree);
+  gmark_allocator_free(alloc, text);
+  return st;
 }

@@ -35,6 +35,7 @@
 #include "css_atrule_internal.h"
 #include "css_creg.h"
 #include "css_fndef.h"
+#include "css_import_layer.h"
 #include "css_internal.h"
 #include "css_registry_internal.h"
 #include "css_sheet_internal.h"
@@ -819,13 +820,18 @@ static GMARK_CSS_Status walk_rule(void * user, const GMARK_CSS_Rule * rule, cons
 
 /// Read one tree of rules. The tree is read by the reader of css_layer.h, the one place that knows what an `@layer` rule is: `@layer` blocks and statements put the rules in their layers,
 /// the conditional rules whose condition holds and `@scope` and `@starting-style` are entered, and an `@property` is registered where it stands (Cascade 5 orders it by layer, then by place).
-static GMARK_CSS_Status walk_tree(GMARK_CSS_At_Property_Set * s, const GMARK_CSS_Tree * tree, GMARK_CSS_At_Property_Result * result) {
-  GMARK_CSS_Status status = GMARK_CSS_OK;
-  if (!s->layers) {
-    GMARK_CSS_Layer_Options lo = gmark_css_layer_options_default();
-    lo.allocator = &s->alloc;
-    status = gmark_css_layer_registry_new(&lo, &s->layers);
+static GMARK_CSS_Status need_layers(GMARK_CSS_At_Property_Set * s) {
+  if (s->layers) {
+    return GMARK_CSS_OK;
   }
+  GMARK_CSS_Layer_Options lo = gmark_css_layer_options_default();
+  lo.allocator = &s->alloc;
+  return gmark_css_layer_registry_new(&lo, &s->layers);
+}
+
+/// `base` is the layer the tree's rules are in (GMARK_CSS_LAYER_NONE: a top-level sheet).
+static GMARK_CSS_Status walk_tree(GMARK_CSS_At_Property_Set * s, const GMARK_CSS_Tree * tree, GMARK_CSS_Layer_Id base, GMARK_CSS_At_Property_Result * result) {
+  GMARK_CSS_Status status = need_layers(s);
   walk_state w;
   memset(&w, 0, sizeof w);
   w.set = s;
@@ -838,7 +844,7 @@ static GMARK_CSS_Status walk_tree(GMARK_CSS_At_Property_Set * s, const GMARK_CSS
     o.active = s->opt.active || s->opt.active_status ? walk_active : NULL;
     o.max_rule_depth = s->opt.max_rule_depth;
     o.on_rule = walk_rule;
-    status = gmark_css_cascade_collect_layers(s->layers, GMARK_CSS_ORIGIN_AUTHOR, GMARK_CSS_LAYER_NONE, tree, &o, &lr);
+    status = gmark_css_cascade_collect_layers(s->layers, GMARK_CSS_ORIGIN_AUTHOR, base, tree, &o, &lr);
     if (status == GMARK_CSS_OK && w.active_failure != GMARK_CSS_OK) {
       status = w.active_failure;
     }
@@ -877,7 +883,34 @@ GMARK_CSS_Status gmark_css_at_property_collect(GMARK_CSS_At_Property_Set * s, co
     return GMARK_CSS_E_INVALID;
   }
   s->sheets++;
-  return walk_tree(s, tree, result);
+  return walk_tree(s, tree, GMARK_CSS_LAYER_NONE, result);
+}
+
+/// The rules of one sheet, or of one part of it, read into the layer `base`.
+static GMARK_CSS_Status collect_each(GMARK_CSS_At_Property_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id base, GMARK_CSS_At_Property_Result * result) {
+  size_t work = 0;
+  for (size_t i = 0; i < count; i++) {
+    /* a tree of the one rule: the reader looks at nothing else of a tree, so the rules of a sheet that keep their own trees are read as the one sheet they are */
+    GMARK_CSS_Tree one;
+    memset(&one, 0, sizeof one);
+    one.kind = GMARK_CSS_TREE_STYLESHEET;
+    one.rules = rules[i];
+    one.rule_count = 1;
+    GMARK_CSS_At_Property_Result r;
+    const GMARK_CSS_Status st = walk_tree(s, &one, base, &r);
+    work += r.work;
+    if (st != GMARK_CSS_OK) {
+      if (result) {
+        *result = r;
+        result->work = work;
+      }
+      return st;
+    }
+  }
+  if (result) {
+    result->work = work;
+  }
+  return GMARK_CSS_OK;
 }
 
 GMARK_CSS_Status gmark_css_at_property_collect_rules(GMARK_CSS_At_Property_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_At_Property_Result * result) {
@@ -893,27 +926,16 @@ GMARK_CSS_Status gmark_css_at_property_collect_rules(GMARK_CSS_At_Property_Set *
     }
   }
   s->sheets++;
-  size_t work = 0;
-  for (size_t i = 0; i < count; i++) {
-    /* a tree of the one rule: the reader looks at nothing else of a tree, so the rules of a sheet that keep their own trees are read as the one sheet they are */
-    GMARK_CSS_Tree one;
-    memset(&one, 0, sizeof one);
-    one.kind = GMARK_CSS_TREE_STYLESHEET;
-    one.rules = rules[i];
-    one.rule_count = 1;
-    GMARK_CSS_At_Property_Result r;
-    const GMARK_CSS_Status st = walk_tree(s, &one, &r);
-    work += r.work;
-    if (st != GMARK_CSS_OK) {
-      if (result) {
-        *result = r;
-        result->work = work;
-      }
-      return st;
-    }
-  }
-  if (result) {
-    result->work = work;
-  }
-  return GMARK_CSS_OK;
+  return collect_each(s, rules, count, GMARK_CSS_LAYER_NONE, result);
+}
+
+GMARK_CSS_Status css_at_property_collect_in_layer(GMARK_CSS_At_Property_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet) {
+  s->sheets += new_sheet;
+  GMARK_CSS_At_Property_Result result;
+  return collect_each(s, rules, count, layer, &result);
+}
+
+GMARK_CSS_Status css_at_property_import_layer(GMARK_CSS_At_Property_Set * s, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
+  const GMARK_CSS_Status st = need_layers(s);
+  return st != GMARK_CSS_OK ? st : css_layer_declare_import(s->layers, &s->alloc, parent, name, length, out, valid);
 }
