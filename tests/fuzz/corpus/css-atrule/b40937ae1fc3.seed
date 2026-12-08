@@ -1,0 +1,1 @@
+@counter-style a { system: additive; additive-symbols: 1000000 M, 1 url(i); pad: 2000000000 "0"; negative: "(" ")" } @counter-style b { system: symbolic; symbols: x url(y); fallback: a }

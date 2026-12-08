@@ -1729,6 +1729,11 @@ static bool check_required(ctx * c) {
       return false;
     }
   }
+  /* Counter Styles 3: an `extends` style "must not contain a symbols or additive-symbols descriptor, otherwise the rule does not define a counter style (but is still a valid rule)" */
+  if (strcmp(system, "extends") == 0 && !a->defines_nothing && (css_atrule_find_index(a, "symbols", 7) >= 0 || css_atrule_find_index(a, "additive-symbols", 16) >= 0)) {
+    a->defines_nothing = true;
+    return diag(c, GMARK_CSS_ATRULE_DIAG_NOT_DEFINED, a->span, "the rule is valid and defines nothing: an extends style must not have symbols of its own");
+  }
   return true;
 }
 

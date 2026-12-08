@@ -3,7 +3,7 @@
 Headers: `css_atrule.h`, `css_font_rules.h`, `css_counter_style.h`, `css_keyframes.h`, `css_page.h`, `css_atrule_set.h`.
 
 The generic parser (`css_core.h`) returns every at-rule as a rule with a name, a prelude and a block. This layer reads the at-rules the pinned drafts list into a typed, immutable,
-reference counted `GMARK_CSS_Atrule`, and builds from them the structures a renderer asks for. Nothing here lays out a page, loads a font or generates a counter.
+reference counted `GMARK_CSS_Atrule`, and builds from them the structures a renderer asks for. Nothing here lays out a page or loads a font. A counter style is also turned into the text of a counter value ("Counter text" below).
 
 ## The model
 
@@ -61,8 +61,8 @@ holds the extended style's value. `fallback_style` is the style `fallback` names
 **Predefined counter styles.** The 61 names of CSS Counter Styles 3 (the "Simple" and "Complex Predefined Counter Styles", the legacy aliases among them) are constant data,
 generated from the draft's own `@counter-style` rules by `tools/css/gen-counter-styles.py` (`make check-css-counter-styles`): `gmark_css_counter_style_predefined()` gives the user agent's
 definition, and a lookup in a set gives it where no rule of the author's has the name. A predefined name is ASCII lowercased where a value uses it (`list-style-type: LOWER-ROMAN` is `lower-roman`); any other keeps its case. `decimal`, `disc`, `circle`, `square`, `disclosure-open` and `disclosure-closed` cannot be defined by a
-rule. The styles the draft makes by an algorithm have the system `GMARK_CSS_COUNTER_ALGORITHMIC` and `algorithm` says which (the four Chinese styles and `ethiopic-numeric`); `nko-ordinal`
-adds a dot, and the disclosure glyphs turn with the writing mode (`css_counter_style.h`). Choices where the draft leaves one, or browsers differ:
+rule. The styles the draft makes by an algorithm have the system `GMARK_CSS_COUNTER_ALGORITHMIC` and `algorithm` says which: the nine longhand East Asian styles (Japanese, Korean and
+Chinese, with the character tables read from the draft by the same generator) and `ethiopic-numeric`; `nko-ordinal` adds a dot, and the disclosure glyphs follow the writing mode. Choices where the draft leaves one, or browsers differ:
 
 - A predefined style that names another (`lower-latin` extends `lower-alpha`, `cjk-earthly-branch` falls back to `cjk-decimal`) means the style the document's rules give that name ("the
   predefined ones always lose in the cascade"), not one a shadow tree defines. Firefox does the same in a document; Chromium keeps the user agent's.
@@ -70,7 +70,7 @@ adds a dot, and the disclosure glyphs turn with the writing mode (`css_counter_s
   keeps the meaning it had in that tree.
 - The draft calls `japanese-informal` and the others "legacy value aliases". Here they are names of the same definition that are kept as written (neither Chromium nor Firefox knows the names
   they alias), so a rule for `japanese` does not replace `japanese-informal`.
-- The extended ranges of the longhand East Asian styles are optional in the draft and not claimed. The "Ready-made Counter Styles" the draft also asks for are not predefined.
+- The longhand East Asian styles have the extended range the draft offers, -9999999999999999 to 9999999999999999. The "Ready-made Counter Styles" the draft also asks for are not predefined.
 
 Names are scoped to the set's `context` (one set for the document and one for each shadow tree). Container names are not.
 
@@ -84,6 +84,28 @@ a counter style are references of the tree the rule is in and are resolved the s
 `gmark_css_computed_declaration_context(style, property)`: the context of the declaration that gave the value (`font-family`, `list-style-type`, `font-palette`, a `color()`'s profile), which an inherited
 value keeps, so that an element of a shadow tree that inherits `font-family` from the document's `body` finds the document's `@font-face` and one that an outer tree's `::part()` rule styles finds
 the outer tree's. `@position-try` names are not searched up the trees: the pinned drafts do not say they are tree-scoped.
+
+## Counter text
+
+`gmark_css_counter_style_generate(style, value, options, out)` is the draft's "generate a counter representation" for any style: one a lookup returned, a predefined one, one of
+`gmark_css_counter_style_from_symbols()` (a `symbols()` value) or NULL for `decimal`. It appends to a `GMARK_CSS_Counter_Text` and writes neither prefix nor suffix, which
+`gmark_css_counter_style_append_prefix()` and `_append_suffix()` append: a `::marker` string is the three, `counter()` the representation alone. The contract of each call is in
+`css_counter_style.h`.
+
+- **Range and fallback.** A value outside the range, or one the system cannot represent, is generated with the `fallback` style, and so on down the chain; a loop ends in `decimal`. The
+  prefix and suffix stay those of the style that was asked for.
+- **Images.** A symbol that is an image is not a byte of the text: `images` lists each with the byte offset it stands at. It counts as one character for `pad` and for the length limit.
+- **Length.** A symbolic or additive representation, and one `pad` lengthens, that would be longer than `max_codepoints` (by default 150; 60 is the least the draft allows a limit to be)
+  is generated with the fallback style. Every other representation may be as long as the larger of that and 4096 code points. No loop runs as often as a value or an author's number says
+  before the limit has been applied to it.
+- **Disclosure.** `disclosure-closed` points to the inline end and `disclosure-open` to the block end of `options->flow`; in the sideways modes the character is chosen to point that way
+  after the line is turned. Chromium's `counter()` text ignores the writing mode; Firefox does not turn the character back in a sideways line.
+- **`calc()`.** A descriptor that is an integer may be a math function; it is resolved when the style is typed, with font-relative lengths taken at the initial font size. A `range` with
+  a bound that does not resolve, or whose bounds are backwards once they do, is ignored.
+- **`extends`.** A rule with `system: extends` that writes `symbols` or `additive-symbols` defines nothing.
+
+The answers are checked against the draft's own rules, the Web Platform Tests of `css-counter-styles` and the recorded text of two browsers (`make conformance-css-counter-text`); every
+test case that is not agreed with, and every difference from a browser, is listed with its reason.
 
 ## Limits
 

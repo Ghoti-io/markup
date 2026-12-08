@@ -24,7 +24,7 @@ when	WHEN	top,group,style	1	1	1	1	0	0	a conditional group rule: a node of the sh
 else	ELSE	top,group,style	1	1	1	1	0	0	a conditional group rule: a node of the sheet
 supports-condition	PRESERVED	top	1	0	1	0	0	1	the pin gives no body grammar: preserved as component values, inactive
 supports	SUPPORTS	top,group,style	1	1	1	1	0	0	a conditional group rule: a node of the sheet
-counter-style	COUNTER_STYLE	top,group	1	1	1	0	1	0	typed and resolved (css_counter_style.h); counter text generation is not here
+counter-style	COUNTER_STYLE	top,group	1	1	1	1	1	0	typed, looked up in the set and turned into counter text (css_counter_style.h)
 custom-selector	PRESERVED	top	1	0	1	0	0	1	no engine ships it and no consumer asks: preserved, inactive
 font-face	FONT_FACE	top,group	1	1	1	1	1	0	typed (css_font_rules.h)
 font-feature-values	FONT_FEATURE_VALUES	top,group	1	1	1	1	1	0	family names and nested feature blocks

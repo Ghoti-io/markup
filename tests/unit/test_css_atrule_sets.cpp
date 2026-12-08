@@ -647,6 +647,12 @@ bool Has(const char * const * list, size_t n, const std::string & name) {
   return false;
 }
 
+/// The Japanese and Korean longhand styles: the draft writes rules for the limited range, and the predefined styles are the algorithm of the extended one (test_css_counter_text.cpp
+/// holds the two to each other, value by value).
+const char * const kLonghandWithRules[] = {"japanese", "japanese-formal", "korean-hangul", "korean-hanja", "korean-hanja-formal"};
+
+const char * const kLonghandRange = "-9999999999999999..9999999999999999;";
+
 }  // namespace
 
 // The generated data against the library's own reading of the draft's rules: the generator has a reader of its own, and this is the other one.
@@ -663,7 +669,7 @@ TEST(CssCounterStylePredefined, TheDataIsWhatTheLibraryReadsInTheRulesOfTheDraft
   ASSERT_EQ(s.add_status, GMARK_CSS_OK);
   size_t compared = 0;
   for (const char * name : kCounterStyleNames) {
-    if (Has(kCounterStyleProseNames, std::size(kCounterStyleProseNames), name) || std::strncmp(name, "disclosure-", 11) == 0) {
+    if (Has(kCounterStyleProseNames, std::size(kCounterStyleProseNames), name) || std::strncmp(name, "disclosure-", 11) == 0 || Has(kLonghandWithRules, std::size(kLonghandWithRules), name)) {
       continue;
     }
     const bool renamed = NonOverridable(name);
@@ -680,7 +686,7 @@ TEST(CssCounterStylePredefined, TheDataIsWhatTheLibraryReadsInTheRulesOfTheDraft
     EXPECT_EQ(S(ua->name), name);
     compared++;
   }
-  EXPECT_GE(compared, 46u);
+  EXPECT_GE(compared, 41u);
 }
 
 TEST(CssCounterStylePredefined, EveryNameIsFoundAndResolved) {
@@ -744,7 +750,7 @@ TEST(CssCounterStylePredefined, WhatTheDraftSaysInWords) {
       EXPECT_EQ(s->algorithm, c.algorithm) << name;
       EXPECT_EQ(S(s->negative_prefix.text), c.negative) << name;
       EXPECT_EQ(S(s->suffix.text), "\xE3\x80\x81") << name;
-      EXPECT_EQ(Ranges(s), "-9999..9999;") << name;
+      EXPECT_EQ(Ranges(s), kLonghandRange) << name;
       EXPECT_EQ(s->fallback_style, UA("cjk-decimal")) << name;
       EXPECT_EQ(S(s->speak_as), "numbers") << name;
     }
@@ -760,12 +766,28 @@ TEST(CssCounterStylePredefined, WhatTheDraftSaysInWords) {
   EXPECT_EQ(nko->algorithm, GMARK_CSS_COUNTER_ALGORITHM_NKO_ORDINAL);
   EXPECT_EQ(nko->symbol_count, 10u);
   EXPECT_EQ(S(nko->suffix.text), " - ");
-  for (const char * name : {"japanese", "japanese-formal", "korean-hangul", "korean-hanja", "korean-hanja-formal"}) {
-    EXPECT_EQ(UA(name)->resolved_system, GMARK_CSS_COUNTER_ADDITIVE) << name;
-    EXPECT_EQ(UA(name)->algorithm, GMARK_CSS_COUNTER_ALGORITHM_NONE) << name;
-    EXPECT_EQ(UA(name)->fallback_style, UA("cjk-decimal")) << name;
-    EXPECT_EQ(Ranges(UA(name)), "-9999..9999;") << name;
-    EXPECT_EQ(S(UA(name)->speak_as), "numbers") << name;
+  const struct {
+    const char * name;
+    GMARK_CSS_Counter_Algorithm algorithm;
+    const char * suffix;
+  } others[] = {
+      {"japanese", GMARK_CSS_COUNTER_ALGORITHM_JAPANESE_INFORMAL, "\xE3\x80\x81"},
+      {"japanese-formal", GMARK_CSS_COUNTER_ALGORITHM_JAPANESE_FORMAL, "\xE3\x80\x81"},
+      {"korean-hangul", GMARK_CSS_COUNTER_ALGORITHM_KOREAN_HANGUL_FORMAL, ", "},
+      {"korean-hanja", GMARK_CSS_COUNTER_ALGORITHM_KOREAN_HANJA_INFORMAL, ", "},
+      {"korean-hanja-formal", GMARK_CSS_COUNTER_ALGORITHM_KOREAN_HANJA_FORMAL, ", "},
+  };
+  for (const auto & c : others) {
+    const GMARK_CSS_Counter_Style * s = UA(c.name);
+    ASSERT_NE(s, nullptr) << c.name;
+    EXPECT_EQ(s->resolved_system, GMARK_CSS_COUNTER_ALGORITHMIC) << c.name;
+    EXPECT_EQ(s->algorithm, c.algorithm) << c.name;
+    EXPECT_EQ(s->additive_count, 0u) << c.name;
+    EXPECT_EQ(s->symbol_count, 0u) << c.name;
+    EXPECT_EQ(S(s->suffix.text), c.suffix) << c.name;
+    EXPECT_EQ(s->fallback_style, UA("cjk-decimal")) << c.name;
+    EXPECT_EQ(Ranges(s), kLonghandRange) << c.name;
+    EXPECT_EQ(S(s->speak_as), "numbers") << c.name;
   }
   for (const auto & pair : {std::make_pair("japanese", "japanese-informal"), std::make_pair("korean-hangul", "korean-hangul-formal"), std::make_pair("korean-hanja", "korean-hanja-informal")}) {
     EXPECT_EQ(Describe(UA(pair.first)), Describe(UA(pair.second))) << pair.second;

@@ -4,8 +4,9 @@
 Reads ``third_party/css/drafts/css-counter-styles-3.bs`` (the pin of tools/css/DRAFTS_COMMIT):
 
   * every ``<pre class=stylesheet>`` block of the sections "Simple Predefined Counter Styles" and "Complex Predefined Counter Styles" (the normative ``@counter-style`` rules);
+  * the tables of characters of the algorithms: the longhand East Asian styles (the extended range's tables, checked against the limited Chinese table) and ``ethiopic-numeric``;
   * what the draft says in prose instead of in a rule: the descriptors of the four Chinese styles and of ``ethiopic-numeric`` (whose counter strings are made by algorithms of
-    the draft), the negative signs of the Chinese styles (from the table of characters), the legacy value aliases, the dot of ``nko-ordinal`` and the glyphs of the two disclosure
+    the draft), the extended range the longhand East Asian styles are given, the negative signs of the Chinese styles (from the table of characters), the legacy value aliases, the dot of ``nko-ordinal`` and the glyphs of the two disclosure
     styles (the draft gives no symbols in the rule; the characters are the ones its prose names). Each sentence is matched exactly once, so that a draft that changes them fails
     here instead of being read past.
 
@@ -57,6 +58,17 @@ LICENSE = """/*
 
 SYSTEMS = {"cyclic": "CYCLIC", "numeric": "NUMERIC", "alphabetic": "ALPHABETIC", "symbolic": "SYMBOLIC", "fixed": "FIXED", "additive": "ADDITIVE", "extends": "EXTENDS", "algorithmic": "ALGORITHMIC"}
 CHINESE = ["simp-chinese", "simp-chinese-formal", "trad-chinese", "trad-chinese-formal"]
+# name: (algorithm, family, informal)
+LONGHAND = {
+    "simp-chinese": ("SIMP_CHINESE", "CHINESE", True), "simp-chinese-formal": ("SIMP_CHINESE_FORMAL", "CHINESE", False),
+    "trad-chinese": ("TRAD_CHINESE", "CHINESE", True), "trad-chinese-formal": ("TRAD_CHINESE_FORMAL", "CHINESE", False),
+    "japanese": ("JAPANESE_INFORMAL", "JAPANESE", True), "japanese-formal": ("JAPANESE_FORMAL", "JAPANESE", False),
+    "korean-hangul": ("KOREAN_HANGUL_FORMAL", "KOREAN", False), "korean-hanja": ("KOREAN_HANJA_INFORMAL", "KOREAN", True),
+    "korean-hanja-formal": ("KOREAN_HANJA_FORMAL", "KOREAN", False),
+}
+ADDITIVE_LONGHAND = ["japanese", "japanese-formal", "korean-hangul", "korean-hanja", "korean-hanja-formal"]
+LABELS = ["Digit %d" % i for i in range(10)] + ["%s Digit Marker" % x for x in ("Second", "Third", "Fourth")] + ["%s Group Marker" % x for x in ("Second", "Third", "Fourth")]
+LIMITED_LABELS = ["Digit %d" % i for i in range(10)] + ["%s Digit Marker" % x for x in ("Tens", "Hundreds", "Thousands")]
 
 
 class Bad(Exception):
@@ -196,6 +208,88 @@ def blocks_of(text):
     return out
 
 
+def cell_text(cell):
+    """A table cell "X U+XXXX [U+YYYY]": the characters it names, which must be the ones it prints."""
+    m = re.fullmatch(r"\s*(\S+)\s+((?:U\+[0-9A-Fa-f]{4}\s*)+)", cell)
+    if not m:
+        raise Bad("a cell of a table of characters is not characters and code points: %r" % cell)
+    text = "".join(chr(int(h, 16)) for h in re.findall(r"U\+([0-9A-Fa-f]{4})", m.group(2)))
+    if text != m.group(1):
+        raise Bad("a cell of a table of characters prints %r and names %r" % (m.group(1), text))
+    return text
+
+
+def character_table(table, labels):
+    """{column name: [text per label]} of one <table> of the longhand styles."""
+    head = table.split("<th scope", 1)[0]
+    columns = [c for c in re.findall(r"<th>([a-z-]+)", head)]
+    rows = {}
+    for row in re.split(r"<tr>", table):
+        m = re.search(r"<th scope=\"?row\"?>([^<\n]+)(.*)", row, re.S)
+        if not m:
+            continue
+        label = m.group(1).strip()
+        if label == "Negative Sign":
+            continue  # the negative sign is the style's `negative` descriptor
+        body = re.split(r"</table|<tbody", m.group(2))[0].replace("</th>", "")
+        cells = body.split("<td>")[1:]
+        if label in rows or len(cells) != len(columns):
+            raise Bad("the row %r of a table of characters has %d cells for %d columns" % (label, len(cells), len(columns)))
+        rows[label] = [cell_text(c) for c in cells]
+    if sorted(rows) != sorted(labels):
+        raise Bad("a table of characters has the rows %s" % sorted(rows))
+    return {name: [rows[label][i] for label in labels] for i, name in enumerate(columns)}
+
+
+def read_longhand(cplx):
+    once(r"All of the Chinese, Japanese, and Korean styles are defined here\s*for all numbers between -10<sup>16</sup> and 10<sup>16</sup>, exclusive\.", cplx, "the extended range")
+    once(r"the '@counter-style/range', which is ''calc\(-1 \* pow\(10, 16\) \+ 1\) calc\(pow\(10, 16\) - 1\)''\.", cplx, "the extended range's descriptor")
+    once(r"For the Japanese informal and Korean informal styles,\s*if any of the digit markers are preceded by the digit 1,", cplx, "the ones the informal styles drop")
+    once(r"For Korean informal styles,\s*if the value of the ten-thousands group is 1,\s*drop the digit", cplx, "the one of a Korean ten-thousands group")
+    once(r"For the Japanese and Korean styles,\s*drop all zero digits\.", cplx, "the zeros the Japanese and Korean styles drop")
+    once(r"For the Korean styles,\s*insert a space \(\" \" U\+0020\) between each group\.", cplx, "the spaces of the Korean styles")
+    extended = section(cplx, r"<h4 id='extended-range-optional'>", r"<h3 id='ethiopic-numeric-counter-style'>")
+    tables = re.findall(r"<table[^>]*>.*?</table>", extended, re.S)
+    if len(tables) != 3:
+        raise Bad("the extended range has %d tables of characters, not 3" % len(tables))
+    out = {}
+    for table in tables:
+        out.update(character_table(table, LABELS))
+    if sorted(out) != sorted(LONGHAND):
+        raise Bad("the tables of characters are of %s" % sorted(out))
+    limited = section(cplx, r"<h5 id='limited-chinese'>", r"<h4 id='extended-range-optional'>")
+    found = [t for t in re.findall(r"<table[^>]*>.*?</table>", limited, re.S) if "Thousands Digit Marker" in t]
+    if len(found) != 1:
+        raise Bad("the limited range has %d tables of Chinese characters" % len(found))
+    small = character_table(found[0], LIMITED_LABELS)
+    for name in CHINESE:
+        if small.get(name) != out[name][:13]:
+            raise Bad("the two tables of %s differ" % name)
+    return out
+
+
+def read_ethiopic(text):
+    part = section(text, r"<h3 id='ethiopic-numeric-counter-style'>", r"<h3 id='nko-numeric-counter-style'>")
+    rows = re.findall(r"<tr>\s*<td>(\d0)\s*<td>(\S)\s*<td>U\+([0-9A-F]{4})\s*<td>(\d)\s*<td>(\S)\s*<td>U\+([0-9A-F]{4})", part)
+    if [(int(r[0]), int(r[3])) for r in rows] != [(10 * i, i) for i in range(1, 10)]:
+        raise Bad("the table of ethiopic characters does not have the tens and units 1 to 9")
+    tens, units = [], []
+    for r in rows:
+        for printed, code, into in ((r[1], r[2], tens), (r[4], r[5], units)):
+            if printed != chr(int(code, 16)):
+                raise Bad("the table of ethiopic characters prints %r for U+%s" % (printed, code))
+            into.append(printed)
+    hundred = once(r"For each group with an odd index \(as given in the second step\),\s*except groups which originally had a value of zero,\s*append (\S) U\+([0-9A-F]{4})\.", part, "the mark of the odd groups")
+    myriad = once(r"For each group with an even index \(as given in the second step\),\s*except the group with index 0,\s*append (\S) U\+([0-9A-F]{4})\.", part, "the mark of the even groups")
+    marks = []
+    for m in (hundred, myriad):
+        if m.group(1) != chr(int(m.group(2), 16)):
+            raise Bad("an ethiopic mark and its code point differ")
+        marks.append(m.group(1))
+    once(r"or if the group is the most significant one and has the value 1,\s*or if the group has an odd index \(as given in the previous step\) and has the value 1,", part, "the ones ethiopic removes")
+    return units, tens, marks[0], marks[1]
+
+
 def read_draft(path):
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -233,6 +327,17 @@ def read_draft(path):
         s.update(system="algorithmic", suffix=(m.group(1), True), fallback=m.group(3), range=[(("number", m.group(4)), ("number", m.group(5)))], has_range=True,
                  negative=[(sign, True)], speak_as="numbers", algorithm=name.upper().replace("-", "_"))
         styles[name] = s
+    # every longhand East Asian style has the extended range (optional in the draft; Firefox and web-platform-tests have it), so the five the limited range writes as rules are
+    # algorithms too; their descriptors stay those of the rules
+    extended_range = [(("number", str(-(10 ** 16 - 1))), ("number", str(10 ** 16 - 1)))]
+    for name in ADDITIVE_LONGHAND:
+        s = styles.get(name)
+        if not s or s["system"] != "additive" or s["range"] != [(("number", "-9999"), ("number", "9999"))]:
+            raise Bad("%s is not the additive rule of the limited range" % name)
+        s.update(system="algorithmic", additive=[])
+    for name, (algorithm, _, _) in LONGHAND.items():
+        styles[name].update(range=extended_range, algorithm=algorithm)
+    tables = {"longhand": read_longhand(cplx), "ethiopic": read_ethiopic(text)}
     m = once(r"For this system, the name is \"ethiopic-numeric\",\s*the '@counter-style/range' is ''(\d+) infinite'',\s*the '@counter-style/suffix' is <code>\"/ \"</code> \(U\+002F SOLIDUS followed by a U\+0020 SPACE\),\s*"
              r"and the rest of the descriptors have their initial value\.", cplx, "the descriptors of ethiopic-numeric")
     s = new_style("ethiopic-numeric")
@@ -244,6 +349,8 @@ def read_draft(path):
     # the disclosure styles have no symbols in their rules: the characters the prose offers, for a left-to-right horizontal writing mode
     closed = once(r"U\+([0-9A-F]{4}) BLACK RIGHT-POINTING SMALL TRIANGLE \(.\) for ''ltr'' elements", simple, "the closed disclosure glyph").group(1)
     opened = once(r"while the ''disclosure-open'' style might use the character\s*U\+([0-9A-F]{4}) BLACK DOWN-POINTING SMALL TRIANGLE", simple, "the open disclosure glyph").group(1)
+    rtl = once(r"U\+([0-9A-F]{4}) BLACK LEFT-POINTING SMALL TRIANGLE \(.\) for ''rtl'' elements", simple, "the right-to-left disclosure glyph").group(1)
+    tables["disclosure"] = [chr(int(code, 16)) for code in (closed, rtl, opened)]
     for name, code in (("disclosure-open", opened), ("disclosure-closed", closed)):
         if styles[name]["symbols"]:
             raise Bad("%s has symbols now" % name)
@@ -259,7 +366,7 @@ def read_draft(path):
         if alias in styles or target not in styles:
             raise Bad("the alias %s of %s cannot be made" % (alias, target))
         styles[alias] = dict(styles[target], name=alias)
-    return styles, css
+    return styles, css, tables
 
 
 # ---- extends, initial values, order ---------------------------------------------------------------------------------------------------------
@@ -334,7 +441,7 @@ def cstring(text):
 
 def csymbol(sym):
     text, string = sym if sym is not None else (None, False)
-    return "{%s, %s}" % (cstring(text), "true" if string else "false")
+    return "{%s, %s, false}" % (cstring(text), "true" if string else "false")
 
 
 def ident(name):
@@ -348,7 +455,7 @@ def bound(token):
     return False, int(text)
 
 
-def emit_source(styles, order):
+def emit_source(styles, order, tables):
     out = [LICENSE, """
 /* GENERATED by tools/css/gen-counter-styles.py from the pinned CSS Counter Styles 3 draft. Do not edit.
  *
@@ -412,6 +519,20 @@ def emit_source(styles, order):
         ]
         out.append("\nstatic const GMARK_CSS_Counter_Style style_%s = {\n%s};\n" % (c, "".join("  .%s = %s,\n" % f for f in fields)))
     names = sorted(order, key=lambda n: n.encode("utf-8"))
+    rows = []
+    for name, (algorithm, family, informal) in LONGHAND.items():
+        chars = tables["longhand"][name]
+        rows.append("  {GMARK_CSS_COUNTER_ALGORITHM_%s, CSS_COUNTER_%s, %s,\n    {%s},\n    {%s},\n    {%s}},\n" % (
+            algorithm, family, "true" if informal else "false", ", ".join(cbytes(c) for c in chars[:10]), ", ".join(cbytes(c) for c in chars[10:13]), ", ".join(cbytes(c) for c in chars[13:])))
+    out.append("\n/* the characters of the longhand East Asian styles: the digits, the markers of the second to fourth digit of a group, the markers of the second to fourth group */\n"
+               "const css_counter_longhand gmark_css_tbl_counter_longhand[CSS_COUNTER_LONGHAND_COUNT] = {\n%s};\n" % "".join(rows))
+    units, tens, hundred, myriad = tables["ethiopic"]
+    out.append("\n/* the characters of ethiopic-numeric: the units 1 to 9, the tens 10 to 90, the marks of the odd and of the even groups */\n")
+    out.append("const char * const gmark_css_tbl_counter_ethiopic_units[9] = {%s};\n" % ", ".join(cbytes(c) for c in units))
+    out.append("const char * const gmark_css_tbl_counter_ethiopic_tens[9] = {%s};\n" % ", ".join(cbytes(c) for c in tens))
+    out.append("const char * const gmark_css_tbl_counter_ethiopic_marks[2] = {%s, %s};\n" % (cbytes(hundred), cbytes(myriad)))
+    out.append("\n/* the disclosure triangles the draft names: closed in ltr, closed in rtl, open */\n")
+    out.append("const GMARK_CSS_Counter_Symbol gmark_css_tbl_counter_disclosure[3] = {\n%s};\n" % "".join("  %s,\n" % csymbol((c, True)) for c in tables["disclosure"]))
     out.append("\n/* in the order of the names' bytes */\nconst GMARK_CSS_Counter_Style * const gmark_css_tbl_counter_styles[CSS_COUNTER_STYLE_PREDEFINED_COUNT] = {\n%s};\n"
                % "".join("  &style_%s,\n" % ident(n) for n in names))
     return "".join(out), names
@@ -442,9 +563,9 @@ def read_names(path):
 
 
 def generate(draft, names_path):
-    styles, css = read_draft(draft)
+    styles, css, tables = read_draft(draft)
     resolved, order = resolve(styles)
-    source, names = emit_source(resolved, order)
+    source, names = emit_source(resolved, order, tables)
     listed = read_names(names_path)
     missing = sorted(set(names) - set(listed))
     extra = sorted(set(listed) - set(names))
@@ -489,6 +610,10 @@ def controls(args):
         ("a rule disappears", "draft", swap(draft, "@counter-style cjk-heavenly-stem {", "@counter-style cjk-heavenly-stems {"), "counter_style_names.tsv"),
         ("an alias disappears", "draft", swap(draft, "* <dfn>cjk-ideographic</dfn> is an alias for ''trad-chinese''", ""), "counter_style_names.tsv"),
         ("the Chinese range is reworded", "draft", swap(draft, "the '@counter-style/range' is ''-9999 9999'',", "the range is wide,"), "the descriptors of the Chinese styles"),
+        ("a longhand character changes", "draft", swap(draft, "<td>万亿 U+4E07 U+4EBF", "<td>兆 U+5146"), "is not what the generator writes"),
+        ("a table prints another character than it names", "draft", swap(draft, "<td>阡 U+9621", "<td>千 U+9621"), "names"),
+        ("the two Chinese tables differ", "draft", swap(draft, "<td>贰 U+8D30", "<td>貳 U+8CB3"), "the two tables of simp-chinese-formal differ"),
+        ("an ethiopic character changes", "draft", swap(draft, "<td>፺\n\t\t\t\t\t\t<td>U+137A", "<td>፻\n\t\t\t\t\t\t<td>U+137A"), "ethiopic characters"),
         ("a descriptor appears that is not read", "draft", swap(draft, "symbols: \\2022;", "symbols: \\2022; additive: 1;"), "which this does not read"),
         ("a name is missing from the list", "names", swap(names, "\nlower-roman\n", "\n"), "counter_style_names.tsv"),
         ("a name of the list is not predefined", "names", names + "lower-klingon\n", "counter_style_names.tsv"),

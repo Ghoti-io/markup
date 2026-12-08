@@ -29,3 +29,12 @@ custom-media-name-needs-no-dashes	css_atrule.c	p[a].value.data[0] != '-' || p[a]
 custom-media-invalid-query-kept	css_atrule.c	mr.replaced == 0 && list	1 && list	atrule
 custom-media-truth-value-takes-a-tail	css_atrule.c	return a + 1 == b;	return true;	atrule
 custom-media-block-kept	css_atrule.c	(rule->has_block || !custom_media_prelude_valid(&cx, p, pn))	(!custom_media_prelude_valid(&cx, p, pn))	atrule
+counter-rule-fallback-ignored	css_counter_text.c	  const GMARK_CSS_Counter_Style * next = c->fallback_style;	  const GMARK_CSS_Counter_Style * next = NULL;	countertext
+counter-pad-counts-bytes	css_counter_text.c	  return s->image ? 1 : clusters_of_bytes(s->text.data, s->text.length);	  return s->image ? 1 : s->text.length;	countertext
+counter-sign-after-pad	css_counter_text.c	  counter_outcome r = negative ? put(w, &c->negative_prefix) : COUNTER_MADE;\n  if (r == COUNTER_MADE && pads) {\n    r = put_times(w, &c->pad_symbol, pads);\n  }	  counter_outcome r = COUNTER_MADE;\n  if (r == COUNTER_MADE && pads) {\n    r = put_times(w, &c->pad_symbol, pads);\n  }\n  if (r == COUNTER_MADE && negative) {\n    r = put(w, &c->negative_prefix);\n  }	countertext
+counter-length-not-limited	css_counter_text.c	  size_t limit = o->max_codepoints ? o->max_codepoints : GMARK_CSS_COUNTER_DEFAULT_CODEPOINTS;	  size_t limit = o->max_codepoints ? o->max_codepoints : 100000;	countertext
+counter-cyclic-negative-index	css_counter_text.c	    if (r < 0) {\n      r += (int64_t)n;\n    }	    if (r < 0) {\n      r = -r;\n    }	countertext
+counter-chinese-keeps-no-zero	css_counter_text.c	      if (zero && c->family == CSS_COUNTER_CHINESE) {	      if (0) {	countertext
+counter-ethiopic-keeps-the-one	css_counter_text.c	    if (group && !(group == 1 && (i == count - 1 || odd))) {	    if (group) {	countertext
+counter-disclosure-ignores-direction	css_counter_text.c	  const bool rtl = gmark_css_flow_used_direction(flow) == GMARK_CSS_DIRECTION_RTL;	  const bool rtl = false;	countertext
+counter-failed-attempt-is-left	css_counter_text.c	  w->out->length = w->start;\n  w->out->image_count = w->start_image;	  w->out->image_count = w->start_image;	countertext

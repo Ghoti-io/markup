@@ -28,6 +28,8 @@
 #include <string.h>
 
 #include <ghoti.io/markup/css/css_counter_style.h>
+#include <ghoti.io/markup/css/css_math.h>
+#include <ghoti.io/math/math.h>
 
 #include "css_atrule_internal.h"
 #include "css_counter_style_internal.h"
@@ -85,6 +87,7 @@ static GMARK_CSS_Counter_Symbol symbol_of(holder * h, const GMARK_CSS_Component_
     s.text = copy_string(h, &v->value, oom);
   }
   else {
+    s.image = true;
     GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
     so.allocator = alloc;
     char * buf = NULL;
@@ -135,12 +138,229 @@ void gmark_css_counter_style_free(GMARK_CSS_Counter_Style * style) {
   }
 }
 
-static bool read_int(const GMARK_CSS_Component_Value * v, int64_t * out) {
+/// The parts of a `symbols()` value: the keyword and the symbols lie in the lists its grammar made; an image is a url or a function and is not looked into.
+typedef struct {
+  const GMARK_CSS_Value * type;
+  const GMARK_CSS_Value ** items;
+  size_t count;
+} symbols_parts;
+
+/// Walk the lists of a value with a stack of its own (nothing recurses). With `p->items` NULL it only counts.
+static bool symbols_walk(const GMARK_CSS_Value * fn, symbols_parts * p) {
+  /* the grammar of symbols() nests its values three lists deep at most */
+  const GMARK_CSS_Value * stack[16];
+  size_t at[16];
+  size_t depth = 0;
+  stack[0] = fn;
+  at[0] = 0;
+  p->count = 0;
+  p->type = NULL;
+  for (;;) {
+    if (at[depth] >= stack[depth]->child_count) {
+      if (!depth) {
+        return true;
+      }
+      depth--;
+      continue;
+    }
+    const GMARK_CSS_Value * v = &stack[depth]->children[at[depth]++];
+    if (v->kind == GMARK_CSS_VAL_LIST) {
+      if (depth + 1 == sizeof stack / sizeof stack[0]) {
+        return false;
+      }
+      stack[++depth] = v;
+      at[depth] = 0;
+    }
+    else if (v->kind == GMARK_CSS_VAL_KEYWORD) {
+      p->type = v;
+    }
+    else if (v->kind == GMARK_CSS_VAL_STRING || v->kind == GMARK_CSS_VAL_URL || v->kind == GMARK_CSS_VAL_FUNCTION) {
+      if (p->items) {
+        p->items[p->count] = v;
+      }
+      p->count++;
+    }
+  }
+}
+
+static bool value_is_word(const GMARK_CSS_String * s, const char * word) {
+  const size_t n = strlen(word);
+  if (s->length != n) {
+    return false;
+  }
+  for (size_t i = 0; i < n; i++) {
+    const char c = s->data[i];
+    if ((c >= 'A' && c <= 'Z' ? c + 32 : c) != word[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+GMARK_CSS_Status gmark_css_counter_style_from_symbols(const GMARK_CSS_Value * value, const GMARK_Allocator * allocator, GMARK_CSS_Counter_Style ** out) {
+  if (!value || !out || value->kind != GMARK_CSS_VAL_FUNCTION || !value->text.data || !value_is_word(&value->text, "symbols")) {
+    return GMARK_CSS_E_INVALID;
+  }
+  const GMARK_Allocator * al = allocator ? allocator : gmark_allocator_default();
+  symbols_parts parts = {NULL, NULL, 0};
+  if (!symbols_walk(value, &parts) || !parts.count) {
+    return GMARK_CSS_E_INVALID;
+  }
+  static const struct { const char * word; GMARK_CSS_Counter_System system; } types[] = {{"cyclic", GMARK_CSS_COUNTER_CYCLIC}, {"numeric", GMARK_CSS_COUNTER_NUMERIC},
+      {"alphabetic", GMARK_CSS_COUNTER_ALPHABETIC}, {"symbolic", GMARK_CSS_COUNTER_SYMBOLIC}, {"fixed", GMARK_CSS_COUNTER_FIXED}};
+  GMARK_CSS_Counter_System system = GMARK_CSS_COUNTER_SYMBOLIC;
+  if (parts.type) {
+    bool known = false;
+    for (size_t k = 0; k < sizeof types / sizeof types[0]; k++) {
+      if (parts.type->text.data && value_is_word(&parts.type->text, types[k].word)) {
+        system = types[k].system;
+        known = true;
+      }
+    }
+    if (!known) {
+      return GMARK_CSS_E_INVALID;
+    }
+  }
+  if (parts.count < ((system == GMARK_CSS_COUNTER_NUMERIC || system == GMARK_CSS_COUNTER_ALPHABETIC) ? 2u : 1u)) {
+    return GMARK_CSS_E_INVALID;
+  }
+  GMARK_CSS_Counter_Style * c = gmark_allocator_calloc(al, 1, sizeof *c);
+  holder * h = c ? holder_new(al) : NULL;
+  if (!h) {
+    gmark_allocator_free(al, c);
+    return GMARK_CSS_E_OOM;
+  }
+  c->priv_ = h;
+  bool oom = false;
+  parts.items = css_arena_alloc(&h->arena, parts.count * sizeof *parts.items);
+  GMARK_CSS_Counter_Symbol * symbols = parts.items ? css_arena_alloc(&h->arena, parts.count * sizeof *symbols) : NULL;
+  if (!symbols) {
+    oom = true;
+  }
+  else {
+    (void)symbols_walk(value, &parts);
+    for (size_t i = 0; i < parts.count && !oom; i++) {
+      const GMARK_CSS_Value * v = parts.items[i];
+      memset(&symbols[i], 0, sizeof symbols[i]);
+      if (v->kind == GMARK_CSS_VAL_STRING) {
+        symbols[i].string = true;
+        symbols[i].text = copy_string(h, &v->text, &oom);
+      }
+      else {
+        GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+        so.allocator = al;
+        char * buf = NULL;
+        size_t length = 0;
+        symbols[i].image = true;
+        const GMARK_CSS_Status st = gmark_css_serialize_value_buffer(v, &so, &buf, &length);
+        if (st != GMARK_CSS_OK) {
+          gmark_css_counter_style_free(c);
+          return st;
+        }
+        symbols[i].text.data = css_arena_strdup(&h->arena, buf, length);
+        symbols[i].text.length = length;
+        gmark_css_serialize_buffer_free(&so, buf);
+        oom = !symbols[i].text.data;
+      }
+    }
+  }
+  if (oom) {
+    gmark_css_counter_style_free(c);
+    return GMARK_CSS_E_OOM;
+  }
+  c->name.data = "";
+  c->system = system;
+  c->resolved_system = system;
+  c->fixed_first = 1;
+  c->range_auto = true;
+  c->negative_prefix.text.data = "-";
+  c->negative_prefix.text.length = 1;
+  c->negative_prefix.string = true;
+  c->has_prefix = true;
+  c->prefix.text.data = "";
+  c->prefix.string = true;
+  c->has_suffix = true;
+  c->suffix.text.data = " ";
+  c->suffix.text.length = 1;
+  c->suffix.string = true;
+  c->pad_symbol.text.data = "";
+  c->fallback.data = "decimal";
+  c->fallback.length = 7;
+  c->speak_as.data = "auto";
+  c->speak_as.length = 4;
+  c->symbols = symbols;
+  c->symbol_count = parts.count;
+  c->valid = true;
+  c->fallback_style = gmark_css_counter_style_predefined("decimal", 7);
+  *out = c;
+  return GMARK_CSS_OK;
+}
+
+/// A descriptor has no element: a font-relative unit in its math is of the initial font (`16px` medium, and half of it for the units that measure a glyph); no other relative unit has a size.
+static bool initial_unit_size(void * user, GMARK_CSS_Unit unit, double * canonical) {
+  (void)user;
+  switch (unit) {
+  case GMARK_CSS_UNIT_EM:
+  case GMARK_CSS_UNIT_REM:
+  case GMARK_CSS_UNIT_IC:
+  case GMARK_CSS_UNIT_RIC:
+    *canonical = 16;
+    return true;
+  case GMARK_CSS_UNIT_EX:
+  case GMARK_CSS_UNIT_REX:
+  case GMARK_CSS_UNIT_CH:
+  case GMARK_CSS_UNIT_RCH:
+    *canonical = 8;
+    return true;
+  default:
+    return false;
+  }
+}
+
+/**
+ * An `<integer>` of a descriptor: a number token, or a math function, which is rounded to the nearest integer (half toward plus infinity; NaN is 0) and clamped to `least`
+ * (Values 4: a calculation out of its slot's range is clamped, not invalid). False: neither, or a calculation that needs a context a descriptor has not.
+ */
+static bool read_int(const GMARK_Allocator * alloc, const GMARK_CSS_Component_Value * v, int64_t least, int64_t * out, bool * oom) {
   if (v && v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_NUMBER) {
     *out = clamp_i64(v->number);
     return true;
   }
-  return false;
+  if (!v || v->kind != GMARK_CSS_VALUE_FUNCTION) {
+    return false;
+  }
+  GMARK_CSS_Math_Options options = gmark_css_math_options_default();
+  options.allocator = alloc;
+  GMARK_CSS_Math * math = NULL;
+  bool valid = false, resolved = false;
+  double value = 0;
+  GMARK_CSS_Status st = gmark_css_math_parse(v, NULL, &options, &valid, &math, NULL);
+  if (st == GMARK_CSS_OK && valid) {
+    GMARK_CSS_Math_Env env;
+    memset(&env, 0, sizeof env);
+    env.unit_size = initial_unit_size;
+    st = gmark_css_math_resolve(math, &env, alloc, &value, &resolved);
+  }
+  gmark_css_math_free(math);
+  if (st == GMARK_CSS_E_OOM) {
+    *oom = true;
+  }
+  if (st != GMARK_CSS_OK || !resolved) {
+    return false;
+  }
+  *out = value != value ? 0 : clamp_i64(gmath_floor(value + 0.5));
+  if (*out < least) {
+    *out = least;
+  }
+  return true;
+}
+
+/// Whether a component value is a symbol (a string, an identifier or an image) and not the integer beside it in `pad` and an additive tuple.
+static bool is_integer_value(const GMARK_CSS_Component_Value * v) {
+  if (v->kind == GMARK_CSS_VALUE_TOKEN) {
+    return v->type == GMARK_CSS_TOKEN_NUMBER;
+  }
+  return v->kind == GMARK_CSS_VALUE_FUNCTION && gmark_css_math_is_function(v->value.data, v->value.length);
 }
 
 GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * rule, GMARK_CSS_Counter_Style ** out) {
@@ -194,7 +414,7 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
     }
     const GMARK_CSS_Component_Value * b = next_sig(t->values, t->value_count, &i);
     if (c->system == GMARK_CSS_COUNTER_FIXED) {
-      read_int(b, &c->fixed_first);
+      (void)read_int(al, b, INT64_MIN, &c->fixed_first, &oom);
     }
     else if (c->system == GMARK_CSS_COUNTER_EXTENDS && b) {
       c->extends_name = copy_string(h, &b->value, &oom);
@@ -242,7 +462,12 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
         const GMARK_CSS_Component_Value * w = next_sig(t->values, to, &i);
         const GMARK_CSS_Component_Value * s = next_sig(t->values, to, &i);
         int64_t weight = 0;
-        if (read_int(w, &weight) && s) {
+        if (w && s && !is_integer_value(w)) {
+          const GMARK_CSS_Component_Value * swap = w;
+          w = s;
+          s = swap;
+        }
+        if (read_int(al, w, 0, &weight, &oom) && s) {
           arr[n].weight = weight;
           arr[n].symbol = symbol_of(h, s, &oom, al);
           n++;
@@ -292,7 +517,12 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
     const GMARK_CSS_Component_Value * a = next_sig(t->values, t->value_count, &i);
     const GMARK_CSS_Component_Value * b = next_sig(t->values, t->value_count, &i);
     int64_t len = 0;
-    if (read_int(a, &len) && len >= 0 && b) {
+    if (a && b && !is_integer_value(a)) {
+      const GMARK_CSS_Component_Value * swap = a;
+      a = b;
+      b = swap;
+    }
+    if (read_int(al, a, 0, &len, &oom) && b) {
       c->has_pad = true;
       c->pad_length = len > 0xFFFFFFFF ? 0xFFFFFFFFu : (uint32_t)len;
       c->pad_symbol = symbol_of(h, b, &oom, al);
@@ -326,8 +556,14 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
           memset(&arr[n], 0, sizeof arr[n]);
           arr[n].lower_infinite = is_ident(a, "infinite");
           arr[n].upper_infinite = is_ident(b, "infinite");
-          read_int(a, &arr[n].lower);
-          read_int(b, &arr[n].upper);
+          const bool lower = arr[n].lower_infinite || read_int(al, a, INT64_MIN, &arr[n].lower, &oom);
+          const bool upper = arr[n].upper_infinite || read_int(al, b, INT64_MIN, &arr[n].upper, &oom);
+          /* "If the lower bound of any range is higher than the upper bound, the entire descriptor is invalid": a calculation shows it only here */
+          if (!lower || !upper || (!arr[n].lower_infinite && !arr[n].upper_infinite && arr[n].lower > arr[n].upper)) {
+            n = 0;
+            c->has_range = false;
+            break;
+          }
           n++;
         }
       }

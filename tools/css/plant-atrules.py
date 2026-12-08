@@ -38,6 +38,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 PROGRAMS = {
     "atrule": "test_css_atrule.cpp", "fonts": "test_css_font_rules.cpp", "sets": "test_css_atrule_sets.cpp", "seeds": "test_css_atrule_fuzz_seeds.cpp",
+    "countertext": "test_css_counter_text.cpp",
 }
 # The same procedure serves another layer that keeps its plants in other files: CSS_PLANTS_NAME=REGISTRY reads CSS_REGISTRY_PLANTS and
 # CSS_REGISTRY_PROGRAMS (the registry's list of pinned specifications, `make check-css-registry-plants`) and names itself in what it prints.

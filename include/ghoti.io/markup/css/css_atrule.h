@@ -142,7 +142,7 @@ typedef enum {
   GMARK_CSS_ATRULE_DIAG_IMPORTANT_IGNORED,      ///< `!important` in a keyframe: the declaration is ignored (Animations 1).
   GMARK_CSS_ATRULE_DIAG_INVALID_RULE,           ///< The prelude or the place is not valid: the rule is ignored.
   GMARK_CSS_ATRULE_DIAG_MISSING_REQUIRED,       ///< A descriptor the rule requires is missing: the rule is ignored.
-  GMARK_CSS_ATRULE_DIAG_NOT_DEFINED,            ///< Valid, and it defines nothing (a `@counter-style` with too few symbols).
+  GMARK_CSS_ATRULE_DIAG_NOT_DEFINED,            ///< Valid, and it defines nothing (a `@counter-style` with too few symbols, or an `extends` one with symbols of its own).
   GMARK_CSS_ATRULE_DIAG_NESTED_RULE             ///< A nested rule the at-rule does not take, or an invalid keyframe selector: dropped.
 } GMARK_CSS_Atrule_Diag_Kind;
 

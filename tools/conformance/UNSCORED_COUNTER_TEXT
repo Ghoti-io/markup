@@ -1,0 +1,58 @@
+# tools/css/extract-wpt-counter-text.py: the pages of css/css-counter-styles that are not read as data: page, reason.
+counter-name-case-sensitive.html	content that is not one counter()
+counter-style-at-rule/access-from-shadow-dom.html	a script test
+counter-style-at-rule/additive-symbols-syntax.html	no reference
+counter-style-at-rule/descriptor-prefix.html	a counter() whose value is not the element's counter-reset
+counter-style-at-rule/descriptor-suffix.html	a counter() whose value is not the element's counter-reset
+counter-style-at-rule/disclosure-closed-extends-direction-001.html	a mismatch reference: it says only what the answer is not
+counter-style-at-rule/disclosure-closed-extends-direction-002.html	a mismatch reference: it says only what the answer is not
+counter-style-at-rule/disclosure-closed-extends-direction-003.html	a mismatch reference: it says only what the answer is not
+counter-style-at-rule/disclosure-line-height.html	no list item and no counter()
+counter-style-at-rule/disclosure-open-vs-closed-001.html	a mismatch reference: it says only what the answer is not
+counter-style-at-rule/disclosure-open-vs-closed-002.html	a mismatch reference: it says only what the answer is not
+counter-style-at-rule/disclosure-styles.html	content that is not one counter()
+counter-style-at-rule/empty-string-symbol.html	a mismatch reference: it says only what the answer is not
+counter-style-at-rule/fallback.html	no reference
+counter-style-at-rule/fallbacks-in-shadow-dom.html	a script test
+counter-style-at-rule/name-case-sensitivity.html	content that is not one counter()
+counter-style-at-rule/name-syntax.html	no reference
+counter-style-at-rule/negative-syntax.html	no reference
+counter-style-at-rule/override-in-shadow-dom.html	a script test
+counter-style-at-rule/pad-syntax.html	no reference
+counter-style-at-rule/prefix-suffix-syntax.html	no reference
+counter-style-at-rule/range-syntax.html	no reference
+counter-style-at-rule/redefine-attr-mapping.html	a presentational type attribute: the cascade's, not counter text's
+counter-style-at-rule/shadow-dom-part.html	a script test
+counter-style-at-rule/speak-as-manual.html	no reference
+counter-style-at-rule/speak-as-syntax.html	no reference
+counter-style-at-rule/symbols-syntax.html	no reference
+counter-style-at-rule/system-extends-invalid.html	the reference's list has other items
+counter-style-at-rule/system-syntax.html	no reference
+cssom/cssom-additive-symbols-setter-invalid.html	a script test
+cssom/cssom-additive-symbols-setter.html	a script test
+cssom/cssom-fallback-setter-invalid.html	a script test
+cssom/cssom-fallback-setter.html	a script test
+cssom/cssom-name-setter-getter.html	no reference
+cssom/cssom-name-setter-invalid.html	a script test
+cssom/cssom-name-setter.html	a script test
+cssom/cssom-negative-setter-invalid.html	a script test
+cssom/cssom-negative-setter.html	a script test
+cssom/cssom-pad-setter-invalid.html	a script test
+cssom/cssom-pad-setter.html	a script test
+cssom/cssom-prefix-suffix-setter-invalid.html	a script test
+cssom/cssom-prefix-suffix-setter.html	a script test
+cssom/cssom-range-setter-invalid.html	a script test
+cssom/cssom-range-setter.html	a script test
+cssom/cssom-symbols-setter-invalid.html	a script test
+cssom/cssom-symbols-setter.html	a script test
+cssom/cssom-system-setter-1.html	a script test
+cssom/cssom-system-setter-2.html	a script test
+cssom/cssom-system-setter-invalid.html	a script test
+ethiopic-numeric/css3-counter-styles-068.html	no reference
+ethiopic-numeric/css3-counter-styles-069.html	no reference
+ethiopic-numeric/css3-counter-styles-070.html	no reference
+hebrew/counter-hebrew-nested.html	content that is not one counter()
+idlharness.html	no reference
+symbols-function/dynamic.html	a script test
+symbols-function/used-in-counter.html	a counter() whose value is not the element's counter-reset
+symbols-function/used-in-counters.html	content that is not one counter()

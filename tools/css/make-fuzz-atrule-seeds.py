@@ -88,6 +88,19 @@ KEYFRAME_CALCULATIONS = [
     '@keyframes v { calc(-5%) { color: red } calc(10) { color: blue } entry calc(50% / 0) { width: 1px } cover calc(0% / 0) { width: 2px } exit calc(1px) { width: 3px } calc() { width: 4px } calc(1% + { width: 5px } }',
 ]
 
+# Counter styles and `symbols()` values whose text is worth generating (css_counter_text.c): a huge pad, additive and symbolic blow-up, images, the algorithms by `extends`, a negative
+# with two parts. Appended like the calculations above, with no random number.
+COUNTER_TEXT = [
+    '@counter-style a { system: additive; additive-symbols: 1000000 M, 1 url(i); pad: 2000000000 "0"; negative: "(" ")" } @counter-style b { system: symbolic; symbols: x url(y); fallback: a }',
+    '@counter-style c { system: extends korean-hanja-formal; range: infinite infinite; pad: calc(30 * 2) "e\\301 " } @counter-style d { system: extends ethiopic-numeric; negative: url(n) url(m) }',
+    '@counter-style e { system: extends disclosure-closed } @counter-style f { system: fixed calc(-3); symbols: "" "" ; fallback: e } @counter-style g { system: numeric; symbols: "" ""; pad: 90 "" }',
+    'symbols(cyclic url(a.png) "x" "")',
+    'symbols(numeric "0" "1")',
+    'symbols(alphabetic url(a) url(b))',
+    'symbols("*" "+")',
+    'symbols(fixed "u")',
+]
+
 
 def main():
     rng = random.Random(0xA7B01E)
@@ -112,6 +125,9 @@ def main():
             put(out, bytes([first, second]) + f.encode())
         for cut in range(10, len(f), 37):
             put(out, bytes([0, 0]) + f[:cut].encode())
+    for f in COUNTER_TEXT:
+        for first, second in ((0, 0), (1, 0), (2, 1), (0x11, 0x02)):
+            put(out, bytes([first, second]) + f.encode())
     os.makedirs(OUT, exist_ok=True)
     for name in os.listdir(OUT):
         if name.endswith(".seed") and not name.startswith("reproducer-"):

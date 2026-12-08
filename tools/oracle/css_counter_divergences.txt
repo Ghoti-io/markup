@@ -1,0 +1,30 @@
+# engine	group	styles	values	reason (tools/css/check-counter-answers.py; the answers are css_counter_answers.jsonl)
+# answers sha256:279b8f647b495463859a77ddc4a553eb852de02534ae080297d1e5ef0cce2060
+# Names the draft defines and a browser does not know: it shows decimal. (The browsers know only the `-informal` aliases of the draft's renamed styles.)
+chromium	predefined	japanese,korean-hangul,korean-hanja,simp-chinese,trad-chinese	*	the browser does not know the name
+chromium	predefined	nko-ordinal	*	not implemented by the browser; the draft: a numeric style with a dot below or above
+firefox	predefined	japanese,korean-hangul,korean-hanja,simp-chinese,trad-chinese	*	the browser does not know the name
+firefox	predefined	nko-ordinal	*	not implemented by the browser; the draft: a numeric style with a dot below or above
+# Ranges.
+chromium	predefined	japanese-formal,japanese-informal	-2147483647..-10000,10000..2147483647	Chromium implements the limited range only; the extended one is the draft's option and Firefox's answer
+chromium	rules	jp	-2147483647..-10000,10000..2147483647	Chromium implements the limited range of japanese-informal only
+chromium	predefined	hebrew	11000..2147483647	the draft's range is 1 to 10999; the browsers go on
+chromium	rules	hb	-12345,12345	past the draft's range the browsers join the thousands by a rule of their own; the draft's tuples give each its mark
+firefox	predefined	hebrew	11000..2147483647	the draft's range is 1 to 10999; the browsers go on
+firefox	rules	hb	-12345,12345	past the draft's range the browsers join the thousands by a rule of their own; the draft's tuples give each its mark
+chromium	predefined	hebrew	0	Chromium writes zero as a word; 0 is outside the draft's range
+chromium	rules	hb	0	Chromium writes zero as a word; the draft's tuples have no weight 0
+chromium	predefined	armenian,lower-armenian,upper-armenian	10000..2147483647	the draft's range is 1 to 9999; Chromium goes on with a combining mark
+# Glyphs.
+chromium	predefined	square	*	the draft's symbol is U+25AA; Chromium writes U+25A0
+chromium	flow	disclosure-closed,disclosure-open	*	Chromium gives counter() one character in every writing mode (it draws the marker as a shape that turns)
+firefox	flow	disclosure-closed,disclosure-open	*	where the line turns its characters, Firefox does not turn the choice back; the library chooses the character that points the right way as typeset
+# Longhand East Asian algorithms.
+chromium	predefined	korean-hanja-informal	-2147483647,-100000000,110000,1000000000,2147483647,100000000..110000000	Chromium drops a 1 in the ones place of a group; the draft drops only one before a digit marker (and a ten-thousands group of 1)
+firefox	predefined	japanese-informal	11000,101000,10000000,100010000..110000000,110000	Firefox keeps the 1 before the marker of a thousand in some groups; the draft drops it, as web-platform-tests does
+firefox	predefined	cjk-ideographic,simp-chinese-informal,simp-chinese-formal,trad-chinese-informal,trad-chinese-formal	10010,100010	a group of 10 to 19 loses its tens digit (the draft, and Chromium)
+firefox	predefined	cjk-ideographic,simp-chinese-informal,simp-chinese-formal,trad-chinese-informal,trad-chinese-formal	101000	no zero between a group that ends in zero and one that begins with a digit (the draft, and Chromium)
+# The length of a representation that repeats symbols: the draft asks for 60 code points at least. Chromium stops at 120, the library and Firefox at 150.
+chromium	rules	az,long,sy	121..2147483647	between Chromium's 120 and the library's 150
+chromium	rules	empty	121..2147483647	an empty symbol any number of times is empty (the library and Firefox); Chromium falls back
+chromium	symbols	symbols('*' '+'),symbols(symbolic 'k')	121..2147483647	between Chromium's 120 and the library's 150

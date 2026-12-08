@@ -37,6 +37,32 @@
 /** The predefined styles, in the order of the bytes of their names. */
 extern const GMARK_CSS_Counter_Style * const gmark_css_tbl_counter_styles[CSS_COUNTER_STYLE_PREDEFINED_COUNT];
 
+/** The writing system of a longhand East Asian style: which of the draft's rules about ones, zeros and spaces apply. */
+typedef enum {
+  CSS_COUNTER_CHINESE,
+  CSS_COUNTER_JAPANESE,
+  CSS_COUNTER_KOREAN
+} css_counter_family;
+
+/** The characters of one longhand East Asian style. */
+typedef struct {
+  GMARK_CSS_Counter_Algorithm algorithm;
+  css_counter_family family;
+  bool informal;
+  const char * digits[10];
+  const char * markers[3];  ///< After the second, third and fourth digit of a group.
+  const char * groups[3];   ///< After the second, third and fourth group of four digits.
+} css_counter_longhand;
+
+#define CSS_COUNTER_LONGHAND_COUNT 9
+
+/* generated with the predefined styles */
+extern const css_counter_longhand gmark_css_tbl_counter_longhand[CSS_COUNTER_LONGHAND_COUNT];
+extern const char * const gmark_css_tbl_counter_ethiopic_units[9];
+extern const char * const gmark_css_tbl_counter_ethiopic_tens[9];
+extern const char * const gmark_css_tbl_counter_ethiopic_marks[2];  ///< After an odd group, after an even group.
+extern const GMARK_CSS_Counter_Symbol gmark_css_tbl_counter_disclosure[3];  ///< Closed ltr, closed rtl, open.
+
 /** Make a set that was just made collect `@counter-style` rules only: the other at-rules are skipped without being read. */
 void css_atrule_set_only_counter_styles(GMARK_CSS_Atrule_Set * set);
 

@@ -1,0 +1,17 @@
+# page	value	style	reason: a vector of web-platform-tests the library answers otherwise (tools/conformance/css_counter_suite.c)
+japanese-informal/counter-japanese-informal-extended.html	1000000000000000	japanese-informal	the draft drops a 1 before a digit marker, as the page itself does at 1000 and at 110000000; here it keeps it
+korean-hangul-formal/counter-korean-hangul-formal-extended.html	1000000000000000	korean-hangul-formal	a formal style drops no 1 (the draft, and the page at 1000); here the page drops it
+persian/css3-counter-styles-105.html	7800	persian	the reference has a tab inside the line, which a browser shows as one space before the suffix
+simp-chinese-formal/counter-simp-chinese-formal.html	9999999999999999	simp-chinese-formal	the page puts the second group marker on the fourth group and the fourth on the third; the draft's table is the other way round, as the page's own 10^12 is
+simp-chinese-formal/counter-simp-chinese-formal.html	-9999999999999999	simp-chinese-formal	the page puts the second group marker on the fourth group and the fourth on the third; the draft's table is the other way round, as the page's own 10^12 is
+simp-chinese-informal/counter-simp-chinese-informal.html	9999999999999999	simp-chinese-informal	the page puts the second group marker on the fourth group and the fourth on the third; the draft's table is the other way round, as the page's own 10^12 is
+simp-chinese-informal/counter-simp-chinese-informal.html	-9999999999999999	simp-chinese-informal	the page puts the second group marker on the fourth group and the fourth on the third; the draft's table is the other way round, as the page's own 10^12 is
+symbols-function/invalid.html	1	symbols(numeric '0')	the declaration is invalid, so the cascade keeps the earlier one: the answer is the cascade's, not counter text's
+symbols-function/invalid.html	2	symbols(numeric '0')	the declaration is invalid, so the cascade keeps the earlier one: the answer is the cascade's, not counter text's
+symbols-function/invalid.html	3	symbols(numeric '0')	the declaration is invalid, so the cascade keeps the earlier one: the answer is the cascade's, not counter text's
+symbols-function/invalid.html	4	symbols(numeric '0')	the declaration is invalid, so the cascade keeps the earlier one: the answer is the cascade's, not counter text's
+symbols-function/invalid.html	5	symbols(numeric '0')	the declaration is invalid, so the cascade keeps the earlier one: the answer is the cascade's, not counter text's
+symbols-function/invalid.html	6	symbols(numeric '0')	the declaration is invalid, so the cascade keeps the earlier one: the answer is the cascade's, not counter text's
+symbols-function/invalid.html	7	symbols(numeric '0')	the declaration is invalid, so the cascade keeps the earlier one: the answer is the cascade's, not counter text's
+trad-chinese-formal/counter-trad-chinese-formal.html	10000000000000000	trad-chinese-formal	the reference writes 10^16 with fifteen zeros
+trad-chinese-informal/counter-trad-chinese-informal.html	10000000000000000	trad-chinese-informal	the reference writes 10^16 with fifteen zeros

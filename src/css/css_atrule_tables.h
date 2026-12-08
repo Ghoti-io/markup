@@ -66,7 +66,7 @@ static const css_atrule_row css_atrule_rows[CSS_ATRULE_ROW_COUNT] = {
   {"color-profile", GMARK_CSS_ATRULE_COLOR_PROFILE, 3, 23},
   {"container", GMARK_CSS_ATRULE_CONTAINER, 7, 15},
   {"contents", GMARK_CSS_ATRULE_CONTENTS, 32, 37},
-  {"counter-style", GMARK_CSS_ATRULE_COUNTER_STYLE, 3, 23},
+  {"counter-style", GMARK_CSS_ATRULE_COUNTER_STYLE, 3, 31},
   {"custom-media", GMARK_CSS_ATRULE_CUSTOM_MEDIA, 3, 15},
   {"custom-selector", GMARK_CSS_ATRULE_PRESERVED, 1, 37},
   {"else", GMARK_CSS_ATRULE_ELSE, 7, 15},

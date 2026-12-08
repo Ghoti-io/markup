@@ -1,0 +1,1 @@
+@counter-style c { system: extends korean-hanja-formal; range: infinite infinite; pad: calc(30 * 2) "e\301 " } @counter-style d { system: extends ethiopic-numeric; negative: url(n) url(m) }

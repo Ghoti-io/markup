@@ -34,7 +34,9 @@
  *   the typed views (font face, feature values, palette values, color profile, counter style, keyframes) are made for every rule of their kind with a verdict, never a crash;
  *   a parse with the validity callbacks keeps exactly the at-rules the model calls valid;
  *   the finds of the set agree with a scan of its entries in cascade order: the keyframes, `@position-try` and counter style of a name are the last entry of that name, the
- *   normalized keyframes are strictly ascending, and the page matches come out in the order of the page cascade.
+ *   normalized keyframes are strictly ascending, and the page matches come out in the order of the page cascade;
+ *   the text of a counter value (every counter style of the set, and the first `symbols()` of the input) is OK or E_OOM, leaves the buffer as it was on failure, is NUL terminated,
+ *   keeps its images in order inside it, stays within the limit on its length and is the same bytes when it is generated again.
  *
  * Seeds: tests/fuzz/corpus/css-atrule, made by tools/css/make-fuzz-atrule-seeds.py.
  * Build with: make fuzz-css-atrule      Run: make fuzz-run-css-atrule
@@ -278,6 +280,104 @@ void typed(const GMARK_CSS_Atrule * a, const std::string & input) {
   }
 }
 
+/// The properties of the text of one style, over values at the ends of the range, small ones and one the input chooses.
+void counter_text(const GMARK_CSS_Counter_Style * style, FaultAllocator & fa, const std::string & input) {
+  uint64_t h = 1469598103934665603u;
+  for (unsigned char c : input) {
+    h = (h ^ c) * 1099511628211u;
+  }
+  const int64_t values[] = {0, 1, -1, 9, -9999, 10010, 100000000, INT64_MIN, INT64_MAX, static_cast<int64_t>(h), static_cast<int64_t>(h % 200003) - 100001};
+  GMARK_CSS_Counter_Options o;
+  std::memset(&o, 0, sizeof o);
+  o.max_codepoints = static_cast<size_t>(h >> 40) % 300;
+  o.flow.writing_mode = static_cast<GMARK_CSS_Writing_Mode>((h >> 8) % 5);
+  o.flow.direction = static_cast<GMARK_CSS_Direction>((h >> 16) % 2);
+  o.flow.text_orientation = static_cast<GMARK_CSS_Text_Orientation>((h >> 24) % 3);
+  const size_t asked = o.max_codepoints == 0 ? GMARK_CSS_COUNTER_DEFAULT_CODEPOINTS : o.max_codepoints < GMARK_CSS_COUNTER_MIN_CODEPOINTS ? GMARK_CSS_COUNTER_MIN_CODEPOINTS : o.max_codepoints;
+  const size_t most = asked > GMARK_CSS_COUNTER_PLAIN_CODEPOINTS ? asked : GMARK_CSS_COUNTER_PLAIN_CODEPOINTS;
+  GMARK_CSS_Counter_Text out;
+  gmark_css_counter_text_init(&out, &fa.alloc);
+  for (const int64_t v : values) {
+    gmark_css_counter_text_clear(&out);
+    GMARK_CSS_Status st = gmark_css_counter_text_append(&out, "<", 1);
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_counter_style_generate(style, v, &o, &out);
+    }
+    if (st != GMARK_CSS_OK) {
+      if (st != GMARK_CSS_E_OOM) {
+        fail("counter text returned an unexpected status", gmark_css_status_string(st), input);
+      }
+      if (out.length > 1 || out.image_count || (out.data && out.data[out.length] != '\0')) {
+        fail("a failed generation changed the text", "", input);
+      }
+      continue;
+    }
+    if (!out.data || out.length < 1 || out.data[0] != '<' || out.data[out.length] != '\0') {
+      fail("counter text is not appended or not terminated", "", input);
+    }
+    size_t points = 0;
+    for (size_t i = 1; i < out.length; i++) {
+      points += (static_cast<unsigned char>(out.data[i]) & 0xC0) != 0x80;
+    }
+    if (points + out.image_count > most) {
+      fail("counter text is longer than its limit", std::to_string(points + out.image_count), input);
+    }
+    size_t from = 1;
+    for (size_t i = 0; i < out.image_count; i++) {
+      if (out.images[i].offset < from || out.images[i].offset > out.length || !out.images[i].symbol || !out.images[i].symbol->image) {
+        fail("an image is out of place", "", input);
+      }
+      from = out.images[i].offset;
+    }
+    const std::string once(out.data, out.length);
+    const size_t images = out.image_count;
+    gmark_css_counter_text_clear(&out);
+    st = gmark_css_counter_text_append(&out, "<", 1);
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_counter_style_generate(style, v, &o, &out);
+    }
+    if (st == GMARK_CSS_OK && (std::string(out.data, out.length) != once || out.image_count != images)) {
+      fail("counter text is not the same when generated again", once, input);
+    }
+  }
+  gmark_css_counter_text_clear(&out);
+  GMARK_CSS_Status st = gmark_css_counter_style_append_prefix(style, &out);
+  if (st == GMARK_CSS_OK) {
+    st = gmark_css_counter_style_append_suffix(style, &out);
+  }
+  if (st != GMARK_CSS_OK && st != GMARK_CSS_E_OOM) {
+    fail("an affix returned an unexpected status", gmark_css_status_string(st), input);
+  }
+  gmark_css_counter_text_release(&out);
+}
+
+/// The first `symbols()` of the input, read as a value of `list-style-type`.
+void symbols_function(const std::string & input, FaultAllocator & fa) {
+  const size_t at = input.find("symbols(");
+  if (at == std::string::npos) {
+    return;
+  }
+  const size_t end = input.find(')', at);
+  const std::string value = input.substr(at, end == std::string::npos ? std::string::npos : end - at + 1);
+  const std::string name = "list-style-type";
+  GMARK_CSS_Property_Value pv;
+  if (gmark_css_parse_property_text(cas::R(), name.data(), name.size(), value.data(), value.size(), nullptr, &pv) != GMARK_CSS_OK) {
+    return;
+  }
+  if (pv.outcome == GMARK_CSS_PROP_RESULT_VALID && pv.set) {
+    GMARK_CSS_Counter_Style * style = nullptr;
+    const GMARK_CSS_Status st = gmark_css_counter_style_from_symbols(gmark_css_value_set_root(pv.set), &fa.alloc, &style);
+    if (st == GMARK_CSS_OK) {
+      counter_text(style, fa, input);
+    }
+    else if (st != GMARK_CSS_E_OOM && st != GMARK_CSS_E_INVALID) {
+      fail("symbols() returned an unexpected status", gmark_css_status_string(st), input);
+    }
+    gmark_css_counter_style_free(style);
+  }
+  gmark_css_property_value_free(&pv);
+}
+
 void pipeline(const std::string & input, FaultAllocator & fa) {
   const GMARK_CSS_Registry * reg = cas::R();
   GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
@@ -413,6 +513,14 @@ void pipeline(const std::string & input, FaultAllocator & fa) {
             fail("the @position-try find is not the last of its name", "", input);
           }
         }
+        if (gmark_css_atrule_kind(e.rule) == GMARK_CSS_ATRULE_COUNTER_STYLE && i < 8) {
+          GMARK_CSS_String nm;
+          gmark_css_atrule_name_at(e.rule, 0, &nm, nullptr);
+          const GMARK_CSS_Counter_Style * c = gmark_css_atrule_set_counter_style(set, nm.data, nm.length);
+          if (c) {
+            counter_text(c, fa, input);
+          }
+        }
         if (gmark_css_atrule_kind(e.rule) == GMARK_CSS_ATRULE_KEYFRAMES) {
           GMARK_CSS_String nm;
           gmark_css_atrule_name_at(e.rule, 0, &nm, nullptr);
@@ -439,6 +547,7 @@ void pipeline(const std::string & input, FaultAllocator & fa) {
   }
   gmark_css_atrule_set_free(set);
   gmark_css_tree_free(tree);
+  symbols_function(input, fa);
 }
 
 int run(const uint8_t * data, size_t size) {

@@ -11,7 +11,7 @@
 @color-profile	COLOR_PROFILE	1	1	1	0	1	0	0	typed data for color; conversion is color's
 @container	CONTAINER	1	1	1	1	0	0	0	a conditional group rule evaluated for an element (css_container.h)
 @contents	CONTENTS	1	0	1	0	0	1	0	Mixins 1, The @contents rule: valid anywhere in a mixin body (the `mixin` place), invalid and ignored elsewhere; recognized and inactive
-@counter-style	COUNTER_STYLE	1	1	1	0	1	0	0	typed and resolved (css_counter_style.h); counter text generation is not here
+@counter-style	COUNTER_STYLE	1	1	1	1	1	0	0	typed, looked up in the set and turned into counter text (css_counter_style.h)
 @custom-media	CUSTOM_MEDIA	1	1	1	1	0	0	0	collected by the conditions object (css_condition.h)
 @custom-selector	PRESERVED	1	0	1	0	0	1	0	no engine ships it and no consumer asks: preserved, inactive
 @else	ELSE	1	1	1	1	0	0	0	a conditional group rule: a node of the sheet

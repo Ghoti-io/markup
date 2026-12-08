@@ -1,0 +1,1 @@
+@counter-style e { system: extends disclosure-closed } @counter-style f { system: fixed calc(-3); symbols: "" "" ; fallback: e } @counter-style g { system: numeric; symbols: "" ""; pad: 90 "" }
