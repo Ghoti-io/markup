@@ -217,7 +217,7 @@ bool resolve_color(void *, const GMARK_CSS_Color * color, GMARK_CSS_Color_Scheme
   return known;
 }
 
-bool container_size(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px) {
+bool container_of(GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px) {
   const GMARK_CSS_Registry * reg = svgreg::shared();
   for (int p = as_el(element)->parent; p >= 0; p = (*g_all)[(size_t)p].parent) {
     const El & a = (*g_all)[(size_t)p];
@@ -248,6 +248,11 @@ bool container_size(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Containe
     return true;
   }
   return false;
+}
+
+GMARK_CSS_Status container_size(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px, bool * found) {
+  *found = container_of(element, axis, px);
+  return GMARK_CSS_OK;
 }
 
 /// The user agent's rules for an element of the page: what the pages assume of `div`, `body` and `html`.

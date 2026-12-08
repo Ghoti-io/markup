@@ -68,7 +68,7 @@ typedef struct {
 css_cq_subject css_cq_subject_set(css_cq_subject subject);
 
 /**
- * The size of the query container on an axis, with the cases a computation tells apart (gmark_css_container_environment_size() folds them into a `bool`): SIZE; NO_CONTAINER (none qualifies, or the one
+ * The size of the query container on an axis, with the cases a computation tells apart: SIZE; NO_CONTAINER (none qualifies, or the one
  * that does has no principal box); FAILED (a container qualifies and the conditions have no `content_box` callback, or the search itself failed). `reader` is the element that reads, for the
  * dependency report.
  */

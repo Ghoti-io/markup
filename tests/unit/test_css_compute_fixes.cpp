@@ -478,7 +478,11 @@ TEST(CssComputeEdges, ValuesAnEnvironmentCallbackGivesAreCheckedAndNamedWhenThey
   e.user = &probe;
   e.font_metric = [](void * u, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, double * px) { *px = static_cast<Probe *>(u)->metric; return true; };
   e.normal_line_height = [](void * u, const GMARK_CSS_Font_Query *, double * px) { *px = static_cast<Probe *>(u)->line; return true; };
-  e.container_size = [](void * u, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis, double * px) { *px = static_cast<Probe *>(u)->container; return true; };
+  e.container_size = [](void * u, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis, double * px, bool * found) {
+    *px = static_cast<Probe *>(u)->container;
+    *found = true;
+    return GMARK_CSS_OK;
+  };
   e.resolve_color = [](void *, const GMARK_CSS_Color *, GMARK_CSS_Color_Scheme, double rgba[4]) { rgba[0] = rgba[1] = rgba[2] = 300; rgba[3] = 2; return true; };
   const double nan = std::nan("");
   const double inf = HUGE_VAL;

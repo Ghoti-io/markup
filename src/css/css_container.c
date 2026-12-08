@@ -1025,9 +1025,6 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
   *name = "container.size";
   if (*status != GMARK_CSS_OK) {
     answer = CSS_CQ_UNIT_FAILED;
-    if (*status == GMARK_CSS_E_OOM) {
-      css_cq_note_failed(call); /* a `bool` callback cannot return it: the dependency report says that it is not whole, and the computation fails */
-    }
   }
   else {
     /* the nearest ancestor that accepts container size queries on the axis: a `size` container for any, an `inline-size` one for its inline axis */
@@ -1038,9 +1035,6 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
       GMARK_CSS_Container_Pseudo ap = GMARK_CSS_CONTAINER_NO_PSEUDO;
       const GMARK_CSS_Status found = css_cq_resolve(c, call, c->iface, cur, from, NULL, 0, MQC_SIZE, &a, &ap);
       if (found != GMARK_CSS_OK) {
-        if (found == GMARK_CSS_E_OOM) {
-          css_cq_note_failed(call);
-        }
         *status = found;
         *name = call->detail ? call->detail : "container.size";
         answer = CSS_CQ_UNIT_FAILED;
@@ -1083,17 +1077,6 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
   return answer;
 }
 
-/// gmark_css_container_environment_size() and the pseudo-element of the computation in progress: a `bool`, which cannot say that the search failed.
-static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element, bool from_element,
-    GMARK_CSS_Container_Axis axis, double * px) {
-  if (!c || !element || !px || !c->container.content_box || !c->iface) {
-    return false;
-  }
-  GMARK_CSS_Status status = GMARK_CSS_OK;
-  const char * name = NULL;
-  return css_cq_unit_size(c, call, subject, element, from_element, axis, px, &status, &name) == CSS_CQ_UNIT_SIZE;
-}
-
 /* ---- who answers a unit, and where its search begins -------------------------------------------------------------- */
 
 static _Thread_local const css_cq_resolver * tls_resolver;
@@ -1115,9 +1098,27 @@ css_cq_subject css_cq_subject_set(css_cq_subject subject) {
   return was;
 }
 
-bool gmark_css_container_environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis,
-    double * px) {
+GMARK_CSS_Status gmark_css_container_environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis,
+    double * px, bool * found) {
   css_cq_note_unit_helper();
+  if (!c || !element || !px || !found) {
+    return GMARK_CSS_E_INVALID;
+  }
+  if (!c->iface) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
   /* the callback is not told that the style is a pseudo-element's: the computation in progress is */
-  return environment_size(c, call, element, element, element && tls_subject.element == element && tls_subject.from_element, axis, px);
+  const bool from_element = tls_subject.element == element && tls_subject.from_element;
+  GMARK_CSS_Status status = GMARK_CSS_OK;
+  const char * name = NULL;
+  double size = 0.0;
+  const css_cq_unit_answer answer = css_cq_unit_size(c, call, element, element, from_element, axis, &size, &status, &name);
+  if (answer == CSS_CQ_UNIT_FAILED) {
+    return status;
+  }
+  *found = answer == CSS_CQ_UNIT_SIZE;
+  if (*found) {
+    *px = size;
+  }
+  return GMARK_CSS_OK;
 }

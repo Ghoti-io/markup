@@ -187,9 +187,10 @@ TEST(CssColorContrast, WhiteOrBlackWhicheverHasTheMoreContrast) {
 /* Values 4, 10.13 and Color 4, 15.4: a calculation in a channel is resolved against the environment (a container length through the callback), NaN is zero. */
 TEST(CssColorRelative, CalculationsInChannelsAreResolvedThroughTheEnvironment) {
   GMARK_CSS_Environment env = gmark_css_environment_default();
-  env.container_size = [](void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis, double * px) {
+  env.container_size = [](void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis, double * px, bool * found) {
     *px = 200.0;
-    return true;
+    *found = true;
+    return GMARK_CSS_OK;
   };
   // 2cqw is 4px: sign(4px - 10px) is -1
   EXPECT_COLOR(bg("lab(calc(50 + (sign(2cqw - 10px) * 10)) 30 50 / 0.51)", "", &env), "lab(40 30 50 / 0.51)", 1e-9);

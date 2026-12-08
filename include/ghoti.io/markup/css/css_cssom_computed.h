@@ -60,8 +60,9 @@
  * `cqw`, `cqh`, `cqi`, `cqb`, `cqmin` and `cqmax` in a style the document computes are answered in one of two ways, and the library has no size of its own in either.
  *
  * **The caller's `container_size` wins.** If the environment the document computes in has a GMARK_CSS_Environment::container_size callback (GMARK_CSSOM_Config::environment, or the environment of a
- * compute context the caller supplies), it answers every `cq*` unit and the document is not consulted: `true` with the size of the query container of that element on that axis, or `false` for
- * "no eligible query container", which is the small viewport. The caller then finds the container itself, or through gmark_css_container_environment_size().
+ * compute context the caller supplies), it answers every `cq*` unit and the document is not consulted: `found` true with the size of the query container of that element on that axis, `found`
+ * false for "no eligible query container", which is the small viewport, or a status that is not GMARK_CSS_OK, which fails the computation. The caller then finds the container itself, or
+ * through gmark_css_container_environment_size().
  *
  * **Otherwise the document answers**, from what the caller gave for container queries. It finds the query container of each axis as Conditional 5 says ("the nearest ancestor container that accepts
  * container size queries on that axis"; for a pseudo-element the originating element is one, except `::scroll-marker-group` and `::scroll-button()`), reading `container-type` from the styles it

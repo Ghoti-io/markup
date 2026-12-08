@@ -236,14 +236,14 @@ struct Doc {
     GMARK_CSS_Environment env2 = gmark_css_environment_default();
     env2.user = this;
     if (units != Units::None) {
-      env2.container_size = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Axis axis, double * px) {
+      env2.container_size = [](void * u, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Axis axis, double * px, bool * found) -> GMARK_CSS_Status {
         Doc * d = static_cast<Doc *>(u);
         d->unit_calls++;
         switch (d->units) {
-        case Units::Helper: return gmark_css_container_environment_size(d->cond, &d->call, h, axis, px);
-        case Units::HelperNoCall: return gmark_css_container_environment_size(d->cond, nullptr, h, axis, px);
-        case Units::Custom: return d->custom_size(h, axis, px);
-        default: return false;
+        case Units::Helper: return gmark_css_container_environment_size(d->cond, &d->call, h, axis, px, found);
+        case Units::HelperNoCall: return gmark_css_container_environment_size(d->cond, nullptr, h, axis, px, found);
+        case Units::Custom: *found = d->custom_size(h, axis, px); return GMARK_CSS_OK;
+        default: return GMARK_CSS_OK;
         }
       };
     }

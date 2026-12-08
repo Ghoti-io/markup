@@ -410,10 +410,20 @@ GMARK_API GMARK_CSS_Status gmark_css_conditions_evaluate_container(const GMARK_C
  *
  * "The query container for each axis is the nearest ancestor container that accepts container size queries on that axis." Called from a `container_size` callback while the style of a
  * pseudo-element that may query its originating element is being computed, for that element, the search begins with the element itself. A container `content_box` returns false for
- * has no principal box and accepts no size queries, so the search goes on above it. Returns false if there is none (the unit then falls back to the small viewport).
+ * has no principal box and accepts no size queries, so the search goes on above it.
+ *
+ * @param conditions The evaluator, made with an element interface and a container interface. Not NULL.
+ * @param call NULL, or the caller's context; after a failure its `detail` names what failed.
+ * @param element The element whose style reads the unit. Not NULL.
+ * @param axis The axis.
+ * @param px Receives the size; written only when `*found` is true. Not NULL.
+ * @param found Receives whether there is a query container for the axis; written only on GMARK_CSS_OK. False: the unit falls back to the small viewport. Not NULL.
+ * @return GMARK_CSS_OK, with or without a container. Otherwise the search failed and says nothing about whether there is one: GMARK_CSS_E_INVALID (a NULL argument);
+ *   GMARK_CSS_E_UNSUPPORTED (no element interface; a container qualifies and the conditions have no `content_box`); GMARK_CSS_E_LIMIT_WORK; GMARK_CSS_E_LIMIT_CONTAINER;
+ *   GMARK_CSS_E_OOM; or the status a callback of the element interface or of the containers failed with.
  */
-GMARK_API bool gmark_css_container_environment_size(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle element,
-    GMARK_CSS_Container_Axis axis, double * px);
+GMARK_API GMARK_CSS_Status gmark_css_container_environment_size(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle element,
+    GMARK_CSS_Container_Axis axis, double * px, bool * found);
 
 /**
  * @brief A filter for the tree walkers that stay filters (gmark_css_cascade_collect_layers(), gmark_css_at_property_collect()): `@media`, `@supports`, `@when` and `@else` are

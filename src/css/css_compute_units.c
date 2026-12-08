@@ -347,7 +347,11 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
     if (env->container_size) {
       /* the caller's answer, whoever else could give one */
       css_cq_note_unit_callback(); /* the dependency report counts the callbacks that are made, to see that the caller's reached the library's answer */
-      found = env->container_size(env->user, st->element, axes[i], &size);
+      const GMARK_CSS_Status answered = env->container_size(env->user, st->element, axes[i], &size, &found);
+      if (answered != GMARK_CSS_OK) {
+        css_st_fail(st, answered, "container_size", "the size of the query container could not be had");
+        return false;
+      }
     }
     else {
       GMARK_CSS_Status failed = GMARK_CSS_E_UNSUPPORTED;

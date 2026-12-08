@@ -125,7 +125,7 @@ void sweep(rd::Units mode, int leaves) {
     }
   }
   EXPECT_GT(failed_runs, 20u);
-  EXPECT_GT(report_failures, 3u) << "the sweep must reach the report's own growth (the first capacity, the index and the side pool)";
+  EXPECT_GE(report_failures, 3u) << "the sweep must reach the report's own growth (the first capacity, the index and the side pool)";
   EXPECT_GT(completed, 0u) << "the sweep ends with a run that fails nothing";
 }
 
@@ -136,7 +136,7 @@ TEST(CssContainerReadsOom, EveryAllocationOfTheReportFailedInTurnFailsTheComputa
 }
 
 TEST(CssContainerReadsOom, TheSameWhenTheCallbackHoldsNoCallAndTheLibraryMakesOneForEveryLength) {
-  // The environment's container_size is a bool callback: an allocation refused inside the library's answer reaches the report of the open computation, not the caller.
+  // An allocation refused inside the library's answer fails the computation whether or not there is a call to keep it in.
   sweep(rd::Units::HelperNoCall, 6);
 }
 

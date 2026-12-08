@@ -244,8 +244,8 @@ GMARK_CSS_Conditions * g_conditions = nullptr;
 void with_container_lengths(GMARK_CSSOM_Config & config) {
   static GMARK_CSS_Environment env;
   env = gmark_css_environment_default();
-  env.container_size = [](void *, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Axis axis, double * px) {
-    return gmark_css_container_environment_size(g_conditions, nullptr, h, axis, px);
+  env.container_size = [](void *, GMARK_CSS_Element_Handle h, GMARK_CSS_Container_Axis axis, double * px, bool * found) {
+    return gmark_css_container_environment_size(g_conditions, nullptr, h, axis, px, found);
   };
   config.environment = &env;
 }

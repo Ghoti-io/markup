@@ -61,13 +61,13 @@ struct EnvSpec {
   bool have_cq = false;
 };
 
-bool container_cb(void * user, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis axis, double * px) {
+GMARK_CSS_Status container_cb(void * user, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis axis, double * px, bool * found) {
   const EnvSpec * e = static_cast<const EnvSpec *>(user);
-  if (!e->have_cq) {
-    return false;
+  if (e->have_cq) {
+    *px = (axis == GMARK_CSS_CONTAINER_WIDTH || axis == GMARK_CSS_CONTAINER_INLINE) ? e->cq[0] : e->cq[1];
+    *found = true;
   }
-  *px = (axis == GMARK_CSS_CONTAINER_WIDTH || axis == GMARK_CSS_CONTAINER_INLINE) ? e->cq[0] : e->cq[1];
-  return true;
+  return GMARK_CSS_OK;
 }
 
 std::vector<std::string> split(const std::string & s, char sep) {

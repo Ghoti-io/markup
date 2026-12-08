@@ -269,7 +269,7 @@ TEST(CssCompute, ViewportLengthsAreAgainstTheEnvironmentSmallLargeAndDynamic) {
   EXPECT_EQ(root_computed("writing-mode: vertical-rl; width: 10vi", "width", &env), "40px");
   EXPECT_EQ(root_computed("writing-mode: vertical-rl; width: 10vb", "width", &env), "50px");
   // with no query container, cqi and cqb are the small viewport on that axis of the element
-  env.container_size = [](void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis, double *) { return false; };
+  env.container_size = [](void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis, double *, bool *) { return GMARK_CSS_OK; };
   run_cases({
     {"", "width: 10cqi", "width", "30px"},
     {"", "writing-mode: vertical-rl; width: 10cqi", "width", "20px"},
@@ -528,9 +528,9 @@ TEST(CssCompute, ContainerLengthsComeFromTheCallbackAndFallBackToTheSmallViewpor
   env.small_viewport.width = 200;
   env.small_viewport.height = 100;
   env.user = &cont;
-  env.container_size = [](void * u, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis axis, double * px) {
+  env.container_size = [](void * u, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis axis, double * px, bool * found) {
     if (!static_cast<Containers *>(u)->have) {
-      return false;
+      return GMARK_CSS_OK;
     }
     switch (axis) {
     case GMARK_CSS_CONTAINER_WIDTH: *px = 500; break;
@@ -538,7 +538,8 @@ TEST(CssCompute, ContainerLengthsComeFromTheCallbackAndFallBackToTheSmallViewpor
     case GMARK_CSS_CONTAINER_INLINE: *px = 500; break;
     default: *px = 300; break;
     }
-    return true;
+    *found = true;
+    return GMARK_CSS_OK;
   };
   run_cases({
     {"", "width: 10cqw", "width", "50px"},

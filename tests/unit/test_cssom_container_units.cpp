@@ -194,18 +194,18 @@ TEST(CssomContainerUnits, AColorThatCannotBeAnsweredStaysAsWritten) {
   EXPECT_EQ(q.of("#t", "color"), "rgb(8, 0, 0)");
 }
 
-/* The caller's own `container_size` answers every unit and the document asks nothing; its `false` is "no eligible container". */
+/* The caller's own `container_size` answers every unit and the document asks nothing; its `found` of false is "no eligible container". */
 struct Override {
   static std::map<int, double> by_axis;
   static size_t asked;
-  static bool size(void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis axis, double * px) {
+  static GMARK_CSS_Status size(void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis axis, double * px, bool * found) {
     asked++;
     const auto it = by_axis.find(static_cast<int>(axis));
-    if (it == by_axis.end()) {
-      return false;
+    if (it != by_axis.end()) {
+      *px = it->second;
+      *found = true;
     }
-    *px = it->second;
-    return true;
+    return GMARK_CSS_OK;
   }
   static void install(GMARK_CSSOM_Config & config) {
     static GMARK_CSS_Environment env;
@@ -223,7 +223,7 @@ TEST(CssomContainerUnits, TheCallersContainerSizeWins) {
   Page p(nested_page(), true, &Override::install);
   p.size("#o", 800, 600);
   p.size("#i", 400, 300);
-  EXPECT_EQ(p.six(), "10px 8px 20px 8px 8px 20px") << "the height and the block axis got `false`: the small viewport, not the document's containers";
+  EXPECT_EQ(p.six(), "10px 8px 20px 8px 8px 20px") << "the height and the block axis got no container: the small viewport, not the document's containers";
   EXPECT_GT(Override::asked, 0u);
   EXPECT_EQ(p.boxes.asked, 0u) << "the document has no size source of its own beside the caller's";
 }
@@ -278,12 +278,65 @@ TEST(CssomContainerUnits, TheScrollerPseudoElementsOfTheRootQueryTheRootWhoseChi
   EXPECT_EQ(p.of("#t", "width", "::scroll-button(left)"), "8px");
 }
 
+/* A search that failed is not "no container": gmark_css_container_environment_size() says which, and a `container_size` that returns the failure fails the computation with it, where
+ * the small viewport would have been a wrong size. */
+TEST(CssomContainerUnits, AFailedSearchIsToldFromNoContainerByTheHelperAndFailsTheStyle) {
+  static GMARK_CSS_Conditions * conditions;
+  static GMARK_CSS_Status answered;
+  static bool had;
+  static GMARK_CSS_Status forced;
+  struct Through {
+    static GMARK_CSS_Status size(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px, bool * found) {
+      if (forced != GMARK_CSS_OK) {
+        return forced;
+      }
+      answered = gmark_css_container_environment_size(conditions, nullptr, element, axis, px, found);
+      had = *found;
+      return answered;
+    }
+    static void install(GMARK_CSSOM_Config & config) {
+      static GMARK_CSS_Environment env;
+      env = gmark_css_environment_default();
+      env.container_size = &Through::size;
+      config.environment = &env;
+    }
+  };
+  forced = GMARK_CSS_OK;
+  Page p(html("#o { container-type: inline-size } #t, #alone { width: 1cqw }", "<div id=o><div id=t></div></div><div id=alone></div>"), true, &Through::install);
+  conditions = p.conditions;
+  p.size("#o", 800, 600);
+  EXPECT_EQ(p.of("#t", "width"), "8px");
+  EXPECT_EQ(answered, GMARK_CSS_OK);
+  EXPECT_TRUE(had);
+  EXPECT_EQ(p.of("#alone", "width"), "12.8px") << "no container: the small viewport";
+  EXPECT_EQ(answered, GMARK_CSS_OK);
+  EXPECT_FALSE(had);
+
+  // the helper's own refusals write neither output
+  double px = -1;
+  bool found = true;
+  EXPECT_EQ(gmark_css_container_environment_size(nullptr, nullptr, p.handle("#t"), GMARK_CSS_CONTAINER_WIDTH, &px, &found), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_container_environment_size(conditions, nullptr, nullptr, GMARK_CSS_CONTAINER_WIDTH, &px, &found), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_container_environment_size(conditions, nullptr, p.handle("#t"), GMARK_CSS_CONTAINER_WIDTH, nullptr, &found), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_container_environment_size(conditions, nullptr, p.handle("#t"), GMARK_CSS_CONTAINER_WIDTH, &px, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(px, -1);
+  EXPECT_TRUE(found);
+
+  for (const GMARK_CSS_Status status : {GMARK_CSS_E_LIMIT_CONTAINER, GMARK_CSS_E_OOM, GMARK_CSS_E_UNSUPPORTED}) {
+    forced = status;
+    Page q(html("#t { width: 1cqw }", "<div id=t></div>"), true, &Through::install);
+    std::string callback;
+    EXPECT_EQ(q.read_status("#t", &callback), status);
+    EXPECT_EQ(callback, "container_size");
+  }
+}
+
 /* The public helper, called from the caller's `container_size`, begins the search where the style being computed says. */
 TEST(CssomContainerUnits, TheHelperOfTheCallersCallbackKnowsThatTheStyleIsAPseudoElements) {
   static GMARK_CSS_Conditions * conditions;
   struct Through {
-    static bool size(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px) {
-      return gmark_css_container_environment_size(conditions, nullptr, element, axis, px);
+    static GMARK_CSS_Status size(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px, bool * found) {
+      return gmark_css_container_environment_size(conditions, nullptr, element, axis, px, found);
     }
     static void install(GMARK_CSSOM_Config & config) {
       static GMARK_CSS_Environment env;
