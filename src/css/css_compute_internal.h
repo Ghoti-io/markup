@@ -229,6 +229,9 @@ typedef struct {
   double weight, width_percent, oblique_degrees;
   bool italic, vertical, upright;
   GMARK_CSS_Value_Set * line_height; ///< Its line-height (retained).
+  uint16_t size_assumed;        ///< The assumed metrics (GMARK_CSS_Assumed_Metric) behind its font-size.
+  uint16_t font_assumed;        ///< Behind the rest of what a metric of its font is asked with (family, weight, width, style, flow).
+  uint16_t line_height_assumed; ///< Behind its line-height.
   GMARK_CSS_Color_Scheme scheme; ///< The page's used color scheme: the root's own, which an element that says `normal` uses.
 } css_root_info;
 
@@ -262,6 +265,10 @@ struct GMARK_CSS_Computed_Style {
   struct css_cmap * custom;           ///< The unregistered custom properties (css_cmap.h): the parent's map with this element's declarations set, shared with it where nothing is declared.
   struct css_regvals * regvals;       ///< The registered ones (shared with the parent's style, or the context's, until this one declares one): a value for each of the context's `nregs`, NULL for the guaranteed-invalid value. NULL when the context has none.
   css_root_info root;
+  uint16_t * assumed;                  ///< For each property the assumed metrics behind its value (bits of GMARK_CSS_Assumed_Metric), or NULL while there is none. `n` entries.
+  uint16_t used_color_assumed;         ///< Those behind `used_color`.
+  uint16_t custom_absent_assumed;      ///< Those that may have left a custom property of this style or of an ancestor with no value.
+  bool custom_marked;                  ///< A custom property of this style or of an ancestor may carry a mark (the values carry their own): false means none does.
   GMARK_CSS_Value_Set * used_color;    ///< The used value of `color` (retained): the computed value of it, or, where that is the keyword `currentcolor`, the used value the parent's style has (the initial value at the root, the originating element's for a highlight that inherited the keyword). Set once `color` is computed; never the keyword.
   GMARK_CSS_Value_Set * hl_color;      ///< A highlight's own `color` as it was specified, when that is a color that holds `currentcolor` inside a function (a mix, a relative color, `light-dark()`) and the style has already resolved it against its originating element: the highlights below inherit this one and resolve it against their own (css_style.c, highlight_inherit()). NULL for every other style.
   GMARK_CSS_Element_Handle element;
@@ -280,6 +287,7 @@ typedef struct {
   GMARK_CSS_Longhand_List * list;      ///< The longhands, when it was a value.
   GMARK_CSS_Longhand_List ** cycle;    ///< `cycle()`: the shorthand expanded for each argument (`ncycle` of them); NULL otherwise.
   size_t ncycle;
+  uint16_t assumed;                    ///< The assumed metrics behind what was substituted into it: every longhand that reads it has them.
 } css_short_result;
 
 /// A declaration whose functions were replaced and whose value then came to `revert`, `revert-layer` or `revert-rule` ("if a property value, after property replacement, contains only
@@ -318,6 +326,8 @@ typedef struct {
   struct css_sub * sub;           ///< The substitution state of this element, made when the block holds a custom property or a pending value; else NULL.
   const GMARK_CSS_Element_Interface * iface; ///< The caller's tree for this computation (gmark_css_compute_element()'s, or the context's), or NULL.
   GMARK_CSS_Property_Id current;  ///< The property being computed.
+  uint16_t assumed;               ///< The assumed metrics (GMARK_CSS_Assumed_Metric) behind what the value being computed has read so far.
+  uint16_t all_assumed;           ///< Those behind what was substituted into a pending `all`.
   uint32_t random_index;          ///< The random functions of the value being computed so far (the key of `auto` has it).
   uint32_t decl_context;          ///< The context of the tree scope whose names the declaration being computed refers to (GMARK_CSS_Declaration_Item::context): what a tree-counting function is a reference of.
   int force_scheme;               ///< While the initial values are probed: 1 makes the used color scheme light, 2 dark, whatever the element and the environment say; else 0.
@@ -358,6 +368,27 @@ GMARK_CSS_Status css_candidates_roll(GMARK_CSS_Candidates * set, size_t index, G
 /// Fail a computation: sets the result (status, property, name, detail) once. Returns the status.
 GMARK_CSS_Status css_st_fail(css_state * st, GMARK_CSS_Status status, const char * name, const char * detail);
 
+/// The mark of a property of a style by its resolved id (0 for an id out of range or a NULL style).
+uint16_t css_style_assumed(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id id);
+
+/// Set the mark of a property of a style by its resolved id; the table is made when the first mark that is not 0 is set. False when memory is short.
+bool css_style_set_assumed(GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id id, uint16_t mask);
+
+/// The marks behind what a font metric of the style's font is asked with, other than its size.
+uint16_t css_style_font_assumed(const GMARK_CSS_Computed_Style * style);
+
+/// Make the hash of a style's value (gmark_css_computed_hash()) a hash of the value and its marks: unchanged for a style with none. What the version of a computed style is compared by.
+GMARK_CSS_Status css_style_fold_assumed(const GMARK_CSS_Computed_Style * style, unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH]);
+
+/// Whether anything of the style may carry a mark; a style for which this is false has none.
+bool css_style_may_be_assumed(const GMARK_CSS_Computed_Style * style);
+
+/// css_st_parent_font_px() without noting what the parent's font size rests on: for a reader that does not yet know whether it will use it.
+double css_st_parent_font_px_quiet(const css_state * st);
+
+/// Note that the value being computed rests on the font size of the parent (css_st_parent_font_px() does it; css_st_parent_font_px_quiet() does not).
+void css_st_note_parent_font(css_state * st);
+
 /// The computed value of a property of the element, which must be computed already (reading one that is not is an internal error).
 const GMARK_CSS_Value_Set * css_st_get(css_state * st, GMARK_CSS_Property_Id id);
 
@@ -389,7 +420,7 @@ const GMARK_CSS_Value * css_st_used_color_root(css_state * st);
 const GMARK_CSS_Value * css_computed_used_color_root(const GMARK_CSS_Computed_Style * style);
 
 /// Set the used color of a style whose computed `color` was set by other means (a highlight): the computed value of `color` when it is a color, else `fallback`'s (retained).
-void css_style_set_used_color(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set * fallback);
+void css_style_set_used_color(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set * fallback, uint16_t fallback_assumed);
 
 /// The computed font-size, in px, that `em` stands for in the property being computed: the parent's (or the default) for `font-size` itself,
 /// the element's for the others. Marks the computation as element-dependent.

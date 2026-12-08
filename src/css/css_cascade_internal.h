@@ -207,10 +207,14 @@ size_t css_block_mark(const GMARK_CSS_Declaration_Block * block);
 void css_block_set_context_since(GMARK_CSS_Declaration_Block * block, size_t mark, uint32_t context);
 
 /// Mark the most recently added declaration of a block as an attr()-tainted custom property value (the current value of a transition that began or ends at one), and read the mark of
-/// the index-th live declaration. The mark is not copied by gmark_css_block_clone(): the sampler marks the block it hands on, which nothing clones. A declaration so marked is read as if the value had been made by an attr(): "the substitution value of an arbitrary substitution function is
+/// the index-th live declaration. gmark_css_block_clone() copies the mark. A declaration so marked is read as if the value had been made by an attr(): "the substitution value of an arbitrary substitution function is
 /// attr()-tainted as a whole if any attr()-tainted values were involved in creating it" (Values 5, attr() security).
 void css_block_mark_last_tainted(GMARK_CSS_Declaration_Block * block);
 bool css_block_item_tainted(const GMARK_CSS_Declaration_Block * block, size_t index);
+
+/// The same for the assumed metrics a sampled value was made from (GMARK_CSS_Assumed_Metric): added to the most recently added declaration, read of the index-th live one, copied by a clone.
+void css_block_mark_last_assumed(GMARK_CSS_Declaration_Block * block, uint16_t assumed);
+uint16_t css_block_item_assumed(const GMARK_CSS_Declaration_Block * block, size_t index);
 
 #define CASCADE_NONE UINT32_MAX
 

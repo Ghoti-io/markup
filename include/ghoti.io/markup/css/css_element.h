@@ -550,12 +550,12 @@ typedef struct {
    *  naming the unit. */
   bool (*container_size)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px);
   /** A metric of a font, in px at the query's size. Returns false if the font has none, or the caller cannot tell. NULL, or false: what CSS Values 4 says to assume is used (`ex` 0.5em;
-   *  `ch` 0.5em, or 1em when the query is `upright`; `ic` 1em; `cap` the ascent, asked as GMARK_CSS_METRIC_ASCENT, and 0.8em, the library's figure, when that has none either). No
-   *  status and no flag says an assumption was used: a caller that must know gives the callback and records what it declines (without a callback every one is assumed). An answer that
+   *  `ch` 0.5em, or 1em when the query is `upright`; `ic` 1em; `cap` the ascent, asked as GMARK_CSS_METRIC_ASCENT, and 0.8em, the library's figure, when that has none either). Every
+   *  value made from an assumption is marked, and every value made from that one: gmark_css_computed_assumed() (css_computed.h) says which units it rests on. An answer that
    *  is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the callback. */
   bool (*font_metric)(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px);
   /** The used `line-height` of `normal`, in px, for `lh` and `rlh`. Returns false if the caller cannot tell. NULL, or false: 1.2 times the font size is assumed (the library's figure; the
-   *  specification states none), with nothing but the declined call to say so. An answer that is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the callback. */
+   *  specification states none), and the values made from it are marked as those of `font_metric` are (GMARK_CSS_ASSUMED_LH, GMARK_CSS_ASSUMED_RLH). An answer that is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the callback. */
   bool (*normal_line_height)(void * user, const GMARK_CSS_Font_Query * query, double * px);
   /** Resolve a color that needs conversion, or the system color, to sRGB: red, green and blue 0 to 255, alpha 0 to 1. Called for system colors,
    *  `device-cmyk()` and a `color()` in a custom color space, and for such a color inside a `color-mix()`, a relative color or `contrast-color()`, which the library

@@ -451,7 +451,7 @@ static const GMARK_CSS_Value_Set * highlight_own_color_holding_currentcolor(cons
 /// The computed `color` of a highlight whose specified `color` is `spec`, for the element whose style is `origin`: the value is computed as the declaration of the highlight's own, which reads
 /// `currentcolor` as the originating element's color ("is inherited down the highlight chain unresolved, so that each element resolves currentcolor against its own color").
 static GMARK_CSS_Status highlight_color_for(const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Property_Id color, const GMARK_CSS_Value_Set * spec, const GMARK_CSS_Computed_Style * origin,
-    GMARK_CSS_Element_Handle element, GMARK_CSS_Value_Set ** out) {
+    GMARK_CSS_Element_Handle element, GMARK_CSS_Value_Set ** out, uint16_t * assumed) {
   GMARK_CSS_Declaration_Options bo = gmark_css_declaration_options_default();
   bo.allocator = &cc->alloc;
   GMARK_CSS_Declaration_Block * tmp = NULL;
@@ -475,6 +475,7 @@ static GMARK_CSS_Status highlight_color_for(const GMARK_CSS_Compute_Context * cc
   gmark_css_block_free(tmp);
   if (st == GMARK_CSS_OK) {
     *out = gmark_css_value_set_retain(made->vals[color - 1]);
+    *assumed = css_style_assumed(made, color);
   }
   gmark_css_computed_free(made);
   return st;
@@ -519,6 +520,9 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
         GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(origin->vals[id - 1]);
         gmark_css_value_set_free(style->vals[id - 1]);
         style->vals[id - 1] = copy;
+        if (!css_style_set_assumed(style, id, css_style_assumed(origin, id))) {
+          return GMARK_CSS_E_OOM;
+        }
       }
     }
     style->flow = origin->flow;
@@ -544,9 +548,10 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
       continue;
     }
     GMARK_CSS_Value_Set * set = NULL;
+    uint16_t assumed = 0;
     if (parent && id == color && parent->hl_color) {
       /* "inherited down the highlight chain unresolved": the parent's specified color, resolved against this element's own color */
-      const GMARK_CSS_Status st = highlight_color_for(cc, id, parent->hl_color, origin, element, &set);
+      const GMARK_CSS_Status st = highlight_color_for(cc, id, parent->hl_color, origin, element, &set, &assumed);
       if (st != GMARK_CSS_OK) {
         return st;
       }
@@ -555,6 +560,7 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
     }
     else if (parent) {
       set = gmark_css_value_set_retain(parent->vals[id - 1]);
+      assumed = css_style_assumed(parent, id);
     }
     else if (id == color) {
       const GMARK_CSS_Status st = highlight_current_color(cc, id, &set);
@@ -570,14 +576,19 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
     }
     gmark_css_value_set_free(style->vals[id - 1]);
     style->vals[id - 1] = set;
+    if (!css_style_set_assumed(style, id, assumed)) {
+      return GMARK_CSS_E_OOM;
+    }
   }
   if (color) {
     /* the used color of a highlight whose `color` is the keyword (the root's inherits it, "which stands for the originating element's color") is the originating element's */
     const GMARK_CSS_Value_Set * used = NULL;
+    uint16_t used_assumed = origin ? origin->used_color_assumed : 0;
     if (!origin || gmark_css_computed_used_color(origin, &used) != GMARK_CSS_OK) {
       used = cc->meta[color - 1].initial;
+      used_assumed = 0;
     }
-    css_style_set_used_color(style, used);
+    css_style_set_used_color(style, used, used_assumed);
   }
   return GMARK_CSS_OK;
 }
@@ -637,6 +648,7 @@ static GMARK_CSS_Status content_computes_to_none(const GMARK_CSS_Compute_Context
   }
   gmark_css_value_set_free(style->vals[id - 1]);
   style->vals[id - 1] = gmark_css_value_set_retain(cc->content_none);
+  (void)css_style_set_assumed(style, id, 0);   /* (cannot fail: a mark of 0 allocates nothing) */
   return GMARK_CSS_OK;
 }
 
@@ -1158,9 +1170,10 @@ bool gmark_css_computed_animation_applied(const GMARK_CSS_Computed_Style * style
 }
 
 GMARK_CSS_Status css_computed_anim_underlying(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id id, const char * name, size_t name_length, const GMARK_Allocator * alloc, char ** text,
-    size_t * length) {
+    size_t * length, uint16_t * assumed) {
   *text = NULL;
   *length = 0;
+  *assumed = 0;
   if (!style) {
     return GMARK_CSS_OK;
   }
@@ -1171,6 +1184,7 @@ GMARK_CSS_Status css_computed_anim_underlying(const GMARK_CSS_Computed_Style * s
     for (size_t i = 0; u->id_under && i < u->nids; i++) {
       const GMARK_CSS_Value * root = u->ids[i] == id && u->id_under[i] ? gmark_css_value_set_root(u->id_under[i]) : NULL;
       if (root) {
+        *assumed = u->id_under_assumed ? u->id_under_assumed[i] : 0;
         return gmark_css_serialize_value_buffer(root, &so, text, length);
       }
     }
@@ -1187,6 +1201,7 @@ GMARK_CSS_Status css_computed_anim_underlying(const GMARK_CSS_Computed_Style * s
       memcpy(copy, u->name_under[i], u->name_under_lengths[i] + 1);
       *text = copy;
       *length = u->name_under_lengths[i];
+      *assumed = u->name_under_assumed ? u->name_under_assumed[i] : 0;
       return GMARK_CSS_OK;
     }
   }

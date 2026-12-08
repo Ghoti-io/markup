@@ -354,6 +354,7 @@ typedef struct {
   size_t pos;
   /* SEQ */
   size_t run_start;                         ///< Index of the first value of the run being copied, or SIZE_MAX.
+  uint16_t assumed_outer;                   ///< FR_PROP: what the reader had read before this property began (css_state::assumed).
   size_t run_from;                          ///< Byte where the run (or the trivia before the next value) begins.
   uint64_t run_toks;
   css_rope * acc;
@@ -628,10 +629,18 @@ static frame_t * frame_push(css_sub * sub, fr_kind kind, GMARK_CSS_Status * stat
   f->run_start = SIZE_MAX;
   f->scope = scope;
   f->context = context;
+  if (kind == FR_PROP) {
+    /* the value of a custom property rests on what it reads itself: what the reader had read is put back, with this one's, when the frame is done (frame_pop()) */
+    f->assumed_outer = sub->st->assumed;
+    sub->st->assumed = 0;
+  }
   return f;
 }
 
 static void frame_pop(css_sub * sub) {
+  if (sub->frames[sub->nframes - 1].kind == FR_PROP) {
+    sub->st->assumed |= sub->frames[sub->nframes - 1].assumed_outer;
+  }
   frame_release(sub, &sub->frames[sub->nframes - 1]);
   sub->nframes--;
   if (sub->cyc_valid && sub->cyc_hi >= sub->nframes) {
@@ -1256,8 +1265,15 @@ static GMARK_Tree_Sink dbuf_sink(dbuf * b) {
   return s;
 }
 
+/// What reading a custom property's value adds to what the value being made rests on: the value's marks, or for no value what may have left names without one.
+static void read_assumed(css_sub * sub, const GMARK_CSS_Custom_Value * v) {
+  sub->st->assumed |= v ? v->assumed : sub->st->style->custom_absent_assumed;
+}
+
 /// Put the value of a custom property (or the guaranteed-invalid value) in a result slot of a frame.
-static void slot_set(frame_t * f, int slot, const GMARK_CSS_Custom_Value * v) {
+static void slot_set(css_sub * sub, size_t fi, int slot, const GMARK_CSS_Custom_Value * v) {
+  read_assumed(sub, v);
+  frame_t * f = &sub->frames[fi];
   slot_clear(&f->res[slot]);
   f->res[slot].set = true;
   if (v) {
@@ -1417,12 +1433,12 @@ static int lookup_in(css_sub * sub, size_t fi, int slot, scope_t * sc, const cha
     }
   }
   if (!e) {
-    slot_set(&sub->frames[fi], slot, undeclared_value(sub, name, len));
+    slot_set(sub, fi, slot, undeclared_value(sub, name, len));
     return 0;
   }
   switch (e->state) {
   case ENT_DONE:
-    slot_set(&sub->frames[fi], slot, e->value);
+    slot_set(sub, fi, slot, e->value);
     return 0;
   case ENT_INPROGRESS:
     if (query) {
@@ -1474,7 +1490,7 @@ static int inherit_custom(css_sub * sub, size_t fi, int slot, const char * name,
   }
   size_t reg = 0;
   const bool reged = sub->cc->nregs && css_ctx_find_reg(sub->cc, name, len, &reg);
-  slot_set(&sub->frames[fi], slot, parent_value(sub, name, len, reged ? (long)reg : -1));
+  slot_set(sub, fi, slot, parent_value(sub, name, len, reged ? (long)reg : -1));
   return 0;
 }
 
@@ -3965,6 +3981,9 @@ static int style_leaf(css_sub * sub, size_t fi, cleaf * leaf) {
   const css_rope * value = f->res[2].gi ? NULL : f->res[2].rope;
   leaf->tainted = value && css_rope_has_taint(value);
   const css_rope * initial = initial_cv ? css_cval_rope(initial_cv) : NULL;
+  if (initial_cv) {
+    read_assumed(sub, initial_cv);   /* (a parameter's or a registration's initial value) */
+  }
   GMARK_CSS_Status st = GMARK_CSS_OK;
   char *vt = NULL, *it = NULL;
   size_t vl = 0, il = 0;
@@ -4023,6 +4042,7 @@ static int style_leaf(css_sub * sub, size_t fi, cleaf * leaf) {
         const css_rope * other = NULL;
         const bool inherits = !er || er->creg->inherits;
         if (wide == GMARK_CSS_WIDE_INITIAL || (wide == GMARK_CSS_WIDE_UNSET && !inherits)) {
+          read_assumed(sub, keyword_initial);
           other = keyword_initial ? css_cval_rope(keyword_initial) : NULL;
         }
         else if (in_fn) {
@@ -4030,6 +4050,7 @@ static int style_leaf(css_sub * sub, size_t fi, cleaf * leaf) {
         }
         else {
           const GMARK_CSS_Custom_Value * pv = parent_value(sub, nm->data, nm->length, er ? (long)ri : -1);
+          read_assumed(sub, pv);
           other = pv ? css_cval_rope(pv) : NULL;
         }
         if (!other) {
@@ -4361,6 +4382,25 @@ static const css_ereg * entry_reg(css_sub * sub, const entry_t * e) {
 static void prop_settle(css_sub * sub, size_t fi, GMARK_CSS_Custom_Value * v /* taken */) {
   frame_t * f = &sub->frames[fi];
   entry_t * e = &f->scope->entries[f->entry];
+  const uint16_t assumed = sub->st->assumed;   /* what this property read (frame_push() began it at 0) */
+  if (v && (v->assumed | assumed)) {
+    sub->st->style->custom_marked = true;
+    if ((v->assumed | assumed) != v->assumed) {
+      /* a value that is shared (the parent's, the registration's) is not written: this property has its own */
+      GMARK_CSS_Custom_Value * own = css_cval_new(&sub->alloc, css_cval_rope(v));
+      if (own) {
+        own->assumed = (uint16_t)(v->assumed | assumed);
+        gmark_css_custom_value_free(v);
+        v = own;
+      }
+      else {
+        SUB_FAIL(sub, GMARK_CSS_E_OOM);
+      }
+    }
+  }
+  else if (!v && assumed && !f->scope->fn) {
+    sub->st->style->custom_absent_assumed |= assumed;
+  }
   gmark_css_custom_value_free(e->value);
   e->value = v;
   e->state = ENT_DONE;
@@ -4536,6 +4576,9 @@ static int step_prop(css_sub * sub, size_t fi) {
     else {
       text = e->text ? e->text : "";
       len = e->text_len;
+    }
+    if (!sc->fn && e->kind == EK_ELEMENT) {
+      st->assumed |= css_block_item_assumed(st->block, e->item);   /* a sampled value of an animation or a transition */
     }
     return prop_start_seq(sub, fi, text, len, !sc->fn && e->kind == EK_ELEMENT && css_block_item_tainted(st->block, e->item));
   }

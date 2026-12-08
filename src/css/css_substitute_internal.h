@@ -44,6 +44,7 @@ struct GMARK_CSS_Custom_Value {
   GCU_Atomic_Int refs;
   GMARK_Allocator alloc;
   css_rope * rope;          ///< Never NULL: the empty value is a rope of no bytes.
+  uint16_t assumed;         ///< The assumed metrics (GMARK_CSS_Assumed_Metric) behind the value. Set before the value is shared, never after.
 };
 
 /// A value around a rope (retained). NULL when memory ran out.

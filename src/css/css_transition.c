@@ -59,6 +59,7 @@ typedef struct {
   double delay;               ///< the start delay of the effect: start time minus the time of the style change event
   GMARK_CSS_Transition_Phase phase;   ///< the phase the last frame left it in (idle until a frame sees it)
   bool ready;                 ///< a frame has seen it ("the animation is ready")
+  uint16_t start_assumed, end_assumed; ///< the assumed font metrics (GMARK_CSS_Assumed_Metric) behind the start (end) value, which its current value keeps
   bool start_tainted, end_tainted;   ///< a custom property: the start (end) value came from an attr()-tainted value (Values 5, attr() security), which its current value keeps
   GMARK_Anim_Animation * m;   ///< borrowed: the Animation that holds its timing state once script has touched it (gmark_css_transition_set_bind()); NULL before. The owner of the set owns it.
   bool css_task;              ///< the pending play task of the Animation is one the style change event made, which is ready at the time of that event (a task script makes is ready at the frame)
@@ -733,23 +734,37 @@ static GMARK_CSS_Status tr_current(const GMARK_CSS_Compute_Context * cc, const G
   return css_blend_key_text(cc, style, t->prop, t->cname, t->lcn, t->start, t->ls, t->end, t->le, p, a, text, length, &discrete);
 }
 
-/// Whether the current value of a transition at a time is attr()-tainted: it is the start value at or before the start time and the end value from the end time, and one made from both (an
-/// interpolation, or a discrete flip between them) is tainted when either was: "the substitution value of an arbitrary substitution function is attr()-tainted as a whole if any
-/// attr()-tainted values were involved in creating it" (Values 5, attr() security). The branches are those of tr_current().
-static bool tr_tainted_at(const tr_t * t, double time_ms) {
+/// Which of the two values of a transition its current value at a time is made of: TR_START at or before the start time, TR_END from the end time, both for one made from both (an
+/// interpolation, or a discrete flip between them). The branches are those of tr_current().
+enum { TR_START = 1, TR_END = 2 };
+
+static unsigned tr_made_of(const tr_t * t, double time_ms) {
   if (t->end_time <= t->start_time) {
-    return time_ms < t->end_time ? t->start_tainted : t->end_tainted;
+    return time_ms < t->end_time ? TR_START : TR_END;
   }
   if (time_ms >= t->end_time) {
-    return t->end_tainted;
+    return TR_END;
   }
   if (time_ms < t->start_time) {
-    return t->p_before == 0.0 ? t->start_tainted : t->start_tainted || t->end_tainted;
+    return t->p_before == 0.0 ? TR_START : TR_START | TR_END;
   }
   if (time_ms == t->start_time) {
-    return t->p_start == 0.0 ? t->start_tainted : t->start_tainted || t->end_tainted;
+    return t->p_start == 0.0 ? TR_START : TR_START | TR_END;
   }
-  return t->start_tainted || t->end_tainted;
+  return TR_START | TR_END;
+}
+
+/// Whether the current value of a transition at a time is attr()-tainted: "the substitution value of an arbitrary substitution function is attr()-tainted as a whole if any
+/// attr()-tainted values were involved in creating it" (Values 5, attr() security).
+static bool tr_tainted_at(const tr_t * t, double time_ms) {
+  const unsigned of = tr_made_of(t, time_ms);
+  return ((of & TR_START) && t->start_tainted) || ((of & TR_END) && t->end_tainted);
+}
+
+/// The assumed metrics behind the current value of a transition at a time.
+static uint16_t tr_assumed_at(const tr_t * t, double time_ms) {
+  const unsigned of = tr_made_of(t, time_ms);
+  return (uint16_t)(((of & TR_START) ? t->start_assumed : 0) | ((of & TR_END) ? t->end_assumed : 0));
 }
 
 bool gmark_css_transition_current_tainted(const GMARK_CSS_Transition_Set * set, size_t index, double time_ms) {
@@ -759,6 +774,15 @@ bool gmark_css_transition_current_tainted(const GMARK_CSS_Transition_Set * set, 
   const tr_t * t = &set->run[index];
   double e;
   return tr_time(t, time_ms, &e) ? tr_tainted_at(t, e) : t->end_tainted;
+}
+
+uint32_t gmark_css_transition_current_assumed(const GMARK_CSS_Transition_Set * set, size_t index, double time_ms) {
+  if (!set || index >= set->nrun) {
+    return 0;
+  }
+  const tr_t * t = &set->run[index];
+  double e;
+  return tr_time(t, time_ms, &e) ? tr_assumed_at(t, e) : t->end_assumed;
 }
 
 /// The current value of a transition at a time on the clock of the caller: the one at the time its Animation says (see tr_time()), and the end value, which is what the style has, when the
@@ -1063,10 +1087,11 @@ static GMARK_CSS_Status custom_candidates(const GMARK_CSS_Compute_Context * cc, 
 /// The computed value of a property of a style, serialized (NUL-terminated, released with the allocator); NULL with GMARK_CSS_OK for a style that has none. A custom property the style has no
 /// value of has the guaranteed-invalid value, which has no text of its own (an empty text is the value of `--x:;`): it is written `initial`, the declaration that gives it, which no value can be
 /// ("initial" is a CSS-wide keyword and never a computed value), so that a current value that is the guaranteed-invalid value is declared as itself.
-static GMARK_CSS_Status value_text(const GMARK_CSS_Computed_Style * style, pkey k, const GMARK_Allocator * a, char ** text, size_t * length, bool * tainted) {
+static GMARK_CSS_Status value_text(const GMARK_CSS_Computed_Style * style, pkey k, const GMARK_Allocator * a, char ** text, size_t * length, bool * tainted, uint16_t * assumed) {
   *text = NULL;
   *length = 0;
   *tainted = false;
+  *assumed = (uint16_t)(k.id ? gmark_css_computed_assumed(style, k.id) : gmark_css_computed_custom_assumed(style, k.name, k.nlen));
   if (!k.id) {
     const GMARK_CSS_Custom_Value * cv = NULL;
     if (!gmark_css_computed_custom_find(style, k.name, k.nlen, &cv) || !cv) {
@@ -1135,11 +1160,13 @@ static GMARK_CSS_Status transitionable(const GMARK_CSS_Compute_Context * cc, con
 
 /// One transition: started from `start` (a copy is made) to `end`, with the matching timing item.
 static GMARK_CSS_Status make_tr(GMARK_CSS_Transition_Set * w, const GMARK_CSS_Registry * reg, pkey key, const char * start, size_t ls, const char * end, size_t le, const char * rasv,
-    size_t lr, const char * timing, size_t lt, const char * texact, size_t lte, double event_time, double start_time, double end_time, double rsf, bool allow_discrete, bool start_tainted, bool end_tainted) {
+    size_t lr, const char * timing, size_t lt, const char * texact, size_t lte, double event_time, double start_time, double end_time, double rsf, bool allow_discrete, bool start_tainted, bool end_tainted, uint16_t start_assumed, uint16_t end_assumed) {
   tr_t t;
   memset(&t, 0, sizeof t);
   t.start_tainted = start_tainted;
   t.end_tainted = end_tainted;
+  t.start_assumed = start_assumed;
+  t.end_assumed = end_assumed;
   const char * pname = key.name;
   size_t lpn = key.nlen;
   if (key.id) {
@@ -1232,22 +1259,25 @@ typedef struct {
 /// CSS Animations, and SMIL Animations updated to the current time" (Transitions 1). That is the value the effects of the element have at the time of this event (the replaced effect, and the effect of
 /// any other transition that script gave the property to) composited over the property's value in the previous event's style without its animations, which the before-change style kept
 /// (css_computed_anim_underlying()), or is the value of that style when no animation applied the property. Without `before_change` it is the value of the property in `before`.
-static GMARK_CSS_Status replaced_current(const upd_t * u, pkey k, const char * bt, size_t bl, char ** cur, size_t * cl) {
+static GMARK_CSS_Status replaced_current(const upd_t * u, pkey k, const char * bt, size_t bl, uint16_t bt_assumed, char ** cur, size_t * cl, uint16_t * assumed) {
   const GMARK_Allocator * al = &u->w->alloc;
   char * under = NULL;
   size_t ul = 0;
-  GMARK_CSS_Status st = u->before_change ? css_computed_anim_underlying(u->before, k.id, k.name, k.nlen, al, &under, &ul) : GMARK_CSS_OK;
+  uint16_t under_assumed = 0;
+  GMARK_CSS_Status st = u->before_change ? css_computed_anim_underlying(u->before, k.id, k.name, k.nlen, al, &under, &ul, &under_assumed) : GMARK_CSS_OK;
+  const uint16_t base_assumed = under ? under_assumed : bt_assumed;
+  *assumed = base_assumed;
   const char * base = under ? under : bt;
   const size_t base_length = under ? ul : bl;
   GMARK_CSS_Computed_Style * bc = NULL;
   if (st == GMARK_CSS_OK && u->before_change) {
-    st = u->before_change(u->before_change_user, k.id, k.name, k.nlen, base, base_length, &bc);
+    st = u->before_change(u->before_change_user, k.id, k.name, k.nlen, base, base_length, base_assumed, &bc);
   }
   *cur = NULL;
   *cl = 0;
   if (st == GMARK_CSS_OK && bc && animation_applied(bc, k)) {
     bool tainted = false;
-    st = value_text(bc, k, al, cur, cl, &tainted);
+    st = value_text(bc, k, al, cur, cl, &tainted, assumed);
   }
   if (st == GMARK_CSS_OK && !*cur) {
     /* no effect applies a value to the property at this time: the value of the previous event's style without its animations */
@@ -1292,11 +1322,12 @@ static GMARK_CSS_Status step_key(upd_t * u, pkey k, long m) {
   char *bt = NULL, *at = NULL, *cur = NULL;
   size_t bl = 0, atl = 0, cl = 0;
   bool bt_tainted = false, at_tainted = false;
+  uint16_t bt_assumed = 0, at_assumed = 0, cur_assumed = 0;
   if (before) {
-    st = value_text(before, k, al, &bt, &bl, &bt_tainted);
+    st = value_text(before, k, al, &bt, &bl, &bt_tainted, &bt_assumed);
   }
   if (st == GMARK_CSS_OK) {
-    st = value_text(after, k, al, &at, &atl, &at_tainted);
+    st = value_text(after, k, al, &at, &atl, &at_tainted, &at_assumed);
   }
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = al;
@@ -1351,7 +1382,7 @@ static GMARK_CSS_Status step_key(upd_t * u, pkey k, long m) {
       di = (size_t)-1;
       res->forgotten++;
     }
-    st = make_tr(w, reg, k, bt, bl, at, atl, bt, bl, timing, lt, texact, lte, time_ms, time_ms + delay, time_ms + delay + d0, 1.0, allow_discrete, bt_tainted, at_tainted);
+    st = make_tr(w, reg, k, bt, bl, at, atl, bt, bl, timing, lt, texact, lte, time_ms, time_ms + delay, time_ms + delay + d0, 1.0, allow_discrete, bt_tainted, at_tainted, bt_assumed, at_assumed);
     if (st == GMARK_CSS_OK) {
       res->started++;
       started_here = true;
@@ -1376,6 +1407,10 @@ static GMARK_CSS_Status step_key(upd_t * u, pkey k, long m) {
       res->forgotten++;
     }
   }
+  /* a running transition that goes on to the same end value: what that value rests on is what the after-change style says now */
+  if (st == GMARK_CSS_OK && m >= 0 && ri != (size_t)-1 && same(w->run[ri].end, w->run[ri].le, at, atl)) {
+    w->run[ri].end_assumed = at_assumed;
+  }
   /* 4. a running transition whose end value is not the after-change value */
   if (st == GMARK_CSS_OK && m >= 0 && ri != (size_t)-1 && !same(w->run[ri].end, w->run[ri].le, at, atl)) {
     tr_t old = w->run[ri];   /* shallow: the strings stay owned by the entry until it is removed */
@@ -1385,10 +1420,11 @@ static GMARK_CSS_Status step_key(upd_t * u, pkey k, long m) {
     if (old.replaced && bt) {
       /* the effect of the transition is script's: the current value is the value of the property in the before-change style, made with the effects at this time (a replaced effect that animates
          nothing on the property leaves the value the style gives it), and not what the record of the transition would have it be */
-      st = replaced_current(u, k, bt, bl, &cur, &cl);
+      st = replaced_current(u, k, bt, bl, bt_assumed, &cur, &cl, &cur_assumed);
     }
     else {
       st = tr_current_at(context, after, &old, time_ms, al, &cur, &cl);
+      cur_assumed = old_live ? tr_assumed_at(&old, old_time) : old.end_assumed;
     }
     bool cur_ok = false;
     if (st == GMARK_CSS_OK && !same(cur, cl, at, atl)) {
@@ -1427,7 +1463,7 @@ static GMARK_CSS_Status step_key(upd_t * u, pkey k, long m) {
           }
           else {
             const size_t lr = old.le;
-            st = make_tr(w, reg, k, cur, cl, at, atl, rasv, lr, timing, lt, texact, lte, time_ms, start_time, start_time + d0 * rsf, rsf, allow_discrete, old_live ? tr_tainted_at(&old, old_time) : old.end_tainted, at_tainted);
+            st = make_tr(w, reg, k, cur, cl, at, atl, rasv, lr, timing, lt, texact, lte, time_ms, start_time, start_time + d0 * rsf, rsf, allow_discrete, old_live ? tr_tainted_at(&old, old_time) : old.end_tainted, at_tainted, cur_assumed, at_assumed);
             gmark_allocator_free(al, rasv);
             if (st == GMARK_CSS_OK) {
               /* the new entry is last; the old one is removed (its index has not moved) */
@@ -1439,7 +1475,7 @@ static GMARK_CSS_Status step_key(upd_t * u, pkey k, long m) {
         }
       }
       else {
-        st = make_tr(w, reg, k, cur, cl, at, atl, cur, cl, timing, lt, texact, lte, time_ms, time_ms + delay, time_ms + delay + d0, 1.0, allow_discrete, old_live ? tr_tainted_at(&old, old_time) : old.end_tainted, at_tainted);
+        st = make_tr(w, reg, k, cur, cl, at, atl, cur, cl, timing, lt, texact, lte, time_ms, time_ms + delay, time_ms + delay + d0, 1.0, allow_discrete, old_live ? tr_tainted_at(&old, old_time) : old.end_tainted, at_tainted, cur_assumed, at_assumed);
         if (st == GMARK_CSS_OK) {
           st = run_leave(w, ri, time_ms, true);
           res->cancelled++;

@@ -214,10 +214,33 @@ assume is used:
 | `cap`, `rcap` | the font's ascent, asked of the same callback as `GMARK_CSS_METRIC_ASCENT`; 0.8em when it has none |
 | `lh`, `rlh` of `line-height: normal` | `normal_line_height`; 1.2 times the font size when it is NULL or returns false |
 
-The 0.8em ascent and the 1.2 line are the library's figures: the specification states none. **Nothing in a style says that a value was assumed** (the computed value is a length like any
-other). A caller that must know, because it will compute again when a font has loaded, gives the callbacks and records what it declines: the query names the element, the font and the size.
-With no callback at all every such value is assumed. A callback that answers with what is not a finite, non-negative length is a failure (`GMARK_CSS_E_UNSUPPORTED` naming the callback), not an
-assumption.
+The 0.8em ascent and the 1.2 line are the library's figures: the specification states none. A callback that answers with what is not a finite, non-negative length is a failure
+(`GMARK_CSS_E_UNSUPPORTED` naming the callback), not an assumption.
+
+**What a style rests on.** Every value made from an assumption says so, so that a caller that must not lay out from a guess can refuse it by name:
+
+    uint32_t mask = gmark_css_computed_assumed(style, width);   /* 0: nothing was assumed */
+    for (uint32_t bit = 1; mask; bit <<= 1) {
+      if (mask & bit) {
+        refuse(gmark_css_assumed_metric_name(bit));             /* "ex", "rlh", ... */
+        mask &= ~bit;
+      }
+    }
+
+There is a bit for each unit as it was written (`GMARK_CSS_ASSUMED_EX` to `GMARK_CSS_ASSUMED_RLH`), the root forms apart from the others. A root metric is asked with no element, and the mark is
+on the style that used the unit. `gmark_css_computed_custom_assumed()` is the same for a custom property and `gmark_css_computed_assumed_any()` is the union over the whole style.
+
+The mark goes with the value: through inheritance, `em`, `rem`, percentages of a font size, `line-height` numbers, `calc()` and `currentcolor`; into a font metric asked of a font that a marked
+value described; through registered and unregistered custom properties, `var()`, `inherit()`, `if(style())` and custom functions; and into the values of animations and transitions that were made
+from marked ones (a keyframe that replaces a marked underlying value does not carry it). It errs toward marking: a value that read a marked value is marked even where any metric would have
+given the same number. A custom property that a marked value left with no value at all makes every name with no value in that style and below answer with the bits.
+
+Not marked, because no computed style holds the answer: whether a rule applies. `@media`, `matchMedia()`, `if(media())` and `@container` conditions assume in the same way, and only the callbacks
+of the media environment (`font_metric`, `normal_line_height`) know that they were asked; a caller that must refuse there answers them or records what it declines. Also not marked: the text a
+script reads from an animation's keyframes or gives them (`getKeyframes()`, `setKeyframes()`, `commitStyles()`), and the container sizes that the caller itself supplies.
+
+The marks are no part of `gmark_css_computed_dump()` or `gmark_css_computed_hash()`. The version of a document's computed style (`gmark_cssom_document_computed_style_version()`) moves when they
+change, even where the value does not; a style with no mark has the versions it would have without them.
 
 **The `font-size` keywords.** CSS Fonts 4 gives a table of scaling factors for the absolute-size keywords (`3/5`, `3/4`, `8/9`, `1`, `6/5`, `3/2`, `2`, `3`) as "user agent guidelines",
 says the user agent "may fine-tune these values", and asks it to avoid sizes under 9 pixels. Browsers fine-tune: Chromium 156 and Firefox 158 give the same sizes at every default font

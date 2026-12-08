@@ -584,7 +584,7 @@ if-condition-taint-ignored	css_substitute.c	f->res[1].rope && f->cond_tainted ?	
 tracker-ignores-the-pending-frame-flag	cssom_computed.c	    st = tracker->frame_pending ? gmark_css_transition_set_frame_pending(e->set, tracker->time_ms, ev->list) : gmark_css_transition_set_frame(e->set, tracker->time_ms, ev->list);	    st = gmark_css_transition_set_frame(e->set, tracker->time_ms, ev->list);	animworld
 transition-taint-not-marked-on-the-current-value-declaration	css_anim_sample.c	        css_block_mark_last_tainted(out_block);	        (void)out_block;	transition
 transition-taint-not-read-when-a-custom-value-is-computed	css_substitute.c	!sc->fn && e->kind == EK_ELEMENT && css_block_item_tainted(st->block, e->item)	false	transition
-transition-taint-of-an-interpolation-needs-both-ends	css_transition.c	  return t->start_tainted || t->end_tainted;\n}\n\nbool gmark_css_transition_current_tainted	  return t->start_tainted && t->end_tainted;\n}\n\nbool gmark_css_transition_current_tainted	transition
+transition-taint-of-an-interpolation-needs-both-ends	css_transition.c	  return ((of & TR_START) && t->start_tainted) || ((of & TR_END) && t->end_tainted);	  return of == (TR_START | TR_END) ? t->start_tainted && t->end_tainted : ((of & TR_START) && t->start_tainted) || ((of & TR_END) && t->end_tainted);	transition
 transition-taint-of-a-value-is-not-read	css_transition.c	    *tainted = gmark_css_custom_value_tainted(cv);\n		transition
 transition-timing-function-has-only-the-six-decimals	css_transition.c	        st = gmark_css_serialize_value_buffer(&timings.items[mi % timings.n], &so2, &texact, &lte);	        st = GMARK_CSS_OK;	transition
 inline-declaration-is-computed-from-the-attribute-text	cssom_computed.c	    const GMARK_CSS_Status is = css_inline_cascade_text(core, element, &so.style_attribute_text, &so.style_attribute_text_length, &so.style_attribute_block);	    const GMARK_CSS_Status is = GMARK_CSS_OK;	transition
@@ -623,4 +623,11 @@ imported-sheets-at-rules-not-read	cssom_snapshot.c	st = read_levels(rd, r->impor
 context-made-over-a-longhand-with-no-grammar	css_compute.c	if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status != GMARK_CSS_E_GRAMMAR) {	if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status == GMARK_CSS_E_GRAMMAR) {	registrylimits
 match-limit-of-an-initial-value-swallowed	css_compute.c	return st == GMARK_CSS_E_UNSUPPORTED ? GMARK_CSS_OK : st;	return st == GMARK_CSS_E_OOM ? st : GMARK_CSS_OK;	registrylimits
 upright-not-told-to-the-metric	css_compute.c	q->upright = css_flow_upright(&style->flow);	(void)css_flow_upright;	fontassumed
-media-metric-callback-not-asked	css_media_eval.c	css_font_metric_value(e->font_metric, e->user, &q, m, px)	css_font_metric_value(NULL, e->user, &q, m, px)	mediaassumed
+media-metric-callback-not-asked	css_media_eval.c	css_font_metric_value(e->font_metric, e->user, &q, m, px, NULL)	css_font_metric_value(NULL, e->user, &q, m, px, NULL)	mediaassumed
+assumed-metric-not-marked	css_compute_units.c	    st->assumed |= css_assumed_bit(metric, root);	    (void)css_assumed_bit(metric, root);	assumed
+assumed-mark-not-inherited	css_compute.c	    st->assumed |= css_style_assumed(st->parent, id);\n    *out = gmark_css_value_set_retain	    *out = gmark_css_value_set_retain	assumed
+assumed-mark-of-the-root-font-size-lost	css_compute.c	s->root.size_assumed = css_style_assumed(s, cc->pid[CSS_P_FONT_SIZE]);	s->root.size_assumed = 0;	assumed
+assumed-mark-not-read-through-var	css_substitute.c	sub->st->assumed |= v ? v->assumed : sub->st->style->custom_absent_assumed;	(void)sub;\n  (void)v;	assumed
+assumed-mark-dropped-by-a-block-copy	css_block.c	      c->items[c->count - 1].assumed = it->assumed;\n		assumed
+assumed-mark-leaves-the-version-alone	cssom_computed.c	st = css_style_fold_assumed(style, hash);	(void)hash;	computedversion
+media-normal-line-height-not-asked	css_media_eval.c	if (e->normal_line_height && e->normal_line_height(e->user, &q, &v)) {	if (0 && e->normal_line_height && e->normal_line_height(e->user, &q, &v)) {	assumed

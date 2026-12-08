@@ -587,6 +587,28 @@ bool css_block_item_tainted(const GMARK_CSS_Declaration_Block * block, size_t in
   return false;
 }
 
+void css_block_mark_last_assumed(GMARK_CSS_Declaration_Block * block, uint16_t assumed) {
+  if (block && block->count) {
+    block->items[block->count - 1].assumed |= assumed;
+  }
+}
+
+uint16_t css_block_item_assumed(const GMARK_CSS_Declaration_Block * block, size_t index) {
+  if (!block || index >= block->live) {
+    return 0;
+  }
+  if (block->live == block->count) {
+    return block->items[index].assumed;
+  }
+  size_t seen = 0;
+  for (size_t i = 0; i < block->count; i++) {
+    if (!block->items[i].dead && seen++ == index) {
+      return block->items[i].assumed;
+    }
+  }
+  return 0;
+}
+
 /* ---- editing: set, remove, find, clone ---------------------------------------------------------------------------------------- */
 
 static void change_reset(GMARK_CSS_Block_Change * change) {
@@ -1229,6 +1251,11 @@ GMARK_CSS_Status gmark_css_block_clone(const GMARK_CSS_Declaration_Block * block
       continue;
     }
     st = css_block_push(c, it->property, it->custom_name, it->custom_length, it->important, it->outcome, it->wide, it->set, it->shorthand, it->declaration, it->context);
+    if (st == GMARK_CSS_OK) {
+      /* the marks of a sampled value stay with it: the transitions of an element are declared in a copy of the block its animations made */
+      c->items[c->count - 1].tainted = it->tainted;
+      c->items[c->count - 1].assumed = it->assumed;
+    }
   }
   c->tree_context = block->tree_context;
   if (st != GMARK_CSS_OK) {

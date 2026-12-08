@@ -91,6 +91,29 @@ struct Vs {
   }
 };
 
+/* A value that stays the same and starts or stops resting on an assumed font metric (css_computed.h) has a new version: what a caller decided about a version holds while the version does. */
+TEST(CssomComputedVersion, AMarkOfAnAssumedMetricMovesTheVersionThoughTheValueStays) {
+  Vs v("<!DOCTYPE html><html><head><style>#a{width:8px} #a.x{width:1ex} #a.y{width:8.0px} #a.v{--w:1ex;width:8px}</style></head><body><div id=a>a</div></body></html>");
+  const uint64_t written = v.version("#a");
+  const std::string hash = v.text("#a");
+  v.set_class("#a", "x");
+  EXPECT_EQ(v.text("#a"), hash) << "1ex of the 16px font with nothing to measure it is 8px: the same value";
+  const uint64_t guessed = v.version("#a");
+  EXPECT_NE(guessed, written);
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(v.m.d(), v.m.handle("#a"), nullptr, 0, &s), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_css_computed_assumed(s, gmark_css_registry_find_property(R(), "width", 5)), (uint32_t)GMARK_CSS_ASSUMED_EX);
+  gmark_css_computed_free(s);
+  EXPECT_EQ(v.version("#a"), guessed) << "asked again";
+  v.set_class("#a", "x z");
+  EXPECT_EQ(v.version("#a"), guessed) << "recomputed with the same value and the same marks";
+  v.set_class("#a", "y");
+  const uint64_t again = v.version("#a");
+  EXPECT_NE(again, guessed);
+  v.set_class("#a", "");
+  EXPECT_EQ(v.version("#a"), again) << "no mark and the same value: the value alone decides";
+}
+
 /* ---- the style ------------------------------------------------------------------------------------------------------------------------------------------ */
 
 TEST(CssomComputedVersion, TheStyleIsTheOneAReadShowsAndIsCached) {

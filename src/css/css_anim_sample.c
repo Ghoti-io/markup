@@ -66,6 +66,7 @@ typedef struct {
   GMARK_CSS_Value_Set * set;
   char * text;
   size_t length;
+  uint16_t assumed;   ///< The assumed font metrics (GMARK_CSS_Assumed_Metric) behind the value: of the styles it was read from, or of what it was combined from.
 } val;
 
 typedef struct {
@@ -843,6 +844,7 @@ static GMARK_CSS_Status val_of_style(sampler * s, const GMARK_CSS_Computed_Style
       out->set = gmark_css_value_set_retain(set);
       *present = true;
     }
+    out->assumed = (uint16_t)gmark_css_computed_assumed(style, k->id);
     return GMARK_CSS_OK;   /* a property the engine cannot compute has no value to animate */
   }
   const GMARK_CSS_Custom_Value * cv = NULL;
@@ -860,6 +862,7 @@ static GMARK_CSS_Status val_of_style(sampler * s, const GMARK_CSS_Computed_Style
   }
   st = val_of_text(s, k, text, n, out);
   gmark_css_serialize_buffer_free(&so, text);
+  out->assumed = cv->assumed;   /* (0 when the text could not be read: the value is cleared then) */
   *present = st == GMARK_CSS_OK;
   return st;
 }
@@ -1013,6 +1016,7 @@ static GMARK_CSS_Status pad_filter_lists(sampler * s, const key * k, val * a, va
   if (st != GMARK_CSS_OK) {
     return st;
   }
+  padded.assumed = shorter->assumed;
   val_free(&s->al, shorter);
   *shorter = padded;
   return GMARK_CSS_OK;
@@ -1043,6 +1047,7 @@ static GMARK_CSS_Status replace_keywords(sampler * s, const key * k, val * a, va
       if (st != GMARK_CSS_OK) {
         return st;
       }
+      replaced.assumed = word->assumed;
       val_free(&s->al, word);
       *word = replaced;
     }
@@ -1132,7 +1137,7 @@ static bool track_list(const GMARK_CSS_Registry * reg, const key * k) {
 }
 
 /// The combination of two values of a key as a value: typed values by type, texts (unregistered custom properties) discrete.
-static GMARK_CSS_Status combine(sampler * s, const key * k, css_blend_op op, const val * a, const val * b, double p, val * out) {
+static GMARK_CSS_Status combine_values(sampler * s, const key * k, css_blend_op op, const val * a, const val * b, double p, val * out) {
   const GMARK_CSS_Value * ra = val_root(a);
   const GMARK_CSS_Value * rb = val_root(b);
   char * text = NULL;
@@ -1196,6 +1201,16 @@ static GMARK_CSS_Status combine(sampler * s, const key * k, css_blend_op op, con
   return val_of_text(s, k, pick->text ? pick->text : "", pick->text ? pick->length : 0, out);
 }
 
+/// combine_values(), the result carrying what both of its values rest on, and what the color a `currentcolor` among them stands for does.
+static GMARK_CSS_Status combine(sampler * s, const key * k, css_blend_op op, const val * a, const val * b, double p, val * out) {
+  const uint16_t assumed = (uint16_t)(a->assumed | b->assumed | (s->base_style ? s->base_style->used_color_assumed : 0));
+  const GMARK_CSS_Status st = combine_values(s, k, op, a, b, p, out);
+  if (st == GMARK_CSS_OK) {
+    out->assumed = assumed;
+  }
+  return st;
+}
+
 typedef struct {
   double offset;
   int frame;               ///< The frame, or -1 for a keyframe made from the underlying value.
@@ -1221,6 +1236,7 @@ static GMARK_CSS_Status keyframe_value(sampler * s, entry * e, const pk * k, con
       memcpy(out->text, under->text, under->length + 1);
       out->length = under->length;
     }
+    out->assumed = under->assumed;
     return GMARK_CSS_OK;
   }
   const GMARK_CSS_Computed_Style * fs = NULL;
@@ -1280,6 +1296,7 @@ static GMARK_CSS_Status val_copy(sampler * s, const val * v, val * out) {
   if (v->set) {
     out->set = gmark_css_value_set_retain(v->set);
   }
+  out->assumed = v->assumed;
   return GMARK_CSS_OK;
 }
 
@@ -1466,6 +1483,20 @@ static GMARK_CSS_Status effect_value(sampler * s, entry * e, size_t key_index, c
   return st;
 }
 
+/// What the places on the timelines rest on: the assumed metrics behind the base style's animation and timeline properties (a range or an inset can be a length in `ex`), which every animated value then carries.
+static uint16_t timeline_assumed(const sampler * s) {
+  const GMARK_CSS_Computed_Style * base = s->base_style;
+  uint16_t mask = 0;
+  for (size_t i = 0; base && base->assumed && i < base->n; i++) {
+    GMARK_CSS_Property_Info pi;
+    if (base->assumed[i] && gmark_css_registry_property_info(s->reg, (GMARK_CSS_Property_Id)(i + 1), &pi) &&
+        ((pi.name_length > 10 && memcmp(pi.name, "animation-", 10) == 0) || (pi.name_length > 14 && (memcmp(pi.name, "view-timeline-", 14) == 0 || memcmp(pi.name, "timeline-trigg", 14) == 0)))) {
+      mask |= base->assumed[i];
+    }
+  }
+  return mask;
+}
+
 /* ---- the sampler ------------------------------------------------------------------------------------------------------------------------------------ */
 
 static GMARK_CSS_Status untimed_add(sampler * s, css_anim_untimed * u, const key * k);
@@ -1479,6 +1510,8 @@ void css_anim_untimed_free(const GMARK_Allocator * al, css_anim_untimed * u) {
     gmark_css_value_set_free(u->id_under[i]);
   }
   gmark_allocator_free(al, u->id_under);
+  gmark_allocator_free(al, u->id_under_assumed);
+  gmark_allocator_free(al, u->name_under_assumed);
   for (size_t i = 0; i < u->nnames; i++) {
     gmark_allocator_free(al, u->names[i]);
     if (u->name_under) {
@@ -1509,6 +1542,13 @@ static GMARK_CSS_Status applied_add(sampler * s, css_anim_untimed * u, const key
     for (size_t i = nids; i < u->nids; i++) {
       bigger[i] = NULL;
     }
+    uint16_t * marks = gmark_allocator_realloc(&s->al, u->id_under_assumed, u->nids * sizeof *marks);
+    if (!marks) {
+      u->nids--;
+      return GMARK_CSS_E_OOM;
+    }
+    u->id_under_assumed = marks;
+    marks[u->nids - 1] = under->assumed;
     bigger[u->nids - 1] = under->set ? gmark_css_value_set_retain(under->set) : NULL;
   }
   else if (u->nnames > nnames) {
@@ -1522,8 +1562,13 @@ static GMARK_CSS_Status applied_add(sampler * s, css_anim_untimed * u, const key
       u->name_under_lengths = lens;
       lens[u->nnames - 1] = 0;
     }
-    char * copy = lens && under->text ? gmark_allocator_malloc(&s->al, under->length + 1) : NULL;
-    if (!lens || (under->text && !copy)) {
+    uint16_t * marks = lens ? gmark_allocator_realloc(&s->al, u->name_under_assumed, u->nnames * sizeof *marks) : NULL;
+    if (marks) {
+      u->name_under_assumed = marks;
+      marks[u->nnames - 1] = under->assumed;
+    }
+    char * copy = marks && under->text ? gmark_allocator_malloc(&s->al, under->length + 1) : NULL;
+    if (!marks || (under->text && !copy)) {
       u->nnames--;   /* the key is taken back */
       gmark_allocator_free(&s->al, u->names[u->nnames]);
       return GMARK_CSS_E_OOM;
@@ -1679,6 +1724,9 @@ static GMARK_CSS_Status transition_underlying(sampler * s, const key * ky, val *
     }
     val made;
     st = val_of_text(s, ky, text, len, &made);
+    if (st == GMARK_CSS_OK) {
+      made.assumed = (uint16_t)gmark_css_transition_current_assumed(tr->set, i, tr->time_ms);
+    }
     GMARK_CSS_Serialize_Options so;
     memset(&so, 0, sizeof so);
     so.allocator = &s->al;
@@ -2235,6 +2283,7 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
     st = gmark_css_block_clone(base, &out_block);
   }
   size_t napplied = 0;
+  const uint16_t timing_assumed = st == GMARK_CSS_OK ? timeline_assumed(&s) : 0;
   for (size_t k = 0; k < s.nkeys && st == GMARK_CSS_OK; k++) {
     const key * ky = &s.keys[k];
     if (important_in(base, ky)) {
@@ -2247,10 +2296,12 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
       /* the caller's underlying value, for a style that stands for another moment's base (the before-change style of a style change event) */
       const char * ut = NULL;
       size_t ul = 0;
-      st = an->underlying(an->user, element, options->pseudo, ky->id, ky->id ? NULL : ky->name, ky->id ? 0 : ky->name_length, &ut, &ul);
+      uint32_t ua = 0;
+      st = an->underlying(an->user, element, options->pseudo, ky->id, ky->id ? NULL : ky->name, ky->id ? 0 : ky->name_length, &ut, &ul, &ua);
       if (st == GMARK_CSS_OK && ut) {
         val_free(&s.al, &under);
         st = val_of_text(&s, ky, ut, ul, &under);
+        under.assumed = (uint16_t)ua;
         present = st == GMARK_CSS_OK && (val_root(&under) || !ky->id);
       }
     }
@@ -2304,6 +2355,9 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
           st = add_declaration(&s, out_block, nm, nl, wrapped, wl, &outcome);
           gmark_allocator_free(&s.al, wrapped);
         }
+      }
+      if (st == GMARK_CSS_OK && (cur.assumed | timing_assumed)) {
+        css_block_mark_last_assumed(out_block, (uint16_t)(cur.assumed | timing_assumed));
       }
       if (st == GMARK_CSS_OK && applied_out) {
         st = applied_add(&s, applied_out, ky, &under);
@@ -2483,6 +2537,7 @@ GMARK_CSS_Status css_transition_sample(const GMARK_CSS_Compute_Context * cc, con
     if (st != GMARK_CSS_OK) {
       break;
     }
+    const uint16_t assumed = (uint16_t)(gmark_css_transition_current_assumed(tr->set, i, tr->time_ms) | s.base_style->used_color_assumed);
     if (!out_block) {
       st = gmark_css_block_clone(base, &out_block);
     }
@@ -2501,6 +2556,9 @@ GMARK_CSS_Status css_transition_sample(const GMARK_CSS_Compute_Context * cc, con
     GMARK_CSS_Property_Outcome outcome = GMARK_CSS_PROP_RESULT_UNKNOWN;
     if (st == GMARK_CSS_OK) {
       st = add_declaration(&s, out_block, pi.name, pi.name_length, text, len, &outcome);
+      if (st == GMARK_CSS_OK && (outcome == GMARK_CSS_PROP_RESULT_VALID || outcome == GMARK_CSS_PROP_RESULT_PENDING || outcome == GMARK_CSS_PROP_RESULT_WIDE)) {
+        css_block_mark_last_assumed(out_block, assumed);
+      }
       if (st == GMARK_CSS_OK && custom && (outcome == GMARK_CSS_PROP_RESULT_VALID || outcome == GMARK_CSS_PROP_RESULT_PENDING) && gmark_css_transition_current_tainted(tr->set, i, tr->time_ms)) {
         /* a transition from or to an attr()-tainted value: the current value is made from it, so it is tainted as a whole (a url made of it is invalid at computed-value time) */
         css_block_mark_last_tainted(out_block);
@@ -2516,6 +2574,9 @@ GMARK_CSS_Status css_transition_sample(const GMARK_CSS_Compute_Context * cc, con
       else {
         st = add_declaration(&s, out_block, pi.name, pi.name_length, wrapped, wl, &outcome);
         gmark_allocator_free(&s.al, wrapped);
+        if (st == GMARK_CSS_OK) {
+          css_block_mark_last_assumed(out_block, assumed);
+        }
       }
     }
     GMARK_CSS_Serialize_Options so;

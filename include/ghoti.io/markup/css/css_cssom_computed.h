@@ -169,14 +169,16 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Docum
 GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_document_version(GMARK_CSSOM_Document * document, uint64_t * out);
 
 /**
- * @brief The version of the *value* of the computed style of an element or one of its pseudo-elements (each pseudo-element has its own): it changes if and only if the style's value changes.
+ * @brief The version of the *value* of the computed style of an element or one of its pseudo-elements (each pseudo-element has its own): it changes if and only if the style's value, or what the value rests on, changes.
  *
- * "The value" is what gmark_css_computed_dump() writes: every property's computed value and every custom property, in a canonical order, and not which declaration it came from. The first call for an
+ * "The value" is what gmark_css_computed_dump() writes: every property's computed value and every custom property, in a canonical order, and not which declaration it came from. Beside it, and under the same version, are the
+ * style's marks of assumed font metrics (gmark_css_computed_assumed(), css_computed.h): a value that stays the same and now rests on an assumption, or no longer does, has a new version, so that what a caller
+ * decided about a version holds for as long as the version does. For a style with no mark the version moves with the value alone. The first call for an
  * element gives it a version; a call after anything moved (the tree, the sheets, the cache dropping or evicting the style) recomputes the style and gives the same version if the recomputed style has the
  * same value, and a new one if it does not. So an invalidation that changes nothing for this element (a change to a sibling, a rebuilt cache, an eviction followed by a recompute) leaves it alone, and a
  * change to the element, or to something it inherits, always moves it. Versions are never repeated for the document, so a version seen for one element or handle is never the version of another value later.
  *
- * **How it is decided.** The version stands for the SHA-256 (the security library's) of the dump of the style, held for each element and pseudo-element a version was asked for (32 bytes, kept until the
+ * **How it is decided.** The version stands for the SHA-256 (the security library's) of the dump of the style (and, for a style with marks, of the marks with it), held for each element and pseudo-element a version was asked for (32 bytes, kept until the
  * element handle is released or the document is) and compared at each call. The cache does not hold it, so an eviction does not forget it: a style evicted and made again with the same value has the same
  * version. A hash is not a proof of equality, but the chance that two different styles of one element have the same SHA-256 is that of a collision of that function. The cost of a call is a read of the style
  * (gmark_cssom_document_computed_style(): O(1) amortised in a parent-first walk, subject to the cache bound explained there) and the hash of the style, which is the size of the style; it is not O(1) for

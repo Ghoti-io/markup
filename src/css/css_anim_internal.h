@@ -94,20 +94,23 @@ typedef struct {
   GMARK_CSS_Value_Set ** id_under;   ///< By longhand (parallel to `ids`): the typed value (retained), or NULL. NULL for a record of untimed properties.
   char ** name_under;                ///< By custom property (parallel to `names`): the value text, NUL-terminated, or NULL.
   size_t * name_under_lengths;
+  uint16_t * id_under_assumed;       ///< Parallel to `id_under`: the assumed font metrics (GMARK_CSS_Assumed_Metric) behind each value.
+  uint16_t * name_under_assumed;     ///< Parallel to `name_under`.
 } css_anim_untimed;
 
 void css_anim_untimed_free(const GMARK_Allocator * alloc, css_anim_untimed * untimed);
 
 /// The value an animation of the element composited its effects over for a property (a longhand by `id`, or `id` 0 and a custom property by `name`) in a style, serialized as the declaration
 /// `property: <text>` would say it (released with gmark_css_serialize_buffer_free() and options whose allocator is `alloc`): `*text` NULL with GMARK_CSS_OK when no animation applied the property.
+/// `*assumed` receives the assumed font metrics behind that value.
 GMARK_CSS_Status css_computed_anim_underlying(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id id, const char * name, size_t name_length, const GMARK_Allocator * alloc, char ** text,
-    size_t * length);
+    size_t * length, uint16_t * assumed);
 
 /// The before-change style of CSS Transitions 1 for a property of a running transition whose effect script replaced: "the computed values of all properties on the element as of the previous style change
 /// event, except with any styles derived from declarative animations ... updated to the current time". The caller makes the element's style with its animations at the time of the event and with
 /// `underlying` (the value of the property in the previous event's style without its animations) as the property's underlying value; `*out` is that style (one owner), or NULL for none.
 typedef GMARK_CSS_Status (*css_before_change_fn)(void * user, GMARK_CSS_Property_Id id, const char * name, size_t name_length, const char * underlying, size_t underlying_length,
-    GMARK_CSS_Computed_Style ** out);
+    uint16_t underlying_assumed, GMARK_CSS_Computed_Style ** out);
 
 /// gmark_css_transitions_update() with the before-change style of a replaced transition's property made by `before_change` (NULL: the value of the property in `before`, which has no
 /// animation of the current time).

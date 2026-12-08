@@ -273,6 +273,14 @@ static bool cq_unit_px(const unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
   }
 }
 
+/// What a media query's font callbacks are asked about: the initial font.
+static void initial_font_query(const GMARK_CSS_Media_Environment * e, GMARK_CSS_Font_Query * q) {
+  memset(q, 0, sizeof *q);
+  q->size_px = e->default_font_size;
+  q->weight = 400;
+  q->width_percent = 100;
+}
+
 static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
   const GMARK_CSS_Media_Environment * e = u->env;
   if (gmark_css_unit_is_absolute(unit)) {
@@ -289,10 +297,23 @@ static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
     *px = e->default_font_size;
     return true;
   case GMARK_CSS_UNIT_LH:
-  case GMARK_CSS_UNIT_RLH:
-    /* The initial `line-height` is `normal`, whose used value belongs to the font; a feature value has no font to ask, so it is the assumed one. */
+  case GMARK_CSS_UNIT_RLH: {
+    /* The initial `line-height` is `normal`, whose used value belongs to the initial font: the caller's answer, or the assumed one. */
+    GMARK_CSS_Font_Query q;
+    initial_font_query(e, &q);
+    double v = 0.0;
+    if (e->normal_line_height && e->normal_line_height(e->user, &q, &v)) {
+      if (!css_callback_length_ok(v)) {
+        u->status = GMARK_CSS_E_UNSUPPORTED;
+        u->detail = gmark_css_unit_name(unit);
+        return false;
+      }
+      *px = v;
+      return true;
+    }
     *px = CSS_ASSUMED_NORMAL_LINE_EM * e->default_font_size;
     return true;
+  }
   case GMARK_CSS_UNIT_EX: case GMARK_CSS_UNIT_REX:
   case GMARK_CSS_UNIT_CH: case GMARK_CSS_UNIT_RCH:
   case GMARK_CSS_UNIT_CAP: case GMARK_CSS_UNIT_RCAP:
@@ -302,12 +323,9 @@ static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
                               : (unit == GMARK_CSS_UNIT_CAP || unit == GMARK_CSS_UNIT_RCAP) ? GMARK_CSS_METRIC_CAP
                                                                                             : GMARK_CSS_METRIC_IC;
     GMARK_CSS_Font_Query q;
-    memset(&q, 0, sizeof q);
-    q.size_px = e->default_font_size;
-    q.weight = 400;
-    q.width_percent = 100;
+    initial_font_query(e, &q);
     /* The callback answers in px at the query's size, which is one em. */
-    if (!css_font_metric_value(e->font_metric, e->user, &q, m, px)) {
+    if (!css_font_metric_value(e->font_metric, e->user, &q, m, px, NULL)) {
       u->status = GMARK_CSS_E_UNSUPPORTED;
       u->detail = gmark_css_unit_name(unit);
       return false;

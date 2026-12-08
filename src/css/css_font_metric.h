@@ -42,9 +42,12 @@ static inline bool css_callback_length_ok(double v) {
   return v - v == 0.0 && v >= 0.0;
 }
 
-/// The metric of `query`'s font in px, from `ask` (may be NULL) or assumed. False only when `ask` answered with what is not a length.
+/// The metric of `query`'s font in px, from `ask` (may be NULL) or assumed (`*assumed`, which may be NULL, says which). False only when `ask` answered with what is not a length.
 static inline bool css_font_metric_value(bool (*ask)(void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, double *), void * user,
-    const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px) {
+    const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px, bool * assumed) {
+  if (assumed) {
+    *assumed = false;
+  }
   if (ask) {
     double v = 0.0;
     bool answered = ask(user, query, metric, &v);
@@ -65,6 +68,9 @@ static inline bool css_font_metric_value(bool (*ask)(void *, const GMARK_CSS_Fon
   case GMARK_CSS_METRIC_CAP:
   case GMARK_CSS_METRIC_ASCENT: em = CSS_ASSUMED_ASCENT_EM; break;
   case GMARK_CSS_METRIC_IC: break;
+  }
+  if (assumed) {
+    *assumed = true;
   }
   *px = em * query->size_px;
   return true;

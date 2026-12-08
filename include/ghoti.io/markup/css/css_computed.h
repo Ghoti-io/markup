@@ -473,6 +473,65 @@ GMARK_API bool gmark_css_computed_custom_at(const GMARK_CSS_Computed_Style * sty
  */
 GMARK_API bool gmark_css_computed_custom_find(const GMARK_CSS_Computed_Style * style, const char * name, size_t length, const GMARK_CSS_Custom_Value ** value);
 
+/**
+ * @brief The font quantities a value was made from that nothing measured: what the style's computation assumed.
+ *
+ * The units `ex`, `ch`, `cap`, `ic` and `lh`, and their root forms, need numbers only a font has. When the environment's `font_metric` or
+ * `normal_line_height` callback (css_element.h) is absent or declines, what CSS Values 4 says to assume (and, where it states no number, the figure
+ * the callback's documentation gives) is used, and the value that comes of it carries the bit of the unit that was written. A caller that must not lay out
+ * from a guess refuses a property whose mask is not 0, and names the unit with gmark_css_assumed_metric_name().
+ *
+ * The mark follows the value, not the declaration:
+ * - a length, a number or a calculation made from a marked length (`calc()`, an `em` of a guessed `font-size`, a percentage or a `line-height` number of it, `currentcolor` of a marked `color`);
+ * - an inherited value, `inherit`, `unset` and a descendant's `rem` or `rlh` of a guessed root;
+ * - a font metric asked of a font that was itself described by a marked value (its size, family, weight, width, style or flow);
+ * - a custom property, registered or not, and every `var()`, `inherit()`, `if(style(...))` and custom function that read it;
+ * - the values of animations and transitions that were made from marked values (the keyframes' computed values, the underlying value, a transition's start and end);
+ * - a value that is the fallback because a marked value was invalid or lost a `style()` query. Where that leaves a custom property with no value at all, every
+ *   name with no value in that style and below it answers with the bits (gmark_css_computed_custom_assumed()).
+ *
+ * The marks say "this was or may have been decided by an assumption". They err on that side: a value that read a marked value carries the bit even if the
+ * number it came to would be the same with any metric.
+ *
+ * What is **not** marked, because no style holds the answer: whether a rule applies at all. A `@media` condition (and `if(media(...))`, `import` conditions and
+ * `matchMedia()`) is answered from the environment of the media query, and a `@container` condition from the container; a length of one of these units in a
+ * condition is assumed in the same way and only the callbacks of that environment know it was asked. A caller that must refuse there answers every one of its
+ * callbacks, or checks that they were never declined. The sizes behind the container units are the caller's own (`container_size`), and text a script gives an
+ * animation (setKeyframes()) is taken as written.
+ */
+typedef enum {
+  GMARK_CSS_ASSUMED_EX = 1 << 0,   ///< `ex`.
+  GMARK_CSS_ASSUMED_CH = 1 << 1,   ///< `ch`.
+  GMARK_CSS_ASSUMED_CAP = 1 << 2,  ///< `cap`: neither the cap height nor the ascent was given.
+  GMARK_CSS_ASSUMED_IC = 1 << 3,   ///< `ic`.
+  GMARK_CSS_ASSUMED_LH = 1 << 4,   ///< `lh` of a `normal` line height.
+  GMARK_CSS_ASSUMED_REX = 1 << 5,  ///< `rex`.
+  GMARK_CSS_ASSUMED_RCH = 1 << 6,  ///< `rch`.
+  GMARK_CSS_ASSUMED_RCAP = 1 << 7, ///< `rcap`.
+  GMARK_CSS_ASSUMED_RIC = 1 << 8,  ///< `ric`.
+  GMARK_CSS_ASSUMED_RLH = 1 << 9   ///< `rlh` of a `normal` line height of the root.
+} GMARK_CSS_Assumed_Metric;
+
+/** @brief The unit of one bit of GMARK_CSS_Assumed_Metric (`"ex"`, `"rlh"`); NULL for 0, for more than one bit and for a bit that is none. */
+GMARK_API const char * gmark_css_assumed_metric_name(uint32_t bit);
+
+/**
+ * @brief The assumptions behind the computed value of a property: bits of GMARK_CSS_Assumed_Metric, 0 when the value rests on none.
+ *
+ * An alias is its target. A shorthand is the union of its longhands. A property the style has no value for, an id the registry does not have and a NULL
+ * style are 0. A used value that the library gives is covered by its property (gmark_css_computed_used_color() by `color`). The marks are no part of
+ * gmark_css_computed_dump() or gmark_css_computed_hash(), which are the values alone; the version of a document's computed style
+ * (gmark_cssom_document_computed_style_version()) moves with them too.
+ */
+GMARK_API uint32_t gmark_css_computed_assumed(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property);
+
+/** @brief gmark_css_computed_assumed() for a custom property, by name (case-sensitive). For a name with no value it is the assumptions that may have left it
+ *   without one (see GMARK_CSS_Assumed_Metric); 0 otherwise. */
+GMARK_API uint32_t gmark_css_computed_custom_assumed(const GMARK_CSS_Computed_Style * style, const char * name, size_t length);
+
+/** @brief The union of the marks of every property and every custom property of the style: 0 when nothing in it rests on an assumption. */
+GMARK_API uint32_t gmark_css_computed_assumed_any(const GMARK_CSS_Computed_Style * style);
+
 /** @brief Write the computed value of a property as a value is serialized (css_value.h). @return As gmark_css_serialize_value(); GMARK_CSS_E_UNSUPPORTED if there is no value. */
 GMARK_API GMARK_CSS_Status gmark_css_computed_serialize(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property,
     const GMARK_CSS_Serialize_Options * options, const GMARK_Tree_Sink * sink);

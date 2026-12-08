@@ -31,3 +31,4 @@ importrules	test_cssom_import_at_rules.cpp
 registrylimits	test_css_compute_registry_limits.cpp
 fontassumed	test_css_compute_fixes.cpp
 mediaassumed	test_css_media.cpp
+assumed	test_css_assumed.cpp

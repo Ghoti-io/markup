@@ -35,6 +35,7 @@
 #include <string.h>
 
 #include "css_anim_internal.h"
+#include "css_cascade_internal.h"
 #include "css_compute_internal.h"
 #include "css_cq_unit.h"
 #include "css_shorthand_internal.h"
@@ -314,6 +315,7 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
   gmark_css_value_set_free(style->root.line_height);
   gmark_allocator_free(&a, style->vals);
   gmark_allocator_free(&a, style->decl_context);
+  gmark_allocator_free(&a, style->assumed);
   gmark_allocator_free(&a, style);
 }
 
@@ -460,6 +462,7 @@ const GMARK_CSS_Value_Set * css_st_get(css_state * st, GMARK_CSS_Property_Id id)
         "a computation read a property of the same element that is not computed yet (tools/css/compute_order.tsv)");
     return NULL;
   }
+  st->assumed |= css_style_assumed(st->style, id);
   return st->style->vals[id - 1];
 }
 
@@ -473,6 +476,7 @@ const GMARK_CSS_Value_Set * css_st_parent_get(css_state * st, GMARK_CSS_Property
     return NULL;
   }
   if (st->parent) {
+    st->assumed |= css_style_assumed(st->parent, id);
     return st->parent->vals[id - 1];
   }
   return st->cc->meta[id - 1].initial;
@@ -492,12 +496,14 @@ const GMARK_CSS_Value_Set * css_st_parent_used_color(css_state * st) {
     return NULL;
   }
   if (st->parent) {
+    st->assumed |= st->parent->used_color ? st->parent->used_color_assumed : css_style_assumed(st->parent, id);
     return st->parent->used_color ? st->parent->used_color : st->parent->vals[id - 1];
   }
   return st->cc->meta[id - 1].initial;
 }
 
 const GMARK_CSS_Value * css_st_used_color_root(css_state * st) {
+  st->assumed |= st->style->used_color_assumed;
   return gmark_css_value_set_root(st->style->used_color);
 }
 
@@ -524,12 +530,14 @@ GMARK_CSS_Status gmark_css_computed_used_color(const GMARK_CSS_Computed_Style * 
   return GMARK_CSS_OK;
 }
 
-void css_style_set_used_color(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set * fallback) {
+void css_style_set_used_color(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set * fallback, uint16_t fallback_assumed) {
   const GMARK_CSS_Property_Id id = style->cc->pid[CSS_P_COLOR];
   if (!id) {
     return;
   }
-  GMARK_CSS_Value_Set * used = gmark_css_value_set_retain(css_value_is_currentcolor(gmark_css_value_set_root(style->vals[id - 1])) ? fallback : style->vals[id - 1]);
+  const bool keyword = css_value_is_currentcolor(gmark_css_value_set_root(style->vals[id - 1]));
+  style->used_color_assumed = keyword ? (uint16_t)(css_style_assumed(style, id) | fallback_assumed) : css_style_assumed(style, id);
+  GMARK_CSS_Value_Set * used = gmark_css_value_set_retain(keyword ? fallback : style->vals[id - 1]);
   gmark_css_value_set_free(style->used_color);
   style->used_color = used;
 }
@@ -555,6 +563,10 @@ static GMARK_CSS_Status set_used_color(css_state * st) {
   }
   gmark_css_value_set_free(st->style->used_color);
   st->style->used_color = used;
+  st->style->used_color_assumed = css_style_assumed(st->style, id);
+  if (st->parent && css_value_is_currentcolor(gmark_css_value_set_root(st->style->vals[id - 1]))) {
+    st->style->used_color_assumed |= st->parent->used_color_assumed;
+  }
   return GMARK_CSS_OK;
 }
 
@@ -1290,6 +1302,7 @@ GMARK_CSS_Status css_st_inherit(css_state * st, GMARK_CSS_Property_Id id, GMARK_
 
 static GMARK_CSS_Status inherit_value(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out) {
   if (st->parent) {
+    st->assumed |= css_style_assumed(st->parent, id);
     *out = gmark_css_value_set_retain(st->parent->vals[id - 1]);
     return GMARK_CSS_OK;
   }
@@ -1453,6 +1466,7 @@ static GMARK_CSS_Status declared_inherit(css_state * st, GMARK_CSS_Property_Id i
   if (!st->parent || (id != st->cc->pid[CSS_P_DISPLAY] && id != st->cc->pid[CSS_P_FLOAT])) {
     return inherit_value(st, id, out);
   }
+  st->assumed |= css_style_assumed(st->parent, id);
   return compute_value(st, id, st->parent->vals[id - 1], true, out);
 }
 
@@ -1814,21 +1828,31 @@ static GMARK_CSS_Status compute_pending(css_state * st, GMARK_CSS_Property_Id id
     if (!st->all_state) {
       GMARK_CSS_Property_Value apv;
       bool adone = false;
+      const uint16_t before = st->assumed;
+      st->assumed = 0;
       status = substitute_and_parse(st, "all", 3, it->set, &apv, &adone);
       if (status != GMARK_CSS_OK) {
         return status;
       }
+      st->all_assumed = st->assumed;
+      st->assumed |= before;
       st->all_state = adone && apv.outcome == GMARK_CSS_PROP_RESULT_WIDE ? 2 : 1;
       st->all_wide = apv.wide;
       gmark_css_property_value_free(&apv);
     }
+    st->assumed |= st->all_assumed;
     return st->all_state == 2 ? apply_parsed(st, id, GMARK_CSS_PROP_RESULT_WIDE, st->all_wide, NULL, out) : invalid_at_computed_time(st, id, out);
   }
   if (it->shorthand) {
     /* "after substitution, the shorthand must be parsed and the longhands must be given their appropriate values at that point": once for the declaration,
        however many longhands read it */
     css_short_result * r = shorthand_lookup(st, it->declaration);
+    bool made = false;
+    uint16_t before = 0;
     if (!r) {
+      made = true;
+      before = st->assumed;
+      st->assumed = 0;
       if (st->nshort == st->capshort) {
         const size_t cap = st->capshort ? st->capshort * 2 : 4;
         GMARK_Allocator a = st->cc->alloc;
@@ -1950,6 +1974,13 @@ static GMARK_CSS_Status compute_pending(css_state * st, GMARK_CSS_Property_Id id
       r = &st->shorts[st->nshort - 1];
     }
   have_result:
+    if (made) {
+      r->assumed = st->assumed;
+      st->assumed |= before;
+    }
+    else {
+      st->assumed |= r->assumed;
+    }
     if (r->invalid) {
       return invalid_at_computed_time(st, id, out);
     }
@@ -2074,6 +2105,7 @@ static GMARK_CSS_Status compute_from_source(css_state * st, GMARK_CSS_Property_I
   /* another property computed on the way (an `em` reads font-size) sets its own and gives it back */
   const uint32_t outer = st->decl_context;
   st->decl_context = it.context;
+  st->assumed |= css_block_item_assumed(st->block, src.index);   /* a sampled value of an animation or a transition */
   if (id == st->cc->pid[CSS_P_ANIMATION_NAME]) {
     st->style->animation_context = it.context;   /* "the names of @keyframes are tree-scoped": the reference is the tree scope of the declaration that names the animation */
   }
@@ -2097,6 +2129,9 @@ static void set_entry(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_
   gmark_css_value_set_free(st->style->vals[id - 1]);
   st->style->vals[id - 1] = set;
   st->done[id - 1] = 1;
+  if (!css_style_set_assumed(st->style, id, st->assumed)) {
+    css_st_fail(st, GMARK_CSS_E_OOM, st->cc->meta[id - 1].name, "the table of the assumed metrics could not be allocated");
+  }
 }
 
 /// The member of a logical group whose slot is `slot` and that is physical (the one the others of the slot say in their own words, `background-position-x` for
@@ -2247,6 +2282,9 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
     return GMARK_CSS_OK;
   }
   st->busy[id - 1] = 1;
+  /* what this value reads is its own: a property computed on the way for it gives the accumulator back, and the value takes the marks of what it reads (css_st_get() and the others) */
+  const uint16_t outer = st->assumed;
+  st->assumed = 0;
   GMARK_CSS_Status status = compute_property_inner(st, id);
   const bool in_cycle = st->busy[id - 1] == 2;
   st->busy[id - 1] = 0;
@@ -2260,6 +2298,7 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
     }
   }
   if (status != GMARK_CSS_OK) {
+    st->assumed = outer;
     return status;
   }
   const GMARK_CSS_Compute_Context * cc = st->cc;
@@ -2293,6 +2332,7 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
       return st->status;
     }
   }
+  st->assumed = outer;
   return st->status;
 }
 
@@ -2403,11 +2443,14 @@ static void root_fill(css_state * st, bool after_line_height) {
     s->root.oblique_degrees = q.oblique_degrees;
     s->root.vertical = q.vertical;
     s->root.upright = q.upright;
+    s->root.size_assumed = css_style_assumed(s, cc->pid[CSS_P_FONT_SIZE]);
+    s->root.font_assumed = css_style_font_assumed(s);
     gmark_css_value_set_free(s->root.family);
     s->root.family = cc->pid[CSS_P_FONT_FAMILY] ? gmark_css_value_set_retain(s->vals[cc->pid[CSS_P_FONT_FAMILY] - 1]) : NULL;
     s->root.valid = true;
   }
   else {
+    s->root.line_height_assumed = css_style_assumed(s, cc->pid[CSS_P_LINE_HEIGHT]);
     gmark_css_value_set_free(s->root.line_height);
     s->root.line_height = cc->pid[CSS_P_LINE_HEIGHT] ? gmark_css_value_set_retain(s->vals[cc->pid[CSS_P_LINE_HEIGHT] - 1]) : NULL;
   }
@@ -2437,6 +2480,7 @@ static GMARK_CSS_Status overflow_fixup(css_state * st) {
   if (!fix_x && !fix_y) {
     return GMARK_CSS_OK;
   }
+  const uint16_t both = (uint16_t)(css_style_assumed(st->style, x) | css_style_assumed(st->style, y));
   GMARK_CSS_Value_Set * auto_set = NULL;
   GMARK_CSS_Status status = css_algo_emit_keyword(st, "auto", &auto_set);
   if (status != GMARK_CSS_OK) {
@@ -2449,6 +2493,10 @@ static GMARK_CSS_Status overflow_fixup(css_state * st) {
     GMARK_CSS_Value_Set * const cur = st->style->vals[id - 1];
     if ((fix_x && cur == ox) || (fix_y && cur == oy)) {
       st->style->vals[id - 1] = gmark_css_value_set_retain(auto_set);
+      if (!css_style_set_assumed(st->style, id, both)) {   /* each axis is decided by the other's value */
+        gmark_css_value_set_free(auto_set);
+        return css_st_fail(st, GMARK_CSS_E_OOM, st->cc->meta[id - 1].name, NULL);
+      }
       gmark_css_value_set_free(cur);
     }
   }
@@ -2481,6 +2529,8 @@ static GMARK_CSS_Status run_pipeline(css_state * st) {
   }
   /* the custom properties first: any property may read them. The map starts as the parent's, shared; the registered ones as the parent's or their initial values */
   style->custom = css_cmap_retain(st->parent ? st->parent->custom : NULL);
+  style->custom_marked = st->parent && st->parent->custom_marked;   /* the values the two share carry their own marks */
+  style->custom_absent_assumed = st->parent ? st->parent->custom_absent_assumed : 0;
   GMARK_CSS_Status early = css_style_init_regvals(style, st->parent);
   if (early == GMARK_CSS_OK) {
     early = css_sub_new(st, &st->sub);

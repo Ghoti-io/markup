@@ -212,9 +212,10 @@ typedef struct {
   /** The underlying value of a property of the element or its pseudo-element (`pseudo`, or NULL for the element) that an effect animates, in place of the value of the cascade: a longhand by
    *  `property`, or `property` 0 and a custom property by `name`. For a style that stands for another moment's cascade with the animations of this one: the before-change style of CSS Transitions 1
    *  is the style of the previous style change event "with any styles derived from declarative animations ... updated to the current time". `*text` (valid until the callback is called again or
-   *  the computation returns) is the value as the declaration `property: <text>` would say it, or NULL for the value of the cascade. Any status but GMARK_CSS_OK fails the style. NULL: none. */
+   *  the computation returns) is the value as the declaration `property: <text>` would say it, or NULL for the value of the cascade. `*assumed` (0 on entry) receives the font metrics that
+   *  were assumed in making that value (GMARK_CSS_Assumed_Metric, css_computed.h), which the animated value then carries. Any status but GMARK_CSS_OK fails the style. NULL: none. */
   GMARK_CSS_Status (*underlying)(void * user, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Property_Id property, const char * name, size_t name_length,
-      const char ** text, size_t * length);
+      const char ** text, size_t * length, uint32_t * assumed);
   /** The progress of an effect whose timeline is a scroll or view timeline or a named one (GMARK_CSS_Anim_Progress): the length of its attachment range and its current time, in the timeline's
    *  percent; the effect is played over the range. `out->known` false (the default): not sampled. With `out->has_timeline` the timeline that was measured is given too, and the keyframes of the effect
    *  that are attached to named ranges of it (`entry 20%`) are placed on it. NULL: no effect that is not on the document timeline is sampled. */

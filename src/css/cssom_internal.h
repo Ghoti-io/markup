@@ -139,6 +139,7 @@ struct css_core {
     size_t name_length;
     const char * text;
     size_t length;
+    uint16_t assumed;                  ///< The assumed font metrics behind `text`.
   } * before_change;
   unsigned in_finalizer;               ///< Inside a finalizer: nesting depth.
   unsigned computing;                  ///< Computed-style reads running (cssom_computed.c): the caller's tree and layout callbacks run inside them.

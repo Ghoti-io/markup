@@ -165,6 +165,13 @@ GMARK_API bool gmark_css_transition_set_completed_at(const GMARK_CSS_Transition_
 GMARK_API bool gmark_css_transition_current_tainted(const GMARK_CSS_Transition_Set * set, size_t index, double time_ms);
 
 /**
+ * @brief The font metrics assumed in making the current value of running transition `index` at a time (GMARK_CSS_Assumed_Metric, css_computed.h): those of the start value at or before the
+ * start time, of the end value from the end time, and of both for a value made of both. A style computed with the set carries them on the property.
+ * @return 0 for an index that is not running, or values that rest on no assumption.
+ */
+GMARK_API uint32_t gmark_css_transition_current_assumed(const GMARK_CSS_Transition_Set * set, size_t index, double time_ms);
+
+/**
  * @brief The current value of a running transition at a time, serialized as the declaration `property: <text>` would say it.
  *
  * Before the start time (the delay phase) it is the start value; after it, the interpolation of the start and the end value by the output of the timing function at

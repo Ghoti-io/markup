@@ -250,7 +250,7 @@ static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id,
     {"large", 6.0, 5.0}, {"x-large", 3.0, 2.0}, {"xx-large", 2.0, 1.0}, {"xxx-large", 3.0, 1.0},
   };
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
-  const double parent = css_st_parent_font_px(st);
+  const double parent = css_st_parent_font_px_quiet(st);   /* noted where it is used: an absolute size rests on nothing of the parent's */
   double px = 0.0;
   if (v && v->kind == GMARK_CSS_VAL_KEYWORD) {
     bool found = false;
@@ -268,6 +268,7 @@ static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id,
       }
     }
     if (!found) {
+      css_st_note_parent_font(st);
       if (kw(v, "larger")) {
         px = css_exact_mul_div(parent, 6.0, 5.0);
       }
@@ -281,9 +282,11 @@ static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id,
     }
   }
   else if (is_pct(v)) {
+    css_st_note_parent_font(st);
     px = css_exact_mul_div(v->number, parent, 100.0);
   }
   else if (is_math(v) && v->math->has_percent) {
+    css_st_note_parent_font(st);
     if (!resolve_math_px(st, v, parent, &px)) {
       return st->status;
     }
@@ -412,10 +415,9 @@ static GMARK_CSS_Status algo_font_style(css_state * st, GMARK_CSS_Property_Id id
 
 static GMARK_CSS_Status algo_line_height(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
-  const double font = css_st_em(st);
   if (is_math(v) && v->math->has_percent) {
     double px = 0;
-    if (!resolve_math_px(st, v, font, &px)) {
+    if (!resolve_math_px(st, v, css_st_em(st), &px)) {
       return st->status;
     }
     return emit_dimension(st, px, GMARK_CSS_UNIT_PX, out);
@@ -427,7 +429,7 @@ static GMARK_CSS_Status algo_line_height(css_state * st, GMARK_CSS_Property_Id i
   }
   const GMARK_CSS_Value * b = gmark_css_value_set_root(bt);
   if (is_pct(b)) {
-    const double px = css_exact_mul_div(b->number, font, 100.0);
+    const double px = css_exact_mul_div(b->number, css_st_em(st), 100.0);
     gmark_css_value_set_free(bt);
     return emit_dimension(st, px, GMARK_CSS_UNIT_PX, out);
   }
@@ -1120,7 +1122,7 @@ static GMARK_CSS_Status algo_text_align(css_state * st, GMARK_CSS_Property_Id id
   if (kw(pv, "end")) {
     return emit_keyword(st, rtl ? "left" : "right", out);
   }
-  *out = gmark_css_value_set_retain(st->parent->vals[id - 1]);
+  *out = gmark_css_value_set_retain(css_st_parent_get(st, id));
   return GMARK_CSS_OK;
 }
 

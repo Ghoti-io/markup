@@ -49,7 +49,21 @@ static double font_px_of(const css_state * st, const GMARK_CSS_Computed_Style * 
   return st->env->default_font_size;
 }
 
+/// The mark of the font size of a style.
+static uint16_t font_size_assumed(const css_state * st, const GMARK_CSS_Computed_Style * style) {
+  return css_style_assumed(style, st->cc->pid[CSS_P_FONT_SIZE]);
+}
+
+double css_st_parent_font_px_quiet(const css_state * st) {
+  return font_px_of(st, st->parent);
+}
+
+void css_st_note_parent_font(css_state * st) {
+  st->assumed |= font_size_assumed(st, st->parent);
+}
+
 double css_st_parent_font_px(css_state * st) {
+  css_st_note_parent_font(st);
   return font_px_of(st, st->parent);
 }
 
@@ -70,6 +84,7 @@ double css_st_em(css_state * st) {
   if (font_affecting(st)) {
     return css_st_parent_font_px(st);
   }
+  st->assumed |= font_size_assumed(st, st->style);
   return font_px_of(st, st->style);
 }
 
@@ -79,6 +94,7 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
     memset(q, 0, sizeof *q);
     q->element = NULL;
     if (r->valid) {
+      st->assumed |= (uint16_t)(r->size_assumed | r->font_assumed);
       q->family = gmark_css_value_set_root(r->family);
       q->size_px = r->font_px;
       q->weight = r->weight;
@@ -99,18 +115,22 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
     return;
   }
   if (font_affecting(st) && st->parent) {
+    st->assumed |= css_style_font_assumed(st->parent);
     css_st_font_query_of(st->parent, css_st_parent_font_px(st), q);
     q->element = st->element;
     return;
   }
+  st->assumed |= (uint16_t)(font_size_assumed(st, st->style) | css_style_font_assumed(st->style));
   css_st_font_query_of(st->style, font_px_of(st, st->style), q);
   q->element = st->element;
 }
 
 /// The line height of a style in px; false (and the failure set) only when the callback answered with what is not a length. A `normal` that the environment cannot say is assumed.
-static bool line_height_px(css_state * st, const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value * lh, double font_px, bool root,
+/// `size_assumed` is the mark of `font_px`, noted when the line height is made from the font size; the mark of `lh` itself is the reader's to note.
+static bool line_height_px(css_state * st, const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value * lh, double font_px, uint16_t size_assumed, bool root,
     double * px) {
   if (lh && lh->kind == GMARK_CSS_VAL_NUMBER) {
+    st->assumed |= size_assumed;
     *px = lh->number * font_px;
     return true;
   }
@@ -119,12 +139,14 @@ static bool line_height_px(css_state * st, const GMARK_CSS_Computed_Style * styl
     return true;
   }
   /* normal (or a value that has no length yet): the environment's metric */
+  st->assumed |= size_assumed;
   if (st->env->normal_line_height) {
     GMARK_CSS_Font_Query q;
     if (root) {
       css_st_font_query(st, true, &q);
     }
     else {
+      st->assumed |= css_style_font_assumed(style);
       css_st_font_query_of(style, font_px, &q);
       q.element = st->element;
     }
@@ -138,8 +160,21 @@ static bool line_height_px(css_state * st, const GMARK_CSS_Computed_Style * styl
       return true;
     }
   }
+  st->assumed |= root ? GMARK_CSS_ASSUMED_RLH : GMARK_CSS_ASSUMED_LH;
   *px = CSS_ASSUMED_NORMAL_LINE_EM * font_px;
   return true;
+}
+
+/// The mark of a unit whose metric was assumed.
+static uint16_t css_assumed_bit(GMARK_CSS_Font_Metric metric, bool root) {
+  switch (metric) {
+  case GMARK_CSS_METRIC_EX: return root ? GMARK_CSS_ASSUMED_REX : GMARK_CSS_ASSUMED_EX;
+  case GMARK_CSS_METRIC_CH: return root ? GMARK_CSS_ASSUMED_RCH : GMARK_CSS_ASSUMED_CH;
+  case GMARK_CSS_METRIC_CAP:
+  case GMARK_CSS_METRIC_ASCENT: return root ? GMARK_CSS_ASSUMED_RCAP : GMARK_CSS_ASSUMED_CAP;
+  case GMARK_CSS_METRIC_IC: break;
+  }
+  return root ? GMARK_CSS_ASSUMED_RIC : GMARK_CSS_ASSUMED_IC;
 }
 
 static bool metric_px(css_state * st, GMARK_CSS_Unit unit, bool root, double * px) {
@@ -153,9 +188,13 @@ static bool metric_px(css_state * st, GMARK_CSS_Unit unit, bool root, double * p
   GMARK_CSS_Font_Query q;
   css_st_font_query(st, root, &q);
   /* the callback gives the metric at the query's size; the unit is that metric (a length, in px) */
-  if (!css_font_metric_value(st->env->font_metric, st->env->user, &q, metric, px)) {
+  bool assumed = false;
+  if (!css_font_metric_value(st->env->font_metric, st->env->user, &q, metric, px, &assumed)) {
     css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "font_metric", "the font_metric callback gave a metric that is not a finite, non-negative length");
     return false;
+  }
+  if (assumed) {
+    st->assumed |= css_assumed_bit(metric, root);
   }
   return true;
 }
@@ -203,6 +242,7 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
     return true;
   case GMARK_CSS_UNIT_REM:
     *num = st->style->root.valid ? st->style->root.font_px : (st->parent ? st->parent->root.font_px : env->default_font_size);
+    st->assumed |= st->style->root.valid ? st->style->root.size_assumed : (st->parent ? st->parent->root.size_assumed : 0);
     return true;
   case GMARK_CSS_UNIT_EX: case GMARK_CSS_UNIT_CH: case GMARK_CSS_UNIT_CAP: case GMARK_CSS_UNIT_IC:
     return metric_px(st, unit, false, num);
@@ -214,17 +254,20 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
        be a multiple of) */
     if (st->current == cc->pid[CSS_P_LINE_HEIGHT] || st->current == cc->pid[CSS_P_FONT_SIZE]) {
       if (st->parent) {
-        const double fp = css_st_parent_font_px(st);
-        return line_height_px(st, st->parent, gmark_css_value_set_root(st->parent->vals[cc->pid[CSS_P_LINE_HEIGHT] - 1]), fp, false, num);
+        st->assumed |= css_style_assumed(st->parent, cc->pid[CSS_P_LINE_HEIGHT]);
+        return line_height_px(st, st->parent, gmark_css_value_set_root(st->parent->vals[cc->pid[CSS_P_LINE_HEIGHT] - 1]), css_st_parent_font_px_quiet(st),
+            font_size_assumed(st, st->parent), false, num);
       }
-      return line_height_px(st, st->style, NULL, env->default_font_size, false, num);
+      return line_height_px(st, st->style, NULL, env->default_font_size, 0, false, num);
     }
     const double f = font_px_of(st, st->style);
-    return line_height_px(st, st->style, css_st_root(st, cc->pid[CSS_P_LINE_HEIGHT]), f, false, num);
+    const GMARK_CSS_Value * own = css_st_root(st, cc->pid[CSS_P_LINE_HEIGHT]);
+    return line_height_px(st, st->style, own, f, font_size_assumed(st, st->style), false, num);
   }
   case GMARK_CSS_UNIT_RLH: {
     const css_root_info * r = st->style->root.valid ? &st->style->root : (st->parent ? &st->parent->root : &st->style->root);
-    return line_height_px(st, st->style, gmark_css_value_set_root(r->line_height), r->valid ? r->font_px : env->default_font_size, true, num);
+    st->assumed |= r->line_height_assumed;
+    return line_height_px(st, st->style, gmark_css_value_set_root(r->line_height), r->valid ? r->font_px : env->default_font_size, r->valid ? r->size_assumed : 0, true, num);
   }
   case GMARK_CSS_UNIT_VW: case GMARK_CSS_UNIT_LVW: *num = viewport_part(&env->large_viewport, 0); *den = 100.0; return true;
   case GMARK_CSS_UNIT_SVW: *num = viewport_part(&env->small_viewport, 0); *den = 100.0; return true;

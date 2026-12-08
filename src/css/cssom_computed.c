@@ -805,7 +805,7 @@ static const GMARK_CSS_Atrule_Set * keyframes_in(void * user, uint32_t context) 
 
 /// The underlying value of the property a before-change style is made for (css_core::before_change), for the sampler of that style (css_style.h).
 static GMARK_CSS_Status before_change_underlying(void * user, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Property_Id property, const char * name,
-    size_t name_length, const char ** text, size_t * length) {
+    size_t name_length, const char ** text, size_t * length, uint32_t * assumed) {
   const css_core * core = user;
   const struct css_before_change_request * r = core->before_change;
   *text = NULL;
@@ -814,6 +814,7 @@ static GMARK_CSS_Status before_change_underlying(void * user, GMARK_CSS_Element_
       (property || (r->name_length == name_length && memcmp(r->name, name, name_length) == 0))) {
     *text = r->text;
     *length = r->length;
+    *assumed = r->assumed;
   }
   return GMARK_CSS_OK;
 }
@@ -2331,6 +2332,9 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
   unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH];
   if (st == GMARK_CSS_OK && style) {
     st = gmark_css_computed_hash(style, hash);
+    if (st == GMARK_CSS_OK) {
+      st = css_style_fold_assumed(style, hash);
+    }
   }
   if (st == GMARK_CSS_OK) {
     css_rec * r = style ? rec_get(core, cs, element) : rec_find(cs, element);
@@ -2847,10 +2851,10 @@ typedef struct {
 /// The before-change style of the event for one property (css_before_change_fn): the style of the element as it is shown at the time of the event (its animations, the effects script gave its
 /// transitions, the running transitions) with `underlying` as the property's value under its animations, which is the previous event's.
 static GMARK_CSS_Status tracker_before_change(void * user, GMARK_CSS_Property_Id id, const char * name, size_t name_length, const char * underlying, size_t underlying_length,
-    GMARK_CSS_Computed_Style ** out) {
+    uint16_t underlying_assumed, GMARK_CSS_Computed_Style ** out) {
   const tracker_bc * bc = user;
   css_core * core = css_document_core(bc->t->document);
-  const struct css_before_change_request r = {bc->element, bc->pseudo_length != 0, id, name, name_length, underlying, underlying_length};
+  const struct css_before_change_request r = {bc->element, bc->pseudo_length != 0, id, name, name_length, underlying, underlying_length, underlying_assumed};
   const struct css_before_change_request * was = core->before_change;
   core->before_change = &r;
   const GMARK_CSS_Status st = css_document_effect_style(bc->t->document, bc->element, bc->pseudo_length ? bc->pseudo : NULL, bc->pseudo_length, out);
