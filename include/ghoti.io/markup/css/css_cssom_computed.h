@@ -31,7 +31,14 @@
  * context which either doesn't have a browsing context container, or whose browsing context container is being rendered"; otherwise `decls` stays the empty list. Here the three
  * facts are the bits of GMARK_CSSOM_Config::element_state (absent: all true) and the layout interface's `is_rendered` (absent: rendered). A `display: none` element is connected and
  * in the tree, so it has its values. A pseudo-element argument is a string that starts with a colon and parses as a pseudo-element selector; anything else is read as "no
- * pseudo-element", and a `::slotted()` or `::part()` argument makes `obj` null, which is the empty declaration.
+ * pseudo-element", and a `::slotted()` or `::part()` argument makes `obj` null, which is the empty declaration. So does a pseudo-element of a pseudo-element: CSSOM parses one
+ * `<pseudo-element-selector>`.
+ *
+ * **Pseudo-elements of pseudo-elements.** The functions that answer with a style object or a version, and the transition tracker, are not CSSOM's and take a chain as a selector writes
+ * it: `::before::marker` and `::after::marker` (CSS Pseudo-Elements 4), and the others the selector grammar admits (`::column::scroll-marker`, `::picker(select)::before`, ...), up to four
+ * long, with no `::slotted()` or `::part()` in it. The style of a chain inherits from the style of the chain without its last pseudo-element, which is made the same way from the element's.
+ * Being a style, it does not say that the pseudo-element exists: a caller that builds boxes asks first whether the one it is on is generated (`content` of a `::before`), and a `::marker` on
+ * one that is not a list item has `content: none`. The layout interface's callbacks are given the chain as a selector list whose one compound has a pseudo-element selector for each link.
  *
  * ## What it holds
  *
@@ -122,7 +129,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_computed_style(GMARK_CSSOM_Document * doc
  * The chain from the root is computed again for every call and nothing is kept (the cache holds the styles a read shows, transitions included). The animations are sampled as the layout
  * interface gives them.
  *
- * @param document The document. @param element The element (the tree's own handle). @param pseudo The pseudo-element as `getComputedStyle()` takes it (`"::marker"`), or NULL.
+ * @param document The document. @param element The element (the tree's own handle). @param pseudo The pseudo-element (`"::marker"`, or a chain such as `"::before::marker"`), or NULL.
  * @param pseudo_length Its length. @param out Receives a style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when `pseudo` is not a pseudo-element selector or the
  * element is not rendered, the cases in which `getComputedStyle()` answers an empty declaration. Not NULL.
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_UNSUPPORTED (the document has no element interface); GMARK_CSS_E_OOM; any status the tree's callbacks fail with.
@@ -137,7 +144,8 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_D
  * **Cost.** The cache is filled from the root down: a read of an element finds the nearest cached ancestor, computes the styles below it down to the element and caches each. A walk of the tree
  * parent first therefore costs O(1) amortised for each element (each style is computed once and the read of its parent is a hit), and the first read of an element nothing above it was read for costs
  * the depth of the element. A read after the cache was dropped (see below) starts again. The style of a highlight pseudo-element (`::selection`, `::highlight()`, ...) is not cached: it is made
- * from the root down by every read, and costs the depth of the element times a cascade of the pseudo-element. The style of any other pseudo-element is made from the style of its element, which is cached.
+ * from the root down by every read, and costs the depth of the element times a cascade of the pseudo-element. The style of any other pseudo-element is made from the style of its element, which is cached;
+ * a chain costs a cascade for each of its links.
  *
  * **The cache bound.** The cache holds at most GMARK_CSSOM_Config::max_cached_styles styles (default 65,536) and drops the one cached first when it is full (first in, first out: what it holds is a
  * function of the sequence of reads and never of a clock). The answer never depends on the cache; the cost does. In a tree larger than the bound an element evicted before its children were read is
@@ -146,7 +154,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_D
  * (gmark_cssom_document_computed_style_document_version() says when). A read that would evict the ancestors of the element it is computing keeps them until it ends, so that they are still
  * the query containers of what is inside them.
  *
- * @param document The document. @param element The element (the tree's own handle). @param pseudo The pseudo-element as `getComputedStyle()` takes it (`"::marker"`), or NULL.
+ * @param document The document. @param element The element (the tree's own handle). @param pseudo The pseudo-element (`"::marker"`, or a chain such as `"::before::marker"`), or NULL.
  * @param pseudo_length Its length. @param out Receives a retained style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when `pseudo` is not a pseudo-element selector
  * (or is `::slotted()` or `::part()`) or the element is not rendered, exactly as for gmark_cssom_document_after_change_style(). Not NULL; written only on success.
  * @return The statuses of gmark_cssom_document_after_change_style(): GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_UNSUPPORTED (the document has no element interface); GMARK_CSS_E_OOM; any
@@ -241,6 +249,9 @@ GMARK_API void gmark_cssom_transition_tracker_set_frame_pending(GMARK_CSSOM_Tran
  * a parent changes what the child inherits): for each, the after-change style is computed (gmark_cssom_document_after_change_style()), the element's transitions are updated against the style
  * of the previous event (gmark_css_transitions_update(); the first event an element is in has no before-change style, so starts nothing) and the after-change style is kept for the next event.
  * Then the same for the pseudo-element `pseudo` of the element, if there is one. An element that is not rendered, or a pseudo-element that is not a valid one, is left alone.
+ *
+ * A chain (`::before::marker`) is a pseudo-element of its own, with its own set, and a flush of it does not flush the one it is on. It is not generated where that one is not, and a `::marker`
+ * where that one is not a list item; a flush that finds a pseudo-element not generated cancels the transitions of what is on it too.
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Transition_Tracker * tracker, const void * element, const char * pseudo, size_t pseudo_length);
 
@@ -248,7 +259,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Tran
  * @brief Whether a flush of a pseudo-element can do anything: false for `::before`, `::after` and `::marker` of an element when no rule of the document has a pseudo-element in its subject (so
  * nothing sets `transition-*` or `animation-*` on one), the tracker holds nothing for the element's pseudo-elements, and (for `::marker`) the element is not a list item. Then
  * gmark_cssom_transition_tracker_flush() of the pseudo-element does the flush of the element and nothing else, and a caller that has just flushed the element may leave the pseudo-element
- * out. True for any other pseudo-element, and when it cannot be told.
+ * out. A chain on `::before` or `::after` is answered as that one is. True for any other pseudo-element, and when it cannot be told.
  */
 GMARK_API bool gmark_cssom_transition_tracker_pseudo_possible(GMARK_CSSOM_Transition_Tracker * tracker, const void * element, const char * pseudo, size_t pseudo_length);
 
@@ -289,7 +300,7 @@ GMARK_API void gmark_cssom_transition_events_free(GMARK_CSSOM_Transition_Events 
  * Order: by scheduled event time first (GMARK_CSS_Transition_Event::scheduled_time_ms: Web Animations 1, "Update animations and send events", a stable sort, so that two elements whose events were
  * scheduled in a different order than the elements are get them in the order of the time), and between equal times by element (the order the tracker first saw it in; a flush brings the ancestors of an element in before it, and the tree order of a document is not something the library sees, so a caller
  * that needs it sorts by element), then the pseudo-elements of one element as Transitions 2, "Animation composite order", sorts them (the element, `::marker`, `::before`, any other by the codepoints
- * of its name, `::after`), then the composite order of the set. A frame does not flush: elements whose style changed since their last style change event have not started their transitions until
+ * of its name, `::after`; a chain follows the pseudo-element it starts from), then the composite order of the set. A frame does not flush: elements whose style changed since their last style change event have not started their transitions until
  * gmark_cssom_transition_tracker_flush() is called for them, as in a browser, where the frame follows the style update.
  *
  * All or nothing: on a failure no set has moved on and nothing is reported.

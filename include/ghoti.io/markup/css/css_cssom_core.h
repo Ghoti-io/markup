@@ -200,7 +200,8 @@ typedef GMARK_CSS_Status (*GMARK_CSSOM_Import_Fn)(void * user, const GMARK_CSSOM
 typedef struct {
   size_t size;      ///< `sizeof` this struct as the caller's header has it. Required.
   void * user;      ///< Passed to every callback.
-  /** Whether the element (or its pseudo-element, a selector list as gmark_css_style_options says, or NULL) is being rendered: the third fact of `getComputedStyle()`'s fifth step.
+  /** Whether the element (or its pseudo-element, a selector list as gmark_css_style_options says, or NULL; every callback of this interface may be given the list of a chain such as
+   *  `::before::marker`, css_cssom_computed.h) is being rendered: the third fact of `getComputedStyle()`'s fifth step.
    *  Optional: without it the element counts as rendered. A failing status fails the read. */
   GMARK_CSS_Status (*is_rendered)(void * user, const void * element, const GMARK_CSS_Selector_List * pseudo, bool * rendered);
   /** The used value of a property for the element: set `*applies` false for "does not apply, use computed" (the property does not apply to the box, the element is not positioned,

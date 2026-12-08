@@ -143,6 +143,79 @@ TEST(CssomTransition, APseudoElementTransitionsToo) {
   EXPECT_EQ(t.width("#t", "::marker", "color"), "rgb(50, 50, 50)");
 }
 
+/// The color of the computed style of a pseudo-element that getComputedStyle() does not take.
+std::string nested_color(Tr & t, const char * pseudo = "::before::marker") {
+  GMARK_CSS_Computed_Style * s = nullptr;
+  EXPECT_EQ(gmark_cssom_document_computed_style(t.m.d(), t.m.handle("#t"), pseudo, std::strlen(pseudo), &s), GMARK_CSS_OK);
+  const GMARK_CSS_Value * root = s ? gmark_css_computed_root(s, gmark_css_registry_find_property(R(), "color", 5)) : nullptr;
+  std::string out = "<none>";
+  char * text = nullptr;
+  size_t n = 0;
+  if (root && gmark_css_serialize_value_buffer(root, nullptr, &text, &n) == GMARK_CSS_OK) {
+    out.assign(text, n);
+    gmark_css_serialize_buffer_free(nullptr, text);
+  }
+  gmark_css_computed_free(s);
+  return out;
+}
+
+const char * kNestedTransition =
+    "#t::before { content: 'a'; display: list-item; color: rgb(0, 0, 200) } #t.plain::before { display: inline } #t.gone::before { content: none }"
+    "#t::before::marker { color: rgb(0, 0, 0); transition: color 1s linear } #t.on::before::marker { color: rgb(100, 100, 100) }";
+
+/* A pseudo-element of a pseudo-element has transitions of its own: they are not the element's and not those of the pseudo-element it is on. */
+TEST(CssomTransition, ANestedPseudoElementTransitionsOnItsOwn) {
+  Tr t(page(kNestedTransition));
+  t.at(0);
+  t.flush("#t", "::before::marker");
+  t.set_class("#t", "on");
+  t.flush("#t", "::before::marker");
+  t.at(500);
+  EXPECT_EQ(nested_color(t), "rgb(50, 50, 50)");
+  EXPECT_EQ(nested_color(t, "::before"), "rgb(0, 0, 200)");
+  EXPECT_EQ(t.width("#t", nullptr, "color"), "canvastext");
+  GMARK_CSS_Selector_List * list = nullptr;
+  ASSERT_EQ(gmark_css_selector_parse("::before", 8, nullptr, &list, nullptr), GMARK_CSS_OK);
+  const GMARK_CSS_Transition_Set * set = nullptr;
+  double ms = 0;
+  ASSERT_EQ(gmark_cssom_transition_tracker_lookup(t.tracker, t.m.handle("#t"), list, &set, &ms), GMARK_CSS_OK);
+  EXPECT_EQ(set, nullptr);
+  gmark_css_selector_list_free(list);
+  ASSERT_EQ(gmark_cssom_transition_tracker_lookup(t.tracker, t.m.handle("#t"), nullptr, &set, &ms), GMARK_CSS_OK);
+  EXPECT_EQ(set, nullptr) << "nothing of the chain is the element's";
+}
+
+/* What is on a pseudo-element that is not generated is not rendered: a marker needs a list item, and nothing is on a `::before` with no content. */
+TEST(CssomTransition, ANestedPseudoElementIsCancelledWithWhatItIsOn) {
+  for (const char * how : {"on plain", "on gone"}) {
+    for (const char * flushed : {"::before::marker", "::before"}) {
+      if (std::string(how) == "on plain" && std::string(flushed) == "::before") {
+        continue;   /* the ::before is still generated: its flush says nothing of its marker */
+      }
+      Tr t(page(kNestedTransition));
+      t.at(0);
+      t.flush("#t", "::before::marker");
+      t.set_class("#t", "on");
+      t.flush("#t", "::before::marker");
+      t.at(500);
+      ASSERT_EQ(nested_color(t), "rgb(50, 50, 50)");
+      t.set_class("#t", how);
+      t.flush("#t", flushed);
+      EXPECT_EQ(nested_color(t), "rgb(100, 100, 100)") << how << " " << flushed;
+    }
+  }
+}
+
+TEST(CssomTransition, ANestedPseudoElementHasItsStartingStyle) {
+  Tr t(page("#t::before { content: 'a'; display: list-item; color: rgb(0, 0, 200) } #t::before::marker { color: rgb(0, 0, 0); transition: color 1s linear }"
+            "@starting-style { #t::before::marker { color: rgb(100, 100, 100) } }"));
+  t.at(0);
+  t.flush("#t", "::before::marker");
+  t.at(500);
+  EXPECT_EQ(nested_color(t), "rgb(50, 50, 50)");
+  EXPECT_EQ(nested_color(t, "::before"), "rgb(0, 0, 200)");
+}
+
 /* "Note that this means that computed values resulting from CSS transitions can inherit to descendants just like any other computed values." */
 TEST(CssomTransition, ATransitionOfAnInheritedPropertyIsInherited) {
   Tr t(page("#p { font-size: 10px; transition: font-size 1s linear } #p.big { font-size: 30px }", "<div id=p><span id=t></span></div>"));
@@ -704,6 +777,23 @@ TEST(CssomTransitionEvents, PseudoElementsAreInTheCompositeOrderAndNamedWithTwoC
   EXPECT_TRUE(at_element);
 }
 
+/* A chain stands in the composite order with the pseudo-element it starts from, after it. */
+TEST(CssomTransitionEvents, ANestedPseudoElementFollowsTheOneItIsOn) {
+  const char * css = "#t::before { content: 'a'; display: list-item; color: rgb(0, 0, 0); transition: color 1s linear } #t.on::before { color: rgb(100, 100, 100) }"
+                     "#t::before::marker { color: rgb(0, 0, 0); transition: color 1s linear } #t.on::before::marker { color: rgb(100, 100, 100) }"
+                     "#t::after { content: 'b'; color: rgb(0, 0, 0); transition: color 1s linear } #t.on::after { color: rgb(100, 100, 100) }";
+  Tr t(page(css));
+  t.at(0);
+  for (const char * p : {"::after", "::before::marker", "::before"}) {
+    t.flush("#t", p);
+  }
+  t.set_class("#t", "on");
+  for (const char * p : {"::after", "::before::marker", "::before"}) {
+    t.flush("#t", p);
+  }
+  EXPECT_EQ(frame(t, "#t"), "run:::before:color:0 start:::before:color:0 run:::before::marker:color:0 start:::before::marker:color:0 run:::after:color:0 start:::after:color:0");
+}
+
 /* "Perform a stable sort of the animation events ... Sort the events by their scheduled event time ... Within events with equal scheduled event times, sort by their composite order" (Web Animations 1,
    "Update animations and send events"): the events of two elements in one frame are in the order of the time each was scheduled for, and the element that was first seen is first only between equal
    times. The first element (`a`) has the longer transition, so its end comes after the second's whole life. */
@@ -956,7 +1046,7 @@ TEST(CssomStartingStyle, TheIndexSaysWhetherADocumentHasAStartingRule) {
    `::before`, `::after` or `::marker` can find, except for the marker of a list item, which a rule inserted later may transition from its before-change style. */
 TEST(CssomTransitionPseudo, ThePseudoElementsOfADocumentWithNoRuleForThemHaveNothingToFlush) {
   Tr plain(page(kBox));
-  for (const char * pseudo : {"::before", "::after", "::marker", ":before", ":after"}) {
+  for (const char * pseudo : {"::before", "::after", "::marker", ":before", ":after", "::before::marker", "::after::marker"}) {
     EXPECT_FALSE(gmark_cssom_transition_tracker_pseudo_possible(plain.tracker, plain.m.handle("#t"), pseudo, std::strlen(pseudo))) << pseudo;
   }
   EXPECT_TRUE(gmark_cssom_transition_tracker_pseudo_possible(plain.tracker, plain.m.handle("#t"), "::first-line", 12)) << "another pseudo-element: not the ones this answers for";

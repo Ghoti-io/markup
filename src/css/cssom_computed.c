@@ -1062,13 +1062,82 @@ static bool is_highlight_pseudo(const GMARK_CSS_Selector_List * pseudo) {
 }
 
 static GMARK_CSS_Status parent_of(css_core * core, const void * element, const void ** parent);
+static GMARK_CSS_Status parse_pseudo(css_core * core, const char * text, size_t length, bool chains, GMARK_CSS_Selector_List ** list, bool * null_obj);
 static GMARK_CSS_Status style_of(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, GMARK_CSS_Computed_Style ** out);
 
-/// The style of a pseudo-element of an element. A highlight pseudo-element inherits from the same pseudo-element of the parent element (css_style.h, GMARK_CSS_Style_Options::highlight), which
+/// What pseudo_key()'s buffer holds: the names of PSEUDO_CHAIN_MAX pseudo-elements and what joins them.
+#define PSEUDO_KEY_BYTES 128
+
+/// The longest chain of pseudo-elements that is asked for (`::picker(select)::before::marker` is three).
+#define PSEUDO_CHAIN_MAX 4
+
+/// The number of pseudo-elements of a list parse_pseudo() made, or of one a caller gave: 0 for no list and for one that is not a chain.
+static size_t chain_links(const GMARK_CSS_Selector_List * pseudo) {
+  if (!pseudo || pseudo->count != 1 || pseudo->complex[0].compound_count != 1) {
+    return 0;
+  }
+  return pseudo->complex[0].compounds[0].simple_count;
+}
+
+/// A chain without its last pseudo-element (`::before` of `::before::marker`): its text, as it serializes, and its own list. The list is parsed, not cut out of the chain's: a list is one
+/// parse, and the matcher remembers what it matched by it. `*text` (the allocator's, gmark_css_selector_buffer_free()) holds the whole chain; the first `*length` bytes of it are the prefix.
+static GMARK_CSS_Status chain_prefix(css_core * core, const GMARK_CSS_Selector_List * pseudo, char ** text, size_t * length, GMARK_CSS_Selector_List ** list) {
+  *text = NULL;
+  *length = 0;
+  *list = NULL;
+  size_t n = 0;
+  GMARK_CSS_Status st = gmark_css_selector_serialize_buffer(pseudo, &core->alloc, text, &n);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  size_t end = n;
+  while (end >= 2 && !((*text)[end - 2] == ':' && (*text)[end - 1] == ':')) {
+    end--;
+  }
+  bool none = true;
+  if (end > 2) {
+    *length = end - 2;
+    st = parse_pseudo(core, *text, *length, true, list, &none);
+  }
+  if (st == GMARK_CSS_OK && (none || !*list)) {
+    st = GMARK_CSS_E_INTERNAL;   /* the beginning of a chain is a chain */
+  }
+  return st;
+}
+
+/// The style of a pseudo-element of an element. A pseudo-element of a pseudo-element (`::before::marker`) is made from the style of the one it is on, which is its originating element
+/// and its inheritance parent (css_style.h), and that one in the same way from the element's. A highlight pseudo-element inherits from the same pseudo-element of the parent element (css_style.h, GMARK_CSS_Style_Options::highlight), which
 /// inherits from its parent's: the styles are made from the root element down, each from the one above, and only the last is kept. The chain is not cached (a style of an element is, and a
 /// highlight is read rarely); the cost of a read is the depth of the element times a cascade of the pseudo-element.
 static GMARK_CSS_Status pseudo_style_of(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * of_element,
     const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Computed_Style ** out) {
+  if (chain_links(pseudo) > 1) {
+    char * text = NULL;
+    size_t length = 0;
+    GMARK_CSS_Selector_List * prefix = NULL;
+    GMARK_CSS_Computed_Style * originating = NULL;
+    GMARK_CSS_Status st = chain_prefix(core, pseudo, &text, &length, &prefix);
+    if (st == GMARK_CSS_OK) {
+      /* what is asked of the style being made (its starting style, the keyframes it names, the value under its animations) is not asked of the one it inherits from */
+      const bool starting = core->starting_apply;
+      GMARK_CSS_Keyframes_Probe * const probe = core->kf_probe;
+      const struct css_before_change_request * const before = core->before_change;
+      core->starting_apply = false;
+      core->kf_probe = NULL;
+      core->before_change = NULL;
+      st = pseudo_style_of(core, cs, index, element, of_element, prefix, &originating);
+      core->starting_apply = starting;
+      core->kf_probe = probe;
+      core->before_change = before;
+    }
+    if (st == GMARK_CSS_OK) {
+      st = compute_one(core, cs, index, element, originating, pseudo, out);
+    }
+    gmark_css_computed_free(originating);
+    gmark_css_selector_list_free(prefix);
+    gmark_css_selector_buffer_free(&core->alloc, text);
+    return st;
+  }
   if (!is_highlight_pseudo(pseudo)) {
     return compute_one(core, cs, index, element, of_element, pseudo, out);
   }
@@ -1161,13 +1230,11 @@ static GMARK_CSS_Status in_details_content(css_core * core, const void * element
   return st;
 }
 
-static GMARK_CSS_Status parse_pseudo(css_core * core, const char * text, size_t length, GMARK_CSS_Selector_List ** list, bool * null_obj);
-
 /// The `::details-content` selector of the session, parsed once.
 static GMARK_CSS_Status details_content_selector(css_core * core, css_cmps * cs, const GMARK_CSS_Selector_List ** out) {
   if (!cs->details_content) {
     bool none = false;
-    const GMARK_CSS_Status st = parse_pseudo(core, "::details-content", 17, &cs->details_content, &none);
+    const GMARK_CSS_Status st = parse_pseudo(core, "::details-content", 17, false, &cs->details_content, &none);
     if (st != GMARK_CSS_OK) {
       return st;
     }
@@ -1766,7 +1833,7 @@ GMARK_CSS_Status css_computed_style_for(GMARK_CSSOM_Decl * d, GMARK_CSS_Computed
 
 /// "If pseudoElt is provided, is not the empty string, and starts with a colon, then: Parse pseudoElt as a <pseudo-element-selector>, and let type be the result. If type is failure,
 /// or is a ::slotted() or ::part() pseudo-element, let obj be null."
-static GMARK_CSS_Status parse_pseudo(css_core * core, const char * text, size_t length, GMARK_CSS_Selector_List ** list, bool * null_obj) {
+static GMARK_CSS_Status parse_pseudo(css_core * core, const char * text, size_t length, bool chains, GMARK_CSS_Selector_List ** list, bool * null_obj) {
   *list = NULL;
   *null_obj = false;
   if (!text || length == 0 || text[0] != ':') {
@@ -1786,12 +1853,14 @@ static GMARK_CSS_Status parse_pseudo(css_core * core, const char * text, size_t 
     *null_obj = true;   /* failure, or a limit of the parse: not a pseudo-element selector */
     return GMARK_CSS_OK;
   }
-  /* a <pseudo-element-selector> is one pseudo-element and nothing else */
+  /* a <pseudo-element-selector> is one pseudo-element and nothing else; where `chains` is asked for, one or more, as the selector grammar lets them follow one another */
   /* ... and the whole string: white space after a complete selector is not part of it ("::before " is the empty declaration in both browsers; "::highlight( name " is not trailing, the
      unclosed function takes it) */
-  bool good = l->count == 1 && l->complex[0].compound_count == 1 && l->complex[0].compounds[0].simple_count == 1 && !l->complex[0].relative && l->complex[0].span.end == length;
-  if (good) {
-    const GMARK_CSS_Simple * s = &l->complex[0].compounds[0].simples[0];
+  bool good = l->count == 1 && l->complex[0].compound_count == 1 && !l->complex[0].relative && l->complex[0].span.end == length;
+  const size_t links = good ? l->complex[0].compounds[0].simple_count : 0;
+  good = good && links >= 1 && links <= (chains ? PSEUDO_CHAIN_MAX : 1u);
+  for (size_t i = 0; good && i < links; i++) {
+    const GMARK_CSS_Simple * s = &l->complex[0].compounds[0].simples[i];
     good = s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && !(s->name.length == 7 && memcmp(s->name.data, "slotted", 7) == 0) &&
         !(s->name.length == 4 && memcmp(s->name.data, "part", 4) == 0);
   }
@@ -1849,7 +1918,8 @@ GMARK_CSS_Status gmark_cssom_computed_style(GMARK_CSSOM_Document * document, con
   }
   GMARK_CSS_Selector_List * list = NULL;
   bool null_obj = false;
-  GMARK_CSS_Status st = parse_pseudo(core, pseudo, pseudo_length, &list, &null_obj);
+  /* CSSOM's pseudoElt is one <pseudo-element-selector>: a chain is the empty declaration here */
+  GMARK_CSS_Status st = parse_pseudo(core, pseudo, pseudo_length, false, &list, &null_obj);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -1908,7 +1978,7 @@ static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document,
   }
   GMARK_CSS_Selector_List * list = NULL;
   bool null_obj = false;
-  GMARK_CSS_Status st = parse_pseudo(core, pseudo, pseudo_length, &list, &null_obj);
+  GMARK_CSS_Status st = parse_pseudo(core, pseudo, pseudo_length, true, &list, &null_obj);
   if (st != GMARK_CSS_OK || null_obj) {
     return st;
   }
@@ -2109,8 +2179,8 @@ static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const 
 }
 
 /// The arguments of both entry points, checked and the pseudo-element parsed. `*list` is the caller's to free; `*none` says the answer is "no style" whatever the element is.
-static GMARK_CSS_Status computed_args(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, const void * out, css_core ** core, css_cmps ** cs,
-    GMARK_CSS_Selector_List ** list, bool * none) {
+static GMARK_CSS_Status computed_args(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool chains, const void * out, css_core ** core,
+    css_cmps ** cs, GMARK_CSS_Selector_List ** list, bool * none) {
   if (!document || !element || !out || (!pseudo && pseudo_length)) {
     return GMARK_CSS_E_INVALID;
   }
@@ -2122,7 +2192,7 @@ static GMARK_CSS_Status computed_args(GMARK_CSSOM_Document * document, const voi
   if (!*cs) {
     return GMARK_CSS_E_OOM;
   }
-  return parse_pseudo(*core, pseudo, pseudo_length, list, none);
+  return parse_pseudo(*core, pseudo, pseudo_length, chains, list, none);
 }
 
 GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, GMARK_CSS_Computed_Style ** out) {
@@ -2130,7 +2200,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * docu
   css_cmps * cs = NULL;
   GMARK_CSS_Selector_List * list = NULL;
   bool none = false;
-  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, out, &core, &cs, &list, &none);
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, true, out, &core, &cs, &list, &none);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -2196,7 +2266,7 @@ GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Doc
   css_cmps * cs = NULL;
   GMARK_CSS_Selector_List * list = NULL;
   bool none = false;
-  GMARK_CSS_Status st = computed_args(document, details, pseudo, pseudo_length, out, &core, &cs, &list, &none);
+  GMARK_CSS_Status st = computed_args(document, details, pseudo, pseudo_length, false, out, &core, &cs, &list, &none);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -2314,7 +2384,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
   css_cmps * cs = NULL;
   GMARK_CSS_Selector_List * list = NULL;
   bool none = false;
-  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, out, &core, &cs, &list, &none);
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, true, out, &core, &cs, &list, &none);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -2671,13 +2741,39 @@ static GMARK_CSS_Flow origin_flow(GMARK_CSSOM_Transition_Tracker * t, const void
   return initial;
 }
 
-/// The name that keys a pseudo-element: the canonical name of its one pseudo-element selector, and for `::scroll-button()` the button, so that `(up)` and `(block-start)` of one scroll container
+/// The name that keys a pseudo-element: the canonical name of its one pseudo-element selector, for a chain the names joined by `::` ("before::marker"), and for `::scroll-button()` the button, so that `(up)` and `(block-start)` of one scroll container
 /// are the one pseudo-element they are: "Four distinct ::scroll-button() pseudo-elements can exist on a scroll container, each associated with a flow-relative direction" (CSS Overflow 5).
 /// `buf` holds the key of a button.
 static void pseudo_key(const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Flow * flow, char * buf, size_t cap, const char ** key, size_t * length) {
   *key = "";
   *length = 0;
-  if (pseudo && pseudo->count == 1 && pseudo->complex[0].compound_count == 1 && pseudo->complex[0].compounds[0].simple_count == 1) {
+  if (!pseudo) {
+    return;
+  }
+  /* a list that is no pseudo-element the tracker can hold keys nothing: "" is the element's own key, which it must not find */
+  *key = "?";
+  *length = 1;
+  const size_t links = chain_links(pseudo);
+  if (links > 1) {
+    size_t n = 0;
+    for (size_t i = 0; i < links; i++) {
+      const GMARK_CSS_Simple * s = &pseudo->complex[0].compounds[0].simples[i];
+      if (s->kind != GMARK_CSS_SIMPLE_PSEUDO_ELEMENT || !s->name.data || n + (i ? 2 : 0) + s->name.length >= cap) {
+        return;
+      }
+      if (i) {
+        buf[n++] = ':';
+        buf[n++] = ':';
+      }
+      memcpy(buf + n, s->name.data, s->name.length);
+      n += s->name.length;
+    }
+    buf[n] = '\0';
+    *key = buf;
+    *length = n;
+    return;
+  }
+  if (links == 1) {
     const GMARK_CSS_Simple * s = &pseudo->complex[0].compounds[0].simples[0];
     *key = s->name.data ? s->name.data : "";
     *length = s->name.data ? s->name.length : 0;
@@ -2707,7 +2803,7 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_lookup(GMARK_CSSOM_Transition_Tr
   }
   const char * key;
   size_t kl;
-  char buf[32];
+  char buf[PSEUDO_KEY_BYTES];
   const GMARK_CSS_Flow flow = pseudo ? origin_flow(tracker, element) : (GMARK_CSS_Flow){GMARK_CSS_WRITING_MODE_HORIZONTAL_TB, GMARK_CSS_DIRECTION_LTR, GMARK_CSS_TEXT_ORIENTATION_MIXED};
   pseudo_key(pseudo, &flow, buf, sizeof buf, &key, &kl);
   tracker_entry * e = entry_find(tracker, element, key, kl);
@@ -2762,6 +2858,38 @@ static bool display_is_list_item(css_core * core, const GMARK_CSS_Computed_Style
   return css_computed_is_list_item(style, gmark_css_registry_find_property(core->registry, "display", 7));
 }
 
+static GMARK_CSS_Status pseudo_not_generated(GMARK_CSSOM_Transition_Tracker * tracker, css_core * core, const void * element, const GMARK_CSS_Computed_Style * after, const char * pseudo,
+    size_t pseudo_length, bool * not_generated);
+static bool style_is_not_rendered(css_core * core, const GMARK_CSS_Computed_Style * style);
+
+/// pseudo_not_generated() of a chain: nothing is on a pseudo-element that is not itself generated and rendered, and a `::marker` is on one that is a list item.
+static GMARK_CSS_Status chain_not_generated(GMARK_CSSOM_Transition_Tracker * tracker, css_core * core, const void * element, const GMARK_CSS_Selector_List * chain, bool * not_generated) {
+  char * text = NULL;
+  size_t length = 0;
+  GMARK_CSS_Selector_List * prefix = NULL;
+  GMARK_CSS_Computed_Style * originating = NULL;
+  GMARK_CSS_Status st = chain_prefix(core, chain, &text, &length, &prefix);
+  if (st == GMARK_CSS_OK) {
+    st = gmark_cssom_document_after_change_style(tracker->document, element, text, length, &originating);
+  }
+  if (st == GMARK_CSS_OK) {
+    *not_generated = !originating || style_is_not_rendered(core, originating);
+    if (!*not_generated) {
+      st = pseudo_not_generated(tracker, core, element, originating, text, length, not_generated);
+    }
+  }
+  if (st == GMARK_CSS_OK && !*not_generated) {
+    const GMARK_CSS_Simple * last = &chain->complex[0].compounds[0].simples[chain_links(chain) - 1];
+    if (last->name.length == 6 && memcmp(last->name.data, "marker", 6) == 0) {
+      *not_generated = !display_is_list_item(core, originating);
+    }
+  }
+  gmark_css_computed_free(originating);
+  gmark_css_selector_list_free(prefix);
+  gmark_css_selector_buffer_free(&core->alloc, text);
+  return st;
+}
+
 /// Whether a pseudo-element is not generated, so that it is not being rendered and its running transitions are cancelled ("implementations must also cancel any running transitions on elements that are
 /// no longer being rendered", Transitions 2). `::before` and `::after` are generated only if `content` computes to something other than `normal` or `none` (CSS Pseudo-Elements 4: "the element is
 /// generated only if the content property computes to a value other than normal or none"), and `::marker` only for a list item ("the marker pseudo-element ... is generated by list items": the pinned
@@ -2769,6 +2897,18 @@ static bool display_is_list_item(css_core * core, const GMARK_CSS_Computed_Style
 static GMARK_CSS_Status pseudo_not_generated(GMARK_CSSOM_Transition_Tracker * tracker, css_core * core, const void * element, const GMARK_CSS_Computed_Style * after, const char * pseudo,
     size_t pseudo_length, bool * not_generated) {
   *not_generated = false;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool null_obj = false;
+  GMARK_CSS_Status ps = parse_pseudo(core, pseudo, pseudo_length, true, &list, &null_obj);
+  if (ps != GMARK_CSS_OK) {
+    return ps;
+  }
+  if (chain_links(list) > 1) {
+    ps = chain_not_generated(tracker, core, element, list, not_generated);
+    gmark_css_selector_list_free(list);
+    return ps;
+  }
+  gmark_css_selector_list_free(list);
   size_t at = 0;
   while (at < pseudo_length && pseudo[at] == ':') {
     at++;
@@ -2810,11 +2950,13 @@ static bool entry_transitions_display(GMARK_CSSOM_Transition_Tracker * t, css_co
   return false;
 }
 
-/// An element (key NULL) or one pseudo-element that is not being rendered: its running transitions are cancelled, its completed ones removed, and it has no before-change style for the next event.
+/// An element (key NULL) or one pseudo-element, with the pseudo-elements on it, that is not being rendered: its running transitions are cancelled, its completed ones removed, and it has no before-change style for the next event.
 static GMARK_CSS_Status tracker_unrender(GMARK_CSSOM_Transition_Tracker * t, const void * element, const char * key, size_t key_length) {
   for (size_t i = 0; i < t->count; i++) {
     tracker_entry * e = &t->entries[i];
-    if (e->element != element || (key && !(e->key_length == key_length && (key_length == 0 || memcmp(e->key, key, key_length) == 0)))) {
+    const bool itself = key && e->key_length == key_length && (key_length == 0 || memcmp(e->key, key, key_length) == 0);
+    const bool on_it = key && key_length && e->key_length > key_length + 2 && memcmp(e->key, key, key_length) == 0 && memcmp(e->key + key_length, "::", 2) == 0;
+    if (e->element != element || (key && !itself && !on_it)) {
       continue;
     }
     const uint64_t was = gmark_css_transition_set_version(e->set), was_anims = gmark_anim_css_set_version(e->anims);
@@ -2879,7 +3021,7 @@ static GMARK_CSS_Status tracker_measure_fn(void * user, const GMARK_CSS_Anim_Eff
   }
   GMARK_CSS_Selector_List * list = NULL;
   bool null_obj = false;
-  GMARK_CSS_Status st = parse_pseudo(core, m->pseudo, m->pseudo_length, &list, &null_obj);
+  GMARK_CSS_Status st = parse_pseudo(core, m->pseudo, m->pseudo_length, true, &list, &null_obj);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -2982,8 +3124,9 @@ bool gmark_cssom_transition_tracker_pseudo_possible(GMARK_CSSOM_Transition_Track
     at++;
   }
   const size_t n = pseudo_length - at;
-  const bool before = n == 6 && ascii_ieq(pseudo + at, "before", 6);
-  const bool trailing = n == 5 && ascii_ieq(pseudo + at, "after", 5);
+  /* a chain on `::before` or `::after` is possible only where that one is */
+  const bool before = (n == 6 && ascii_ieq(pseudo + at, "before", 6)) || (n > 8 && ascii_ieq(pseudo + at, "before::", 8));
+  const bool trailing = (n == 5 && ascii_ieq(pseudo + at, "after", 5)) || (n > 7 && ascii_ieq(pseudo + at, "after::", 7));
   const bool marker = n == 6 && ascii_ieq(pseudo + at, "marker", 6);
   if (!before && !trailing && !marker) {
     return true;   /* another pseudo-element: not the ones this answers for */
@@ -3120,11 +3263,11 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Transition_Tra
     if (st == GMARK_CSS_OK && after) {
       GMARK_CSS_Selector_List * list = NULL;
       bool null_obj = false;
-      st = parse_pseudo(core, pseudo, pseudo_length, &list, &null_obj);
+      st = parse_pseudo(core, pseudo, pseudo_length, true, &list, &null_obj);
       if (st == GMARK_CSS_OK && list) {
         const char * key;
         size_t kl;
-        char buf[32];
+        char buf[PSEUDO_KEY_BYTES];
         pseudo_key(list, &element_flow, buf, sizeof buf, &key, &kl);
         st = tracker_step(tracker, element, key, kl, pseudo, pseudo_length, after);
         if (st == GMARK_CSS_OK && none && !entry_transitions_display(tracker, core, element, key, kl)) {
@@ -3137,11 +3280,11 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Transition_Tra
       /* a pseudo-element that is not generated is not being rendered */
       GMARK_CSS_Selector_List * list = NULL;
       bool null_obj = false;
-      st = parse_pseudo(core, pseudo, pseudo_length, &list, &null_obj);
+      st = parse_pseudo(core, pseudo, pseudo_length, true, &list, &null_obj);
       if (st == GMARK_CSS_OK && list) {
         const char * key;
         size_t kl;
-        char buf[32];
+        char buf[PSEUDO_KEY_BYTES];
         pseudo_key(list, &element_flow, buf, sizeof buf, &key, &kl);
         st = tracker_unrender(tracker, element, key, kl);
       }
@@ -3199,11 +3342,19 @@ static int pseudo_rank(const tracker_entry * e) {
   if (e->display_length == 0) {
     return 0;
   }
+  /* a chain stands with the pseudo-element it starts from, after it (the shorter name sorts first, entry_after()) */
+  size_t first = 0;
+  while (first < e->display_length && e->display[first] == ':') {
+    first++;
+  }
+  while (first < e->display_length && e->display[first] != ':') {
+    first++;
+  }
   static const char * const fixed[] = {"::marker", "::before", "::after"};
   static const int rank[] = {1, 2, 4};
   for (size_t k = 0; k < 3; k++) {
     const size_t n = strlen(fixed[k]);
-    if (e->display_length == n) {
+    if (first == n) {
       size_t i = 0;
       while (i < n && (e->display[i] | 0x20) == (fixed[k][i] | 0x20)) {
         i++;
@@ -3489,7 +3640,7 @@ void css_tracker_detach_animation(GMARK_CSSOM_Transition_Tracker * tracker, uint
 static bool css_tracker_progress(GMARK_CSSOM_Transition_Tracker * tracker, const void * element, const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Anim_Effect * effect, GMARK_CSS_Anim_Progress * out) {
   const char * key;
   size_t kl;
-  char buf[32];
+  char buf[PSEUDO_KEY_BYTES];
   const GMARK_CSS_Flow flow = pseudo ? origin_flow(tracker, element) : (GMARK_CSS_Flow){GMARK_CSS_WRITING_MODE_HORIZONTAL_TB, GMARK_CSS_DIRECTION_LTR, GMARK_CSS_TEXT_ORIENTATION_MIXED};
   pseudo_key(pseudo, &flow, buf, sizeof buf, &key, &kl);
   const tracker_entry * e = entry_find(tracker, element, key, kl);
@@ -3643,7 +3794,7 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_animation_time(GMARK_CSSOM_Trans
   *known = false;
   const char * key;
   size_t kl;
-  char buf[32];
+  char buf[PSEUDO_KEY_BYTES];
   const GMARK_CSS_Flow flow = pseudo ? origin_flow(tracker, element) : (GMARK_CSS_Flow){GMARK_CSS_WRITING_MODE_HORIZONTAL_TB, GMARK_CSS_DIRECTION_LTR, GMARK_CSS_TEXT_ORIENTATION_MIXED};
   pseudo_key(pseudo, &flow, buf, sizeof buf, &key, &kl);
   const tracker_entry * e = entry_find(tracker, element, key, kl);

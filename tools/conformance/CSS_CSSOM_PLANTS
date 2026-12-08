@@ -631,3 +631,9 @@ assumed-mark-not-read-through-var	css_substitute.c	sub->st->assumed |= v ? v->as
 assumed-mark-dropped-by-a-block-copy	css_block.c	      c->items[c->count - 1].assumed = it->assumed;\n		assumed
 assumed-mark-leaves-the-version-alone	cssom_computed.c	st = css_style_fold_assumed(style, hash);	(void)hash;	computedversion
 media-normal-line-height-not-asked	css_media_eval.c	if (e->normal_line_height && e->normal_line_height(e->user, &q, &v)) {	if (0 && e->normal_line_height && e->normal_line_height(e->user, &q, &v)) {	assumed
+nested-pseudo-inherits-from-the-element	cssom_computed.c	      st = compute_one(core, cs, index, element, originating, pseudo, out);	      st = compute_one(core, cs, index, element, of_element, pseudo, out);	computedversion
+nested-pseudo-refused-by-the-cached-style	cssom_computed.c	good = good && links >= 1 && links <= (chains ? PSEUDO_CHAIN_MAX : 1u);	good = good && links >= 1 && links <= (chains && 0 ? PSEUDO_CHAIN_MAX : 1u);	computedversion
+nested-pseudo-taken-by-getcomputedstyle	cssom_computed.c	good = good && links >= 1 && links <= (chains ? PSEUDO_CHAIN_MAX : 1u);	good = good && links >= 1 && links <= (chains || 1 ? PSEUDO_CHAIN_MAX : 1u);	computedversion
+nested-pseudo-keyed-as-the-element	cssom_computed.c	    buf[n] = '\0';\n    *key = buf;\n    *length = n;	    buf[n] = '\0';\n    *key = "";\n    *length = 0;	transition
+nested-pseudo-not-cancelled-with-what-it-is-on	cssom_computed.c	if (e->element != element || (key && !itself && !on_it)) {	if (e->element != element || (key && !itself && !(on_it && 0))) {	transition
+nested-marker-generated-without-a-list-item	cssom_computed.c	      *not_generated = !display_is_list_item(core, originating);	      *not_generated = false;	transition

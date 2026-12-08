@@ -114,6 +114,76 @@ TEST(CssomComputedVersion, AMarkOfAnAssumedMetricMovesTheVersionThoughTheValueSt
   EXPECT_EQ(v.version("#a"), again) << "no mark and the same value: the value alone decides";
 }
 
+/* ---- a pseudo-element of a pseudo-element ---------------------------------------------------------------------------------------------------------------- */
+
+const char * kNested =
+    "<!DOCTYPE html><html><head><style>p::before{content:'b';display:list-item;color:rgb(1, 2, 3);font-size:20px} p::before::marker{content:'m'} p::marker{color:rgb(200, 0, 0)}"
+    "p.x::before::marker{color:rgb(9, 9, 9)} p::after{content:'a'} p::after::marker{content:'z'}</style></head><body><p id=t>t</p></body></html>";
+
+/// A longhand of the cached computed style of a pseudo-element as text, "<none>" with no style.
+std::string longhand(Vs & v, const char * pseudo, const char * property) {
+  GMARK_CSS_Computed_Style * s = nullptr;
+  EXPECT_EQ(gmark_cssom_document_computed_style(v.m.d(), v.m.handle("#t"), pseudo, std::strlen(pseudo), &s), GMARK_CSS_OK) << pseudo;
+  if (!s) {
+    return "<none>";
+  }
+  const GMARK_CSS_Value * root = gmark_css_computed_root(s, gmark_css_registry_find_property(R(), property, std::strlen(property)));
+  std::string out = "<no value>";
+  char * text = nullptr;
+  size_t n = 0;
+  if (root && gmark_css_serialize_value_buffer(root, nullptr, &text, &n) == GMARK_CSS_OK) {
+    out.assign(text, n);
+    gmark_css_serialize_buffer_free(nullptr, text);
+  }
+  gmark_css_computed_free(s);
+  return out;
+}
+
+/* CSS Pseudo-Elements 4: "The ::before::marker or ::after::marker selectors are valid, and can be used to represent the marker of a ::before or ::after pseudo-element". Its originating element,
+   which it inherits from, is that pseudo-element. */
+TEST(CssomComputedVersion, TheMarkerOfABeforeInheritsFromTheBeforeAndHasItsOwnRules) {
+  Vs v(kNested);
+  for (const char * pseudo : {"::before::marker", ":before::marker"}) {
+    EXPECT_EQ(longhand(v, pseudo, "color"), "rgb(1, 2, 3)") << pseudo << ": the ::before's, and not the p::marker rule's";
+    EXPECT_EQ(longhand(v, pseudo, "font-size"), "20px") << pseudo;
+    EXPECT_EQ(longhand(v, pseudo, "content"), "\"m\"") << pseudo;
+  }
+  EXPECT_EQ(longhand(v, "::marker", "color"), "rgb(200, 0, 0)");
+  EXPECT_EQ(longhand(v, "::after::marker", "content"), "none") << "the ::after is not a list item";
+  for (const char * pseudo : {"::marker::marker", "::before::before", "::first-line::marker", "::before::marker ", "::before:hover"}) {
+    EXPECT_EQ(longhand(v, pseudo, "color"), "<none>") << pseudo;
+  }
+  /* CSSOM's getComputedStyle() takes one <pseudo-element-selector> */
+  for (const char * pseudo : {"::before::marker", "::after::marker"}) {
+    Decl d = v.m.computed("#t", pseudo);
+    ASSERT_NE(d.d, nullptr) << pseudo;
+    bool empty = false;
+    EXPECT_EQ(gmark_cssom_computed_is_empty(d.d, &empty), GMARK_CSS_OK);
+    EXPECT_TRUE(empty) << pseudo;
+  }
+  GMARK_CSS_Computed_Style * after = nullptr;
+  ASSERT_EQ(gmark_cssom_document_after_change_style(v.m.d(), v.m.handle("#t"), "::before::marker", 16, &after), GMARK_CSS_OK);
+  EXPECT_NE(after, nullptr);
+  gmark_css_computed_free(after);
+}
+
+TEST(CssomComputedVersion, ANestedPseudoElementHasAVersionOfItsOwn) {
+  Vs v(kNested);
+  const uint64_t nested = v.version("#t", "::before::marker");
+  const uint64_t before = v.version("#t", "::before");
+  const uint64_t marker = v.version("#t", "::marker");
+  EXPECT_NE(nested, 0u);
+  EXPECT_NE(nested, before);
+  EXPECT_NE(nested, marker);
+  EXPECT_EQ(v.version("#t", ":before::marker"), nested) << "one pseudo-element in both spellings";
+  v.set_class("#t", "y");
+  EXPECT_EQ(v.version("#t", "::before::marker"), nested) << "recomputed to the same value";
+  v.set_class("#t", "x");
+  EXPECT_NE(v.version("#t", "::before::marker"), nested);
+  EXPECT_EQ(v.version("#t", "::before"), before);
+  EXPECT_EQ(v.version("#t", "::marker"), marker);
+}
+
 /* ---- the style ------------------------------------------------------------------------------------------------------------------------------------------ */
 
 TEST(CssomComputedVersion, TheStyleIsTheOneAReadShowsAndIsCached) {
@@ -321,7 +391,7 @@ TEST(CssomComputedVersion, ReleasingAnElementForgetsItsVersionsAndAReusedHandleG
 /* Every allocation of the first read and of the first version is failed in turn: a failure is E_OOM with nothing written and nothing leaked, and the next call with memory gives the healthy
    answer (a version that is not zero, and the same one when asked again). */
 TEST(CssomComputedVersion, EveryAllocationOfAVersionAndOfAStyleIsFailedInTurn) {
-  for (int what = 0; what < 3; what++) {
+  for (int what = 0; what < 5; what++) {
     size_t failed_runs = 0;
     for (size_t n = 1; n < 4000; n++) {
       FaultAllocator fa;
@@ -329,14 +399,16 @@ TEST(CssomComputedVersion, EveryAllocationOfAVersionAndOfAStyleIsFailedInTurn) {
       {
         Vs v(kHtml, 0, &fa.alloc);
         (void)v.text("#t");   /* the compute context is made: the sweep is of the read */
-        const void * h = what == 2 ? v.m.handle("#p") : v.m.handle("#a");
-        const char * pseudo = what == 2 ? "::before" : nullptr;
+        const char * selector = what == 2 ? "#p" : what > 2 ? "#t" : "#a";
+        const void * h = v.m.handle(selector);
+        const char * pseudo = what == 2 ? "::before" : what > 2 ? "::before::marker" : nullptr;
+        const bool style = what == 1 || what == 4;
         const size_t pl = pseudo ? std::strlen(pseudo) : 0;
         uint64_t ver = 777;
         GMARK_CSS_Computed_Style * s = reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1);
         GMARK_CSS_Status st;
         fa.arm(n);
-        if (what == 1) {
+        if (style) {
           st = gmark_cssom_document_computed_style(v.m.d(), h, pseudo, pl, &s);
         }
         else {
@@ -347,20 +419,20 @@ TEST(CssomComputedVersion, EveryAllocationOfAVersionAndOfAStyleIsFailedInTurn) {
         if (st != GMARK_CSS_OK) {
           failed_runs++;
           EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
-          if (what == 1) {
+          if (style) {
             EXPECT_EQ(s, reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1)) << "written only on success";
           }
           else {
             EXPECT_EQ(ver, 777u) << "written only on success";
           }
         }
-        else if (what == 1) {
+        else if (style) {
           gmark_css_computed_free(s);
         }
-        if (what != 1) {
-          const uint64_t first = v.version(what == 2 ? "#p" : "#a", pseudo);
+        if (!style) {
+          const uint64_t first = v.version(selector, pseudo);
           EXPECT_NE(first, 0u);
-          EXPECT_EQ(v.version(what == 2 ? "#p" : "#a", pseudo), first);
+          EXPECT_EQ(v.version(selector, pseudo), first);
           if (st == GMARK_CSS_OK) {
             EXPECT_EQ(first, ver) << "the version a tolerated failure gave is the one that stands";
           }
