@@ -1518,6 +1518,25 @@ GMARK_CSS_Status gmark_css_computed_is_initial_status(const GMARK_CSS_Computed_S
   return status;
 }
 
+GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, const char * text, size_t length, css_range_operand * op,
+    bool * ok) {
+  css_state st;
+  state_init(&st, style->cc, NULL);
+  st.style = (GMARK_CSS_Computed_Style *)style; /* finished: read, never written */
+  st.done = style->cc->all_done;
+  st.read_only = true;
+  st.element = element;
+  st.iface = style->cc->has_iface ? &style->cc->iface : NULL;
+  st.quirks = style->quirks;
+  st.pseudo = of_pseudo;
+  st.of_pseudo = of_pseudo;
+  /* a `cq*` unit is read from the container's own query container (for a pseudo-element, its element too), as it is in a declaration of the container */
+  const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, of_pseudo});
+  const GMARK_CSS_Status status = css_sub_range_value(&st, text, length, op, ok);
+  css_cq_subject_set(was);
+  return status;
+}
+
 bool gmark_css_computed_is_initial(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property) {
   bool initial = false;
   return gmark_css_computed_is_initial_status(style, property, &initial) == GMARK_CSS_OK && initial;

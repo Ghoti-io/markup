@@ -735,6 +735,80 @@ TEST(CssomContainerQueryUnits, AFontCallbackThatAnswersWithNoLengthFailsTheReadB
   EXPECT_EQ(callback, "ex");
 }
 
+/// A `style()` range that holds when one `unit` is `px` pixels, for the custom property `name` of `#t`.
+std::string range_row(const std::string & name, const std::string & operand, double px) {
+  return "@container style(" + std::to_string(px - 0.001) + "px < " + operand + " < " + std::to_string(px + 0.001) + "px) { #t { " + name + ": yes } }\n";
+}
+
+TEST(CssomContainerQueryUnits, AStyleRangeComputesEveryRelativeUnitAsTheContainers) {
+  const std::vector<std::pair<std::string, double>> rows = {
+      {"1em", 20}, {"1rem", 10}, {"1ex", 14}, {"1ch", 15}, {"1cap", 16.4}, {"1ic", 17}, {"1rex", 4}, {"1rch", 4.5}, {"1rcap", 5.2}, {"1ric", 5.5}, {"1lh", 40}, {"1rlh", 30},
+      {"1vw", 10}, {"1svh", 4}, {"1dvh", 6}, {"1vi", 8}, {"1vb", 10}, {"1cqw", 5}, {"1cqi", 4}, {"1cm", 96 / 2.54},
+      {"calc(1ex + 1rem)", 24}, {"calc(2 * 1lh - 1rlh)", 50}, {"--len", 70}, {"var(--len)", 70}, {"calc(var(--len) + 1ch)", 85}};
+  std::string css = "html { font-size: 10px; line-height: 3 } #c { container-type: size; font-size: 20px; font-weight: 700; line-height: normal; writing-mode: vertical-rl; --len: 5ex }\n";
+  for (size_t i = 0; i < rows.size(); i++) {
+    css += range_row("--q" + std::to_string(i), rows[i].first, rows[i].second);
+  }
+  GMARK_CSS_Environment env = weighed_environment();
+  Page p(html(css, "<div id=c><div id=t>x</div></div>"), true, [&](GMARK_CSSOM_Config & c) { c.environment = &env; });
+  p.size("#c", 1000, 600);
+  for (size_t i = 0; i < rows.size(); i++) {
+    EXPECT_EQ(p.of("#t", "--q" + std::to_string(i)), "yes") << rows[i].first;
+  }
+}
+
+TEST(CssomContainerQueryUnits, AStyleRangeOperandThatCannotBeComputedIsNotKnown) {
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.font_metric = [](void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, double * px) {
+    *px = -1;
+    return true;
+  };
+  Page p(html("#c { container-type: size }\n@container style(1ex > 0px) { #t { --a: yes } }\n@container not style(1ex > 0px) { #t { --b: yes } }\n"
+              "@container style(1em > 0px) { #t { --c: yes } }\n@container style(1fr > 0px) { #t { --d: yes } }\n@container not style(1fr > 0px) { #t { --e: yes } }",
+             "<div id=c><div id=t>x</div></div>"),
+      true, [&](GMARK_CSSOM_Config & c) { c.environment = &env; });
+  p.size("#c", 1000, 600);
+  EXPECT_EQ(p.of("#t", "--a"), "");
+  EXPECT_EQ(p.of("#t", "--b"), "") << "unknown, not false";
+  EXPECT_EQ(p.of("#t", "--c"), "yes");
+  EXPECT_EQ(p.of("#t", "--d"), "");
+  EXPECT_EQ(p.of("#t", "--e"), "yes") << "a flex is none of the types: false";
+}
+
+TEST(CssomContainerQueryUnits, EveryAllocationOfAReadWithStyleRangesIsFailedInTurn) {
+  size_t failed = 0;
+  for (size_t n = 1; n < 20000; n++) {
+    FaultAllocator fa;
+    bool fired = false;
+    {
+      Page p(html("#c { container-type: size; --len: 5ex } @container style(1px < calc(1lh + 1rex) < 900px) and style(--len > 1rem) { #t { --a: yes } }", "<div id=c><div id=t>x</div></div>"), true,
+          nullptr, &fa.alloc);
+      p.size("#c", 1000, 600);
+      GMARK_CSS_Computed_Style * container = nullptr;
+      ASSERT_EQ(gmark_cssom_document_computed_style(p.d(), p.handle("#c"), nullptr, 0, &container), GMARK_CSS_OK);
+      gmark_css_computed_free(container);
+      GMARK_CSS_Computed_Style * style = nullptr;
+      fa.arm(n);
+      const GMARK_CSS_Status st = gmark_cssom_document_computed_style(p.d(), p.handle("#t"), nullptr, 0, &style);
+      fired = fa.failed;
+      fa.disarm();
+      if (st == GMARK_CSS_OK) {
+        EXPECT_TRUE(gmark_css_computed_custom_find(style, "--a", 3, nullptr)) << "an allocation that failed unnoticed changed the answer, at " << n;
+        gmark_css_computed_free(style);
+      }
+      else {
+        EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
+        failed++;
+      }
+    }
+    EXPECT_TRUE(fa.live.empty() && !fa.bad_frees) << n;
+    if (!fired) {
+      break;
+    }
+  }
+  EXPECT_GT(failed, 0u);
+}
+
 TEST(CssomContainerQueryUnits, MediaQueriesKeepTheInitialValues) {
   Asked a;
   a.one("em", "16px", "@media");

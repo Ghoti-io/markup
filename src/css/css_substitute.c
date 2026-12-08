@@ -3762,6 +3762,69 @@ static GMARK_CSS_Status same_tokens(css_sub * sub, const char * a, size_t al, co
 /// can name; a <frequency> is not one, and is read as written (it has no relative unit, and a calculation of frequencies is not simplified).
 #define RANGE_SYNTAX "<number> | <percentage> | <length> | <angle> | <time> | <resolution>"
 
+/// The text of an operand, its substitution functions replaced, computed against RANGE_SYNTAX with respect to the style of `sub` and read; `*read` false: it is no value of the types a range compares.
+static GMARK_CSS_Status range_value(css_sub * sub, const char * text, size_t tl, css_range_operand * op, bool * read) {
+  *read = false;
+  const css_compiled_syntax * csyn = NULL;
+  bool temporary = false;
+  GMARK_CSS_Status st = css_ctx_syntax(sub->cc, RANGE_SYNTAX, sizeof RANGE_SYNTAX - 1, &csyn, &temporary);
+  css_rope * computed = NULL;
+  bool cycle = false;
+  if (st == GMARK_CSS_OK) {
+    css_creg as_syntax;
+    memset(&as_syntax, 0, sizeof as_syntax);
+    as_syntax.syntax = csyn->syntax;
+    as_syntax.compiled = csyn->compiled;
+    st = compute_typed(sub, &as_syntax, text, tl, false, &computed, &cycle);
+  }
+  if (temporary) {
+    css_compiled_syntax_free((css_compiled_syntax *)csyn);
+  }
+  if (st == GMARK_CSS_OK && !computed && !cycle) {
+    /* not one of the types a syntax names: a frequency is read as it is written */
+    GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+    po.allocator = &sub->alloc;
+    po.count_errors_only = true;
+    GMARK_CSS_Tree * tree = NULL;
+    st = gmark_css_parse_component_values(text, tl, &po, &tree, NULL);
+    if (st == GMARK_CSS_OK) {
+      const GMARK_CSS_Component_Value * one = single(tree);
+      *read = one && one->kind == GMARK_CSS_VALUE_TOKEN && one->type == GMARK_CSS_TOKEN_DIMENSION &&
+          gmark_css_unit_type(gmark_css_unit_lookup(one->unit.data, one->unit.length)) == GMARK_CSS_UNIT_TYPE_FREQUENCY && css_range_operand_from_token(one, op);
+      gmark_css_tree_free(tree);
+    }
+    else if (st != GMARK_CSS_E_OOM) {
+      st = GMARK_CSS_OK;
+    }
+  }
+  if (st == GMARK_CSS_OK && computed && !cycle) {
+    char * out = NULL;
+    size_t ol = 0;
+    st = css_rope_flatten(&sub->alloc, computed, sub->max_bytes, &out, &ol, NULL, NULL, &sub->work);
+    if (st == GMARK_CSS_OK) {
+      GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+      po.allocator = &sub->alloc;
+      po.count_errors_only = true;
+      GMARK_CSS_Tree * tree = NULL;
+      st = gmark_css_parse_component_values(out, ol, &po, &tree, NULL);
+      if (st == GMARK_CSS_OK) {
+        const GMARK_CSS_Component_Value * one = single(tree);
+        *read = one && css_range_operand_from_token(one, op);
+        gmark_css_tree_free(tree);
+      }
+      else if (st != GMARK_CSS_E_OOM) {
+        st = GMARK_CSS_OK;
+      }
+    }
+    else if (st == GMARK_CSS_E_LIMIT_OUTPUT) {
+      st = GMARK_CSS_OK;
+    }
+    gmark_allocator_free(&sub->alloc, out);
+  }
+  css_rope_release(computed);
+  return st;
+}
+
 /// One operand of a style range, made a computed value and read: "If <style-range-value> is a <custom-property-name>, it needs to be substituted as if the
 /// <custom-property-name> was wrapped inside a var(). Substitute arbitrary substitution function within <style-range-value>" (the condition is substituted before it is
 /// read, so the functions are gone from the values here). "Parse <style-range-value> to <number>, <percentage>, <length>, <angle>, <time>, <frequency> or <resolution>. If
@@ -3809,65 +3872,10 @@ static int range_operand(css_sub * sub, size_t fi, cleaf * leaf, unsigned i) {
     }
     dbuf_free(&d);
   }
-  const css_compiled_syntax * csyn = NULL;
-  bool temporary = false;
-  if (st == GMARK_CSS_OK) {
-    st = css_ctx_syntax(sub->cc, RANGE_SYNTAX, sizeof RANGE_SYNTAX - 1, &csyn, &temporary);
-  }
-  css_rope * computed = NULL;
-  bool cycle = false;
-  if (st == GMARK_CSS_OK) {
-    css_creg as_syntax;
-    memset(&as_syntax, 0, sizeof as_syntax);
-    as_syntax.syntax = csyn->syntax;
-    as_syntax.compiled = csyn->compiled;
-    st = compute_typed(sub, &as_syntax, text ? text : "", tl, false, &computed, &cycle);
-  }
-  if (temporary) {
-    css_compiled_syntax_free((css_compiled_syntax *)csyn);
-  }
   bool read = false;
-  if (st == GMARK_CSS_OK && !computed && !cycle) {
-    /* not one of the types a syntax names: a frequency is read as it is written */
-    GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
-    po.allocator = &sub->alloc;
-    po.count_errors_only = true;
-    GMARK_CSS_Tree * tree = NULL;
-    st = gmark_css_parse_component_values(text ? text : "", tl, &po, &tree, NULL);
-    if (st == GMARK_CSS_OK) {
-      const GMARK_CSS_Component_Value * one = single(tree);
-      read = one && one->kind == GMARK_CSS_VALUE_TOKEN && one->type == GMARK_CSS_TOKEN_DIMENSION &&
-          gmark_css_unit_type(gmark_css_unit_lookup(one->unit.data, one->unit.length)) == GMARK_CSS_UNIT_TYPE_FREQUENCY && css_range_operand_from_token(one, &leaf->val[i]);
-      gmark_css_tree_free(tree);
-    }
-    else if (st != GMARK_CSS_E_OOM) {
-      st = GMARK_CSS_OK;
-    }
+  if (st == GMARK_CSS_OK) {
+    st = range_value(sub, text ? text : "", tl, &leaf->val[i], &read);
   }
-  gmark_allocator_free(&sub->alloc, text);
-  text = NULL;
-  if (st == GMARK_CSS_OK && computed && !cycle) {
-    st = css_rope_flatten(&sub->alloc, computed, sub->max_bytes, &text, &tl, NULL, NULL, &sub->work);
-    if (st == GMARK_CSS_OK) {
-      GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
-      po.allocator = &sub->alloc;
-      po.count_errors_only = true;
-      GMARK_CSS_Tree * tree = NULL;
-      st = gmark_css_parse_component_values(text, tl, &po, &tree, NULL);
-      if (st == GMARK_CSS_OK) {
-        const GMARK_CSS_Component_Value * one = single(tree);
-        read = one && css_range_operand_from_token(one, &leaf->val[i]);
-        gmark_css_tree_free(tree);
-      }
-      else if (st != GMARK_CSS_E_OOM) {
-        st = GMARK_CSS_OK;
-      }
-    }
-    else if (st == GMARK_CSS_E_LIMIT_OUTPUT) {
-      st = GMARK_CSS_OK;
-    }
-  }
-  css_rope_release(computed);
   gmark_allocator_free(&sub->alloc, text);
   if (st != GMARK_CSS_OK) {
     SUB_FAIL(sub, st);
@@ -5419,25 +5427,10 @@ static uint64_t clamp_limit64(uint64_t v, uint64_t dflt, uint64_t maxv) {
   return v == 0 ? dflt : (v > maxv ? maxv : v);
 }
 
-GMARK_CSS_Status css_sub_new(css_state * st, css_sub ** out) {
+/// A substitution state of `st` with no declarations of its own: the limits and the ropes every one has.
+static GMARK_CSS_Status sub_alloc(css_state * st, css_sub ** out) {
   *out = NULL;
   const GMARK_CSS_Compute_Context * cc = st->cc;
-  const size_t nitems = st->block ? gmark_css_block_count(st->block) : 0;
-  size_t ncustom = 0;
-  bool pending = false;
-  for (size_t i = 0; i < nitems; i++) {
-    GMARK_CSS_Declaration_Item it;
-    if (!gmark_css_block_item(st->block, i, &it)) {
-      continue;
-    }
-    if (it.property == cc->pid[CSS_P_CUSTOM] && it.custom_name.data) {
-      ncustom++;
-    }
-    pending = pending || it.outcome == GMARK_CSS_PROP_RESULT_PENDING;
-  }
-  if (!ncustom && !pending) {
-    return GMARK_CSS_OK;
-  }
   GMARK_Allocator a = cc->alloc;
   css_sub * sub = gmark_allocator_calloc(&a, 1, sizeof *sub);
   if (!sub) {
@@ -5458,6 +5451,49 @@ GMARK_CSS_Status css_sub_new(css_state * st, css_sub ** out) {
   if (!sub->empty || !sub->comment) {
     css_sub_free(sub);
     return GMARK_CSS_E_OOM;
+  }
+  *out = sub;
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_sub_range_value(css_state * st, const char * text, size_t length, css_range_operand * op, bool * ok) {
+  *ok = false;
+  css_sub * sub = NULL;
+  GMARK_CSS_Status status = sub_alloc(st, &sub);
+  if (status != GMARK_CSS_OK) {
+    return status;
+  }
+  st->sub = sub;
+  status = range_value(sub, text, length, op, ok);
+  st->sub = NULL;
+  css_sub_free(sub);
+  return status != GMARK_CSS_OK ? status : st->status;
+}
+
+GMARK_CSS_Status css_sub_new(css_state * st, css_sub ** out) {
+  *out = NULL;
+  const GMARK_CSS_Compute_Context * cc = st->cc;
+  const size_t nitems = st->block ? gmark_css_block_count(st->block) : 0;
+  size_t ncustom = 0;
+  bool pending = false;
+  for (size_t i = 0; i < nitems; i++) {
+    GMARK_CSS_Declaration_Item it;
+    if (!gmark_css_block_item(st->block, i, &it)) {
+      continue;
+    }
+    if (it.property == cc->pid[CSS_P_CUSTOM] && it.custom_name.data) {
+      ncustom++;
+    }
+    pending = pending || it.outcome == GMARK_CSS_PROP_RESULT_PENDING;
+  }
+  if (!ncustom && !pending) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_Allocator a = cc->alloc;
+  css_sub * sub = NULL;
+  const GMARK_CSS_Status made = sub_alloc(st, &sub);
+  if (made != GMARK_CSS_OK) {
+    return made;
   }
   if (ncustom) {
     const size_t max_custom = clamp_limit(cc->sub.max_custom_properties, DEFAULT_MAX_CUSTOM, LIMIT_MAX_CUSTOM);

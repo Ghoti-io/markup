@@ -359,9 +359,11 @@ static GMARK_CSS_Tristate eval_boolean(css_cq_ctx * cq, const mq_node * n, GMARK
 
 /* ---- ranges ------------------------------------------------------------------------------------------------------- */
 
-/// The operand's value read as a number, a percentage or a dimension of an absolute unit; false: it cannot be (the comparison is false).
-static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t len, css_range_operand * op, bool * ok) {
+/// The operand's value computed with respect to the query container and read as a number, a percentage or a dimension; `*ok` false: it cannot be (the comparison is false); `*unknown`: it needs
+/// something the caller did not give (a callback, a size), and the comparison is not known.
+static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t len, css_range_operand * op, bool * ok, bool * unknown) {
   *ok = false;
+  *unknown = false;
   /* a custom property name is `var(--name)`; any other operand is substituted by being computed as the value of a custom property of the child */
   GMARK_CSS_Declaration_Block * block = NULL;
   GMARK_CSS_Computed_Style * child = NULL;
@@ -387,8 +389,11 @@ static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t 
     st = compute_decl(cq, "--css-container-operand", 23, text, len, cq->style, &block, &child, &dr);
   }
   if (st != GMARK_CSS_OK || dr != DECL_OK) {
+    *unknown = st == GMARK_CSS_OK && dr == DECL_UNKNOWN;
     return st;
   }
+  /* the child has the operand with its substitution functions replaced; "compute each" is then done as the container, as a registered custom property of the range's types is computed, so every
+     relative unit is the one a declaration on the container has and a math function is simplified */
   const GMARK_CSS_Custom_Value * cv = NULL;
   if (gmark_css_computed_custom_find(child, "--css-container-operand", 23, &cv)) {
     GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
@@ -397,41 +402,10 @@ static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t 
     size_t tl = 0;
     st = gmark_css_custom_value_text(cv, &so, &t, &tl);
     if (st == GMARK_CSS_OK) {
-      GMARK_CSS_Parse_Options po;
-      memset(&po, 0, sizeof po);
-      po.allocator = &cq->c->alloc;
-      GMARK_CSS_Tree * tree = NULL;
-      GMARK_CSS_Result pr;
-      memset(&pr, 0, sizeof pr);
-      st = gmark_css_parse_component_values(t, tl, &po, &tree, &pr);
-      gmark_css_result_free(&pr);
-      if (st == GMARK_CSS_OK) {
-        const GMARK_CSS_Component_Value * tok = NULL;
-        size_t sig = 0;
-        for (size_t i = 0; i < tree->value_count; i++) {
-          if (!(tree->values[i].kind == GMARK_CSS_VALUE_TOKEN && tree->values[i].type == GMARK_CSS_TOKEN_WHITESPACE)) {
-            tok = &tree->values[i];
-            sig++;
-          }
-        }
-        if (sig == 1) {
-          *ok = css_range_operand_from_token(tok, op);
-          if (!*ok && tok->kind == GMARK_CSS_VALUE_TOKEN && tok->type == GMARK_CSS_TOKEN_DIMENSION &&
-              gmark_css_unit_lookup(tok->unit.data, tok->unit.length) == GMARK_CSS_UNIT_EM) {
-            /* "compute each": a length in em is the query container's font size (the other font-relative units need metrics of its font, which are not asked for here:
-               such an operand has no value, and the query is false) */
-            const GMARK_CSS_Value_Set * fs = NULL;
-            const GMARK_CSS_Value * fv = NULL;
-            if (gmark_css_computed_get_by_name(cq->style, "font-size", 9, &fs, NULL) == GMARK_CSS_OK && (fv = gmark_css_value_set_root(fs)) &&
-                fv->kind == GMARK_CSS_VAL_DIMENSION) {
-              memset(op, 0, sizeof *op);
-              op->v = tok->number * fv->number;
-              op->type = GMARK_CSS_UNIT_TYPE_LENGTH;
-              *ok = true;
-            }
-          }
-        }
-        gmark_css_tree_free(tree);
+      st = css_computed_range_operand(cq->style, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, t, tl, op, ok);
+      if (st == GMARK_CSS_E_UNSUPPORTED) {
+        *unknown = true;
+        st = GMARK_CSS_OK;
       }
     }
     gmark_css_serialize_buffer_free(&so, t);
@@ -448,10 +422,14 @@ static GMARK_CSS_Tristate eval_range(css_cq_ctx * cq, const mq_node * n, GMARK_C
   css_range_operand ops[3];
   for (size_t i = 0; i < cnt; i++) {
     bool ok = false;
-    const GMARK_CSS_Status st = read_operand(cq, txt[i], len[i], &ops[i], &ok);
+    bool unknown = false;
+    const GMARK_CSS_Status st = read_operand(cq, txt[i], len[i], &ops[i], &ok, &unknown);
     if (st != GMARK_CSS_OK) {
       *status = st;
       *detail = "style()";
+      return GMARK_CSS_TRI_UNKNOWN;
+    }
+    if (unknown) {
       return GMARK_CSS_TRI_UNKNOWN;
     }
     if (!ok) {

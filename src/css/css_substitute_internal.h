@@ -33,6 +33,7 @@
 #include <ghoti.io/markup/macros.h>
 
 #include "css_compute_internal.h"
+#include "css_style_range.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -100,6 +101,9 @@ typedef struct css_sub css_sub;
 /// The substitution state of one element's computation: its declared custom properties are indexed. `*out` is NULL when there is nothing to substitute.
 GMARK_CSS_Status css_sub_new(css_state * st, css_sub ** out);
 void css_sub_free(css_sub * sub);
+/// An operand of a style range (Conditional 5, "evaluate a <style-range>", steps 3 and 4), its substitution functions already replaced, computed with respect to the finished style `st` reads and
+/// read; `*ok` false: it is no <number>, <percentage>, <length>, <angle>, <time>, <frequency> or <resolution>.
+GMARK_CSS_Status css_sub_range_value(css_state * st, const char * text, size_t length, css_range_operand * op, bool * ok);
 
 /// Resolve every custom property the element declares, and put the values in the style (its map and its registered values). A cycle makes the properties in it
 /// guaranteed-invalid.

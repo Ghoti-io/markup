@@ -649,3 +649,5 @@ container-condition-units-are-the-initial-values	css_media_eval.c	return cq ? cq
 container-condition-unit-fallback-ignores-the-axis	css_media_eval.c	: axis == GMARK_CSS_CONTAINER_INLINE ? GMARK_CSS_UNIT_SVI : GMARK_CSS_UNIT_SVB;	: GMARK_CSS_UNIT_SVW;	containerunits
 container-condition-reads-the-roots-metrics	css_container.c	css_computed_unit_px(cq->style, unit, px)	css_computed_unit_px(cq->style, unit == GMARK_CSS_UNIT_EX ? GMARK_CSS_UNIT_REX : unit, px)	containerunits
 viewport-inline-axis-of-the-wrong-box	css_compute_units.c	const bool vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	const bool vertical = st->style->root.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	containerunits
+style-range-operand-that-cannot-be-computed-is-false	css_container_style.c	*unknown = true;\n        st = GMARK_CSS_OK;	st = GMARK_CSS_OK;	containerunits
+style-range-operand-not-computed	css_substitute.c	status = range_value(sub, text, length, op, ok);	status = GMARK_CSS_OK;	containerunits
