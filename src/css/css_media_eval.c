@@ -239,37 +239,54 @@ typedef struct {
   const mq_container_view * view;
 } unit_ctx;
 
-/// A container query length unit in a feature value of a container query: relative to the container's own query container, else the small viewport (Values 4, 7).
-static bool cq_unit_px(const unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
-  const mq_container_view * v = u->view;
-  if (!v || !v->cq_size) {
+/// A relative unit in a feature value of a container query, that is not a container query length: the container's answer.
+static bool view_unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
+  GMARK_CSS_Status status = GMARK_CSS_OK;
+  if (u->view->unit_px(u->view->cq_user, unit, px, &status)) {
+    return true;
+  }
+  u->status = status;
+  u->detail = gmark_css_unit_name(unit);
+  return false;
+}
+
+/// One axis of the query container of the container itself, or, where none is eligible, the small viewport on that axis (Conditional 5, "Container Relative Lengths"): a hundred units of it.
+static bool cq_axis(unit_ctx * u, GMARK_CSS_Container_Axis axis, double * size) {
+  if (u->view->cq_size(u->view->cq_user, axis, size)) {
+    return true;
+  }
+  const GMARK_CSS_Unit small = axis == GMARK_CSS_CONTAINER_WIDTH ? GMARK_CSS_UNIT_SVW : axis == GMARK_CSS_CONTAINER_HEIGHT ? GMARK_CSS_UNIT_SVH
+      : axis == GMARK_CSS_CONTAINER_INLINE ? GMARK_CSS_UNIT_SVI : GMARK_CSS_UNIT_SVB;
+  double one = 0;
+  if (!view_unit_px(u, small, &one)) {
     return false;
   }
-  double w = 0, h = 0, i = 0, b = 0;
+  *size = one * 100.0;
+  return true;
+}
+
+/// A container query length unit in a feature value of a container query. Each axis has its own query container.
+static bool cq_unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
+  double i = 0, b = 0;
   switch (unit) {
   case GMARK_CSS_UNIT_CQW:
-    if (!v->cq_size(v->cq_user, GMARK_CSS_CONTAINER_WIDTH, &w)) return false;
-    *px = w / 100.0;
-    return true;
   case GMARK_CSS_UNIT_CQH:
-    if (!v->cq_size(v->cq_user, GMARK_CSS_CONTAINER_HEIGHT, &h)) return false;
-    *px = h / 100.0;
-    return true;
   case GMARK_CSS_UNIT_CQI:
-    if (!v->cq_size(v->cq_user, GMARK_CSS_CONTAINER_INLINE, &i)) return false;
+  case GMARK_CSS_UNIT_CQB: {
+    const GMARK_CSS_Container_Axis axis = unit == GMARK_CSS_UNIT_CQW ? GMARK_CSS_CONTAINER_WIDTH : unit == GMARK_CSS_UNIT_CQH ? GMARK_CSS_CONTAINER_HEIGHT
+        : unit == GMARK_CSS_UNIT_CQI ? GMARK_CSS_CONTAINER_INLINE : GMARK_CSS_CONTAINER_BLOCK;
+    if (!cq_axis(u, axis, &i)) {
+      return false;
+    }
     *px = i / 100.0;
     return true;
-  case GMARK_CSS_UNIT_CQB:
-    if (!v->cq_size(v->cq_user, GMARK_CSS_CONTAINER_BLOCK, &b)) return false;
-    *px = b / 100.0;
-    return true;
-  case GMARK_CSS_UNIT_CQMIN:
-  case GMARK_CSS_UNIT_CQMAX:
-    if (!v->cq_size(v->cq_user, GMARK_CSS_CONTAINER_INLINE, &i) || !v->cq_size(v->cq_user, GMARK_CSS_CONTAINER_BLOCK, &b)) return false;
+  }
+  default:
+    if (!cq_axis(u, GMARK_CSS_CONTAINER_INLINE, &i) || !cq_axis(u, GMARK_CSS_CONTAINER_BLOCK, &b)) {
+      return false;
+    }
     *px = ((unit == GMARK_CSS_UNIT_CQMIN) == (i < b) ? i : b) / 100.0;
     return true;
-  default:
-    return false;
   }
 }
 
@@ -286,11 +303,11 @@ static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
   if (gmark_css_unit_is_absolute(unit)) {
     return gmark_css_unit_to_canonical(unit, 1.0, px);
   }
-  if ((unit == GMARK_CSS_UNIT_CQW || unit == GMARK_CSS_UNIT_CQH || unit == GMARK_CSS_UNIT_CQI || unit == GMARK_CSS_UNIT_CQB || unit == GMARK_CSS_UNIT_CQMIN ||
-          unit == GMARK_CSS_UNIT_CQMAX) &&
-      cq_unit_px(u, unit, px)) {
-    return true;
+  if (u->view) {
+    const bool cq = unit == GMARK_CSS_UNIT_CQW || unit == GMARK_CSS_UNIT_CQH || unit == GMARK_CSS_UNIT_CQI || unit == GMARK_CSS_UNIT_CQB || unit == GMARK_CSS_UNIT_CQMIN || unit == GMARK_CSS_UNIT_CQMAX;
+    return cq ? cq_unit_px(u, unit, px) : view_unit_px(u, unit, px);
   }
+  /* a media query: the initial values, never the document's (Media Queries 5, "Units") */
   switch (unit) {
   case GMARK_CSS_UNIT_EM:
   case GMARK_CSS_UNIT_REM:
@@ -760,9 +777,7 @@ GMARK_CSS_Tristate css_mq_eval_feature(const GMARK_CSS_Media_Environment * e, co
 
 GMARK_CSS_Tristate css_mq_eval_feature_view(const GMARK_CSS_Media_Environment * e, const mq_container_view * view, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n,
     GMARK_CSS_Status * status, const char ** detail) {
-  GMARK_CSS_Media_Environment local = *e;
-  local.default_font_size = view->font_size; /* "Relative length units ... in container query conditions are evaluated based on the computed values of the query container" */
-  return eval_feature(&local, view, in, n, status, detail);
+  return eval_feature(e, view, in, n, status, detail);
 }
 
 /* ---- the machine ------------------------------------------------------------ */

@@ -434,6 +434,9 @@ double css_st_parent_font_px(css_state * st);
 bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px);
 /// The size of one unit as `*num / *den` px (`den` is 1, or 100 for a viewport and a container unit): a length of `n` units is css_exact_mul_div(n, num, den).
 bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double * den);
+/// One relative length unit (not a container query length) in px against a finished style, as a declaration on its element that is not font-affecting reads it: the font-relative units of its own font
+/// and line height, the root-relative ones of its root, `vi` and `vb` in its writing mode, in the environment of its context. What the conditions of `@container` ask of the query container.
+GMARK_CSS_Status css_computed_unit_px(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Unit unit, double * px);
 /// The environment's font query for this element (its computed font properties so far), or the root's.
 void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q);
 

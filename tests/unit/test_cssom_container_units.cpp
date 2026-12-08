@@ -28,6 +28,8 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -606,6 +608,145 @@ TEST(CssomContainerUnitsOom, EveryAllocationOfAReadThroughAContainerFailsCleanly
     }
   }
   EXPECT_GT(failures, 10u);
+}
+
+/* ---- relative units in the conditions of `@container` ---------------------------------------------------------- */
+
+/* A font whose metrics depend on its weight, so that the root's font (400) and the container's (700) answer differently. */
+bool weighed_metric(void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
+  const double base = q->weight == 700 ? 0.7 : 0.4;
+  *px = q->size_px * (base + (metric == GMARK_CSS_METRIC_EX ? 0.0 : metric == GMARK_CSS_METRIC_CH ? 0.05 : metric == GMARK_CSS_METRIC_CAP ? 0.12 : 0.15));
+  return true;
+}
+
+bool weighed_line(void *, const GMARK_CSS_Font_Query * q, double * px) {
+  *px = q->size_px * (q->weight == 700 ? 2.0 : 1.5);
+  return true;
+}
+
+GMARK_CSS_Environment weighed_environment() {
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.font_metric = &weighed_metric;
+  env.normal_line_height = &weighed_line;
+  env.small_viewport = {500, 400};
+  env.large_viewport = {1000, 800};
+  env.dynamic_viewport = {700, 600};
+  return env;
+}
+
+/// A page that asks, for each unit, whether one of it is that many px in a condition of `@container` on `#c`, which is 1000 px wide and 600 px high.
+struct Asked {
+  std::string css;
+  std::vector<std::pair<std::string, std::string>> rows; ///< The custom property of a row, and what the row says.
+  void one(const std::string & unit, const std::string & px, const std::string & rule = "@container") {
+    const std::string name = "--q" + std::to_string(rows.size());
+    const std::string width = rule == "@media" ? "1280px" : "1000px";
+    css += rule + " (min-width: calc(" + width + " + 1" + unit + " - " + px + " - 0.001px)) and (max-width: calc(" + width + " + 1" + unit + " - " + px + " + 0.001px)) { #t { " + name + ": yes } }\n";
+    rows.emplace_back(name, rule + " 1" + unit + " = " + px);
+  }
+  void check(const std::string & page_css) {
+    GMARK_CSS_Environment env = weighed_environment();
+    Page p(html(page_css + css, "<div id=c><div id=t>x</div></div>"), true, [&](GMARK_CSSOM_Config & c) { c.environment = &env; });
+    p.size("#c", 1000, 600);
+    for (const auto & row : rows) {
+      EXPECT_EQ(p.of("#t", row.first), "yes") << row.second;
+    }
+  }
+};
+
+TEST(CssomContainerQueryUnits, FontRelativeUnitsAreThoseOfTheContainerAndRootRelativeOnesTheRoots) {
+  Asked a;
+  a.one("em", "20px");
+  a.one("rem", "10px");
+  a.one("ex", "14px");
+  a.one("ch", "15px");
+  a.one("cap", "16.4px");
+  a.one("ic", "17px");
+  a.one("rex", "4px");
+  a.one("rch", "4.5px");
+  a.one("rcap", "5.2px");
+  a.one("ric", "5.5px");
+  a.one("lh", "40px");   /* `normal` in the container's font */
+  a.one("rlh", "30px");  /* the root's `line-height: 3` */
+  a.check("html { font-size: 10px; line-height: 3 } #c { container-type: size; font-size: 20px; font-weight: 700; line-height: normal }\n");
+}
+
+TEST(CssomContainerQueryUnits, TheLineHeightIsTheContainersComputedValue) {
+  Asked a;
+  a.one("lh", "50px");
+  a.one("rlh", "15px");  /* `normal` in the root's font */
+  a.check("html { font-size: 10px } #c { container-type: size; font-size: 20px; line-height: 2.5 }\n");
+  Asked b;
+  b.one("lh", "7px");
+  b.check("#c { container-type: size; line-height: 7px }\n");
+}
+
+TEST(CssomContainerQueryUnits, ViewportUnitsAreThoseADeclarationOnTheContainerHas) {
+  Asked a;
+  a.one("vw", "10px");
+  a.one("svw", "5px");
+  a.one("lvh", "8px");
+  a.one("dvh", "6px");
+  /* the container is vertical: its inline axis is the viewport's height */
+  a.one("vi", "8px");
+  a.one("vb", "10px");
+  a.one("svi", "4px");
+  a.one("dvb", "7px");
+  a.one("vmin", "8px");
+  a.one("svmax", "5px");
+  /* no container above `#c`: the small viewport, on the axis asked */
+  a.one("cqw", "5px");
+  a.one("cqh", "4px");
+  a.one("cqi", "4px");
+  a.one("cqb", "5px");
+  a.one("cqmin", "4px");
+  a.one("cqmax", "5px");
+  a.check("#c { container-type: size; writing-mode: vertical-rl }\n");
+}
+
+TEST(CssomContainerQueryUnits, EachAxisOfAContainerUnitFallsBackOnItsOwn) {
+  /* `#o` accepts the inline axis alone: in a condition on `#c` below it, cqi is `#o`'s and cqb is the small viewport's */
+  GMARK_CSS_Environment env = weighed_environment();
+  Asked a;
+  a.one("cqi", "2px");
+  a.one("cqb", "4px");
+  a.one("cqmin", "2px");
+  a.one("cqmax", "4px");
+  Page p(html("#o { container-type: inline-size } #c { container-type: size }\n" + a.css, "<div id=o><div id=c><div id=t>x</div></div></div>"), true,
+      [&](GMARK_CSSOM_Config & c) { c.environment = &env; });
+  p.size("#o", 200, 900);
+  p.size("#c", 1000, 600);
+  for (const auto & row : a.rows) {
+    EXPECT_EQ(p.of("#t", row.first), "yes") << row.second;
+  }
+}
+
+TEST(CssomContainerQueryUnits, AFontCallbackThatAnswersWithNoLengthFailsTheReadByName) {
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.font_metric = [](void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, double * px) {
+    *px = -1;
+    return true;
+  };
+  Page p(html("#c { container-type: size } @container (width > 1ex) { #t { --a: yes } }", "<div id=c><div id=t>x</div></div>"), true,
+      [&](GMARK_CSSOM_Config & c) { c.environment = &env; });
+  p.size("#c", 1000, 600);
+  std::string callback;
+  EXPECT_EQ(p.read_status("#t", &callback), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_EQ(callback, "ex");
+}
+
+TEST(CssomContainerQueryUnits, MediaQueriesKeepTheInitialValues) {
+  Asked a;
+  a.one("em", "16px", "@media");
+  a.one("rem", "16px", "@media");
+  a.one("ex", "8px", "@media");
+  a.one("rex", "8px", "@media");
+  a.one("ch", "8px", "@media");
+  a.one("rch", "8px", "@media");
+  a.one("ic", "16px", "@media");
+  a.one("lh", "19.2px", "@media");
+  a.one("rlh", "19.2px", "@media");
+  a.check("html { font-size: 10px; line-height: 3; writing-mode: vertical-rl } #c { container-type: size }\n");
 }
 
 }  // namespace

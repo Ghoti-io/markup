@@ -33,6 +33,7 @@
 
 #include <string.h>
 
+#include "css_compute_internal.h"
 #include "css_container_internal.h"
 #include "css_container_reads.h"
 #include "css_cq_unit.h"
@@ -556,18 +557,6 @@ GMARK_CSS_Status css_cq_resolve(const GMARK_CSS_Conditions * c, GMARK_CSS_Condit
 
 /* ---- the evaluation context --------------------------------------------------------------------------------------- */
 
-static double font_px(const GMARK_CSS_Computed_Style * style, double fallback) {
-  const GMARK_CSS_Value_Set * set = NULL;
-  if (gmark_css_computed_get_by_name(style, "font-size", 9, &set, NULL) != GMARK_CSS_OK) {
-    return fallback;
-  }
-  const GMARK_CSS_Value * v = gmark_css_value_set_root(set);
-  if (v && v->kind == GMARK_CSS_VAL_DIMENSION && v->number > 0) {
-    return v->number; /* a computed length is in px */
-  }
-  return fallback;
-}
-
 static void cq_init(css_cq_ctx * cq, const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo container_pseudo,
     const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle subject) {
   memset(cq, 0, sizeof *cq);
@@ -598,6 +587,13 @@ static bool cq_size_cb(void * user, GMARK_CSS_Container_Axis axis, double * px) 
   css_cq_ctx * cq = user;
   /* the container's own query container is a container the element reads too (and is kept with the answer of the condition) */
   return environment_size(cq->c, cq->call, cq->subject, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, axis, px);
+}
+
+/// A relative unit in a feature value, other than a container query length: as a declaration on the query container reads it.
+static bool unit_px_cb(void * user, GMARK_CSS_Unit unit, double * px, GMARK_CSS_Status * status) {
+  const css_cq_ctx * cq = user;
+  *status = cq->style ? css_computed_unit_px(cq->style, unit, px) : GMARK_CSS_E_UNSUPPORTED;
+  return *status == GMARK_CSS_OK;
 }
 
 GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status, const char ** detail) {
@@ -631,11 +627,11 @@ GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Medi
   mq_container_view view;
   memset(&view, 0, sizeof view);
   view.cq_size = cq_size_cb;
+  view.unit_px = unit_px_cb;
   view.cq_user = cq;
   view.width = cq->size.width;
   view.height = cq->size.height;
   view.inline_horizontal = cq->inline_horizontal;
-  view.font_size = cq->style ? font_px(cq->style, cq->c->env.default_font_size) : cq->c->env.default_font_size;
   return css_mq_eval_feature_view(&cq->c->env, &view, in, n, status, detail);
 }
 

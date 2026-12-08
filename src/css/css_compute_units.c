@@ -374,6 +374,19 @@ bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px) {
   return true;
 }
 
+GMARK_CSS_Status css_computed_unit_px(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Unit unit, double * px) {
+  const GMARK_CSS_Compute_Context * cc = style->cc;
+  css_state st;
+  memset(&st, 0, sizeof st);
+  st.cc = cc;
+  st.env = &cc->env;
+  st.style = (GMARK_CSS_Computed_Style *)style; /* read only: no property is being computed (`current` is 0), so nothing is a font-affecting use and nothing is written */
+  st.element = style->element;
+  st.done = cc->all_done; /* every property of a finished style is there to be read */
+  st.read_only = true;
+  return css_st_unit_px(&st, unit, px) ? GMARK_CSS_OK : st.status;
+}
+
 /* ---- URLs --------------------------------------------------------------------------------------------- */
 
 typedef struct {

@@ -200,13 +200,14 @@ bool css_mq_is_reserved(const char * word, size_t length);
 /// A growable array through the allocator of a list under construction.
 bool css_mq_grow(const GMARK_Allocator * a, void ** array, size_t * cap, size_t count, size_t need, size_t elem);
 
-/// A container's box and font, for evaluating a size feature against it in place of the viewport.
+/// A container's box and units, for evaluating a size feature against it in place of the viewport.
 typedef struct {
   double width, height;      ///< The content box in px.
-  double font_size;          ///< The container's computed font size in px (what `em` is in a feature value).
   bool inline_horizontal;    ///< The container's inline axis is the horizontal one (a horizontal writing mode).
   /** The size of the query container of the container itself on an axis (a `cqw` in a feature value is relative to the container's own query container); false: none, the small viewport. */
   bool (*cq_size)(void * user, GMARK_CSS_Container_Axis axis, double * px);
+  /** One other relative unit in px, "evaluated based on the computed values of the query container" (Conditional 5); false: it cannot be had, `*status` says why. Given `cq_user`. */
+  bool (*unit_px)(void * user, GMARK_CSS_Unit unit, double * px, GMARK_CSS_Status * status);
   void * cq_user;
 } mq_container_view;
 

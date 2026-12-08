@@ -164,7 +164,7 @@ typedef struct {
 typedef struct {
   size_t size;  ///< `sizeof` this struct as the caller's header has it.
   void * user;  ///< Passed to the callbacks.
-  /** The computed style of an element or of its pseudo-element, from which `container-type`, `container-name`, `writing-mode`, `direction`, `font-size` and the custom properties are read. NULL: nothing is a container. */
+  /** The computed style of an element or of its pseudo-element, from which `container-type`, `container-name`, `writing-mode`, `direction` and the custom properties are read, and against which the relative units of a size feature are resolved (its font and line height, its root's, the callbacks and viewports of the context that made it). NULL: nothing is a container. */
   const GMARK_CSS_Computed_Style * (*computed_style)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Pseudo pseudo);
   /** The compute context the caller's styles were computed with. A style query computes the queried value in it, as a declaration of the container (a child of the container's style, so `em` is the
    *  container's font size and `var()` reads its custom properties), and compares it with the container's own computed value; a style belongs to the context that made it, so only the caller can say which.

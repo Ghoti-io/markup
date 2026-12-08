@@ -645,3 +645,7 @@ first-line-parent-gives-the-flow-properties	css_compute.c	cc->meta[i].inherited 
 first-line-parent-loses-the-assumed-marks	css_compute.c	css_style_set_assumed(s, id, css_style_assumed(from, id))	css_style_set_assumed(s, id, css_style_assumed(parent, id))	computedparents
 first-line-parent-not-passed-to-the-computation	cssom_computed.c	so.first_line_parent = first_line;	so.first_line_parent = NULL;	computedparents
 given-parent-style-ignored	cssom_computed.c	given->parent ? given->parent : natural	natural	computedparents
+container-condition-units-are-the-initial-values	css_media_eval.c	return cq ? cq_unit_px(u, unit, px) : view_unit_px(u, unit, px);	if (cq) return cq_unit_px(u, unit, px);	containerunits
+container-condition-unit-fallback-ignores-the-axis	css_media_eval.c	: axis == GMARK_CSS_CONTAINER_INLINE ? GMARK_CSS_UNIT_SVI : GMARK_CSS_UNIT_SVB;	: GMARK_CSS_UNIT_SVW;	containerunits
+container-condition-reads-the-roots-metrics	css_container.c	css_computed_unit_px(cq->style, unit, px)	css_computed_unit_px(cq->style, unit == GMARK_CSS_UNIT_EX ? GMARK_CSS_UNIT_REX : unit, px)	containerunits
+viewport-inline-axis-of-the-wrong-box	css_compute_units.c	const bool vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	const bool vertical = st->style->root.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	containerunits
