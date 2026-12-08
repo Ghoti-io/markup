@@ -247,8 +247,10 @@ TEST(CssRegistryConsolidation, TheHighestLevelOfASeriesGivesTheBaseDefinition) {
 
 TEST(CssRegistryConsolidation, NewValuesExtendTheBaseInSeriesOrder) {
   const GMARK_CSS_Registry * r = shared();
-  // css-sizing gives `auto | <box-size>`; css-anchor-position adds `<anchor-size()>`
-  EXPECT_EQ(str(info(r, "width").grammar), "auto | <box-size> | <anchor-size()>");
+  // css-sizing gives `auto | <box-size>`; css-anchor-position adds `<anchor-size()>`, and tools/css/consolidate.tsv the name content uses for `stretch`
+  EXPECT_EQ(str(info(r, "width").grammar), "auto | <box-size> | -webkit-fill-available | <anchor-size()>");
+  EXPECT_EQ(str(info(r, "max-block-size").grammar), "none | <box-size> | -webkit-fill-available | <anchor-size()>");
+  EXPECT_EQ(str(info(r, "column-width").grammar).find("-webkit-fill-available"), std::string::npos);
   // css-display, then css-grid-3 and mathml-core append (series alphabetical: css-grid before mathml-core)
   const std::string display = str(info(r, "display").grammar);
   EXPECT_NE(display.find("<display-box> | <display-legacy> | grid-lanes | inline-grid-lanes | <display-outside> || [ <display-inside> | math ]"),

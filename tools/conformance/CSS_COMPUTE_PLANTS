@@ -1,4 +1,4 @@
-# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width and of the `font-size` keywords, each seen to fail. Columns (tab separated): name, file under src/css/,
+# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords and of `-webkit-fill-available`, each seen to fail. Columns (tab separated): name, file under src/css/,
 # the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_COMPUTE_PROGRAMS that must fail.
 rule-width-inside-repeat-skipped	css_compute_algo.c	if (in->kind == GMARK_CSS_VAL_LIST || is_repeat_function(in)) {	if (in->kind == GMARK_CSS_VAL_LIST) {	compute
 rule-width-zeroed	css_compute_algo.c	css_v_dimension(out, c->snap ? snap_border(st, px) : px, GMARK_CSS_UNIT_PX);	css_v_dimension(out, c->snap ? 0.0 : px, GMARK_CSS_UNIT_PX);	compute
@@ -10,3 +10,5 @@ size-keywords-of-a-keyframe-in-standards-mode	css_anim_sample.c	css_style_option
 compute-style-without-the-mode	css_compute.c	context->has_iface ? &context->iface : NULL, NULL, false, false, quirks, out, result);	context->has_iface ? &context->iface : NULL, NULL, false, false, false, out, result);	compute
 compute-element-without-the-mode	css_compute.c	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, quirks, &cur, &r);	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, false, &cur, &r);	compute
 style-query-value-in-standards-mode	css_container_style.c	cq->style && cq->style->quirks, &child, &cr);	false, &child, &cr);	ua
+fill-available-is-not-stretch	css_compute_algo.c	  if (kw(v, "-webkit-fill-available")) {\n    return "stretch";	  if (kw(v, "-webkit-fill-available")) {\n    return NULL;	fixes
+fill-available-stays-a-calc-size-basis	css_compute_algo.c	    return build_calc_size_basis(a, m, root, out_root);	    return GMARK_CSS_OK;	fixes

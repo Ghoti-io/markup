@@ -2183,6 +2183,11 @@ static const char * align_alias(const GMARK_CSS_Value * v, const char * property
   if (strcmp(property, "writing-mode") == 0 || strcmp(property, "text-orientation") == 0) {
     return v->kind == GMARK_CSS_VAL_KEYWORD ? css_flow_legacy_keyword(property, &v->text) : NULL;
   }
+  /* `-webkit-fill-available`, which only the sizing properties take (tools/css/consolidate.tsv), is the name content uses for `stretch`: the specified value keeps it, as both pinned
+     browsers do, and the computed value is `stretch`, as Chromium's is */
+  if (kw(v, "-webkit-fill-available")) {
+    return "stretch";
+  }
   /* `inline-axis` and `block-axis` of the legacy box are `horizontal` and `vertical` in the computed value of both pinned browsers, whatever the writing mode */
   if (strcmp(property, "-webkit-box-orient") == 0) {
     return kw(v, "inline-axis") ? "horizontal" : kw(v, "block-axis") ? "vertical" : NULL;
@@ -2214,6 +2219,57 @@ static bool align_has_legacy(const GMARK_CSS_Value * v) {
     }
   }
   return false;
+}
+
+/// Whether a value is a `calc-size()` with a basis.
+static bool is_calc_size(const GMARK_CSS_Value * v) {
+  static const char name[] = "calc-size";
+  if (v->kind != GMARK_CSS_VAL_FUNCTION || !v->child_count || v->text.length != sizeof name - 1) {
+    return false;
+  }
+  for (size_t i = 0; i < sizeof name - 1; i++) {
+    if ((v->text.data[i] | 0x20) != (name[i] | 0x20)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Whether the first child of a value leads to a calc-size()'s basis: the function itself, and the list of its arguments.
+static bool leads_to_basis(const GMARK_CSS_Value * v) {
+  return is_calc_size(v) || (v->kind == GMARK_CSS_VAL_LIST && v->child_count);
+}
+
+/* The basis of a calc-size() may itself be a calc-size(): the alias at the end of the chain is replaced, and each function above it is copied, so that no consumer of a computed value
+   meets the older name. */
+static GMARK_CSS_Status build_calc_size_basis(ab * a, const css_pmeta * m, const GMARK_CSS_Value * root, GMARK_CSS_Value ** out_root) {
+  const GMARK_CSS_Value * basis = root;
+  while (leads_to_basis(basis)) {
+    basis = &basis->children[0];
+  }
+  const char * to = basis->kind == GMARK_CSS_VAL_KEYWORD ? align_alias(basis, m->name) : NULL;
+  if (!to) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Value * top = css_vb_value(&a->vb);
+  if (!top) {
+    return a->vb.status;
+  }
+  *top = *root;
+  GMARK_CSS_Value * at = top;
+  while (leads_to_basis(at)) {
+    GMARK_CSS_Value * kids = css_vb_values(&a->vb, at->child_count);
+    if (!kids) {
+      return a->vb.status;
+    }
+    memcpy(kids, at->children, at->child_count * sizeof *kids);
+    at->children = kids;
+    at = &kids[0];
+  }
+  at->atom = 0;
+  css_v_keyword(&a->vb, at, to);
+  *out_root = top;
+  return a->vb.status;
 }
 
 static GMARK_CSS_Status build_align_keyword(css_state * st, ab * a, const GMARK_CSS_Value_Set * bt, const GMARK_CSS_Value * root, const css_pmeta * m,
@@ -2264,6 +2320,9 @@ static GMARK_CSS_Status build_align_keyword(css_state * st, ab * a, const GMARK_
     css_v_keyword(&a->vb, one, to);
     *out_root = one;
     return a->vb.status;
+  }
+  if (is_calc_size(root)) {
+    return build_calc_size_basis(a, m, root, out_root);
   }
   if (root->kind != GMARK_CSS_VAL_LIST) {
     return GMARK_CSS_OK;

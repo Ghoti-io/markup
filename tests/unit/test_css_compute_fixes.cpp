@@ -616,4 +616,50 @@ TEST(CssComputeEdges, TheRequiredPropertiesWhoseGrammarsThePinLeavesUnresolvedCo
   gmark_css_serialize_buffer_free(nullptr, text);
 }
 
+const char * const kSizingProperties[] = {"width", "height", "inline-size", "block-size", "min-width", "min-height", "min-inline-size", "min-block-size",
+    "max-width", "max-height", "max-inline-size", "max-block-size"};
+
+/// The specified value of a declaration as it is written back, or "invalid".
+std::string specified(const std::string & name, const std::string & value) {
+  GMARK_CSS_Registry * registry = nullptr;
+  EXPECT_EQ(gmark_css_registry_new(nullptr, &registry), GMARK_CSS_OK);
+  GMARK_CSS_Property_Value pv;
+  EXPECT_EQ(gmark_css_parse_property_text(registry, name.data(), name.size(), value.data(), value.size(), nullptr, &pv), GMARK_CSS_OK);
+  std::string out = "invalid";
+  if (pv.outcome == GMARK_CSS_PROP_RESULT_VALID && pv.set) {
+    char * text = nullptr;
+    size_t n = 0;
+    EXPECT_EQ(gmark_css_serialize_value_buffer(gmark_css_value_set_root(pv.set), nullptr, &text, &n), GMARK_CSS_OK);
+    out.assign(text, n);
+    gmark_css_serialize_buffer_free(nullptr, text);
+  }
+  gmark_css_property_value_free(&pv);
+  gmark_css_registry_free(registry);
+  return out;
+}
+
+TEST(CssComputeEdges, WebkitFillAvailableIsKeptAsWrittenAndComputesToStretch) {
+  for (const char * property : kSizingProperties) {
+    SCOPED_TRACE(property);
+    const std::string p = property;
+    // the specified value keeps the name, lowercased, as both browsers write it; the computed value is the keyword it stands for
+    EXPECT_EQ(specified(p, "-WebKit-Fill-Available"), "-webkit-fill-available");
+    EXPECT_EQ(root_computed(p + ": -webkit-fill-available", property), "stretch");
+    EXPECT_EQ(root_computed("--k: -webkit-fill-available; " + p + ": var(--k)", property), "stretch");
+    EXPECT_EQ(computed(p + ": -webkit-fill-available", p + ": inherit", property), "stretch");
+    EXPECT_EQ(root_computed(p + ": calc-size(-webkit-fill-available, size)", property), "calc-size(stretch, size)");
+    EXPECT_EQ(root_computed(p + ": calc-size(calc-size(-webkit-fill-available, size), size * 2)", property), root_computed(p + ": calc-size(calc-size(stretch, size), size * 2)", property));
+    // the other vendor's name is not one of ours (Chromium does not take it either)
+    EXPECT_EQ(specified(p, "-moz-available"), "invalid");
+    EXPECT_EQ(specified(p, "fill-available"), "invalid");
+  }
+}
+
+TEST(CssComputeEdges, WebkitFillAvailableIsOnlyOfTheSizingProperties) {
+  for (const char * property : {"flex-basis", "column-width", "margin-left", "top", "grid-template-columns"}) {
+    EXPECT_EQ(specified(property, "-webkit-fill-available"), "invalid") << property;
+  }
+  EXPECT_EQ(specified("flex", "1 1 -webkit-fill-available"), "invalid");
+}
+
 } // namespace

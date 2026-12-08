@@ -163,7 +163,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {2, 0, 0, 1, 0, 0, 0}, /* baseline-shift */
   {1, 0, 0, 0, 0, 0, 0}, /* baseline-source */
   {1, 0, 0, 1, 0, 0, 0}, /* block-ellipsis */
-  {2, 0, 0, 0, 0, 0, 0}, /* block-size */
+  {3, 40, 0, 0, 0, 0, 0}, /* block-size */
   {4, 0, 3, 0, 0, 0, 0}, /* block-step */
   {1, 0, 0, 0, 0, 0, 0}, /* block-step-align */
   {1, 0, 0, 0, 0, 0, 0}, /* block-step-insert */
@@ -451,7 +451,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {2, 0, 0, 0, 0, 0, 0}, /* grid-template-columns */
   {2, 0, 0, 0, 0, 0, 0}, /* grid-template-rows */
   {1, 0, 0, 1, 0, 0, 0}, /* hanging-punctuation */
-  {2, 0, 0, 1, 0, 0, 0}, /* height */
+  {3, 40, 0, 1, 0, 0, 0}, /* height */
   {1, 0, 0, 1, 0, 0, 0}, /* hyphenate-character */
   {3, 22, 0, 1, 0, 0, 0}, /* hyphenate-limit-chars */
   {1, 0, 0, 1, 0, 0, 0}, /* hyphenate-limit-last */
@@ -465,7 +465,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* initial-letter */
   {1, 0, 0, 1, 0, 0, 0}, /* initial-letter-align */
   {2, 0, 0, 1, 0, 0, 0}, /* initial-letter-wrap */
-  {2, 0, 0, 0, 0, 0, 0}, /* inline-size */
+  {3, 40, 0, 0, 0, 0, 0}, /* inline-size */
   {1, 0, 0, 1, 0, 0, 0}, /* inline-sizing */
   {1, 0, 0, 0, 0, 0, 0}, /* input-security */
   {4, 0, 1, 0, 0, 0, 0}, /* inset */
@@ -538,18 +538,18 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {3, 16, 0, 1, 0, 0, 0}, /* math-depth */
   {1, 0, 0, 1, 0, 0, 0}, /* math-shift */
   {1, 0, 0, 1, 0, 0, 0}, /* math-style */
-  {2, 0, 0, 0, 0, 0, 0}, /* max-block-size */
-  {2, 0, 0, 0, 0, 0, 0}, /* max-height */
-  {2, 0, 0, 0, 0, 0, 0}, /* max-inline-size */
+  {3, 40, 0, 0, 0, 0, 0}, /* max-block-size */
+  {3, 40, 0, 0, 0, 0, 0}, /* max-height */
+  {3, 40, 0, 0, 0, 0, 0}, /* max-inline-size */
   {1, 0, 0, 0, 0, 0, 0}, /* max-lines */
   {4, 0, 2, 0, 0, 0, 0}, /* max-size */
-  {2, 0, 0, 0, 0, 0, 0}, /* max-width */
-  {2, 0, 0, 0, 0, 0, 0}, /* min-block-size */
-  {2, 0, 0, 0, 0, 0, 0}, /* min-height */
-  {2, 0, 0, 0, 0, 0, 0}, /* min-inline-size */
+  {3, 40, 0, 0, 0, 0, 0}, /* max-width */
+  {3, 40, 0, 0, 0, 0, 0}, /* min-block-size */
+  {3, 40, 0, 0, 0, 0, 0}, /* min-height */
+  {3, 40, 0, 0, 0, 0, 0}, /* min-inline-size */
   {1, 0, 0, 0, 0, 0, 0}, /* min-intrinsic-sizing */
   {4, 0, 2, 0, 0, 0, 0}, /* min-size */
-  {2, 0, 0, 0, 0, 0, 0}, /* min-width */
+  {3, 40, 0, 0, 0, 0, 0}, /* min-width */
   {1, 0, 0, 0, 0, 0, 0}, /* mix-blend-mode */
   {1, 0, 0, 0, 0, 0, 0}, /* nav-down */
   {1, 0, 0, 0, 0, 0, 0}, /* nav-left */
@@ -846,7 +846,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 1, 0, 0, 0}, /* white-space-collapse */
   {1, 0, 0, 1, 0, 0, 0}, /* white-space-trim */
   {1, 0, 0, 1, 0, 0, 0}, /* widows */
-  {2, 0, 0, 1, 0, 0, 0}, /* width */
+  {3, 40, 0, 1, 0, 0, 0}, /* width */
   {1, 0, 0, 0, 0, 0, 0}, /* will-change */
   {1, 0, 0, 1, 0, 0, 0}, /* window-drag */
   {1, 0, 0, 1, 0, 0, 0}, /* word-break */

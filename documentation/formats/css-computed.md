@@ -315,6 +315,16 @@ Where the engines differ: Chromium takes a negative `-webkit-box-flex` and Firef
 `gmark_css_computed_is_vertical_webkit_box()` says whether `display` was specified as a legacy box and the box is vertical, which is the condition under which `continue: -webkit-legacy` takes
 effect (CSS Overflow 4). A layout clamps lines when the computed `continue` is `collapse` or `discard`, or is `-webkit-legacy` and that function is true.
 
+## `-webkit-fill-available`
+
+`width`, `height`, `inline-size`, `block-size` and their `min-` and `max-` forms take `-webkit-fill-available`, the name content used for `stretch` before there was one. CSS Sizing 4 as pinned
+does not name it. The specified value keeps the name (`el.style.width` reads back what was written, as in Chromium 156 and Firefox 158) and the **computed value is `stretch`**, as a `calc-size()`
+basis too (Chromium keeps the name inside `calc-size()`), so a layout reads one keyword.
+
+- Chromium takes it in all twelve properties; Firefox in `width`, `height`, `inline-size` and `block-size`.
+- `flex-basis` does not take it (Chromium refuses it there; Firefox takes it), nor does `column-width`.
+- `-moz-available` and `fill-available` are not taken.
+
 ## How a value is computed
 
 Every property of the pin has a **class** (`gmark_css_compute_class()`), taken from the sentence the pin gives for its computed value and held by a

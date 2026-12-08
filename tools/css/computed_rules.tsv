@@ -21,6 +21,7 @@ background-position-x	algorithm	POSITION_AXIS	exact	-	A list, each item consisti
 background-position-y	algorithm	POSITION_AXIS	exact	-	A list, each item consisting of: an offset given as a computed <length-percentage> value, plus an origin keyword
 background-repeat	algorithm	REPEAT	exact	-	list, each item a pair of keywords, one per dimension
 background-size	algorithm	BG_SIZE	exact	-	list, each item a pair of sizes (one per axis) each represented as either a keyword or a computed <length-percentage> value
+block-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 border-block-end-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
 border-block-start-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
 border-bottom-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
@@ -74,8 +75,10 @@ font-variation-settings	algorithm	SHAPE	exact	-	the keyword normal or a list, ea
 font-weight	algorithm	FONT_WEIGHT	exact	-	a number, see below
 font-width	algorithm	FONT_WIDTH	exact	-	a percentage, see below
 grid-template-areas	algorithm	SHAPE	exact	-	the keyword none or a list of string values
+height	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 hyphenate-limit-chars	algorithm	HYPHENATE_CHARS	exact	-	three values, each either the auto keyword or an integer
 image-orientation	algorithm	IMAGE_ORIENTATION	exact	-	the specified keyword, or an <angle>, rounded and normalized (see text), plus optionally a flip keyword
+inline-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 justify-content	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-align/: flex-start: A legacy value alias for flow-start.
 justify-items	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-align/: flex-start: A legacy value alias for flow-start.
 justify-self	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-align/: flex-start: A legacy value alias for flow-start.
@@ -87,6 +90,14 @@ mask-image	algorithm	SHAPE	exact	-	list, each item the keyword none, a computed 
 mask-position	algorithm	POSITION	exact	-	list, each item consists of two keywords representing the origin and two offsets from that origin, each given as an absolute length (if given a <length>), otherwise as a percentage.
 mask-repeat	algorithm	REPEAT	exact	-	list, each item a pair of keywords, one per dimension
 math-depth	algorithm	MATH_DEPTH	exact	-	an integer, see below
+max-block-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
+max-height	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
+max-inline-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
+max-width	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
+min-block-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
+min-height	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
+min-inline-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
+min-width	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 object-position	algorithm	POSITION	exact	-	as for background-position
 offset-anchor	algorithm	POSITION	exact	-	the auto keyword or a computed <position>
 offset-path	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-shapes-1/: All <basic-shape-rect> functions compute to the equivalent inset() function.
@@ -132,6 +143,7 @@ voice-volume	algorithm	VOICE_VOLUME	exact	-	silent, or a keyword value and optio
 voice-family	algorithm	VOICE_FAMILY	exact	neutral	draft:https://drafts.csswg.org/css-speech-1/: If a sequence of identifiers is given as a voice name, the computed value is the name converted to a string by joining all the identifiers in the sequence by single spaces.
 voice-pitch	algorithm	VOICE_PITCH	partial: a keyword with an offset, or an offset by itself, needs the voice's frequency table (GMARK_CSS_E_UNSUPPORTED naming the property); a keyword by itself and a frequency with `absolute` are computed	-	one of the predefined pitch keywords if only the keyword is specified by itself, otherwise an absolute frequency calculated by converting the keyword value (if any) to a fixed frequency based on the current voice-family and by applying the specified relative offset (if any)
 voice-range	algorithm	VOICE_PITCH	partial: a keyword with an offset, or an offset by itself, needs the voice's frequency table (GMARK_CSS_E_UNSUPPORTED naming the property); a keyword by itself and a frequency with `absolute` are computed	-	one of the predefined pitch keywords if only the keyword is specified by itself, otherwise an absolute frequency calculated by converting the keyword value (if any) to a fixed frequency based on the current voice-family and by applying the specified relative offset (if any)
+width	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 word-spacing	algorithm	WORD_SPACING	exact	-	draft:https://www.w3.org/TR/css-text-3/: an absolute length (the Property Index gives that as the computed value of word-spacing, and normal is no additional spacing)
 wrap-flow	algorithm	WRAP_FLOW	exact	-	as specified except for element’s whose float computed value is not none, in which case the computed value is auto.
 writing-mode	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-writing-modes-4/: UAs that wish to support these values in the context of CSS must compute them as follows
