@@ -60,7 +60,9 @@
  * container size queries on that axis"; for a pseudo-element the originating element is one, except `::scroll-marker-group` and `::scroll-button()`), reading `container-type` from the styles it
  * computes, and asks the `content_box` callback of the conditions object it evaluates with (GMARK_CSS_Conditions_Options::container) for that container's size: the same call that answers an
  * `@container (width > ...)` condition.
- * - No eligible container, or one `content_box` returns `false` for (it has no principal box): the small viewport of the environment, for that axis.
+ * - A container `content_box` returns `false` for has no principal box (`display: contents`, an inline box, a table row): it accepts no size queries, so the search goes on above it, as both
+ *   browsers do. (An `@container` condition that selects it is unknown.)
+ * - No eligible container: the small viewport of the environment, for that axis.
  * - An eligible container and **no `content_box` callback** (a caller with no layout): the read is GMARK_CSS_E_UNSUPPORTED naming `container.size`. Nothing is guessed. A color whose channel uses
  *   such a unit stays as written.
  *

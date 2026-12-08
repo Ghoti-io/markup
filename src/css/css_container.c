@@ -916,23 +916,26 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
       const bool want_inline = axis == GMARK_CSS_CONTAINER_INLINE;
       const bool horizontal = inline_axis ? (want_inline == cq.inline_horizontal) : axis == GMARK_CSS_CONTAINER_WIDTH;
       const bool contained = (cq.types & GMARK_CSS_CONTAINER_TYPE_SIZE) || horizontal == cq.inline_horizontal;
-      if (!contained) {
-        cur = a; /* an inline-size container does not accept the other axis: look further up, which for a pseudo-element begins at its element */
-        from = ap != GMARK_CSS_CONTAINER_NO_PSEUDO;
-        continue;
+      if (contained) {
+        /* the length is this container's size if it has a box, and the element reads it either way: a box that appears changes the answer (an out of memory here is kept in the report, which
+           says it is incomplete, and fails the computation) */
+        (void)css_cq_note(call, subject, a, (uint8_t)ap, GMARK_CSS_CONTAINER_READ_UNIT);
+        GMARK_CSS_Container_Metrics m;
+        if (!c->container.content_box) {
+          *status = GMARK_CSS_E_UNSUPPORTED;
+          answer = CSS_CQ_UNIT_FAILED;
+          break;
+        }
+        if (c->container.content_box(c->container.user, a, ap, &m)) {
+          *px = horizontal ? m.width : m.height;
+          answer = CSS_CQ_UNIT_SIZE;
+          break;
+        }
       }
-      /* the length is this container's size, whether or not it has a box: the element reads it (an out of memory here is kept in the report, which says it is incomplete, and fails the computation) */
-      (void)css_cq_note(call, subject, a, (uint8_t)ap, GMARK_CSS_CONTAINER_READ_UNIT);
-      GMARK_CSS_Container_Metrics m;
-      if (!c->container.content_box) {
-        *status = GMARK_CSS_E_UNSUPPORTED;
-        answer = CSS_CQ_UNIT_FAILED;
-      }
-      else if (c->container.content_box(c->container.user, a, ap, &m)) {
-        *px = horizontal ? m.width : m.height;
-        answer = CSS_CQ_UNIT_SIZE;
-      }
-      break;
+      /* an inline-size container does not accept the other axis, and a container with no principal box accepts none (a `@container` condition on it is unknown): look further up, which for a
+         pseudo-element begins at its element */
+      cur = a;
+      from = ap != GMARK_CSS_CONTAINER_NO_PSEUDO;
     }
   }
   if (call == &local) {

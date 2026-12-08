@@ -139,7 +139,7 @@ TEST(CssomContainerUnits, WithNoContainerAUnitIsOfTheSmallViewport) {
   EXPECT_EQ(p.boxes.asked, 0u);
 }
 
-TEST(CssomContainerUnits, AnAxisWithNoContainerFallsBackAloneAndSoDoesAContainerWithNoBox) {
+TEST(CssomContainerUnits, AnAxisWithNoContainerFallsBackAloneAndSoDoesTheOnlyContainerWithNoBox) {
   Page p(html(std::string("#i { container-type: inline-size } ") + kUnits, kNested));
   p.size("#i", 400, 300);
   EXPECT_EQ(p.six(), "4px 8px 4px 8px 4px 8px");
@@ -147,6 +147,22 @@ TEST(CssomContainerUnits, AnAxisWithNoContainerFallsBackAloneAndSoDoesAContainer
   p.boxes.of.clear();
   gmark_cssom_document_containers_changed(p.d());
   EXPECT_EQ(p.six(), "12.8px 8px 12.8px 8px 8px 12.8px");
+}
+
+/* Conditional 5: "The query container for each axis is the nearest ancestor container that accepts container size queries on that axis", and a size feature of a container with no principal
+   box is unknown, so such a container accepts none: both browsers give the units of the container above it, while a condition that selects it stays unknown. */
+TEST(CssomContainerUnits, AContainerWithNoBoxAcceptsNoSizeQueriesSoTheSearchGoesOnAboveIt) {
+  Page p(html(std::string("#o, #i { container-type: size } @container (width > 0px) { #t { --q: yes } } @container not (width > 0px) { #t { --q: no } } ") + kUnits, kNested));
+  p.size("#o", 800, 600);
+  EXPECT_EQ(p.six(), "8px 6px 8px 6px 6px 8px") << "`#i` has no box: `#o` answers";
+  EXPECT_EQ(p.of("#t", "--q"), "") << "the condition selects `#i` and is unknown";
+  p.size("#i", 400, 300);
+  gmark_cssom_document_containers_changed(p.d());
+  EXPECT_EQ(p.six(), "4px 3px 4px 3px 3px 4px");
+  EXPECT_EQ(p.of("#t", "--q"), "yes");
+  p.boxes.of.clear();
+  gmark_cssom_document_containers_changed(p.d());
+  EXPECT_EQ(p.six(), "12.8px 8px 12.8px 8px 8px 12.8px") << "neither has a box";
 }
 
 /* A caller with no layout: no `content_box`. Where nothing is a container the viewport is the answer the specification gives; where something is, only the caller knows its size. */
