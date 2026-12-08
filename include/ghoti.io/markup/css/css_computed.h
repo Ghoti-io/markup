@@ -258,7 +258,12 @@ typedef struct {
  * @param out Receives the context; written only on success. Not NULL.
  * @param result NULL, or filled.
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL argument, an environment that does not pass gmark_css_environment_check(), the result says which
- *   field); GMARK_CSS_E_OOM; GMARK_CSS_E_INTERNAL (the generated tables and the registry disagree).
+ *   field); GMARK_CSS_E_OOM; GMARK_CSS_E_INTERNAL (the generated tables and the registry disagree); the status of a grammar limit
+ *   (GMARK_CSS_E_LIMIT_DEFINITION_NODES, GMARK_CSS_E_LIMIT_DEFINITION_DEPTH, GMARK_CSS_E_LIMIT_DEFINITION and the others of
+ *   css_grammar.h) when the grammar of a longhand does not fit the limits the registry was made under: the result's `property` and `name` say
+ *   which was found first. A context needs the initial value of every longhand. A shorthand whose grammar does not fit does not stop it
+ *   (its declarations are unjudgeable, as in a style sheet). The status of a match limit (GMARK_CSS_E_LIMIT_WORK and the others)
+ *   when an initial value cannot be parsed under the registry's match options.
  */
 GMARK_API GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * registry, const GMARK_CSS_Environment * env,
     const GMARK_CSS_Compute_Options * options, GMARK_CSS_Compute_Context ** out, GMARK_CSS_Compute_Result * result);

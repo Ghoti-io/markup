@@ -620,3 +620,5 @@ marker-content-of-any-element-is-kept	css_style.c	  const bool no_marker = paren
 marker-content-is-none-for-a-list-item-too	css_style.c	!css_computed_is_list_item(parent_style, context->pid[CSS_P_DISPLAY]);	!(0 && css_computed_is_list_item(parent_style, context->pid[CSS_P_DISPLAY]));	computed
 container-with-no-box-ends-the-search	css_container.c	          answer = CSS_CQ_UNIT_SIZE;\n          break;\n        }	          answer = CSS_CQ_UNIT_SIZE;\n          break;\n        }\n        break;	containerunits
 imported-sheets-at-rules-not-read	cssom_snapshot.c	st = read_levels(rd, r->import_sheet, inner, levels - 1);	(void)inner;	importrules
+context-made-over-a-longhand-with-no-grammar	css_compute.c	if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status != GMARK_CSS_E_GRAMMAR) {	if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status == GMARK_CSS_E_GRAMMAR) {	registrylimits
+match-limit-of-an-initial-value-swallowed	css_compute.c	return st == GMARK_CSS_E_UNSUPPORTED ? GMARK_CSS_OK : st;	return st == GMARK_CSS_E_OOM ? st : GMARK_CSS_OK;	registrylimits

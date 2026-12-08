@@ -28,3 +28,4 @@ canon	test_css_property_canon.cpp
 computedversion	test_cssom_computed_version.cpp
 containerunits	test_cssom_container_units.cpp
 importrules	test_cssom_import_at_rules.cpp
+registrylimits	test_css_compute_registry_limits.cpp

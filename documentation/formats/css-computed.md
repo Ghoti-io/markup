@@ -546,6 +546,10 @@ its own status; so are a block's declarations and the bytes its text may take (`
 code, every allocation goes through the allocator the caller gave (a failure is `GMARK_CSS_E_OOM` with nothing returned and nothing left behind), a
 context is immutable and may be shared by threads that each compute their own styles, and a style may be read by any number of threads.
 
+The limits of the registry reach the context too. It holds the initial value of every longhand, so when the grammar of one does not fit the registry's grammar limits, or an initial value
+cannot be parsed under its match limits, `gmark_css_compute_context_new()` returns the status of that limit (`GMARK_CSS_E_LIMIT_DEFINITION_NODES`, `GMARK_CSS_E_LIMIT_WORK` and so on) and the result
+names the property it found first. With the default options every grammar fits. A shorthand that does not fit does not stop a context.
+
 ## What this layer does not do
 
 It does not match selectors or run the cascade (the cascade layer does, and hands this one the winning declarations); it does not convert colors, lay anything out or compute used values.

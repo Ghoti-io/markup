@@ -522,6 +522,9 @@ the library treats the declaration the same in both: a style sheet and the casca
 (`unjudgeable_preserved` counts those a parse kept). The first is `GMARK_CSS_Registry_Options::grammar` with limits that a built-in grammar does not fit. The second is a shorthand the library can
 check and cannot split (a registered shorthand whose hook says so).
 
+A compute context is a stricter reader: it needs the initial value of every longhand, so `gmark_css_compute_context_new()` over a registry whose limits leave a longhand without a
+grammar returns that limit's status, naming the longhand (@ref format_css_computed, "Limits"). The computed style of a CSSOM document over such a registry is refused the same way.
+
 ## Normative references
 
 - The data: `w3c/webref`, `curated`, `ed/css` and `ed/dfns/css-values-{3,4,5}.json`.

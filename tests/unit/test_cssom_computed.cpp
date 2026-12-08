@@ -80,6 +80,14 @@ TEST(CssomComputed, ARenderedElementHasEverySupportedLonghandAndNothingElse) {
   }
 }
 
+/* A document over a registry whose limits leave longhands without a grammar cannot compute a style, and says it is the limit. */
+TEST(CssomComputed, ARegistryWhoseLimitsALonghandDoesNotFitIsTheLimitsStatus) {
+  Cs m(kPage, use_font_unjudged_registry);
+  GMARK_CSS_Computed_Style * style = nullptr;
+  EXPECT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#a"), nullptr, 0, &style), GMARK_CSS_E_LIMIT_DEFINITION_NODES);
+  EXPECT_EQ(style, nullptr);
+}
+
 /* The same step: "in lexicographical order". Custom properties come after, "all the custom properties whose computed value for obj is not the guaranteed-invalid value". */
 TEST(CssomComputed, TheLonghandsAreInLexicographicOrderAndTheCustomPropertiesFollow) {
   Cs m("<!DOCTYPE html><html><head><style>#a{--b:2; --a:1; --c:var(--missing)}</style></head><body><p id=a>x</p></body></html>");

@@ -683,7 +683,8 @@ static GMARK_CSS_Property_Id find_named(const GMARK_CSS_Registry * registry, con
   return gmark_css_registry_find_property(registry, name, strlen(name));
 }
 
-/// Parse a property's initial value text into a set; NULL (OK) when it has none that parses.
+/// Parse a property's initial value text into a set; NULL (OK) when it has none that parses. A limit of the registry's match options is the caller's to hear of: a value left
+/// out for it would be a context that computes wrong styles without saying so.
 static GMARK_CSS_Status parse_initial(const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Property_Id id, const char * text, size_t length,
     GMARK_CSS_Value_Set ** out) {
   *out = NULL;
@@ -697,15 +698,39 @@ static GMARK_CSS_Status parse_initial(const GMARK_CSS_Compute_Context * cc, GMAR
   GMARK_CSS_Property_Value pv;
   memset(&pv, 0, sizeof pv);
   GMARK_CSS_Status st = gmark_css_parse_property_text(cc->registry, info.name, info.name_length, text, length, &po, &pv);
-  if (st == GMARK_CSS_E_OOM) {
-    return st;
-  }
   if (st == GMARK_CSS_OK && pv.outcome == GMARK_CSS_PROP_RESULT_VALID) {
     *out = pv.set;
     pv.set = NULL;
   }
   gmark_css_property_value_free(&pv);
-  return GMARK_CSS_OK;
+  /* GMARK_CSS_E_UNSUPPORTED: a property whose grammar the pin leaves open */
+  return st == GMARK_CSS_E_UNSUPPORTED ? GMARK_CSS_OK : st;
+}
+
+/// Name the property a context could not be made for.
+static void result_name_property(GMARK_CSS_Compute_Result * result, GMARK_CSS_Property_Id id, const css_pmeta * m, const char * detail) {
+  if (!result) {
+    return;
+  }
+  result->property = id;
+  const size_t n = m->name_length < sizeof result->name - 1 ? m->name_length : sizeof result->name - 1;
+  memcpy(result->name, m->name, n);
+  result->name[n] = '\0';
+  result->detail = detail;
+}
+
+/// Whether a longhand's grammar was left uncompiled by a limit of the registry (a gap of the pin, a text that is no definition, is GMARK_CSS_E_GRAMMAR and is tolerated). The
+/// context cannot hold the initial value of such a property, so it is not made: `*limit` is the status of the limit, GMARK_CSS_OK when the grammar is as good as it can be.
+static GMARK_CSS_Status longhand_limit(const GMARK_CSS_Registry * registry, GMARK_CSS_Property_Id id, GMARK_CSS_Status * limit) {
+  GMARK_CSS_Grammar_State state = GMARK_CSS_GRAMMAR_NOT_COMPILED;
+  GMARK_CSS_Grammar_Result grammar;
+  memset(&grammar, 0, sizeof grammar);
+  *limit = GMARK_CSS_OK;
+  const GMARK_CSS_Status st = gmark_css_registry_property_state(registry, id, &state, &grammar);
+  if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status != GMARK_CSS_E_GRAMMAR) {
+    *limit = grammar.status;
+  }
+  return st;
 }
 
 static void state_init(css_state * st, const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Compute_Result * res) {
@@ -900,6 +925,18 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
     m->klass = (uint8_t)gmark_css_compute_class(registry, id, &algo, &partial);
     m->algo = (uint8_t)algo;
     m->flags = partial ? CSS_TBL_COMPUTE_PARTIAL : 0;
+    if (m->shorthand || m->alias_of) {
+      continue;
+    }
+    GMARK_CSS_Status limit = GMARK_CSS_OK;
+    const GMARK_CSS_Status state_status = longhand_limit(registry, id, &limit);
+    if (state_status != GMARK_CSS_OK || limit != GMARK_CSS_OK) {
+      if (limit != GMARK_CSS_OK) {
+        result_name_property(result, id, m, "the grammar of a longhand does not fit the grammar limits of the registry");
+      }
+      gmark_css_compute_context_free(cc);
+      return result_done(result, state_status != GMARK_CSS_OK ? state_status : limit);
+    }
   }
   for (size_t w = 0; w < sizeof well_known / sizeof *well_known; w++) {
     cc->pid[well_known[w].slot] = find_named(registry, well_known[w].name);
@@ -1036,6 +1073,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
     }
     GMARK_CSS_Status st = parse_initial(cc, (GMARK_CSS_Property_Id)(i + 1), text, tl, &m->initial_spec);
     if (st != GMARK_CSS_OK) {
+      result_name_property(result, (GMARK_CSS_Property_Id)(i + 1), m, "an initial value could not be parsed under the match limits of the registry");
       gmark_css_compute_context_free(cc);
       return result_done(result, st);
     }
@@ -1130,7 +1168,9 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
   gmark_css_computed_free(scheme_light);
   gmark_css_computed_free(scheme_dark);
   cc->building = false;
+  const char * failed_at = "the initial value of a registered custom property could not be computed";
   if (st == GMARK_CSS_OK && gmark_css_registry_find_property(registry, "content", 7)) {
+    failed_at = "the value `none` of `content` could not be parsed";
     GMARK_CSS_Property_Options po;
     memset(&po, 0, sizeof po);
     po.allocator = &cc->alloc;
@@ -1147,7 +1187,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
   }
   if (st != GMARK_CSS_OK) {
     if (result) {
-      result->detail = "the initial value of a registered custom property could not be computed";
+      result->detail = failed_at;
     }
     gmark_css_compute_context_free(cc);
     return result_done(result, st == GMARK_CSS_E_UNSUPPORTED ? GMARK_CSS_E_INTERNAL : st);
