@@ -425,7 +425,7 @@ moved-style-keeps-its-sheet	cssom_markup.c	->implicit_root != implicit_scope_roo
 contents-chain-forgotten	css_compute_algo.c	parent_makes_items = st->parent->item_container;	parent_makes_items = false;	computed
 root-contents-stays-contents	css_compute_algo.c	if (is_contents && st->parent == NULL) {	if (0) {	computed
 replaced-element-keeps-contents	css_compute_algo.c	return name_among(&name, unboxed_html, sizeof unboxed_html / sizeof *unboxed_html);	return false;	computed
-mathml-element-keeps-contents	css_compute_algo.c	if (ns_is(&ns, "http://www.w3.org/1998/Math/MathML")) {\n    return true;	if (ns_is(&ns, "http://www.w3.org/1998/Math/MathML")) {\n    return false;	computed
+mathml-element-keeps-contents	css_compute_algo.c	if (ns_is(&ns, MATHML_NS)) {\n    return true;	if (ns_is(&ns, MATHML_NS)) {\n    return false;	computed
 pseudo-element-unboxed-with-its-element	css_compute_algo.c	if (st->of_pseudo || !st->iface || !st->element) {	if (!st->iface || !st->element) {	computed
 resolved-legacy-color-without-commas	cssom_resolved.c	if (v.legacy && (strncmp(buf, "rgb(", 4) == 0	if (0 && v.legacy && (strncmp(buf, "rgb(", 4) == 0	computed
 image-set-option-without-resolution	css_compute_value.c	  if (n < 1 || n > 2) {	  if (1) {	computed,shapecompute

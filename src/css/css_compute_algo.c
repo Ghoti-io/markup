@@ -681,6 +681,7 @@ static bool name_among(const GMARK_CSS_String * name, const char * const * list,
 }
 
 #define SVG_NS "http://www.w3.org/2000/svg"
+#define MATHML_NS "http://www.w3.org/1998/Math/MathML"
 
 static bool contents_is_none(css_state * st) {
   static const char * const unboxed_html[] = {"br", "wbr", "meter", "progress", "canvas", "embed", "object", "audio", "iframe", "img", "video", "frame", "frameset", "input",
@@ -695,7 +696,7 @@ static bool contents_is_none(css_state * st) {
   if (gmark_css_element_get_namespace_uri(st->iface, st->element, &ns, &found_ns, &er) != GMARK_CSS_OK || !found_ns) {
     return false;
   }
-  if (ns_is(&ns, "http://www.w3.org/1998/Math/MathML")) {
+  if (ns_is(&ns, MATHML_NS)) {
     return true;
   }
   const bool html = ns_is(&ns, "http://www.w3.org/1999/xhtml");
@@ -722,6 +723,24 @@ static bool contents_is_none(css_state * st) {
     }
   }
   return true;
+}
+
+/* The inner type `math` is for MathML boxes: on any other element, and on a pseudo-element, it computes to `flow` (web-platform-tests, css-display/display-math-on-non-mathml-elements and
+   display-math-on-pseudo-elements, which the pinned Display 3 lists; Chromium 156 does so, Firefox 158 does not take the value). False where no element is known to ask about. */
+static bool math_is_flow(css_state * st) {
+  if (st->of_pseudo) {
+    return true;
+  }
+  if (!st->iface || !st->element) {
+    return false;
+  }
+  GMARK_CSS_String ns;
+  bool found = false;
+  GMARK_CSS_Element_Result er;
+  if (gmark_css_element_get_namespace_uri(st->iface, st->element, &ns, &found, &er) != GMARK_CSS_OK) {
+    return false;
+  }
+  return !found || !ns_is(&ns, MATHML_NS);
 }
 
 /* The legacy `-webkit-box` and `-webkit-inline-box` (Compatibility Standard; Overflow 4, `continue: -webkit-legacy`: "it only takes effect if the specified value of the display property is
@@ -873,7 +892,7 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     {"inline", OUT_INLINE, 0, false}, {"block", OUT_BLOCK, 0, false}, {"inline-block", OUT_INLINE, 1, false}, {"flow-root", OUT_BLOCK, 1, false},
     {"flex", OUT_BLOCK, 3, false}, {"inline-flex", OUT_INLINE, 3, false}, {"grid", OUT_BLOCK, 4, false}, {"inline-grid", OUT_INLINE, 4, false},
     {"table", OUT_BLOCK, 2, false}, {"inline-table", OUT_INLINE, 2, false}, {"list-item", OUT_BLOCK, 0, true}, {"ruby", OUT_INLINE, 5, false},
-    {"math", OUT_BLOCK, 6, false}, {"grid-lanes", OUT_BLOCK, 7, false}, {"inline-grid-lanes", OUT_INLINE, 7, false},
+    {"math", OUT_INLINE, 6, false}, {"grid-lanes", OUT_BLOCK, 7, false}, {"inline-grid-lanes", OUT_INLINE, 7, false},
     {"run-in", OUT_RUNIN, 0, false},
   };
   for (size_t i = 0; i < nw && !other; i++) {
@@ -950,6 +969,9 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
   if (outer == OUT_NONE) {
     outer = inner == 5 ? OUT_INLINE : OUT_BLOCK;
   }
+  if (inner == 6 && math_is_flow(st)) {
+    inner = 0;   /* before every other adjustment: the box is a flow box */
+  }
   const bool specified_flow = inner == 0;
   if (blockify && outer != OUT_BLOCK) {
     /* Display 3, 2.7: "For legacy reasons, if an inline block box (inline flow-root) is blockified, it becomes a block box (losing its flow-root
@@ -981,6 +1003,7 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     {OUT_BLOCK, 3, false, "flex"}, {OUT_INLINE, 3, false, "inline-flex"}, {OUT_BLOCK, 4, false, "grid"}, {OUT_INLINE, 4, false, "inline-grid"},
     {OUT_BLOCK, 2, false, "table"}, {OUT_INLINE, 2, false, "inline-table"}, {OUT_INLINE, 5, false, "ruby"}, {OUT_BLOCK, 0, true, "list-item"},
     {OUT_RUNIN, 0, false, "run-in"}, {OUT_BLOCK, 7, false, "grid-lanes"}, {OUT_INLINE, 7, false, "inline-grid-lanes"},
+    {OUT_INLINE, 6, false, "math"},
   };
   for (size_t k = 0; k < sizeof shortest / sizeof *shortest; k++) {
     if (shortest[k].outer == outer && shortest[k].inner == inner && shortest[k].li == li) {

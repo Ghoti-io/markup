@@ -27,3 +27,7 @@ a-changed-writing-mode-keeps-a-block-flow	css_compute_algo.c	if (turned && speci
 a-changed-writing-mode-adjusts-a-blockified-inline-block	css_compute_algo.c	  const bool specified_flow = inner == 0;\n	  const bool specified_flow = inner == 0 || (inner == 1 && blockify);\n	compute
 contents-is-taken-for-the-parent-box	css_compute_algo.c	      set_box_writing_mode(st, st->parent->box_writing_mode);		compute,box
 a-blockified-ruby-text-keeps-a-block-flow	css_compute_algo.c	turned && flows ? "flow-root" : "block"	"block"	compute
+math-stays-math-off-mathml	css_compute_algo.c	if (inner == 6 && math_is_flow(st)) {	if (inner == 6 && st->of_pseudo) {	box
+math-is-flow-on-mathml-too	css_compute_algo.c	  return !found || !ns_is(&ns, MATHML_NS);	  return true;	box
+math-on-a-pseudo-element-of-mathml-stays	css_compute_algo.c	static bool math_is_flow(css_state * st) {\n  if (st->of_pseudo) {	static bool math_is_flow(css_state * st) {\n  if (false) {	box
+math-alone-is-a-block	css_compute_algo.c	{"math", OUT_INLINE, 6, false}	{"math", OUT_BLOCK, 6, false}	compute,box

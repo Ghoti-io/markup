@@ -753,7 +753,7 @@ TEST(CssomComputed, TheInFlowChildrenOfARubyBoxAreInlinified) {
     const char * computed;
   } rows[] = {{"inline", "inline"}, {"block", "inline-block"}, {"inline-block", "inline-block"}, {"flow-root", "inline-block"}, {"list-item", "inline flow-root list-item"},
       {"inline list-item", "inline list-item"}, {"flow-root list-item", "inline flow-root list-item"}, {"flex", "inline-flex"}, {"grid", "inline-grid"},
-      {"grid-lanes", "inline-grid-lanes"}, {"table", "inline-table"}, {"inline-table", "inline-table"}, {"ruby", "ruby"}, {"block ruby", "ruby"}, {"math", "inline math"},
+      {"grid-lanes", "inline-grid-lanes"}, {"table", "inline-table"}, {"inline-table", "inline-table"}, {"ruby", "ruby"}, {"block ruby", "ruby"}, {"math", "inline"}, {"block math", "inline-block"},
       {"run-in", "inline"}, {"run-in flow-root", "inline-block"}, {"-webkit-box", "-webkit-inline-box"}, {"-webkit-inline-box", "-webkit-inline-box"}, {"-webkit-flex", "inline-flex"},
       {"table-row", "table-row"}, {"table-cell", "table-cell"}, {"table-caption", "table-caption"}, {"ruby-base", "ruby-base"}, {"ruby-text", "ruby-text"},
       {"ruby-base-container", "ruby-base-container"}, {"ruby-text-container", "ruby-text-container"}, {"none", "none"}, {"contents", "contents"}};
@@ -849,6 +849,41 @@ TEST(CssomComputed, TheWritingModeOfTheBoxAboveDecidesThroughDisplayContents) {
   EXPECT_EQ(get(leaf.d, "display"), "inline") << "the contents element between did not change";
   EXPECT_EQ(get(before.d, "display"), "inline");
   EXPECT_EQ(m.value("#top", "display"), "inline-block") << "the box that is now the turned one (no style sheet makes a div a block here)";
+}
+
+/* `display: math` off MathML computes to `flow`, as the pinned web-platform-tests css-display/display-math-on-non-mathml-elements and display-math-on-pseudo-elements ask and
+ * Chromium 156 does: on an HTML or SVG element and on every pseudo-element, a MathML element's included. A MathML element keeps it. */
+TEST(CssomComputed, DisplayMathIsAFlowBoxOffMathML) {
+  const struct {
+    const char * specified;
+    const char * flow;
+    const char * mathml;
+  } rows[] = {{"math", "inline", "math"}, {"inline math", "inline", "math"}, {"math inline", "inline", "math"}, {"block math", "block", "block math"}, {"math block", "block", "block math"}};
+  for (const auto & r : rows) {
+    SCOPED_TRACE(r.specified);
+    const std::string d = std::string("display:") + r.specified;
+    Cs m("<!DOCTYPE html><html><head><style>#h::before,#h::after,#row::before{content:'x';" + d + "}</style></head><body>"
+         "<div id=h style='" + d + "'></div><svg id=svg style='" + d + "'></svg><math id=math style='" + d + "'><mrow id=row style='" + d + "'></mrow></math></body></html>");
+    EXPECT_EQ(m.value("#h", "display"), r.flow);
+    EXPECT_EQ(m.value("#svg", "display"), r.flow);
+    EXPECT_EQ(m.value("#math", "display"), r.mathml);
+    EXPECT_EQ(m.value("#row", "display"), r.mathml);
+    Decl before = m.computed("#h", "::before");
+    Decl after = m.computed("#h", "::after");
+    Decl of_math = m.computed("#row", "::before");
+    EXPECT_EQ(get(before.d, "display"), r.flow);
+    EXPECT_EQ(get(after.d, "display"), r.flow);
+    EXPECT_EQ(get(of_math.d, "display"), r.flow);
+  }
+  // as a flow box it is then adjusted as any other: blockified, inlinified, and turned by a writing mode of its own
+  Cs m("<!DOCTYPE html><html><body><div><div id=fl style='display:math;float:left'></div><div id=turned style='display:math;writing-mode:vertical-rl'></div>"
+       "<div id=turnedblock style='display:block math;writing-mode:vertical-rl'></div></div>"
+       "<div style='display:ruby'><span><div id=deep style='display:block'></div></span><span id=through style='display:math'><div id=below style='display:block'></div></span></div></body></html>");
+  EXPECT_EQ(m.value("#fl", "display"), "block");
+  EXPECT_EQ(m.value("#turned", "display"), "inline-block");
+  EXPECT_EQ(m.value("#turnedblock", "display"), "flow-root");
+  EXPECT_EQ(m.value("#through", "display"), "inline");
+  EXPECT_EQ(m.value("#below", "display"), "inline-block") << "an inlinified inline box, which passes it on";
 }
 
 /* The children's `display` follows the box above them as it changes, and an inherited `display` is adjusted as a declared one is. */

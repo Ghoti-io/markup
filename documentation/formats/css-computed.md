@@ -367,6 +367,10 @@ The computed `display` is the box type after CSS Display 3's automatic transform
   makes (a ruby container around a misparented annotation, a base around bare text) hold only boxes that are already inline-level or ruby boxes, so they change no computed value. A
   `display: block ruby` element generates a block box and an inline ruby container inside it; its children are in the container, and are inlinified.
 - The box above is the style given as the parent (the inheritance parent: the slot of an assigned element, the `::details-content` of a `details`), as for blockification.
+- **`math`**: the inner type is for MathML boxes. On every other element, and on every pseudo-element, it computes to `flow` before any other adjustment, so `math` and
+  `inline math` are `inline` and `block math` is `block`. `math` alone is `inline math`, and is how that is written. Where a computation knows no element, the inner type stays. This is what
+  the web-platform-tests of CSS Display ask and Chromium 156 does; Firefox 158 does not take the value. Chromium also blockifies the children of a MathML element, which is **not**
+  done here.
 - **Bidi isolation** (CSS Ruby 1, "Bidi Reordering"): on an element whose computed `display` is a ruby container or an internal ruby box, a `unicode-bidi` of `normal` or `embed` computes to
   `isolate` and `bidi-override` to `isolate-override`. The initial value and an inherited one are treated the same way.
 

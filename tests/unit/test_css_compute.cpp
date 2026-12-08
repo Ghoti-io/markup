@@ -756,8 +756,11 @@ TEST(CssCompute, DisplayIsBlockifiedUnderFloatPositionTheRootAndAFlexOrGridParen
     // "sets the box's computed outer display type to block": the inner type stays, and `math` is one
     {"display: block", "display: inline math; float: left", "display", "block math"},
     {"display: block", "display: inline math; position: absolute", "display", "block math"},
-    {"display: block", "display: inline math", "display", "inline math"},
-    {"display: block", "display: math", "display", "block math"},
+    // `math` is `inline math` (web-platform-tests and Chromium; no element is known here, so the inner type stays)
+    {"display: block", "display: inline math", "display", "math"},
+    {"display: block", "display: math", "display", "math"},
+    {"display: block", "display: block math", "display", "block math"},
+    {"display: block", "display: math; float: left", "display", "block math"},
     // "If a layout-internal box is blockified, its inner display type converts to flow so that it becomes a block container."
     {"display: block", "display: table-cell; float: left", "display", "block"},
     {"display: block", "display: table-row; position: absolute", "display", "block"},
