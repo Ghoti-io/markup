@@ -81,6 +81,7 @@ GMARK_CSS_Status css_registered_rope(css_state * st, const GMARK_Allocator * all
 /// The registered values of a style: an array shared by every style that has the same ones (a style with a parent that changes none of them holds the
 /// parent's), copied when a style declares one. Memory is a reference for a style that changes nothing, and not an array the length of the registrations.
 typedef struct css_regvals css_regvals;
+css_regvals * css_regvals_retain(css_regvals * r);
 void css_regvals_release(css_regvals * r);
 
 /// A style's registered values start as: the parent's where the property inherits, else the initial value (shared where that is what the parent has).

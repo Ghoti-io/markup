@@ -311,6 +311,15 @@ typedef struct {
    *  longhand of it was set, is written with no value (as browsers write it), and the block still has its value. An opaque declaration is reported as GMARK_CSS_STYLE_DIAG_UNJUDGEABLE, as
    *  it is from text; a diagnostic of a block has no position. Not copied; it must outlive the call. Appended after the fields above. */
   const GMARK_CSS_Declaration_Block * style_attribute_block;
+  /** The style is of a box, or of the part of a box, that is on a first formatted line, and this is what it inherits from there: the style of its parent *as it is on that line* (the
+   *  `::first-line` pseudo-element, or the style an ancestor box on the line was computed with by this same rule). CSS Pseudo-Elements 4, "Inheritance and the ::first-line Pseudo-element":
+   *  "the fragment of a child that occurs on the first line inherits any standard inherited properties" except `writing-mode`, `direction` and `text-orientation` "from the ::first-line
+   *  pseudo-element. For all other properties, including all custom properties, inheritance is from the non-pseudo parent." So every inherited property is read from this style where the
+   *  computation reads the parent's (an inherited or `unset` value, `inherit`, `currentcolor` in `color`, an `em`, a percentage or an `lh` of `font-size`, a relative keyword such as
+   *  `larger` or `bolder`), and `parent_style` still gives the custom properties, the properties that are not inherited, the three excepted ones, `rem` and the flow. The element's own
+   *  declarations win as they always do, and what is relative to the element's own values (an `em` of `width`) is relative to the values of the part on the line. NULL (the default): the
+   *  box is not on a first line. With it `parent_style` is required, it must come from the same context, and `highlight` must be false. Appended after the fields above. */
+  const GMARK_CSS_Computed_Style * first_line_parent;
 } GMARK_CSS_Style_Options;
 
 /** @brief The defaults, spelled out: both attribute sources, every attribute-only spelling, no quirks. */

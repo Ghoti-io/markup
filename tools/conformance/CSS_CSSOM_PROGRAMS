@@ -32,3 +32,4 @@ registrylimits	test_css_compute_registry_limits.cpp
 fontassumed	test_css_compute_fixes.cpp
 mediaassumed	test_css_media.cpp
 assumed	test_css_assumed.cpp
+computedparents	test_cssom_computed_parents.cpp

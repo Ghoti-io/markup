@@ -932,13 +932,14 @@ const css_cq_resolver * css_computed_cq_begin(css_core * core) {
   return css_cq_resolver_set(&core->cs->resolver);
 }
 
-/// compute_one_hl() with `parent` already the style the element inherits from.
+/// compute_one_hl() with `parent` already the style the element inherits from, and `first_line` what it inherits from where it is on a first formatted line, or NULL.
 static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
-    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, GMARK_CSS_Computed_Style ** out) {
+    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, const GMARK_CSS_Computed_Style * first_line, GMARK_CSS_Computed_Style ** out) {
   GMARK_CSS_Style_Options so = gmark_css_style_options_default();
   so.quirks = core->config.quirks;
   so.highlight = highlight;
   so.highlight_parent = highlight_parent;
+  so.first_line_parent = first_line;
   so.rules = index;
   so.match = cs->match;
   so.container_call = &cs->call;
@@ -1023,12 +1024,12 @@ static GMARK_CSS_Status inheritance_style(css_core * core, css_cmps * cs, const 
 static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
     const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, GMARK_CSS_Computed_Style ** out) {
   if (pseudo || !parent) {
-    return compute_from(core, cs, index, element, parent, pseudo, highlight, highlight_parent, out);
+    return compute_from(core, cs, index, element, parent, pseudo, highlight, highlight_parent, NULL, out);
   }
   GMARK_CSS_Computed_Style * from = NULL;
   GMARK_CSS_Status st = inheritance_style(core, cs, index, element, parent, &from);
   if (st == GMARK_CSS_OK) {
-    st = compute_from(core, cs, index, element, from, pseudo, highlight, highlight_parent, out);
+    st = compute_from(core, cs, index, element, from, pseudo, highlight, highlight_parent, NULL, out);
   }
   gmark_css_computed_free(from);
   return st;
@@ -1288,7 +1289,7 @@ static GMARK_CSS_Status inheritance_style(css_core * core, css_cmps * cs, const 
   core->starting_apply = false;
   core->kf_probe = NULL;
   core->before_change = NULL;
-  st = compute_from(core, cs, index, up, parent, pseudo, false, NULL, out);
+  st = compute_from(core, cs, index, up, parent, pseudo, false, NULL, NULL, out);
   core->starting_apply = starting;
   core->kf_probe = probe;
   core->before_change = before;
@@ -2111,9 +2112,50 @@ static void read_end(css_core * core) {
   }
 }
 
+/// The parents a caller gives for one computation (gmark_cssom_document_computed_style_with_parents()).
+typedef struct {
+  const GMARK_CSS_Computed_Style * parent;       ///< What the style is made from, or NULL for what the document would take.
+  const GMARK_CSS_Computed_Style * first_line;   ///< What it inherits from on a first formatted line, or NULL.
+} css_given_parents;
+
+/// The style of the element (`list` NULL) or pseudo-element made with the parents a caller gave. `of_element` is the element's own style. Neither the result nor anything on the way to it that
+/// a read would not have made is cached. `*out` has one count of the caller's.
+static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * of_element,
+    const GMARK_CSS_Selector_List * list, const css_given_parents * given, GMARK_CSS_Computed_Style ** out) {
+  GMARK_CSS_Computed_Style * natural = NULL;   /* what the document would make the style from */
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  if (!list) {
+    const css_resolve_in in = {core, cs, element, NULL, index, NULL};
+    st = css_computed_parent_style(&in, &natural);
+    if (st == GMARK_CSS_OK && !natural) {
+      st = GMARK_CSS_E_INVALID;   /* the root element is no box inside another */
+    }
+  }
+  else if (chain_links(list) > 1) {
+    char * text = NULL;
+    size_t length = 0;
+    GMARK_CSS_Selector_List * prefix = NULL;
+    st = chain_prefix(core, list, &text, &length, &prefix);
+    if (st == GMARK_CSS_OK) {
+      st = pseudo_style_of(core, cs, index, element, of_element, prefix, &natural);
+    }
+    gmark_css_selector_list_free(prefix);
+    gmark_css_selector_buffer_free(&core->alloc, text);
+  }
+  else {
+    natural = gmark_css_computed_retain((GMARK_CSS_Computed_Style *)(uintptr_t)of_element);
+  }
+  if (st == GMARK_CSS_OK) {
+    st = compute_from(core, cs, index, element, given->parent ? given->parent : natural, list, false, NULL, given->first_line, out);
+  }
+  gmark_css_computed_free(natural);
+  return st;
+}
+
 /// The style a read of getComputedStyle() shows for an element (or its pseudo-element `list`), from the cache or made down the chain from the nearest cached ancestor: one count for the caller, NULL (with
-/// GMARK_CSS_OK) for an element that is not rendered. The caller has begun the read (`core->computing`).
-static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, GMARK_CSS_Computed_Style ** out) {
+/// GMARK_CSS_OK) for an element that is not rendered. With `given`, the style made with those parents instead (style_with_parents()). The caller has begun the read (`core->computing`).
+static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, const css_given_parents * given,
+    GMARK_CSS_Computed_Style ** out) {
   *out = NULL;
   {
     css_comp probe;
@@ -2151,14 +2193,14 @@ static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const 
   if (st == GMARK_CSS_OK) {
     st = style_of(core, cs, index, element, &of_element);
   }
-  if (st == GMARK_CSS_OK && list) {
+  if (st == GMARK_CSS_OK && (list || given)) {
     css_chain held;
     memset(&held, 0, sizeof held);
     if (cs->lossy) {
       st = chain_hold(core, cs, index, element, &held);
     }
     if (st == GMARK_CSS_OK) {
-      st = pseudo_style_of(core, cs, index, element, of_element, list, &style);
+      st = given ? style_with_parents(core, cs, index, element, of_element, list, given, &style) : pseudo_style_of(core, cs, index, element, of_element, list, &style);
     }
     chain_release(core, cs, &held);
     gmark_css_computed_free(of_element);
@@ -2204,7 +2246,37 @@ GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * docu
   GMARK_CSS_Computed_Style * style = NULL;
   if (!none) {
     core->computing++;
-    st = read_cached_style(core, cs, element, list, &style);
+    st = read_cached_style(core, cs, element, list, NULL, &style);
+    read_end(core);
+  }
+  gmark_css_selector_list_free(list);
+  if (st == GMARK_CSS_OK) {
+    *out = style;
+  }
+  return st;
+}
+
+GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
+    const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out) {
+  if (!parent && !first_line_parent) {
+    return gmark_cssom_document_computed_style(document, element, pseudo, pseudo_length, out);
+  }
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, true, out, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (is_highlight_pseudo(list)) {
+    st = GMARK_CSS_E_INVALID;   /* a highlight inherits down a chain of its own */
+  }
+  GMARK_CSS_Computed_Style * style = NULL;
+  if (st == GMARK_CSS_OK && !none) {
+    const css_given_parents given = {parent, first_line_parent};
+    core->computing++;
+    st = read_cached_style(core, cs, element, list, &given, &style);
     read_end(core);
   }
   gmark_css_selector_list_free(list);
@@ -2297,7 +2369,7 @@ GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Doc
   GMARK_CSS_Computed_Style * summary = NULL;
   GMARK_CSS_Computed_Style * style = NULL;
   if (st == GMARK_CSS_OK && !none) {
-    st = read_cached_style(core, cs, details, NULL, &host);
+    st = read_cached_style(core, cs, details, NULL, NULL, &host);
   }
   if (st == GMARK_CSS_OK && host) {
     GMARK_CSS_Declaration_Block * block = NULL;
@@ -2391,7 +2463,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
   GMARK_CSS_Computed_Style * style = NULL;
   core->computing++;
   if (!none) {
-    st = read_cached_style(core, cs, element, list, &style);
+    st = read_cached_style(core, cs, element, list, NULL, &style);
   }
   if (st == GMARK_CSS_OK && list) {
     st = effect_key(list, &core->alloc, &key, &key_length);

@@ -1106,6 +1106,27 @@ GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * conte
   style_picks picks;
   memset(&picks, 0, sizeof picks);
   GMARK_CSS_Status st;
+  GMARK_CSS_Computed_Style * line = NULL;   /* what a box on a first line inherits from (GMARK_CSS_Style_Options::first_line_parent) */
+  if (options && options->first_line_parent) {
+    const char * detail = NULL;
+    if (!parent_style || options->highlight) {
+      detail = "a first-line parent is given with no parent style, or for a highlight";
+    }
+    else if (parent_style->cc != context || options->first_line_parent->cc != context) {
+      detail = "the parent style or the first-line parent was made for another context";
+    }
+    st = detail ? GMARK_CSS_E_INVALID : css_computed_first_line_parent(parent_style, options->first_line_parent, &line);
+    if (st != GMARK_CSS_OK) {
+      if (result) {
+        memset(result, 0, sizeof *result);
+        result->status = st;
+        result->message = gmark_css_status_string(st);
+        result->detail = detail;
+      }
+      return st;
+    }
+    parent_style = line;
+  }
   /* the container-query dependency report (css_condition.h): the reads of the rules' conditions and of the units are this element's and this pseudo-element's, and a read that could not
      be kept fails the computation, so that no style is handed out whose report is missing a line */
   css_cq_frame frame;
@@ -1132,6 +1153,7 @@ GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * conte
   if (target == &held && st == GMARK_CSS_OK) {
     *out = held;
   }
+  gmark_css_computed_free(line);
   if (picks.v) {
     GMARK_Allocator a = context->alloc;
     gmark_allocator_free(&a, picks.v);

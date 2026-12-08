@@ -640,3 +640,8 @@ nested-marker-generated-without-a-list-item	cssom_computed.c	      *not_generate
 font-query-takes-oblique-for-italic	css_compute.c	: css_val_is_keyword(word, "oblique") ? GMARK_CSS_FONT_STYLE_OBLIQUE	: css_val_is_keyword(word, "oblique") ? GMARK_CSS_FONT_STYLE_ITALIC	fontassumed
 font-query-root-forgets-the-oblique-angle	css_compute_units.c	      q->has_oblique_angle = r->has_oblique_angle;\n		fontassumed
 font-query-root-forgets-the-writing-mode	css_compute_units.c	      q->writing_mode = r->writing_mode;\n		fontassumed
+first-line-parent-gives-every-property	css_compute.c	from = of_line ? line : parent;	from = line;	computedparents
+first-line-parent-gives-the-flow-properties	css_compute.c	cc->meta[i].inherited && id != cc->pid[CSS_P_WRITING_MODE] && id != cc->pid[CSS_P_DIRECTION] && id != cc->pid[CSS_P_TEXT_ORIENTATION]	cc->meta[i].inherited	computedparents
+first-line-parent-loses-the-assumed-marks	css_compute.c	css_style_set_assumed(s, id, css_style_assumed(from, id))	css_style_set_assumed(s, id, css_style_assumed(parent, id))	computedparents
+first-line-parent-not-passed-to-the-computation	cssom_computed.c	so.first_line_parent = first_line;	so.first_line_parent = NULL;	computedparents
+given-parent-style-ignored	cssom_computed.c	given->parent ? given->parent : natural	natural	computedparents

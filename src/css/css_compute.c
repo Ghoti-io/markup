@@ -1324,6 +1324,58 @@ GMARK_CSS_Status css_st_inherit(css_state * st, GMARK_CSS_Property_Id id, GMARK_
   return inherit_value(st, id, out);
 }
 
+/* ---- what a box on a first formatted line inherits from ------------------------------------------------------ */
+
+GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * line, GMARK_CSS_Computed_Style ** out) {
+  *out = NULL;
+  const GMARK_CSS_Compute_Context * cc = parent->cc;
+  GMARK_CSS_Computed_Style * s = style_new(cc);
+  if (!s) {
+    return GMARK_CSS_E_OOM;
+  }
+  s->element = parent->element;
+  s->quirks = parent->quirks;
+  s->flow = parent->flow;
+  s->item_container = parent->item_container;
+  s->legacy_clamp = parent->legacy_clamp;
+  s->content_initial_none = parent->content_initial_none;
+  s->animation_context = parent->animation_context;
+  s->root = parent->root;
+  gmark_css_value_set_retain(s->root.family);
+  gmark_css_value_set_retain(s->root.line_height);
+  s->custom = css_cmap_retain(parent->custom);
+  s->custom_marked = parent->custom_marked;
+  s->custom_absent_assumed = parent->custom_absent_assumed;
+  s->regvals = css_regvals_retain(parent->regvals);
+  for (size_t i = 0; i < s->npinit && i < parent->npinit; i++) {
+    s->pinit[i] = gmark_css_value_set_retain(parent->pinit[i]);
+  }
+  for (size_t i = 0; i < s->n; i++) {
+    const GMARK_CSS_Property_Id id = (GMARK_CSS_Property_Id)(i + 1);
+    const bool of_line = cc->meta[i].inherited && id != cc->pid[CSS_P_WRITING_MODE] && id != cc->pid[CSS_P_DIRECTION] && id != cc->pid[CSS_P_TEXT_ORIENTATION];
+    const GMARK_CSS_Computed_Style * from = of_line ? line : parent;
+    s->vals[i] = gmark_css_value_set_retain(from->vals[i]);
+    if (!css_style_set_assumed(s, id, css_style_assumed(from, id))) {
+      gmark_css_computed_free(s);
+      return GMARK_CSS_E_OOM;
+    }
+    if (from->decl_context && from->decl_context[i]) {
+      if (!s->decl_context) {
+        s->decl_context = gmark_allocator_calloc(&s->alloc, s->n, sizeof *s->decl_context);
+        if (!s->decl_context) {
+          gmark_css_computed_free(s);
+          return GMARK_CSS_E_OOM;
+        }
+      }
+      s->decl_context[i] = from->decl_context[i];
+    }
+  }
+  s->used_color = gmark_css_value_set_retain(line->used_color);   /* of `color`, an inherited property */
+  s->used_color_assumed = line->used_color_assumed;
+  *out = s;
+  return GMARK_CSS_OK;
+}
+
 /* ---- is a computed value its initial value ----------------------------------------------------------------- */
 
 /// Whether two computed values are equal, by what they serialize to (the equality of same_value(), with a failure to serialize told apart from a difference).

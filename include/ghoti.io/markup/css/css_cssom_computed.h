@@ -167,6 +167,47 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_D
 GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, GMARK_CSS_Computed_Style ** out);
 
 /**
+ * @brief The computed style of an element or pseudo-element made from parents the caller gives: for a box tree in which something does not inherit from its parent in the element tree, which
+ * only a layout knows.
+ *
+ * **What is given.**
+ * - `parent`: the style the result is made from *in place of* the one the document would take (the element's inheritance parent, or `::details-content` of it; for a pseudo-element its
+ *   originating element; for a chain such as `::before::marker` the pseudo-element before the last). Everything is inherited from it, custom properties included. NULL: the document's own.
+ *   Its use is a box that sits inside another box than the element tree says: CSS Pseudo-Elements 4 wraps `::first-letter` "immediately around the first-letter text it represents, even if
+ *   that text is in a descendant", so `p::first-letter` whose letter is in a `span` is `element` p, `pseudo` `"::first-letter"` and `parent` the style of the span; where several
+ *   `::first-letter`s nest, the inner one's `parent` is the outer one's style.
+ * - `first_line_parent`: what the result inherits from on a first formatted line (GMARK_CSS_Style_Options::first_line_parent, css_style.h, which has the rule): every inherited property
+ *   but `writing-mode`, `direction` and `text-orientation` is inherited from it, and everything else from `parent`. NULL: the box is not on a first line.
+ *
+ * **The styles of a first line.** The root inline box's part on the line of a block `B` is `gmark_cssom_document_computed_style(document, B, "::first-line")`. A child `C` of `B` that is on
+ * that line, an element or a pseudo-element (`::before`), is this function with `first_line_parent` that style; a child of `C` on the line is it again with the style just made for `C`; and
+ * so on. `::first-letter` on the first line is `parent` the box it is in and `first_line_parent` the first-line style of that box. Where one line is the first formatted line of a block and
+ * of an ancestor of it, the `::first-line`s nest in the order of their elements: the inner block's is `element` the inner block, `pseudo` `"::first-line"` and `first_line_parent` the
+ * outer one's (a block with no `::first-line` rules gets from this the style of its text on the outer block's first line). The parts of a box that are not on the first line have the style
+ * of gmark_cssom_document_computed_style().
+ *
+ * **The result** has the cascade of the element or pseudo-element as it always is: its own declarations win, the values of its running animations and transitions are in it (sampled as for a
+ * read, with keyframes computed against the given parents), and a font metric that had to be assumed is marked (gmark_css_computed_assumed()), marks of the given styles included. Computing
+ * it starts, changes and ends no transition: transitions are the tracker's, which sees the styles of gmark_cssom_document_computed_style(). Container queries and units are answered from the
+ * element tree, as for a read: the given parents are not query containers. getComputedStyle() does not show these styles.
+ *
+ * **Caching, versions, invalidation.** The document does not cache the result and holds no version of it: each call runs a cascade (the document's own parent, when it is used, comes from
+ * the cache). The result is a function of the state that gmark_cssom_document_computed_style_document_version() counts, the element, the pseudo-element and the *values* of the given
+ * styles, so a caller may keep it for as long as that number stands and it passes the same styles; when the number has moved, the given styles and the result are made again.
+ * gmark_cssom_document_computed_style_version() of the element does not say whether this style changed: two declarations that give the element the same value can give a different one here.
+ *
+ * @param document The document. @param element The element. @param pseudo The pseudo-element or chain, or NULL. Not a highlight pseudo-element, which inherits down a chain of its own.
+ * @param pseudo_length Its length.
+ * @param parent A style made by the document's compute context, or NULL. Not kept; the caller still owns it.
+ * @param first_line_parent The same.
+ * @param out As for gmark_cssom_document_computed_style(). With both parents NULL the call is that function.
+ * @return As gmark_cssom_document_computed_style(). GMARK_CSS_E_INVALID also: a highlight pseudo-element; a parent given for the root element itself (not for its pseudo-elements); a style of
+ * another compute context, which a style read before the document's `@property` or `@function` rules changed is (read it again).
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
+    const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out);
+
+/**
  * @brief A number that is different whenever anything a computed style is made from may have moved, and the same while nothing has: the cache's own state (the document's generation, the tree's version, the
  * epoch of the `tree_changed` calls and of the `containers_changed` calls, the compute context and the animation timeline's version).
  *

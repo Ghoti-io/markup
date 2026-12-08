@@ -396,7 +396,7 @@ static css_regvals * regvals_new(const GMARK_Allocator * alloc, size_t n) {
   return r;
 }
 
-static css_regvals * regvals_retain(css_regvals * r) {
+css_regvals * css_regvals_retain(css_regvals * r) {
   if (r) {
     gcu_atomic_int_fetch_add(&r->refs, 1);
   }
@@ -457,12 +457,12 @@ GMARK_CSS_Status css_style_init_regvals(GMARK_CSS_Computed_Style * style, const 
       same = parent->regvals->v[i] == (e->creg->inherits ? parent->regvals->v[i] : e->initial);
     }
     if (same) {
-      style->regvals = regvals_retain(parent->regvals);
+      style->regvals = css_regvals_retain(parent->regvals);
       return GMARK_CSS_OK;
     }
   }
   else if (cc->initial_regvals) {
-    style->regvals = regvals_retain(cc->initial_regvals);
+    style->regvals = css_regvals_retain(cc->initial_regvals);
     return GMARK_CSS_OK;
   }
   style->regvals = regvals_new(&style->alloc, cc->nregs);

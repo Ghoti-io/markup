@@ -373,7 +373,7 @@ PLANTS += [
     ("custom-taint-scan-stops-at-thirty-two", "css_compute.c", "          for (size_t c = 0; c < arg->child_count; c++) {\n            if (nwork == wcap) {",
      "          for (size_t c = 0; c < arg->child_count && c < 32; c++) {\n            if (nwork == wcap) {", ["custom-review"]),
     ("custom-element-bytes-are-not-budgeted", "css_substitute.c", "  if (btotal > sub->max_element_bytes) {", "  if (0) {", ["custom-review"]),
-    ("custom-a-style-copies-the-registered-values-of-its-parent", "css_custom.c", "    if (same) {\n      style->regvals = regvals_retain(parent->regvals);", "    if (0 && same) {\n      style->regvals = regvals_retain(parent->regvals);",
+    ("custom-a-style-copies-the-registered-values-of-its-parent", "css_custom.c", "    if (same) {\n      style->regvals = css_regvals_retain(parent->regvals);", "    if (0 && same) {\n      style->regvals = css_regvals_retain(parent->regvals);",
      ["custom-review"]),
     ("custom-no-comment-where-two-tokens-glue", "css_rope.c", "  if (!css_tokclass_needs_comment((css_tokclass)a->last, (css_tokclass)b->first)) {", "  if (1) {", ["custom-review"]),
 ]

@@ -349,6 +349,11 @@ bool css_st_roll(css_state * st, GMARK_CSS_Property_Id property, const char * na
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
     GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
 
+/// What a box on a first formatted line inherits from (CSS Pseudo-Elements 4, "Inheritance and the ::first-line Pseudo-element"): `parent`, the non-pseudo parent, with the value of
+/// every inherited property but `writing-mode`, `direction` and `text-orientation` taken from `line`. Custom properties, every other property, the root and the flow stay `parent`'s.
+/// Both styles are of one context. `*out` has one count of the caller's. GMARK_CSS_OK or GMARK_CSS_E_OOM.
+GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * line, GMARK_CSS_Computed_Style ** out);
+
 /// Whether the sizes of the query container of the element can be had at all (a `container_size` callback, or a resolver that can answer both axes): what a color channel asks first,
 /// because a color whose channel cannot be computed is left as written rather than failing the style.
 bool css_st_cq_available(css_state * st);
