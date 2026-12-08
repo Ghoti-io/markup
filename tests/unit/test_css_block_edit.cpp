@@ -674,7 +674,7 @@ TEST(CssBlockOpaque, ReplacedInPlaceUnchangedWhenSameAndRemovable) {
   gmark_css_block_free(b);
 }
 
-// A shorthand the library cannot split (a system font needs the environment's table) is kept as one declaration; a longhand declared before it is overridden by it, so a
+// A shorthand the library cannot split is kept as one declaration; a longhand declared before it is overridden by it, so a
 // later set of that longhand goes after it, where it takes effect.
 TEST(CssBlockOpaque, ASetLonghandOfAnOpaqueShorthandGoesAfterIt) {
   GMARK_CSS_Declaration_Block * b = nullptr;

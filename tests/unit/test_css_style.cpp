@@ -94,7 +94,7 @@ struct Doc {
   GMARK_CSS_Status status = GMARK_CSS_E_INTERNAL;
 
   Doc(const std::string & text, bool html = false, const GMARK_CSS_Style_Options * options = nullptr, const GMARK_CSS_Environment * env = nullptr,
-      const GMARK_CSS_Substitute_Options * limits = nullptr) {
+      const GMARK_CSS_Substitute_Options * limits = nullptr, const GMARK_CSS_Registry * registry = nullptr) {
     EXPECT_TRUE(tree.parse(text, html)) << text;
     tree.build();
     GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
@@ -102,7 +102,7 @@ struct Doc {
     if (limits) {
       co.substitute = *limits;
     }
-    GMARK_CSS_Status st = gmark_css_compute_context_new(R(), env, &co, &ctx, &result);
+    GMARK_CSS_Status st = gmark_css_compute_context_new(registry ? registry : R(), env, &co, &ctx, &result);
     EXPECT_EQ(st, GMARK_CSS_OK);
     status = tree.compute_all(ctx, options, &result);
   }
@@ -1183,7 +1183,7 @@ TEST(CssStyleDiagnostics, TheStyleKeepsTheFirst1024AndCountsTheRest) {
 }
 
 TEST(CssStyleDiagnostics, ADiagnosticSaysHowManyBytesItCoversAndWhyItWasDropped) {
-  Doc d(svg("<rect id=\"r\" style=\"nonsense: 1; stroke-width: banana; font: caption\"/>"));
+  Doc d(svg("<rect id=\"r\" style=\"nonsense: 1; stroke-width: banana\"/>"));
   ASSERT_EQ(d.status, GMARK_CSS_OK);
   const GMARK_CSS_Computed_Style * s = d.at("r")->style;
   GMARK_CSS_Style_Diagnostic g;
@@ -1194,31 +1194,45 @@ TEST(CssStyleDiagnostics, ADiagnosticSaysHowManyBytesItCoversAndWhyItWasDropped)
   EXPECT_EQ(g.kind, GMARK_CSS_STYLE_DIAG_INVALID_VALUE);
   EXPECT_EQ(g.length, std::string("stroke-width: banana").size());
   EXPECT_EQ(g.offset, std::string("nonsense: 1; ").size());
-  ASSERT_TRUE(gmark_css_computed_diagnostic(s, 2, &g));
-  EXPECT_EQ(g.kind, GMARK_CSS_STYLE_DIAG_UNJUDGEABLE) << "a value this library cannot judge (no longhand of the pin is one now: a system font)";
-  EXPECT_EQ(std::string(g.name.data, g.name.length), "font");
   /* the kinds of a presentation attribute, through a table of the caller's */
   static const GMARK_CSS_Presentation_Row rows[] = {
       {"fill", "fill", false, NULL, GMARK_CSS_PRESENTATION_CSS},
       {"zz", "no-such-property", false, NULL, GMARK_CSS_PRESENTATION_CSS},
-      {"vf", "font", false, NULL, GMARK_CSS_PRESENTATION_CSS},
   };
-  GMARK_CSS_Presentation_Table table = {rows, 3};
+  GMARK_CSS_Presentation_Table table = {rows, 2};
   GMARK_CSS_Style_Options o = gmark_css_style_options_default();
   o.presentation.table = &table;
-  Doc e(svg("<rect id=\"r\" fill=\"12px\" zz=\"1\" vf=\"caption\"/>"), false, &o);
+  Doc e(svg("<rect id=\"r\" fill=\"12px\" zz=\"1\"/>"), false, &o);
   ASSERT_EQ(e.status, GMARK_CSS_OK);
   const GMARK_CSS_Computed_Style * es = e.at("r")->style;
-  ASSERT_EQ(gmark_css_computed_diagnostic_total(es), 3u);
-  GMARK_CSS_Style_Diagnostic kinds[3];
-  for (size_t i = 0; i < 3; i++) {
+  ASSERT_EQ(gmark_css_computed_diagnostic_total(es), 2u);
+  GMARK_CSS_Style_Diagnostic kinds[2];
+  for (size_t i = 0; i < 2; i++) {
     ASSERT_TRUE(gmark_css_computed_diagnostic(es, i, &kinds[i]));
     EXPECT_EQ(kinds[i].source, GMARK_CSS_STYLE_SOURCE_PRESENTATION);
     EXPECT_EQ(kinds[i].length, 0u) << "a place, not a span";
   }
   EXPECT_EQ(kinds[0].kind, GMARK_CSS_STYLE_DIAG_INVALID_VALUE);
   EXPECT_EQ(kinds[1].kind, GMARK_CSS_STYLE_DIAG_UNKNOWN_PROPERTY);
-  EXPECT_EQ(kinds[2].kind, GMARK_CSS_STYLE_DIAG_UNJUDGEABLE);
+  /* a declaration this library cannot judge: an item a block keeps as written, given as the element's `style` attribute */
+  GMARK_CSS_Declaration_Block * block = nullptr;
+  ASSERT_EQ(gmark_css_block_new(R(), nullptr, &block), GMARK_CSS_OK);
+  const GMARK_CSS_Property_Id font = gmark_css_registry_find_property(R(), "font", 4);
+  ASSERT_NE(font, GMARK_CSS_PROPERTY_NONE);
+  ASSERT_EQ(gmark_css_block_set_opaque(block, font, "caption", 7, false, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Style_Options b = gmark_css_style_options_default();
+  b.style_attribute_block = block;
+  {
+    Doc u(svg("<rect id=\"r\" style=\"stroke-width: 7px\"/>"), false, &b);
+    ASSERT_EQ(u.status, GMARK_CSS_OK);
+    const GMARK_CSS_Computed_Style * us = u.at("r")->style;
+    ASSERT_EQ(gmark_css_computed_diagnostic_total(us), 1u);
+    ASSERT_TRUE(gmark_css_computed_diagnostic(us, 0, &g));
+    EXPECT_EQ(g.kind, GMARK_CSS_STYLE_DIAG_UNJUDGEABLE);
+    EXPECT_EQ(std::string(g.name.data, g.name.length), "font");
+    EXPECT_EQ(u.value("r", "stroke-width"), "1px") << "the block is the attribute: its text is not read";
+  }
+  gmark_css_block_free(block);
 }
 
 TEST(CssStyleEntries, TheCallsOwnKeysAreNotTheCallersToSet) {

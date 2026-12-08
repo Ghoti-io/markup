@@ -364,9 +364,10 @@ TEST(TypedMap, AValueSetAsAnObjectIsKeptAsAuthored) {
   Map v("");
   EXPECT_EQ(set(v, "transition-duration", {text("1s"), text("var(--A)")}), "<TypeError>") << "a var() in one of two strings";
   Map f("");
-  EXPECT_EQ(cot::set(f.decl.d, "font", "Caption").o.kind, GMARK_CSSOM_CHANGED) << "a system font is kept as written";
+  EXPECT_EQ(cot::set(f.decl.d, "font", "Caption").o.kind, GMARK_CSSOM_CHANGED);
   EXPECT_EQ(f.css(), "font: caption;");
   EXPECT_EQ(f.get("font"), "CSSStyleValue(caption)");
+  EXPECT_EQ(f.get("font-size"), Map("margin: var(--x)").get("margin-top")) << "a longhand pending from the shorthand, as one of var() is";
 }
 
 // The pinned crash tests of css-typed-om, which assert nothing but that nothing crashes: set-invalid-untyped-value-crash.html, set-css-wide-in-custom-property-crash.html, the two

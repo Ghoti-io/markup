@@ -993,7 +993,7 @@ static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK
   }
   if (!pseudo) {
     /* the element's own declaration object keeps the numbers the page gave; the attribute has at most six decimals of them (css_inline_cascade_text()) */
-    const GMARK_CSS_Status is = css_inline_cascade_text(core, element, &so.style_attribute_text, &so.style_attribute_text_length);
+    const GMARK_CSS_Status is = css_inline_cascade_text(core, element, &so.style_attribute_text, &so.style_attribute_text_length, &so.style_attribute_block);
     if (is != GMARK_CSS_OK) {
       css_computed_note_failure(core, is, "style", 5, 0);
       return is;

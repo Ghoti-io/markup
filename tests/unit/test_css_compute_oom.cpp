@@ -100,6 +100,7 @@ const char * const kShorthands[] = {
     "grid-template: [a] \"x y\" 1fr [b] \"z z\" / auto 1fr; offset: 5px none 10px reverse / left top; animation: a 1s, b 2s ease-in",
     "grid: auto-flow dense 1fr / 100px; white-space: pre; text-spacing: none; position-try: flip-x flip-y, --a; mask: no-clip",
     "margin: var(--x); all: inherit; place-content: baseline",
+    "font: caption; font-size: 12px; margin: var(--x); margin-top: 1px",
     "margin: 1px; margin-top: inherit; border: 1px solid red; border-top-color: var(--y)",
     "mask: content-box; grid-row: 2 / first; grid-column: a; grid-area: 1 / 2",
     /* the random() key simplified at parse time (Values 5, 9.4.1), a linear() with positions to split (Easing 2, 2.1.1), an image-set() string made a url(), a gradient stop with two
@@ -340,6 +341,12 @@ TEST(CssComputeOom, ComputingAStyleSweptOverEveryAllocation) {
                        "text-decoration-color: alpha(from color-mix(in lab, currentcolor 20%, white) / calc(alpha * 0.5)); caret-color: lab(calc(50 + 10) 30 50); "
                        "font-palette: palette-mix(in srgb, dark 10%, palette-mix(light 30%, normal)); dynamic-range-limit: dynamic-range-limit-mix(no-limit 10%, standard 30%); "
                        "transition-timing-function: step-start, linear(0 0% 50%, 1 50% 100%), steps(calc(-10), start); animation-timing-function: steps(3, end)", 20u);
+}
+
+/* A system font: the pending value, the platform's longhands and, through var(), the keyword that comes of a substitution. */
+TEST(CssComputeOom, ASystemFontSweptOverEveryAllocation) {
+  sweep_computed_style("", "font: menu; width: 2em", 10u);
+  sweep_computed_style("--f: icon", "font: var(--f); width: 2em", 10u);
 }
 
 /* Anchor Positioning 1, "Resolution of anchor()": a function that cannot be resolved is its fallback, or makes the declaration invalid at computed-value time. The rebuild of the

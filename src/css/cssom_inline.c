@@ -262,9 +262,10 @@ GMARK_CSS_Status css_decl_validate(GMARK_CSSOM_Decl * d) {
   return GMARK_CSS_OK;
 }
 
-GMARK_CSS_Status css_inline_cascade_text(css_core * core, const void * element, const char ** text, size_t * length) {
+GMARK_CSS_Status css_inline_cascade_text(css_core * core, const void * element, const char ** text, size_t * length, const GMARK_CSS_Declaration_Block ** block) {
   *text = NULL;
   *length = 0;
+  *block = NULL;
   const size_t at = map_find(core, element);
   if (at == SIZE_MAX) {
     return GMARK_CSS_OK;
@@ -282,7 +283,8 @@ GMARK_CSS_Status css_inline_cascade_text(css_core * core, const void * element, 
     tbuf lossy, exact;
     tb_init(&lossy, &core->alloc);
     tb_init(&exact, &core->alloc);
-    st = css_block_text(d->block, &lossy);
+    bool lost = false;
+    st = css_block_text_lost(d->block, &lossy, &lost);
     if (st == GMARK_CSS_OK) {
       css_exact_numbers_enter();
       st = css_block_text(d->block, &exact);
@@ -308,9 +310,14 @@ GMARK_CSS_Status css_inline_cascade_text(css_core * core, const void * element, 
     }
     tb_free(&lossy);
     tb_free(&exact);
+    d->exact_lost = lost;
     d->exact_made = true;
     d->exact_block = d->block;
     d->exact_version = d->version;
+  }
+  if (d->exact_lost) {
+    *block = d->block;
+    return GMARK_CSS_OK;
   }
   *text = d->exact;
   *length = d->exact_length;

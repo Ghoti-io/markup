@@ -37,6 +37,7 @@
 #include "css_anim_internal.h"
 #include "css_compute_internal.h"
 #include "css_cq_unit.h"
+#include "css_shorthand_internal.h"
 #include "css_substitute_internal.h"
 
 #define DEFAULT_MAX_ELEMENTS 100000u
@@ -1748,6 +1749,19 @@ static GMARK_CSS_Status compute_cycle_longhand(css_state * st, GMARK_CSS_Propert
   return status;
 }
 
+/// The longhands of a system font, from the environment: CSS Fonts 4, "System fonts can only be set as a whole". Without a callback (or with one that has no answer) every one is its
+/// initial value, the user agent's default font the draft permits.
+static GMARK_CSS_Status system_font_list(css_state * st, GMARK_CSS_Property_Id font, GMARK_CSS_System_Font which, GMARK_CSS_Longhand_List ** out) {
+  GMARK_CSS_System_Font_Description d;
+  memset(&d, 0, sizeof d);
+  if (st->env->system_font && !st->env->system_font(st->env->user, which, &d)) {
+    memset(&d, 0, sizeof d);   /* what an answer of false wrote is no answer */
+  }
+  const char * why = NULL;
+  const GMARK_CSS_Status status = css_system_font_longhands(st->cc->registry, &st->cc->alloc, font, &d, out, &why);
+  return status == GMARK_CSS_OK ? status : css_st_fail(st, status, "system_font", why);
+}
+
 static GMARK_CSS_Status compute_pending(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Declaration_Item * it, GMARK_CSS_Value_Set ** out) {
   const css_pmeta * m = &st->cc->meta[id - 1];
   *out = NULL;
@@ -1794,6 +1808,16 @@ static GMARK_CSS_Status compute_pending(css_state * st, GMARK_CSS_Property_Id id
       fresh.declaration = it->declaration;
       GMARK_CSS_Property_Value pv;
       bool done = false;
+      GMARK_CSS_System_Font system_font;
+      if (css_system_font_pending(it->set, &system_font)) {
+        status = system_font_list(st, it->shorthand, system_font, &fresh.list);
+        if (status != GMARK_CSS_OK) {
+          return status;
+        }
+        st->shorts[st->nshort++] = fresh;
+        r = &st->shorts[st->nshort - 1];
+        goto have_result;
+      }
       bool is_cycle = false, cycle_invalid = false;
       css_cycle_arg * cargs = NULL;
       size_t ncargs = 0;
@@ -1819,8 +1843,15 @@ static GMARK_CSS_Status compute_pending(css_state * st, GMARK_CSS_Property_Id id
           if (status != GMARK_CSS_OK) {
             break;
           }
+          GMARK_CSS_System_Font argument_font;
           if (!adone || apv.outcome != GMARK_CSS_PROP_RESULT_VALID) {
             fresh.invalid = true;
+          }
+          else if (info.longhand_count && gmark_css_shorthand_kind(st->cc->registry, it->shorthand) == GMARK_CSS_SHORTHAND_FONT && css_system_font_value(&apv, &argument_font)) {
+            status = system_font_list(st, it->shorthand, argument_font, &fresh.cycle[k]);
+            if (status == GMARK_CSS_OK) {
+              fresh.ncycle = k + 1;
+            }
           }
           else {
             GMARK_CSS_Shorthand_Result sr;
@@ -1858,6 +1889,9 @@ static GMARK_CSS_Status compute_pending(css_state * st, GMARK_CSS_Property_Id id
       }
       else if (pv.outcome == GMARK_CSS_PROP_RESULT_WIDE) {
         fresh.wide = pv.wide;
+      }
+      else if (gmark_css_shorthand_kind(st->cc->registry, it->shorthand) == GMARK_CSS_SHORTHAND_FONT && css_system_font_value(&pv, &system_font)) {
+        status = system_font_list(st, it->shorthand, system_font, &fresh.list);   /* `font: var(--x)` where the value is `menu` */
       }
       else {
         GMARK_CSS_Shorthand_Result sr;

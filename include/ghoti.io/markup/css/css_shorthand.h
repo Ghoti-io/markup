@@ -154,6 +154,9 @@ typedef struct GMARK_CSS_Longhand_List GMARK_CSS_Longhand_List;
 /**
  * @brief Expand a shorthand's value into the values of its longhands.
  *
+ * A system font (`font: caption`) expands to every longhand with the outcome PENDING, its value the keyword: the values are the platform's and are made when a style is computed
+ * (css_element.h, GMARK_CSS_Environment::system_font).
+ *
  * @param registry The registry. Not NULL.
  * @param value What gmark_css_parse_property() returned for a shorthand (VALID, WIDE or PENDING); not INVALID or UNKNOWN. Not NULL.
  * @param allocator NULL for the registry's.
@@ -289,8 +292,8 @@ GMARK_API void gmark_css_block_change_free(GMARK_CSS_Block_Change * change);
 /**
  * @brief Keep a declaration whose value the library cannot judge, as it was written.
  *
- * A property the registry has but whose grammar this library cannot decide (the pin has none today; a caller-registered one can), and a shorthand whose value it cannot split into longhands (`font: caption`, a
- * system font), are valid declarations that a browser keeps and writes back. A block that held typed values only would lose them from a `style` attribute the first time
+ * A property the registry has but whose grammar this library cannot decide (the pin has none today; a caller-registered one can), and a shorthand whose value it cannot split into longhands (a registered one
+ * whose hook says so), are valid declarations that a browser keeps and writes back. A block that held typed values only would lose them from a `style` attribute the first time
  * another property was edited, so the block can hold such a declaration as an **opaque** item: the property and the value text, in its place in the order, importance
  * kept. It is CSSOM's "set a CSS declaration" for a value that is not parsed: it replaces the block's declaration of the same property in its place, else it is appended;
  * a replacement that says what the item already says is not a change. It is written back as `name: raw[ !important]`, reported by gmark_css_block_item() and _find()

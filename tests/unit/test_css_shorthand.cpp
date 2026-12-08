@@ -324,10 +324,13 @@ TEST(CssShorthandExpand, FontSetsEveryPropertyItNamesAndResetsTheRest) {
   EXPECT_NE(a.find("font-family=serif"), std::string::npos) << a;
   EXPECT_NE(a.find("font-variant-caps=normal"), std::string::npos) << "font resets font-variant: " << a;
   EXPECT_NE(a.find("font-width=normal"), std::string::npos) << "the pin names font-stretch font-width: " << a;
-  // a system font needs the environment's font table
-  Block s(R(), "font: caption");
-  EXPECT_EQ(s.rejected.size(), 1u);
-  EXPECT_NE(s.rejected[0].find("not supported"), std::string::npos) << s.rejected[0];
+  // a system font sets the same properties, each pending until the environment gives the platform's fonts
+  Block s(R(), "font: Message-Box");
+  EXPECT_TRUE(s.rejected.empty());
+  const std::string p = items_of(s);
+  for (const char * name : {"font-style", "font-weight", "font-size", "line-height", "font-family", "font-variant-caps", "font-width", "font-kerning"}) {
+    EXPECT_NE(p.find(std::string(name) + "=message-box"), std::string::npos) << name << ": " << p;
+  }
 }
 
 TEST(CssShorthandExpand, PlaceContentKeepsABaselineOutOfTheJustifyingAxis) {

@@ -305,6 +305,11 @@ typedef struct {
   uint32_t tree_context;
   /** With GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS: what the element interface cannot say (css_html_hints.h), or NULL for nothing. Not copied. Appended after the fields above. */
   const GMARK_CSS_HTML_Hint_Options * html_hints;
+  /** The declarations the call reads as the element's `style` attribute, in place of the attribute and of `style_attribute_text` (GMARK_CSS_STYLE_STYLE_ATTRIBUTE still has to be set), or NULL.
+   *  It is for a caller that holds a declaration block that its own serialization cannot say: a longhand left pending by a shorthand that holds `var()` or names a system font, after another
+   *  longhand of it was set, is written with no value (as browsers write it), and the block still has its value. An opaque declaration is reported as GMARK_CSS_STYLE_DIAG_UNJUDGEABLE, as
+   *  it is from text; a diagnostic of a block has no position. Not copied; it must outlive the call. Appended after the fields above. */
+  const GMARK_CSS_Declaration_Block * style_attribute_block;
 } GMARK_CSS_Style_Options;
 
 /** @brief The defaults, spelled out: both attribute sources, every attribute-only spelling, no quirks. */

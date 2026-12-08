@@ -89,7 +89,7 @@ TEST(CssomRulesOom, TheFirstAskForABlockLeavesTheRuleAsItWasWhenItFails) {
   for (size_t n = 1; n < 1000; n++) {
     FaultAllocator fa;
     {
-      Doc doc(nullptr, &fa.alloc);
+      Doc doc(use_font_unjudged_registry, &fa.alloc);   // so that `font` is a declaration kept as written
       Sheet s(doc, "a{color:red; margin:1px; voice-family:male; font:caption} b{}");
       ASSERT_EQ(s.status, GMARK_CSS_OK);
       Rule a = at(s.rules(), 0);

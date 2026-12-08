@@ -345,6 +345,7 @@ struct GMARK_CSSOM_Decl {
   size_t exact_length;
   const GMARK_CSS_Declaration_Block * exact_block;
   uint64_t exact_version;
+  bool exact_lost;                     ///< The block's text says less than the block (css_block_text_lost()).
   bool exact_made;
   /* the block of a typed rule (cssom_typed.c): a keyframe, a page or margin rule, a font-face, a position-try ... The declarations that are properties are in `block`; the
      descriptors that are not are in `descs`, after them in every listing. Every mutation is made on a copy and accepted only if the rule, read again from the text it makes,
@@ -379,7 +380,8 @@ GMARK_CSS_Status css_decl_set_property_as(GMARK_CSSOM_Decl * decl, const char * 
 /// of `cubic-bezier(0, 1.8333333333333333, 1, 1.8333333333333333)` is another curve at six decimals, and a width that was snapped to a pixel lands a millionth below it). `*text` is the
 /// block's text with every digit (owned by the declaration; valid until its next change), or NULL when the element has no declaration object or the attribute's text says the same.
 /// The declaration is validated first, so that an attribute changed behind its back is read again.
-GMARK_CSS_Status css_inline_cascade_text(css_core * core, const void * element, const char ** text, size_t * length);
+/// `*block` is the declaration's block (GMARK_CSS_Style_Options::style_attribute_block) when its text says less than it holds (css_block_text_lost()), else NULL.
+GMARK_CSS_Status css_inline_cascade_text(css_core * core, const void * element, const char ** text, size_t * length, const GMARK_CSS_Declaration_Block ** block);
 
 /// Parse a declaration list into a new block (the `cssText` setter, the reload of an attribute). `work` is the declarations looked at.
 GMARK_CSS_Status css_decl_parse_block(css_core * core, const char * text, size_t length, bool quirks, GMARK_CSS_Declaration_Block ** out);

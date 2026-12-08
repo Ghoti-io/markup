@@ -99,7 +99,7 @@ no rule; so, unless set as an object, `column-rule-*`, `row-rule-*`, `border-ima
 one unless the value is an identifier, and `anchor-scope`, `text-shadow`, `will-change` and the other lists whose items no class holds are one value of the whole list. The computed values of
 `column-rule-*`, `row-rule-*`, `border-image-repeat` and (unless an identifier) the grid lines are `CSSStyleValue`s too.
 
-A system font (`font: caption`) has no longhands the library can give, so `set()`, like `setProperty()` and a parsed list, keeps the declaration as written.
+A system font (`font: caption`) sets every longhand of `font` to a value that is pending until the style is computed (css-computed.md, "System fonts"): `get("font")` is the keyword, and a longhand is read as one pending from a `var()` shorthand is.
 
 # The computed map
 

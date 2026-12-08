@@ -38,7 +38,6 @@
 #include <ghoti.io/markup/css/css_element.h>
 #include <ghoti.io/markup/css/css_logical.h>
 #include <ghoti.io/markup/css/css_presentation.h>
-#include <ghoti.io/markup/css/css_shorthand.h>
 #include <ghoti.io/markup/macros.h>
 
 #include <ghoti.io/markup/css/css_custom.h>

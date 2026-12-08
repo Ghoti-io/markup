@@ -197,6 +197,44 @@ static GMARK_CSS_Status add_list(build * b, const GMARK_CSS_Cascade_Entry * base
   return st;
 }
 
+/** Add the declarations of a block as an element's `style` attribute (GMARK_CSS_Style_Options::style_attribute_block): the longhands of one declaration stay one group. */
+static GMARK_CSS_Status add_block(build * b, const GMARK_CSS_Cascade_Entry * base, const GMARK_CSS_Declaration_Block * block) {
+  const size_t count = gmark_css_block_count(block);
+  b->work += count;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  size_t previous = 0;
+  uint32_t ordinal = b->ordinal;
+  for (size_t i = 0; i < count && st == GMARK_CSS_OK; i++) {
+    GMARK_CSS_Declaration_Item it;
+    if (!gmark_css_block_item(block, i, &it)) {
+      continue;
+    }
+    if (i == 0 || it.declaration != previous) {
+      ordinal = b->ordinal++;
+    }
+    previous = it.declaration;
+    if (it.opaque) {
+      GMARK_CSS_Property_Info info;
+      if (gmark_css_registry_property_info(b->cc->registry, it.property, &info)) {
+        st = add_diag(b, GMARK_CSS_STYLE_DIAG_UNJUDGEABLE, GMARK_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE, 0, info.name, info.name_length, 0, 0, 0, 0);
+        if (st != GMARK_CSS_OK) {
+          fail(b, st, NULL, 0, NULL);
+        }
+      }
+      continue;
+    }
+    GMARK_CSS_Cascade_Entry k = *base;
+    k.declaration = ordinal;
+    k.important = it.important;
+    GMARK_CSS_Cascade_Result cr;
+    st = css_candidates_add_item(b->set, &k, &it, &cr);
+    if (st != GMARK_CSS_OK) {
+      st = fail_cascade(b, st, &cr);
+    }
+  }
+  return st;
+}
+
 /** Read an attribute through the table of the caller's element interface. */
 static GMARK_CSS_Status read_attribute(build * b, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const char * name,
     size_t name_length, GMARK_CSS_String * out, bool * found) {
@@ -644,7 +682,15 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
   if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS) && !options->pseudo) {
     st = add_html_hints(b, iface, element);
   }
-  if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_STYLE_ATTRIBUTE)) {
+  if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_STYLE_ATTRIBUTE) && options->style_attribute_block) {
+    GMARK_CSS_Cascade_Entry keys;
+    memset(&keys, 0, sizeof keys);
+    keys.origin = GMARK_CSS_ORIGIN_AUTHOR;
+    keys.element_attached = true;
+    keys.names_context = element_tree_context(options, iface, element);
+    st = add_block(b, &keys, options->style_attribute_block);
+  }
+  else if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_STYLE_ATTRIBUTE)) {
     GMARK_CSS_String value = {NULL, 0};
     bool found = false;
     if (options->style_attribute_text) {

@@ -408,7 +408,7 @@ function-rule-with-a-bad-prelude-kept	css_atrule.c	    if (cx.st == GMARK_CSS_OK
 initial-justify-items-shared-by-every-style	css_compute.c	    const bool legacy = css_val_is_keyword(spec, "legacy");	    const bool legacy = (0 && css_val_is_keyword(spec, "legacy"));	completion
 highlight-unsupported-property-honored	css_style.c	      if (!listed) {	      if (0) {	computed
 highlight-supported-property-copied-from-the-element	css_style.c	      if (!listed) {	      if (1) {	computed
-pending-longhand-not-written	css_shorthand_serialize.c	      put_declaration(out, info.name, info.name_length, "", 0, it->important, first);\n      first = false;\n      continue;	      continue;	decl
+pending-longhand-not-written	css_shorthand_serialize.c	      put_declaration(out, info.name, info.name_length, "", 0, it->important, first);\n      if (lost) {\n        *lost = true;\n      }\n      first = false;\n      continue;	      continue;	decl
 pending-longhand-important-dropped	css_shorthand_serialize.c	      put_declaration(out, info.name, info.name_length, "", 0, it->important, first);	      put_declaration(out, info.name, info.name_length, "", 0, false, first);	decl
 substitution-text-not-read	css_property.c	  const GMARK_CSS_String * written = declaration->original_text.data ? &declaration->original_text : &declaration->substitution_text;	  const GMARK_CSS_String * written = declaration->original_text.data ? &declaration->original_text : &declaration->original_text;	decl
 substitution-text-never-kept	css_parser.c	      if (found && !css_filtered_text(	      if (found && 0 && !css_filtered_text(	decl
@@ -584,7 +584,7 @@ transition-taint-not-read-when-a-custom-value-is-computed	css_substitute.c	!sc->
 transition-taint-of-an-interpolation-needs-both-ends	css_transition.c	  return t->start_tainted || t->end_tainted;\n}\n\nbool gmark_css_transition_current_tainted	  return t->start_tainted && t->end_tainted;\n}\n\nbool gmark_css_transition_current_tainted	transition
 transition-taint-of-a-value-is-not-read	css_transition.c	    *tainted = gmark_css_custom_value_tainted(cv);\n		transition
 transition-timing-function-has-only-the-six-decimals	css_transition.c	        st = gmark_css_serialize_value_buffer(&timings.items[mi % timings.n], &so2, &texact, &lte);	        st = GMARK_CSS_OK;	transition
-inline-declaration-is-computed-from-the-attribute-text	cssom_computed.c	    const GMARK_CSS_Status is = css_inline_cascade_text(core, element, &so.style_attribute_text, &so.style_attribute_text_length);	    const GMARK_CSS_Status is = GMARK_CSS_OK;	transition
+inline-declaration-is-computed-from-the-attribute-text	cssom_computed.c	    const GMARK_CSS_Status is = css_inline_cascade_text(core, element, &so.style_attribute_text, &so.style_attribute_text_length, &so.style_attribute_block);	    const GMARK_CSS_Status is = GMARK_CSS_OK;	transition
 inline-exact-text-is-written-in-six-decimals	cssom_inline.c	      css_exact_numbers_enter();\n      st = css_block_text(d->block, &exact);	      st = css_block_text(d->block, &exact);	transition
 exact-scope-writes-six-decimals	css_serialize.c	  if (exact_numbers_depth) {\n    /* the shortest digits	  if (0 && exact_numbers_depth) {\n    /* the shortest digits	numbers
 exact-scope-rounds-a-percentage-that-becomes-a-number	css_property_canon.c	  if (css_exact_numbers_active()) {\n    max_dec = 0;	  if (0) {\n    max_dec = 0;	numbers

@@ -307,11 +307,13 @@ TEST(CssomDeclSet, NoPropertyOfThePinIsReportedUnsupportedOnASetNorKeptOpaqueByA
   EXPECT_EQ(rm.o.kind, GMARK_CSSOM_CHANGED);
   EXPECT_EQ(rm.old, "male");
   EXPECT_EQ(text_of(d.d), "color: red; width: 1px;");
-  // a shorthand the library cannot split is kept too, and is its own value
+  // a system font is judged too: it is every longhand of `font`, pending, and is written and read as its keyword
   ASSERT_EQ(set_text(d.d, "font: caption; color: red").st, GMARK_CSS_OK);
   EXPECT_EQ(text_of(d.d), "font: caption; color: red;");
   EXPECT_EQ(get(d.d, "font"), "caption");
-  EXPECT_EQ(length(d.d), 2u);
+  EXPECT_GT(length(d.d), 2u);
+  ASSERT_EQ(gmark_cssom_document_counters(doc.d, &c), GMARK_CSS_OK);
+  EXPECT_EQ(c.unjudgeable_preserved, 0u);
 }
 
 // The opaque path of a parse: a declaration of a property the registry cannot judge (its grammar is past the limit the registry was given) is kept as it was written, in its place,
@@ -344,13 +346,14 @@ TEST(CssomDeclSet, AParseKeepsADeclarationTheRegistryCannotJudgeAsItWasWritten) 
   gmark_css_registry_free(small);
 }
 
-// The opaque path with the default registry: a system font is a `font` the library accepts and cannot split into longhands, so a parse keeps the one declaration as written.
-TEST(CssomDeclSet, AParseKeepsASystemFontAsOneDeclaration) {
-  Doc doc;
+// The opaque path of a shorthand: a `font` whose grammar is past the registry's limit is neither judged nor split, so a parse keeps the one declaration as written.
+TEST(CssomDeclSet, AParseKeepsAShorthandItCannotJudgeAsOneDeclaration) {
+  Doc doc(use_font_unjudged_registry);
   Decl d(doc);
   ASSERT_EQ(set_text(d.d, "font: caption; color: red").st, GMARK_CSS_OK);
   EXPECT_EQ(text_of(d.d), "font: caption; color: red;");
   EXPECT_EQ(get(d.d, "font"), "caption");
+  EXPECT_EQ(length(d.d), 2u);
   GMARK_CSSOM_Counters c;
   ASSERT_EQ(gmark_cssom_document_counters(doc.d, &c), GMARK_CSS_OK);
   EXPECT_EQ(c.unjudgeable_preserved, 1u);
@@ -847,7 +850,7 @@ TEST(CssomDecl, CssTextSetToTheSameTextStillTakesTheOrderOfTheNewList) {
 // found by the libFuzzer soak of fuzz_cssom_decl (reproducer-set-over-a-wide-keyword-shorthand.seed): setProperty() of a shorthand whose earlier declaration was kept as written replaces that
 // declaration; a longhand declared before it is set where it stands, since the shorthand that would have overridden it is the one being replaced
 TEST(CssomDecl, SettingAShorthandKeptAsWrittenLeavesTheLonghandsAlreadyThereInPlace) {
-  Doc doc;
+  Doc doc(use_font_unjudged_registry);
   Decl d(doc);
   ASSERT_EQ(set_text(d.d, "color: red; font: caption; font-style: italic; font: caption !important; --a: 1").st, GMARK_CSS_OK);
   ASSERT_EQ(set(d.d, "font", "revert").st, GMARK_CSS_OK);
@@ -864,7 +867,7 @@ TEST(CssomDecl, SettingAShorthandKeptAsWrittenLeavesTheLonghandsAlreadyThereInPl
 // found by the libFuzzer soak of fuzz_cssom_decl (reproducer-later-shorthand-over-an-important-one-kept-as-written.seed): in a list of declarations a later `font` that is not important does
 // not override an earlier `font: caption !important`, which the library keeps as written; it used to replace it, so text written with both and read back was not the text written
 TEST(CssomDecl, ALaterShorthandThatIsNotImportantDoesNotReplaceAnImportantOneKeptAsWritten) {
-  Doc doc;
+  Doc doc(use_font_unjudged_registry);
   Decl d(doc);
   ASSERT_EQ(set_text(d.d, "font: caption !important; font: revert; color: red").st, GMARK_CSS_OK);
   EXPECT_EQ(text_of(d.d), "font: caption !important; color: red;");

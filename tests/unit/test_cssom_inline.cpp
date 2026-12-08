@@ -54,8 +54,11 @@ struct Fixture {
   Attrs attrs;
   Doc doc;
   GMARK_CSSOM_Attribute_Binding binding;
-  explicit Fixture(bool with_hook = true, bool with_version = true, bool quirks = false, bool trust = false)
+  explicit Fixture(bool with_hook = true, bool with_version = true, bool quirks = false, bool trust = false, const GMARK_CSS_Registry * registry = nullptr)
       : doc([&](GMARK_CSSOM_Config & c) {
+          if (registry) {
+            c.registry = registry;
+          }
           if (with_hook) {
             c.tree_version = &Attrs::tree_version;
             c.tree_version_user = &attrs;
@@ -101,8 +104,8 @@ TEST(CssomInline, MutationWritesTheAttributeBackAndAnExternalChangeIsSeenByConte
 // CSSOM "update style attribute for": the attribute is the serialization of the declarations, so a declaration the library cannot judge must be in them, or an edit of
 // another property would take it out of the element: data loss. It survives byte for byte, in its place, whatever else is set, removed or written as the text.
 TEST(CssomInline, ADeclarationTheLibraryCannotJudgeSurvivesTheWriteBack) {
-  // no property of the pin is one the library cannot judge any more; what is left of the path is a declaration it keeps as written, and a system font is written as it was
-  Fixture f;
+  // under a grammar limit that `font` does not fit, a `font` value is neither judged nor split, and the parse keeps the declaration as written
+  Fixture f(true, true, false, false, font_unjudged_registry());
   f.attrs.change(ea(), "color: red; font: caption !important; margin: 1px");
   Decl d(f.style(ea()));
   EXPECT_EQ(length(d.d), 6u) << "margin is four longhands, the others are one each";
@@ -120,9 +123,9 @@ TEST(CssomInline, ADeclarationTheLibraryCannotJudgeSurvivesTheWriteBack) {
   EXPECT_EQ(get(d.d, "font"), "menu");
   EXPECT_EQ(set(d.d, "width", "3px").o.kind, GMARK_CSSOM_CHANGED);
   EXPECT_EQ(f.attrs.get(ea()), "font: menu; width: 3px;");
-  // and it can be set, since no declaration of the pin is one the library cannot split now
-  EXPECT_EQ(set(d.d, "font", "caption").st, GMARK_CSS_OK);
-  EXPECT_EQ(f.attrs.get(ea()), "font: caption; width: 3px;");
+  // a set of what cannot be judged is reported and changes nothing
+  EXPECT_EQ(set(d.d, "font", "caption").st, GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_EQ(f.attrs.get(ea()), "font: menu; width: 3px;");
 }
 
 // "update style attribute for": an empty block sets the empty string; the attribute is removed only by the specification's steps.

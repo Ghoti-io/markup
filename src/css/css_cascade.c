@@ -672,6 +672,36 @@ static GMARK_CSS_Status add_parsed(GMARK_CSS_Candidates * set, const GMARK_CSS_C
   return gmark_css_candidates_add(set, keys, pv, result);
 }
 
+GMARK_CSS_Status css_candidates_add_item(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const GMARK_CSS_Declaration_Item * item,
+    GMARK_CSS_Cascade_Result * result) {
+  result_clear(result);
+  GMARK_CSS_Status st = check_open(set, keys, result);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (item->custom_name.data) {
+    GMARK_CSS_Property_Value pv;
+    memset(&pv, 0, sizeof pv);
+    pv.property = item->property;
+    pv.outcome = item->outcome;
+    pv.wide = item->wide;
+    pv.set = (GMARK_CSS_Value_Set *)(uintptr_t)item->set;   /* read, and retained by the candidate */
+    return gmark_css_candidates_add_custom(set, keys, item->custom_name.data, item->custom_name.length, &pv, result);
+  }
+  cand base;
+  st = make_base(set, keys, &base, result);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  st = reserve(set, 1, keys, result);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  push(set, &base, CAND_PROPERTY, item->property, item->shorthand, item->outcome, item->wide, item->set, 0, 0, set->next_group);
+  set->next_group++;
+  return result_done(result, GMARK_CSS_OK);
+}
+
 GMARK_CSS_Status gmark_css_candidates_add_declaration(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys,
     const GMARK_CSS_Declaration * declaration, const GMARK_CSS_Property_Options * options, GMARK_CSS_Property_Outcome * outcome,
     GMARK_CSS_Cascade_Result * result) {

@@ -11,3 +11,4 @@ typed-transform	test_css_typed_transform.cpp
 typed-color	test_css_typed_color.cpp
 typed-map	test_css_typed_map.cpp
 typed-computed	test_css_typed_computed.cpp
+sysfont	test_cssom_system_font.cpp

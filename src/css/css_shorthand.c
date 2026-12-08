@@ -29,11 +29,13 @@
 
 #include <ghoti.io/math/decimal.h>
 
+#include <float.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
 #include "css_grid_text.h"
+#include "css_compute_internal.h"
 #include "css_shorthand_internal.h"
 
 static bool kw_is(const GMARK_CSS_Value * v, const char * word) {
@@ -1720,7 +1722,7 @@ static GMARK_CSS_Status split_line_clamp(xctx * x, GMARK_CSS_Property_Id sh, con
 static GMARK_CSS_Status split_font(xctx * x, GMARK_CSS_Property_Id sh, const GMARK_CSS_Value * root, size_t nl,
     const GMARK_CSS_Property_Id * ids, char ** txt) {
   if (!root || root->kind != GMARK_CSS_VAL_LIST || root->child_count < 2) {
-    return x_fail(x, GMARK_CSS_E_UNSUPPORTED, sh, "a system font needs the environment's font table");
+    return x_fail(x, GMARK_CSS_E_UNSUPPORTED, sh, "a font value of this shape");
   }
   size_t idx = 0;
   char *style = NULL, *variant = NULL, *weight = NULL, *width = NULL, *size = NULL, *lh = NULL, *family = NULL;
@@ -2407,6 +2409,147 @@ static GMARK_CSS_Status hook_emit(void * user, size_t index, const GMARK_CSS_Val
   return h->txt[index] ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
 }
 
+static const char * const SYSTEM_FONT_NAMES[GMARK_CSS_SYSTEM_FONT_COUNT] = {"caption", "icon", "menu", "message-box", "small-caption", "status-bar"};
+
+static bool system_font_name(const char * text, size_t length, GMARK_CSS_System_Font * which) {
+  for (size_t i = 0; text && i < GMARK_CSS_SYSTEM_FONT_COUNT; i++) {
+    size_t k = 0;
+    while (k < length && SYSTEM_FONT_NAMES[i][k] && (text[k] >= 'A' && text[k] <= 'Z' ? (char)(text[k] + 32) : text[k]) == SYSTEM_FONT_NAMES[i][k]) {
+      k++;
+    }
+    if (k == length && !SYSTEM_FONT_NAMES[i][k]) {
+      *which = (GMARK_CSS_System_Font)i;
+      return true;
+    }
+  }
+  return false;
+}
+
+bool css_system_font_pending(const GMARK_CSS_Value_Set * set, GMARK_CSS_System_Font * which) {
+  const GMARK_CSS_Value * root = set ? gmark_css_value_set_root(set) : NULL;
+  /* the set holds the text as written: a value with var() in it is never the bare keyword */
+  return root && root->kind == GMARK_CSS_VAL_UNPARSED && system_font_name(root->text.data, root->text.length, which);
+}
+
+bool css_system_font_value(const GMARK_CSS_Property_Value * pv, GMARK_CSS_System_Font * which) {
+  if (pv->outcome != GMARK_CSS_PROP_RESULT_VALID || !pv->set) {
+    return false;
+  }
+  const GMARK_CSS_Value * root = gmark_css_value_set_root(pv->set);
+  while (root && root->kind == GMARK_CSS_VAL_LIST && root->child_count == 1) {
+    root = &root->children[0];
+  }
+  return root && root->kind == GMARK_CSS_VAL_KEYWORD && system_font_name(root->text.data, root->text.length, which);
+}
+
+/// Parse `text` as the longhand `name` and put it in the list in place of what is there.
+static GMARK_CSS_Status system_font_set(const GMARK_CSS_Registry * registry, GMARK_CSS_Longhand_List * list, const char * name, const char * text, size_t length,
+    GMARK_CSS_Property_Id from) {
+  const GMARK_CSS_Property_Id id = gmark_css_registry_resolve_alias(registry, gmark_css_registry_find_property(registry, name, strlen(name)));
+  if (!id) {
+    return GMARK_CSS_E_INTERNAL;
+  }
+  GMARK_CSS_Property_Value pv;
+  GMARK_CSS_Status st = css_parse_longhand(registry, &list->alloc, id, text, length, &pv);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  st = pv.outcome == GMARK_CSS_PROP_RESULT_VALID ? list_append(list, id, pv.outcome, pv.wide, pv.set, from, false) : GMARK_CSS_E_INVALID;
+  gmark_css_property_value_free(&pv);
+  return st;
+}
+
+/// `name: <number><unit>` with every digit, whatever the locale: the value is built and written by the library's own writer.
+static GMARK_CSS_Status system_font_number(const GMARK_CSS_Registry * registry, GMARK_CSS_Longhand_List * list, const char * name, const char * prefix, GMARK_CSS_Value * v,
+    GMARK_CSS_Property_Id from) {
+  tbuf b;
+  tb_init(&b, &list->alloc);
+  tb_puts(&b, prefix);
+  css_exact_text(&b, v);
+  char * text = tb_take(&b, NULL);
+  if (!text) {
+    return GMARK_CSS_E_OOM;
+  }
+  const GMARK_CSS_Status st = system_font_set(registry, list, name, text, strlen(text), from);
+  gmark_allocator_free(&list->alloc, text);
+  return st;
+}
+
+static bool zero_or_positive(double v) {
+  return v >= 0.0 && v <= DBL_MAX;   /* false for a NaN, an infinity and a negative number */
+}
+
+GMARK_CSS_Status css_system_font_longhands(const GMARK_CSS_Registry * registry, const GMARK_Allocator * alloc, GMARK_CSS_Property_Id font,
+    const GMARK_CSS_System_Font_Description * d, GMARK_CSS_Longhand_List ** out, const char ** why) {
+  *out = NULL;
+  *why = NULL;
+  if (!zero_or_positive(d->size_px) || !zero_or_positive(d->width_percent) || !zero_or_positive(d->line_height_px) ||
+      !(d->weight == 0.0 || (d->weight >= 1.0 && d->weight <= 1000.0))) {
+    *why = "the system_font callback gave a size, weight, width or line height out of range";
+    return GMARK_CSS_E_INVALID;
+  }
+  if (d->style != GMARK_CSS_SYSTEM_FONT_UPRIGHT && d->style != GMARK_CSS_SYSTEM_FONT_ITALIC && d->style != GMARK_CSS_SYSTEM_FONT_OBLIQUE) {
+    *why = "the system_font callback gave a style that is not one";
+    return GMARK_CSS_E_INVALID;
+  }
+  if (d->style == GMARK_CSS_SYSTEM_FONT_OBLIQUE && !(d->oblique_degrees >= -90.0 && d->oblique_degrees <= 90.0)) {
+    *why = "the system_font callback gave an oblique angle outside -90 to 90 degrees";
+    return GMARK_CSS_E_INVALID;
+  }
+  /* every longhand `initial`, then the ones the platform has a preference for */
+  GMARK_CSS_Property_Value all;
+  memset(&all, 0, sizeof all);
+  all.outcome = GMARK_CSS_PROP_RESULT_WIDE;
+  all.wide = GMARK_CSS_WIDE_INITIAL;
+  all.property = font;
+  GMARK_CSS_Longhand_List * list = NULL;
+  GMARK_CSS_Status st = gmark_css_shorthand_expand(registry, &all, alloc, &list, NULL);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  GMARK_CSS_Value v;
+  if (d->family.data) {
+    st = system_font_set(registry, list, "font-family", d->family.data, d->family.length, font);
+    if (st == GMARK_CSS_E_INVALID) {
+      *why = "the system_font callback gave a family that is not a font-family value";
+    }
+  }
+  if (st == GMARK_CSS_OK && d->size_px > 0.0) {
+    memset(&v, 0, sizeof v);
+    css_v_dimension(&v, d->size_px, GMARK_CSS_UNIT_PX);
+    st = system_font_number(registry, list, "font-size", "", &v, font);
+  }
+  if (st == GMARK_CSS_OK && d->weight > 0.0) {
+    memset(&v, 0, sizeof v);
+    css_v_number(&v, d->weight);
+    st = system_font_number(registry, list, "font-weight", "", &v, font);
+  }
+  if (st == GMARK_CSS_OK && d->width_percent > 0.0) {
+    memset(&v, 0, sizeof v);
+    css_v_percentage(&v, d->width_percent);
+    st = system_font_number(registry, list, "font-width", "", &v, font);
+  }
+  if (st == GMARK_CSS_OK && d->line_height_px > 0.0) {
+    memset(&v, 0, sizeof v);
+    css_v_dimension(&v, d->line_height_px, GMARK_CSS_UNIT_PX);
+    st = system_font_number(registry, list, "line-height", "", &v, font);
+  }
+  if (st == GMARK_CSS_OK && d->style == GMARK_CSS_SYSTEM_FONT_ITALIC) {
+    st = system_font_set(registry, list, "font-style", "italic", 6, font);
+  }
+  else if (st == GMARK_CSS_OK && d->style == GMARK_CSS_SYSTEM_FONT_OBLIQUE) {
+    memset(&v, 0, sizeof v);
+    css_v_dimension(&v, d->oblique_degrees, GMARK_CSS_UNIT_DEG);
+    st = system_font_number(registry, list, "font-style", "oblique ", &v, font);
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_css_longhand_list_free(list);
+    return st;
+  }
+  *out = list;
+  return GMARK_CSS_OK;
+}
+
 static GMARK_CSS_Status expand_one(xctx * x, qitem * qi) {
   GMARK_CSS_Property_Value * pv = &qi->pv;
   const GMARK_CSS_Property_Id sh = pv->property;
@@ -2434,6 +2577,20 @@ static GMARK_CSS_Status expand_one(xctx * x, qitem * qi) {
     ids[nlong + i] = gmark_css_registry_reset_longhand(x->registry, sh, i);
   }
   GMARK_CSS_Status status = GMARK_CSS_OK;
+  GMARK_CSS_System_Font system_font;
+  if (gmark_css_shorthand_kind(x->registry, sh) == GMARK_CSS_SHORTHAND_FONT && css_system_font_value(pv, &system_font)) {
+    /* a system font: its longhands are the platform's, known only when a style is computed */
+    GMARK_CSS_Property_Value pending;
+    status = css_property_pending_text(x->registry, &x->alloc, SYSTEM_FONT_NAMES[system_font], strlen(SYSTEM_FONT_NAMES[system_font]), &pending);
+    if (status != GMARK_CSS_OK) {
+      gmark_allocator_free(&x->alloc, ids);
+      gmark_allocator_free(&x->alloc, txt);
+      return status;
+    }
+    pending.property = sh;
+    gmark_css_property_value_free(pv);
+    *pv = pending;
+  }
   bool leaves_only_wide = pv->outcome == GMARK_CSS_PROP_RESULT_WIDE || pv->outcome == GMARK_CSS_PROP_RESULT_PENDING;
   if (leaves_only_wide) {
     for (size_t i = 0; i < nl && status == GMARK_CSS_OK; i++) {

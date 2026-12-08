@@ -235,6 +235,34 @@ Firefox answer for `getComputedStyle()` (`drop-shadow(rgb(255, 0, 0) 1px 2px 0px
 **System colors.** A system color (`Canvas`, `AccentColor`, ...) or a deprecated one is the caller's: `resolve_color` of the environment is asked, and where there is none, or it returns false, the color stays as written and is flagged `GMARK_CSS_VFLAG_COLOR_UNRESOLVED`, so a caller that resolves them in the scheme and the forced-colors mode it knows (a renderer with its own table) reads the keyword, the initial `color` (`canvastext`) included. With `system_color_palette` set in the environment the color is instead the one of a default light palette, written as `rgb()` in every place a color is computed (a system color alone, in a mix or a relative color, the initial `color`): Color 4 says the computed value of a system color is its color, and Chromium 156 and Firefox 158 both answer `rgb()`. The palette is the twelve values the two answer alike (`Canvas` 255 255 255, `CanvasText` 0 0 0, `LinkText`, `VisitedText`, `Field`, `FieldText`, `ButtonText`, `Mark`, `MarkText`, `HighlightText`, `SelectedItemText`, `AccentColorText`) and Firefox's for the seven they answer differently (`ButtonBorder`, `ButtonFace`, `ActiveText`, `GrayText`, `Highlight`, `SelectedItem`, `AccentColor`); a deprecated system color is the color of the modern one Color 4 names. The scheme is not read: a caller with a dark scheme gives `resolve_color`.
 
 
+## System fonts
+
+`font: caption | icon | menu | message-box | small-caption | status-bar` (CSS Fonts 4, `<system-font-family-name>`) sets `font` "as a whole", with values only the platform has. The library
+has no font source, so the caller supplies them.
+
+**In a declaration** the shorthand expands, as one that holds `var()` does, to every longhand of `font` and every property it resets, each pending: `getPropertyValue("font")` is the keyword
+(lower case), each longhand and `font-variant` the empty string, and `cssText` is `font: menu;`. Once a longhand of `font-variant` is set again, `font-variant` is written from it (`tabular-nums`), the others being their initial values. Setting a longhand afterwards leaves the others pending; `font` is then the empty string and
+`cssText` writes the pending longhands with no value (`font-style: ;`), as Chromium 156 and Firefox 158 do. The keyword is a system font only as the whole value of `font`: in `font-family`,
+and in `font: large menu`, it is a family name.
+
+**When a style is computed**, `GMARK_CSS_Environment::system_font` is asked for the keyword and fills a `GMARK_CSS_System_Font_Description`: family, size, weight, width, line height, style
+and style. A field left zero, and every sub-property no field names (`font-kerning`, `font-size-adjust`, all of `font-variant`), is its initial value, which is what the draft
+asks of a property the platform has no preference for. The values then compute, inherit, are what `em` is of, interpolate and transition as any other values of those properties do. A
+`var()` that yields a system font keyword in `font` is one too. An answer out of range fails the computation with `GMARK_CSS_E_INVALID` naming `system_font`.
+
+**With no callback**, or one that returns false, every longhand takes its initial value: the family is `default_font_family`, the size `default_font_size`, and the rest `normal`. The draft
+permits it ("the user agent should either intelligently substitute [...], or substitute a user agent default font"), and a read never fails for want of a platform. The browsers give a
+platform's answer (headless on Linux, Chromium 156 gives 16px Arial and Firefox 158 14px sans-serif for all six), so no value is common to them.
+
+**When the platform's answer changes**, a caller that computes styles itself computes them again; a caller of the CSSOM layer calls `gmark_cssom_document_environment_changed()`, which drops
+the styles the document kept.
+
+## Shorthand longhands that a text cannot say
+
+A longhand left pending by a shorthand (`var()`, a system font) beside a longhand of it set later has no text. The cascade of a style sheet rule that no mutation has touched reads the rule's
+own syntax, and the style of an element with an edited `style` declaration reads the declaration block (`GMARK_CSS_Style_Options::style_attribute_block`), so both keep such longhands. **A
+style sheet rule that was edited through the object model is compiled from its text and does not:** its pending longhands drop out of the style, where browsers keep them.
+
 ## The legacy flexible box
 
 The Compatibility Standard names five properties of the 2009 box model and the pin lists them with no definition; `-webkit-box-direction`, which Chromium and Firefox have too, the pin does not

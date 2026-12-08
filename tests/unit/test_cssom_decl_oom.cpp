@@ -50,9 +50,12 @@ struct World {
   GMARK_CSSOM_Attribute_Binding binding;
   bool inline_style;
 
-  explicit World(bool is_inline) : inline_style(is_inline) {
+  explicit World(bool is_inline, bool font_unjudged = false) : inline_style(is_inline) {
     doc.reset(new Doc(
         [&](GMARK_CSSOM_Config & c) {
+          if (font_unjudged) {
+            use_font_unjudged_registry(c);
+          }
           c.tree_version = &Attrs::tree_version;
           c.tree_version_user = &attrs;
         },
@@ -88,6 +91,7 @@ struct Case {
   const char * initial;
   std::function<GMARK_CSS_Status(World &)> op;
   bool allocates = true;   ///< False for a call that makes no allocation at all (the sweep then has nothing to fail).
+  bool font_unjudged = false;   ///< A registry under which `font` is a declaration kept as written.
 };
 
 /// Run the case with the n-th allocation failed, for n from 1 until the call is not reached by the failure.
@@ -95,14 +99,14 @@ void sweep(const Case & c) {
   std::string want_state;
   GMARK_CSS_Status want_status;
   {
-    World w(c.is_inline);
+    World w(c.is_inline, c.font_unjudged);
     w.make(c.initial);
     want_status = c.op(w);
     want_state = w.state();
   }
   size_t failures = 0;
   for (size_t n = 1; n < 20000; n++) {
-    World w(c.is_inline);
+    World w(c.is_inline, c.font_unjudged);
     w.make(c.initial);
     const std::string before = w.state();
     w.fa.arm(n);
@@ -123,7 +127,7 @@ void sweep(const Case & c) {
   }
   // and everything is freed: build the world, run the call unfailed, release all
   {
-    World w(c.is_inline);
+    World w(c.is_inline, c.font_unjudged);
     w.make(c.initial);
     c.op(w);
     gmark_cssom_decl_release(w.d);
@@ -157,8 +161,8 @@ TEST(CssomDeclOom, EveryMutatorIsAtomicUnderAllocationFailureForFreeAndInlineDec
         {"remove nothing", inl, "color: red", [](World & w) { return remove(w.d, "width").st; }},
         {"set an empty value", inl, "color: red", [](World & w) { return set(w.d, "color", "").st; }},
         {"cssText of a list", inl, "color: red", [](World & w) { return set_text(w.d, "margin: 1px 2px; color: blue !important; --a: 1; width: 3px; color: green; bogus: 1").st; }},
-        {"cssText with declarations kept as written", inl, "color: red; voice-family: male", [](World & w) { return set_text(w.d, "voice-family: female !important; font: caption; color: blue; width: 1px; voice-family: male").st; }},
-        {"an edit beside a declaration kept as written", inl, "voice-family: male; font: caption; color: red", [](World & w) { return set(w.d, "color", "blue").st; }},
+        {"cssText with declarations kept as written", inl, "color: red; voice-family: male", [](World & w) { return set_text(w.d, "voice-family: female !important; font: caption; color: blue; width: 1px; voice-family: male").st; }, true, true},
+        {"an edit beside a declaration kept as written", inl, "voice-family: male; font: caption; color: red", [](World & w) { return set(w.d, "color", "blue").st; }, true, true},
         {"cssText the same", inl, "color: red; width: 1px", [](World & w) { return set_text(w.d, "color: red; width: 1px").st; }},
         {"cssText empty", inl, "color: red", [](World & w) { return set_text(w.d, "").st; }},
         {"cssText a shorthand list", inl, "", [](World & w) { return set_text(w.d, "font: italic bold 12px/1.5 serif; border: 1px solid red; grid-template: [a] \"x y\" 1fr / auto 1fr").st; }},

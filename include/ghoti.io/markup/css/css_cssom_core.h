@@ -401,6 +401,16 @@ GMARK_API void gmark_cssom_document_tree_changed(GMARK_CSSOM_Document * document
 GMARK_API void gmark_cssom_document_containers_changed(GMARK_CSSOM_Document * document);
 
 /**
+ * @brief The caller's notice that what the callbacks of the compute context's environment (css_element.h, GMARK_CSS_Environment) answer has changed: the platform's system fonts, its system
+ *   colors, its font metrics, an environment variable.
+ *
+ * The document cannot see those answers change, and keeps the styles it computed with them. This drops the cached styles and computed declarations and moves
+ * gmark_cssom_document_computed_style_document_version(), as gmark_cssom_document_containers_changed() does, and like it says nothing about the tree. A change of the environment's own
+ * fields (the viewport, the default font) is a new compute context: gmark_cssom_document_set_compute_context(). NULL is ignored.
+ */
+GMARK_API void gmark_cssom_document_environment_changed(GMARK_CSSOM_Document * document);
+
+/**
  * @brief The caller's notice that an element handle is about to be freed or reused.
  *
  * Drops that element's inline-style entry: an element-owned declaration that is still held becomes **detached** from the element (it keeps what it last held and

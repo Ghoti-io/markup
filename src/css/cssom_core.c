@@ -284,6 +284,11 @@ void gmark_cssom_document_containers_changed(GMARK_CSSOM_Document * document) {
   }
 }
 
+void gmark_cssom_document_environment_changed(GMARK_CSSOM_Document * document) {
+  /* the same epoch: both are facts the document cannot see, which every kept style may have read */
+  gmark_cssom_document_containers_changed(document);
+}
+
 GMARK_CSS_Status gmark_cssom_document_counters(const GMARK_CSSOM_Document * document, GMARK_CSSOM_Counters * out) {
   if (!document || !out) {
     return GMARK_CSS_E_INVALID;

@@ -29,6 +29,7 @@
 #ifndef GHOTI_IO_GMARK_SRC_CSS_CSS_CASCADE_INTERNAL_H
 #define GHOTI_IO_GMARK_SRC_CSS_CSS_CASCADE_INTERNAL_H
 
+#include <ghoti.io/markup/css/css_shorthand.h>
 #include <ghoti.io/cutil/atomic.h>
 #include <ghoti.io/markup/css.h>
 #include <ghoti.io/markup/css/css_cascade.h>
@@ -209,6 +210,10 @@ void css_block_mark_last_tainted(GMARK_CSS_Declaration_Block * block);
 bool css_block_item_tainted(const GMARK_CSS_Declaration_Block * block, size_t index);
 
 #define CASCADE_NONE UINT32_MAX
+
+/// Add one declaration of a block as it holds it (a longhand pending from a shorthand keeps the shorthand and the pending value, which no text of a longhand can say).
+GMARK_CSS_Status css_candidates_add_item(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const GMARK_CSS_Declaration_Item * item,
+    GMARK_CSS_Cascade_Result * result);
 
 #ifdef __cplusplus
 }

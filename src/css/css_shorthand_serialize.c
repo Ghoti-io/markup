@@ -69,6 +69,7 @@ typedef struct {
   char ** init_cache_text;      ///< Per property: the serialization of its initial value (NULL unknown), lazily.
   signed char * init_cache_state;
   signed char * pending_state;  ///< Per shorthand: 1 when the pending longhands it set are written as its one declaration, 2 when they are left out, 0 unknown, lazily.
+  bool system_reset;  ///< While `font-variant` is written beside values set after a system font: a longhand still pending from it reads as its initial value.
 } sctx;
 
 static void * shim_malloc(void * ctx, size_t n) {
@@ -168,6 +169,9 @@ static void sctx_free(sctx * c) {
   gmark_allocator_free(&c->alloc, c->last);
 }
 
+static const char * initial_serialized(sctx * c, GMARK_CSS_Property_Id id);
+static char * dupn(sctx * c, const char * s, size_t n);
+
 /// The CSSOM text of the last declaration of a property: a new string; NULL for none or when the value is not a plain one.
 static char * leaf_text(sctx * c, GMARK_CSS_Property_Id id, const blk_item ** item) {
   const uint32_t at = id <= c->nprops ? c->last[id] : 0;
@@ -181,7 +185,15 @@ static char * leaf_text(sctx * c, GMARK_CSS_Property_Id id, const blk_item ** it
   char * t = NULL;
   size_t n = 0;
   if (it->outcome == GMARK_CSS_PROP_RESULT_PENDING) {
-    return NULL;
+    const char * init = c->system_reset ? initial_serialized(c, id) : NULL;
+    if (!init) {
+      return NULL;
+    }
+    char * copy = dupn(c, init, strlen(init));
+    if (!copy) {
+      c->status = GMARK_CSS_E_OOM;
+    }
+    return copy;
   }
   if (css_item_text(c->reg, &c->alloc, id, it->outcome, it->wide, it->set, &t, &n) != GMARK_CSS_OK) {
     c->status = GMARK_CSS_E_OOM;
@@ -2221,85 +2233,9 @@ static bool text_says_the_longhands(sctx * c, GMARK_CSS_Property_Id sh, const ch
   return same && c->status == GMARK_CSS_OK;
 }
 
-/// The text of a shorthand from a block: CSS-wide keyword, pending, or its kind's. `out` is a new string (the default allocator's, for the buffer
-/// release of css_serialize.h), empty when there is none.
-static GMARK_CSS_Status shorthand_text_in(sctx * c, GMARK_CSS_Property_Id sh, bool * all_wide, GMARK_CSS_Wide_Keyword * wide, char ** out,
-    size_t * out_len, bool * important, GMARK_CSS_Shorthand_Result * result) {
-  (void)result;
-  *out = NULL;
-  *out_len = 0;
-  *all_wide = false;
-  GMARK_CSS_Property_Id leaves[CSS_LEAF_CAP];
-  size_t nleaf = 0;
-  const GMARK_Allocator * da = gmark_allocator_default();
-  GMARK_Allocator dflt = *da;
-  char * empty = gmark_allocator_malloc(&dflt, 1);
-  if (!empty) {
-    return GMARK_CSS_E_OOM;
-  }
-  empty[0] = '\0';
-  if (!leaves_under(c, sh, leaves, CSS_LEAF_CAP, &nleaf) || nleaf == 0) {
-    *out = empty;
-    return GMARK_CSS_OK;
-  }
-  /* every leaf present, with one importance, and of one sort */
-  const blk_item * first = NULL;
-  bool same_wide = true, same_pending = true, all_valid = true;
-  for (size_t i = 0; i < nleaf; i++) {
-    const uint32_t at = leaves[i] <= c->nprops ? c->last[leaves[i]] : 0;
-    if (!at) {
-      *out = empty;
-      return GMARK_CSS_OK;
-    }
-    const blk_item * it = &c->b->items[at - 1];
-    if (!first) {
-      first = it;
-    }
-    if (it->important != first->important) {
-      *out = empty;
-      return GMARK_CSS_OK;
-    }
-    same_wide = same_wide && it->outcome == GMARK_CSS_PROP_RESULT_WIDE && it->wide == first->wide && first->outcome == GMARK_CSS_PROP_RESULT_WIDE;
-    same_pending = same_pending && it->outcome == GMARK_CSS_PROP_RESULT_PENDING && first->outcome == GMARK_CSS_PROP_RESULT_PENDING &&
-        it->shorthand == first->shorthand && it->declaration == first->declaration && it->shorthand != 0;
-    all_valid = all_valid && it->outcome == GMARK_CSS_PROP_RESULT_VALID;
-  }
-  if (important) {
-    *important = first->important;
-  }
-  if (same_wide) {
-    const char * k = gmark_css_wide_keyword_name(first->wide);
-    *all_wide = true;
-    *wide = first->wide;
-    gmark_allocator_free(&dflt, empty);
-    char * d = gmark_allocator_malloc(&dflt, strlen(k) + 1);
-    if (!d) {
-      return GMARK_CSS_E_OOM;
-    }
-    memcpy(d, k, strlen(k) + 1);
-    *out = d;
-    *out_len = strlen(k);
-    return GMARK_CSS_OK;
-  }
-  if (same_pending && first->shorthand == sh) {
-    const GMARK_CSS_Value * root = gmark_css_value_set_root(first->set);
-    const char * txt = root && root->text.data ? root->text.data : "";
-    gmark_allocator_free(&dflt, empty);
-    char * d = gmark_allocator_malloc(&dflt, strlen(txt) + 1);
-    if (!d) {
-      return GMARK_CSS_E_OOM;
-    }
-    memcpy(d, txt, strlen(txt) + 1);
-    *out = d;
-    *out_len = strlen(txt);
-    return GMARK_CSS_OK;
-  }
-  /* CSSOM: a shorthand is written only when its longhands are all valid values, or all the same CSS-wide keyword, or all pending from one declaration;
-     a mix (`margin: 1px; margin-top: inherit`) has no text, and its longhands are written one by one */
-  if (!all_valid || gmark_css_shorthand_kind(c->reg, sh) == GMARK_CSS_SHORTHAND_UNIMPLEMENTED) {
-    *out = empty;
-    return GMARK_CSS_OK;
-  }
+/// The text of a shorthand whose longhands are all values, from its kind's rule. `empty` is the empty string the caller made: it is `*out` or is freed.
+static GMARK_CSS_Status shorthand_from_values(sctx * c, GMARK_CSS_Property_Id sh, const GMARK_CSS_Property_Id * leaves, size_t nleaf, char * empty, char ** out, size_t * out_len) {
+  GMARK_Allocator dflt = *gmark_allocator_default();
   /* the nested shorthands first, then this one */
   GMARK_CSS_Property_Id order[64];
   size_t norder = 0;
@@ -2353,6 +2289,104 @@ static GMARK_CSS_Status shorthand_text_in(sctx * c, GMARK_CSS_Property_Id sh, bo
   *out = d;
   *out_len = n;
   return GMARK_CSS_OK;
+}
+
+
+/// The text of a shorthand from a block: CSS-wide keyword, pending, or its kind's. `out` is a new string (the default allocator's, for the buffer
+/// release of css_serialize.h), empty when there is none.
+static GMARK_CSS_Status shorthand_text_in(sctx * c, GMARK_CSS_Property_Id sh, bool * all_wide, GMARK_CSS_Wide_Keyword * wide, char ** out,
+    size_t * out_len, bool * important, GMARK_CSS_Shorthand_Result * result) {
+  (void)result;
+  *out = NULL;
+  *out_len = 0;
+  *all_wide = false;
+  GMARK_CSS_Property_Id leaves[CSS_LEAF_CAP];
+  size_t nleaf = 0;
+  const GMARK_Allocator * da = gmark_allocator_default();
+  GMARK_Allocator dflt = *da;
+  char * empty = gmark_allocator_malloc(&dflt, 1);
+  if (!empty) {
+    return GMARK_CSS_E_OOM;
+  }
+  empty[0] = '\0';
+  if (!leaves_under(c, sh, leaves, CSS_LEAF_CAP, &nleaf) || nleaf == 0) {
+    *out = empty;
+    return GMARK_CSS_OK;
+  }
+  /* `font-variant` is only reset by `font`, and a system font resets it to initial values (css_system_font_longhands()): so, once one of its longhands has been set again, those still
+     pending from the system font are known. While all are pending it has no text, as any other shorthand of them. */
+  const bool variant = nm(c, sh, "font-variant");
+  size_t from_system_font = 0;
+  /* every leaf present, with one importance, and of one sort */
+  const blk_item * first = NULL;
+  bool same_wide = true, same_pending = true, all_valid = true;
+  for (size_t i = 0; i < nleaf; i++) {
+    const uint32_t at = leaves[i] <= c->nprops ? c->last[leaves[i]] : 0;
+    if (!at) {
+      *out = empty;
+      return GMARK_CSS_OK;
+    }
+    const blk_item * it = &c->b->items[at - 1];
+    if (!first) {
+      first = it;
+    }
+    if (it->important != first->important) {
+      *out = empty;
+      return GMARK_CSS_OK;
+    }
+    same_wide = same_wide && it->outcome == GMARK_CSS_PROP_RESULT_WIDE && it->wide == first->wide && first->outcome == GMARK_CSS_PROP_RESULT_WIDE;
+    same_pending = same_pending && it->outcome == GMARK_CSS_PROP_RESULT_PENDING && first->outcome == GMARK_CSS_PROP_RESULT_PENDING &&
+        it->shorthand == first->shorthand && it->declaration == first->declaration && it->shorthand != 0;
+    GMARK_CSS_System_Font which;
+    if (variant && it->outcome == GMARK_CSS_PROP_RESULT_PENDING && css_system_font_pending(it->set, &which)) {
+      from_system_font++;
+    }
+    else {
+      all_valid = all_valid && it->outcome == GMARK_CSS_PROP_RESULT_VALID;
+    }
+  }
+  const bool system_reset = from_system_font > 0 && from_system_font < nleaf && all_valid;
+  all_valid = all_valid && (from_system_font == 0 || system_reset);
+  if (important) {
+    *important = first->important;
+  }
+  if (same_wide) {
+    const char * k = gmark_css_wide_keyword_name(first->wide);
+    *all_wide = true;
+    *wide = first->wide;
+    gmark_allocator_free(&dflt, empty);
+    char * d = gmark_allocator_malloc(&dflt, strlen(k) + 1);
+    if (!d) {
+      return GMARK_CSS_E_OOM;
+    }
+    memcpy(d, k, strlen(k) + 1);
+    *out = d;
+    *out_len = strlen(k);
+    return GMARK_CSS_OK;
+  }
+  if (same_pending && first->shorthand == sh) {
+    const GMARK_CSS_Value * root = gmark_css_value_set_root(first->set);
+    const char * txt = root && root->text.data ? root->text.data : "";
+    gmark_allocator_free(&dflt, empty);
+    char * d = gmark_allocator_malloc(&dflt, strlen(txt) + 1);
+    if (!d) {
+      return GMARK_CSS_E_OOM;
+    }
+    memcpy(d, txt, strlen(txt) + 1);
+    *out = d;
+    *out_len = strlen(txt);
+    return GMARK_CSS_OK;
+  }
+  /* CSSOM: a shorthand is written only when its longhands are all valid values, or all the same CSS-wide keyword, or all pending from one declaration;
+     a mix (`margin: 1px; margin-top: inherit`) has no text, and its longhands are written one by one */
+  if (!all_valid || gmark_css_shorthand_kind(c->reg, sh) == GMARK_CSS_SHORTHAND_UNIMPLEMENTED) {
+    *out = empty;
+    return GMARK_CSS_OK;
+  }
+  c->system_reset = system_reset;
+  const GMARK_CSS_Status st = shorthand_from_values(c, sh, leaves, nleaf, empty, out, out_len);
+  c->system_reset = false;
+  return st;
 }
 
 GMARK_CSS_Status css_block_shorthand_text(const GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id shorthand, bool * all_wide,
@@ -2563,6 +2597,13 @@ static bool logical_intermixed(sctx * c, const GMARK_CSS_Property_Id * leaves, s
 }
 
 GMARK_CSS_Status css_block_text(const GMARK_CSS_Declaration_Block * block, tbuf * out) {
+  return css_block_text_lost(block, out, NULL);
+}
+
+GMARK_CSS_Status css_block_text_lost(const GMARK_CSS_Declaration_Block * block, tbuf * out, bool * lost) {
+  if (lost) {
+    *lost = false;
+  }
   sctx c;
   if (!sctx_init(&c, block)) {
     sctx_free(&c);
@@ -2742,6 +2783,9 @@ GMARK_CSS_Status css_block_text(const GMARK_CSS_Declaration_Block * block, tbuf 
          shorthand's, not a value of this longhand. Values 5: "Pending-substitution values must be serialized as the empty string, if an API allows them to be observed", so it is
          written with no value (`margin-right: ;`), as the WPT page variable-cssText.html expects and as Chromium 156 and Firefox 158 write it. The text read back has lost it. */
       put_declaration(out, info.name, info.name_length, "", 0, it->important, first);
+      if (lost) {
+        *lost = true;
+      }
       first = false;
       continue;
     }

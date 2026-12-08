@@ -723,7 +723,7 @@ GMARK_CSS_Status css_decl_parse_block(css_core * core, const char * text, size_t
 
 /* ---- mutating --------------------------------------------------------------------------------------------------------------------------------------- */
 
-typedef enum { EDIT_SET, EDIT_SET_CUSTOM, EDIT_SET_SYSTEM_FONT, EDIT_REMOVE, EDIT_REMOVE_CUSTOM } edit_op;
+typedef enum { EDIT_SET, EDIT_SET_CUSTOM, EDIT_REMOVE, EDIT_REMOVE_CUSTOM } edit_op;
 
 typedef struct {
   edit_op op;
@@ -732,7 +732,6 @@ typedef struct {
   GMARK_CSS_Property_Id id;
   const char * name;
   size_t length;
-  const char * raw;   ///< EDIT_SET_SYSTEM_FONT: the keyword.
 } edit;
 
 static GMARK_CSS_Status run_edit(GMARK_CSS_Declaration_Block * block, const edit * e, GMARK_CSS_Block_Change * change, GMARK_CSSOM_Outcome * out) {
@@ -749,8 +748,6 @@ static GMARK_CSS_Status run_edit(GMARK_CSS_Declaration_Block * block, const edit
   }
   case EDIT_SET_CUSTOM:
     return gmark_css_block_set_custom(block, e->name, e->length, e->value, e->important, change);
-  case EDIT_SET_SYSTEM_FONT:
-    return css_block_set_opaque_ex(block, e->id, e->raw, strlen(e->raw), e->important, false, change);
   case EDIT_REMOVE:
     return gmark_css_block_remove(block, e->id, NULL, 0, change);
   default:
@@ -1000,23 +997,6 @@ GMARK_CSS_Status gmark_cssom_decl_remove_property(GMARK_CSSOM_Decl * decl, const
   return remove_after_begin(decl, &p, old_value, old_length, out);
 }
 
-/// The system font a value of `font` names ("caption", "icon", "menu", "message-box", "small-caption", "status-bar"), in lower case, or NULL. A system font has no longhands the library can
-/// give (they come from the environment's font table), so the declaration is kept as written, as a parsed list keeps it.
-static const char * system_font(const char * value, size_t length) {
-  static const char * const names[] = {"caption", "icon", "menu", "message-box", "small-caption", "status-bar"};
-  css_trim_value_text(&value, &length);
-  for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
-    size_t k = 0;
-    while (k < length && names[i][k] && (value[k] >= 'A' && value[k] <= 'Z' ? value[k] + 32 : value[k]) == names[i][k]) {
-      k++;
-    }
-    if (k == length && names[i][k] == '\0') {
-      return names[i];
-    }
-  }
-  return NULL;
-}
-
 GMARK_CSS_Status gmark_cssom_decl_set_property(GMARK_CSSOM_Decl * decl, const char * name, size_t name_length, const char * value, size_t value_length,
     const char * priority, size_t priority_length, GMARK_CSSOM_Outcome * outcome) {
   return css_decl_set_property_as(decl, name, name_length, value, value_length, priority, priority_length, false, outcome);
@@ -1102,13 +1082,6 @@ GMARK_CSS_Status css_decl_set_property_as(GMARK_CSSOM_Decl * decl, const char * 
   edit e;
   memset(&e, 0, sizeof e);
   e.op = p.custom ? EDIT_SET_CUSTOM : EDIT_SET;
-  const GMARK_CSS_Property_Id font = gmark_css_registry_find_property(core->registry, "font", 4);
-  if (p.shorthand && gmark_css_registry_resolve_alias(core->registry, p.id) == font) {
-    e.raw = system_font(value, value_length);
-    if (e.raw) {
-      e.op = EDIT_SET_SYSTEM_FONT;
-    }
-  }
   e.value = &pv;
   e.important = priority_length != 0;
   e.id = p.id;

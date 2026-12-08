@@ -440,6 +440,43 @@ typedef struct {
 } GMARK_CSS_Random_Key;
 
 /**
+ * @brief The system fonts of `font` (CSS Fonts 4, `<system-font-family-name>`).
+ */
+typedef enum {
+  GMARK_CSS_SYSTEM_FONT_CAPTION = 0,   ///< `caption`: the font of captioned controls (buttons, drop-downs).
+  GMARK_CSS_SYSTEM_FONT_ICON,          ///< `icon`: the font that labels icons.
+  GMARK_CSS_SYSTEM_FONT_MENU,          ///< `menu`: the font of menus.
+  GMARK_CSS_SYSTEM_FONT_MESSAGE_BOX,   ///< `message-box`: the font of dialog boxes.
+  GMARK_CSS_SYSTEM_FONT_SMALL_CAPTION, ///< `small-caption`: the font that labels small controls.
+  GMARK_CSS_SYSTEM_FONT_STATUS_BAR,    ///< `status-bar`: the font of window status bars.
+  GMARK_CSS_SYSTEM_FONT_COUNT          ///< The number of system fonts; not one.
+} GMARK_CSS_System_Font;
+
+/** @brief The `font-style` of a system font. */
+typedef enum {
+  GMARK_CSS_SYSTEM_FONT_UPRIGHT = 0, ///< `normal`.
+  GMARK_CSS_SYSTEM_FONT_ITALIC,      ///< `italic`.
+  GMARK_CSS_SYSTEM_FONT_OBLIQUE      ///< `oblique`, at `oblique_degrees`.
+} GMARK_CSS_System_Font_Style;
+
+/**
+ * @brief What one of the platform's system fonts is: the answer of GMARK_CSS_Environment::system_font.
+ *
+ * The library zeroes it before the call. **A field left zero is a property the platform has no preference for, and takes its initial value** (CSS Fonts 4: "if, for a system font, any of the
+ * individual properties are not part of the operating system's available user preferences, those properties should be set to their initial values"). The sub-properties of `font` that no field
+ * names (`font-kerning`, `font-size-adjust`, every `font-variant-*` and so on) are reset by `font` and are always their initial values (CSS Fonts 4, "Reset Implicitly").
+ */
+typedef struct {
+  GMARK_CSS_String family;             ///< `font-family`, as CSS text (`"Segoe UI", system-ui`); `data` NULL: the initial family (`default_font_family`). Valid until the callback is called again.
+  double size_px;                      ///< `font-size` in CSS pixels, positive; 0: `medium` (`default_font_size`).
+  double weight;                       ///< `font-weight`, 1 to 1000; 0: `normal`.
+  double width_percent;                ///< `font-width` (`font-stretch`) as a percentage, positive; 0: `normal`.
+  double line_height_px;               ///< `line-height` in CSS pixels, positive; 0: `normal`.
+  GMARK_CSS_System_Font_Style style;   ///< `font-style`.
+  double oblique_degrees;              ///< The angle of GMARK_CSS_SYSTEM_FONT_OBLIQUE, -90 to 90; ignored for the other styles.
+} GMARK_CSS_System_Font_Description;
+
+/**
  * @struct GMARK_CSS_Environment
  * @brief What a style depends on that no document says. Initialize it with gmark_css_environment_default(), then set what differs.
  *
@@ -503,6 +540,13 @@ typedef struct {
    *  (the default): the color stays as written, `CanvasText` for the initial `color`, and flagged GMARK_CSS_VFLAG_COLOR_UNRESOLVED, which is what a caller that resolves system colors itself
    *  (in the scheme and the forced-colors mode it knows) reads. The palette is the element's color scheme's: light, or dark where `color-scheme` resolves to dark. Appended after the fields above. */
   bool system_color_palette;
+  /** The platform's system fonts, for `font: caption | icon | menu | message-box | small-caption | status-bar`. Fill `out` (zeroed by the library) and return true. The library has no font
+   *  source of its own: NULL, or a callback that returns false, gives the user agent's default font, which CSS Fonts 4 permits ("or substitute a user agent default font"): every longhand
+   *  of `font` takes its initial value, so the family is `default_font_family`, the size is `default_font_size`, and the weight, style, width and line height are `normal`. An answer out of
+   *  the ranges of GMARK_CSS_System_Font_Description, or a family that is not a `font-family` value, fails the computation with GMARK_CSS_E_INVALID naming `system_font`. It is called
+   *  once for each element and declaration that computes a system font. A CSSOM document keeps the styles it computed: call gmark_cssom_document_environment_changed() when the answer
+   *  changes. Appended after the fields above. */
+  bool (*system_font)(void * user, GMARK_CSS_System_Font font, GMARK_CSS_System_Font_Description * out);
 } GMARK_CSS_Environment;
 
 /** The size of GMARK_CSS_Environment through its `resolve_url` field, which is the one a caller who sets that field has. */

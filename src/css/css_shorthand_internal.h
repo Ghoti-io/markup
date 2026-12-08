@@ -31,6 +31,7 @@
 #define GHOTI_IO_GMARK_SRC_CSS_CSS_SHORTHAND_INTERNAL_H
 
 #include <ghoti.io/markup/css.h>
+#include <ghoti.io/markup/css/css_element.h>
 #include <ghoti.io/markup/css/css_shorthand.h>
 #include <ghoti.io/markup/macros.h>
 
@@ -166,6 +167,29 @@ GMARK_CSS_Status css_item_text(const GMARK_CSS_Registry * registry, const GMARK_
 
 /// The initial value text of a property (a shorthand's is NULL).
 const char * css_initial_text(const GMARK_CSS_Registry * registry, GMARK_CSS_Property_Id property);
+
+/// css_block_text(), and whether the text says less than the block holds: `*lost` is true when a longhand left pending by a shorthand was written with no value, because the shorthand
+/// could not be written (CSSOM; both browsers write the same text). A style made from such a text would not be the block's.
+GMARK_CSS_Status css_block_text_lost(const GMARK_CSS_Declaration_Block * block, tbuf * out, bool * lost);
+
+/* ---- system fonts (`font: caption`) ------------------------------------------------------------------------------------------------------------------
+ *
+ * A system font names values only the platform has, so the shorthand expands at parse time to its longhands (and the properties it resets) as **pending** values of the declaration, as a
+ * shorthand that holds var() does: each longhand serializes as the empty string, the shorthand as the keyword, and the values are made when the style is computed, from the environment. */
+
+/// Whether a value set is the pending value of a system font (the text is the keyword and nothing else); `*which` says which. NULL: false.
+bool css_system_font_pending(const GMARK_CSS_Value_Set * set, GMARK_CSS_System_Font * which);
+
+/// Whether a parsed value of `font` is a system font keyword.
+bool css_system_font_value(const GMARK_CSS_Property_Value * pv, GMARK_CSS_System_Font * which);
+
+/// The longhands of `font` (the reset ones too) for a description of the platform's font; a field of `d` that is zero, and every property no field names, is the keyword `initial`.
+/// GMARK_CSS_E_INVALID with `*why` (a static sentence) when a field is out of range or the family is not a `font-family` value.
+GMARK_CSS_Status css_system_font_longhands(const GMARK_CSS_Registry * registry, const GMARK_Allocator * alloc, GMARK_CSS_Property_Id font,
+    const GMARK_CSS_System_Font_Description * d, GMARK_CSS_Longhand_List ** out, const char ** why);
+
+/// A PENDING value that holds `text` as it is (css_property.c). The text must tokenize.
+GMARK_CSS_Status css_property_pending_text(const GMARK_CSS_Registry * registry, const GMARK_Allocator * alloc, const char * text, size_t length, GMARK_CSS_Property_Value * out);
 
 /// The shorthand text a block's longhands make (css_shorthand_serialize.c): `*out` is a new string, empty when the longhands do not make one.
 GMARK_CSS_Status css_block_shorthand_text(const GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id shorthand, bool * all_wide,

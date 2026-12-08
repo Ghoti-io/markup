@@ -131,6 +131,27 @@ struct Ev {
 };
 
 /// A document with a tap that records events. `alloc` (a fault allocator, say) is the document's.
+/// A registry under whose grammar limit `font` cannot be judged, while the longhands the tests use (and `margin`) can: the one way, through the public interface, to a declaration the
+/// library keeps as written.
+inline const GMARK_CSS_Registry * font_unjudged_registry() {
+  static const GMARK_CSS_Registry * const registry = [] {
+    GMARK_CSS_Grammar_Options limits;
+    std::memset(&limits, 0, sizeof limits);
+    limits.max_definition_nodes = 64;
+    GMARK_CSS_Registry_Options options;
+    std::memset(&options, 0, sizeof options);
+    options.grammar = &limits;
+    GMARK_CSS_Registry * r = nullptr;
+    EXPECT_EQ(gmark_css_registry_new(&options, &r), GMARK_CSS_OK);
+    return r;
+  }();
+  return registry;
+}
+
+inline void use_font_unjudged_registry(GMARK_CSSOM_Config & c) {
+  c.registry = font_unjudged_registry();
+}
+
 struct Doc {
   GMARK_CSSOM_Document * d = nullptr;
   std::vector<Ev> events;

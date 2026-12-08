@@ -295,6 +295,8 @@ static GMARK_CSS_Status compat_numbers(const GMARK_Allocator * al, unsigned mode
 }
 
 
+static GMARK_CSS_Status use_custom_text(GMARK_CSS_Property_Value * out, const char * text, size_t length);
+
 static GMARK_CSS_Status parse_pending(const GMARK_CSS_Registry * registry, const GMARK_CSS_Component_Value * values, size_t count,
     const GMARK_CSS_Property_Options * options, GMARK_CSS_Property_Value * out) {
   const GMARK_CSS_Compiled * pending = NULL;
@@ -305,6 +307,32 @@ static GMARK_CSS_Status parse_pending(const GMARK_CSS_Registry * registry, const
   st = run_match(registry, pending, values, count, options, false, false, 0, NULL, 0, out);
   if (st == GMARK_CSS_OK && out->outcome == GMARK_CSS_PROP_RESULT_VALID) {
     out->outcome = GMARK_CSS_PROP_RESULT_PENDING;
+  }
+  return st;
+}
+
+GMARK_CSS_Status css_property_pending_text(const GMARK_CSS_Registry * registry, const GMARK_Allocator * alloc, const char * text, size_t length, GMARK_CSS_Property_Value * out) {
+  memset(out, 0, sizeof *out);
+  GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+  po.allocator = alloc;
+  GMARK_CSS_Tree * tree = NULL;
+  GMARK_CSS_Status st = gmark_css_parse_component_values(text, length, &po, &tree, NULL);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  GMARK_CSS_Property_Options options;
+  memset(&options, 0, sizeof options);
+  options.allocator = alloc;
+  st = parse_pending(registry, tree->values, tree->value_count, &options, out);
+  gmark_css_tree_free(tree);
+  if (st == GMARK_CSS_OK && out->outcome == GMARK_CSS_PROP_RESULT_PENDING) {
+    st = use_custom_text(out, text, length);
+  }
+  else if (st == GMARK_CSS_OK) {
+    st = GMARK_CSS_E_INTERNAL;
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_css_property_value_free(out);
   }
   return st;
 }
