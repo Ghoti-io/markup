@@ -68,6 +68,7 @@ static const char * const callback_names[GMARK_CSS_ELEMENT_CB_COUNT] = {
   [GMARK_CSS_ELEMENT_CB_COLUMN_CELL] = "column_cell",
   [GMARK_CSS_ELEMENT_CB_TOP_LAYER] = "top_layer",
   [GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS] = "substantial_siblings",
+  [GMARK_CSS_ELEMENT_CB_FLAT_CHILD] = "flat_child",
 };
 
 const char * gmark_css_element_callback_name(GMARK_CSS_Element_Callback callback) {
@@ -109,6 +110,7 @@ static size_t field_end(GMARK_CSS_Element_Callback cb) {
   case GMARK_CSS_ELEMENT_CB_COLUMN_CELL: return END(column_cell);
   case GMARK_CSS_ELEMENT_CB_TOP_LAYER: return END(top_layer);
   case GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS: return END(substantial_siblings);
+  case GMARK_CSS_ELEMENT_CB_FLAT_CHILD: return END(flat_child);
   default: return (size_t)-1;
   }
 #undef END
@@ -150,6 +152,7 @@ bool gmark_css_element_has(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_
   case GMARK_CSS_ELEMENT_CB_COLUMN_CELL: return iface->column_cell != NULL;
   case GMARK_CSS_ELEMENT_CB_TOP_LAYER: return iface->top_layer != NULL;
   case GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS: return iface->substantial_siblings != NULL;
+  case GMARK_CSS_ELEMENT_CB_FLAT_CHILD: return iface->flat_child != NULL;
   default: return false;
   }
 }
@@ -582,4 +585,94 @@ GMARK_CSS_Status css_element_in_details_content(const GMARK_CSS_Element_Interfac
   }
   *yes = true;
   return GMARK_CSS_OK;
+}
+
+/* ---- the walk of the flat tree ------------------------------------------------------------------------------------ */
+
+#define FLAT_DEFAULT_DEPTH ((size_t)100000)
+#define FLAT_LIMIT_DEPTH ((size_t)1 << 24)
+#define FLAT_DEFAULT_ELEMENTS ((size_t)1 << 26)
+
+GMARK_CSS_Status gmark_css_element_get_flat_child(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
+    GMARK_CSS_Element_Handle previous, GMARK_CSS_Element_Handle * out, GMARK_CSS_Element_Result * result) {
+  if (!out) {
+    return element_done(result, GMARK_CSS_E_INVALID, NULL);
+  }
+  const GMARK_CSS_Status st = element_need(iface, GMARK_CSS_ELEMENT_CB_FLAT_CHILD, result);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  *out = iface->flat_child(iface->user, element, previous);
+  return element_done(result, GMARK_CSS_OK, NULL);
+}
+
+GMARK_CSS_Status gmark_css_element_walk_flat_tree(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle root,
+    const GMARK_CSS_Flat_Walk_Options * options, GMARK_CSS_Flat_Walk_Fn visitor, void * user, GMARK_CSS_Element_Result * result) {
+  if (!root || !visitor) {
+    return element_done(result, GMARK_CSS_E_INVALID, NULL);
+  }
+  GMARK_CSS_Status st = element_need(iface, GMARK_CSS_ELEMENT_CB_FLAT_CHILD, result);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  GMARK_CSS_Element_Handle (*up)(void *, GMARK_CSS_Element_Handle) =
+      gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_INHERITANCE_PARENT) ? iface->inheritance_parent : NULL;
+  if (!up) {
+    st = element_need(iface, GMARK_CSS_ELEMENT_CB_PARENT, result);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+    up = iface->parent;
+  }
+  size_t max_depth = options && options->max_depth ? options->max_depth : FLAT_DEFAULT_DEPTH;
+  if (max_depth > FLAT_LIMIT_DEPTH) {
+    max_depth = FLAT_LIMIT_DEPTH;
+  }
+  const size_t max_elements = options && options->max_elements ? options->max_elements : FLAT_DEFAULT_ELEMENTS;
+  /* No stack: the way back up is the inheritance parent, which every child is checked to have as it is entered. `depth` counts the chain from `root` to `at`. */
+  GMARK_CSS_Element_Handle at = root;
+  size_t depth = 1, visited = 1;
+  if (!visitor(user, root)) {
+    return element_done(result, GMARK_CSS_OK, NULL);
+  }
+  GMARK_CSS_Element_Handle parent = root, previous = NULL; /* the next question: the child of `parent` after `previous` */
+  for (;;) {
+    const GMARK_CSS_Element_Handle next = iface->flat_child(iface->user, parent, previous);
+    if (next) {
+      if (up(iface->user, next) != parent) {
+        return element_done(result, GMARK_CSS_E_INVALID, "flat_child");
+      }
+      if (!previous) {
+        if (depth == max_depth) {
+          return element_done(result, GMARK_CSS_E_LIMIT_ELEMENTS, NULL);
+        }
+        depth++;
+      }
+      if (visited == max_elements) {
+        return element_done(result, GMARK_CSS_E_LIMIT_WORK, NULL);
+      }
+      visited++;
+      at = next;
+      if (!visitor(user, at)) {
+        break;
+      }
+      parent = at;
+      previous = NULL;
+      continue;
+    }
+    /* `parent` has no (further) children. If it was just entered it is itself the last one done; else `previous` was its last child. */
+    if (previous) {
+      at = parent;
+      depth--;
+    }
+    if (depth == 1) {
+      break;
+    }
+    parent = up(iface->user, at);
+    previous = at;
+    if (!parent) {
+      return element_done(result, GMARK_CSS_E_INVALID, "flat_child");
+    }
+  }
+  return element_done(result, GMARK_CSS_OK, NULL);
 }

@@ -399,6 +399,11 @@ static GMARK_CSS_Element_Handle cb_first_child(void * user, GMARK_CSS_Element_Ha
   return element_from(gmark_tree_node_first_child(h), true);
 }
 
+/// A Markup tree has no shadow trees, so its flat tree is its tree.
+static GMARK_CSS_Element_Handle cb_flat_child(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_Element_Handle previous) {
+  return previous ? cb_next_sibling(user, previous) : cb_first_child(user, h);
+}
+
 static GMARK_CSS_Element_Handle cb_last_child(void * user, GMARK_CSS_Element_Handle h) {
   (void)user;
   return element_from(gmark_tree_node_last_child(h), false);
@@ -987,6 +992,7 @@ GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * docume
   i->has_part = cb_no_part;
   i->custom_state = cb_no_state;
   i->column_cell = cb_no_column;
+  i->flat_child = cb_flat_child;
   *out = a;
   return GMARK_CSS_OK;
 }

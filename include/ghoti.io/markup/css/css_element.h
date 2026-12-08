@@ -34,6 +34,9 @@
  * A callback that a computation needs and the table does not have is never worked around: the call returns GMARK_CSS_E_UNSUPPORTED
  * and the result names the callback (gmark_css_element_callback_name()).
  *
+ * `flat_child` is the same flat tree walked downward: its children are exactly the elements whose inheritance parent is the element. It is optional and nothing else the library does
+ * asks for it. A table without it has no flat walk: the library does not make one from `first_child` and the shadow callbacks, so a caller that needs it supplies it.
+ *
  * `inheritance_parent` is a callback of its own, apart from `parent`. Inheritance does not follow the tree parent where the tree is
  * not the whole story: an SVG `<use>` clone inherits from the `<use>` element, and the elements of a shadow tree inherit through the
  * flat tree. When the table has no `inheritance_parent`, the inheritance parent is the parent.
@@ -177,6 +180,7 @@ typedef enum {
   GMARK_CSS_ELEMENT_CB_COLUMN_CELL,      ///< Whether a cell is in a column (reserved: the `||` combinator never matches here).
   GMARK_CSS_ELEMENT_CB_TOP_LAYER,        ///< Whether an element is in the top layer (`overlay`).
   GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS, ///< Whether an element has substantial siblings (the margin collapsing quirks of css_html_ua.h).
+  GMARK_CSS_ELEMENT_CB_FLAT_CHILD, ///< `flat_child`
   GMARK_CSS_ELEMENT_CB_COUNT ///< The number of callbacks; not one.
 } GMARK_CSS_Element_Callback;
 
@@ -255,6 +259,15 @@ typedef struct {
    *  text, comments and processing instructions do not): a bit set of GMARK_CSS_SUBSTANTIAL_*. The siblings are the nodes under the same parent in the tree. Asked only for the quirks-mode
    *  user-agent rules of css_html_ua.h. */
   uint32_t (*substantial_siblings)(void * user, GMARK_CSS_Element_Handle element);
+  /* ---- appended for the walk of the flat tree ---- */
+  /**
+   * The children of `element` in the flat tree, one at a time: the first when `previous` is NULL, else the one after `previous` (which a call for `element` returned); NULL at the end.
+   * Elements only (text and comments are the caller's). A shadow host's are the children of its shadow root, a slot's the nodes assigned to it, else its own children (the fallback).
+   *
+   * There is one flat tree: these are **exactly** the elements whose `inheritance_parent` (without one, `parent`) is `element`. So an element that is in no flat tree (a child of a shadow
+   * host that no slot takes, the fallback of a slot that has assigned nodes) has an inheritance parent that does not name its tree parent.
+   */
+  GMARK_CSS_Element_Handle (*flat_child)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Element_Handle previous);
 } GMARK_CSS_Element_Interface;
 
 /** @name Which sides have a substantial sibling (the value `substantial_siblings` returns)
@@ -347,6 +360,9 @@ GMARK_API GMARK_CSS_Status gmark_css_element_get_top_layer(const GMARK_CSS_Eleme
 /** @brief `substantial_siblings`: a bit set of GMARK_CSS_SUBSTANTIAL_*. GMARK_CSS_E_UNSUPPORTED naming the callback when the table has none. */
 GMARK_API GMARK_CSS_Status gmark_css_element_get_substantial_siblings(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
     uint32_t * out, GMARK_CSS_Element_Result * result);
+/** @brief `flat_child`: the first flat-tree child (`previous` NULL) or the next one, NULL at the end. GMARK_CSS_E_UNSUPPORTED naming the callback when the table has none. */
+GMARK_API GMARK_CSS_Status gmark_css_element_get_flat_child(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
+    GMARK_CSS_Element_Handle previous, GMARK_CSS_Element_Handle * out, GMARK_CSS_Element_Result * result);
 
 GMARK_API GMARK_CSS_Status gmark_css_element_get_child_content(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
     uint32_t * out, GMARK_CSS_Element_Result * result);
@@ -364,6 +380,35 @@ GMARK_API GMARK_CSS_Status gmark_css_element_get_has_part(const GMARK_CSS_Elemen
 GMARK_API GMARK_CSS_Status gmark_css_element_get_custom_state(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_String * name, bool * out, GMARK_CSS_Element_Result * result);
 /** @} */
+
+/* ---- the walk of the flat tree -------------------------------------------------------------------- */
+
+/** @brief The bounds of gmark_css_element_walk_flat_tree(). A zeroed struct is the defaults. */
+typedef struct {
+  size_t max_depth;    ///< Most elements on a chain from the root of the walk down, the root included. 0: 100,000 (as `max_element_depth` of a computed style); at most 2^24. One more is GMARK_CSS_E_LIMIT_ELEMENTS.
+  size_t max_elements; ///< Most elements visited. 0: 67,108,864 (2^26, as `max_work` of a match). One more is GMARK_CSS_E_LIMIT_WORK.
+} GMARK_CSS_Flat_Walk_Options;
+
+/** @brief Called by gmark_css_element_walk_flat_tree() for each element. Return false to stop. */
+typedef bool (*GMARK_CSS_Flat_Walk_Fn)(void * user, GMARK_CSS_Element_Handle element);
+
+/**
+ * @brief Visit `root` and its descendants in the flat tree, each before its children, in the order `flat_child` gives them.
+ *
+ * Needs `flat_child`, and `inheritance_parent` or `parent`, by which the walk goes back up. It allocates nothing, does not recurse, and asks a constant number of questions of each element.
+ * Each child it is given is checked to inherit from the element it was given for; the visitor must not change the tree.
+ *
+ * @param iface The table.
+ * @param root The first element. Not NULL.
+ * @param options NULL for the defaults.
+ * @param visitor Called for each. Not NULL.
+ * @param user Passed to it.
+ * @param result NULL, or filled.
+ * @return GMARK_CSS_OK (also when the visitor stopped it); GMARK_CSS_E_INVALID (a NULL argument, or a child that does not inherit from the element: the result names `flat_child`);
+ *   GMARK_CSS_E_UNSUPPORTED (a callback is absent; nothing was visited); GMARK_CSS_E_LIMIT_ELEMENTS; GMARK_CSS_E_LIMIT_WORK. On a limit the elements within it were visited.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_element_walk_flat_tree(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle root,
+    const GMARK_CSS_Flat_Walk_Options * options, GMARK_CSS_Flat_Walk_Fn visitor, void * user, GMARK_CSS_Element_Result * result);
 
 /* ---- the environment ------------------------------------------------------------------------------ */
 

@@ -96,6 +96,13 @@ The library never owns or walks a tree except through a table of callbacks (`GMA
 `GMARK_CSS_E_UNSUPPORTED` naming it (`gmark_css_element_callback_name()`); it is never worked around. Inheritance is its own callback because
 it does not always follow the tree: an SVG `<use>` clone inherits from the `<use>`, and the elements of a shadow tree through the flat tree.
 
+**The flat tree downward.** `flat_child` (optional) gives an element's children in the flat tree one at a time: the first when `previous` is NULL, then the one after `previous`, NULL at the
+end, elements only. They are **exactly** the elements whose inheritance parent is that element, so a shadow host's are its shadow root's children, a slot's the nodes assigned to it or else
+its fallback, and an element that no slot takes is nobody's child. A table without it has no flat walk: the library does not make one from `first_child` and the shadow callbacks, and
+nothing else asks for it. `gmark_css_element_walk_flat_tree()` visits a subtree by it, going back up by the inheritance parent; it allocates nothing, asks a constant number of questions
+of each element, and ends a cyclic or absurdly deep or wide answer with `GMARK_CSS_E_LIMIT_ELEMENTS` (`max_depth`, 100,000) or `GMARK_CSS_E_LIMIT_WORK` (`max_elements`, 2^26), and a
+child that does not inherit from the element with `GMARK_CSS_E_INVALID`. The Markup adapter, whose documents have no shadow trees, gives the element children.
+
 ```c
 #include <ghoti.io/markup/css.h>
 #include <stdio.h>
