@@ -220,7 +220,7 @@ TEST(CssComputedCompletionCaret, ASecondValueOfAutoIsLeftOut) {
 }
 
 /* Fonts of the page that uses Ahem (a font whose every glyph is a square one em wide) give `ch` a size: with the callback the environment has, a `ch` in a function
-   argument or a length is computed, and without one it is GMARK_CSS_E_UNSUPPORTED naming the unit, never a guess. */
+   argument or a length is computed, and without one it is the 0.5em that CSS Values 4 says to assume. */
 bool ahem_metric(void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric m, double * px) {
   if (m != GMARK_CSS_METRIC_CH) {
     return false;
@@ -234,7 +234,7 @@ TEST(CssComputedCompletionEnvironment, AChUnitInAnArgumentTakesTheEnvironmentsMe
   env.font_metric = ahem_metric;
   EXPECT_EQ(root_computed("font-size: 20px; text-decoration-inset: 1ch -1ch", "text-decoration-inset", &env), "20px -20px");
   EXPECT_EQ(root_computed("font-size: 20px; text-decoration-inset: calc(1em / 4) calc(-1ch)", "text-decoration-inset", &env), "5px -20px");
-  EXPECT_EQ(root_computed("font-size: 20px; text-decoration-inset: 1ch", "text-decoration-inset"), "<not supported ch>") << "no callback: not guessed";
+  EXPECT_EQ(root_computed("font-size: 20px; text-decoration-inset: 1ch", "text-decoration-inset"), "10px") << "no callback: assumed";
 }
 
 /* Box Alignment 3, 4.1: "flex-start: A legacy value alias for flow-start." and "flex-end: A legacy value alias for flow-end."; <self-position> and <content-position> have

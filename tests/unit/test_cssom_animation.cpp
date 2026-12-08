@@ -257,16 +257,17 @@ TEST(CssomAnimation, ARevertRuleKeyframeIsTheUnderlyingValue) {
 }
 
 /* A keyframe that needs a callback the caller lacks fails the read naming it, and a layout test that reads such a property is a test that needs a layout, not a test that fails. */
-TEST(CssomAnimation, AKeyframeThatNeedsAFontMetricNamesTheCallback) {
+TEST(CssomAnimation, AKeyframeThatNeedsACallbackNamesIt) {
   Clock clock;
   clock.times["a"] = 0.0;
-  Cs m(page("@keyframes a { from { width: 1ex } to { width: 9ex } } #t { animation: a 4s linear -2s paused }"), [&](GMARK_CSSOM_Config & c) { clock.install(c); });
+  Cs m(page("body { container-type: size } @keyframes a { from { width: 1cqw } to { width: 9cqw } } #t { animation: a 4s linear -2s paused }"),
+      [&](GMARK_CSSOM_Config & c) { clock.install(c); });
   Decl d = m.computed("#t");
   size_t n = 0;
   EXPECT_EQ(gmark_cssom_decl_length(d.d, &n), GMARK_CSS_E_UNSUPPORTED);
   GMARK_CSSOM_Computed_Failure f;
   ASSERT_EQ(gmark_cssom_computed_failure(m.d(), &f), GMARK_CSS_OK);
-  EXPECT_STREQ(f.callback, "ex");
+  EXPECT_STREQ(f.callback, "container.size");
 }
 
 /* The animation names of the style attribute are read like any other cascaded value: setting it starts the animation. */

@@ -213,6 +213,12 @@ typedef struct css_ereg {
 /// The class row of a property in the generated table, following an override to the property of the same name in the pin; NULL for a caller's own.
 const css_tbl_compute * css_compute_row(const GMARK_CSS_Registry * registry, GMARK_CSS_Property_Id id, GMARK_CSS_Property_Id * generated_id);
 
+/// Whether glyphs are set upright, so that an advance is the vertical one (CSS Values 4, `ch`).
+static inline bool css_flow_upright(const GMARK_CSS_Flow * flow) {
+  return (flow->writing_mode == GMARK_CSS_WRITING_MODE_VERTICAL_RL || flow->writing_mode == GMARK_CSS_WRITING_MODE_VERTICAL_LR) &&
+      flow->text_orientation == GMARK_CSS_TEXT_ORIENTATION_UPRIGHT;
+}
+
 /* ---- a style ------------------------------------------------------------------------------------ */
 
 /// What a style remembers of the root of inheritance, for `rem`, `rlh` and the root forms of the metrics.
@@ -221,7 +227,7 @@ typedef struct {
   double font_px;               ///< The computed font-size of the root.
   GMARK_CSS_Value_Set * family; ///< Its font-family (retained).
   double weight, width_percent, oblique_degrees;
-  bool italic, vertical;
+  bool italic, vertical, upright;
   GMARK_CSS_Value_Set * line_height; ///< Its line-height (retained).
   GMARK_CSS_Color_Scheme scheme; ///< The page's used color scheme: the root's own, which an element that says `normal` uses.
 } css_root_info;

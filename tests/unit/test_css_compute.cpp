@@ -74,15 +74,15 @@ TEST(CssCompute, TheMatrixOfTheSlice) {
   // re-serialize: four equal longhands are one shorthand
   Block b(R(), "margin-top: 1px; margin-right: 1px; margin-bottom: 1px; margin-left: 1px");
   EXPECT_EQ(b.css(), "margin: 1px;");
-  // a missing metric
+  // a missing callback that has no substitute
   Context ctx(R());
   Block pb(R(), "");
-  Block cb(R(), "width: 2ex");
+  Block cb(R(), "width: 2cqw");
   Style parent, child;
   parent.compute(ctx, &pb);
   child.compute(ctx, &cb, &parent);
   EXPECT_EQ(child.status, GMARK_CSS_E_UNSUPPORTED);
-  EXPECT_STREQ(child.result.name, "ex") << "the unit that needed the callback";
+  EXPECT_STREQ(child.result.name, "cqw") << "the unit that needed the callback";
   EXPECT_EQ(child.s, nullptr) << "no partial value";
 }
 
@@ -487,18 +487,15 @@ TEST(CssCompute, FontMetricsAndTheNormalLineHeightComeFromTheEnvironmentsCallbac
   EXPECT_EQ(computed("font-size: 10px; line-height: 40px", "font-size: 1lh; line-height: 7px", "font-size", &env), "40px");
   EXPECT_EQ(computed("font-size: 10px; line-height: 40px", "font-size: 2lh; line-height: 7px; width: 1em", "width", &env), "80px") << "the font size that follows is the one the parent's line height gave";
   EXPECT_EQ(computed("font-size: 10px", "font-size: 1lh; line-height: 7px", "font-size", &env), "12px") << "a parent whose line height is normal: the environment's metric";
-  // a callback that gives no metric is unsupported, naming the unit
+  // a callback that gives no metric: the assumed one (CSS Values 4: "a value of 0.5em must be assumed")
   m.refuse = true;
-  Context ctx(R(), &env);
-  Block cb(R(), "width: 2ex");
-  Style s;
-  s.compute(ctx, &cb);
-  EXPECT_EQ(s.status, GMARK_CSS_E_UNSUPPORTED);
-  EXPECT_STREQ(s.result.name, "ex");
+  m.asked.clear();
+  EXPECT_EQ(computed("font-size: 20px", "width: 2ex", "width", &env), "20px");
+  EXPECT_EQ(m.asked, (std::vector<GMARK_CSS_Font_Metric>{GMARK_CSS_METRIC_EX})) << "it was asked first, which is how a caller knows";
 }
 
 TEST(CssCompute, ALengthThatNeedsACallbackTheEnvironmentLacksIsUnsupportedAndNamesTheUnit) {
-  const char * units[] = {"ex", "ch", "cap", "ic", "rex", "rch", "rcap", "ric", "lh", "rlh", "cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax"};
+  const char * units[] = {"cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax"};
   for (const char * unit : units) {
     Context ctx(R());
     Block cb(R(), std::string("width: 1") + unit);

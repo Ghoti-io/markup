@@ -622,3 +622,5 @@ container-with-no-box-ends-the-search	css_container.c	          answer = CSS_CQ_
 imported-sheets-at-rules-not-read	cssom_snapshot.c	st = read_levels(rd, r->import_sheet, inner, levels - 1);	(void)inner;	importrules
 context-made-over-a-longhand-with-no-grammar	css_compute.c	if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status != GMARK_CSS_E_GRAMMAR) {	if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status == GMARK_CSS_E_GRAMMAR) {	registrylimits
 match-limit-of-an-initial-value-swallowed	css_compute.c	return st == GMARK_CSS_E_UNSUPPORTED ? GMARK_CSS_OK : st;	return st == GMARK_CSS_E_OOM ? st : GMARK_CSS_OK;	registrylimits
+upright-not-told-to-the-metric	css_compute.c	q->upright = css_flow_upright(&style->flow);	(void)css_flow_upright;	fontassumed
+media-metric-callback-not-asked	css_media_eval.c	css_font_metric_value(e->font_metric, e->user, &q, m, px)	css_font_metric_value(NULL, e->user, &q, m, px)	mediaassumed

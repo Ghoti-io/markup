@@ -587,10 +587,10 @@ TEST(CssAnimationSample, ARevertInAKeyframeIsTheValueOfTheUserAndUserAgentOrigin
 
 /* A value the sampler cannot compute for lack of a callback is the style's failure, named as it would be for the underlying style: the caller learns which callback it lacked. */
 TEST(CssAnimationSample, AFailureOfAKeyframeNamesWhatItNeeded) {
-  Sampled s("@keyframes a { from { width: 1ex } to { width: 9ex } }", "animation: a 4s linear -2s paused", {{"a", 0.0}});
+  Sampled s("@keyframes a { from { width: 1cqw } to { width: 9cqw } }", "animation: a 4s linear -2s paused", {{"a", 0.0}});
   EXPECT_EQ(s.status, GMARK_CSS_E_UNSUPPORTED);
   EXPECT_EQ(s.style, nullptr);
-  EXPECT_STREQ(s.result.name, "ex");
+  EXPECT_STREQ(s.result.name, "cqw");
 }
 
 /* ---- allocation failure ---------------------------------------------------------------------------------------------------------------------------- */

@@ -196,11 +196,28 @@ container query, is in the mode the style was computed in.
 
 What a style depends on that no document says is the `GMARK_CSS_Environment`: the viewport sizes (small, large and dynamic), what `medium` is, the
 device pixel ratio, the color scheme, the language, the base URL, and optional callbacks for what only a font engine, a layout engine or a color
-engine knows (`ex`, `ch`, `cap`, `ic` and their root forms, the `normal` line height, container query lengths, colors that need conversion).
-Nothing reads the process, the clock or the network. A computation that needs a callback the environment lacks fails with
-`GMARK_CSS_E_UNSUPPORTED` naming the unit and returns **no** style, never part of one. The one exception is a color only the caller can resolve (a system color, `device-cmyk()`, a color in a custom space): it
+engine knows (font metrics, the `normal` line height, container query lengths, colors that need conversion).
+Nothing reads the process, the clock or the network. A computation that needs a callback the environment lacks and the specification gives no substitute for (a container query length,
+`sibling-index()` without an element interface) fails with `GMARK_CSS_E_UNSUPPORTED` naming what was needed and returns **no** style, never part of one. Font metrics have substitutes (below).
+Another exception is a color only the caller can resolve (a system color, `device-cmyk()`, a color in a custom space): it
 stays as written, flagged `GMARK_CSS_VFLAG_COLOR_UNRESOLVED`, unless the environment has a color callback to resolve it. `color-mix()`, relative colors, `alpha()` and
 `contrast-color()` are computed here (\ref format_css_color_computation "css-color-computation.md").
+
+**Font metrics that are not known.** `ex`, `ch`, `cap`, `ic`, `lh` and their root forms never fail for want of a font. When `font_metric` is NULL, or returns false, what CSS Values 4 says to
+assume is used:
+
+| unit | assumed |
+|---|---|
+| `ex`, `rex` | 0.5em ("a value of 0.5em must be assumed") |
+| `ch`, `rch` | 0.5em; 1em when the glyphs are upright (`writing-mode` `vertical-rl` or `vertical-lr` with `text-orientation: upright`), which the query's `upright` says |
+| `ic`, `ric` | 1em |
+| `cap`, `rcap` | the font's ascent, asked of the same callback as `GMARK_CSS_METRIC_ASCENT`; 0.8em when it has none |
+| `lh`, `rlh` of `line-height: normal` | `normal_line_height`; 1.2 times the font size when it is NULL or returns false |
+
+The 0.8em ascent and the 1.2 line are the library's figures: the specification states none. **Nothing in a style says that a value was assumed** (the computed value is a length like any
+other). A caller that must know, because it will compute again when a font has loaded, gives the callbacks and records what it declines: the query names the element, the font and the size.
+With no callback at all every such value is assumed. A callback that answers with what is not a finite, non-negative length is a failure (`GMARK_CSS_E_UNSUPPORTED` naming the callback), not an
+assumption.
 
 **The `font-size` keywords.** CSS Fonts 4 gives a table of scaling factors for the absolute-size keywords (`3/5`, `3/4`, `8/9`, `1`, `6/5`, `3/2`, `2`, `3`) as "user agent guidelines",
 says the user agent "may fine-tune these values", and asks it to avoid sizes under 9 pixels. Browsers fine-tune: Chromium 156 and Firefox 158 give the same sizes at every default font

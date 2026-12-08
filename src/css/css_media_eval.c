@@ -36,6 +36,7 @@
 #include <string.h>
 
 #include "css_condition_internal.h"
+#include "css_font_metric.h"
 #include "css_media_internal.h"
 
 /* ---- the environment ----------------------------------------------------- */
@@ -289,9 +290,8 @@ static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
     return true;
   case GMARK_CSS_UNIT_LH:
   case GMARK_CSS_UNIT_RLH:
-    /* The initial `line-height` is `normal`, whose used value belongs to the font; a feature value has no font to ask, so a line is 1.2 em, the value the
-       initial fonts of browsers have, and the answer does not depend on a callback (`ex`, `ch`, `cap` and `ic` do, and are unsupported without one). */
-    *px = 1.2 * e->default_font_size;
+    /* The initial `line-height` is `normal`, whose used value belongs to the font; a feature value has no font to ask, so it is the assumed one. */
+    *px = CSS_ASSUMED_NORMAL_LINE_EM * e->default_font_size;
     return true;
   case GMARK_CSS_UNIT_EX: case GMARK_CSS_UNIT_REX:
   case GMARK_CSS_UNIT_CH: case GMARK_CSS_UNIT_RCH:
@@ -301,24 +301,17 @@ static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
                               : (unit == GMARK_CSS_UNIT_CH || unit == GMARK_CSS_UNIT_RCH) ? GMARK_CSS_METRIC_CH
                               : (unit == GMARK_CSS_UNIT_CAP || unit == GMARK_CSS_UNIT_RCAP) ? GMARK_CSS_METRIC_CAP
                                                                                             : GMARK_CSS_METRIC_IC;
-    if (!e->font_metric) {
-      u->status = GMARK_CSS_E_UNSUPPORTED;
-      u->detail = gmark_css_unit_name(unit);
-      return false;
-    }
     GMARK_CSS_Font_Query q;
     memset(&q, 0, sizeof q);
     q.size_px = e->default_font_size;
     q.weight = 400;
     q.width_percent = 100;
-    double px1;
-    if (!e->font_metric(e->user, &q, m, &px1)) {
+    /* The callback answers in px at the query's size, which is one em. */
+    if (!css_font_metric_value(e->font_metric, e->user, &q, m, px)) {
       u->status = GMARK_CSS_E_UNSUPPORTED;
       u->detail = gmark_css_unit_name(unit);
       return false;
     }
-    /* The callback answers in px at the query's size, which is one em. */
-    *px = px1;
     return true;
   }
   case GMARK_CSS_UNIT_VW: case GMARK_CSS_UNIT_SVW: case GMARK_CSS_UNIT_LVW: case GMARK_CSS_UNIT_DVW:

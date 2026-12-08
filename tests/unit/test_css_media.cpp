@@ -773,18 +773,39 @@ TEST(CssMedia, MathFunctionsInFeatureValues) {
   EXPECT_FALSE(matches("(width: calc(1 + 1))")) << "a number is not a length";
 }
 
-TEST(CssMedia, FontMetricUnitsNeedTheMetricCallback) {
-  /* The matrix: (width > 10ex) with no font_metric is no result: GMARK_CSS_E_UNSUPPORTED naming ex. */
+/* CSS Values 4: a feature value is outside any element, so the metrics are the initial font's, and one that cannot be determined is assumed: "a value of 0.5em must be assumed" (ex), "0.5em
+ * wide" (ch), "assumed to be 1em" (ic), and for cap "the font's ascent must be used", which the library takes as 0.8em when it has none. */
+TEST(CssMedia, FontMetricUnitsAreAssumedWithoutAMetric) {
+  GMARK_CSS_Media_Environment e = sized(200, 100); /* em is 16px */
+  const auto assumed = [&]() {
+    EXPECT_TRUE(matches("(width = 25ex)", e));
+    EXPECT_TRUE(matches("(width = 25rex)", e));
+    EXPECT_TRUE(matches("(width = 25ch)", e));
+    EXPECT_TRUE(matches("(width = 25rch)", e));
+    EXPECT_TRUE(matches("(width = 12.5ic)", e));
+    EXPECT_TRUE(matches("(width = 12.5ric)", e));
+    EXPECT_TRUE(matches("(width > 15.6cap)", e)) << "12.8px a cap";
+    EXPECT_FALSE(matches("(width > 15.7rcap)", e));
+  };
+  assumed();
+  e.font_metric = [](void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, double * px) {
+    *px = 1234; /* a declined answer is not read */
+    return false;
+  };
+  assumed();
+  /* an ascent stands in for a cap height the font has none of */
+  e.font_metric = [](void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
+    EXPECT_EQ(q->size_px, 16.0);
+    EXPECT_FALSE(q->upright);
+    *px = metric == GMARK_CSS_METRIC_ASCENT ? 20.0 : 10.0;
+    return metric != GMARK_CSS_METRIC_CAP;
+  };
+  EXPECT_TRUE(matches("(width = 10cap)", e));
+  EXPECT_TRUE(matches("(width = 20ex)", e));
+}
+
+TEST(CssMedia, FontMetricUnitsUseTheMetricCallback) {
   GMARK_CSS_Media_Environment e = sized(200, 100);
-  Parsed p("(width > 10ex)");
-  Cond c(e);
-  GMARK_CSS_Condition_Call call;
-  gmark_css_condition_call_init(&call);
-  bool m = true;
-  EXPECT_EQ(gmark_css_conditions_matches_list(c.c, p.list, &call, &m), GMARK_CSS_E_UNSUPPORTED);
-  EXPECT_TRUE(m) << "written only on success";
-  EXPECT_STREQ(call.detail, "ex");
-  gmark_css_condition_call_free(&call);
   e.font_metric = [](void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
     EXPECT_EQ(q->size_px, 16.0);
     *px = metric == GMARK_CSS_METRIC_EX ? 8.0 : 10.0;
@@ -795,9 +816,25 @@ TEST(CssMedia, FontMetricUnitsNeedTheMetricCallback) {
   EXPECT_TRUE(matches("(width = 20ch)", e));
 }
 
+TEST(CssMedia, AMetricThatIsNotALengthIsNoAnswer) {
+  GMARK_CSS_Media_Environment e = sized(200, 100);
+  e.font_metric = [](void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, double * px) {
+    *px = -8.0;
+    return true;
+  };
+  Parsed p("(width > 10ex)");
+  Cond c(e);
+  GMARK_CSS_Condition_Call call;
+  gmark_css_condition_call_init(&call);
+  bool m = true;
+  EXPECT_EQ(gmark_css_conditions_matches_list(c.c, p.list, &call, &m), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_TRUE(m) << "written only on success";
+  EXPECT_STREQ(call.detail, "ex");
+  gmark_css_condition_call_free(&call);
+}
+
 TEST(CssMedia, LineHeightUnitsNeedNoCallback) {
-  /* `normal` has no used value without a font: `lh` and `rlh` are 1.2 em of the initial font size, with no font_metric callback, so the answer is a result and
-   * never E_UNSUPPORTED (`ex`, `ch`, `cap` and `ic` still are, above). */
+  /* `normal` has no used value without a font: `lh` and `rlh` are 1.2 em of the initial font size, with no font_metric callback. */
   GMARK_CSS_Media_Environment e = sized(192, 100); /* 1.2 * 16 = 19.2; 10lh is 192px */
   EXPECT_TRUE(matches("(width = 10lh)", e));
   EXPECT_TRUE(matches("(width = 10rlh)", e));

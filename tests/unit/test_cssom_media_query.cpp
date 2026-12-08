@@ -90,10 +90,16 @@ bool font_metric(void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, do
   return true;
 }
 
+/// A metric that is not a length: what a conditions object cannot answer `ex` with.
+bool broken_metric(void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, double * px) {
+  *px = -1;
+  return true;
+}
+
 /// A conditions object that can answer `ex`, or one that cannot.
 GMARK_CSS_Conditions * conditions_with_metrics(bool with) {
   GMARK_CSS_Media_Environment env = gmark_css_media_environment_default(nullptr);
-  env.font_metric = with ? font_metric : nullptr;
+  env.font_metric = with ? font_metric : broken_metric;
   GMARK_CSS_Conditions_Options o = gmark_css_conditions_options_default();
   o.media = &env;
   GMARK_CSS_Conditions * c = nullptr;
@@ -328,7 +334,7 @@ TEST(CssomMediaQuery, AChangeThatCannotBeEvaluatedLeavesTheDocumentAsItWas) {
     const uint64_t g = gmark_cssom_document_generation(w.d());
     w.doc->events.clear();
     GMARK_CSSOM_Outcome o{};
-    EXPECT_EQ(gmark_cssom_document_set_conditions(w.d(), without, &o), GMARK_CSS_E_UNSUPPORTED) << "no font metric to answer `ex`";
+    EXPECT_EQ(gmark_cssom_document_set_conditions(w.d(), without, &o), GMARK_CSS_E_UNSUPPORTED) << "a metric that is not a length cannot answer `ex`";
     EXPECT_EQ(gmark_cssom_document_conditions(w.d()), with);
     EXPECT_EQ(gmark_cssom_document_generation(w.d()), g);
     EXPECT_TRUE(w.doc->events.empty());

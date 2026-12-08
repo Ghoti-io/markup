@@ -236,7 +236,7 @@ typedef struct {
   GMARK_CSS_Status status;      ///< What the call returned.
   const char * message;         ///< A static description; never NULL after a call.
   GMARK_CSS_Property_Id property; ///< The property being computed when it failed, or 0.
-  char name[96];                ///< The thing concerned, cut to fit: for GMARK_CSS_E_UNSUPPORTED the unit (`ex`, `cqw`, `lh`), the property or the callback that was needed.
+  char name[96];                ///< The thing concerned, cut to fit: for GMARK_CSS_E_UNSUPPORTED the unit (`cqw`), the property or the callback that was needed.
   const char * detail;          ///< A static sentence saying which rule was broken, or NULL.
   size_t depth;                 ///< gmark_css_compute_element(): the depth of the element it was computing.
   size_t work;                  ///< Units of work done (properties computed, value nodes visited and made), for the quadratic suite.

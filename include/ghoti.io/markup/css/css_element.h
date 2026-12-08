@@ -49,10 +49,11 @@
  * their root forms, the `normal` line height, container query lengths, and colors that need conversion). **Nothing reads the
  * process, the clock or the network.** A style is a function of the declarations, the parent's style and this struct.
  *
- * The callbacks are optional. A computation that needs one the environment lacks fails with GMARK_CSS_E_UNSUPPORTED naming the unit
- * or the quantity (`ex`, `cqw`, `lh`); it never guesses and never returns part of a style. The color callback is the one that is not
- * an error: a color the library cannot compute without conversion stays what it was written, flagged
- * @ref GMARK_CSS_VFLAG_COLOR_UNRESOLVED, because this library does not convert colors (that is the `color` library's).
+ * The callbacks are optional. The font callbacks have substitutes: what CSS Values 4 says to assume (and, where it states no number, the
+ * figures GMARK_CSS_Environment::font_metric and ::normal_line_height give) is used when one is absent or declines. A computation that needs
+ * any other callback the environment lacks fails with GMARK_CSS_E_UNSUPPORTED naming what was needed (`cqw`, `sibling-index`); it never
+ * returns part of a style. The color callback is not an error either: a color the library cannot compute without conversion stays what it
+ * was written, flagged @ref GMARK_CSS_VFLAG_COLOR_UNRESOLVED, because this library does not convert colors (that is the `color` library's).
  *
  * Callbacks are called on the caller's thread, from inside the computation, and must not call back into the same computation.
  */
@@ -429,7 +430,8 @@ typedef enum {
   GMARK_CSS_METRIC_EX = 0, ///< The x-height (`ex`, `rex`).
   GMARK_CSS_METRIC_CH,     ///< The advance of "0" (`ch`, `rch`).
   GMARK_CSS_METRIC_CAP,    ///< The cap height (`cap`, `rcap`).
-  GMARK_CSS_METRIC_IC      ///< The advance of U+6C34 (`ic`, `ric`).
+  GMARK_CSS_METRIC_IC,     ///< The advance of U+6C34 (`ic`, `ric`).
+  GMARK_CSS_METRIC_ASCENT  ///< The ascent: asked for `cap` and `rcap` only when the font has no cap height.
 } GMARK_CSS_Font_Metric;
 
 /**
@@ -445,6 +447,7 @@ typedef struct {
   bool italic;                      ///< `font-style` is `italic` or `oblique`.
   double oblique_degrees;           ///< The angle of `oblique`, else 0.
   bool vertical;                    ///< The writing mode is vertical.
+  bool upright;                     ///< Glyphs are set upright: `writing-mode` is `vertical-rl` or `vertical-lr` and `text-orientation` is `upright`, so the advance asked for `ch` and `ic` is the vertical one. Appended after the fields above.
 } GMARK_CSS_Font_Query;
 
 /** @brief The axis a container query length is asked for. */
@@ -546,11 +549,13 @@ typedef struct {
    *  answers for the styles it computes, from its conditions object's `content_box` (css_cssom_computed.h, "Container query lengths"); every other computation is GMARK_CSS_E_UNSUPPORTED
    *  naming the unit. */
   bool (*container_size)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px);
-  /** A metric of a font, in px at the query's size. Returns false if the font has none. NULL: `ex`, `ch`, `cap`, `ic` and the `r` forms are
-   *  GMARK_CSS_E_UNSUPPORTED naming the unit. */
+  /** A metric of a font, in px at the query's size. Returns false if the font has none, or the caller cannot tell. NULL, or false: what CSS Values 4 says to assume is used (`ex` 0.5em;
+   *  `ch` 0.5em, or 1em when the query is `upright`; `ic` 1em; `cap` the ascent, asked as GMARK_CSS_METRIC_ASCENT, and 0.8em, the library's figure, when that has none either). No
+   *  status and no flag says an assumption was used: a caller that must know gives the callback and records what it declines (without a callback every one is assumed). An answer that
+   *  is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the callback. */
   bool (*font_metric)(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px);
-  /** The used `line-height` of `normal`, in px. Returns false if the font has none. NULL: `lh` and `rlh` of a `normal` line height are
-   *  GMARK_CSS_E_UNSUPPORTED naming the unit. */
+  /** The used `line-height` of `normal`, in px, for `lh` and `rlh`. Returns false if the caller cannot tell. NULL, or false: 1.2 times the font size is assumed (the library's figure; the
+   *  specification states none), with nothing but the declined call to say so. An answer that is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the callback. */
   bool (*normal_line_height)(void * user, const GMARK_CSS_Font_Query * query, double * px);
   /** Resolve a color that needs conversion, or the system color, to sRGB: red, green and blue 0 to 255, alpha 0 to 1. Called for system colors,
    *  `device-cmyk()` and a `color()` in a custom color space, and for such a color inside a `color-mix()`, a relative color or `contrast-color()`, which the library

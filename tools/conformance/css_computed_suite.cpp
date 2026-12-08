@@ -193,7 +193,7 @@ bool names_ahem(const GMARK_CSS_Value * v) {
 }
 
 /// The metrics of Ahem that the pages rely on: the advance of every glyph, "0" and U+6C34 among them, is 1em. (Its x-height and cap height are not
-/// asked for: a page that needs one is listed as unsupported until they are given here with the font's own table behind them.) Any other family has no metrics.
+/// given here without the font's own table behind them: the library assumes them, as it does every metric of any other family, for which this declines.)
 bool font_metric(void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
   if (!names_ahem(q->family) || (metric != GMARK_CSS_METRIC_CH && metric != GMARK_CSS_METRIC_IC)) {
     return false;

@@ -33,6 +33,7 @@
 #include "css_container_reads.h"
 #include "css_cq_unit.h"
 #include "css_exact.h"
+#include "css_font_metric.h"
 
 /* ---- the font of the element ----------------------------------------------------------------------- */
 
@@ -85,6 +86,7 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
       q->italic = r->italic;
       q->oblique_degrees = r->oblique_degrees;
       q->vertical = r->vertical;
+      q->upright = r->upright;
     }
     else {
       /* the root is being computed: its font is not known yet, and the initial one has the default size */
@@ -92,6 +94,7 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
       q->weight = 400.0;
       q->width_percent = 100.0;
       q->vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
+      q->upright = css_flow_upright(&st->style->flow);
     }
     return;
   }
@@ -104,14 +107,9 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
   q->element = st->element;
 }
 
-/// A length an environment callback gave: finite and not negative (a NaN, an infinity or a negative size would flow into every length that is made from it).
-static bool callback_length_ok(double v) {
-  return v - v == 0.0 && v >= 0.0;
-}
-
-/// The line height of a style in px; false (and the failure set) when it is `normal` and the environment cannot say.
+/// The line height of a style in px; false (and the failure set) only when the callback answered with what is not a length. A `normal` that the environment cannot say is assumed.
 static bool line_height_px(css_state * st, const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value * lh, double font_px, bool root,
-    const char * unit_name, double * px) {
+    double * px) {
   if (lh && lh->kind == GMARK_CSS_VAL_NUMBER) {
     *px = lh->number * font_px;
     return true;
@@ -121,26 +119,26 @@ static bool line_height_px(css_state * st, const GMARK_CSS_Computed_Style * styl
     return true;
   }
   /* normal (or a value that has no length yet): the environment's metric */
-  if (!st->env->normal_line_height) {
-    css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, unit_name, "the environment has no normal_line_height callback");
-    return false;
+  if (st->env->normal_line_height) {
+    GMARK_CSS_Font_Query q;
+    if (root) {
+      css_st_font_query(st, true, &q);
+    }
+    else {
+      css_st_font_query_of(style, font_px, &q);
+      q.element = st->element;
+    }
+    double v = 0.0;
+    if (st->env->normal_line_height(st->env->user, &q, &v)) {
+      if (!css_callback_length_ok(v)) {
+        css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "normal_line_height", "the normal_line_height callback gave a line height that is not a finite, non-negative length");
+        return false;
+      }
+      *px = v;
+      return true;
+    }
   }
-  GMARK_CSS_Font_Query q;
-  if (root) {
-    css_st_font_query(st, true, &q);
-  }
-  else {
-    css_st_font_query_of(style, font_px, &q);
-    q.element = st->element;
-  }
-  if (!st->env->normal_line_height(st->env->user, &q, px)) {
-    css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, unit_name, "the environment gave no normal line height for the font");
-    return false;
-  }
-  if (!callback_length_ok(*px)) {
-    css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "normal_line_height", "the normal_line_height callback gave a line height that is not a finite, non-negative length");
-    return false;
-  }
+  *px = CSS_ASSUMED_NORMAL_LINE_EM * font_px;
   return true;
 }
 
@@ -152,24 +150,13 @@ static bool metric_px(css_state * st, GMARK_CSS_Unit unit, bool root, double * p
   case GMARK_CSS_UNIT_CAP: case GMARK_CSS_UNIT_RCAP: metric = GMARK_CSS_METRIC_CAP; break;
   default: metric = GMARK_CSS_METRIC_IC; break;
   }
-  const char * name = gmark_css_unit_name(unit);
-  if (!st->env->font_metric) {
-    css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, name, "the environment has no font_metric callback");
-    return false;
-  }
   GMARK_CSS_Font_Query q;
   css_st_font_query(st, root, &q);
-  double value = 0.0;
-  if (!st->env->font_metric(st->env->user, &q, metric, &value)) {
-    css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, name, "the environment has no such metric for the font");
-    return false;
-  }
-  if (!callback_length_ok(value)) {
+  /* the callback gives the metric at the query's size; the unit is that metric (a length, in px) */
+  if (!css_font_metric_value(st->env->font_metric, st->env->user, &q, metric, px)) {
     css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "font_metric", "the font_metric callback gave a metric that is not a finite, non-negative length");
     return false;
   }
-  /* the callback gives the metric at the query's size; the unit is that metric (a length, in px) */
-  *px = value;
   return true;
 }
 
@@ -228,16 +215,16 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
     if (st->current == cc->pid[CSS_P_LINE_HEIGHT] || st->current == cc->pid[CSS_P_FONT_SIZE]) {
       if (st->parent) {
         const double fp = css_st_parent_font_px(st);
-        return line_height_px(st, st->parent, gmark_css_value_set_root(st->parent->vals[cc->pid[CSS_P_LINE_HEIGHT] - 1]), fp, false, name, num);
+        return line_height_px(st, st->parent, gmark_css_value_set_root(st->parent->vals[cc->pid[CSS_P_LINE_HEIGHT] - 1]), fp, false, num);
       }
-      return line_height_px(st, st->style, NULL, env->default_font_size, false, name, num);
+      return line_height_px(st, st->style, NULL, env->default_font_size, false, num);
     }
     const double f = font_px_of(st, st->style);
-    return line_height_px(st, st->style, css_st_root(st, cc->pid[CSS_P_LINE_HEIGHT]), f, false, name, num);
+    return line_height_px(st, st->style, css_st_root(st, cc->pid[CSS_P_LINE_HEIGHT]), f, false, num);
   }
   case GMARK_CSS_UNIT_RLH: {
     const css_root_info * r = st->style->root.valid ? &st->style->root : (st->parent ? &st->parent->root : &st->style->root);
-    return line_height_px(st, st->style, gmark_css_value_set_root(r->line_height), r->valid ? r->font_px : env->default_font_size, true, name, num);
+    return line_height_px(st, st->style, gmark_css_value_set_root(r->line_height), r->valid ? r->font_px : env->default_font_size, true, num);
   }
   case GMARK_CSS_UNIT_VW: case GMARK_CSS_UNIT_LVW: *num = viewport_part(&env->large_viewport, 0); *den = 100.0; return true;
   case GMARK_CSS_UNIT_SVW: *num = viewport_part(&env->small_viewport, 0); *den = 100.0; return true;
@@ -323,7 +310,7 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
           (axes[i] == GMARK_CSS_CONTAINER_INLINE && root_vertical) || (axes[i] == GMARK_CSS_CONTAINER_BLOCK && !root_vertical);
       size = vertical_axis ? env->small_viewport.height : env->small_viewport.width;
     }
-    else if (!callback_length_ok(size)) {
+    else if (!css_callback_length_ok(size)) {
       css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "container_size", "the container's size is not a finite, non-negative length");
       return false;
     }

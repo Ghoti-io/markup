@@ -339,6 +339,69 @@ TEST(CssComputeEdges, ASiblingFunctionNamesTheCallbackThatAnswersItAndAVarNamesN
   }
 }
 
+/* CSS Values 4, "Font-relative Lengths": a measure that cannot be determined is assumed (ex 0.5em; ch 0.5em wide by 1em tall; ic 1em; cap the ascent), whether the caller has no callback or
+   its callback declines. The ascent (0.8em) and the `normal` line (1.2) are the library's: the specification states no number. */
+TEST(CssComputeEdges, AFontMetricThatIsNotKnownIsAssumed) {
+  GMARK_CSS_Environment none = gmark_css_environment_default();
+  GMARK_CSS_Environment declining = gmark_css_environment_default();
+  declining.font_metric = [](void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric, double * px) { *px = std::nan(""); return false; };
+  declining.normal_line_height = [](void *, const GMARK_CSS_Font_Query *, double * px) { *px = -1; return false; };
+  for (const GMARK_CSS_Environment * e : {&none, &declining}) {
+    SCOPED_TRACE(e == &none ? "no callback" : "a declining callback");
+    const auto width = [&](const std::string & decls, const std::string & root = "font-size: 10px") {
+      return computed(root, decls, "width", e);
+    };
+    EXPECT_EQ(width("font-size: 20px; width: 3ex"), "30px");
+    EXPECT_EQ(width("font-size: 20px; width: 3ch"), "30px");
+    EXPECT_EQ(width("font-size: 20px; width: 3ic"), "60px");
+    EXPECT_EQ(width("font-size: 20px; width: 10cap"), "160px");
+    EXPECT_EQ(width("font-size: 20px; width: 10lh"), "240px") << "line-height: normal";
+    EXPECT_EQ(width("font-size: 20px; line-height: 2; width: 10lh"), "400px") << "a computed line-height needs nothing";
+    EXPECT_EQ(width("font-size: 20px; width: 3rex"), "15px") << "the root's font";
+    EXPECT_EQ(width("font-size: 20px; width: 3rch"), "15px");
+    EXPECT_EQ(width("font-size: 20px; width: 3ric"), "30px");
+    EXPECT_EQ(width("font-size: 20px; width: 10rcap"), "80px");
+    EXPECT_EQ(width("font-size: 20px; width: 10rlh"), "120px");
+    EXPECT_EQ(width("font-size: 20px; width: calc(2ex + 1ch)"), "30px");
+    /* upright glyphs: the advance of "0" is its height */
+    for (const char * mode : {"vertical-rl", "vertical-lr"}) {
+      EXPECT_EQ(width(std::string("font-size: 20px; text-orientation: upright; width: 3ch; writing-mode: ") + mode), "60px") << mode;
+      EXPECT_EQ(width(std::string("font-size: 20px; width: 3ch; writing-mode: ") + mode), "30px") << mode << ", mixed";
+      EXPECT_EQ(width(std::string("font-size: 20px; text-orientation: sideways; width: 3ch; writing-mode: ") + mode), "30px") << mode;
+      EXPECT_EQ(width(std::string("font-size: 20px; text-orientation: upright; width: 3ex; writing-mode: ") + mode), "30px") << "only ch turns";
+    }
+    EXPECT_EQ(width("font-size: 20px; text-orientation: upright; width: 3ch"), "30px") << "horizontal";
+    EXPECT_EQ(width("font-size: 20px; text-orientation: upright; writing-mode: sideways-rl; width: 3ch"), "30px");
+    EXPECT_EQ(width("font-size: 20px; width: 3rch", "font-size: 10px; writing-mode: vertical-rl; text-orientation: upright"), "30px") << "the root is upright";
+    /* in font-size they are the parent's (here 10px); and on a root, the initial font's */
+    EXPECT_EQ(computed("font-size: 10px", "font-size: 4ex", "font-size", e), "20px");
+    EXPECT_EQ(computed("font-size: 10px; writing-mode: vertical-rl; text-orientation: upright", "font-size: 4ch", "font-size", e), "40px");
+    EXPECT_EQ(root_computed("font-size: 2ex", "font-size", e), "16px");
+  }
+}
+
+/* The callback is asked first, and for `cap` the ascent next; what it declines names the element and the font, which is how a caller knows that a value was assumed. */
+TEST(CssComputeEdges, AnAscentStandsForACapHeightAndTheQueryNamesUpright) {
+  struct Seen {
+    std::vector<std::pair<int, bool>> asked;
+  } seen;
+  GMARK_CSS_Environment e = gmark_css_environment_default();
+  e.user = &seen;
+  e.font_metric = [](void * u, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
+    static_cast<Seen *>(u)->asked.emplace_back(static_cast<int>(metric), q->upright);
+    *px = 7;
+    return metric == GMARK_CSS_METRIC_ASCENT;
+  };
+  EXPECT_EQ(computed("", "width: 3cap", "width", &e), "21px");
+  EXPECT_EQ(seen.asked, (std::vector<std::pair<int, bool>>{{GMARK_CSS_METRIC_CAP, false}, {GMARK_CSS_METRIC_ASCENT, false}}));
+  seen.asked.clear();
+  EXPECT_EQ(computed("", "writing-mode: vertical-rl; text-orientation: upright; width: 3ch", "width", &e), "48px");
+  EXPECT_EQ(seen.asked, (std::vector<std::pair<int, bool>>{{GMARK_CSS_METRIC_CH, true}}));
+  /* a color's channel takes them too */
+  seen.asked.clear();
+  EXPECT_EQ(computed("", "color: rgb(calc(10ex / 1px) 0 0)", "color", &e), "rgb(80, 0, 0)");
+}
+
 TEST(CssComputeEdges, ValuesAnEnvironmentCallbackGivesAreCheckedAndNamedWhenTheyAreNotLengths) {
   struct Probe {
     double metric = 8.0, line = 20.0, container = 300.0;

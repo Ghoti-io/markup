@@ -126,6 +126,9 @@ bool first_family(const GMARK_CSS_Value * family, std::string * out) {
 }
 
 bool font_metric(void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
+  if (metric == GMARK_CSS_METRIC_ASCENT) {
+    return false; /* the browsers' metrics have a cap height; no ascent is recorded */
+  }
   std::string fam;
   if (!first_family(q->family, &fam)) {
     return false;

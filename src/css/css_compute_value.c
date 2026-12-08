@@ -290,18 +290,12 @@ static bool color_needs_compute(const GMARK_CSS_Color * c) {
       (c->kind == GMARK_CSS_COLOR_FUNCTION && (c->has_unresolved || c->origin != NULL));
 }
 
-/// A unit of a channel's calculation: a container or font-relative unit the environment cannot give leaves the color as written (it is never guessed).
+/// A unit of a channel's calculation: a container unit the environment cannot give leaves the color as written (it is never guessed). A font-relative one always has a value.
 static bool color_unit_cb(void * user, GMARK_CSS_Unit unit, double * canonical) {
   css_state * st = user;
   switch (unit) {
   case GMARK_CSS_UNIT_CQW: case GMARK_CSS_UNIT_CQH: case GMARK_CSS_UNIT_CQI: case GMARK_CSS_UNIT_CQB: case GMARK_CSS_UNIT_CQMIN: case GMARK_CSS_UNIT_CQMAX:
     if (!css_st_cq_available(st)) {
-      return false;
-    }
-    break;
-  case GMARK_CSS_UNIT_EX: case GMARK_CSS_UNIT_CH: case GMARK_CSS_UNIT_CAP: case GMARK_CSS_UNIT_IC:
-  case GMARK_CSS_UNIT_REX: case GMARK_CSS_UNIT_RCH: case GMARK_CSS_UNIT_RCAP: case GMARK_CSS_UNIT_RIC:
-    if (!st->env->font_metric) {
       return false;
     }
     break;

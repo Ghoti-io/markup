@@ -1,7 +1,7 @@
 # The closed set of reasons a page or a test of web-platform-tests is not read by a CSSOM or at-rule gate (tools/conformance/css_ledger.py). Tab separated: code, kind, CSSOM pages, CSSOM tests, at-rule pages, at-rule calls, what it means.
 # The counts are pins: the pages and tests the gate finds in each class. A class that grows or shrinks fails until the pin is changed, in the commit that moves it. `unmodeled:` is the only kind that is a list of what to build next.
 scored	scored	97	417	0	0	the gate runs the test (css_cssom_suite.c) and every failure is a line of CSS_CSSOM_EXCEPTIONS
-scored-script	scored	1204	21874	0	0	the scoring interpreter (tools/css/cssom_eval.py, css_cssom_script_suite.c) runs the test on a Markup document; every failure is a line of CSS_CSSOM_SCRIPT_EXCEPTIONS
+scored-script	scored	1206	21887	0	0	the scoring interpreter (tools/css/cssom_eval.py, css_cssom_script_suite.c) runs the test on a Markup document; every failure is a line of CSS_CSSOM_SCRIPT_EXCEPTIONS
 reftest	residue	1922	1922	884	884	a reference test: the assertion is that two renderings are equal, and the library produces no rendering
 crash-or-visual	residue	0	0	27	27	a crash or rendering test of the at-rule directories
 no-assertion	residue	391	391	102	102	no testharness assertion: a crash test, or a manual or visual page
@@ -9,7 +9,7 @@ survival	residue	0	0	0	0	reserved: a crash test replayed for survival only (neve
 animation-model	residue	143	466	0	0	needs the Web Animations model: an Animation object or its methods and promises, an effect and its keyframes, the animations of an element or a document, or the events of CSS animations (the marker `animation-model` of tools/css/census-wpt-script-pages.py, and the constructs the evaluator refuses by that name); nothing of it is in the library until the model is
 timing	residue	243	615	0	0	needs events, promises, observers or timing: the page waits for a task, a timer, an animation or a transition
 layout-geometry	residue	217	1637	0	0	reads layout geometry (offset, client, scroll, getBoundingClientRect) or a hover or focus state
-needs-layout	residue	237	891	0	0	the test reads a property whose used value needs a layout the library is not given (gmark_cssom_computed_origin() says ABSENT_LAYOUT): never credited, whatever the assertion did (per test, UNSCORED_LAYOUT)
+needs-layout	residue	233	878	0	0	the test reads a property whose used value needs a layout the library is not given (gmark_cssom_computed_origin() says ABSENT_LAYOUT): never credited, whatever the assertion did (per test, UNSCORED_LAYOUT)
 needs-timeline	residue	0	0	0	0	the test reads a property that an animation targets and the caller gave the animation no time, so the value is the underlying one (gmark_cssom_computed_origin() says ABSENT_TIMELINE): never credited, whatever the assertion did (per test, UNSCORED_TIMELINE)
 input-driver	residue	0	0	0	0	reserved: drives input through testdriver
 frame-or-popup	residue	0	0	0	0	reserved: needs an iframe, popup, popover, dialog or fullscreen
