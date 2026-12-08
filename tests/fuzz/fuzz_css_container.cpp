@@ -24,7 +24,7 @@
  * libFuzzer harness for container queries (src/css/css_container*.c and the container half of the rule index).
  *
  * The input drives a generator: a tree of up to 24 elements (each with a parent, a `container-type`, a name, a content box and a custom property), a list of up to three
- * container conditions made of size features, style features and boolean operators, and a style sheet that uses the same conditions on a probe element. The properties:
+ * container conditions made of size features (their values literal or a `var()` of a custom property of the container, with or without a fallback), style features and boolean operators, and a style sheet that uses the same conditions on a probe element. The properties:
  *
  *   a status is OK, a limit, or E_OOM for the allocation that was failed, with nothing leaked or freed that the allocator did not make - never E_INTERNAL;
  *   the library's answer for every element equals the answer of a naive reference written here: for each condition it walks the ancestors of the element with no memo, takes
@@ -97,6 +97,7 @@ struct Elem {
   int name = 0;      ///< 0 none, 1..3
   int w = 100, h = 100;
   int v = 0;         ///< the custom property --v (0: not set)
+  int l = 0;         ///< the custom property --l in px (0: not set)
 };
 
 /// A generated condition node.
@@ -106,6 +107,7 @@ struct Node {
   int op = 0;        ///< 0 <, 1 <=, 2 >, 3 >=, 4 =
   int value = 0;     ///< SIZE: the px; STYLE: the number compared
   bool boolean = false;
+  int var = 0;       ///< SIZE: 0 the value is written, 1 `var(--l, <value>)`, 2 `var(--l)`
   std::vector<Node> kids;
 };
 
@@ -116,7 +118,11 @@ Node make(Bytes & b, int depth) {
   case 0:
     n.kind = Node::SIZE;
     n.feature = b.next() % 3;
-    n.op = b.next() % 5;
+    {
+      const uint8_t x = b.next();
+      n.op = x % 5;
+      n.var = (x / 5) % 3;
+    }
     n.value = 20 * (b.next() % 12);
     break;
   case 1:
@@ -145,7 +151,10 @@ const char * const kFeatures[] = {"width", "height", "inline-size"};
 std::string text(const Node & n, bool top) {
   switch (n.kind) {
   case Node::SIZE:
-    return std::string("(") + kFeatures[n.feature] + " " + kOps[n.op] + " " + std::to_string(n.value) + "px)";
+  {
+    const std::string px = std::to_string(n.value) + "px";
+    return std::string("(") + kFeatures[n.feature] + " " + kOps[n.op] + " " + (n.var == 0 ? px : n.var == 1 ? "var(--l, " + px + ")" : std::string("var(--l)")) + ")";
+  }
   case Node::STYLE:
     return n.boolean ? std::string("style(--v)") : "style(--v: " + std::to_string(n.value) + ")";
   case Node::NOT:
@@ -206,6 +215,16 @@ int effective_v(const std::vector<Elem> & el, int c) {
   return 0;
 }
 
+/// The computed value of --l on an element, as --v's.
+int effective_l(const std::vector<Elem> & el, int c) {
+  for (; c; c = el[c].parent) {
+    if (el[c].l) {
+      return el[c].l;
+    }
+  }
+  return 0;
+}
+
 /// The reference evaluation against a container (an index into the elements).
 Tri eval(const Node & n, const std::vector<Elem> & el, int c) {
   const Elem & e = el[c];
@@ -217,7 +236,15 @@ Tri eval(const Node & n, const std::vector<Elem> & el, int c) {
       return U;
     }
     const int size = horizontal ? e.w : e.h;
-    return cmp(size, n.op, n.value) ? T : F;
+    int value = n.value;
+    if (n.var) {
+      const int set = effective_l(el, c);
+      if (!set && n.var == 2) {
+        return U; /* no value was substituted */
+      }
+      value = set ? set : value;
+    }
+    return cmp(size, n.op, value) ? T : F;
   }
   case Node::STYLE:
     if (n.boolean) {
@@ -280,7 +307,11 @@ int run(const uint8_t * data, size_t size) {
     e.name = b.next() % 4;
     e.w = 20 * (b.next() % 12);
     e.h = 20 * (b.next() % 12);
-    e.v = b.next() % 4;
+    {
+      const uint8_t x = b.next();
+      e.v = x % 4;
+      e.l = 20 * ((x / 4) % 12);
+    }
   }
   const int nq = 1 + b.next() % 3;
   struct Cond {
@@ -345,6 +376,9 @@ int run(const uint8_t * data, size_t size) {
       if (el[i].v) {
         decl += "--v: " + std::to_string(el[i].v) + ";";
       }
+      if (el[i].l) {
+        decl += "--l: " + std::to_string(el[i].l) + "px;";
+      }
       d.own[i] = decl;
       d.boxes[i] = {static_cast<double>(el[i].w), static_cast<double>(el[i].h)};
     }
@@ -394,7 +428,7 @@ int run(const uint8_t * data, size_t size) {
         std::string tree;
         for (int i = 1; i <= count; i++) {
           tree += "\n  e" + std::to_string(i) + " parent " + std::to_string(el[i].parent) + " type " + std::to_string(el[i].type) + " name " + std::to_string(el[i].name) + " box " +
-              std::to_string(el[i].w) + "x" + std::to_string(el[i].h) + " v " + std::to_string(el[i].v);
+              std::to_string(el[i].w) + "x" + std::to_string(el[i].h) + " v " + std::to_string(el[i].v) + " l " + std::to_string(el[i].l);
         }
         fail("the answer is not the reference's", each + tree + "\n" + "element " + std::to_string(e) + " list " + list + " library " + (got1 ? "true" : "false") + "/" + (got2 ? "true" : "false") +
             " reference " + (want ? "true" : "false"), input);

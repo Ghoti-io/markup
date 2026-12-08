@@ -227,7 +227,9 @@ GMARK_API void gmark_css_condition_call_reset(GMARK_CSS_Condition_Call * call);
  */
 #define GMARK_CSS_CONTAINER_READ_SIZE 0x1u         ///< A size feature of an `@container` condition (`width`, `inline-size`, `aspect-ratio` ...), or of a `container()` condition of a function body.
 #define GMARK_CSS_CONTAINER_READ_SCROLL_STATE 0x2u ///< A `scroll-state()` feature.
-#define GMARK_CSS_CONTAINER_READ_STYLE 0x4u        ///< A `style()` feature (the container's computed style; with a CSS-wide keyword also its inheritance parent's).
+/** The container's computed style: a `style()` feature (with a CSS-wide keyword also its inheritance parent's), and a size feature whose answer depends on that style: one with a `var()` or an
+ *  `env()` in a value, a logical one (`inline-size`, `block-size`: the writing mode), or a value in a unit of the container's own font, line height or writing mode (`em`, `lh`, `vi`, ...). */
+#define GMARK_CSS_CONTAINER_READ_STYLE 0x4u
 #define GMARK_CSS_CONTAINER_READ_UNIT 0x8u         ///< A `cq*` unit that resolved to a length for the element (also one in a size feature's value, which reads the container's own query container).
 #define GMARK_CSS_CONTAINER_READ_ANCHORED 0x10u    ///< An `anchored()` feature.
 #define GMARK_CSS_CONTAINER_READ_ALL 0x1fu         ///< Every kind above.

@@ -119,6 +119,17 @@ TEST(CssContainerParse, TheKindsAConditionAsksAreTheDocumentedBitsAndNoOther) {
   }
 }
 
+/* A value with a substitution function is kept as it was written, and the condition still says which axes it asks of its container. */
+TEST(CssContainerParse, AValueWithASubstitutionFunctionIsKeptAndTheFeatureIsKnown) {
+  for (const char * text : {"(min-width: var(--w))", "(var(--a) < width <= calc(var(--b) * 2))", "card (aspect-ratio: var(--r) / 2)", "(inline-size > env(x, 1px))"}) {
+    EXPECT_EQ(serialized(text), text);
+    GMARK_CSS_Container_Query * q = nullptr;
+    ASSERT_EQ(gmark_css_container_parse(text, std::strlen(text), nullptr, &q, nullptr), GMARK_CSS_OK) << text;
+    EXPECT_EQ(gmark_css_container_query_kinds(q, 0), GMARK_CSS_CONTAINER_ASKS_SIZE) << text;
+    gmark_css_media_list_free(q);
+  }
+}
+
 TEST(CssContainerParse, SerializationIsCanonicalAndAFixedPoint) {
   EXPECT_EQ(serialized("card (min-width:400px) and (max-width:  900px)"), "card (min-width: 400px) and (max-width: 900px)");
   EXPECT_EQ(serialized("(INLINE-SIZE > 10px), NAME"), "(inline-size > 10px), NAME");

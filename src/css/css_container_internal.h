@@ -70,6 +70,12 @@ uint32_t css_cq_read_kinds(uint32_t bits);
 GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface,
     const struct GMARK_CSS_Media_List_Internal * list, uint32_t root, GMARK_CSS_Element_Handle element, bool from_element, GMARK_CSS_Tristate * out);
 
+/**
+ * `text` with its substitution functions replaced as on the query container (css_container_style.c): `*out` (released with gmark_css_serialize_buffer_free()) is what is left. `*known` false, and
+ * `*out` NULL: there is no value (the guaranteed-invalid value, or the computation could not be made).
+ */
+GMARK_CSS_Status css_cq_substitute(css_cq_ctx * cq, const char * text, size_t length, char ** out, size_t * out_length, bool * known);
+
 /// A style() feature against the container (css_container_style.c).
 GMARK_CSS_Tristate css_cq_eval_style(css_cq_ctx * cq, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status, const char ** detail);
 

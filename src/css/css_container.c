@@ -29,6 +29,7 @@
 #include <ghoti.io/markup/css/css_condition.h>
 #include <ghoti.io/markup/css/css_container.h>
 #include <ghoti.io/markup/css/css_logical.h>
+#include <ghoti.io/markup/css/css_serialize.h>
 #include <ghoti.io/markup/css/css_value.h>
 
 #include <string.h>
@@ -589,11 +590,62 @@ static bool cq_size_cb(void * user, GMARK_CSS_Container_Axis axis, double * px) 
   return environment_size(cq->c, cq->call, cq->subject, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, axis, px);
 }
 
+/// Whether the size of a relative unit is a matter of the element's own computed style: its font and line height, or (`vi`, `vb`) its writing mode.
+static bool unit_reads_own_style(GMARK_CSS_Unit unit) {
+  switch (unit) {
+  case GMARK_CSS_UNIT_EM: case GMARK_CSS_UNIT_EX: case GMARK_CSS_UNIT_CH: case GMARK_CSS_UNIT_CAP: case GMARK_CSS_UNIT_IC: case GMARK_CSS_UNIT_LH:
+  case GMARK_CSS_UNIT_VI: case GMARK_CSS_UNIT_SVI: case GMARK_CSS_UNIT_LVI: case GMARK_CSS_UNIT_DVI:
+  case GMARK_CSS_UNIT_VB: case GMARK_CSS_UNIT_SVB: case GMARK_CSS_UNIT_LVB: case GMARK_CSS_UNIT_DVB:
+    return true;
+  default:
+    return false;
+  }
+}
+
 /// A relative unit in a feature value, other than a container query length: as a declaration on the query container reads it.
 static bool unit_px_cb(void * user, GMARK_CSS_Unit unit, double * px, GMARK_CSS_Status * status) {
   const css_cq_ctx * cq = user;
+  if (unit_reads_own_style(unit)) {
+    (void)css_cq_note(cq->call, cq->subject, cq->container, (uint8_t)cq->container_pseudo, GMARK_CSS_CONTAINER_READ_STYLE);
+  }
   *status = cq->style ? css_computed_unit_px(cq->style, unit, px) : GMARK_CSS_E_UNSUPPORTED;
   return *status == GMARK_CSS_OK;
+}
+
+/**
+ * The feature `n` with the values that were left to the query container typed against it (MQV_DEFERRED): `*node` and `values` are the ones to evaluate. `*known` false: a substitution failed or
+ * did not leave a value of the feature, and "the result of the container query is unknown" (Conditional 5). `values` is released by the caller whatever the status.
+ */
+static GMARK_CSS_Status substituted_feature(css_cq_ctx * cq, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, mq_node * node, struct GMARK_CSS_Media_List_Internal * values,
+    bool * known) {
+  *known = true;
+  *node = *n;
+  uint32_t * const slot[2] = {&node->v1, &node->v2};
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t i = 0; i < 2 && st == GMARK_CSS_OK && *known; i++) {
+    if (*slot[i] == MQ_NONE) {
+      continue;
+    }
+    const mq_value * v = &in->values[*slot[i]];
+    if (v->kind != MQV_DEFERRED) {
+      st = css_mq_copy_value(&cq->c->alloc, v, values, slot[i]);
+      continue;
+    }
+    GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+    so.allocator = &cq->c->alloc;
+    char * text = NULL;
+    size_t length = 0;
+    st = css_cq_substitute(cq, v->text, v->text_length, &text, &length, known);
+    if (st == GMARK_CSS_OK && *known) {
+      st = css_mq_read_value(&cq->c->alloc, n->feature, text, length, values, slot[i], known);
+    }
+    gmark_css_serialize_buffer_free(&so, text);
+  }
+  return st;
+}
+
+static bool has_deferred(const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n) {
+  return (n->v1 != MQ_NONE && in->values[n->v1].kind == MQV_DEFERRED) || (n->v2 != MQ_NONE && in->values[n->v2].kind == MQV_DEFERRED);
 }
 
 GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status, const char ** detail) {
@@ -632,7 +684,28 @@ GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Medi
   view.width = cq->size.width;
   view.height = cq->size.height;
   view.inline_horizontal = cq->inline_horizontal;
-  return css_mq_eval_feature_view(&cq->c->env, &view, in, n, status, detail);
+  if (logical || has_deferred(in, n)) {
+    /* the answer depends on the container's computed style: its writing mode, or the custom properties a value reads (an out of memory is kept by the report, and fails the computation) */
+    (void)css_cq_note(cq->call, cq->subject, cq->container, (uint8_t)cq->container_pseudo, GMARK_CSS_CONTAINER_READ_STYLE);
+  }
+  if (!has_deferred(in, n)) {
+    return css_mq_eval_feature_view(&cq->c->env, &view, in, n, status, detail);
+  }
+  struct GMARK_CSS_Media_List_Internal values;
+  memset(&values, 0, sizeof values);
+  mq_node node;
+  bool known = false;
+  GMARK_CSS_Tristate result = GMARK_CSS_TRI_UNKNOWN;
+  const GMARK_CSS_Status st = substituted_feature(cq, in, n, &node, &values, &known);
+  if (st != GMARK_CSS_OK) {
+    *status = st;
+    *detail = "a size feature";
+  }
+  else if (known) {
+    result = css_mq_eval_feature_view(&cq->c->env, &view, &values, &node, status, detail);
+  }
+  css_mq_values_free(&cq->c->alloc, &values);
+  return result;
 }
 
 /* ---- scroll-state and anchored ------------------------------------------------------------------------------------ */

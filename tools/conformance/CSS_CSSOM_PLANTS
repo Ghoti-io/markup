@@ -652,3 +652,10 @@ viewport-inline-axis-of-the-wrong-box	css_compute_units.c	const bool vertical = 
 style-range-operand-that-cannot-be-computed-is-false	css_container_style.c	*unknown = true;\n        st = GMARK_CSS_OK;	st = GMARK_CSS_OK;	containerunits
 style-range-operand-not-computed	css_substitute.c	status = range_value(sub, text, length, op, ok);	status = GMARK_CSS_OK;	containerunits
 style-query-var-reads-the-initial-value	css_substitute.c	e->creg->inherits || sub->st->query ? parent_value(sub, name, len, (long)reg) : e->initial	e->creg->inherits ? parent_value(sub, name, len, (long)reg) : e->initial	containerunits
+size-feature-var-is-not-deferred	css_media_parse.c	  if (P->container) {\n    bool deferred = false;	  if (0) {\n    bool deferred = false;	containerunits
+size-feature-takes-every-substitution-function	css_media_parse.c	if (!valid || !only_var_and_env(P, v, n)) {	if (!valid) {	containerunits
+failed-substitution-is-false	css_container.c	GMARK_CSS_Tristate result = GMARK_CSS_TRI_UNKNOWN;\n  const GMARK_CSS_Status st = substituted_feature	GMARK_CSS_Tristate result = GMARK_CSS_TRI_FALSE;\n  const GMARK_CSS_Status st = substituted_feature	containerunits
+size-feature-substituted-as-nobody	css_container_style.c	compute_decl(cq, name, nlen, text, length, cq->style,	compute_decl(cq, name, nlen, text, length, NULL,	containerunits
+substitution-carrier-takes-a-name-in-use	css_container_style.c	if (memcmp(text + i, name, n) == 0) {	if (0) {	containerunits
+report-misses-the-style-of-a-substituted-feature	css_container.c	if (logical || has_deferred(in, n)) {	if (0) {	containerunits
+report-misses-the-containers-own-units	css_container.c	if (unit_reads_own_style(unit)) {	if (0) {	containerunits

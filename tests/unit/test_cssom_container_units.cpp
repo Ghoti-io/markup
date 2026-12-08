@@ -821,6 +821,151 @@ TEST(CssomContainerQueryUnits, AStyleQueryReadsTheContainersValueOfAPropertyThat
   EXPECT_EQ(p.of("#t", "--n"), "1px") << "the element itself does not inherit it";
 }
 
+/// `@container` conditions and whether each holds for `#t`, a child of the size container `#c`, whose content box is 100px by 50px.
+void expect_conditions(const std::string & page_css, const std::vector<std::pair<std::string, bool>> & rows, const std::string & rule = "@container") {
+  std::string css = page_css + "\n";
+  for (size_t i = 0; i < rows.size(); i++) {
+    css += rule + " " + rows[i].first + " { #t { --q" + std::to_string(i) + ": yes } }\n";
+  }
+  Page p(html(css, "<div id=c><div id=t>x</div></div>"));
+  p.size("#c", 100, 50);
+  for (size_t i = 0; i < rows.size(); i++) {
+    EXPECT_EQ(p.of("#t", "--q" + std::to_string(i)), rows[i].second ? "yes" : "") << rule << " " << rows[i].first;
+  }
+}
+
+const char * kVarPage =
+    "@property --reg { syntax: \"<length>\"; inherits: false; initial-value: 1px }\n"
+    "#c { container-type: size; font-size: 20px; --w: 100px; --n: 50px; --em: 5em; --zero: 0; --two: 2; --empty: ; --many: 10px 20px; --word: wide; --land: landscape; --reg: 100px; "
+    "--cyc: var(--cyc); --css-container-operand: 100px; --op: <; --name: width }\n"
+    "#t { font-size: 10px; --w: 7px; --only-here: 100px; --reg: 3px }";
+
+TEST(CssomContainerQueryVar, ASizeFeatureReadsTheContainersValue) {
+  expect_conditions(kVarPage, {
+      {"(width: var(--w))", true},
+      {"(min-width: var(--w))", true},
+      {"(max-width: var(--n))", false},
+      {"(width >= var(--w))", true},
+      {"(var(--w) <= width)", true},
+      {"(var(--n) < width <= var(--w))", true},
+      {"(var(--n) < width < var(--w))", false},
+      {"(height: var(--n))", true},
+      {"(width: calc(var(--n) * 2))", true},
+      {"(width: min(var(--w), 200px))", true},
+      {"(width: var(--em))", true}, /* `em` is the container's */
+      {"(width: calc(var(--n) + 2.5em))", true},
+      {"(width: var(--reg))", true}, /* a registered property that does not inherit: the container's value */
+      {"(width: VAR(--w))", true},
+      {"(width: var(--missing, 100px))", true},
+      {"(width: var(--missing, var(--w)))", true},
+      {"(width: var(--empty) 100px)", true},
+      {"(width: env(safe-area-inset-top, 100px))", true},
+      {"(width: env(no-such-variable, var(--w)))", true},
+      {"(min-width: var(--zero))", true},
+      {"(aspect-ratio: var(--two))", true},
+      {"(aspect-ratio: var(--two) / 1)", true},
+      {"(aspect-ratio: calc(var(--two) * 2) / var(--two))", true},
+      {"(orientation: var(--land))", true},
+      {"(width: var(--css-container-operand))", true}, /* a property of any name is the container's */
+      {"(width: var(--w)) and (height: var(--n))", true},
+  });
+}
+
+TEST(CssomContainerQueryVar, ASubstitutionThatLeavesNoValueOfTheFeatureIsUnknown) {
+  std::vector<std::pair<std::string, bool>> rows;
+  for (const char * value : {"var(--missing)", "var(--only-here)", "var(--empty)", "var(--many)", "var(--word)", "var(--two)", "var(--cyc)", "env(no-such-variable)",
+           "var(--w) var(--w)"}) {
+    rows.push_back({std::string("(min-width: ") + value + ")", false});
+    rows.push_back({std::string("not (min-width: ") + value + ")", false}); /* unknown, not false */
+    rows.push_back({std::string("(min-width: ") + value + ") or (height: 50px)", true});
+  }
+  expect_conditions(kVarPage, rows);
+}
+
+TEST(CssomContainerQueryVar, OnlyVarAndEnvInTheValueOfAFeatureAreRead) {
+  /* a substitution function that is not a value's, another substitution function, and one written wrongly: an unknown feature, which selects no container */
+  std::vector<std::pair<std::string, bool>> rows;
+  for (const char * condition : {"(var(--name): 100px)", "(width var(--op) 200px)", "(width: attr(data-w px, 100px))", "(width: if(else: 100px))", "(width: inherit(--w))",
+           "(width: --f())", "(width: var(--missing, attr(data-w px)))", "(width: var())", "(width: var(w))", "(--w)"}) {
+    rows.push_back({condition, false});
+    rows.push_back({std::string("not ") + condition, false});
+  }
+  expect_conditions(kVarPage, rows);
+}
+
+TEST(CssomContainerQueryVar, AMediaQueryHasNoSubstitution) {
+  std::vector<std::pair<std::string, bool>> rows;
+  for (const char * condition : {"(min-width: var(--w))", "(min-width: var(--missing, 1px))", "(width >= var(--w, 1px))"}) {
+    rows.push_back({condition, false});
+    rows.push_back({std::string("not all and ") + condition, false}); /* unknown, not false */
+  }
+  expect_conditions(std::string(":root { --w: 1px } ") + kVarPage, rows, "@media");
+}
+
+TEST(CssomContainerQueryVar, TheReportNamesTheContainerWhoseStyleAnswered) {
+  Page p(html("#c { container-type: size; --w: 100px }\n"
+              "@container (min-width: var(--w)) { #a { color: red } } @container (min-width: 1em) { #b { color: red } } @container (inline-size > 1px) { #d { color: red } }\n"
+              "@container (min-width: 1px) { #e { color: red } } @container (min-width: 1vi) { #f { color: red } } @container (min-width: 1vw) { #g { color: red } }",
+             "<div id=c><div id=a></div><div id=b></div><div id=d></div><div id=e></div><div id=f></div><div id=g></div></div>"));
+  p.size("#c", 1000, 600);
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+  for (const char * id : {"#a", "#b", "#d", "#e", "#f", "#g"}) {
+    EXPECT_EQ(p.of(id, "color"), "rgb(255, 0, 0)") << id;
+  }
+  const std::vector<Line> lines = report(p.d());
+  const std::vector<std::pair<const char *, uint32_t>> want = {
+      {"#a", GMARK_CSS_CONTAINER_READ_SIZE | GMARK_CSS_CONTAINER_READ_STYLE}, {"#b", GMARK_CSS_CONTAINER_READ_SIZE | GMARK_CSS_CONTAINER_READ_STYLE},
+      {"#d", GMARK_CSS_CONTAINER_READ_SIZE | GMARK_CSS_CONTAINER_READ_STYLE}, {"#e", GMARK_CSS_CONTAINER_READ_SIZE},
+      {"#f", GMARK_CSS_CONTAINER_READ_SIZE | GMARK_CSS_CONTAINER_READ_STYLE}, {"#g", GMARK_CSS_CONTAINER_READ_SIZE}};
+  for (const auto & w : want) {
+    EXPECT_EQ(kinds_of(lines, p.handle(w.first), p.handle("#c")), w.second) << w.first;
+  }
+}
+
+TEST(CssomContainerQueryVar, AChangedCustomPropertyOfTheContainerChangesTheAnswer) {
+  Page p(html("#c { container-type: size } @container (min-width: var(--w)) { #t { --a: yes } }", "<div id=c style=\"--w: 2000px\"><div id=t>x</div></div>"));
+  p.size("#c", 1000, 600);
+  EXPECT_EQ(p.of("#t", "--a"), "");
+  ASSERT_EQ(gmark_tree_element_set_attribute(p.el("#c"), nullptr, nullptr, "style", "--w: 20px", 9), GMARK_TREE_OK);
+  p.sync();
+  EXPECT_EQ(p.of("#t", "--a"), "yes");
+}
+
+TEST(CssomContainerQueryVar, EveryAllocationOfAReadWithASubstitutedFeatureIsFailedInTurn) {
+  size_t failed = 0;
+  for (size_t n = 1; n < 20000; n++) {
+    FaultAllocator fa;
+    bool fired = false;
+    {
+      Page p(html("#c { container-type: size; --len: 5px; --two: 2 } @container (var(--len) < width < calc(var(--len) * 1000)) and (aspect-ratio < calc(var(--two) * 2) / 1) { #t { --a: yes } }",
+                 "<div id=c><div id=t>x</div></div>"),
+          true, nullptr, &fa.alloc);
+      p.size("#c", 1000, 600);
+      GMARK_CSS_Computed_Style * container = nullptr;
+      ASSERT_EQ(gmark_cssom_document_computed_style(p.d(), p.handle("#c"), nullptr, 0, &container), GMARK_CSS_OK);
+      gmark_css_computed_free(container);
+      GMARK_CSS_Computed_Style * style = nullptr;
+      fa.arm(n);
+      const GMARK_CSS_Status st = gmark_cssom_document_computed_style(p.d(), p.handle("#t"), nullptr, 0, &style);
+      fired = fa.failed;
+      fa.disarm();
+      if (st == GMARK_CSS_OK) {
+        EXPECT_TRUE(gmark_css_computed_custom_find(style, "--a", 3, nullptr)) << "an allocation that failed unnoticed changed the answer, at " << n;
+        gmark_css_computed_free(style);
+      }
+      else {
+        EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
+        failed++;
+      }
+    }
+    EXPECT_TRUE(fa.live.empty() && !fa.bad_frees) << n;
+    if (!fired) {
+      break;
+    }
+  }
+  EXPECT_GT(failed, 0u);
+}
+
 TEST(CssomContainerQueryUnits, MediaQueriesKeepTheInitialValues) {
   Asked a;
   a.one("em", "16px", "@media");

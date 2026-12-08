@@ -439,6 +439,7 @@ static bool value_double(unit_ctx * u, const mq_value * v, int unit_family, doub
   }
   case MQV_RATIO:
   case MQV_IDENT:
+  case MQV_DEFERRED: /* substituted by the evaluation of a container condition before it gets here */
     return false;
   }
   return false;

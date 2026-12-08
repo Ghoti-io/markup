@@ -357,6 +357,52 @@ static GMARK_CSS_Tristate eval_boolean(css_cq_ctx * cq, const mq_node * n, GMARK
   return tri(!equal);
 }
 
+/* ---- substitution ------------------------------------------------------------------------------------------------- */
+
+/// A custom property name that does not occur in `text`, so that no `var()` written there can refer to the declaration that carries the text.
+static void carrier_name(const char * text, size_t length, char * name, size_t cap, size_t * name_length) {
+  static const char base[] = "--css-container-operand";
+  size_t n = sizeof base - 1;
+  memcpy(name, base, n);
+  for (size_t i = 0; i + n <= length && n + 1 < cap; i++) {
+    if (memcmp(text + i, name, n) == 0) {
+      name[n++] = '-'; /* what occurred before `i` did not hold the shorter name, so does not hold the longer one */
+      i--;
+    }
+  }
+  name[n] = 0;
+  *name_length = n;
+}
+
+GMARK_CSS_Status css_cq_substitute(css_cq_ctx * cq, const char * text, size_t length, char ** out, size_t * out_length, bool * known) {
+  *out = NULL;
+  *out_length = 0;
+  *known = false;
+  if (!cq->style) {
+    return GMARK_CSS_OK;
+  }
+  char name[64];
+  size_t nlen = 0;
+  carrier_name(text, length, name, sizeof name, &nlen);
+  GMARK_CSS_Declaration_Block * block = NULL;
+  GMARK_CSS_Computed_Style * child = NULL;
+  decl_result dr;
+  GMARK_CSS_Status st = compute_decl(cq, name, nlen, text, length, cq->style, &block, &child, &dr);
+  if (st != GMARK_CSS_OK || dr != DECL_OK) {
+    return st;
+  }
+  const GMARK_CSS_Custom_Value * cv = NULL;
+  if (gmark_css_computed_custom_find(child, name, nlen, &cv)) {
+    GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+    so.allocator = &cq->c->alloc;
+    st = gmark_css_custom_value_text(cv, &so, out, out_length);
+    *known = st == GMARK_CSS_OK;
+  }
+  gmark_css_computed_free(child);
+  gmark_css_block_free(block);
+  return st;
+}
+
 /* ---- ranges ------------------------------------------------------------------------------------------------------- */
 
 /// The operand's value computed with respect to the query container and read as a number, a percentage or a dimension; `*ok` false: it cannot be (the comparison is false); `*unknown`: it needs

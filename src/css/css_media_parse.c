@@ -40,6 +40,7 @@
 #include <string.h>
 
 #include "css_media_internal.h"
+#include "css_value_internal.h"
 
 /* ---- the generated table ---------------------------------------------- */
 
@@ -488,6 +489,79 @@ static val_result parse_ratio(parser * P, const GMARK_CSS_Component_Value * v, s
   return VAL_OK;
 }
 
+/// Whether every arbitrary substitution function in [v, v+n), however deep, is `var()` or `env()`. False also when memory ran out, which `P->status` then says.
+static bool only_var_and_env(parser * P, const GMARK_CSS_Component_Value * v, size_t n) {
+  struct level {
+    const GMARK_CSS_Component_Value * v;
+    size_t n;
+  };
+  size_t cap = 16, top = 0;
+  struct level * stack = gmark_allocator_malloc(&P->alloc, cap * sizeof *stack);
+  if (!stack) {
+    set_status(P, GMARK_CSS_E_OOM, v[0].span);
+    return false;
+  }
+  stack[top++] = (struct level){v, n};
+  bool only = true;
+  while (top && only) {
+    const struct level l = stack[--top];
+    for (size_t i = 0; i < l.n && only; i++) {
+      const GMARK_CSS_Component_Value * c = &l.v[i];
+      if (c->kind == GMARK_CSS_VALUE_FUNCTION && css_is_substitution_name(&c->value) && !ieq(c->value.data, c->value.length, "var") && !ieq(c->value.data, c->value.length, "env")) {
+        only = false;
+      }
+      else if (c->child_count) {
+        if (top == cap) {
+          struct level * more = gmark_allocator_realloc(&P->alloc, stack, cap * 2 * sizeof *stack);
+          if (!more) {
+            set_status(P, GMARK_CSS_E_OOM, c->span);
+            only = false;
+            break;
+          }
+          stack = more;
+          cap *= 2;
+        }
+        stack[top++] = (struct level){c->children, c->child_count};
+      }
+    }
+  }
+  gmark_allocator_free(&P->alloc, stack);
+  return only;
+}
+
+static char * serialize_trimmed(parser * P, const GMARK_CSS_Component_Value * v, size_t n, size_t * len);
+
+/**
+ * A value of a size feature with a substitution function in it (Conditional 5: "relative length units ... and custom properties in container query conditions are based on the computed values of
+ * the query container"; "if custom property substitution results in an invalid value for the size feature, the result is unknown"). It is kept as text and typed at evaluation. `*deferred` false:
+ * there is no substitution function, and the value is read now. VAL_BAD: a function that is not written as its grammar says, or one that is not `var()` or `env()`.
+ */
+static val_result parse_deferred(parser * P, const GMARK_CSS_Component_Value * v, size_t n, mq_value * val, bool * deferred) {
+  *deferred = false;
+  bool found = false;
+  GMARK_CSS_Status st = gmark_css_has_arbitrary_substitution(v, n, &P->alloc, &found);
+  if (st != GMARK_CSS_OK) {
+    set_status(P, st, v[0].span);
+    return VAL_BAD;
+  }
+  if (!found) {
+    return VAL_OK;
+  }
+  *deferred = true;
+  bool valid = false;
+  st = css_substitution_syntax(v, n, &P->alloc, &valid);
+  if (st != GMARK_CSS_OK) {
+    set_status(P, st, v[0].span);
+    return VAL_BAD;
+  }
+  if (!valid || !only_var_and_env(P, v, n)) {
+    return VAL_BAD;
+  }
+  val->kind = MQV_DEFERRED;
+  val->text = serialize_trimmed(P, v, n, &val->text_length);
+  return val->text ? VAL_OK : VAL_BAD;
+}
+
 /// Parse the tokens [v, v+n) (no leading or trailing white space) as the value of a feature of unit `unit`.
 static val_result parse_value(parser * P, int feature, const GMARK_CSS_Component_Value * v, size_t n, uint32_t * out) {
   const css_mq_feature_row * row = &css_mq_feature_rows[feature];
@@ -501,6 +575,13 @@ static val_result parse_value(parser * P, int feature, const GMARK_CSS_Component
   mq_value * val = &P->in->values[vi];
   *out = vi;
   const GMARK_CSS_Component_Value * t = &v[0];
+  if (P->container) {
+    bool deferred = false;
+    const val_result r = parse_deferred(P, v, n, val, &deferred);
+    if (deferred || r != VAL_OK) {
+      return r;
+    }
+  }
   if (row->unit == MQU_RATIO) {
     return parse_ratio(P, v, n, val);
   }
@@ -629,6 +710,52 @@ static val_result parse_value(parser * P, int feature, const GMARK_CSS_Component
   default:
     return VAL_BAD;
   }
+}
+
+GMARK_CSS_Status css_mq_read_value(const GMARK_Allocator * allocator, int feature, const char * text, size_t length, struct GMARK_CSS_Media_List_Internal * values, uint32_t * out, bool * ok) {
+  *ok = false;
+  *out = MQ_NONE;
+  GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+  po.allocator = allocator;
+  po.count_errors_only = true;
+  GMARK_CSS_Tree * tree = NULL;
+  GMARK_CSS_Status st = gmark_css_parse_component_values(text, length, &po, &tree, NULL);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  const size_t s = skip_ws(tree->values, tree->value_count, 0);
+  const size_t e = trim_end(tree->values, s, tree->value_count);
+  if (s < e) {
+    parser P;
+    memset(&P, 0, sizeof P);
+    P.in = values;
+    P.alloc = *allocator;
+    P.o = gmark_css_media_options_default();
+    *ok = parse_value(&P, feature, tree->values + s, e - s, out) == VAL_OK && P.status == GMARK_CSS_OK;
+    st = P.status;
+  }
+  gmark_css_tree_free(tree);
+  return st;
+}
+
+GMARK_CSS_Status css_mq_copy_value(const GMARK_Allocator * allocator, const mq_value * value, struct GMARK_CSS_Media_List_Internal * values, uint32_t * out) {
+  void * grown = values->values;
+  if (!css_mq_grow(allocator, &grown, &values->value_cap, values->value_count, 1, sizeof(mq_value))) {
+    return GMARK_CSS_E_OOM;
+  }
+  values->values = grown;
+  values->values[values->value_count] = *value;
+  *out = (uint32_t)values->value_count++;
+  return GMARK_CSS_OK;
+}
+
+void css_mq_values_free(const GMARK_Allocator * allocator, struct GMARK_CSS_Media_List_Internal * values) {
+  while (values->math_count) {
+    gmark_css_math_free(values->maths[--values->math_count]);
+  }
+  gmark_allocator_free(allocator, values->maths);
+  gmark_allocator_free(allocator, values->values);
+  memset(values, 0, sizeof *values);
 }
 
 /* ---- the enclosed node ------------------------------------------------- */

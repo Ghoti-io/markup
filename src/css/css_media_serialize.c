@@ -75,6 +75,9 @@ static void put_value(out_t * o, const mq_value * v, int feature) {
     }
     break;
   }
+  case MQV_DEFERRED:
+    put(o, v->text, v->text_length);
+    break;
   case MQV_RATIO:
     if (v->math && o->st == GMARK_CSS_OK) {
       GMARK_CSS_Status st = gmark_css_math_serialize(v->math, NULL, o->sink);

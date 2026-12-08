@@ -109,7 +109,7 @@ typedef enum { MQOP_NONE = 0, MQOP_LT, MQOP_LE, MQOP_GT, MQOP_GE, MQOP_EQ } mq_o
 /// Where the feature name is in a range: `name op value`, `value op name`, `value op name op value`.
 typedef enum { MQPOS_LEFT = 0, MQPOS_RIGHT, MQPOS_MIDDLE } mq_name_pos;
 
-typedef enum { MQV_NUMBER = 0, MQV_DIMENSION, MQV_RATIO, MQV_IDENT, MQV_MATH, MQV_INFINITE } mq_value_kind;
+typedef enum { MQV_NUMBER = 0, MQV_DIMENSION, MQV_RATIO, MQV_IDENT, MQV_MATH, MQV_INFINITE, MQV_DEFERRED } mq_value_kind;
 
 /// A feature's value, as typed at parse time.
 typedef struct {
@@ -122,6 +122,10 @@ typedef struct {
   GMARK_CSS_Math * math;  ///< MATH: owned by the list. RATIO: the numerator, when it is a calculation.
   GMARK_CSS_Math * math2; ///< RATIO: the denominator, when it is a calculation.
   uint8_t math_cat;       ///< MATH: GMARK_CSS_Math_Category.
+  /** DEFERRED: a value of a size feature of a container condition that has a `var()` or an `env()`, as canonical CSS text (the list's arena). It is typed when the query container is known: its
+   *  substitution functions are replaced as on the container and what is left is read as the feature's value. A media query has no such value. */
+  const char * text;
+  size_t text_length;
 } mq_value;
 
 typedef struct {
@@ -214,6 +218,18 @@ typedef struct {
 /// css_mq_eval_feature() with the numbers of a container in place of the viewport's. Ignores the `supported` set (a container feature is always answered).
 GMARK_CSS_Tristate css_mq_eval_feature_view(const GMARK_CSS_Media_Environment * e, const mq_container_view * view, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n,
     GMARK_CSS_Status * status, const char ** detail);
+
+/**
+ * Read `text`, a DEFERRED value with its substitution functions replaced, as a value of the media feature row `feature`: it is appended to `values` (a zeroed struct the first time, released with
+ * css_mq_values_free()), `*out` is its index and `*ok` says whether the text is a value of the feature.
+ */
+GMARK_CSS_Status css_mq_read_value(const GMARK_Allocator * allocator, int feature, const char * text, size_t length, struct GMARK_CSS_Media_List_Internal * values, uint32_t * out, bool * ok);
+
+/// Append `value` as it is: what it points at stays the property of the list it came from.
+GMARK_CSS_Status css_mq_copy_value(const GMARK_Allocator * allocator, const mq_value * value, struct GMARK_CSS_Media_List_Internal * values, uint32_t * out);
+
+/// Release what css_mq_read_value() and css_mq_copy_value() filled.
+void css_mq_values_free(const GMARK_Allocator * allocator, struct GMARK_CSS_Media_List_Internal * values);
 
 /// Serialize one node tree (a query, or any node) to the sink, without recursion.
 GMARK_CSS_Status css_mq_serialize_node(const struct GMARK_CSS_Media_List_Internal * in, uint32_t node, const GMARK_Tree_Sink * sink);
