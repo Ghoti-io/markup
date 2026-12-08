@@ -434,6 +434,22 @@ typedef enum {
   GMARK_CSS_METRIC_ASCENT  ///< The ascent: asked for `cap` and `rcap` only when the font has no cap height.
 } GMARK_CSS_Font_Metric;
 
+/** @brief The values of `writing-mode`. */
+typedef enum {
+  GMARK_CSS_WRITING_MODE_HORIZONTAL_TB = 0,
+  GMARK_CSS_WRITING_MODE_VERTICAL_RL,
+  GMARK_CSS_WRITING_MODE_VERTICAL_LR,
+  GMARK_CSS_WRITING_MODE_SIDEWAYS_RL,
+  GMARK_CSS_WRITING_MODE_SIDEWAYS_LR
+} GMARK_CSS_Writing_Mode;
+
+/** @brief The values of `text-orientation`. */
+typedef enum {
+  GMARK_CSS_TEXT_ORIENTATION_MIXED = 0,
+  GMARK_CSS_TEXT_ORIENTATION_UPRIGHT,
+  GMARK_CSS_TEXT_ORIENTATION_SIDEWAYS
+} GMARK_CSS_Text_Orientation;
+
 /** @brief The keyword of a computed `font-style` (CSS Fonts 4: `normal | italic | left | right | oblique <angle>?`). */
 typedef enum {
   GMARK_CSS_FONT_STYLE_NORMAL = 0, ///< `normal`
@@ -456,8 +472,8 @@ typedef struct {
   GMARK_CSS_Font_Style style;       ///< The keyword of the computed `font-style`.
   bool has_oblique_angle;           ///< The computed value of `oblique` has an angle; without one the angle is the caller's to choose (CSS Fonts 4 says 14deg).
   double oblique_degrees;           ///< That angle, else 0.
-  bool vertical;                    ///< The writing mode is vertical.
-  bool upright;                     ///< Glyphs are set upright: `writing-mode` is `vertical-rl` or `vertical-lr` and `text-orientation` is `upright`, so the advance asked for `ch` and `ic` is the vertical one. Appended after the fields above.
+  GMARK_CSS_Writing_Mode writing_mode;         ///< The computed `writing-mode`. In `vertical-rl` and `vertical-lr` the next field says how glyphs stand; in the sideways modes every glyph is rotated.
+  GMARK_CSS_Text_Orientation text_orientation; ///< The computed `text-orientation`, whatever the writing mode. In a vertical mode `upright` sets "0" (`ch`) and U+6C34 (`ic`) upright, `mixed` sets U+6C34 upright and "0" rotated, `sideways` rotates both; an upright glyph's advance is the vertical one.
 } GMARK_CSS_Font_Query;
 
 /** @brief The axis a container query length is asked for. */
@@ -560,7 +576,7 @@ typedef struct {
    *  naming the unit. */
   bool (*container_size)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axis, double * px);
   /** A metric of a font, in px at the query's size. Returns false if the font has none, or the caller cannot tell. NULL, or false: what CSS Values 4 says to assume is used (`ex` 0.5em;
-   *  `ch` 0.5em, or 1em when the query is `upright`; `ic` 1em; `cap` the ascent, asked as GMARK_CSS_METRIC_ASCENT, and 0.8em, the library's figure, when that has none either). Every
+   *  `ch` 0.5em, or 1em where the query says "0" is set upright, a `writing_mode` of `vertical-rl` or `vertical-lr` with `text_orientation` `upright`; `ic` 1em; `cap` the ascent, asked as GMARK_CSS_METRIC_ASCENT, and 0.8em, the library's figure, when that has none either). Every
    *  value made from an assumption is marked, and every value made from that one: gmark_css_computed_assumed() (css_computed.h) says which units it rests on. An answer that
    *  is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the callback. */
   bool (*font_metric)(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px);

@@ -102,16 +102,16 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
       q->style = r->style;
       q->has_oblique_angle = r->has_oblique_angle;
       q->oblique_degrees = r->oblique_degrees;
-      q->vertical = r->vertical;
-      q->upright = r->upright;
+      q->writing_mode = r->writing_mode;
+      q->text_orientation = r->text_orientation;
     }
     else {
       /* the root is being computed: its font is not known yet, and the initial one has the default size */
       q->size_px = st->env->default_font_size;
       q->weight = 400.0;
       q->width_percent = 100.0;
-      q->vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
-      q->upright = css_flow_upright(&st->style->flow);
+      q->writing_mode = st->style->flow.writing_mode;
+      q->text_orientation = st->style->flow.text_orientation;
     }
     return;
   }
@@ -280,8 +280,9 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
     break;
   }
   /* the inline and block axes of the viewport are those of the root element's writing mode; min and max are of both axes */
-  const bool root_vertical = st->style->root.valid ? st->style->root.vertical
-      : (st->parent && st->parent->root.valid ? st->parent->root.vertical : st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB);
+  const GMARK_CSS_Writing_Mode root_mode = st->style->root.valid ? st->style->root.writing_mode
+      : (st->parent && st->parent->root.valid ? st->parent->root.writing_mode : st->style->flow.writing_mode);
+  const bool root_vertical = root_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
   const GMARK_CSS_Size * vp = NULL;
   int kind = 0; /* 0 inline, 1 block, 2 min, 3 max */
   switch (unit) {

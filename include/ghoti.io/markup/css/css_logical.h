@@ -71,22 +71,6 @@
 extern "C" {
 #endif
 
-/** @brief The values of `writing-mode`. */
-typedef enum {
-  GMARK_CSS_WRITING_MODE_HORIZONTAL_TB = 0,
-  GMARK_CSS_WRITING_MODE_VERTICAL_RL,
-  GMARK_CSS_WRITING_MODE_VERTICAL_LR,
-  GMARK_CSS_WRITING_MODE_SIDEWAYS_RL,
-  GMARK_CSS_WRITING_MODE_SIDEWAYS_LR
-} GMARK_CSS_Writing_Mode;
-
-/** @brief The values of `text-orientation`. */
-typedef enum {
-  GMARK_CSS_TEXT_ORIENTATION_MIXED = 0,
-  GMARK_CSS_TEXT_ORIENTATION_UPRIGHT,
-  GMARK_CSS_TEXT_ORIENTATION_SIDEWAYS
-} GMARK_CSS_Text_Orientation;
-
 /** @brief The three computed values the map depends on. A zeroed struct is `horizontal-tb`, `ltr`, `mixed`. */
 typedef struct {
   GMARK_CSS_Writing_Mode writing_mode;     ///< The computed `writing-mode`.

@@ -209,7 +209,7 @@ assume is used:
 | unit | assumed |
 |---|---|
 | `ex`, `rex` | 0.5em ("a value of 0.5em must be assumed") |
-| `ch`, `rch` | 0.5em; 1em when the glyphs are upright (`writing-mode` `vertical-rl` or `vertical-lr` with `text-orientation: upright`), which the query's `upright` says |
+| `ch`, `rch` | 0.5em; 1em when the glyphs are upright (`writing-mode` `vertical-rl` or `vertical-lr` with `text-orientation: upright`), which the query's `writing_mode` and `text_orientation` say |
 | `ic`, `ric` | 1em |
 | `cap`, `rcap` | the font's ascent, asked of the same callback as `GMARK_CSS_METRIC_ASCENT`; 0.8em when it has none |
 | `lh`, `rlh` of `line-height: normal` | `normal_line_height`; 1.2 times the font size when it is NULL or returns false |
@@ -218,7 +218,9 @@ The 0.8em ascent and the 1.2 line are the library's figures: the specification s
 (`GMARK_CSS_E_UNSUPPORTED` naming the callback), not an assumption.
 
 **What the query says of the font.** `GMARK_CSS_Font_Query` carries the computed values a face is chosen and measured by. `style` is the keyword of `font-style` (`normal`, `italic`, `oblique`,
-`left` or `right`) and `has_oblique_angle` says whether `oblique` has an angle: a bare `oblique` is neither `italic` nor `oblique 0deg`, and the angle it stands for is the caller's to apply.
+`left` or `right`) and `has_oblique_angle` says whether `oblique` has an angle: a bare `oblique` is neither `italic` nor `oblique 0deg`, and the angle it stands for is the caller's to apply. `writing_mode` and `text_orientation` say how a
+glyph stands: in `vertical-rl` and `vertical-lr`, `upright` sets both "0" (`ch`) and U+6C34 (`ic`) upright, `mixed` sets U+6C34 upright and "0" rotated, `sideways` rotates both, and in the
+sideways writing modes everything is rotated whatever `text-orientation` says. The advance of an upright glyph is its vertical one.
 
 **What a style rests on.** Every value made from an assumption says so, so that a caller that must not lay out from a guess can refuse it by name:
 

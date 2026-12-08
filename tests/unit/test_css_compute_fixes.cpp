@@ -382,14 +382,14 @@ TEST(CssComputeEdges, AFontMetricThatIsNotKnownIsAssumed) {
 }
 
 /* The callback is asked first, and for `cap` the ascent next; what it declines names the element and the font, which is how a caller knows that a value was assumed. */
-TEST(CssComputeEdges, AnAscentStandsForACapHeightAndTheQueryNamesUpright) {
+TEST(CssComputeEdges, AnAscentStandsForACapHeightAndTheQueryNamesTheOrientation) {
   struct Seen {
     std::vector<std::pair<int, bool>> asked;
   } seen;
   GMARK_CSS_Environment e = gmark_css_environment_default();
   e.user = &seen;
   e.font_metric = [](void * u, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
-    static_cast<Seen *>(u)->asked.emplace_back(static_cast<int>(metric), q->upright);
+    static_cast<Seen *>(u)->asked.emplace_back(static_cast<int>(metric), q->text_orientation == GMARK_CSS_TEXT_ORIENTATION_UPRIGHT);
     *px = 7;
     return metric == GMARK_CSS_METRIC_ASCENT;
   };
@@ -430,6 +430,43 @@ TEST(CssComputeEdges, TheQueryCarriesTheKeywordOfFontStyleAndTheAngleAsGiven) {
     seen.asked.clear();
     EXPECT_EQ(computed(std::string("font-style: ") + c.value, "font-style: normal; width: 3rex", "width", &e), "21px") << c.value;
     EXPECT_EQ(seen.asked, (std::vector<std::tuple<int, bool, double>>{{c.style, c.has_angle, c.angle}})) << c.value << " (root)";
+  }
+}
+
+/* How U+6C34 stands, and so which advance `ic` is, depends on `writing-mode` and `text-orientation` together: `mixed` sets it upright in a vertical mode and `sideways` rotates it. The root's
+   query (`ric`) says the same. */
+TEST(CssComputeEdges, TheQueryCarriesTheWritingModeAndTheTextOrientation) {
+  struct Seen {
+    std::vector<std::pair<int, int>> asked;
+  } seen;
+  GMARK_CSS_Environment e = gmark_css_environment_default();
+  e.user = &seen;
+  e.font_metric = [](void * u, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric, double * px) {
+    static_cast<Seen *>(u)->asked.emplace_back(static_cast<int>(q->writing_mode), static_cast<int>(q->text_orientation));
+    *px = 7;
+    return true;
+  };
+  const struct {
+    const char * name;
+    int value;
+  } modes[] = {{"horizontal-tb", GMARK_CSS_WRITING_MODE_HORIZONTAL_TB}, {"vertical-rl", GMARK_CSS_WRITING_MODE_VERTICAL_RL}, {"vertical-lr", GMARK_CSS_WRITING_MODE_VERTICAL_LR},
+      {"sideways-rl", GMARK_CSS_WRITING_MODE_SIDEWAYS_RL}, {"sideways-lr", GMARK_CSS_WRITING_MODE_SIDEWAYS_LR}},
+    orientations[] = {{"mixed", GMARK_CSS_TEXT_ORIENTATION_MIXED}, {"upright", GMARK_CSS_TEXT_ORIENTATION_UPRIGHT}, {"sideways", GMARK_CSS_TEXT_ORIENTATION_SIDEWAYS}};
+  for (const auto & m : modes) {
+    for (const auto & o : orientations) {
+      for (const char * unit : {"3ic", "3ric"}) {
+        seen.asked.clear();
+        const std::string flow = std::string("writing-mode: ") + m.name + "; text-orientation: " + o.name;
+        const std::string decls = flow + "; width: " + unit;
+        if (unit[1] == 'r') {
+          EXPECT_EQ(computed(flow, "writing-mode: horizontal-tb; text-orientation: mixed; width: 3ric", "width", &e), "21px") << flow;
+        }
+        else {
+          EXPECT_EQ(computed("", decls, "width", &e), "21px") << decls;
+        }
+        EXPECT_EQ(seen.asked, (std::vector<std::pair<int, int>>{{m.value, o.value}})) << decls;
+      }
+    }
   }
 }
 

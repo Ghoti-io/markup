@@ -213,12 +213,6 @@ typedef struct css_ereg {
 /// The class row of a property in the generated table, following an override to the property of the same name in the pin; NULL for a caller's own.
 const css_tbl_compute * css_compute_row(const GMARK_CSS_Registry * registry, GMARK_CSS_Property_Id id, GMARK_CSS_Property_Id * generated_id);
 
-/// Whether glyphs are set upright, so that an advance is the vertical one (CSS Values 4, `ch`).
-static inline bool css_flow_upright(const GMARK_CSS_Flow * flow) {
-  return (flow->writing_mode == GMARK_CSS_WRITING_MODE_VERTICAL_RL || flow->writing_mode == GMARK_CSS_WRITING_MODE_VERTICAL_LR) &&
-      flow->text_orientation == GMARK_CSS_TEXT_ORIENTATION_UPRIGHT;
-}
-
 /* ---- a style ------------------------------------------------------------------------------------ */
 
 /// What a style remembers of the root of inheritance, for `rem`, `rlh` and the root forms of the metrics.
@@ -228,7 +222,9 @@ typedef struct {
   GMARK_CSS_Value_Set * family; ///< Its font-family (retained).
   double weight, width_percent, oblique_degrees;
   GMARK_CSS_Font_Style style;
-  bool has_oblique_angle, vertical, upright;
+  bool has_oblique_angle;
+  GMARK_CSS_Writing_Mode writing_mode;
+  GMARK_CSS_Text_Orientation text_orientation;
   GMARK_CSS_Value_Set * line_height; ///< Its line-height (retained).
   uint16_t size_assumed;        ///< The assumed metrics (GMARK_CSS_Assumed_Metric) behind its font-size.
   uint16_t font_assumed;        ///< Behind the rest of what a metric of its font is asked with (family, weight, width, style, flow).

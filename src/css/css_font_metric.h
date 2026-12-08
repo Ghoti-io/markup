@@ -64,7 +64,11 @@ static inline bool css_font_metric_value(bool (*ask)(void *, const GMARK_CSS_Fon
   double em = 1.0;                                   /* ic: "it must be assumed to be 1em" */
   switch (metric) {
   case GMARK_CSS_METRIC_EX: em = 0.5; break;         /* "a value of 0.5em must be assumed" */
-  case GMARK_CSS_METRIC_CH: em = query->upright ? 1.0 : 0.5; break; /* "0.5em wide by 1em tall" */
+  case GMARK_CSS_METRIC_CH: /* "0.5em wide by 1em tall": the height where "0" is set upright */
+    em = (query->writing_mode == GMARK_CSS_WRITING_MODE_VERTICAL_RL || query->writing_mode == GMARK_CSS_WRITING_MODE_VERTICAL_LR) &&
+            query->text_orientation == GMARK_CSS_TEXT_ORIENTATION_UPRIGHT
+        ? 1.0 : 0.5;
+    break;
   case GMARK_CSS_METRIC_CAP:
   case GMARK_CSS_METRIC_ASCENT: em = CSS_ASSUMED_ASCENT_EM; break;
   case GMARK_CSS_METRIC_IC: break;

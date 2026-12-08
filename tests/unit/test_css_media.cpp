@@ -796,7 +796,8 @@ TEST(CssMedia, FontMetricUnitsAreAssumedWithoutAMetric) {
   /* an ascent stands in for a cap height the font has none of */
   e.font_metric = [](void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
     EXPECT_EQ(q->size_px, 16.0);
-    EXPECT_FALSE(q->upright);
+    EXPECT_EQ(q->writing_mode, GMARK_CSS_WRITING_MODE_HORIZONTAL_TB);
+    EXPECT_EQ(q->text_orientation, GMARK_CSS_TEXT_ORIENTATION_MIXED);
     *px = metric == GMARK_CSS_METRIC_ASCENT ? 20.0 : 10.0;
     return metric != GMARK_CSS_METRIC_CAP;
   };

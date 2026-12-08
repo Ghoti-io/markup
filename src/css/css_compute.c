@@ -2394,8 +2394,8 @@ void css_st_font_query_of(const GMARK_CSS_Computed_Style * style, double size_px
   q->size_px = size_px;
   q->weight = 400.0;
   q->width_percent = 100.0;
-  q->vertical = style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
-  q->upright = css_flow_upright(&style->flow);
+  q->writing_mode = style->flow.writing_mode;
+  q->text_orientation = style->flow.text_orientation;
   if (cc->pid[CSS_P_FONT_FAMILY]) {
     q->family = gmark_css_value_set_root(style->vals[cc->pid[CSS_P_FONT_FAMILY] - 1]);
   }
@@ -2446,8 +2446,8 @@ static void root_fill(css_state * st, bool after_line_height) {
     s->root.style = q.style;
     s->root.has_oblique_angle = q.has_oblique_angle;
     s->root.oblique_degrees = q.oblique_degrees;
-    s->root.vertical = q.vertical;
-    s->root.upright = q.upright;
+    s->root.writing_mode = q.writing_mode;
+    s->root.text_orientation = q.text_orientation;
     s->root.size_assumed = css_style_assumed(s, cc->pid[CSS_P_FONT_SIZE]);
     s->root.font_assumed = css_style_font_assumed(s);
     gmark_css_value_set_free(s->root.family);
