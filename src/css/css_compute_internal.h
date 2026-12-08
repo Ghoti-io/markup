@@ -443,10 +443,15 @@ bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px);
 bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double * den);
 /// One relative length unit (not a container query length) in px against a finished style, as a declaration on its element that is not font-affecting reads it: the font-relative units of its own font
 /// and line height, the root-relative ones of its root, `vi` and `vb` in its writing mode, in the environment of its context. What the conditions of `@container` ask of the query container.
-GMARK_CSS_Status css_computed_unit_px(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Unit unit, double * px);
+GMARK_CSS_Status css_computed_unit_px(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Unit unit, double * px, uint16_t * assumed);
+/// Whether a unit is of the root element's font or line height (`rem`, `rex`, `rch`, `rcap`, `ric`, `rlh`).
+bool css_unit_is_root_relative(GMARK_CSS_Unit unit);
+/// Set the flag of this thread that says a root-relative unit was made into a length, and return what it was: what a `style()` query asks to know of the computations it makes.
+bool css_root_unit_swap(bool seen);
 /// css_sub_range_value() against a finished style, `element` its element and `of_pseudo` whether it is a pseudo-element's: an operand of a `style()` range, computed as the query container's.
+/// `*assumed` receives the font metrics it was made from that nothing measured.
 GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, const char * text, size_t length, css_range_operand * op,
-    bool * ok);
+    bool * ok, uint16_t * assumed);
 /// The environment's font query for this element (its computed font properties so far), or the root's.
 void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q);
 

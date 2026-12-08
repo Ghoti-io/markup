@@ -240,8 +240,9 @@ value described; through registered and unregistered custom properties, `var()`,
 from marked ones (a keyframe that replaces a marked underlying value does not carry it). It errs toward marking: a value that read a marked value is marked even where any metric would have
 given the same number. A custom property that a marked value left with no value at all makes every name with no value in that style and below answer with the bits.
 
-Not marked, because no computed style holds the answer: whether a rule applies. `@media`, `matchMedia()`, `if(media())` and `@container` conditions assume in the same way, and only the callbacks
-of the media environment (`font_metric`, `normal_line_height`) know that they were asked; a caller that must refuse there answers them or records what it declines. Also not marked: the text a
+No computed style marks whether a rule applies. A `@container` condition answered with an assumed metric is marked in the container dependency report instead (`GMARK_CSS_Container_Read::assumed`,
+@ref format_css_conditions "css-conditions.md"), for a caller that turns the report on. `@media`, `matchMedia()` and `if(media())` assume in the same way, and only the callbacks of the media
+environment (`font_metric`, `normal_line_height`) know that they were asked; a caller that must refuse there answers them or records what it declines. Also not marked: the text a
 script reads from an animation's keyframes or gives them (`getKeyframes()`, `setKeyframes()`, `commitStyles()`), and the container sizes that the caller itself supplies.
 
 The marks are no part of `gmark_css_computed_dump()` or `gmark_css_computed_hash()`. The version of a document's computed style (`gmark_cssom_document_computed_style_version()`) moves when they

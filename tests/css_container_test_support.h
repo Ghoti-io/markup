@@ -106,6 +106,7 @@ struct Doc {
   bool give_scroll = true;
   bool give_style = true;
   bool starting_style = false;
+  size_t max_container_requests = 0; ///< 0: the default.
   GMARK_CSS_Status status = GMARK_CSS_OK;
   GMARK_CSS_Rule_Index_Result last;
   std::string anchored_fallback = "none";
@@ -194,6 +195,9 @@ struct Doc {
     co.media = &env;
     co.container = &ci;
     co.element_interface = &iface;
+    if (max_container_requests) {
+      co.max_container_requests = max_container_requests;
+    }
     ASSERT_EQ(gmark_css_conditions_new(R(), &co, &cond), GMARK_CSS_OK);
     GMARK_CSS_Rule_Index_Options io = gmark_css_rule_index_options_default();
     io.html_document = true;

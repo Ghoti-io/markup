@@ -230,6 +230,18 @@ bool css_st_cq_available(css_state * st) {
   return true;
 }
 
+bool css_unit_is_root_relative(GMARK_CSS_Unit unit) {
+  return unit == GMARK_CSS_UNIT_REM || unit == GMARK_CSS_UNIT_REX || unit == GMARK_CSS_UNIT_RCH || unit == GMARK_CSS_UNIT_RCAP || unit == GMARK_CSS_UNIT_RIC || unit == GMARK_CSS_UNIT_RLH;
+}
+
+static _Thread_local bool tls_root_unit;
+
+bool css_root_unit_swap(bool seen) {
+  const bool was = tls_root_unit;
+  tls_root_unit = seen;
+  return was;
+}
+
 /// The size of one unit as a ratio of two doubles, `*num / *den` px, so that a length of `n` units is `n * num / den` rounded once (css_exact_mul_div()): a viewport or
 /// container unit is a hundredth of a size, and a hundredth is not a double; `5vw` of a 1280 px viewport is 64 and was 5 * 12.8000000000000007.
 bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double * den) {
@@ -237,6 +249,9 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
   const GMARK_CSS_Compute_Context * cc = st->cc;
   const GMARK_CSS_Environment * env = st->env;
   const char * name = gmark_css_unit_name(unit);
+  if (css_unit_is_root_relative(unit)) {
+    tls_root_unit = true;
+  }
   switch (unit) {
   case GMARK_CSS_UNIT_EM:
     *num = css_st_em(st);
@@ -374,7 +389,7 @@ bool css_st_unit_px(css_state * st, GMARK_CSS_Unit unit, double * px) {
   return true;
 }
 
-GMARK_CSS_Status css_computed_unit_px(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Unit unit, double * px) {
+GMARK_CSS_Status css_computed_unit_px(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Unit unit, double * px, uint16_t * assumed) {
   const GMARK_CSS_Compute_Context * cc = style->cc;
   css_state st;
   memset(&st, 0, sizeof st);
@@ -384,7 +399,9 @@ GMARK_CSS_Status css_computed_unit_px(const GMARK_CSS_Computed_Style * style, GM
   st.element = style->element;
   st.done = cc->all_done; /* every property of a finished style is there to be read */
   st.read_only = true;
-  return css_st_unit_px(&st, unit, px) ? GMARK_CSS_OK : st.status;
+  const bool ok = css_st_unit_px(&st, unit, px);
+  *assumed |= st.assumed;
+  return ok ? GMARK_CSS_OK : st.status;
 }
 
 /* ---- URLs --------------------------------------------------------------------------------------------- */

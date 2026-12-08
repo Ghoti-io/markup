@@ -1522,7 +1522,7 @@ GMARK_CSS_Status gmark_css_computed_is_initial_status(const GMARK_CSS_Computed_S
 }
 
 GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, const char * text, size_t length, css_range_operand * op,
-    bool * ok) {
+    bool * ok, uint16_t * assumed) {
   css_state st;
   state_init(&st, style->cc, NULL);
   st.style = (GMARK_CSS_Computed_Style *)style; /* finished: read, never written */
@@ -1537,6 +1537,7 @@ GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * sty
   const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, of_pseudo});
   const GMARK_CSS_Status status = css_sub_range_value(&st, text, length, op, ok);
   css_cq_subject_set(was);
+  *assumed |= st.assumed;
   return status;
 }
 

@@ -252,8 +252,18 @@ static bool view_unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
 
 /// One axis of the query container of the container itself, or, where none is eligible, the small viewport on that axis (Conditional 5, "Container Relative Lengths"): a hundred units of it.
 static bool cq_axis(unit_ctx * u, GMARK_CSS_Container_Axis axis, double * size) {
-  if (u->view->cq_size(u->view->cq_user, axis, size)) {
+  GMARK_CSS_Status status = GMARK_CSS_OK;
+  const char * name = NULL;
+  switch (u->view->cq_size(u->view->cq_user, axis, size, &status, &name)) {
+  case CSS_CQ_UNIT_SIZE:
     return true;
+  case CSS_CQ_UNIT_FAILED:
+    u->status = status;
+    u->detail = name;
+    return false;
+  case CSS_CQ_UNIT_NOT_MINE:
+  case CSS_CQ_UNIT_NO_CONTAINER:
+    break;
   }
   const GMARK_CSS_Unit small = axis == GMARK_CSS_CONTAINER_WIDTH ? GMARK_CSS_UNIT_SVW : axis == GMARK_CSS_CONTAINER_HEIGHT ? GMARK_CSS_UNIT_SVH
       : axis == GMARK_CSS_CONTAINER_INLINE ? GMARK_CSS_UNIT_SVI : GMARK_CSS_UNIT_SVB;

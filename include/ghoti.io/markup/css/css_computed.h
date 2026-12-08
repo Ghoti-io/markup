@@ -499,10 +499,10 @@ GMARK_API bool gmark_css_computed_custom_find(const GMARK_CSS_Computed_Style * s
  * The marks say "this was or may have been decided by an assumption". They err on that side: a value that read a marked value carries the bit even if the
  * number it came to would be the same with any metric.
  *
- * What is **not** marked, because no style holds the answer: whether a rule applies at all. A `@media` condition (and `if(media(...))`, `import` conditions and
- * `matchMedia()`) is answered from the environment of the media query, and a `@container` condition from the container; a length of one of these units in a
- * condition is assumed in the same way and only the callbacks of that environment know it was asked. A caller that must refuse there answers every one of its
- * callbacks, or checks that they were never declined. The sizes behind the container units are the caller's own (`container_size`), and text a script gives an
+ * What no **style** marks is whether a rule applies at all. A `@container` condition answered with such a length says so in the dependency report of the call, not on the style: the `assumed` of
+ * the element's line for that container (css_condition.h, GMARK_CSS_Container_Read), for a caller that turned the report on. A `@media` condition (and `if(media(...))`, `import` conditions and
+ * `matchMedia()`) is answered from the environment of the media query, and only the callbacks of that environment know a metric was asked: a caller that must refuse there answers every one of
+ * its callbacks, or checks that they were never declined. The sizes behind the container units are the caller's own (`container_size`), and text a script gives an
  * animation (setKeyframes()) is taken as written.
  */
 typedef enum {

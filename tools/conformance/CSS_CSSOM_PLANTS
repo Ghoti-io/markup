@@ -647,7 +647,7 @@ first-line-parent-not-passed-to-the-computation	cssom_computed.c	so.first_line_p
 given-parent-style-ignored	cssom_computed.c	given->parent ? given->parent : natural	natural	computedparents
 container-condition-units-are-the-initial-values	css_media_eval.c	return cq ? cq_unit_px(u, unit, px) : view_unit_px(u, unit, px);	if (cq) return cq_unit_px(u, unit, px);	containerunits
 container-condition-unit-fallback-ignores-the-axis	css_media_eval.c	: axis == GMARK_CSS_CONTAINER_INLINE ? GMARK_CSS_UNIT_SVI : GMARK_CSS_UNIT_SVB;	: GMARK_CSS_UNIT_SVW;	containerunits
-container-condition-reads-the-roots-metrics	css_container.c	css_computed_unit_px(cq->style, unit, px)	css_computed_unit_px(cq->style, unit == GMARK_CSS_UNIT_EX ? GMARK_CSS_UNIT_REX : unit, px)	containerunits
+container-condition-reads-the-roots-metrics	css_container.c	css_computed_unit_px(cq->style, unit, px, &cq->assumed)	css_computed_unit_px(cq->style, unit == GMARK_CSS_UNIT_EX ? GMARK_CSS_UNIT_REX : unit, px, &cq->assumed)	containerunits
 viewport-inline-axis-of-the-wrong-box	css_compute_units.c	const bool vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	const bool vertical = st->style->root.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	containerunits
 style-range-operand-that-cannot-be-computed-is-false	css_container_style.c	*unknown = true;\n        st = GMARK_CSS_OK;	st = GMARK_CSS_OK;	containerunits
 style-range-operand-not-computed	css_substitute.c	status = range_value(sub, text, length, op, ok);	status = GMARK_CSS_OK;	containerunits
@@ -659,3 +659,12 @@ size-feature-substituted-as-nobody	css_container_style.c	compute_decl(cq, name, 
 substitution-carrier-takes-a-name-in-use	css_container_style.c	if (memcmp(text + i, name, n) == 0) {	if (0) {	containerunits
 report-misses-the-style-of-a-substituted-feature	css_container.c	if (logical || has_deferred(in, n)) {	if (0) {	containerunits
 report-misses-the-containers-own-units	css_container.c	if (unit_reads_own_style(unit)) {	if (0) {	containerunits
+unit-search-failure-is-no-container	css_media_eval.c	case CSS_CQ_UNIT_FAILED:\n    u->status = status;\n    u->detail = name;\n    return false;	case CSS_CQ_UNIT_FAILED:\n    (void)status;\n    (void)name;\n    break;	container
+report-names-no-root-for-a-size-unit	css_container.c	if (css_unit_is_root_relative(unit)) {\n    *status = css_cq_note_root(cq);	if (0) {\n    *status = css_cq_note_root(cq);	containerunits
+report-names-no-root-for-a-style-query	css_container_style.c	if (root) {\n    const GMARK_CSS_Status st = css_cq_note_root(cq);	if (0) {\n    const GMARK_CSS_Status st = css_cq_note_root(cq);	containerunits
+size-unit-answer-marks-nothing	css_compute_units.c	*assumed |= st.assumed;	(void)assumed;	containerunits
+range-operand-answer-marks-nothing	css_compute.c	*assumed |= st.assumed;	(void)assumed;	containerunits
+memoized-answer-loses-its-marks	css_container.c	const uint16_t assumed = hit->assumed;	const uint16_t assumed = 0;	containerunits
+property-style-answer-marks-nothing	css_container_style.c	cq->assumed |= (uint16_t)(gmark_css_computed_assumed(a, p) | gmark_css_computed_assumed(b, p));	(void)gmark_css_computed_assumed;	containerunits
+custom-style-answer-marks-nothing	css_container_style.c	cq->assumed |= (uint16_t)(gmark_css_computed_custom_assumed(a, name, nlen) | gmark_css_computed_custom_assumed(b, name, nlen));	(void)0;	containerunits
+substituted-size-value-marks-nothing	css_container_style.c	cq->assumed |= (uint16_t)gmark_css_computed_custom_assumed(child, name, nlen);	(void)0;	containerunits

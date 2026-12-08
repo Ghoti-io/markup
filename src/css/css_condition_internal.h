@@ -112,6 +112,7 @@ typedef struct {
   uint8_t result;
   uint32_t side_start;  ///< The reads of other containers that evaluating the condition made (the call's `side` pool): what a later element that is answered from this entry reads too.
   uint32_t side_n;
+  uint16_t assumed;     ///< The font metrics assumed in answering (GMARK_CSS_Assumed_Metric): what a later element that is answered from this entry rests on too.
 } cq_result_entry;
 
 /// One read of a container by an element: the report of css_container_reads.c (GMARK_CSS_Container_Read).
@@ -121,6 +122,7 @@ typedef struct {
   const void * container;  ///< NULL with GMARK_CSS_CONTAINER_READ_UNNAMED.
   uint8_t container_pseudo; ///< GMARK_CSS_Container_Pseudo of `container`.
   uint32_t kinds;
+  uint16_t assumed;        ///< GMARK_CSS_Assumed_Metric of the answers about this container.
 } cq_read;
 
 /// A read made while a condition was evaluated, kept with its memoized answer.
@@ -128,6 +130,7 @@ typedef struct {
   const void * container;
   uint8_t pseudo;
   uint32_t kinds;
+  uint16_t assumed;
 } cq_side;
 
 /// The answer of a supports declaration for the evaluation in progress, by its text: a declaration that a condition repeats is parsed once.

@@ -351,6 +351,7 @@ struct Line {
   const void * element;
   const void * container;
   uint32_t kinds;
+  uint32_t assumed;
 };
 
 std::vector<Line> report(GMARK_CSSOM_Document * document) {
@@ -365,7 +366,7 @@ std::vector<Line> report(GMARK_CSSOM_Document * document) {
     r.size = sizeof r;
     EXPECT_EQ(gmark_css_condition_call_read(call, i, &r), GMARK_CSS_OK);
     EXPECT_EQ(r.pseudo, nullptr) << "the document reports a pseudo-element's reads as lines of its element";
-    out.push_back({r.element, r.container, r.kinds});
+    out.push_back({r.element, r.container, r.kinds, r.assumed});
   }
   return out;
 }
@@ -951,6 +952,125 @@ TEST(CssomContainerQueryVar, EveryAllocationOfAReadWithASubstitutedFeatureIsFail
       fa.disarm();
       if (st == GMARK_CSS_OK) {
         EXPECT_TRUE(gmark_css_computed_custom_find(style, "--a", 3, nullptr)) << "an allocation that failed unnoticed changed the answer, at " << n;
+        gmark_css_computed_free(style);
+      }
+      else {
+        EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
+        failed++;
+      }
+    }
+    EXPECT_TRUE(fa.live.empty() && !fa.bad_frees) << n;
+    if (!fired) {
+      break;
+    }
+  }
+  EXPECT_GT(failed, 0u);
+}
+
+/// The union of the marks of the lines of (element, container).
+uint32_t assumed_of(const std::vector<Line> & lines, const void * element, const void * container) {
+  uint32_t assumed = 0;
+  for (const Line & l : lines) {
+    if (l.element == element && l.container == container) {
+      assumed |= l.assumed;
+    }
+  }
+  return assumed;
+}
+
+/// One `@container` condition on `#c` for an element of its own, and what the report says: the marks of the line of the element and `#c`, and whether the root element is named.
+struct Reading {
+  const char * condition;
+  uint32_t assumed;
+  bool root;
+};
+
+void expect_readings(const std::vector<Reading> & rows) {
+  std::string css =
+      "@property --ex { syntax: \"<length>\"; inherits: true; initial-value: 0px } @property --rem { syntax: \"<length>\"; inherits: true; initial-value: 0px }\n"
+      "#c { container-type: size; width: 40px; --ex: 1ex; --rem: 1rem; --u: 1rem; --plain: 5px; --uex: 1ex }\n";
+  std::string body;
+  for (size_t i = 0; i < rows.size(); i++) {
+    const std::string id = "t" + std::to_string(i);
+    css += "@container " + std::string(rows[i].condition) + " { ." + id + " { --a: yes } }\n";
+    /* two elements for each rule: the second is answered from the memo of the first */
+    body += "<div id=" + id + " class=" + id + "></div><div class=" + id + " id=u" + std::to_string(i) + "></div>";
+  }
+  Page p(html(css, "<div id=c>" + body + "</div>"));
+  p.size("#c", 1000, 600);
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+  for (size_t i = 0; i < rows.size(); i++) {
+    (void)p.of(("#t" + std::to_string(i)).c_str(), "--a");
+    (void)p.of(("#u" + std::to_string(i)).c_str(), "--a");
+  }
+  const std::vector<Line> lines = report(p.d());
+  for (size_t i = 0; i < rows.size(); i++) {
+    for (const std::string & id : {"#t" + std::to_string(i), "#u" + std::to_string(i)}) {
+      EXPECT_EQ(assumed_of(lines, p.handle(id.c_str()), p.handle("#c")), rows[i].assumed) << rows[i].condition << " " << id;
+      EXPECT_EQ(kinds_of(lines, p.handle(id.c_str()), p.handle("html")), rows[i].root ? GMARK_CSS_CONTAINER_READ_STYLE : 0u) << rows[i].condition << " " << id;
+    }
+  }
+}
+
+TEST(CssomContainerQueryReport, ARootRelativeUnitNamesTheRootElement) {
+  expect_readings({
+      {"(width > 1rem)", 0, true},
+      {"(width > calc(1px + 1rlh))", GMARK_CSS_ASSUMED_RLH, true},
+      {"(1rex < width)", GMARK_CSS_ASSUMED_REX, true},
+      {"(width > var(--u))", 0, true},
+      {"style(1rem > 1px)", 0, true},
+      {"style(width: 2.5rem)", 0, true},
+      {"style(--u > 1px)", 0, true},
+      {"style(--rem: 1rem)", 0, true},
+      {"(width > 1em)", 0, false},
+      {"(width > 1px)", 0, false},
+      {"style(--plain)", 0, false},
+      {"style(--u: 1rem)", 0, false}, /* an unregistered property is compared as its tokens: no length is made */
+      {"style(--plain > 1px)", 0, false},
+  });
+}
+
+TEST(CssomContainerQueryReport, AnAnswerThatRestedOnAnAssumedMetricIsMarked) {
+  expect_readings({
+      {"(width > 1ex)", GMARK_CSS_ASSUMED_EX, false},
+      {"(width < 1ch)", GMARK_CSS_ASSUMED_CH, false}, /* false, and marked as a true one is */
+      {"(width > calc(1cap + 1ic))", GMARK_CSS_ASSUMED_CAP | GMARK_CSS_ASSUMED_IC, false},
+      {"(height > 1lh)", GMARK_CSS_ASSUMED_LH, false},
+      {"(width > var(--ex))", GMARK_CSS_ASSUMED_EX, false},
+      {"(width > var(--uex))", GMARK_CSS_ASSUMED_EX, false},
+      {"(width > var(--plain))", 0, false},
+      {"(width > 1px) and (width > 1em)", 0, false},
+      {"style(1ch > 0px)", GMARK_CSS_ASSUMED_CH, false},
+      {"style(--ex > 1px)", GMARK_CSS_ASSUMED_EX, false},
+      {"style(var(--ex) > 1px)", GMARK_CSS_ASSUMED_EX, false},
+      {"style(--ex)", GMARK_CSS_ASSUMED_EX, false},
+      {"style(--ex: 8px)", GMARK_CSS_ASSUMED_EX, false},
+      {"style(width: 5ex)", GMARK_CSS_ASSUMED_EX, false},
+      {"style(--plain: 5px)", 0, false},
+      {"style(width: 40px)", 0, false},
+  });
+}
+
+TEST(CssomContainerQueryReport, EveryAllocationOfARootReadIsFailedInTurn) {
+  size_t failed = 0;
+  for (size_t n = 1; n < 20000; n++) {
+    FaultAllocator fa;
+    bool fired = false;
+    {
+      Page p(html("#c { container-type: size } @container (width > 1rex) and style(1rem > 1px) { #t { --a: yes } }", "<div id=c><div><div id=t>x</div></div></div>"), true, nullptr, &fa.alloc);
+      p.size("#c", 1000, 600);
+      ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+      GMARK_CSS_Computed_Style * container = nullptr;
+      ASSERT_EQ(gmark_cssom_document_computed_style(p.d(), p.handle("#c"), nullptr, 0, &container), GMARK_CSS_OK);
+      gmark_css_computed_free(container);
+      GMARK_CSS_Computed_Style * style = nullptr;
+      fa.arm(n);
+      const GMARK_CSS_Status st = gmark_cssom_document_computed_style(p.d(), p.handle("#t"), nullptr, 0, &style);
+      fired = fa.failed;
+      fa.disarm();
+      if (st == GMARK_CSS_OK) {
+        const std::vector<Line> lines = report(p.d());
+        EXPECT_EQ(kinds_of(lines, p.handle("#t"), p.handle("html")), GMARK_CSS_CONTAINER_READ_STYLE) << "an allocation that failed unnoticed lost a line, at " << n;
         gmark_css_computed_free(style);
       }
       else {

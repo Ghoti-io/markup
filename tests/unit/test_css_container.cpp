@@ -130,6 +130,32 @@ TEST(CssContainerParse, AValueWithASubstitutionFunctionIsKeptAndTheFeatureIsKnow
   }
 }
 
+/* A `cq*` unit in a feature value looks for the container's own query container. A search that fails is a failure of the evaluation, not the answer that there is none (which would be the small
+   viewport's). The condition takes one request of the call, and the unit's search is a second one. */
+TEST(CssContainerUnitsInQueries, ASearchThatFailsFailsTheEvaluation) {
+  for (const char * text : {"(width > 1cqw)", "(width > 1cqmin)", "(width > calc(1cqi + 1px))", "(1cqh < width)"}) {
+    Doc d;
+    d.max_container_requests = 1;
+    const int outer = d.add(0, "div", "o");
+    const int container = d.add(outer, "div", "c");
+    const int child = d.add(container, "div", "t");
+    d.own[outer] = "container-type: size";
+    d.own[container] = "container-type: size";
+    d.boxes[outer] = {800, 600};
+    d.boxes[container] = {400, 300};
+    d.build();
+    ASSERT_EQ(d.status, GMARK_CSS_OK);
+    GMARK_CSS_Container_Query * q = nullptr;
+    ASSERT_EQ(gmark_css_container_parse(text, std::strlen(text), nullptr, &q, nullptr), GMARK_CSS_OK);
+    GMARK_CSS_Condition_Call call;
+    gmark_css_condition_call_init(&call);
+    bool matches = false;
+    EXPECT_EQ(gmark_css_conditions_evaluate_container(d.cond, q, synth::Tree::H(child), false, &call, &matches), GMARK_CSS_E_LIMIT_CONTAINER) << text;
+    gmark_css_condition_call_free(&call);
+    gmark_css_media_list_free(q);
+  }
+}
+
 TEST(CssContainerParse, SerializationIsCanonicalAndAFixedPoint) {
   EXPECT_EQ(serialized("card (min-width:400px) and (max-width:  900px)"), "card (min-width: 400px) and (max-width: 900px)");
   EXPECT_EQ(serialized("(INLINE-SIZE > 10px), NAME"), "(inline-size > 10px), NAME");

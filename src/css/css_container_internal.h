@@ -55,6 +55,7 @@ struct css_cq_ctx {
   GMARK_CSS_Container_Metrics size;
   bool scroll_loaded, scroll_ok;
   GMARK_CSS_Container_Scroll_State scroll;
+  uint16_t assumed;                    ///< The font metrics assumed in answering so far (GMARK_CSS_Assumed_Metric).
 };
 typedef struct css_cq_ctx css_cq_ctx;
 
@@ -75,6 +76,9 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
  * `*out` NULL: there is no value (the guaranteed-invalid value, or the computation could not be made).
  */
 GMARK_CSS_Status css_cq_substitute(css_cq_ctx * cq, const char * text, size_t length, char ** out, size_t * out_length, bool * known);
+
+/// Note in the dependency report that the answer read the style of the root element (a root-relative unit), when anything is listening.
+GMARK_CSS_Status css_cq_note_root(css_cq_ctx * cq);
 
 /// A style() feature against the container (css_container_style.c).
 GMARK_CSS_Tristate css_cq_eval_style(css_cq_ctx * cq, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status, const char ** detail);

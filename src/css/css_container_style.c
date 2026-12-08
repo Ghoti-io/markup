@@ -177,6 +177,7 @@ static GMARK_CSS_Status custom_equal(css_cq_ctx * cq, const GMARK_CSS_Computed_S
   const GMARK_CSS_Custom_Value *va = NULL, *vb = NULL;
   const bool ha = gmark_css_computed_custom_find(a, name, nlen, &va);
   const bool hb = gmark_css_computed_custom_find(b, name, nlen, &vb);
+  cq->assumed |= (uint16_t)(gmark_css_computed_custom_assumed(a, name, nlen) | gmark_css_computed_custom_assumed(b, name, nlen));
   *equal = false;
   if (ha != hb) {
     return GMARK_CSS_OK;
@@ -235,6 +236,7 @@ static GMARK_Tree_Status buf_write(void * user, const char * bytes, size_t n) {
 /// Whether the two styles have the same computed value of a property (the canonical serialization).
 static GMARK_CSS_Status prop_equal(css_cq_ctx * cq, const GMARK_CSS_Computed_Style * a, const GMARK_CSS_Computed_Style * b, GMARK_CSS_Property_Id p, bool * equal) {
   *equal = false;
+  cq->assumed |= (uint16_t)(gmark_css_computed_assumed(a, p) | gmark_css_computed_assumed(b, p));
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = &cq->c->alloc;
   text_buf ba = {&cq->c->alloc, NULL, 0, 0, false}, bb = {&cq->c->alloc, NULL, 0, 0, false};
@@ -331,6 +333,7 @@ static GMARK_CSS_Tristate eval_plain(css_cq_ctx * cq, const mq_node * n, GMARK_C
 /// `style(name)`: a custom property that is not the guaranteed-invalid value; a property whose computed value is not its initial value.
 static GMARK_CSS_Tristate eval_boolean(css_cq_ctx * cq, const mq_node * n, GMARK_CSS_Status * status, const char ** detail) {
   if (is_custom(n->text, n->text_length)) {
+    cq->assumed |= (uint16_t)gmark_css_computed_custom_assumed(cq->style, n->text, n->text_length);
     return tri(gmark_css_computed_custom_find(cq->style, n->text, n->text_length, NULL));
   }
   GMARK_CSS_Declaration_Block * block = NULL;
@@ -392,6 +395,7 @@ GMARK_CSS_Status css_cq_substitute(css_cq_ctx * cq, const char * text, size_t le
     return st;
   }
   const GMARK_CSS_Custom_Value * cv = NULL;
+  cq->assumed |= (uint16_t)gmark_css_computed_custom_assumed(child, name, nlen);
   if (gmark_css_computed_custom_find(child, name, nlen, &cv)) {
     GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
     so.allocator = &cq->c->alloc;
@@ -415,8 +419,12 @@ static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t 
   GMARK_CSS_Computed_Style * child = NULL;
   decl_result dr;
   GMARK_CSS_Status st;
+  char carrier[64];
+  size_t carrier_length = 0;
+  carrier_name(text, len, carrier, sizeof carrier, &carrier_length);
   if (is_custom(text, len)) {
     const GMARK_CSS_Custom_Value * cv = NULL;
+    cq->assumed |= (uint16_t)gmark_css_computed_custom_assumed(cq->style, text, len);
     if (!gmark_css_computed_custom_find(cq->style, text, len, &cv)) {
       return GMARK_CSS_OK;
     }
@@ -428,11 +436,11 @@ static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t 
     if (st != GMARK_CSS_OK) {
       return st;
     }
-    st = compute_decl(cq, "--css-container-operand", 23, t, tl, cq->style, &block, &child, &dr);
+    st = compute_decl(cq, carrier, carrier_length, t, tl, cq->style, &block, &child, &dr);
     gmark_css_serialize_buffer_free(&so, t);
   }
   else {
-    st = compute_decl(cq, "--css-container-operand", 23, text, len, cq->style, &block, &child, &dr);
+    st = compute_decl(cq, carrier, carrier_length, text, len, cq->style, &block, &child, &dr);
   }
   if (st != GMARK_CSS_OK || dr != DECL_OK) {
     *unknown = st == GMARK_CSS_OK && dr == DECL_UNKNOWN;
@@ -441,14 +449,15 @@ static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t 
   /* the child has the operand with its substitution functions replaced; "compute each" is then done as the container, as a registered custom property of the range's types is computed, so every
      relative unit is the one a declaration on the container has and a math function is simplified */
   const GMARK_CSS_Custom_Value * cv = NULL;
-  if (gmark_css_computed_custom_find(child, "--css-container-operand", 23, &cv)) {
+  cq->assumed |= (uint16_t)gmark_css_computed_custom_assumed(child, carrier, carrier_length);
+  if (gmark_css_computed_custom_find(child, carrier, carrier_length, &cv)) {
     GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
     so.allocator = &cq->c->alloc;
     char * t = NULL;
     size_t tl = 0;
     st = gmark_css_custom_value_text(cv, &so, &t, &tl);
     if (st == GMARK_CSS_OK) {
-      st = css_computed_range_operand(cq->style, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, t, tl, op, ok);
+      st = css_computed_range_operand(cq->style, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, t, tl, op, ok, &cq->assumed);
       if (st == GMARK_CSS_E_UNSUPPORTED) {
         *unknown = true;
         st = GMARK_CSS_OK;
@@ -500,10 +509,23 @@ GMARK_CSS_Tristate css_cq_eval_style(css_cq_ctx * cq, const struct GMARK_CSS_Med
   if (!cq->style) {
     return GMARK_CSS_TRI_UNKNOWN;
   }
+  /* the computations of the feature say whether they made a length of a root-relative unit, whose answer is then of the root element's style too */
+  const bool outer = css_root_unit_swap(false);
+  GMARK_CSS_Tristate answer = GMARK_CSS_TRI_UNKNOWN;
   switch ((mq_form)n->form) {
-  case MQFORM_PLAIN: return eval_plain(cq, n, status, detail);
-  case MQFORM_BOOLEAN: return eval_boolean(cq, n, status, detail);
-  case MQFORM_RANGE: return eval_range(cq, n, status, detail);
+  case MQFORM_PLAIN: answer = eval_plain(cq, n, status, detail); break;
+  case MQFORM_BOOLEAN: answer = eval_boolean(cq, n, status, detail); break;
+  case MQFORM_RANGE: answer = eval_range(cq, n, status, detail); break;
   }
-  return GMARK_CSS_TRI_UNKNOWN;
+  const bool root = css_root_unit_swap(false);
+  (void)css_root_unit_swap(outer || root);
+  if (root) {
+    const GMARK_CSS_Status st = css_cq_note_root(cq);
+    if (st != GMARK_CSS_OK) {
+      *status = st;
+      *detail = "style()";
+      return GMARK_CSS_TRI_UNKNOWN;
+    }
+  }
+  return answer;
 }

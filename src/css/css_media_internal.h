@@ -40,6 +40,7 @@
 #include <ghoti.io/markup/css/css_selector.h>
 #include <ghoti.io/markup/macros.h>
 
+#include "css_cq_unit.h"
 #include "css_internal.h"
 #include "css_media_tables.h"
 
@@ -208,8 +209,9 @@ bool css_mq_grow(const GMARK_Allocator * a, void ** array, size_t * cap, size_t 
 typedef struct {
   double width, height;      ///< The content box in px.
   bool inline_horizontal;    ///< The container's inline axis is the horizontal one (a horizontal writing mode).
-  /** The size of the query container of the container itself on an axis (a `cqw` in a feature value is relative to the container's own query container); false: none, the small viewport. */
-  bool (*cq_size)(void * user, GMARK_CSS_Container_Axis axis, double * px);
+  /** The size of the query container of the container itself on an axis (a `cqw` in a feature value is relative to the container's own query container): CSS_CQ_UNIT_SIZE and `*px`;
+   *  CSS_CQ_UNIT_NO_CONTAINER, the small viewport; CSS_CQ_UNIT_FAILED, the search could not be made, and `*status` and `*name` say why. */
+  css_cq_unit_answer (*cq_size)(void * user, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name);
   /** One other relative unit in px, "evaluated based on the computed values of the query container" (Conditional 5); false: it cannot be had, `*status` says why. Given `cq_user`. */
   bool (*unit_px)(void * user, GMARK_CSS_Unit unit, double * px, GMARK_CSS_Status * status);
   void * cq_user;

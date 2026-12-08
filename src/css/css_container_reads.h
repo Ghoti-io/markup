@@ -57,6 +57,9 @@ bool css_cq_frame_end(css_cq_frame * f);
 /// `element` is the reader when no frame is open. OOM is also kept in the report (it is incomplete); the status is for the callers that can return one.
 GMARK_CSS_Status css_cq_note(GMARK_CSS_Condition_Call * call, const void * element, const void * container, uint8_t container_pseudo, uint32_t kinds);
 
+/// css_cq_note() with the font metrics (GMARK_CSS_Assumed_Metric) that the answer about the container rested on.
+GMARK_CSS_Status css_cq_note_assumed(GMARK_CSS_Condition_Call * call, const void * element, const void * container, uint8_t container_pseudo, uint32_t kinds, uint16_t assumed);
+
 /** A step that makes a container length (an out of memory the `bool` callback cannot return) did not finish: the report of the open computation, and of `call`, is incomplete and the computation fails. */
 void css_cq_note_failed(GMARK_CSS_Condition_Call * call);
 

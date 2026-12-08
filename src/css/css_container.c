@@ -325,7 +325,7 @@ static const cq_result_entry * results_get(const struct GMARK_CSS_Condition_Call
 }
 
 static GMARK_CSS_Status results_put(struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint8_t pseudo, size_t serial, uint32_t root, uint8_t result,
-    uint32_t side_start, uint32_t side_n) {
+    uint32_t side_start, uint32_t side_n, uint16_t assumed) {
   if ((ci->results_used + 1) * 2 > ci->results_cap) {
     const GMARK_CSS_Status st = results_grow(ci);
     if (st != GMARK_CSS_OK) {
@@ -336,7 +336,7 @@ static GMARK_CSS_Status results_put(struct GMARK_CSS_Condition_Call_Internal * c
   while (ci->results[j].serial) {
     j = (j + 1) & (ci->results_cap - 1);
   }
-  ci->results[j] = (cq_result_entry){container, pseudo, serial, root, result, side_start, side_n};
+  ci->results[j] = (cq_result_entry){container, pseudo, serial, root, result, side_start, side_n, assumed};
   ci->results_used++;
   return GMARK_CSS_OK;
 }
@@ -556,6 +556,57 @@ GMARK_CSS_Status css_cq_resolve(const GMARK_CSS_Conditions * c, GMARK_CSS_Condit
   return GMARK_CSS_OK;
 }
 
+/* ---- the root element --------------------------------------------------------------------------------------------- */
+
+/// The "request" the cache keeps the root of an element under: no request of a condition has this number (they count from 1 and are bounded by `max_container_requests`).
+#define CQ_ROOT_REQUEST UINT32_MAX
+
+GMARK_CSS_Status css_cq_note_root(css_cq_ctx * cq) {
+  if (!css_cq_reads_wanted(cq->call) || !cq->iface) {
+    return GMARK_CSS_OK;
+  }
+  struct GMARK_CSS_Condition_Call_Internal * ci = cq->call->internal;
+  GMARK_CSS_Element_Handle e = cq->container;
+  GMARK_CSS_Element_Handle root = NULL;
+  size_t np = 0;
+  while (!root) {
+    const cq_cache_entry * hit = cache_get(ci, e, CQ_ROOT_REQUEST);
+    if (hit) {
+      root = hit->container;
+      break;
+    }
+    GMARK_CSS_Element_Handle up = NULL;
+    const GMARK_CSS_Status st = parent_of(cq->iface, e, &up);
+    if (st != GMARK_CSS_OK) {
+      cq->call->detail = "parent";
+      return st;
+    }
+    if (np == ci->path_cap) {
+      const size_t nc = ci->path_cap ? ci->path_cap * 2 : 64;
+      const void ** n = gmark_allocator_realloc(&ci->alloc, (void *)ci->path, nc * sizeof *n);
+      if (!n) {
+        css_cq_note_failed(cq->call);
+        return GMARK_CSS_E_OOM;
+      }
+      ci->path = n;
+      ci->path_cap = nc;
+    }
+    ci->path[np++] = e;
+    if (!up) {
+      root = e;
+    }
+    e = up;
+  }
+  for (size_t i = 0; i < np; i++) {
+    const GMARK_CSS_Status st = cache_put(ci, ci->path[i], CQ_ROOT_REQUEST, root, GMARK_CSS_CONTAINER_NO_PSEUDO);
+    if (st != GMARK_CSS_OK) {
+      css_cq_note_failed(cq->call);
+      return st;
+    }
+  }
+  return css_cq_note(cq->call, cq->subject, root, GMARK_CSS_CONTAINER_NO_PSEUDO, GMARK_CSS_CONTAINER_READ_STYLE);
+}
+
 /* ---- the evaluation context --------------------------------------------------------------------------------------- */
 
 static void cq_init(css_cq_ctx * cq, const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo container_pseudo,
@@ -581,13 +632,10 @@ static void cq_init(css_cq_ctx * cq, const GMARK_CSS_Conditions * c, GMARK_CSS_C
 
 /// A `cq*` unit in a feature value is relative to the container's own query container (its ancestors). With `from_element` the walk begins at `element` itself (the ancestors of a pseudo-element
 /// of it); else above it.
-static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element, bool from_element,
-    GMARK_CSS_Container_Axis axis, double * px);
-
-static bool cq_size_cb(void * user, GMARK_CSS_Container_Axis axis, double * px) {
+static css_cq_unit_answer cq_size_cb(void * user, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name) {
   css_cq_ctx * cq = user;
   /* the container's own query container is a container the element reads too (and is kept with the answer of the condition) */
-  return environment_size(cq->c, cq->call, cq->subject, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, axis, px);
+  return css_cq_unit_size(cq->c, cq->call, cq->subject, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, axis, px, status, name);
 }
 
 /// Whether the size of a relative unit is a matter of the element's own computed style: its font and line height, or (`vi`, `vb`) its writing mode.
@@ -604,11 +652,17 @@ static bool unit_reads_own_style(GMARK_CSS_Unit unit) {
 
 /// A relative unit in a feature value, other than a container query length: as a declaration on the query container reads it.
 static bool unit_px_cb(void * user, GMARK_CSS_Unit unit, double * px, GMARK_CSS_Status * status) {
-  const css_cq_ctx * cq = user;
+  css_cq_ctx * cq = user;
   if (unit_reads_own_style(unit)) {
     (void)css_cq_note(cq->call, cq->subject, cq->container, (uint8_t)cq->container_pseudo, GMARK_CSS_CONTAINER_READ_STYLE);
   }
-  *status = cq->style ? css_computed_unit_px(cq->style, unit, px) : GMARK_CSS_E_UNSUPPORTED;
+  if (css_unit_is_root_relative(unit)) {
+    *status = css_cq_note_root(cq);
+    if (*status != GMARK_CSS_OK) {
+      return false;
+    }
+  }
+  *status = cq->style ? css_computed_unit_px(cq->style, unit, px, &cq->assumed) : GMARK_CSS_E_UNSUPPORTED;
   return *status == GMARK_CSS_OK;
 }
 
@@ -684,6 +738,9 @@ GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Medi
   view.width = cq->size.width;
   view.height = cq->size.height;
   view.inline_horizontal = cq->inline_horizontal;
+  if (logical && cq->style) {
+    cq->assumed |= css_style_assumed(cq->style, cq->style->cc->pid[CSS_P_WRITING_MODE]);
+  }
   if (logical || has_deferred(in, n)) {
     /* the answer depends on the container's computed style: its writing mode, or the custom properties a value reads (an out of memory is kept by the report, and fails the computation) */
     (void)css_cq_note(cq->call, cq->subject, cq->container, (uint8_t)cq->container_pseudo, GMARK_CSS_CONTAINER_READ_STYLE);
@@ -890,6 +947,13 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
   const cq_result_entry * hit = results_get(ci, container, (uint8_t)cpseudo, list->serial, root);
   if (hit) {
     const uint8_t memo = hit->result;
+    const uint16_t assumed = hit->assumed;
+    if (assumed) {
+      st = css_cq_note_assumed(call, element, container, (uint8_t)cpseudo, kinds, assumed);
+      if (st != GMARK_CSS_OK) {
+        return st;
+      }
+    }
     st = css_cq_side_replay(call, element, hit->side_start, hit->side_n);
     if (st != GMARK_CSS_OK) {
       return st;
@@ -909,7 +973,13 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  st = results_put(ci, container, (uint8_t)cpseudo, list->serial, root, (uint8_t)t, side_start, side_n);
+  if (cq.assumed) {
+    st = css_cq_note_assumed(call, element, container, (uint8_t)cpseudo, kinds, cq.assumed);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+  }
+  st = results_put(ci, container, (uint8_t)cpseudo, list->serial, root, (uint8_t)t, side_start, side_n, cq.assumed);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -1013,6 +1083,7 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
   return answer;
 }
 
+/// gmark_css_container_environment_size() and the pseudo-element of the computation in progress: a `bool`, which cannot say that the search failed.
 static bool environment_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element, bool from_element,
     GMARK_CSS_Container_Axis axis, double * px) {
   if (!c || !element || !px || !c->container.content_box || !c->iface) {
