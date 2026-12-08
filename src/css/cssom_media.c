@@ -21,7 +21,8 @@
 /**
  * @file
  *
- * `MediaList` (css_cssom_media.h): a view of the media query list of a sheet, an `@import` rule or an `@media` rule. The list keeps nothing: the text is read from the owner each time
+ * `MediaList` (css_cssom_media.h): a view of the media query list of a sheet, an `@import` rule or an `@media` rule. An `@import` rule and the sheet it holds have one list (CSS Object Model:
+ * the rule's `media` is the sheet's): the rule keeps it, and the sheet's own string is set aside while a rule holds the sheet (it is the sheet's again when the rule lets it go, which therefore allocates nothing). The list keeps nothing: the text is read from the owner each time
  * (the sheet's canonical string, the typed prelude of a rule), so it cannot disagree with it, and a change is written back through the owner (the sheet's string and version, or
  * the whole-rule replacement of cssom_setters.c). A medium is compared by its serialization, the one that "serialize a media query list" gives.
  */
@@ -88,7 +89,22 @@ GMARK_CSS_Status gmark_cssom_sheet_media(GMARK_CSSOM_Sheet * sheet, GMARK_CSSOM_
   if (!sheet || !out) {
     return GMARK_CSS_E_INVALID;
   }
+  css_rule * import = sheet->owner_rule;
+  if (import) {
+    return media_of(&import->obj, &import->media, out);
+  }
   return media_of(&sheet->obj, &sheet->media, out);
+}
+
+/// Where the list of an owner is kept: a sheet that an `@import` rule holds has its list in the rule (a list made before the rule took the sheet follows it there).
+static css_obj * media_owner(css_obj * owner) {
+  if (owner && owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
+    css_rule * import = css_sheet_from_obj(owner)->owner_rule;
+    if (import) {
+      return &import->obj;
+    }
+  }
+  return owner;
 }
 
 GMARK_CSS_Status gmark_cssom_rule_media(GMARK_CSSOM_Rule * rule, GMARK_CSSOM_Media_List ** out) {
@@ -256,6 +272,37 @@ bool css_media_read_install_sheet(struct GMARK_CSSOM_Sheet * sheet, css_media_re
   return read_take(&sheet->obj, &sheet->media_read, read);
 }
 
+/// Make the canonical text `canon`, read as `read` (taken in every case), the list a sheet keeps itself, with its bytes charged. Nothing changes on a failure.
+static GMARK_CSS_Status sheet_list_install(css_sheet * s, const char * canon, size_t n, css_media_read * read) {
+  css_core * core = s->obj.core;
+  GMARK_Allocator a = core->alloc;
+  char * copy = n ? css_core_dup(core, canon, n) : NULL;
+  if (n && !copy) {
+    css_media_read_free(core, read);
+    return GMARK_CSS_E_OOM;
+  }
+  const size_t had = s->media_text ? strlen(s->media_text) + 1 : 0;
+  const size_t want = n ? n + 1 : 0;
+  if (want > had && !css_obj_charge(&s->obj, want - had)) {
+    gmark_allocator_free(&a, copy);
+    css_media_read_free(core, read);
+    return GMARK_CSS_E_LIMIT_CSSOM;
+  }
+  if (!read_take(&s->obj, &s->media_read, read)) {
+    if (want > had) {
+      css_obj_credit(&s->obj, want - had);
+    }
+    gmark_allocator_free(&a, copy);
+    return GMARK_CSS_E_LIMIT_CSSOM;
+  }
+  if (had > want) {
+    css_obj_credit(&s->obj, had - want);
+  }
+  gmark_allocator_free(&a, s->media_text);
+  s->media_text = copy;
+  return GMARK_CSS_OK;
+}
+
 /// The canonical text `c` with the queries of `read` put in the places of the ones they replace, appended to `out`.
 static GMARK_CSS_Status read_join(const char * c, size_t n, const css_media_read * read, tbuf * out) {
   if (!read) {
@@ -413,6 +460,9 @@ size_t css_import_media_start(const char * s, size_t n) {
 
 /// The media query list of a sheet, an `@import` rule or an `@media` rule as text, appended to `out`: the canonical text, or, when `as_read`, the text as it was read.
 static GMARK_CSS_Status owner_obj_text(const css_obj * owner, tbuf * out, bool as_read) {
+  if (owner && owner->kind == GMARK_CSSOM_OBJECT_SHEET && css_sheet_from_obj_const(owner)->owner_rule) {
+    owner = &css_sheet_from_obj_const(owner)->owner_rule->obj;
+  }
   if (!owner) {
     return GMARK_CSS_E_INVALID_STATE;
   }
@@ -536,7 +586,7 @@ GMARK_CSS_Status gmark_cssom_media_text(GMARK_CSSOM_Media_List * list, char ** o
   return GMARK_CSS_OK;
 }
 
-static css_media_read * owner_read(const css_obj * owner);
+static css_media_read * owner_read(css_obj * owner);
 static span item_read(const css_media_read * read, size_t i, span item);
 
 GMARK_CSS_Status gmark_cssom_media_length(GMARK_CSSOM_Media_List * list, size_t * out) {
@@ -608,11 +658,12 @@ static GMARK_CSS_Status begin(GMARK_CSSOM_Media_List * list, GMARK_CSSOM_Outcome
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  if (!list->owner) {
+  const css_obj * owner = media_owner(list->owner);
+  if (!owner) {
     return GMARK_CSS_E_INVALID_STATE;
   }
-  if (list->owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
-    const css_sheet * s = css_sheet_from_obj_const(list->owner);
+  if (owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
+    const css_sheet * s = css_sheet_from_obj_const(owner);
     if (!s->origin_clean) {
       return GMARK_CSS_E_SECURITY;
     }
@@ -620,7 +671,8 @@ static GMARK_CSS_Status begin(GMARK_CSSOM_Media_List * list, GMARK_CSSOM_Outcome
   return GMARK_CSS_OK;
 }
 
-static css_media_read * owner_read(const css_obj * owner) {
+static css_media_read * owner_read(css_obj * owner) {
+  owner = media_owner(owner);
   if (!owner) {
     return NULL;
   }
@@ -691,20 +743,13 @@ static GMARK_CSS_Status store(GMARK_CSSOM_Media_List * list, const char * canon,
     }
     return GMARK_CSS_OK;
   }
-  if (list->owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
-    css_sheet * s = css_sheet_from_obj(list->owner);
-    char * copy = n ? css_core_dup(core, canon, n) : NULL;
-    if (n && !copy) {
-      css_media_read_free(core, read);
-      return GMARK_CSS_E_OOM;
+  css_obj * owner = media_owner(list->owner);
+  if (owner->kind == GMARK_CSSOM_OBJECT_SHEET) {
+    css_sheet * s = css_sheet_from_obj(owner);
+    st = sheet_list_install(s, canon, n, read);
+    if (st != GMARK_CSS_OK) {
+      return st;
     }
-    GMARK_Allocator a = core->alloc;
-    if (!read_take(&s->obj, &s->media_read, read)) {
-      gmark_allocator_free(&a, copy);
-      return GMARK_CSS_E_LIMIT_CSSOM;
-    }
-    gmark_allocator_free(&a, s->media_text);
-    s->media_text = copy;
     css_sheet_bump(s);
     css_cssom_event ev;
     memset(&ev, 0, sizeof ev);
@@ -717,7 +762,7 @@ static GMARK_CSS_Status store(GMARK_CSSOM_Media_List * list, const char * canon,
     css_cssom_commit(core, &ev, outcome);
     return GMARK_CSS_OK;
   }
-  css_rule * r = css_rule_from_obj(list->owner);
+  css_rule * r = css_rule_from_obj(owner);
   tbuf header;
   tb_init(&header, &core->alloc);
   if (r->kind == GMARK_CSSOM_RULE_MEDIA) {

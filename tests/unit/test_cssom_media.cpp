@@ -407,6 +407,24 @@ TEST(CssomMedia, AChangeFromInsideACallbackIsRefused) {
   EXPECT_EQ(text(m.m), "screen");
 }
 
+// The text of a sheet's media is part of what the document holds, and a change of it is accounted: a longer one adds the difference and a shorter one gives it back.
+TEST(CssomMedia, AChangeOfASheetsMediaTextIsAccounted) {
+  Doc doc;
+  Sheet s(doc, "a{}");
+  Media m = sheet_media(s.s);
+  auto live = [&] {
+    GMARK_CSSOM_Counters c{};
+    EXPECT_EQ(gmark_cssom_document_counters(doc.d, &c), GMARK_CSS_OK);
+    return c.live_bytes;
+  };
+  EXPECT_EQ(set_text(m.m, "print").o.kind, GMARK_CSSOM_CHANGED);
+  const size_t with_print = live();
+  EXPECT_EQ(set_text(m.m, "screen and (min-width: 100px)").o.kind, GMARK_CSSOM_CHANGED);
+  EXPECT_EQ(live(), with_print + strlen("screen and (min-width: 100px)") - strlen("print"));
+  EXPECT_EQ(set_text(m.m, "print").o.kind, GMARK_CSSOM_CHANGED);
+  EXPECT_EQ(live(), with_print);
+}
+
 /* ---- constructed sheets ----------------------------------------------------------------------------------------------------------------------- */
 
 namespace {

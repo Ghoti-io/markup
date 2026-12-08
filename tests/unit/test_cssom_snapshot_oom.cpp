@@ -190,7 +190,7 @@ TEST(CssomSnapshotOom, ACallThatFindsTheCacheAllocatesNothing) {
 TEST(CssomSnapshotOom, ImportingASheetAllocatesNothing) {
   FaultAllocator fa;
   Doc doc(kNoMemo, &fa.alloc);
-  Sheet host(doc, "@import url(a.css); b{color:red}");
+  Sheet host(doc, "@import url(a.css) screen and ( a ), print; b{color:red}");
   Sheet child(doc, "c{color:blue}");
   Rule imp = path(host, {0});
   fa.arm(1);

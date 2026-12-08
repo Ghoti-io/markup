@@ -324,4 +324,89 @@ TEST(CssomImports, AConstructedSheetDropsItsImportsAndAsksNobody) {
   EXPECT_EQ(imp.seen.size(), 0u);
 }
 
+/// `mediaText` of a list.
+std::string media_text(GMARK_CSSOM_Media_List * m, const GMARK_Allocator * a = nullptr) {
+  char * out = nullptr;
+  size_t n = 0;
+  EXPECT_EQ(gmark_cssom_media_text(m, &out, &n), GMARK_CSS_OK);
+  std::string text = out ? std::string(out, n) : std::string();
+  gmark_cssom_buffer_free(a, out);
+  return text;
+}
+
+struct Media {
+  GMARK_CSSOM_Media_List * m = nullptr;
+  Media() = default;
+  Media(const Media &) = delete;
+  Media & operator=(const Media &) = delete;
+  ~Media() {
+    gmark_cssom_media_release(m);
+  }
+};
+
+TEST(CssomImports, TheMediaOfAnImportRuleAndOfItsSheetAreOneList) {
+  Importer imp;
+  imp.table["a.css"] = "p{color:green}";
+  World w([&](GMARK_CSSOM_Config & c) { imp.install(c); });
+  Owned host(w, "@import url(a.css) screen; p{margin-top:1px}");
+  Rule r = at(host.rules(), 0);
+  GMARK_CSSOM_Sheet * child = nullptr;
+  ASSERT_EQ(gmark_cssom_import_rule_sheet(r.r, &child), GMARK_CSS_OK);
+  Media of_rule, of_sheet;
+  ASSERT_EQ(gmark_cssom_rule_media(r.r, &of_rule.m), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_sheet_media(child, &of_sheet.m), GMARK_CSS_OK);
+  EXPECT_EQ(of_rule.m, of_sheet.m);
+  EXPECT_EQ(media_text(of_sheet.m), "screen");
+  EXPECT_EQ(w.value("#a", "color"), "green");
+  const uint64_t v0 = gmark_cssom_sheet_version(host.s);
+  GMARK_CSSOM_Outcome o{};
+  ASSERT_EQ(gmark_cssom_media_set_text(of_sheet.m, "print", 5, &o), GMARK_CSS_OK);
+  EXPECT_EQ(o.kind, GMARK_CSSOM_CHANGED);
+  EXPECT_GT(gmark_cssom_sheet_version(host.s), v0);
+  EXPECT_EQ(media_text(of_rule.m), "print");
+  char * css = nullptr;
+  size_t n = 0;
+  ASSERT_EQ(gmark_cssom_rule_css_text(r.r, &css, &n), GMARK_CSS_OK);
+  EXPECT_EQ(std::string(css, n), "@import url(\"a.css\") print;");
+  gmark_cssom_buffer_free(nullptr, css);
+  EXPECT_NE(w.value("#a", "color"), "green") << "the cascade reads the one list";
+  gmark_cssom_sheet_release(child);
+}
+
+TEST(CssomImports, TheMediaAnImportedSheetWasMadeWithIsSetAsideWhileARuleHoldsIt) {
+  Importer imp;
+  imp.table["later.css"] = "pending";
+  World w([&](GMARK_CSSOM_Config & c) { imp.install(c); });
+  Owned host(w, "@import url(later.css) screen and ( a ); p{margin-top:1px}");
+  Rule r = at(host.rules(), 0);
+  GMARK_CSSOM_Sheet_Options so = gmark_cssom_sheet_options_default();
+  so.media = "tv";
+  Sheet child(*w.doc, "p{color:green}", &so);
+  Media before;
+  ASSERT_EQ(gmark_cssom_sheet_media(child.s, &before.m), GMARK_CSS_OK);
+  EXPECT_EQ(media_text(before.m), "tv");
+  GMARK_CSSOM_Outcome o{};
+  ASSERT_EQ(gmark_cssom_import_rule_complete(r.r, child.s, &o), GMARK_CSS_OK);
+  Media attached, of_rule;
+  ASSERT_EQ(gmark_cssom_sheet_media(child.s, &attached.m), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_rule_media(r.r, &of_rule.m), GMARK_CSS_OK);
+  EXPECT_EQ(attached.m, of_rule.m);
+  EXPECT_EQ(media_text(attached.m), "screen and ( a )") << "as the rule read it";
+  EXPECT_EQ(media_text(before.m), "screen and ( a )") << "a list made before follows the sheet into the rule";
+  size_t length = 0;
+  ASSERT_EQ(gmark_cssom_media_length(before.m, &length), GMARK_CSS_OK);
+  EXPECT_EQ(length, 1u);
+  ASSERT_EQ(gmark_cssom_media_append(before.m, "print", 5, &o), GMARK_CSS_OK);
+  EXPECT_EQ(o.kind, GMARK_CSSOM_CHANGED);
+  EXPECT_EQ(media_text(of_rule.m), "screen and ( a ), print");
+  ASSERT_EQ(gmark_cssom_import_rule_complete(r.r, nullptr, &o), GMARK_CSS_OK);
+  Media after;
+  ASSERT_EQ(gmark_cssom_sheet_media(child.s, &after.m), GMARK_CSS_OK);
+  EXPECT_EQ(after.m, before.m) << "the sheet's own list again";
+  EXPECT_NE(after.m, of_rule.m);
+  EXPECT_EQ(media_text(after.m), "tv");
+  ASSERT_EQ(gmark_cssom_media_set_text(after.m, "speech", 6, &o), GMARK_CSS_OK);
+  EXPECT_EQ(media_text(of_rule.m), "screen and ( a ), print") << "and the two are apart";
+}
+
 }  // namespace

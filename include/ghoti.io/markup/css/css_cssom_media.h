@@ -61,7 +61,15 @@ GMARK_API GMARK_CSSOM_Media_List * gmark_cssom_media_retain(GMARK_CSSOM_Media_Li
 /** @brief Give one back. NULL is ignored. */
 GMARK_API void gmark_cssom_media_release(GMARK_CSSOM_Media_List * list);
 
-/** @brief `media` of a sheet: its list, returned retained, the same object every time. @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_LIMIT_CSSOM; GMARK_CSS_E_OOM. */
+/**
+ * @brief `media` of a sheet: its list, returned retained, the same object every time. @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_LIMIT_CSSOM; GMARK_CSS_E_OOM.
+ *
+ * **A sheet that an `@import` rule holds** has one media list with the rule (CSS Object Model: the rule's `media` is the sheet's): this returns the object gmark_cssom_rule_media() of the
+ * rule returns, and a change through either is a change of the rule (a new version of the sheet that holds the rule; the rule's `cssText`; the cascade). The media a sheet was made with
+ * are set aside while a rule holds it, and a list obtained from the sheet before that reads and changes the rule's list meanwhile. A sheet that
+ * gmark_cssom_import_rule_complete() takes away from its rule has its own again (taking a sheet away allocates nothing and cannot fail for want of memory). The check of `origin_clean` that refuses a change of a sheet's list does not apply
+ * while a rule holds the sheet: the list is then part of the importing sheet's rule.
+ */
 GMARK_API GMARK_CSS_Status gmark_cssom_sheet_media(GMARK_CSSOM_Sheet * sheet, GMARK_CSSOM_Media_List ** out);
 
 /** @brief `media` of an `@import` or `@media` rule. @return As gmark_cssom_sheet_media(); GMARK_CSS_E_UNSUPPORTED for another kind. */
