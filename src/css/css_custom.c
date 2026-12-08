@@ -444,7 +444,7 @@ GMARK_CSS_Status css_style_set_regval(GMARK_CSS_Computed_Style * style, size_t i
   return GMARK_CSS_OK;
 }
 
-GMARK_CSS_Status css_style_init_regvals(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Computed_Style * parent) {
+GMARK_CSS_Status css_style_init_regvals(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Computed_Style * parent, bool every_inherits) {
   const GMARK_CSS_Compute_Context * cc = style->cc;
   if (!cc->nregs) {
     return GMARK_CSS_OK;
@@ -454,7 +454,7 @@ GMARK_CSS_Status css_style_init_regvals(GMARK_CSS_Computed_Style * style, const 
     bool same = true;
     for (size_t i = 0; i < cc->nregs && same; i++) {
       const css_ereg * e = &cc->regs[i];
-      same = parent->regvals->v[i] == (e->creg->inherits ? parent->regvals->v[i] : e->initial);
+      same = parent->regvals->v[i] == (e->creg->inherits || every_inherits ? parent->regvals->v[i] : e->initial);
     }
     if (same) {
       style->regvals = css_regvals_retain(parent->regvals);
@@ -471,7 +471,7 @@ GMARK_CSS_Status css_style_init_regvals(GMARK_CSS_Computed_Style * style, const 
   }
   for (size_t i = 0; i < cc->nregs; i++) {
     const css_ereg * e = &cc->regs[i];
-    const GMARK_CSS_Custom_Value * v = (e->creg->inherits && parent && parent->regvals) ? parent->regvals->v[i] : e->initial;
+    const GMARK_CSS_Custom_Value * v = ((e->creg->inherits || every_inherits) && parent && parent->regvals) ? parent->regvals->v[i] : e->initial;
     style->regvals->v[i] = gmark_css_custom_value_retain(v);
   }
   return GMARK_CSS_OK;

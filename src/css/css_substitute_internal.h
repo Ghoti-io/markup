@@ -86,7 +86,7 @@ css_regvals * css_regvals_retain(css_regvals * r);
 void css_regvals_release(css_regvals * r);
 
 /// A style's registered values start as: the parent's where the property inherits, else the initial value (shared where that is what the parent has).
-GMARK_CSS_Status css_style_init_regvals(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Computed_Style * parent);
+GMARK_CSS_Status css_style_init_regvals(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Computed_Style * parent, bool every_inherits);
 
 /// The registered value `index` of a style, or NULL (the guaranteed-invalid value).
 const GMARK_CSS_Custom_Value * css_style_regval(const GMARK_CSS_Computed_Style * style, size_t index);

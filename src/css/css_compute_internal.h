@@ -337,6 +337,7 @@ typedef struct {
   bool quirks;                    ///< The document is in quirks mode: the absolute `font-size` keywords have their quirks table (css_style.h, GMARK_CSS_Style_Options::quirks).
   bool pseudo;                    ///< The style is a pseudo-element's, `element` its originating element (a conditional rule of a function body asks its container query from the element itself).
   bool of_pseudo;                 ///< The style is of a pseudo-element of `element`, of whatever kind (`pseudo` is false for the ones whose queries do not start at `element`): what depends on the element's own box is not applied.
+  bool query;                     ///< The value of a style query is being computed as the query container's own: what is not declared here is the parent's (the container's), a registered custom property that does not inherit included.
   css_roll_set * roll;            ///< Where a declaration that came to a rolling keyword is recorded (css_compute_style_rolling()); NULL: such a declaration is invalid at computed-value time.
   bool range_invalid;             ///< A calculation of the value being computed was outside the range of a slot that does not clamp (CV_REJECT_RANGE): the value is invalid at computed-value time (compute_value()).
   GMARK_CSS_Status status;
@@ -349,6 +350,10 @@ bool css_st_roll(css_state * st, GMARK_CSS_Property_Id property, const char * na
 /// gmark_css_compute_style() that records, in `roll`, the properties whose substituted value is a rolling keyword (each as invalid, for this pass) instead of leaving them only invalid.
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
     GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+/// The style of a declaration block computed as the query container's own, for a style query (Conditional 5: computed "with respect to the query container"): `parent` is the container's style, and
+/// a `var()` of a name the block does not declare reads the container's value, whether the property inherits or not. `of_pseudo`: the container is a pseudo-element of `element`.
+GMARK_CSS_Status css_compute_query_style(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
+    GMARK_CSS_Element_Handle element, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
 
 /// What a box on a first formatted line inherits from (CSS Pseudo-Elements 4, "Inheritance and the ::first-line Pseudo-element"): `parent`, the non-pseudo parent, with the value of
 /// every inherited property but `writing-mode`, `direction` and `text-orientation` taken from `line`. Custom properties, every other property, the root and the flow stay `parent`'s.

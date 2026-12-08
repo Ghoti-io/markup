@@ -809,6 +809,18 @@ TEST(CssomContainerQueryUnits, EveryAllocationOfAReadWithStyleRangesIsFailedInTu
   EXPECT_GT(failed, 0u);
 }
 
+TEST(CssomContainerQueryUnits, AStyleQueryReadsTheContainersValueOfAPropertyThatDoesNotInherit) {
+  Page p(html("@property --n { syntax: \"<length>\"; inherits: false; initial-value: 1px } #c { container-type: size; --n: 50px; --x: 50px }\n"
+              "@container style(var(--n) > 40px) { #t { --a: yes } } @container style(calc(var(--n) + 1px) = 51px) { #t { --b: yes } } @container style(--x: var(--n)) { #t { --c: yes } }\n"
+              "@container style(--n: 50px) { #t { --d: yes } } @container style(width: var(--n)) { #t { --e: yes } } #c { width: 50px }",
+             "<div id=c><div id=t>x</div></div>"));
+  p.size("#c", 1000, 600);
+  for (const char * name : {"--a", "--b", "--c", "--d", "--e"}) {
+    EXPECT_EQ(p.of("#t", name), "yes") << name;
+  }
+  EXPECT_EQ(p.of("#t", "--n"), "1px") << "the element itself does not inherit it";
+}
+
 TEST(CssomContainerQueryUnits, MediaQueriesKeepTheInitialValues) {
   Asked a;
   a.one("em", "16px", "@media");

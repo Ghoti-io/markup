@@ -1413,7 +1413,7 @@ static const GMARK_CSS_Custom_Value * undeclared_value(css_sub * sub, const char
   size_t reg = 0;
   if (sub->cc->nregs && css_ctx_find_reg(sub->cc, name, len, &reg)) {
     const css_ereg * e = &sub->cc->regs[reg];
-    return e->creg->inherits ? parent_value(sub, name, len, (long)reg) : e->initial;
+    return e->creg->inherits || sub->st->query ? parent_value(sub, name, len, (long)reg) : e->initial;
   }
   return parent_value(sub, name, len, -1);
 }

@@ -608,7 +608,7 @@ containers-changed-moves-nothing	cssom_core.c	    document->core->container_epoc
 evicted-ancestor-is-no-container	cssom_computed.c	if (st == GMARK_CSS_OK && (cs->lossy || cs->nstyles + n > max_cached(core))) {	if (0) {	containerunits
 scroll-marker-group-queries-its-element	css_rule_index.c	const bool beside = first == GMARK_CSS_SEL_PE_SCROLL_MARKER_GROUP || 	const bool beside = 	containerunits
 scroll-pseudo-elements-of-the-root-skip-it	css_rule_index.c	return !beside || is_document_element(iface, element);	return !beside || (0 && is_document_element(iface, element));	containerunits
-style-query-value-without-its-element	css_container_style.c	parent, cq->container, NULL, cq->container_pseudo	parent, NULL, NULL, cq->container_pseudo	containerunits
+style-query-value-without-its-element	css_container_style.c	parent, cq->container, cq->container_pseudo	parent, NULL, cq->container_pseudo	containerunits
 container-with-no-content-box-guessed-as-the-viewport	css_container.c	          *status = GMARK_CSS_E_UNSUPPORTED;\n          answer = CSS_CQ_UNIT_FAILED;	          answer = CSS_CQ_UNIT_NO_CONTAINER;	containerunits
 document-answers-over-the-callers-container-size	css_compute_units.c	    if (env->container_size) {\n      /* the caller's answer	    if (env->container_size && !css_cq_resolver_get()) {\n      /* the caller's answer	containerunits
 document-report-keys-a-pseudo-element-apart	css_container_reads.c	ci->subj_active && !ci->merge_pseudo ?	ci->subj_active ?	containerunits
@@ -651,3 +651,4 @@ container-condition-reads-the-roots-metrics	css_container.c	css_computed_unit_px
 viewport-inline-axis-of-the-wrong-box	css_compute_units.c	const bool vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	const bool vertical = st->style->root.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	containerunits
 style-range-operand-that-cannot-be-computed-is-false	css_container_style.c	*unknown = true;\n        st = GMARK_CSS_OK;	st = GMARK_CSS_OK;	containerunits
 style-range-operand-not-computed	css_substitute.c	status = range_value(sub, text, length, op, ok);	status = GMARK_CSS_OK;	containerunits
+style-query-var-reads-the-initial-value	css_substitute.c	e->creg->inherits || sub->st->query ? parent_value(sub, name, len, (long)reg) : e->initial	e->creg->inherits ? parent_value(sub, name, len, (long)reg) : e->initial	containerunits
