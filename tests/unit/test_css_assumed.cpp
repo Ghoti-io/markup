@@ -256,6 +256,25 @@ TEST(CssAssumed, AnimationsAndTransitionsCarryTheMarksOfWhatTheyWereMadeFrom) {
   expect("width: 2ex; animation: plain 1s linear", 0);                      // both keyframes replace the guessed base
   expect("width: 2ex; animation: add 1s linear; animation-composition: add", EX);
   expect("width: 2px; animation: add 1s linear; animation-composition: add", 0);
+  /* the transitions of an element are declared in a copy of what its animations declared: an animated value keeps its mark beside a running transition of another property */
+  GMARK_CSS_Transition_Set * other = nullptr;
+  ASSERT_EQ(gmark_css_transition_set_new(nullptr, &other), GMARK_CSS_OK);
+  GMARK_CSS_Computed_Style * low = make("height: 1px; transition: height 1s linear");
+  GMARK_CSS_Computed_Style * high = make("height: 100px; transition: height 1s linear");
+  GMARK_CSS_Transition_Update started{};
+  ASSERT_EQ(gmark_css_transitions_update(ctx.c, other, low, high, 0, &started), GMARK_CSS_OK);
+  ASSERT_EQ(started.started, 1u);
+  GMARK_CSS_Style_Transitions beside{};
+  beside.size = sizeof beside;
+  beside.set = other;
+  beside.time_ms = 500;
+  GMARK_CSS_Computed_Style * both = make("height: 100px; transition: height 1s linear; animation: grow 1s linear", &beside);
+  EXPECT_EQ(mark(both, "width"), EX);
+  EXPECT_EQ(mark(both, "height"), 0u);
+  gmark_css_computed_free(both);
+  gmark_css_computed_free(low);
+  gmark_css_computed_free(high);
+  gmark_css_transition_set_free(other);
   gmark_css_atrule_set_free(set);
   an.keyframes = nullptr;
 
