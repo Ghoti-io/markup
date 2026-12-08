@@ -44,6 +44,7 @@
 #include <ghoti.io/markup/css/css_cssom_sheet.h>
 #include <ghoti.io/markup/macros.h>
 
+#include "css_pending.h"
 #include "cssom_internal.h"
 
 #include <stdbool.h>
@@ -362,6 +363,9 @@ GMARK_CSS_Status css_tree_copy_rule(GMARK_CSS_Tree * dst, const GMARK_CSS_Rule *
 /// it hold, each from its own node).
 GMARK_CSS_Status css_tree_copy_rule_own(GMARK_CSS_Tree * dst, const GMARK_CSS_Rule * src, bool drop_rules, bool drop_runs, const GMARK_CSS_Rule ** out);
 GMARK_CSS_Status css_tree_copy_run(GMARK_CSS_Tree * dst, const GMARK_CSS_Declaration * src, size_t count, const GMARK_CSS_Declaration ** out);
+
+/// The `cssText` of a rule in a buffer of the document's allocator (gmark_cssom_buffer_free()), and a note of the declarations it writes with no value (css_pending.h).
+GMARK_CSS_Status css_rule_text_pending(css_rule * rule, char ** out, size_t * length, css_lost_list * lost);
 
 #ifdef __cplusplus
 }

@@ -46,6 +46,7 @@ typedef struct {
   GMARK_CSS_String name;
   GMARK_CSS_String text;                 ///< The value as canonical text.
   const GMARK_CSS_Value_Set * set;       ///< The typed value (NULL for a custom property).
+  GMARK_CSS_Property_Id shorthand;       ///< Nonzero for a longhand pending on a shorthand (a keyframe edited through the object model): `text` and `set` are the shorthand's value.
 } GMARK_CSS_Keyframe_Property;
 
 /**

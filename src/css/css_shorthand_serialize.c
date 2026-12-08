@@ -2596,11 +2596,21 @@ static bool logical_intermixed(sctx * c, const GMARK_CSS_Property_Id * leaves, s
   return false;
 }
 
+static GMARK_CSS_Status block_text(const GMARK_CSS_Declaration_Block * block, tbuf * out, bool * lost, css_lost_list * list);
+
 GMARK_CSS_Status css_block_text(const GMARK_CSS_Declaration_Block * block, tbuf * out) {
-  return css_block_text_lost(block, out, NULL);
+  return block_text(block, out, NULL, NULL);
 }
 
 GMARK_CSS_Status css_block_text_lost(const GMARK_CSS_Declaration_Block * block, tbuf * out, bool * lost) {
+  return block_text(block, out, lost, NULL);
+}
+
+GMARK_CSS_Status css_block_text_pending(const GMARK_CSS_Declaration_Block * block, tbuf * out, css_lost_list * list) {
+  return block_text(block, out, NULL, list);
+}
+
+static GMARK_CSS_Status block_text(const GMARK_CSS_Declaration_Block * block, tbuf * out, bool * lost, css_lost_list * list) {
   if (lost) {
     *lost = false;
   }
@@ -2785,6 +2795,13 @@ GMARK_CSS_Status css_block_text_lost(const GMARK_CSS_Declaration_Block * block, 
       put_declaration(out, info.name, info.name_length, "", 0, it->important, first);
       if (lost) {
         *lost = true;
+      }
+      if (list) {
+        const GMARK_CSS_Value * root = gmark_css_value_set_root(it->set);
+        if (!css_lost_add(list, it->property, it->shorthand, root && root->text.data ? root->text.data : "", root && root->text.data ? root->text.length : 0)) {
+          status = GMARK_CSS_E_OOM;
+          break;
+        }
       }
       first = false;
       continue;

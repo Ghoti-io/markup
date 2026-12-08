@@ -763,7 +763,7 @@ static GMARK_CSS_Status keyframe_key(css_core * core, const GMARK_CSS_Rule * nod
   memset(&sink, 0, sizeof sink);
   sink.user = &k;
   sink.write = keybuf_write;
-  st = css_atrule_serialize_part(a, false, &sink);
+  st = css_atrule_serialize_part(a, false, &sink, NULL);
   gmark_css_atrule_free(a);
   if (k.b.oom) {
     st = GMARK_CSS_E_OOM;   /* the sink that ran out of memory reported a refusal */

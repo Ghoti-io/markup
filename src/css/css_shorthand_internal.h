@@ -37,6 +37,7 @@
 
 #include "css_compute_tables.h"
 #include "css_internal.h"
+#include "css_pending.h"
 #include "css_property_canon.h"
 #include "css_registry_internal.h"
 #include "css_tables.h"
@@ -129,6 +130,8 @@ struct GMARK_CSS_Declaration_Block {
 void css_block_compact(GMARK_CSS_Declaration_Block * block);
 /// The block's cssText into a buffer (css_shorthand_serialize.c).
 GMARK_CSS_Status css_block_text(const GMARK_CSS_Declaration_Block * block, tbuf * out);
+/// css_block_text() that also notes the longhands it writes with no value (css_pending.h). `list` may be NULL.
+GMARK_CSS_Status css_block_text_pending(const GMARK_CSS_Declaration_Block * block, tbuf * out, css_lost_list * list);
 
 /// gmark_css_block_set() and _set_custom() with the rule of a list of declarations: `keep_important` leaves an important declaration of the property alone when the new one is not.
 GMARK_CSS_Status css_block_set_ex(GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Property_Value * value, bool important, bool keep_important,

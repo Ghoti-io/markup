@@ -48,6 +48,7 @@ typedef struct {
   const GMARK_Tree_Sink * sink;
   size_t written;
   GMARK_CSS_Status st;
+  css_lost_list * lost;   ///< Where the declarations written with no value are noted (css_pending.h), or NULL.
 } sw;
 
 static void emit(sw * w, const char * s, size_t n) {
@@ -310,10 +311,10 @@ GMARK_CSS_Status css_rule_selector_list(const css_rule * rule, GMARK_CSS_Selecto
 }
 
 /// The text of a style rule's or a nested-declarations rule's own declarations, in `out`; empty when there are none.
-static GMARK_CSS_Status declarations_text(css_rule * rule, tbuf * out) {
+static GMARK_CSS_Status declarations_text(css_rule * rule, tbuf * out, css_lost_list * lost) {
   css_core * core = rule->obj.core;
   if (rule->style) {
-    return css_block_text(rule->style->block, out);
+    return css_block_text_pending(rule->style->block, out, lost);
   }
   const GMARK_CSS_Declaration * decls = NULL;
   size_t n = 0;
@@ -325,7 +326,7 @@ static GMARK_CSS_Status declarations_text(css_rule * rule, tbuf * out) {
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  st = css_block_text(block, out);
+  st = css_block_text_pending(block, out, lost);
   gmark_css_block_free(block);
   return st;
 }
@@ -703,7 +704,7 @@ static GMARK_CSS_Status open_rule(sw * w, css_rule * rule, form * out) {
     emitz(w, " {");
     tbuf d;
     tb_init(&d, &core->alloc);
-    st = declarations_text(rule, &d);
+    st = declarations_text(rule, &d, w->lost);
     if (st == GMARK_CSS_OK && d.oom) {
       st = GMARK_CSS_E_OOM;
     }
@@ -730,7 +731,7 @@ static GMARK_CSS_Status open_rule(sw * w, css_rule * rule, form * out) {
   case GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS: {
     tbuf d;
     tb_init(&d, &core->alloc);
-    st = declarations_text(rule, &d);
+    st = declarations_text(rule, &d, w->lost);
     if (st == GMARK_CSS_OK && d.oom) {
       st = GMARK_CSS_E_OOM;
     }
@@ -822,7 +823,7 @@ static GMARK_CSS_Status open_rule(sw * w, css_rule * rule, form * out) {
       return st;
     }
     const GMARK_Tree_Sink sink = sw_sink(w);
-    st = css_atrule_serialize_part(a, false, &sink);
+    st = css_atrule_serialize_part(a, false, &sink, NULL);
     gmark_css_atrule_free(a);
     if (st != GMARK_CSS_OK) {
       return w->st != GMARK_CSS_OK ? w->st : st;
@@ -843,7 +844,7 @@ static GMARK_CSS_Status open_rule(sw * w, css_rule * rule, form * out) {
       return st;
     }
     const GMARK_Tree_Sink sink = sw_sink(w);
-    st = css_atrule_serialize_part(a, false, &sink);
+    st = css_atrule_serialize_part(a, false, &sink, NULL);
     if (st == GMARK_CSS_OK) {
       emitz(w, " {");
       collect c;
@@ -852,7 +853,7 @@ static GMARK_CSS_Status open_rule(sw * w, css_rule * rule, form * out) {
       memset(&dsink, 0, sizeof dsink);
       dsink.user = &c;
       dsink.write = collect_write;
-      st = css_atrule_serialize_part(a, true, &dsink);
+      st = css_atrule_serialize_part(a, true, &dsink, w->lost);
       if (c.b.oom) {
         st = GMARK_CSS_E_OOM;
       }
@@ -887,7 +888,7 @@ static GMARK_CSS_Status open_rule(sw * w, css_rule * rule, form * out) {
       return st;
     }
     const GMARK_Tree_Sink sink = sw_sink(w);
-    st = gmark_css_atrule_serialize(a, &sink);
+    st = css_atrule_serialize_lost(a, &sink, w->lost);
     gmark_css_atrule_free(a);
     return st != GMARK_CSS_OK ? st : w->st;
   }
@@ -941,7 +942,7 @@ static GMARK_CSS_Status open_rule(sw * w, css_rule * rule, form * out) {
     return st != GMARK_CSS_OK ? st : w->st;
   }
   const GMARK_Tree_Sink sink = sw_sink(w);
-  st = gmark_css_atrule_serialize(a, &sink);
+  st = css_atrule_serialize_lost(a, &sink, w->lost);
   gmark_css_atrule_free(a);
   return st != GMARK_CSS_OK ? st : w->st;
 }
@@ -1016,7 +1017,7 @@ GMARK_CSS_Status gmark_cssom_rule_serialize(const GMARK_CSSOM_Rule * rule, const
   }
   css_rule * r = (css_rule *)(uintptr_t)rule;
   css_core * core = r->obj.core;
-  sw w = {core, sink, 0, GMARK_CSS_OK};
+  sw w = {core, sink, 0, GMARK_CSS_OK, NULL};
   /* the sink is the caller's code, run in the middle of a walk over the rules: a mutation from it is refused, as from any callback */
   core->in_callback++;
   GMARK_CSS_Status st;
@@ -1030,6 +1031,27 @@ GMARK_CSS_Status gmark_cssom_rule_serialize(const GMARK_CSSOM_Rule * rule, const
   }
   core->in_callback--;
   return st;
+}
+
+GMARK_CSS_Status css_rule_text_pending(css_rule * rule, char ** out, size_t * length, css_lost_list * lost) {
+  css_core * core = rule->obj.core;
+  collect c;
+  tb_init(&c.b, &core->alloc);
+  GMARK_Tree_Sink sink;
+  memset(&sink, 0, sizeof sink);
+  sink.user = &c;
+  sink.write = collect_write;
+  sw w = {core, &sink, 0, GMARK_CSS_OK, lost};   /* never the cached text, which has no note of what it could not say */
+  GMARK_CSS_Status st = write_rule(&w, rule);
+  if (c.b.oom) {
+    st = GMARK_CSS_E_OOM;
+  }
+  if (st != GMARK_CSS_OK) {
+    tb_free(&c.b);
+    return st;
+  }
+  *out = tb_take(&c.b, length);
+  return *out ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
 }
 
 GMARK_CSS_Status gmark_cssom_rule_css_text(GMARK_CSSOM_Rule * rule, char ** out, size_t * length) {
@@ -1057,7 +1079,7 @@ GMARK_CSS_Status gmark_cssom_rule_css_text(GMARK_CSSOM_Rule * rule, char ** out,
   memset(&sink, 0, sizeof sink);
   sink.user = &c;
   sink.write = collect_write;
-  sw w = {core, &sink, 0, GMARK_CSS_OK};
+  sw w = {core, &sink, 0, GMARK_CSS_OK, NULL};
   GMARK_CSS_Status st = write_rule(&w, rule);
   if (c.b.oom) {
     st = GMARK_CSS_E_OOM;   /* the sink that ran out of memory reported a refusal */
@@ -1089,7 +1111,7 @@ GMARK_CSS_Status gmark_cssom_sheet_serialize(const GMARK_CSSOM_Sheet * sheet, co
     return GMARK_CSS_E_SECURITY;
   }
   css_core * core = sheet->obj.core;
-  sw w = {core, sink, 0, GMARK_CSS_OK};
+  sw w = {core, sink, 0, GMARK_CSS_OK, NULL};
   GMARK_CSS_Status st = GMARK_CSS_OK;
   core->in_callback++;   /* the sink is the caller's code, run in the middle of a walk over the rules */
   for (css_rule * r = css_rule_list_first(&sheet->rules); r && st == GMARK_CSS_OK; r = css_rule_list_next(r)) {

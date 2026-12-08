@@ -758,7 +758,7 @@ static GMARK_CSS_Status store(GMARK_CSSOM_Media_List * list, const char * canon,
     return GMARK_CSS_E_LIMIT_CSSOM;
   }
   bool ignored = false;
-  st = css_rule_replace_own(r, header.data, header.len, "", 0, r->kind == GMARK_CSSOM_RULE_IMPORT, NULL, NULL, &ignored, outcome);
+  st = css_rule_replace_own(r, header.data, header.len, "", 0, NULL, r->kind == GMARK_CSSOM_RULE_IMPORT, NULL, NULL, &ignored, outcome);
   tb_free(&header);
   css_media_read_drop(&r->obj, &r->media_read_next, true);   /* still there only when the rule was not replaced */
   if (st == GMARK_CSS_OK && ignored) {

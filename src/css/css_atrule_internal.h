@@ -32,6 +32,7 @@
 #include <ghoti.io/markup/css/css_page.h>
 #include <ghoti.io/markup/macros.h>
 
+#include "css_pending.h"
 #include "css_internal.h"
 
 #ifdef __cplusplus
@@ -112,7 +113,11 @@ GMARK_CSS_Status css_atrule_parse_keyframe(const GMARK_CSS_Registry * registry, 
 GMARK_CSS_Status css_atrule_serialize_keys(const GMARK_CSS_Atrule * keyframe, const GMARK_Tree_Sink * sink);
 
 /// A part of the serialization of a rule: its header (`@keyframes name`, `@page :first`, a keyframe's selectors) or its declarations (`a: b; c: d;`, nothing if there are none).
-GMARK_CSS_Status css_atrule_serialize_part(const GMARK_CSS_Atrule * rule, bool declarations, const GMARK_Tree_Sink * sink);
+GMARK_CSS_Status css_atrule_serialize_part(const GMARK_CSS_Atrule * rule, bool declarations, const GMARK_Tree_Sink * sink, css_lost_list * lost);
+/// gmark_css_atrule_serialize() that also notes the declarations it writes with no value (css_pending.h).
+GMARK_CSS_Status css_atrule_serialize_lost(const GMARK_CSS_Atrule * rule, const GMARK_Tree_Sink * sink, css_lost_list * lost);
+/// The value of the declaration at `index` when it is a longhand pending on a shorthand, else NULL.
+const GMARK_CSS_Property_Value * css_atrule_pending_value(const GMARK_CSS_Atrule * rule, size_t index);
 
 /// The find of a descriptor in an atrule by lower-case name (internal; returns the index or -1).
 int css_atrule_find_index(const struct GMARK_CSS_Atrule * a, const char * name, size_t length);

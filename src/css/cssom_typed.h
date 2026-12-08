@@ -63,7 +63,7 @@ typedef struct {
 } css_own;
 
 /// Read `text` as one rule of the kind and in the place of `rule`. `*invalid` is true (and `own` empty) when it is not, or is a rule of another kind. Resource failures are the status.
-GMARK_CSS_Status css_own_prepare(css_rule * rule, const char * text, size_t length, css_own * own, bool * invalid);
+GMARK_CSS_Status css_own_prepare(css_rule * rule, const char * text, size_t length, const css_lost_list * lost, css_own * own, bool * invalid);
 void css_own_discard(css_own * own);
 /// Swap the rule's syntax for the candidate's: infallible; the rule becomes `MODIFIED` and its version moves. The sheet's version and the event are the caller's.
 void css_own_commit(css_rule * rule, css_own * own);
@@ -81,7 +81,7 @@ GMARK_CSS_Status css_rule_header_text(css_rule * rule, tbuf * out);
 /// Replace the rule's own part with `header { body }` (a statement rule, an `@import`, with `header;`): read again in the rule's place, swapped in if it is a rule of the same kind and
 /// `check` (optional) says it holds what was set. `*ignored` is true when it does not; nothing has changed then. On success the event is sent.
 typedef GMARK_CSS_Status (*own_check)(css_rule * rule, const css_own * own, void * user, bool * ok);
-GMARK_CSS_Status css_rule_replace_own(css_rule * rule, const char * header, size_t header_length, const char * body, size_t body_length, bool statement, own_check check, void * user,
+GMARK_CSS_Status css_rule_replace_own(css_rule * rule, const char * header, size_t header_length, const char * body, size_t body_length, const css_lost_list * lost, bool statement, own_check check, void * user,
     bool * ignored, GMARK_CSSOM_Outcome * outcome);
 
 /// A rule changed as a whole: the sheet's version moves and the event is sent. `outcome` may be NULL.

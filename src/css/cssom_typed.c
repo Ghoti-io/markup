@@ -149,6 +149,13 @@ static GMARK_CSS_Status view_from_typed(css_core * core, const GMARK_CSS_Atrule 
     }
     /* a list of declarations is read as CSSOM's declaration block is: a later one of a property replaces the earlier in its place (a shorthand its longhands), and an important one is not
        replaced by one that is not (`margin: 1px; margin-top: 2px` is `margin: 2px 1px 1px` in both browsers) */
+    const GMARK_CSS_Property_Value * pending = css_atrule_pending_value(a, i);
+    if (pending) {
+      /* a longhand pending on a shorthand: its text is the shorthand's, so the value is taken as the typed model has it */
+      GMARK_CSS_Shorthand_Result sr;
+      st = css_block_set_ex(v->block, pending, d.important, true, NULL, &sr);
+      continue;
+    }
     GMARK_CSS_Property_Value pv;
     memset(&pv, 0, sizeof pv);
     GMARK_CSS_Status add = gmark_css_parse_property_text(core->registry, d.name, d.name_length, d.text.data, d.text.length, &po, &pv);
@@ -323,7 +330,7 @@ static bool same_view(css_core * core, GMARK_CSS_Declaration_Block * a, const cs
 }
 
 /// Read the rule again from `header { body }`: the candidate and its view. `*refused` when it is not a rule of this kind.
-static GMARK_CSS_Status read_candidate(css_rule * rule, const char * body, size_t body_length, css_own * own, view * v, bool * refused) {
+static GMARK_CSS_Status read_candidate(css_rule * rule, const char * body, size_t body_length, const css_lost_list * lost, css_own * own, view * v, bool * refused) {
   css_core * core = rule->obj.core;
   tbuf cand;
   tb_init(&cand, &core->alloc);
@@ -335,7 +342,7 @@ static GMARK_CSS_Status read_candidate(css_rule * rule, const char * body, size_
     tb_free(&cand);
     return st;
   }
-  st = css_own_prepare(rule, cand.data, cand.len, own, refused);
+  st = css_own_prepare(rule, cand.data, cand.len, lost, own, refused);
   tb_free(&cand);
   if (st != GMARK_CSS_OK || *refused) {
     return st;
@@ -372,7 +379,9 @@ GMARK_CSS_Status css_typed_commit_block(GMARK_CSSOM_Decl * decl, GMARK_CSS_Decla
   *accepted = false;
   tbuf body;
   tb_init(&body, &core->alloc);
-  GMARK_CSS_Status st = css_block_text(work, &body);
+  css_lost_list lost;
+  css_lost_init(&lost, &core->alloc);
+  GMARK_CSS_Status st = css_block_text_pending(work, &body, &lost);
   if (st == GMARK_CSS_OK) {
     st = css_typed_desc_text(decl, &body);
   }
@@ -384,9 +393,10 @@ GMARK_CSS_Status css_typed_commit_block(GMARK_CSSOM_Decl * decl, GMARK_CSS_Decla
   bool refused = false;
   memset(&v, 0, sizeof v);
   if (st == GMARK_CSS_OK) {
-    st = read_candidate(rule, body.data ? body.data : "", body.len, &own, &v, &refused);
+    st = read_candidate(rule, body.data ? body.data : "", body.len, &lost, &own, &v, &refused);
   }
   tb_free(&body);
+  css_lost_free(&lost);
   if (st != GMARK_CSS_OK || refused) {
     gmark_css_block_free(work);
     return st;
@@ -421,7 +431,9 @@ GMARK_CSS_Status css_typed_set_descriptor(GMARK_CSSOM_Decl * decl, const char * 
   }
   tbuf body;
   tb_init(&body, &core->alloc);
-  GMARK_CSS_Status st = css_block_text(decl->block, &body);
+  css_lost_list lost;
+  css_lost_init(&lost, &core->alloc);
+  GMARK_CSS_Status st = css_block_text_pending(decl->block, &body, &lost);
   bool placed = false;
   for (size_t i = 0; st == GMARK_CSS_OK && i < decl->ndescs; i++) {
     const css_desc * d = &decl->descs[i];
@@ -444,9 +456,10 @@ GMARK_CSS_Status css_typed_set_descriptor(GMARK_CSSOM_Decl * decl, const char * 
     st = GMARK_CSS_E_OOM;
   }
   if (st == GMARK_CSS_OK) {
-    st = read_candidate(rule, body.data ? body.data : "", body.len, &own, &v, &refused);
+    st = read_candidate(rule, body.data ? body.data : "", body.len, &lost, &own, &v, &refused);
   }
   tb_free(&body);
+  css_lost_free(&lost);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -492,7 +505,9 @@ GMARK_CSS_Status css_typed_remove_descriptor(GMARK_CSSOM_Decl * decl, const char
   }
   tbuf body;
   tb_init(&body, &core->alloc);
-  GMARK_CSS_Status st = css_block_text(decl->block, &body);
+  css_lost_list lost;
+  css_lost_init(&lost, &core->alloc);
+  GMARK_CSS_Status st = css_block_text_pending(decl->block, &body, &lost);
   for (size_t i = 0; st == GMARK_CSS_OK && i < decl->ndescs; i++) {
     const css_desc * d = &decl->descs[i];
     if (d->name_length == length && memcmp(d->name, lower, length) == 0) {
@@ -511,9 +526,10 @@ GMARK_CSS_Status css_typed_remove_descriptor(GMARK_CSSOM_Decl * decl, const char
     st = GMARK_CSS_E_OOM;
   }
   if (st == GMARK_CSS_OK) {
-    st = read_candidate(rule, body.data ? body.data : "", body.len, &own, &v, &refused);
+    st = read_candidate(rule, body.data ? body.data : "", body.len, &lost, &own, &v, &refused);
   }
   tb_free(&body);
+  css_lost_free(&lost);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -573,7 +589,7 @@ GMARK_CSS_Status css_typed_set_css_text(GMARK_CSSOM_Decl * decl, const char * te
   view v;
   bool refused = false;
   memset(&v, 0, sizeof v);
-  GMARK_CSS_Status st = read_candidate(rule, text, length, &own, &v, &refused);
+  GMARK_CSS_Status st = read_candidate(rule, text, length, NULL, &own, &v, &refused);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -603,7 +619,7 @@ GMARK_CSS_Status css_typed_set_css_text(GMARK_CSSOM_Decl * decl, const char * te
     if (st == GMARK_CSS_OK && !same_text) {
       view_free(core, &v);
       css_own_discard(&own);
-      st = read_candidate(rule, canon.data ? canon.data : "", canon.len, &own, &v, &refused);
+      st = read_candidate(rule, canon.data ? canon.data : "", canon.len, NULL, &own, &v, &refused);
       if (st == GMARK_CSS_OK && refused) {
         st = GMARK_CSS_E_INTERNAL;   /* a canonical list is always one */
       }

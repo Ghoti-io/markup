@@ -36,7 +36,7 @@
 
 /* ---- reading a candidate -------------------------------------------------------------------------------------------------------------------- */
 
-GMARK_CSS_Status css_own_prepare(css_rule * rule, const char * text, size_t length, css_own * own, bool * invalid) {
+GMARK_CSS_Status css_own_prepare(css_rule * rule, const char * text, size_t length, const css_lost_list * lost, css_own * own, bool * invalid) {
   css_core * core = rule->obj.core;
   memset(own, 0, sizeof *own);
   *invalid = false;
@@ -60,6 +60,13 @@ GMARK_CSS_Status css_own_prepare(css_rule * rule, const char * text, size_t leng
     gmark_css_tree_free(tree);
     *invalid = true;
     return GMARK_CSS_OK;
+  }
+  if (lost) {
+    st = css_pending_patch(core->registry, tree, lost);
+    if (st != GMARK_CSS_OK) {
+      gmark_css_tree_free(tree);
+      return st;
+    }
   }
   css_source * source = NULL;
   const uint64_t saved = core->next_id;
@@ -176,7 +183,7 @@ GMARK_CSS_Status css_rule_header_text(css_rule * rule, tbuf * out) {
 }
 
 /// The declarations of a typed rule's own block as text: `name: value;` each, from the typed model.
-static GMARK_CSS_Status own_body(css_rule * rule, tbuf * out) {
+static GMARK_CSS_Status own_body(css_rule * rule, tbuf * out, css_lost_list * lost) {
   if (rule->kind == GMARK_CSSOM_RULE_FONT_FEATURE_VALUES) {
     return css_feature_values_body(rule, out);   /* the feature blocks are part of the body: a new family list must not drop them */
   }
@@ -192,7 +199,11 @@ static GMARK_CSS_Status own_body(css_rule * rule, tbuf * out) {
   for (size_t i = 0; i < n && st == GMARK_CSS_OK; i++) {
     GMARK_CSS_Atrule_Descriptor d;
     gmark_css_atrule_descriptor_at(a, i, &d);
-    if (!tb_put(out, d.name, d.name_length) || !tb_puts(out, ": ") || !tb_put(out, d.text.data, d.text.length) || !tb_puts(out, d.important ? " !important; " : "; ")) {
+    const GMARK_CSS_Property_Value * pending = css_atrule_pending_value(a, i);
+    if (pending && !css_lost_add(lost, pending->property, pending->pending_from, d.text.data, d.text.length)) {
+      st = GMARK_CSS_E_OOM;
+    }
+    else if (!tb_put(out, d.name, d.name_length) || !tb_puts(out, ": ") || (!pending && !tb_put(out, d.text.data, d.text.length)) || !tb_puts(out, d.important ? " !important; " : "; ")) {
       st = GMARK_CSS_E_OOM;
     }
   }
@@ -205,7 +216,7 @@ static GMARK_CSS_Status own_body(css_rule * rule, tbuf * out) {
 /// Try `header { body }` as the rule's new own part. `body_override` replaces the rule's own declarations when not NULL. On success the rule is changed (and `check` has passed).
 /// `*ignored` is true when the text does not read as this rule; nothing has changed then.
 
-GMARK_CSS_Status css_rule_replace_own(css_rule * rule, const char * header, size_t header_length, const char * body, size_t body_length, bool statement, own_check check, void * user,
+GMARK_CSS_Status css_rule_replace_own(css_rule * rule, const char * header, size_t header_length, const char * body, size_t body_length, const css_lost_list * lost, bool statement, own_check check, void * user,
     bool * ignored, GMARK_CSSOM_Outcome * outcome) {
   const bool style = rule->kind == GMARK_CSSOM_RULE_STYLE;
   css_core * core = rule->obj.core;
@@ -218,7 +229,7 @@ GMARK_CSS_Status css_rule_replace_own(css_rule * rule, const char * header, size
   }
   css_own own;
   bool invalid = false;
-  GMARK_CSS_Status st = css_own_prepare(rule, cand.data, cand.len, &own, &invalid);
+  GMARK_CSS_Status st = css_own_prepare(rule, cand.data, cand.len, lost, &own, &invalid);
   tb_free(&cand);
   if (st != GMARK_CSS_OK) {
     return st;
@@ -348,8 +359,10 @@ GMARK_CSS_Status gmark_cssom_rule_set_selector_text(GMARK_CSSOM_Rule * rule, con
   tbuf old, body;
   tb_init(&old, &rule->obj.core->alloc);
   tb_init(&body, &rule->obj.core->alloc);
+  css_lost_list lost;
+  css_lost_init(&lost, &rule->obj.core->alloc);
   if (rule->kind != GMARK_CSSOM_RULE_STYLE) {
-    st = own_body(rule, &body);
+    st = own_body(rule, &body, &lost);
   }
   tbuf header;
   tb_init(&header, &rule->obj.core->alloc);
@@ -365,8 +378,9 @@ GMARK_CSS_Status gmark_cssom_rule_set_selector_text(GMARK_CSSOM_Rule * rule, con
   }
   bool ignored = false;
   if (st == GMARK_CSS_OK) {
-    st = css_rule_replace_own(rule, header.data ? header.data : "", header.len, body.data, body.len, false, NULL, NULL, &ignored, out);
+    st = css_rule_replace_own(rule, header.data ? header.data : "", header.len, body.data, body.len, &lost, false, NULL, NULL, &ignored, out);
   }
+  css_lost_free(&lost);
   tb_free(&old);
   tb_free(&body);
   tb_free(&header);
@@ -409,12 +423,15 @@ GMARK_CSS_Status gmark_cssom_rule_set_key_text(GMARK_CSSOM_Rule * rule, const ch
   }
   tbuf body;
   tb_init(&body, &rule->obj.core->alloc);
-  st = own_body(rule, &body);
+  css_lost_list lost;
+  css_lost_init(&lost, &rule->obj.core->alloc);
+  st = own_body(rule, &body, &lost);
   bool ignored = false;
   if (st == GMARK_CSS_OK) {
-    st = css_rule_replace_own(rule, text ? text : "", length, body.data, body.len, false, NULL, NULL, &ignored, out);
+    st = css_rule_replace_own(rule, text ? text : "", length, body.data, body.len, &lost, false, NULL, NULL, &ignored, out);
   }
   tb_free(&body);
+  css_lost_free(&lost);
   if (st == GMARK_CSS_OK && ignored) {
     /* CSS Animations 1, CSSKeyframeRule.keyText: "On setting, ... if the key list fails to parse, throw a SyntaxError" (both browsers throw: css/cssom/CSSKeyframeRule-keyText.html) */
     out->kind = GMARK_CSSOM_IGNORED_INVALID_SELECTOR;
@@ -904,7 +921,9 @@ static GMARK_CSS_Status set_name_like(css_rule * rule, const attr_row * row, con
   tbuf header, body;
   tb_init(&header, &core->alloc);
   tb_init(&body, &core->alloc);
-  GMARK_CSS_Status st = own_body(rule, &body);
+  css_lost_list lost;
+  css_lost_init(&lost, &core->alloc);
+  GMARK_CSS_Status st = own_body(rule, &body, &lost);
   if (st == GMARK_CSS_OK) {
     if (row->src == SRC_PRELUDE) {
       /* fontFamily of @font-feature-values: the family list as written */
@@ -926,6 +945,7 @@ static GMARK_CSS_Status set_name_like(css_rule * rule, const attr_row * row, con
             *ignored = true;
             tb_free(&header);
             tb_free(&body);
+            css_lost_free(&lost);
             return GMARK_CSS_OK;
           }
         }
@@ -947,10 +967,11 @@ static GMARK_CSS_Status set_name_like(css_rule * rule, const attr_row * row, con
     }
   }
   if (st == GMARK_CSS_OK) {
-    st = css_rule_replace_own(rule, header.data, header.len, body.data, body.len, false, NULL, NULL, ignored, out);
+    st = css_rule_replace_own(rule, header.data, header.len, body.data, body.len, &lost, false, NULL, NULL, ignored, out);
   }
   tb_free(&header);
   tb_free(&body);
+  css_lost_free(&lost);
   return st;
 }
 
@@ -1018,7 +1039,7 @@ GMARK_CSS_Status gmark_cssom_rule_set_attribute(GMARK_CSSOM_Rule * rule, const c
     gmark_css_atrule_free(a);
     if (st == GMARK_CSS_OK) {
       desc_check dc = {row->desc, dl, value_length == 0};
-      st = css_rule_replace_own(rule, header.data, header.len, body.data, body.len, false, desc_present, &dc, &ignored, out);
+      st = css_rule_replace_own(rule, header.data, header.len, body.data, body.len, NULL, false, desc_present, &dc, &ignored, out);
     }
     tb_free(&header);
     tb_free(&body);

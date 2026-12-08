@@ -376,7 +376,7 @@ static GMARK_CSS_Status rewrite(css_rule * rule, map_view * v, const edit * e, G
     st = GMARK_CSS_E_OOM;
   }
   if (st == GMARK_CSS_OK) {
-    st = css_rule_replace_own(rule, header.data, header.len, body.data, body.len, false, check_edit, (void *)e, &ignored, outcome);
+    st = css_rule_replace_own(rule, header.data, header.len, body.data, body.len, NULL, false, check_edit, (void *)e, &ignored, outcome);
   }
   tb_free(&header);
   tb_free(&body);

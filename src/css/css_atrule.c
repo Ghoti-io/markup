@@ -2667,6 +2667,7 @@ GMARK_CSS_Status gmark_css_descriptor_parse(const GMARK_CSS_Registry * registry,
 typedef struct {
   const GMARK_Tree_Sink * sink;
   GMARK_CSS_Status st;
+  css_lost_list * lost;   ///< Where the declarations written with no value are noted (css_pending.h), or NULL.
 } outp;
 
 static void put(outp * o, const char * s, size_t n) {
@@ -2710,7 +2711,16 @@ static void put_declarations(outp * o, const GMARK_CSS_Atrule * a) {
       put(o, a->ds[i].name, a->ds[i].name_len);
     }
     putz(o, ": ");
-    put(o, a->ds[i].text, a->ds[i].text_len);
+    const GMARK_CSS_Property_Value * pv = &a->ds[i].pv;
+    if (pv->pending_from) {
+      /* Values 5: a pending-substitution value is written as the empty string */
+      if (o->lost && !css_lost_add(o->lost, a->ds[i].prop, pv->pending_from, a->ds[i].text, a->ds[i].text_len) && o->st == GMARK_CSS_OK) {
+        o->st = GMARK_CSS_E_OOM;
+      }
+    }
+    else {
+      put(o, a->ds[i].text, a->ds[i].text_len);
+    }
     putz(o, a->ds[i].important ? " !important;" : ";");
   }
 }
@@ -2965,11 +2975,24 @@ static void put_rule(outp * o, const GMARK_CSS_Atrule * a, size_t indent) {
   putz(o, "\n}");
 }
 
-GMARK_CSS_Status css_atrule_serialize_part(const GMARK_CSS_Atrule * rule, bool declarations, const GMARK_Tree_Sink * sink) {
+const GMARK_CSS_Property_Value * css_atrule_pending_value(const GMARK_CSS_Atrule * rule, size_t index) {
+  return rule && index < rule->nds && rule->ds[index].pv.pending_from ? &rule->ds[index].pv : NULL;
+}
+
+GMARK_CSS_Status css_atrule_serialize_lost(const GMARK_CSS_Atrule * rule, const GMARK_Tree_Sink * sink, css_lost_list * lost) {
   if (!rule || !sink || !sink->write) {
     return GMARK_CSS_E_INVALID;
   }
-  outp o = {sink, GMARK_CSS_OK};
+  outp o = {sink, GMARK_CSS_OK, lost};
+  put_rule(&o, rule, 0);
+  return o.st;
+}
+
+GMARK_CSS_Status css_atrule_serialize_part(const GMARK_CSS_Atrule * rule, bool declarations, const GMARK_Tree_Sink * sink, css_lost_list * lost) {
+  if (!rule || !sink || !sink->write) {
+    return GMARK_CSS_E_INVALID;
+  }
+  outp o = {sink, GMARK_CSS_OK, lost};
   if (declarations) {
     put_declarations(&o, rule);
   }
@@ -2983,7 +3006,7 @@ GMARK_CSS_Status css_atrule_serialize_keys(const GMARK_CSS_Atrule * keyframe, co
   if (!keyframe || keyframe->kind != GMARK_CSS_ATRULE_KEYFRAME || !sink || !sink->write) {
     return GMARK_CSS_E_INVALID;
   }
-  outp o = {sink, GMARK_CSS_OK};
+  outp o = {sink, GMARK_CSS_OK, NULL};
   put_keyframe_selectors(&o, keyframe);
   return o.st;
 }
@@ -2992,7 +3015,7 @@ GMARK_CSS_Status gmark_css_atrule_serialize(const GMARK_CSS_Atrule * rule, const
   if (!rule || !sink || !sink->write) {
     return GMARK_CSS_E_INVALID;
   }
-  outp o = {sink, GMARK_CSS_OK};
+  outp o = {sink, GMARK_CSS_OK, NULL};
   put_rule(&o, rule, 0);
   return o.st;
 }

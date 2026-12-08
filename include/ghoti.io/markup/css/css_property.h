@@ -142,6 +142,7 @@ typedef struct {
   GMARK_CSS_Value_Set * set;           ///< VALID and PENDING: the typed value (css_value.h); else NULL. Owned.
   GMARK_CSS_Match_Result match;        ///< What the match measured (zeroed when there was none).
   uint8_t canonical;                   ///< Private: the rule set that writes the value in its canonical form (0: none). Do not set.
+  GMARK_CSS_Property_Id pending_from;  ///< Private: the shorthand a pending longhand takes its value from (0: none). Do not set.
 } GMARK_CSS_Property_Value;
 
 /** @brief Free what a result holds and zero it; a zeroed or NULL result is ignored. */

@@ -193,6 +193,9 @@ GMARK_CSS_Status css_block_push(GMARK_CSS_Declaration_Block * block, GMARK_CSS_P
     bool important, GMARK_CSS_Property_Outcome outcome, GMARK_CSS_Wide_Keyword wide, const GMARK_CSS_Value_Set * set, GMARK_CSS_Property_Id shorthand,
     size_t declaration, uint32_t context);
 
+/// Append a longhand pending on `shorthand`, whose value `set` is (a keyframe's, css_anim_sample.c).
+GMARK_CSS_Status css_block_add_pending(GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id property, const GMARK_CSS_Value_Set * set, GMARK_CSS_Property_Id shorthand);
+
 /// The context of the tree scope the element a block is for is in, which the cascade does not know and the tree-counting functions need (a declaration of an outer tree that reaches an element
 /// of an inner one, through `::part()`, counts nothing of the inner tree's). Set by whoever made the block from a cascade; 0, the document's, for any other; copied by gmark_css_block_clone().
 void css_block_set_tree_context(GMARK_CSS_Declaration_Block * block, uint32_t context);

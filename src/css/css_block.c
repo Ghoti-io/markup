@@ -348,6 +348,7 @@ GMARK_CSS_Status gmark_css_block_add(GMARK_CSS_Declaration_Block * block, const 
     it->outcome = value->outcome;
     it->wide = value->wide;
     it->set = gmark_css_value_set_retain(value->set);
+    it->shorthand = value->pending_from;
     it->declaration = block->next_declaration++;
     block_appended(block);
     return GMARK_CSS_OK;
@@ -449,6 +450,10 @@ GMARK_CSS_Status css_block_push(GMARK_CSS_Declaration_Block * block, GMARK_CSS_P
   }
   block_appended(block);
   return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_block_add_pending(GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id property, const GMARK_CSS_Value_Set * set, GMARK_CSS_Property_Id shorthand) {
+  return css_block_push(block, property, NULL, 0, false, GMARK_CSS_PROP_RESULT_PENDING, (GMARK_CSS_Wide_Keyword)0, set, shorthand, block->next_declaration, 0);
 }
 
 GMARK_CSS_Status gmark_css_block_add_text(GMARK_CSS_Declaration_Block * block, const char * name, size_t name_length, const char * text,
@@ -786,6 +791,10 @@ GMARK_CSS_Status css_block_set_ex(GMARK_CSS_Declaration_Block * block, const GMA
     }
     else {
       st = item_same(block, &block->items[slots[i] - 1], lh.outcome, lh.wide, lh.set, important, &is_same);
+      if (is_same && lh.outcome == GMARK_CSS_PROP_RESULT_PENDING) {
+        /* the same text pending on another shorthand is another value: it is substituted by that shorthand's grammar */
+        is_same = block->items[slots[i] - 1].shorthand == (shorthand ? prop : value->pending_from);
+      }
     }
     same[i] = is_same;
   }
@@ -851,7 +860,7 @@ GMARK_CSS_Status css_block_set_ex(GMARK_CSS_Declaration_Block * block, const GMA
         held->raw_length = 0;
         held->opaque = false;
       }
-      item_replace(held, lh.outcome, lh.wide, lh.set, important, shorthand ? prop : 0, decl);
+      item_replace(held, lh.outcome, lh.wide, lh.set, important, shorthand ? prop : value->pending_from, decl);
     }
     else {
       blk_item * it = &block->items[block->count++];
@@ -861,7 +870,7 @@ GMARK_CSS_Status css_block_set_ex(GMARK_CSS_Declaration_Block * block, const GMA
       it->outcome = lh.outcome;
       it->wide = lh.wide;
       it->set = gmark_css_value_set_retain(lh.set);
-      it->shorthand = shorthand ? prop : 0;
+      it->shorthand = shorthand ? prop : value->pending_from;
       it->declaration = decl;
       block_appended(block);
     }

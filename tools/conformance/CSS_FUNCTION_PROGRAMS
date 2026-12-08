@@ -13,3 +13,4 @@ typed-map	test_css_typed_map.cpp
 typed-computed	test_css_typed_computed.cpp
 sysfont	test_cssom_system_font.cpp
 flattree	test_css_flat_tree.cpp
+pending	test_cssom_pending_longhands.cpp

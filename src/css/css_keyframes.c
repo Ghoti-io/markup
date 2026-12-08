@@ -136,6 +136,7 @@ GMARK_CSS_Status gmark_css_keyframes_from_atrule(const GMARK_CSS_Atrule * rule, 
       p.text.data = ds->text;
       p.text.length = ds->text_len;
       p.set = ds->pv.set;
+      p.shorthand = ds->pv.pending_from;
       for (size_t q = 0; q < np; q++) {
         if (arr[q].name.length == p.name.length && memcmp(arr[q].name.data, p.name.data, p.name.length) == 0) {
           memmove(&arr[q], &arr[q + 1], (np - q - 1) * sizeof *arr);
@@ -191,6 +192,7 @@ GMARK_CSS_Status gmark_css_keyframes_from_atrule(const GMARK_CSS_Atrule * rule, 
         p.text.data = ds->text;
         p.text.length = ds->text_len;
         p.set = ds->pv.set;
+        p.shorthand = ds->pv.pending_from;
         /* a later declaration of a property replaces the earlier one, and takes the place of the later: where a shorthand and a longhand overlap, the order of the declarations decides */
         for (size_t q = 0; q < np; q++) {
           if (arr[q].name.length == p.name.length && memcmp(arr[q].name.data, p.name.data, p.name.length) == 0) {

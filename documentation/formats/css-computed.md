@@ -266,9 +266,11 @@ the styles the document kept.
 
 ## Shorthand longhands that a text cannot say
 
-A longhand left pending by a shorthand (`var()`, a system font) beside a longhand of it set later has no text. The cascade of a style sheet rule that no mutation has touched reads the rule's
-own syntax, and the style of an element with an edited `style` declaration reads the declaration block (`GMARK_CSS_Style_Options::style_attribute_block`), so both keep such longhands. **A
-style sheet rule that was edited through the object model is compiled from its text and does not:** its pending longhands drop out of the style, where browsers keep them.
+A longhand left pending by a shorthand (`var()`, a system font) once the shorthand cannot be written (a longhand of it was set or removed since) has no text: `cssText` writes it with no
+value (`margin-right: ;`). The style keeps it all the same. A style sheet rule that no mutation has touched is compiled from its own syntax; a rule edited through the object model (a style
+rule, nested declarations, a mixin's body, a keyframe) is compiled with what its declaration block holds; and the style of an element with an edited `style` declaration reads that block
+(`GMARK_CSS_Style_Options::style_attribute_block`). What is lost is only what goes through text a caller carries: a `cssText` read and assigned again, to a rule or a declaration, drops
+those longhands, as it does in both browsers. In the keyframes of such a rule, `GMARK_CSS_Keyframe_Property::shorthand` names the shorthand a pending longhand takes its value from.
 
 ## The legacy flexible box
 

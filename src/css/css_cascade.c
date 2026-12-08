@@ -537,7 +537,7 @@ GMARK_CSS_Status gmark_css_candidates_add(GMARK_CSS_Candidates * set, const GMAR
     if (st != GMARK_CSS_OK) {
       return st;
     }
-    push(set, &base, CAND_PROPERTY, value->property, 0, value->outcome, value->wide, value->set, 0, 0, group);
+    push(set, &base, CAND_PROPERTY, value->property, value->pending_from, value->outcome, value->wide, value->set, 0, 0, group);
     set->next_group++;
     return result_done(result, GMARK_CSS_OK);
   }

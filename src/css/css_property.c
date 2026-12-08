@@ -30,6 +30,7 @@
 
 #include <string.h>
 
+#include "css_pending.h"
 #include "css_property_canon.h"
 #include "css_readings.h"
 #include "css_registry_internal.h"
@@ -977,6 +978,17 @@ GMARK_CSS_Status gmark_css_parse_property_declaration(const GMARK_CSS_Registry *
     memset(out, 0, sizeof *out);
     out->outcome = GMARK_CSS_PROP_RESULT_UNKNOWN;
     return GMARK_CSS_E_INVALID;
+  }
+  if (registry && declaration->value_count == 1 && declaration->value && declaration->value[0].kind == CSS_VALUE_PENDING_FROM) {
+    /* a longhand pending on a shorthand, which the library put back into a tree of its own writing (css_pending.h) */
+    const GMARK_CSS_Component_Value * from = &declaration->value[0];
+    const GMARK_Allocator * alloc = options && options->allocator ? options->allocator : css_registry_allocator(registry);
+    const GMARK_CSS_Status made = css_property_pending_text(registry, alloc, from->value.data, from->value.length, out);
+    if (made == GMARK_CSS_OK) {
+      out->property = out->named = gmark_css_registry_find_property(registry, declaration->name.data, declaration->name.length);
+      out->pending_from = (GMARK_CSS_Property_Id)from->delim;
+    }
+    return made;
   }
   GMARK_CSS_Status st = gmark_css_parse_property(registry, declaration->name.data, declaration->name.length, declaration->value,
       declaration->value_count, options, out);

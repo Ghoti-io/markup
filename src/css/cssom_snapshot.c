@@ -28,9 +28,9 @@
  * changed since (`mod` is false: no mutation touched it or a rule inside it, and no compaction left its node without the rules inside) **and its node is what its serialization reads
  * back as** (checked once per rule, see same_shape()), and otherwise the tree of the parse of its own `cssText`, read in the place it is in. So the compile sees exactly the state the
  * object model shows, which is the property `snapshot(live) == compile(serialize(live))`, and a rule whose text is already what the object model writes keeps its spans. The trees of
- * the reparsed rules live for the call. **One exception:** a text cannot say a longhand left pending by a shorthand (`var()`, a system font) once another longhand of it is declared
- * after it, and is written with no value; a rule no mutation has touched is then compiled from its own syntax. A rule a mutation has touched has only its text, and loses such
- * longhands from the style.
+ * the reparsed rules live for the call. A text cannot say a longhand left pending by a shorthand (`var()`, a system font) once the shorthand cannot be written, and writes it with no
+ * value: the writer notes each, and the tree of the parse gets them back (css_pending.h), so a changed rule is compiled with what its declaration block holds. A rule no mutation has
+ * touched that has such longhands is compiled from its own syntax.
  *
  * **Imports.** An `@import` rule holds the sheet it loaded with an owning edge, and the compile's import callback answers with that sheet's snapshot (one level down, to the depth the
  * sheet option allows). The callback is asked in the order of the imports, which is the order of the sources, so a cursor over the sources finds the live rule of the node it is given in
@@ -45,6 +45,7 @@
 #include "css_counter_style_internal.h"
 #include "css_import_layer.h"
 #include "css_internal.h"
+#include "css_pending.h"
 #include "cssom_doc_internal.h"
 #include "cssom_rule_internal.h"
 #include "cssom_typed.h"
@@ -249,44 +250,6 @@ static GMARK_CSS_Status same_shape(css_core * core, const GMARK_CSS_Rule * a, co
   return st;
 }
 
-/// Whether a declaration of the list has no value and is not a custom property: what the object model writes for a longhand left pending by a shorthand that it cannot write
-/// (css_block_text_lost()). No authored declaration of that form is ever in a block.
-static bool run_lost(const GMARK_CSS_Declaration * d, size_t n) {
-  for (size_t i = 0; i < n; i++) {
-    if (d[i].value_count == 0 && !(d[i].name.length >= 2 && d[i].name.data[0] == '-' && d[i].name.data[1] == '-')) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/// Whether the serialization `tree` of a rule says less than the rule holds, anywhere in it. No recursion on the C stack.
-static GMARK_CSS_Status text_lost(css_core * core, const GMARK_CSS_Rule * root, bool * lost) {
-  shape sh;
-  memset(&sh, 0, sizeof sh);
-  sh.alloc = &core->alloc;
-  *lost = false;
-  GMARK_CSS_Status st = push_pair(&sh, root, root);
-  while (st == GMARK_CSS_OK && !*lost && sh.sp) {
-    const GMARK_CSS_Rule * x = sh.stack[--sh.sp].a;
-    *lost = run_lost(x->declarations, x->declaration_count);
-    for (size_t i = 0; st == GMARK_CSS_OK && i < x->rule_count; i++) {
-      st = push_pair(&sh, &x->rules[i], &x->rules[i]);
-    }
-    for (size_t i = 0; st == GMARK_CSS_OK && !*lost && i < x->content_count; i++) {
-      const GMARK_CSS_Block_Item * item = &x->contents[i];
-      if (item->kind == GMARK_CSS_ITEM_RULE) {
-        st = push_pair(&sh, item->rule, item->rule);
-      }
-      else {
-        *lost = run_lost(item->declarations, item->declaration_count);
-      }
-    }
-  }
-  gmark_allocator_free(&core->alloc, sh.stack);
-  return st;
-}
-
 /* ---- the sources ----------------------------------------------------------------------------------------------------------------------------- */
 
 typedef struct {
@@ -312,13 +275,17 @@ static void ctx_free(snap_ctx * c) {
   memset(c, 0, sizeof *c);
 }
 
-/// The tree of the parse of the rule's own `cssText`, read in the place the rule is in.
-static GMARK_CSS_Status reparse(snap_ctx * c, css_rule * r, GMARK_CSS_Rule_Source * out) {
+/// The tree of the parse of the rule's own `cssText`, read in the place the rule is in, with the longhands the text can only write empty put back (css_pending.h). `*lost`, when asked for,
+/// says whether there were any.
+static GMARK_CSS_Status reparse(snap_ctx * c, css_rule * r, GMARK_CSS_Rule_Source * out, bool * lost) {
   css_core * core = c->core;
   char * text = NULL;
   size_t length = 0;
-  GMARK_CSS_Status st = gmark_cssom_rule_css_text(r, &text, &length);
+  css_lost_list pending;
+  css_lost_init(&pending, &core->alloc);
+  GMARK_CSS_Status st = css_rule_text_pending(r, &text, &length, &pending);
   if (st != GMARK_CSS_OK) {
+    css_lost_free(&pending);
     return st;
   }
   css_insert_ctx ctx;
@@ -329,11 +296,21 @@ static GMARK_CSS_Status reparse(snap_ctx * c, css_rule * r, GMARK_CSS_Rule_Sourc
   bool syntax = false;
   st = css_parse_inserted(core, &ctx, text, length, &tree, &syntax);
   gmark_cssom_buffer_free(&core->alloc, text);
+  if (st == GMARK_CSS_OK && syntax) {
+    st = GMARK_CSS_E_INTERNAL;   /* the serialization of a rule is a fixed point of the parse; not reaching it is a defect */
+  }
+  else if (st == GMARK_CSS_OK) {
+    st = css_pending_patch(core->registry, tree, &pending);
+    if (st != GMARK_CSS_OK) {
+      gmark_css_tree_free(tree);
+    }
+  }
+  if (lost) {
+    *lost = pending.count != 0;
+  }
+  css_lost_free(&pending);
   if (st != GMARK_CSS_OK) {
     return st;
-  }
-  if (syntax) {
-    return GMARK_CSS_E_INTERNAL;   /* the serialization of a rule is a fixed point of the parse; not reaching it is a defect */
   }
   c->trees[c->ntrees++] = tree;
   out->tree = tree;
@@ -365,16 +342,15 @@ static GMARK_CSS_Status build_sources(snap_ctx * c, css_sheet * sheet) {
     const bool own = !r->mod && r->node && r->source && r->source->tree && r->canon != CANON_NO;
     if (own && r->canon == CANON_UNKNOWN) {
       /* once, for a rule that has not been changed: is its own syntax what its serialization reads back as? */
-      GMARK_CSS_Status st = reparse(c, r, &c->sources[i]);
+      bool lost = false;
+      GMARK_CSS_Status st = reparse(c, r, &c->sources[i], &lost);
       if (st != GMARK_CSS_OK) {
         return st;
       }
       bool same = false;
       st = same_shape(core, r->node, c->sources[i].rule, &same);
-      if (st == GMARK_CSS_OK && !same) {
-        /* a text that cannot say what the rule holds (`margin: var(--m); margin-top: 1px`) is not what the rule, which no mutation has touched, is: its own syntax is */
-        st = text_lost(core, c->sources[i].rule, &same);
-      }
+      /* a text that cannot say what the rule holds (`margin: var(--m); margin-top: 1px`) does not read back as the syntax does; the syntax of a rule no mutation has touched is what it is */
+      same = same || lost;
       if (st != GMARK_CSS_OK) {
         return st;
       }
@@ -393,7 +369,7 @@ static GMARK_CSS_Status build_sources(snap_ctx * c, css_sheet * sheet) {
       core->counters.snapshot_rules_reused++;
     }
     else {
-      const GMARK_CSS_Status st = reparse(c, r, &c->sources[i]);
+      const GMARK_CSS_Status st = reparse(c, r, &c->sources[i], NULL);
       if (st != GMARK_CSS_OK) {
         return st;
       }
@@ -459,7 +435,7 @@ static GMARK_CSS_Status gather_nodes(css_core * core, css_sheet * sheet, holds_f
     }
     GMARK_CSS_Rule_Source src;
     memset(&src, 0, sizeof src);
-    st = reparse(c, r, &src);
+    st = reparse(c, r, &src, NULL);
     if (st == GMARK_CSS_OK) {
       nodes[n++] = src.rule;
     }

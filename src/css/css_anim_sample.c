@@ -727,7 +727,12 @@ static GMARK_CSS_Status frame_style(sampler * s, entry * e, size_t f, const GMAR
     }
     GMARK_CSS_Property_Outcome outcome;
     const size_t mark = css_block_mark(b);
-    st = add_declaration(s, b, p->name.data, p->name.length, p->text.data, p->text.length, &outcome);
+    if (p->shorthand) {
+      st = css_block_add_pending(b, p->property, p->set, p->shorthand);   /* its text is the shorthand's, not a value of the longhand */
+    }
+    else {
+      st = add_declaration(s, b, p->name.data, p->name.length, p->text.data, p->text.length, &outcome);
+    }
     css_block_set_context_since(b, mark, e->kf_context);   /* the declarations of a keyframe refer to the names of the tree scope of the `@keyframes` rule */
   }
   if (st == GMARK_CSS_OK) {
