@@ -2413,18 +2413,16 @@ void css_st_font_query_of(const GMARK_CSS_Computed_Style * style, double size_px
   }
   if (cc->pid[CSS_P_FONT_STYLE]) {
     const GMARK_CSS_Value * v = gmark_css_value_set_root(style->vals[cc->pid[CSS_P_FONT_STYLE] - 1]);
-    if (v && v->kind == GMARK_CSS_VAL_KEYWORD) {
-      q->style = css_val_is_keyword(v, "italic") ? GMARK_CSS_FONT_STYLE_ITALIC
-          : css_val_is_keyword(v, "oblique") ? GMARK_CSS_FONT_STYLE_OBLIQUE
-          : css_val_is_keyword(v, "left") ? GMARK_CSS_FONT_STYLE_LEFT
-          : css_val_is_keyword(v, "right") ? GMARK_CSS_FONT_STYLE_RIGHT : GMARK_CSS_FONT_STYLE_NORMAL;
-    }
-    else if (v && v->kind == GMARK_CSS_VAL_LIST && v->child_count >= 1) {
-      q->style = GMARK_CSS_FONT_STYLE_OBLIQUE;   /* the one keyword that takes an angle */
-      if (v->child_count >= 2 && v->children[1].kind == GMARK_CSS_VAL_DIMENSION) {
-        q->has_oblique_angle = true;
-        q->oblique_degrees = v->children[1].number;
-      }
+    /* the computed value is a keyword, or a list of `oblique` and, if one was specified, its angle */
+    const bool list = v && v->kind == GMARK_CSS_VAL_LIST && v->child_count >= 1;
+    const GMARK_CSS_Value * word = list ? &v->children[0] : v;
+    q->style = css_val_is_keyword(word, "italic") ? GMARK_CSS_FONT_STYLE_ITALIC
+        : css_val_is_keyword(word, "oblique") ? GMARK_CSS_FONT_STYLE_OBLIQUE
+        : css_val_is_keyword(word, "left") ? GMARK_CSS_FONT_STYLE_LEFT
+        : css_val_is_keyword(word, "right") ? GMARK_CSS_FONT_STYLE_RIGHT : GMARK_CSS_FONT_STYLE_NORMAL;
+    if (list && v->child_count >= 2 && v->children[1].kind == GMARK_CSS_VAL_DIMENSION) {
+      q->has_oblique_angle = true;
+      q->oblique_degrees = v->children[1].number;
     }
   }
 }

@@ -637,6 +637,6 @@ nested-pseudo-taken-by-getcomputedstyle	cssom_computed.c	good = good && links >=
 nested-pseudo-keyed-as-the-element	cssom_computed.c	    buf[n] = '\0';\n    *key = buf;\n    *length = n;	    buf[n] = '\0';\n    *key = "";\n    *length = 0;	transition
 nested-pseudo-not-cancelled-with-what-it-is-on	cssom_computed.c	if (e->element != element || (key && !itself && !on_it)) {	if (e->element != element || (key && !itself && !(on_it && 0))) {	transition
 nested-marker-generated-without-a-list-item	cssom_computed.c	      *not_generated = !display_is_list_item(core, originating);	      *not_generated = false;	transition
-font-query-takes-oblique-for-italic	css_compute.c	: css_val_is_keyword(v, "oblique") ? GMARK_CSS_FONT_STYLE_OBLIQUE	: css_val_is_keyword(v, "oblique") ? GMARK_CSS_FONT_STYLE_ITALIC	fontassumed
+font-query-takes-oblique-for-italic	css_compute.c	: css_val_is_keyword(word, "oblique") ? GMARK_CSS_FONT_STYLE_OBLIQUE	: css_val_is_keyword(word, "oblique") ? GMARK_CSS_FONT_STYLE_ITALIC	fontassumed
 font-query-root-forgets-the-oblique-angle	css_compute_units.c	      q->has_oblique_angle = r->has_oblique_angle;\n		fontassumed
 font-query-root-forgets-the-writing-mode	css_compute_units.c	      q->writing_mode = r->writing_mode;\n		fontassumed
