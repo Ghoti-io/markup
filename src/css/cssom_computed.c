@@ -2755,19 +2755,7 @@ static bool ascii_ieq(const char * a, const char * lower, size_t n) {
 
 /// Whether `display` computes to a list item (`list-item`, alone or among the keywords of the two-value form).
 static bool display_is_list_item(css_core * core, const GMARK_CSS_Computed_Style * style) {
-  const GMARK_CSS_Property_Id display = gmark_css_registry_find_property(core->registry, "display", 7);
-  const GMARK_CSS_Value * root = display ? gmark_css_computed_root(style, display) : NULL;
-  if (!root) {
-    return false;
-  }
-  const size_t n = root->kind == GMARK_CSS_VAL_LIST ? root->child_count : 1;
-  for (size_t i = 0; i < n; i++) {
-    const GMARK_CSS_Value * v = root->kind == GMARK_CSS_VAL_LIST ? &root->children[i] : root;
-    if (v->kind == GMARK_CSS_VAL_KEYWORD && v->text.length == 9 && memcmp(v->text.data, "list-item", 9) == 0) {
-      return true;
-    }
-  }
-  return false;
+  return css_computed_is_list_item(style, gmark_css_registry_find_property(core->registry, "display", 7));
 }
 
 /// Whether a pseudo-element is not generated, so that it is not being rendered and its running transitions are cancelled ("implementations must also cancel any running transitions on elements that are

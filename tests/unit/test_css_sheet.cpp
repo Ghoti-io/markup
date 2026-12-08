@@ -1102,6 +1102,58 @@ TEST(CssSheetStyle, APseudoElementsEntriesComeFromTheSameCall) {
   gmark_css_compute_context_free(cc);
 }
 
+/* Lists 3: the `content` of the `::marker` of what is not a list item computes to `none`. The marker of `::before::marker` is the pseudo-element's, so the style given as the parent says
+   what it is; with no parent style nothing says, and the declared value stays. */
+TEST(CssSheetStyle, TheMarkerAsksItsParentStyleWhetherItIsAListItem) {
+  Compiled c("p::before { content: 'b' } p.item::before { display: list-item } p::before::marker { content: 'm' } p::marker { content: 'm' }");
+  ASSERT_EQ(c.st, GMARK_CSS_OK);
+  Page pg;
+  const int plain = pg.t.add(0, "p");
+  const int item = pg.t.add(0, "p", "", {"item"});
+  pg.open();
+  Index ix;
+  ASSERT_EQ(ix.add(c), GMARK_CSS_OK);
+  ASSERT_EQ(ix.freeze(), GMARK_CSS_OK);
+  GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
+  co.elements = &pg.t.table;
+  GMARK_CSS_Compute_Context * cc = nullptr;
+  ASSERT_EQ(gmark_css_compute_context_new(R(), nullptr, &co, &cc, nullptr), GMARK_CSS_OK);
+  const auto content = [&](int element, const char * pseudo, const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Computed_Style ** keep) {
+    GMARK_CSS_Selector_List * list = nullptr;
+    EXPECT_EQ(gmark_css_selector_parse(pseudo, std::strlen(pseudo), nullptr, &list, nullptr), GMARK_CSS_OK);
+    GMARK_CSS_Style_Options so = gmark_css_style_options_default();
+    so.rules = ix.x;
+    so.match = pg.ctx;
+    so.pseudo = list;
+    GMARK_CSS_Computed_Style * s = nullptr;
+    EXPECT_EQ(gmark_css_style_compute(cc, synth::Tree::H(element), parent, nullptr, 0, &so, &s, nullptr), GMARK_CSS_OK) << pseudo;
+    const GMARK_CSS_Value * v = s ? gmark_css_computed_root(s, find(R(), "content")) : nullptr;
+    /* a keyword says itself; anything else is the declared string, kept */
+    const std::string out = !v ? std::string() : v->kind == GMARK_CSS_VAL_KEYWORD ? std::string(v->text.data, v->text.length) : std::string("kept");
+    if (keep) {
+      *keep = s;
+    }
+    else {
+      gmark_css_computed_free(s);
+    }
+    return out;
+  };
+  for (int element : {plain, item}) {
+    GMARK_CSS_Style_Options so = gmark_css_style_options_default();
+    so.rules = ix.x;
+    so.match = pg.ctx;
+    GMARK_CSS_Computed_Style *es = nullptr, *bs = nullptr;
+    ASSERT_EQ(gmark_css_style_compute(cc, synth::Tree::H(element), nullptr, nullptr, 0, &so, &es, nullptr), GMARK_CSS_OK);
+    content(element, "::before", es, &bs);
+    EXPECT_EQ(content(element, "::marker", es, nullptr), "none") << "neither element is a list item";
+    EXPECT_EQ(content(element, "::before::marker", bs, nullptr), element == item ? "kept" : "none") << "only the second ::before is a list item";
+    EXPECT_EQ(content(element, "::marker", nullptr, nullptr), "kept") << "no parent style: nothing to ask";
+    gmark_css_computed_free(es);
+    gmark_css_computed_free(bs);
+  }
+  gmark_css_compute_context_free(cc);
+}
+
 TEST(CssSheetShadow, TheHostIsTheParentOfTheTopOfItsShadowTreeForTheCompoundsThatNameIt) {
   /* Scoping 1: `:host > *` and `:host p` select inside the shadow tree; a compound that does not name :host never matches the host from inside. */
   Compiled inner(":host > span { color: red } :host p { background-color: blue } x-host > span { margin-top: 3px } :host(.k) > span { margin-left: 4px } div :host { padding-left: 5px } "

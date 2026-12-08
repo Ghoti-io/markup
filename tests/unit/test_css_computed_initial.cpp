@@ -972,7 +972,7 @@ const char * kSheet =
     "#a{width:2em;margin-top:calc(1px - 1px);color:red;background-color:transparent;overflow-y:hidden;font-family:serif;transform:none}"
     "#b{display:inline;position:absolute;margin-left:5px;border-top-style:solid;border-top-width:3px;opacity:calc(0.5 + 0.5)}"
     "#c{display:block;font-size:medium;list-style-type:disc;background-position:left top}"
-    ".f{display:flex} .f>span{display:inline} #n::before{color:red} #n::after{content:\"x\"} #n{width:10px}"
+    ".f{display:flex} .f>span{display:inline} #n::marker{content:\"z\"} #n::before{color:red} #n::after{content:\"x\"} #n{width:10px}"
     "</style></head><body><div id=a>a</div><div id=b>b</div><div id=c>c</div>"
     "<div class=f><span id=s>s</span><div id=u>u</div></div><div id=n>n</div></body></html>";
 
@@ -1031,6 +1031,7 @@ TEST(CssComputedInitial, TheContentOfAPseudoElementThatIsNormalIsNone) {
   EXPECT_TRUE(d.initial("#n", "content")) << "an element: normal";
   EXPECT_TRUE(d.initial("#n", "content", "::before")) << "::before with no content computes `none`, which is its initial value";
   EXPECT_FALSE(d.initial("#n", "content", "::after")) << "a string";
+  EXPECT_TRUE(d.initial("#n", "content", "::marker")) << "the marker of what is not a list item computes `none` whatever is declared";
   EXPECT_TRUE(d.initial("#n", "width", "::before"));
   EXPECT_FALSE(d.initial("#n", "color", "::before"));
   EXPECT_FALSE(d.initial("#n", "width"));

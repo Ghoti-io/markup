@@ -320,7 +320,9 @@ GMARK_API GMARK_CSS_Style_Options gmark_css_style_options_default(void);
  * @param context The context (css_computed.h). Not NULL.
  * @param element The element, as the context's element interface knows it (also passed to the environment's callbacks that take one). NULL is allowed only
  *   when the options read no attribute.
- * @param parent_style The computed style of the inheritance parent, or NULL for the root of inheritance. It must come from the same context.
+ * @param parent_style The computed style of the inheritance parent, or NULL for the root of inheritance. It must come from the same context. For a pseudo-element it is the style of what it
+ *   originates from (the element; for `::before::marker` the `::before`), which is also what says whether a `::marker` exists: the `content` of the marker of what is not a list item
+ *   computes to `none` (CSS Lists 3), and with NULL the declared value stays.
  * @param entries More declaration lists, or NULL with a count of 0.
  * @param count Their number.
  * @param options NULL for gmark_css_style_options_default().

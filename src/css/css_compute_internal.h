@@ -247,7 +247,7 @@ struct GMARK_CSS_Computed_Style {
   GMARK_CSS_Value_Set ** vals;         ///< A set (retained) for every property; NULL where none.
   GMARK_CSS_Value_Set ** pinit;        ///< `npinit` sets (retained; they follow `vals` in the same allocation): for each property whose computed initial value depends on the inheritance parent (css_pmeta::parent_initial) its computed initial value in the context this style computed it in, NULL where none. A style does not keep its parent.
   size_t npinit;
-  bool content_initial_none;           ///< The style is a `::before` or `::after`: the computed initial value of `content` is `none` (css_style.c), not `normal`.
+  bool content_initial_none;           ///< The style is a `::before`, a `::after` or the `::marker` of what is not a list item: the computed initial value of `content` is `none` (css_style.c), not `normal`.
   GMARK_CSS_Flow flow;
   uint32_t animation_context;          ///< The context of the tree scope whose `@keyframes` the `animation-name` of the style refers to (the declaration's: GMARK_CSS_Declaration_Item::context); 0 when none is declared.
   uint32_t * decl_context;             ///< For each property the context of the tree scope whose tree-scoped names the value refers to (GMARK_CSS_Declaration_Item::context of the declaration that gave it, or its parent's for an inherited value), or NULL while every one is 0 (no shadow tree is involved: nothing is allocated then). `n` entries.
@@ -338,6 +338,9 @@ GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * con
 /// Whether the sizes of the query container of the element can be had at all (a `container_size` callback, or a resolver that can answer both axes): what a color channel asks first,
 /// because a color whose channel cannot be computed is left as written rather than failing the style.
 bool css_st_cq_available(css_state * st);
+
+/// Whether the computed `display` (the property `display`; 0: false) of the style has the list-item flag, which is what makes its element have a marker box (CSS Lists 3).
+bool css_computed_is_list_item(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id display);
 
 /// Whether the style computation of these options is of a document in quirks mode: the match context's mode where the caller gave one, else the options' own.
 bool css_style_options_quirks(const GMARK_CSS_Style_Options * options);

@@ -502,7 +502,8 @@ is `block` has `display` at its initial value, a child of a flex container with 
 block` has not. The initial `justify-items`, `legacy`, is the parent's value when that holds `legacy`; the initial `color` is the color of the
 scheme the element uses; a member of a position group (`background-position-inline`) says the slot's initial value in its own words (`end 0%` in
 a right-to-left flow is the initial position); and the `content` of a `::before` or `::after` is initial as `none`, which is what a `normal` there
-computes to. A style keeps what it needs of its parent for this (a few sets, never the parent), so the answer does not depend on whether the
+computes to, as is that of a `::marker` whose originating element (or pseudo-element) is not a list item, where every value computes to `none` (CSS Lists 3: "on any other element, the
+::marker pseudo-element's content property must compute to none"; Chromium 156 and Firefox 158 keep the declared value, the served text decides). A style keeps what it needs of its parent for this (a few sets, never the parent), so the answer does not depend on whether the
 parent is still there.
 
 **What "equal" means.** Two computed values are equal when they are the same computed value as the library writes it

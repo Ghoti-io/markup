@@ -594,16 +594,45 @@ static bool is_before_after(const GMARK_CSS_Selector_List * pseudo) {
   return (s->name.length == 6 && memcmp(s->name.data, "before", 6) == 0) || (s->name.length == 5 && memcmp(s->name.data, "after", 5) == 0);
 }
 
-/// The computed value of `content` of ::before and ::after that is `normal` is `none`: both browsers answer so (css/css-content/computed-value.html: "initial computed value of content
-/// for elements is not none", where the pseudo-element's is).
-static GMARK_CSS_Status content_normal_is_none(const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Computed_Style * style) {
+/// Whether the pseudo-element list ends in `::marker` (`::marker`, `::before::marker`, `::after::marker`).
+static bool is_marker(const GMARK_CSS_Selector_List * pseudo) {
+  if (!pseudo || pseudo->count != 1 || !pseudo->complex[0].compound_count) {
+    return false;
+  }
+  const GMARK_CSS_Compound * c = &pseudo->complex[0].compounds[pseudo->complex[0].compound_count - 1];
+  if (!c->simple_count) {
+    return false;
+  }
+  const GMARK_CSS_Simple * s = &c->simples[c->simple_count - 1];
+  return s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && s->name.length == 6 && memcmp(s->name.data, "marker", 6) == 0;
+}
+
+bool css_computed_is_list_item(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id display) {
+  const GMARK_CSS_Value * root = display ? gmark_css_computed_root(style, display) : NULL;
+  if (!root) {
+    return false;
+  }
+  const size_t n = root->kind == GMARK_CSS_VAL_LIST ? root->child_count : 1;
+  for (size_t i = 0; i < n; i++) {
+    const GMARK_CSS_Value * v = root->kind == GMARK_CSS_VAL_LIST ? &root->children[i] : root;
+    if (v->kind == GMARK_CSS_VAL_KEYWORD && v->text.length == 9 && memcmp(v->text.data, "list-item", 9) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// The pseudo-elements whose `content` has `none` for its computed initial value. For ::before and ::after (`every` false) a `normal` is `none`: both browsers answer so
+/// (css/css-content/computed-value.html: "initial computed value of content for elements is not none", where the pseudo-element's is). For the `::marker` of what is not a list item
+/// (`every` true) every value is: "Marker boxes only exist for list items: on any other element, the ::marker pseudo-element's content property must compute to none" (CSS Lists 3).
+static GMARK_CSS_Status content_computes_to_none(const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Computed_Style * style, bool every) {
   const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(cc->registry, "content", 7);
   if (!id || id > cc->nprops || id > style->n || !cc->content_none) {
     return GMARK_CSS_OK;
   }
   /* the value of the initial `normal` here is `none` (gmark_css_computed_is_initial() compares against that) */
   style->content_initial_none = true;
-  if (!css_val_is_keyword(gmark_css_value_set_root(style->vals[id - 1]), "normal")) {
+  if (!every && !css_val_is_keyword(gmark_css_value_set_root(style->vals[id - 1]), "normal")) {
     return GMARK_CSS_OK;
   }
   gmark_css_value_set_free(style->vals[id - 1]);
@@ -1019,8 +1048,10 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
     }
   }
   css_roll_set_free(&context->alloc, &roll);
-  if (st == GMARK_CSS_OK && !*again && is_before_after(options->pseudo)) {
-    st = content_normal_is_none(context, style);
+  /* the originating element (or, for `::before::marker`, the pseudo-element) is the inheritance parent: without its style nothing says what it is, and the value stays */
+  const bool no_marker = parent_style && is_marker(options->pseudo) && !css_computed_is_list_item(parent_style, context->pid[CSS_P_DISPLAY]);
+  if (st == GMARK_CSS_OK && !*again && (is_before_after(options->pseudo) || no_marker)) {
+    st = content_computes_to_none(context, style, no_marker);
     if (st != GMARK_CSS_OK) {
       gmark_css_computed_free(style);
       style = NULL;

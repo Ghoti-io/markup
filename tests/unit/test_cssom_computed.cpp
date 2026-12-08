@@ -179,6 +179,28 @@ TEST(CssomComputed, APseudoElementArgumentThatIsNotOneIsEmptyAndAStringWithoutAC
   }
 }
 
+/* Lists 3: "Marker boxes only exist for list items: on any other element, the ::marker pseudo-element's content property must compute to none, which suppresses its creation." Neither
+   browser computes it so (both answer the declared string, and `normal` with no rule); the served text decides. What is a list item is the computed `display`, so an element whose
+   `display` is `none` or `contents` has none, whatever it is called. */
+TEST(CssomComputed, TheContentOfTheMarkerOfWhatIsNotAListItemComputesToNone) {
+  Cs m("<!DOCTYPE html><html><head><style>"
+       "#li, #both, #flow { display: list-item } #both { display: inline list-item } #flow { display: flow-root list-item } #gone { display: none } #boxless { display: contents }"
+       ".q::marker { content: 'q' }"
+       "</style></head><body><div id=li class=q></div><div id=both class=q></div><div id=flow class=q></div><div id=bare style='display: list-item'></div>"
+       "<div id=block class=q></div><div id=plain></div><div id=gone class=q></div><div id=boxless class=q></div></body></html>");
+  auto content = [&](const char * element) {
+    Decl d = m.computed(element, "::marker");
+    return get(d.d, "content");
+  };
+  for (const char * item : {"#li", "#both", "#flow"}) {
+    EXPECT_EQ(content(item), "\"q\"") << item << " is a list item";
+  }
+  EXPECT_EQ(content("#bare"), "normal") << "a list item with no rule keeps normal";
+  for (const char * other : {"#block", "#plain", "#gone", "#boxless"}) {
+    EXPECT_EQ(content(other), "none") << other << " is no list item";
+  }
+}
+
 /* Pseudo-Elements 4, "Styling the ::first-line Pseudo-element": "The following CSS properties apply to a ::first-line pseudo-element: all font properties ... the 'color' and 'opacity'
    properties ... all background properties ... any typesetting properties that apply to inline elements ... all text decoration properties", and "User agents may apply other properties
    as well except for the following excluded properties: writing-mode, direction, text-orientation"; "Styling the First-Letter Pseudo-elements": "margin and padding properties" and "border
@@ -579,7 +601,7 @@ TEST(CssomComputed, AHighlightTakesTheValueOfAnUnsupportedPropertyFromTheOrigina
    specified value is `normal`, and an element's own is `normal`. CSS Content is not among the pinned drafts; Chromium 156 and Firefox 158 both answer so. */
 TEST(CssomComputed, TheContentOfBeforeAndAfterThatIsNormalComputesToNone) {
   Cs m("<!DOCTYPE html><html><head><style>"
-       "#b::before { content: normal; } #c::after { content: 'x'; } #d::marker { content: normal; }"
+       "#b::before { content: normal; } #c::after { content: 'x'; } #d { display: list-item } #d::marker { content: normal; }"
        "</style></head><body><div id=a></div><div id=b></div><div id=c></div><div id=d></div></body></html>");
   auto read = [&](const char * element, const char * pseudo) {
     Decl d = m.computed(element, pseudo);
