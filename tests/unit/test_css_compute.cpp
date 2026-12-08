@@ -255,12 +255,25 @@ TEST(CssCompute, ViewportLengthsAreAgainstTheEnvironmentSmallLargeAndDynamic) {
     {"", "width: 10vmax", "width", "50px"},
     {"", "width: 10svmin", "width", "20px"},
     {"", "width: 10dvmax", "width", "40px"},
-    {"", "width: 10vi", "width", "50px"},                                          // the inline axis of the root: horizontal
+    {"", "width: 10vi", "width", "50px"},                                          // the element's inline axis: horizontal
     {"", "width: 10vb", "width", "40px"},
+    // vi and vb are in the box's own inline and block axes (Values 4), not the root's
+    {"", "writing-mode: vertical-rl; width: 10vi", "width", "40px"},
+    {"", "writing-mode: sideways-lr; width: 10vb", "width", "50px"},
+    {"writing-mode: vertical-rl", "writing-mode: horizontal-tb; width: 10vi", "width", "50px"},
+    {"writing-mode: vertical-rl", "width: 10svi", "width", "20px"},                 // inherited
+    {"", "font-size: 10vi; writing-mode: vertical-lr", "font-size", "40px"},        // the writing mode is computed first
   }, &env);
-  // a vertical root writing mode swaps vi and vb
+  // a vertical writing mode swaps vi and vb
   EXPECT_EQ(root_computed("writing-mode: vertical-rl; width: 10vi", "width", &env), "40px");
   EXPECT_EQ(root_computed("writing-mode: vertical-rl; width: 10vb", "width", &env), "50px");
+  // with no query container, cqi and cqb are the small viewport on that axis of the element
+  env.container_size = [](void *, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis, double *) { return false; };
+  run_cases({
+    {"", "width: 10cqi", "width", "30px"},
+    {"", "writing-mode: vertical-rl; width: 10cqi", "width", "20px"},
+    {"writing-mode: vertical-rl", "writing-mode: horizontal-tb; width: 10cqb", "width", "20px"},
+  }, &env);
 }
 
 TEST(CssCompute, AnglesAreInDegreesTimesInSecondsFrequenciesInHertzAndResolutionsInDppx) {

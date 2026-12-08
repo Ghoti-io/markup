@@ -279,10 +279,9 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
   default:
     break;
   }
-  /* the inline and block axes of the viewport are those of the root element's writing mode; min and max are of both axes */
-  const GMARK_CSS_Writing_Mode root_mode = st->style->root.valid ? st->style->root.writing_mode
-      : (st->parent && st->parent->root.valid ? st->parent->root.writing_mode : st->style->flow.writing_mode);
-  const bool root_vertical = root_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
+  /* the inline and block axes of `vi` and `vb` are the box's own (Values 4, "The Various Viewport-relative Units": "in the box's inline axis"; the summary table that names the root element's is
+     informative, and the change list says the units were switched to the writing mode of the element); the flow is computed before every property that takes a length. min and max are of both axes */
+  const bool vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
   const GMARK_CSS_Size * vp = NULL;
   int kind = 0; /* 0 inline, 1 block, 2 min, 3 max */
   switch (unit) {
@@ -303,8 +302,8 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
   if (vp) {
     const double w = vp->width, h = vp->height;
     switch (kind) {
-    case 0: *num = root_vertical ? h : w; break;
-    case 1: *num = root_vertical ? w : h; break;
+    case 0: *num = vertical ? h : w; break;
+    case 1: *num = vertical ? w : h; break;
     case 2: *num = w < h ? w : h; break;
     default: *num = w < h ? h : w; break;
     }
@@ -352,7 +351,7 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
     if (!found) {
       /* "If no eligible query container is available, then use the small viewport size for that axis" (Conditional 5, "Container Relative Lengths") */
       const bool vertical_axis = axes[i] == GMARK_CSS_CONTAINER_HEIGHT ||
-          (axes[i] == GMARK_CSS_CONTAINER_INLINE && root_vertical) || (axes[i] == GMARK_CSS_CONTAINER_BLOCK && !root_vertical);
+          (axes[i] == GMARK_CSS_CONTAINER_INLINE && vertical) || (axes[i] == GMARK_CSS_CONTAINER_BLOCK && !vertical);
       size = vertical_axis ? env->small_viewport.height : env->small_viewport.width;
     }
     else if (!css_callback_length_ok(size)) {
