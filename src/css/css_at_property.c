@@ -26,10 +26,12 @@
  * `@property` rules (css_at_property.h).
  */
 
+#include <ghoti.io/cutil/atomic.h>
 #include <ghoti.io/markup/css.h>
 #include <ghoti.io/markup/css/css_at_property.h>
 #include <ghoti.io/markup/css/css_layer.h>
 
+#include <stdint.h>
 #include <string.h>
 
 #include "css_atrule_internal.h"
@@ -59,6 +61,7 @@ typedef struct {
 } diag_rec;
 
 struct GMARK_CSS_At_Property_Set {
+  GCU_Atomic_Int refs;                 ///< The caller (until gmark_css_at_property_set_free()) and every compute context made with the set.
   GMARK_Allocator alloc;
   const GMARK_CSS_Registry * registry;
   GMARK_CSS_At_Property_Options opt;
@@ -97,6 +100,7 @@ GMARK_CSS_Status gmark_css_at_property_set_new(const GMARK_CSS_Registry * regist
   if (!s) {
     return GMARK_CSS_E_OOM;
   }
+  gcu_atomic_int_init(&s->refs, 1);
   s->alloc = a;
   s->registry = registry;
   if (options) {
@@ -112,8 +116,15 @@ GMARK_CSS_Status gmark_css_at_property_set_new(const GMARK_CSS_Registry * regist
   return GMARK_CSS_OK;
 }
 
+const GMARK_CSS_At_Property_Set * css_at_property_set_retain(const GMARK_CSS_At_Property_Set * s) {
+  if (s) {
+    (void)gcu_atomic_int_fetch_add(&((GMARK_CSS_At_Property_Set *)(uintptr_t)s)->refs, 1);
+  }
+  return s;
+}
+
 void gmark_css_at_property_set_free(GMARK_CSS_At_Property_Set * s) {
-  if (!s) {
+  if (!s || gcu_atomic_int_fetch_sub(&s->refs, 1) != 1) {
     return;
   }
   GMARK_Allocator a = s->alloc;

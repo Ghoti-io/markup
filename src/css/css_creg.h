@@ -115,6 +115,9 @@ GMARK_CSS_Status css_creg_independent(const GMARK_Allocator * alloc, const GMARK
 /// Whether a string is a custom property name string: it begins `--` and has something after.
 bool css_creg_name_ok(const char * name, size_t length);
 
+/// One more owner of a set (NULL for NULL): a compute context made with it, which gives its share back with gmark_css_at_property_set_free().
+const GMARK_CSS_At_Property_Set * css_at_property_set_retain(const GMARK_CSS_At_Property_Set * set);
+
 /// The registrations of the rules of a set (NULL for NULL), for the compute context.
 const css_creg_store * css_at_property_store(const GMARK_CSS_At_Property_Set * set);
 /// The registrations of the private properties of the sheets given to gmark_css_at_property_collect_private(), under their hidden names (not part of the set a caller counts and lists).

@@ -453,7 +453,6 @@ void css_computed_free(css_core * core) {
   css_computed_teardown(core);
   for (size_t i = 0; i < cs->nretired; i++) {
     gmark_css_compute_context_free(cs->retired[i].ctx);
-    gmark_css_at_property_set_free(cs->retired[i].props);
     gmark_css_function_set_free(cs->retired[i].fns);
   }
   gmark_allocator_free(&core->alloc, cs->retired);
@@ -511,13 +510,11 @@ void css_computed_properties_changed(css_core * core, GMARK_CSS_At_Property_Set 
   if (cs->own) {
     core->counters.property_context_rebuilds++;
     if (cs->own_exported && cs->nretired < cs->retired_cap) {
-      /* a conditions object may hold the context (gmark_cssom_document_container_interface()): it stays valid, with the registrations it borrows, until the document goes; the room was
+      /* a conditions object may hold the context (gmark_cssom_document_container_interface()): it stays valid, with the functions it borrows, until the document goes; the room was
          reserved when it was handed out */
       cs->retired[cs->nretired].ctx = cs->own;
-      cs->retired[cs->nretired].props = old;
       cs->retired[cs->nretired].fns = old_fns;
       cs->nretired++;
-      old = NULL;
       old_fns = NULL;
     }
     else {

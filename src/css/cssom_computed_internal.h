@@ -163,10 +163,9 @@ typedef struct css_cmps {
   uint64_t report_epoch;              ///< Advances when the dependency report is started: every computed declaration computes again, and is then in it.
 } css_cmps;
 
-/// A compute context that a registration change replaced after the document had handed it out, and the registrations it borrows.
+/// A compute context that a registration change replaced after the document had handed it out, and the functions it borrows (it keeps its registrations itself).
 typedef struct css_retired {
   GMARK_CSS_Compute_Context * ctx;
-  GMARK_CSS_At_Property_Set * props;
   GMARK_CSS_Function_Set * fns;
 } css_retired;
 

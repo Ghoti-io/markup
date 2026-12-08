@@ -202,6 +202,34 @@ TEST(CssomAtProperty, ARuleInsertedIntoASheetRegistersAtTheNextRead) {
   gmark_cssom_sheet_release(sh);
 }
 
+/* gmark_cssom_document_computed_style() hands out a style that the caller keeps. A change of the registrations replaces the compute context that made it, and releasing the document frees what
+   the document holds: the style is still the caller's, with the registrations it was made with. (A run under ASan is what sees a read of freed memory here.) */
+TEST(CssomAtProperty, AStyleTheCallerHoldsOutlivesItsContextAndItsDocument) {
+  GMARK_CSS_Computed_Style * held = nullptr;
+  unsigned char before[GMARK_CSS_COMPUTED_HASH_LENGTH], after[GMARK_CSS_COMPUTED_HASH_LENGTH];
+  {
+    Cs m(page(std::string(kLength) + "#a { --l: calc(1px + 2px); font-size: 20px }"));
+    ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#a"), nullptr, 0, &held), GMARK_CSS_OK);
+    ASSERT_NE(held, nullptr);
+    ASSERT_EQ(gmark_css_computed_hash(held, before), GMARK_CSS_OK);
+    GMARK_CSSOM_Sheet * sh = m.sheet(m.el("#s"));
+    const std::string rule = "@property --m { syntax: \"<number>\"; inherits: false; initial-value: 1 }";
+    ASSERT_EQ(gmark_cssom_sheet_insert_rule(sh, rule.data(), rule.size(), 0, nullptr, nullptr), GMARK_CSS_OK);
+    gmark_cssom_sheet_release(sh);
+    EXPECT_EQ(m.value("#a", "--m"), "1") << "the context was made again";
+    ASSERT_EQ(gmark_css_computed_hash(held, after), GMARK_CSS_OK);
+    EXPECT_EQ(std::memcmp(before, after, sizeof before), 0) << "the old style reads as it did";
+  }
+  ASSERT_EQ(gmark_css_computed_hash(held, after), GMARK_CSS_OK);
+  EXPECT_EQ(std::memcmp(before, after, sizeof before), 0) << "after the document is gone";
+  const GMARK_CSS_Custom_Value * value = nullptr;
+  EXPECT_TRUE(gmark_css_computed_custom_find(held, "--l", 3, &value));
+  bool initial = true;
+  EXPECT_EQ(gmark_css_computed_is_initial_status(held, gmark_css_registry_find_property(R(), "font-size", 9), &initial), GMARK_CSS_OK);
+  EXPECT_FALSE(initial);
+  gmark_css_computed_free(held);
+}
+
 TEST(CssomAtProperty, ADisabledSheetsRulesAreNotRegisteredAndANewlyEnabledOneIs) {
   Cs m(page(std::string(kLength) + "#a { --l: calc(1px + 2px) }"));
   GMARK_CSSOM_Sheet * sh = m.sheet(m.el("#s"));

@@ -167,6 +167,7 @@ typedef struct {
 } css_group;
 
 struct GMARK_CSS_Compute_Context {
+  GCU_Atomic_Int refs;                      ///< The caller (until gmark_css_compute_context_free()) and every style made with the context: the last of them destroys it.
   const GMARK_CSS_Registry * registry;
   GMARK_Allocator alloc;
   GMARK_CSS_Compute_Options options;

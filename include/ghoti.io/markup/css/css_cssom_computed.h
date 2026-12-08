@@ -154,6 +154,10 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_D
  * (gmark_cssom_document_computed_style_document_version() says when). A read that would evict the ancestors of the element it is computing keeps them until it ends, so that they are still
  * the query containers of what is inside them.
  *
+ * **Lifetime.** The style is the caller's until gmark_css_computed_free(). It stays readable after the cache drops it, after the document's compute context is replaced (a change of its
+ * `@property` or `@function` rules, gmark_cssom_document_set_compute_context() for a context the document made) and after the document is released; it is then the style of a state that is
+ * gone. The registry must still outlive it, and so must what a compute context of the caller's borrows.
+ *
  * @param document The document. @param element The element (the tree's own handle). @param pseudo The pseudo-element (`"::marker"`, or a chain such as `"::before::marker"`), or NULL.
  * @param pseudo_length Its length. @param out Receives a retained style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when `pseudo` is not a pseudo-element selector
  * (or is `::slotted()` or `::part()`) or the element is not rendered, exactly as for gmark_cssom_document_after_change_style(). Not NULL; written only on success.

@@ -258,6 +258,11 @@ static GMARK_CSS_Status result_done(GMARK_CSS_Compute_Result * r, GMARK_CSS_Stat
 
 /* ---- styles --------------------------------------------------------------------------------------- */
 
+/// One more owner of a context: a style, which reads the context for as long as it lives.
+static void context_retain(const GMARK_CSS_Compute_Context * cc) {
+  (void)gcu_atomic_int_fetch_add(&((GMARK_CSS_Compute_Context *)(uintptr_t)cc)->refs, 1);
+}
+
 static GMARK_CSS_Computed_Style * style_new(const GMARK_CSS_Compute_Context * cc) {
   GMARK_Allocator a = cc->alloc;
   GMARK_CSS_Computed_Style * s = gmark_allocator_calloc(&a, 1, sizeof *s);
@@ -276,6 +281,7 @@ static GMARK_CSS_Computed_Style * style_new(const GMARK_CSS_Compute_Context * cc
   }
   s->pinit = s->vals + (cc->nprops ? cc->nprops : 1);
   s->npinit = cc->nparent_initial;
+  context_retain(cc);
   return s;
 }
 
@@ -316,7 +322,9 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
   gmark_allocator_free(&a, style->vals);
   gmark_allocator_free(&a, style->decl_context);
   gmark_allocator_free(&a, style->assumed);
+  const GMARK_CSS_Compute_Context * cc = style->cc;
   gmark_allocator_free(&a, style);
+  gmark_css_compute_context_free((GMARK_CSS_Compute_Context *)(uintptr_t)cc);   /* the style's share of it */
 }
 
 static size_t prop_index(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id id) {
@@ -650,7 +658,7 @@ static bool initial_has_element_unit(const char * text, size_t length) {
 }
 
 void gmark_css_compute_context_free(GMARK_CSS_Compute_Context * cc) {
-  if (!cc) {
+  if (!cc || gcu_atomic_int_fetch_sub(&cc->refs, 1) != 1) {
     return;
   }
   GMARK_Allocator a = cc->alloc;
@@ -666,6 +674,8 @@ void gmark_css_compute_context_free(GMARK_CSS_Compute_Context * cc) {
   gmark_allocator_free(&a, cc->base_url);
   gmark_allocator_free(&a, cc->language);
   css_ctx_free_regs(cc);
+  const uintptr_t rules = (uintptr_t)cc->rules;
+  gmark_css_at_property_set_free((GMARK_CSS_At_Property_Set *)rules);   /* the context's share, after the registrations that point into it */
   for (size_t i = 0; i < cc->nsyntax; i++) {
     css_compiled_syntax_free(cc->syntax_cache[i]);
   }
@@ -875,6 +885,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
   if (!cc) {
     return result_done(result, GMARK_CSS_E_OOM);
   }
+  gcu_atomic_int_init(&cc->refs, 1);
   cc->registry = registry;
   cc->alloc = alloc;
   cc->options = o;
@@ -894,7 +905,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
   }
   cc->options.elements = NULL;
   cc->sub = cc->options.substitute;
-  cc->rules = cc->options.property_rules;
+  cc->rules = css_at_property_set_retain(cc->options.property_rules);   /* the registrations are read through the styles too */
   cc->functions = cc->options.function_rules;
   if (GCU_MUTEX_CREATE(cc->syntax_lock) != 0) {
     gmark_css_compute_context_free(cc);

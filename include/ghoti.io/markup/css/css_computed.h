@@ -268,7 +268,12 @@ typedef struct {
 GMARK_API GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * registry, const GMARK_CSS_Environment * env,
     const GMARK_CSS_Compute_Options * options, GMARK_CSS_Compute_Context ** out, GMARK_CSS_Compute_Result * result);
 
-/** @brief Free a context; NULL is ignored. Every style made with it must be freed first. */
+/**
+ * @brief Free a context; NULL is ignored.
+ *
+ * A style made with the context holds it (and the `@property` registrations it was made with) until the style is freed, so a context may be freed while styles of it are still read. What
+ * the context only borrows (the registry, the environment's strings, callbacks and `user`) must still outlive every style.
+ */
 GMARK_API void gmark_css_compute_context_free(GMARK_CSS_Compute_Context * context);
 
 /** @brief The registry of a context. */
