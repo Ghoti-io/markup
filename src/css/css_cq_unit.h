@@ -76,10 +76,12 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * conditions, GMA
     bool from_element, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name);
 
 /**
- * Whether the style of the pseudo-element `pseudo` may query its originating element: every pseudo-element but `::part()` and `::slotted()`, which stand for elements of their own, and
- * `::scroll-marker-group` and `::scroll-button()`, whose boxes are siblings of the originating element (Conditional 5, "Container Queries"). False for NULL.
+ * Whether the style of the pseudo-element `pseudo` of `element` may query that element, its originating element: every pseudo-element but `::part()` and `::slotted()`, which stand for elements of
+ * their own, and `::scroll-marker-group` and `::scroll-button()`, whose boxes are siblings of the originating element. On the root element those two boxes are children of it (CSS Overflow 5:
+ * "When originating from the root element, the generated pseudo-element's box is the first child ... of the originating element"), so there they query it too. The root is the element with neither a
+ * parent nor a containing shadow host, as `iface` tells it; with no `iface` (or no `element`) it cannot be told and the answer for the two is false. False for a NULL `pseudo`.
  */
-bool css_pseudo_queries_originating(const GMARK_CSS_Selector_List * pseudo);
+bool css_pseudo_queries_originating(const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element);
 
 /// Forget the memo of a call and keep its dependency report.
 void css_cq_call_forget_memo(GMARK_CSS_Condition_Call * call);

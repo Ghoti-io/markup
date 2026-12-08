@@ -603,11 +603,12 @@ version-hash-lost-when-the-cached-style-goes	cssom_computed.c	static void rec_dr
 document-answers-no-container-length	cssom_computed.c	  return css_cq_resolver_set(&core->cs->resolver);	  return css_cq_resolver_set(NULL);	containerunits
 containers-changed-moves-nothing	cssom_core.c	    document->core->container_epoch++;	    document->core->container_epoch += 0;	containerunits
 evicted-ancestor-is-no-container	cssom_computed.c	if (st == GMARK_CSS_OK && (cs->lossy || cs->nstyles + n > max_cached(core))) {	if (0) {	containerunits
-scroll-marker-group-queries-its-element	css_rule_index.c	 && first != GMARK_CSS_SEL_PE_SCROLL_MARKER_GROUP		containerunits
+scroll-marker-group-queries-its-element	css_rule_index.c	const bool beside = first == GMARK_CSS_SEL_PE_SCROLL_MARKER_GROUP || 	const bool beside = 	containerunits
+scroll-pseudo-elements-of-the-root-skip-it	css_rule_index.c	return !beside || is_document_element(iface, element);	return !beside || (0 && is_document_element(iface, element));	containerunits
 style-query-value-without-its-element	css_container_style.c	parent, cq->container, NULL, cq->container_pseudo	parent, NULL, NULL, cq->container_pseudo	containerunits
 container-with-no-content-box-guessed-as-the-viewport	css_container.c	        *status = GMARK_CSS_E_UNSUPPORTED;\n        answer = CSS_CQ_UNIT_FAILED;	        answer = CSS_CQ_UNIT_NO_CONTAINER;	containerunits
 document-answers-over-the-callers-container-size	css_compute_units.c	    if (env->container_size) {\n      /* the caller's answer	    if (env->container_size && !css_cq_resolver_get()) {\n      /* the caller's answer	containerunits
 document-report-keys-a-pseudo-element-apart	css_container_reads.c	ci->subj_active && !ci->merge_pseudo ?	ci->subj_active ?	containerunits
 after-change-chain-is-no-container	cssom_computed.c	    if (st == GMARK_CSS_OK) {\n      cs->pass = held;\n    }	    if (st == GMARK_CSS_OK) {\n      (void)held;\n    }	containerunits
-pseudo-keyframes-query-from-the-parent	css_anim_sample.c	NULL, css_pseudo_queries_originating(s->options->pseudo), css_style_options_quirks	NULL, false, css_style_options_quirks	containerunits
+pseudo-keyframes-query-from-the-parent	css_anim_sample.c	NULL, css_pseudo_queries_originating(s->options->pseudo, s->cc->has_iface ? &s->cc->iface : NULL, s->element), css_style_options_quirks	NULL, false, css_style_options_quirks	containerunits
 after-change-pass-shares-the-answers-of-a-read	cssom_computed.c	    sync_pair(core, cs, false, tree, time);\n    st = ensure_match(core, cs);\n    if (st == GMARK_CSS_OK && !held) {	    sync_pair(core, cs, cacheable, tree, time);\n    st = ensure_match(core, cs);\n    if (st == GMARK_CSS_OK && !held) {	containerunits

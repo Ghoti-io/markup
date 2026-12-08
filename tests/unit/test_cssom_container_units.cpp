@@ -238,6 +238,28 @@ TEST(CssomContainerUnits, APseudoElementQueriesItsOriginatingElementButTheScroll
   EXPECT_EQ(p.of("#t", "width", "::scroll-marker-group"), "8px");
 }
 
+/* CSS Overflow 5: "When originating from the root element, the generated pseudo-element's box is the first child [for the buttons and a marker group before; the last for after] of the originating
+   element", so the root's scroller pseudo-elements query the root, where those of any other element skip it. Both ways of reading a size: an @container condition and a cq* unit. */
+TEST(CssomContainerUnits, TheScrollerPseudoElementsOfTheRootQueryTheRootWhoseChildrenTheirBoxesAre) {
+  const std::string css =
+      "html { container-type: inline-size }"
+      "@container (width = 500px) { html::scroll-marker-group { --q: root } html::scroll-button(left) { --q: root } }"
+      "html::scroll-marker-group, html::scroll-button(left) { width: 1cqw }"
+      "#o { container-type: inline-size } #t { container-type: inline-size }"
+      "@container (width = 800px) { #t::scroll-marker-group { --q: outer } #t::scroll-button(left) { --q: outer } }"
+      "#t::scroll-button(left) { width: 1cqw }";
+  Page p(html(css, "<div id=o><div id=t></div></div>"));
+  p.size("html", 500, 400);
+  p.size("#o", 800, 600);
+  p.size("#t", 200, 100);
+  for (const char * pseudo : {"::scroll-marker-group", "::scroll-button(left)"}) {
+    EXPECT_EQ(p.of("html", "--q", pseudo), "root") << pseudo;
+    EXPECT_EQ(p.of("html", "width", pseudo), "5px") << pseudo;
+    EXPECT_EQ(p.of("#t", "--q", pseudo), "outer") << pseudo;
+  }
+  EXPECT_EQ(p.of("#t", "width", "::scroll-button(left)"), "8px");
+}
+
 /* The public helper, called from the caller's `container_size`, begins the search where the style being computed says. */
 TEST(CssomContainerUnits, TheHelperOfTheCallersCallbackKnowsThatTheStyleIsAPseudoElements) {
   static GMARK_CSS_Conditions * conditions;

@@ -994,7 +994,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
   if (st == GMARK_CSS_OK) {
     const size_t before = b.work;
     GMARK_CSS_Compute_Result cres;
-    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, css_pseudo_queries_originating(options->pseudo), css_style_options_quirks(options), &style, &cres);
+    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, css_pseudo_queries_originating(options->pseudo, iface, element), css_style_options_quirks(options), &style, &cres);
     if (result) {
       *result = cres;
       result->work += before;

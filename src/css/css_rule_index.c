@@ -1494,7 +1494,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       return ires(res, GMARK_CSS_E_INVALID, NULL, "the pseudo-element asked for is not a list of one complex selector made of pseudo-elements");
     }
     w.request = &pseudo->complex[0];
-    w.from_element = css_pseudo_queries_originating(pseudo);
+    w.from_element = css_pseudo_queries_originating(pseudo, &ctx->iface, element);
   }
   ctx->request_flow = pseudo && options ? options->flow : NULL;   /* a pointer of the caller's: no other call of the context sees it */
   w.starting_style = options && options->starting_style;
@@ -1664,12 +1664,28 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
   return st;
 }
 
-bool css_pseudo_queries_originating(const GMARK_CSS_Selector_List * pseudo) {
+static bool is_document_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
+  if (!iface || !element) {
+    return false;
+  }
+  GMARK_CSS_Element_Handle above = NULL;
+  if (gmark_css_element_get_parent(iface, element, &above, NULL) != GMARK_CSS_OK || above) {
+    return false;
+  }
+  /* an interface with no `containing_host` has no shadow trees */
+  return gmark_css_element_get_containing_host(iface, element, &above, NULL) != GMARK_CSS_OK || !above;
+}
+
+bool css_pseudo_queries_originating(const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
   if (!pseudo || pseudo->count != 1 || !pseudo->complex[0].compound_count || !pseudo->complex[0].compounds[0].simple_count) {
     return false;
   }
   const unsigned first = pseudo->complex[0].compounds[0].simples[0].pseudo;
-  return first != GMARK_CSS_SEL_PE_SLOTTED_FN && first != GMARK_CSS_SEL_PE_PART_FN && first != GMARK_CSS_SEL_PE_SCROLL_MARKER_GROUP && first != GMARK_CSS_SEL_PE_SCROLL_BUTTON_FN;
+  if (first == GMARK_CSS_SEL_PE_SLOTTED_FN || first == GMARK_CSS_SEL_PE_PART_FN) {
+    return false;
+  }
+  const bool beside = first == GMARK_CSS_SEL_PE_SCROLL_MARKER_GROUP || first == GMARK_CSS_SEL_PE_SCROLL_BUTTON_FN;
+  return !beside || is_document_element(iface, element);
 }
 
 GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
