@@ -1102,6 +1102,43 @@ TEST(CssStyleLayers, DisplayContentsComputesToNoneOnAnSvgElementThatIsNoContaine
   EXPECT_EQ(h.value("d", "display"), "contents") << "an element of HTML is not an SVG element";
 }
 
+/* Display 3, Appendix B: the replaced elements and form controls of HTML and every MathML element compute `display: contents` to `none`; every other element of HTML keeps it. */
+TEST(CssStyleLayers, DisplayContentsComputesToNoneOnTheElementsOfHtmlWhoseRenderingCssDoesNotControl) {
+  const std::vector<std::string> none = {"br", "wbr", "meter", "progress", "canvas", "embed", "object", "audio", "iframe", "img", "video", "frame", "frameset", "input",
+      "textarea", "select"};
+  const std::vector<std::string> keeps = {"button", "details", "fieldset", "legend", "summary", "div", "span", "area", "table", "td", "option", "template", "svg", "math", "IMG",
+      "x-img", "image"};
+  std::string body;
+  for (const auto & list : {none, keeps}) {
+    for (const auto & n : list) {
+      body += "<" + n + " id=\"" + n + "\" style=\"display: contents\"></" + n + ">";
+    }
+  }
+  /* an XML document: the names are kept as written and nothing is rearranged, and each element says its namespace */
+  Doc d("<wrapper xmlns=\"http://www.w3.org/1999/xhtml\">" + body + "<h:img xmlns:h=\"http://www.w3.org/1999/xhtml\" id=\"prefixed\" style=\"display: contents\"></h:img>"
+      "<img xmlns=\"urn:x\" id=\"foreign\" style=\"display: contents\"/><img xmlns=\"\" id=\"nons\" style=\"display: contents\"/></wrapper>");
+  ASSERT_EQ(d.status, GMARK_CSS_OK) << d.result.name;
+  for (const auto & n : none) {
+    EXPECT_EQ(d.value(n, "display"), "none") << n;
+  }
+  for (const auto & n : keeps) {
+    EXPECT_EQ(d.value(n, "display"), "contents") << n;
+  }
+  EXPECT_EQ(d.value("prefixed", "display"), "none") << "the namespace and the local name say what an element is, not its prefix";
+  EXPECT_EQ(d.value("foreign", "display"), "contents") << "an img of another namespace is not an HTML img";
+  EXPECT_EQ(d.value("nons", "display"), "contents") << "an img of no namespace is not an HTML img";
+}
+
+TEST(CssStyleLayers, DisplayContentsComputesToNoneOnEveryMathmlElement) {
+  Doc d("<math xmlns=\"http://www.w3.org/1998/Math/MathML\" id=\"m\" style=\"display: contents\"><mrow id=\"row\" style=\"display: contents\"><mi id=\"mi\" "
+        "style=\"display: contents\">x</mi><unknown id=\"u\" style=\"display: contents\"/></mrow></math>");
+  ASSERT_EQ(d.status, GMARK_CSS_OK) << d.result.name;
+  EXPECT_EQ(d.value("m", "display"), "none") << "the root too: Appendix B comes before the root's blockification (Firefox; Chromium computes a MathML root to block)";
+  EXPECT_EQ(d.value("row", "display"), "none");
+  EXPECT_EQ(d.value("mi", "display"), "none");
+  EXPECT_EQ(d.value("u", "display"), "none");
+}
+
 TEST(CssStyleLayers, TheUsedColorSchemeOfNormalIsTheUserAgentDefaultAndNotThePreference) {
   /* Color Adjust 1: "The element color scheme is the same as the page color scheme" and, with no support, "return the UA default color scheme". */
   GMARK_CSS_Environment env = gmark_css_environment_default();

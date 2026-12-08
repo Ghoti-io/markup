@@ -7,6 +7,6 @@ border-width-zeroed	css_compute_algo.c	  px = snap_border(st, px);\n  return emi
 size-keywords-from-the-factors	css_compute_algo.c	if (medium >= SIZE_TABLE_FIRST &&	if (medium < 0 &&	compute
 size-keywords-ignore-quirks	css_compute_algo.c	size_table[st->quirks ? 1 : 0]	size_table[0]	ua
 size-keywords-of-a-keyframe-in-standards-mode	css_anim_sample.c	css_style_options_quirks(s->options), out, &res);	false, out, &res);	ua
-compute-style-without-the-mode	css_compute.c	context->has_iface ? &context->iface : NULL, NULL, false, quirks, out, result);	context->has_iface ? &context->iface : NULL, NULL, false, false, out, result);	compute
-compute-element-without-the-mode	css_compute.c	compute_style_with(context, block, prev, chain[i], iface, NULL, false, quirks, &cur, &r);	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, &cur, &r);	compute
+compute-style-without-the-mode	css_compute.c	context->has_iface ? &context->iface : NULL, NULL, false, false, quirks, out, result);	context->has_iface ? &context->iface : NULL, NULL, false, false, false, out, result);	compute
+compute-element-without-the-mode	css_compute.c	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, quirks, &cur, &r);	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, false, &cur, &r);	compute
 style-query-value-in-standards-mode	css_container_style.c	cq->style && cq->style->quirks, &child, &cr);	false, &child, &cr);	ua

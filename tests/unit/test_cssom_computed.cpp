@@ -720,6 +720,52 @@ TEST(CssomComputed, TheRootElementIsBlockifiedAndDisplayContentsOnItComputesToBl
   EXPECT_EQ(m.value("body", "display"), "contents");
 }
 
+/* Display 3, Appendix B, through getComputedStyle(): the value is the computed one, so it is what an inheriting child reads, what a float or a flex item keeps, and what the
+ * element computes again after its style changes. A pseudo-element is not the element's own box: it keeps `contents` (Chromium 156.0.8078.47). */
+TEST(CssomComputed, DisplayContentsOnAnElementCssDoesNotRenderIsNone) {
+  Cs m("<!DOCTYPE html><html><head><style>"
+       "img,input,br,math,mi,#c,.c{display:contents} #inh{display:inherit} #fl{float:left} #g{display:grid}"
+       "img::before,input::before,math::before,mi::marker,div::before{content:'x';display:contents} details::details-content{display:contents}"
+       "</style></head><body><img id=i><input id=in><br id=b><div id=c><img id=inh></div><div id=g><img id=item><span id=s class=c><b id=gc></b></span></div>"
+       "<img id=fl><math id=m><mi id=mi>x</mi></math><details id=dt><summary>s</summary>t</details></body></html>");
+  EXPECT_EQ(m.value("#i", "display"), "none");
+  EXPECT_EQ(m.value("#in", "display"), "none");
+  EXPECT_EQ(m.value("#b", "display"), "none");
+  EXPECT_EQ(m.value("#c", "display"), "contents");
+  EXPECT_EQ(m.value("#inh", "display"), "none") << "an inherited contents is adjusted for the element's own box";
+  EXPECT_EQ(m.value("#item", "display"), "none");
+  EXPECT_EQ(m.value("#s", "display"), "contents");
+  EXPECT_EQ(m.value("#gc", "display"), "block") << "the items of the grid are found through the contents that stayed";
+  EXPECT_EQ(m.value("#fl", "display"), "none");
+  EXPECT_EQ(m.value("#m", "display"), "none");
+  EXPECT_EQ(m.value("#mi", "display"), "none");
+  for (const char * sel : {"#i", "#in", "#m", "#c"}) {
+    Decl before = m.computed(sel, "::before");
+    ASSERT_NE(before.d, nullptr) << sel;
+    EXPECT_EQ(get(before.d, "display"), "contents") << sel;
+  }
+  Decl content = m.computed("#dt", "::details-content");
+  ASSERT_NE(content.d, nullptr);
+  EXPECT_EQ(get(content.d, "display"), "contents");
+  /* the cached style of an element is its own: a change of the element's style is computed again, and the elements beside it are not affected */
+  Decl live = m.computed("#i");
+  EXPECT_EQ(get(live.d, "display"), "none");
+  GMARK_Tree_Node * img = m.el("#i");
+  ASSERT_EQ(gmark_tree_element_set_attribute(img, nullptr, nullptr, "style", "display: block", 14), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(get(live.d, "display"), "block");
+  ASSERT_EQ(gmark_tree_element_set_attribute(img, nullptr, nullptr, "style", "display: contents", 17), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(get(live.d, "display"), "none");
+  EXPECT_EQ(m.value("#c", "display"), "contents");
+}
+
+TEST(CssomComputed, DisplayContentsOnAFrameAndAFramesetIsNone) {
+  Cs m("<!DOCTYPE html><html><head><style>frameset,frame{display:contents}</style></head><frameset id=fs><frame id=f></frameset></html>");
+  EXPECT_EQ(m.value("#fs", "display"), "none");
+  EXPECT_EQ(m.value("#f", "display"), "none");
+}
+
 /* Values 5: "If a property value, after property replacement, contains only a single CSS-wide keyword ..., its value is determined as if that keyword were its specified value
  * all along", and `revert-layer` and `revert-rule` are CSS-wide keywords (Cascade 5), so `var(--unknown, revert-layer)` rolls the cascade back as `revert-layer` written there
  * would (the Variables pages revert-layer-in-fallback.html and revert-rule-in-fallback.html: Chromium 156.0.8078.47 passes them, Firefox 158.0.1 answers FAIL for the custom

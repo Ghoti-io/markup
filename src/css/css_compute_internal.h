@@ -321,6 +321,7 @@ typedef struct {
   bool used_context;              ///< Set when a value was computed from something that varies by element (the initial values' dependence).
   bool quirks;                    ///< The document is in quirks mode: the absolute `font-size` keywords have their quirks table (css_style.h, GMARK_CSS_Style_Options::quirks).
   bool pseudo;                    ///< The style is a pseudo-element's, `element` its originating element (a conditional rule of a function body asks its container query from the element itself).
+  bool of_pseudo;                 ///< The style is of a pseudo-element of `element`, of whatever kind (`pseudo` is false for the ones whose queries do not start at `element`): what depends on the element's own box is not applied.
   css_roll_set * roll;            ///< Where a declaration that came to a rolling keyword is recorded (css_compute_style_rolling()); NULL: such a declaration is invalid at computed-value time.
   bool range_invalid;             ///< A calculation of the value being computed was outside the range of a slot that does not clamp (CV_REJECT_RANGE): the value is invalid at computed-value time (compute_value()).
   GMARK_CSS_Status status;
@@ -332,7 +333,7 @@ bool css_st_roll(css_state * st, GMARK_CSS_Property_Id property, const char * na
 
 /// gmark_css_compute_style() that records, in `roll`, the properties whose substituted value is a rolling keyword (each as invalid, for this pass) instead of leaving them only invalid.
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
-    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
 
 /// Whether the sizes of the query container of the element can be had at all (a `container_size` callback, or a resolver that can answer both axes): what a color channel asks first,
 /// because a color whose channel cannot be computed is left as written rather than failing the style.

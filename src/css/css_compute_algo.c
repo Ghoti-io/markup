@@ -659,33 +659,55 @@ static bool display_words(const GMARK_CSS_Value * v, const char * words[3], size
   return false;
 }
 
-/* Display 3, Appendix B: on an SVG element other than a container that is rendered (`g`, `a`, a nested `svg`: not `symbol` and `pattern`, which are never rendered, and
-   not `switch`, which both browsers compute to none), a text content child (`tspan`, `textPath`) or `use`, "display: contents computes to
-   display: none." (on the `svg` element with CSS box layout too); "display: contents on text prevents the entire text element from being
-   rendered", which is what `none` is, and so the `text` element is one of those too. The element is not known to a computation without a tree. */
-static bool svg_ns(const GMARK_CSS_String * ns) {
-  static const char kSvg[] = "http://www.w3.org/2000/svg";
-  return ns->data && ns->length == sizeof kSvg - 1 && memcmp(ns->data, kSvg, ns->length) == 0;
+/* Display 3 (2.5): "This value computes to display: none on replaced elements and other elements whose rendering is not entirely controlled by CSS; see Appendix B", which says which those are.
+   HTML: the elements of `unboxed_html` below; every other HTML element, `button`, `details`, `fieldset` and `legend` included, "behaves as normal". MathML: "For all MathML elements,
+   display: contents computes to display: none." SVG: every element but a container that is rendered (`g`, `a`, a nested `svg`: not `symbol` and `pattern`, which are never rendered,
+   and not `switch`, which both browsers compute to none), a text content child (`tspan`, `textPath`) or `use`; on the `svg` element with CSS box layout too, and "display: contents on
+   text prevents the entire text element from being rendered", which is what `none` is. The rule is about the element's own box: it is not applied to a pseudo-element of the element,
+   and not to a computation that knows no element. It comes before the root's blockification, as in both browsers for an HTML root of the list and in Firefox for a MathML or SVG one. */
+static bool ns_is(const GMARK_CSS_String * ns, const char * uri) {
+  return ns->data && ns->length == strlen(uri) && memcmp(ns->data, uri, ns->length) == 0;
 }
 
-static bool svg_contents_is_none(css_state * st) {
-  if (!st->iface || !st->element) {
+static bool name_among(const GMARK_CSS_String * name, const char * const * list, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    if (name->length == strlen(list[i]) && memcmp(name->data, list[i], name->length) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+#define SVG_NS "http://www.w3.org/2000/svg"
+
+static bool contents_is_none(css_state * st) {
+  static const char * const unboxed_html[] = {"br", "wbr", "meter", "progress", "canvas", "embed", "object", "audio", "iframe", "img", "video", "frame", "frameset", "input",
+      "textarea", "select"};
+  static const char * const svg_keeps[] = {"a", "g", "use", "tspan", "textPath"};
+  if (st->of_pseudo || !st->iface || !st->element) {
     return false;
   }
   GMARK_CSS_String ns, name;
   bool found_ns = false, found_name = false;
   GMARK_CSS_Element_Result er;
-  if (gmark_css_element_get_namespace_uri(st->iface, st->element, &ns, &found_ns, &er) != GMARK_CSS_OK || !found_ns || !svg_ns(&ns)) {
+  if (gmark_css_element_get_namespace_uri(st->iface, st->element, &ns, &found_ns, &er) != GMARK_CSS_OK || !found_ns) {
+    return false;
+  }
+  if (ns_is(&ns, "http://www.w3.org/1998/Math/MathML")) {
+    return true;
+  }
+  const bool html = ns_is(&ns, "http://www.w3.org/1999/xhtml");
+  if (!html && !ns_is(&ns, SVG_NS)) {
     return false;
   }
   if (gmark_css_element_get_local_name(st->iface, st->element, &name, &found_name, &er) != GMARK_CSS_OK || !found_name) {
     return false;
   }
-  static const char * const keeps[] = {"a", "g", "use", "tspan", "textPath"};
-  for (size_t i = 0; i < sizeof keeps / sizeof *keeps; i++) {
-    if (name.length == strlen(keeps[i]) && memcmp(name.data, keeps[i], name.length) == 0) {
-      return false;
-    }
+  if (html) {
+    return name_among(&name, unboxed_html, sizeof unboxed_html / sizeof *unboxed_html);
+  }
+  if (name_among(&name, svg_keeps, sizeof svg_keeps / sizeof *svg_keeps)) {
+    return false;
   }
   if (name.length == 3 && memcmp(name.data, "svg", 3) == 0) {
     /* "The svg element (when it has CSS box layout)": the outermost one; a nested svg is a container that is rendered, and is hoisted like a g */
@@ -693,7 +715,7 @@ static bool svg_contents_is_none(css_state * st) {
     GMARK_CSS_String pns;
     bool found_pns = false;
     if (gmark_css_element_get_parent(st->iface, st->element, &parent, &er) == GMARK_CSS_OK && parent &&
-        gmark_css_element_get_namespace_uri(st->iface, parent, &pns, &found_pns, &er) == GMARK_CSS_OK && found_pns && svg_ns(&pns)) {
+        gmark_css_element_get_namespace_uri(st->iface, parent, &pns, &found_pns, &er) == GMARK_CSS_OK && found_pns && ns_is(&pns, SVG_NS)) {
       return false;
     }
   }
@@ -735,7 +757,10 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     *out = gmark_css_value_set_retain(src);
     return GMARK_CSS_OK;
   }
-  if (nw == 1 && strcmp(words[0], "contents") == 0 && svg_contents_is_none(st)) {
+  if (nw == 1 && strcmp(words[0], "contents") == 0 && contents_is_none(st)) {
+    if (!st->read_only) {
+      st->style->item_container = false;   /* no box, and nothing under it is an item of anything */
+    }
     return emit_keyword(st, "none", out);
   }
   /* `-webkit-flex` and `-webkit-inline-flex` are `flex` and `inline-flex` in the computed value */

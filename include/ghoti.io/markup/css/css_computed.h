@@ -278,7 +278,10 @@ GMARK_API const GMARK_CSS_Registry * gmark_css_compute_context_registry(const GM
  * @param block The declarations that won the cascade, in ascending priority; NULL for none. Its registry must be the context's.
  * @param parent The computed style of the inheritance parent, or NULL for the root of inheritance (the document element): its inherited
  *   properties are initial, `inherit` is `initial`, and `rem` is its own `font-size`.
- * @param element The element, for the callbacks of the environment that take one (container sizes); NULL for none.
+ * @param element The element, for the callbacks of the environment that take one (container sizes); NULL for none. With an element table in the context
+ *   (GMARK_CSS_Compute_Options::elements) it is also read for what the element is: `display: contents` computes to `none` on the elements CSS Display 3, Appendix B names (the replaced
+ *   elements and form controls of HTML, every MathML element, and the SVG elements whose children cannot be hoisted). The style is taken to be the element's own: the style of a
+ *   pseudo-element is made by gmark_css_style_compute() with its `pseudo` option, which applies none of those.
  * @param quirks Whether the element's document is in quirks mode (GMARK_TREE_MODE_QUIRKS; limited-quirks is not): the absolute `font-size` keywords then take their quirks table
  *   (GMARK_CSS_Environment::default_font_size). The mode is the document's, not the context's: one context computes for documents of either. Give the same value for an element and the
  *   elements it inherits from.

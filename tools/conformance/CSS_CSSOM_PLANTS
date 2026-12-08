@@ -424,6 +424,9 @@ registered-url-taint-ignored	css_substitute.c	if (matched && tainted && m.set) {
 moved-style-keeps-its-sheet	cssom_markup.c	->implicit_root != implicit_scope_root(e->element)) {	->implicit_root != implicit_scope_root(e->element) && 0) {	markup
 contents-chain-forgotten	css_compute_algo.c	parent_makes_items = st->parent->item_container;	parent_makes_items = false;	computed
 root-contents-stays-contents	css_compute_algo.c	if (nw == 1 && strcmp(words[0], "contents") == 0 && st->parent == NULL) {	if (0) {	computed
+replaced-element-keeps-contents	css_compute_algo.c	return name_among(&name, unboxed_html, sizeof unboxed_html / sizeof *unboxed_html);	return false;	computed
+mathml-element-keeps-contents	css_compute_algo.c	if (ns_is(&ns, "http://www.w3.org/1998/Math/MathML")) {\n    return true;	if (ns_is(&ns, "http://www.w3.org/1998/Math/MathML")) {\n    return false;	computed
+pseudo-element-unboxed-with-its-element	css_compute_algo.c	if (st->of_pseudo || !st->iface || !st->element) {	if (!st->iface || !st->element) {	computed
 resolved-legacy-color-without-commas	cssom_resolved.c	if (v.legacy && (strncmp(buf, "rgb(", 4) == 0	if (0 && v.legacy && (strncmp(buf, "rgb(", 4) == 0	computed
 image-set-option-without-resolution	css_compute_value.c	  if (n < 1 || n > 2) {	  if (1) {	computed,shapecompute
 roll-of-a-longhand-not-recorded	css_compute.c	wide == GMARK_CSS_WIDE_REVERT_RULE) && !css_st_roll(st, id, NULL, 0, wide)) {	wide == GMARK_CSS_WIDE_REVERT_RULE) && 0 && !css_st_roll(st, id, NULL, 0, wide)) {	computed
@@ -610,5 +613,5 @@ container-with-no-content-box-guessed-as-the-viewport	css_container.c	        *s
 document-answers-over-the-callers-container-size	css_compute_units.c	    if (env->container_size) {\n      /* the caller's answer	    if (env->container_size && !css_cq_resolver_get()) {\n      /* the caller's answer	containerunits
 document-report-keys-a-pseudo-element-apart	css_container_reads.c	ci->subj_active && !ci->merge_pseudo ?	ci->subj_active ?	containerunits
 after-change-chain-is-no-container	cssom_computed.c	    if (st == GMARK_CSS_OK) {\n      cs->pass = held;\n    }	    if (st == GMARK_CSS_OK) {\n      (void)held;\n    }	containerunits
-pseudo-keyframes-query-from-the-parent	css_anim_sample.c	NULL, css_pseudo_queries_originating(s->options->pseudo, s->cc->has_iface ? &s->cc->iface : NULL, s->element), css_style_options_quirks	NULL, false, css_style_options_quirks	containerunits
+pseudo-keyframes-query-from-the-parent	css_anim_sample.c	NULL, css_pseudo_queries_originating(s->options->pseudo, s->cc->has_iface ? &s->cc->iface : NULL, s->element), s->options->pseudo != NULL,	NULL, false, s->options->pseudo != NULL,	containerunits
 after-change-pass-shares-the-answers-of-a-read	cssom_computed.c	    sync_pair(core, cs, false, tree, time);\n    st = ensure_match(core, cs);\n    if (st == GMARK_CSS_OK && !held) {	    sync_pair(core, cs, cacheable, tree, time);\n    st = ensure_match(core, cs);\n    if (st == GMARK_CSS_OK && !held) {	containerunits
