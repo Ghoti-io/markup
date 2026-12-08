@@ -227,7 +227,8 @@ typedef struct {
   double font_px;               ///< The computed font-size of the root.
   GMARK_CSS_Value_Set * family; ///< Its font-family (retained).
   double weight, width_percent, oblique_degrees;
-  bool italic, vertical, upright;
+  GMARK_CSS_Font_Style style;
+  bool has_oblique_angle, vertical, upright;
   GMARK_CSS_Value_Set * line_height; ///< Its line-height (retained).
   uint16_t size_assumed;        ///< The assumed metrics (GMARK_CSS_Assumed_Metric) behind its font-size.
   uint16_t font_assumed;        ///< Behind the rest of what a metric of its font is asked with (family, weight, width, style, flow).

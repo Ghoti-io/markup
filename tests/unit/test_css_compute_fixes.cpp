@@ -30,6 +30,7 @@
 #include <cstring>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -400,6 +401,36 @@ TEST(CssComputeEdges, AnAscentStandsForACapHeightAndTheQueryNamesUpright) {
   /* a color's channel takes them too */
   seen.asked.clear();
   EXPECT_EQ(computed("", "color: rgb(calc(10ex / 1px) 0 0)", "color", &e), "rgb(80, 0, 0)");
+}
+
+/* A font is chosen by `font-style`'s keyword and angle as given: `italic` is not `oblique`, and `oblique` with no angle is neither `italic` nor `oblique 0deg`. The root's query (`rex`) says the same. */
+TEST(CssComputeEdges, TheQueryCarriesTheKeywordOfFontStyleAndTheAngleAsGiven) {
+  struct Seen {
+    std::vector<std::tuple<int, bool, double>> asked;
+  } seen;
+  GMARK_CSS_Environment e = gmark_css_environment_default();
+  e.user = &seen;
+  e.font_metric = [](void * u, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric, double * px) {
+    static_cast<Seen *>(u)->asked.emplace_back(static_cast<int>(q->style), q->has_oblique_angle, q->oblique_degrees);
+    *px = 7;
+    return true;
+  };
+  const struct {
+    const char * value;
+    int style;
+    bool has_angle;
+    double angle;
+  } cases[] = {{"normal", GMARK_CSS_FONT_STYLE_NORMAL, false, 0}, {"italic", GMARK_CSS_FONT_STYLE_ITALIC, false, 0}, {"oblique", GMARK_CSS_FONT_STYLE_OBLIQUE, false, 0},
+      {"oblique 0deg", GMARK_CSS_FONT_STYLE_OBLIQUE, true, 0}, {"oblique -20deg", GMARK_CSS_FONT_STYLE_OBLIQUE, true, -20}, {"oblique 0.25turn", GMARK_CSS_FONT_STYLE_OBLIQUE, true, 90},
+      {"left", GMARK_CSS_FONT_STYLE_LEFT, false, 0}, {"right", GMARK_CSS_FONT_STYLE_RIGHT, false, 0}};
+  for (const auto & c : cases) {
+    seen.asked.clear();
+    EXPECT_EQ(computed("", std::string("font-style: ") + c.value + "; width: 3ex", "width", &e), "21px") << c.value;
+    EXPECT_EQ(seen.asked, (std::vector<std::tuple<int, bool, double>>{{c.style, c.has_angle, c.angle}})) << c.value;
+    seen.asked.clear();
+    EXPECT_EQ(computed(std::string("font-style: ") + c.value, "font-style: normal; width: 3rex", "width", &e), "21px") << c.value;
+    EXPECT_EQ(seen.asked, (std::vector<std::tuple<int, bool, double>>{{c.style, c.has_angle, c.angle}})) << c.value << " (root)";
+  }
 }
 
 TEST(CssComputeEdges, ValuesAnEnvironmentCallbackGivesAreCheckedAndNamedWhenTheyAreNotLengths) {

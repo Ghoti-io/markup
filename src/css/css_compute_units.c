@@ -99,7 +99,8 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
       q->size_px = r->font_px;
       q->weight = r->weight;
       q->width_percent = r->width_percent;
-      q->italic = r->italic;
+      q->style = r->style;
+      q->has_oblique_angle = r->has_oblique_angle;
       q->oblique_degrees = r->oblique_degrees;
       q->vertical = r->vertical;
       q->upright = r->upright;

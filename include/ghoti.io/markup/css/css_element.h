@@ -434,6 +434,15 @@ typedef enum {
   GMARK_CSS_METRIC_ASCENT  ///< The ascent: asked for `cap` and `rcap` only when the font has no cap height.
 } GMARK_CSS_Font_Metric;
 
+/** @brief The keyword of a computed `font-style` (CSS Fonts 4: `normal | italic | left | right | oblique <angle>?`). */
+typedef enum {
+  GMARK_CSS_FONT_STYLE_NORMAL = 0, ///< `normal`
+  GMARK_CSS_FONT_STYLE_ITALIC,     ///< `italic`
+  GMARK_CSS_FONT_STYLE_OBLIQUE,    ///< `oblique`, with an angle or without
+  GMARK_CSS_FONT_STYLE_LEFT,       ///< `left`
+  GMARK_CSS_FONT_STYLE_RIGHT       ///< `right`
+} GMARK_CSS_Font_Style;
+
 /**
  * @struct GMARK_CSS_Font_Query
  * @brief The font a metric is asked of: the computed values of the font properties of the element (or of the root, for the `r` units).
@@ -444,8 +453,9 @@ typedef struct {
   double size_px;                   ///< The computed `font-size`.
   double weight;                    ///< The computed `font-weight`.
   double width_percent;             ///< The computed `font-width`, a percentage (100 is normal).
-  bool italic;                      ///< `font-style` is `italic` or `oblique`.
-  double oblique_degrees;           ///< The angle of `oblique`, else 0.
+  GMARK_CSS_Font_Style style;       ///< The keyword of the computed `font-style`.
+  bool has_oblique_angle;           ///< The computed value of `oblique` has an angle; without one the angle is the caller's to choose (CSS Fonts 4 says 14deg).
+  double oblique_degrees;           ///< That angle, else 0.
   bool vertical;                    ///< The writing mode is vertical.
   bool upright;                     ///< Glyphs are set upright: `writing-mode` is `vertical-rl` or `vertical-lr` and `text-orientation` is `upright`, so the advance asked for `ch` and `ic` is the vertical one. Appended after the fields above.
 } GMARK_CSS_Font_Query;

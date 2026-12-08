@@ -133,7 +133,7 @@ bool font_metric(void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric m
   if (!first_family(q->family, &fam)) {
     return false;
   }
-  const MetricKey key{fam, (int)std::lround(q->weight), q->italic, (int)std::lround(q->size_px)};
+  const MetricKey key{fam, (int)std::lround(q->weight), q->style != GMARK_CSS_FONT_STYLE_NORMAL, (int)std::lround(q->size_px)};
   if (std::fabs(q->size_px - key.size) > 1e-9) {
     return false;
   }

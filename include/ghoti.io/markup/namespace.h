@@ -827,6 +827,7 @@
 #define GMARK_CSS_System_Font_Description GHOTIIO_MARKUP(GMARK_CSS_System_Font_Description)
 #define GMARK_CSS_Flow GHOTIIO_MARKUP(GMARK_CSS_Flow)
 #define GMARK_CSS_Font_Metric GHOTIIO_MARKUP(GMARK_CSS_Font_Metric)
+#define GMARK_CSS_Font_Style GHOTIIO_MARKUP(GMARK_CSS_Font_Style)
 #define GMARK_CSS_Font_Query GHOTIIO_MARKUP(GMARK_CSS_Font_Query)
 #define GMARK_CSS_Logical_Kind GHOTIIO_MARKUP(GMARK_CSS_Logical_Kind)
 #define GMARK_CSS_Logical_Member GHOTIIO_MARKUP(GMARK_CSS_Logical_Member)

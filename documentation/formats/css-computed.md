@@ -217,6 +217,9 @@ assume is used:
 The 0.8em ascent and the 1.2 line are the library's figures: the specification states none. A callback that answers with what is not a finite, non-negative length is a failure
 (`GMARK_CSS_E_UNSUPPORTED` naming the callback), not an assumption.
 
+**What the query says of the font.** `GMARK_CSS_Font_Query` carries the computed values a face is chosen and measured by. `style` is the keyword of `font-style` (`normal`, `italic`, `oblique`,
+`left` or `right`) and `has_oblique_angle` says whether `oblique` has an angle: a bare `oblique` is neither `italic` nor `oblique 0deg`, and the angle it stands for is the caller's to apply.
+
 **What a style rests on.** Every value made from an assumption says so, so that a caller that must not lay out from a guess can refuse it by name:
 
     uint32_t mask = gmark_css_computed_assumed(style, width);   /* 0: nothing was assumed */
