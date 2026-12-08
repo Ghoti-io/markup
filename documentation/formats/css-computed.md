@@ -354,7 +354,7 @@ basis too (Chromium keeps the name inside `calc-size()`), so a layout reads one 
 - `flex-basis` does not take it (Chromium refuses it there; Firefox takes it), nor does `column-width`.
 - `-moz-available` and `fill-available` are not taken.
 
-## Blockification, inlinification and bidi isolation
+## Blockification, inlinification, orthogonal flows and bidi isolation
 
 The computed `display` is the box type after CSS Display 3's automatic transformations (2.7), so a layout does not repeat them.
 
@@ -373,7 +373,12 @@ The computed `display` is the box type after CSS Display 3's automatic transform
 Firefox 158 computes these values as written here. Chromium 156 knows `ruby` and `ruby-text` only, forces no isolation, and inlinifies a list item to `inline list-item`. Both browsers
 inlinify the `display` of elements inside an inline `svg`, which have no CSS boxes; here they keep theirs. Neither browser has `run-in` or `grid-lanes`.
 
-CSS Writing Modes 4 also changes the computed `display` of a box whose `writing-mode` differs from its parent box's. That rule is **not applied** here.
+- **Orthogonal and other changed flows** (CSS Writing Modes 4, 3.2): a box whose computed `writing-mode` differs from its parent box's has a `flow-root` inner type wherever the
+  specified one is `flow`: `inline` computes to `inline-block`, `block` to `flow-root`, `list-item` to `block flow-root list-item`, `run-in` to `run-in flow-root`. The parent box is
+  the nearest ancestor that is not `display: contents`; the root element has none. The inner type asked about is the specified one, so an `inline-block` that blockification made a
+  `block` stays one, and a floated or positioned `inline` or `block` is `flow-root`. `ruby-base` and `ruby-text` have a `flow` inner type but no spelling with another, so they show it
+  only when blockification has made them blocks. Replaced elements, form controls and SVG elements are not excepted. Chromium 156 and Firefox 158 compute `inline` to `inline-block`
+  as here (SVG and replaced elements included) and leave `block` and the other `flow` types as they are.
 
 ## How a value is computed
 

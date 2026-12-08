@@ -1340,6 +1340,7 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   s->flow = parent->flow;
   s->item_container = parent->item_container;
   s->inlinifies_children = parent->inlinifies_children;
+  s->box_writing_mode = parent->box_writing_mode;
   s->legacy_clamp = parent->legacy_clamp;
   s->content_initial_none = parent->content_initial_none;
   s->animation_context = parent->animation_context;

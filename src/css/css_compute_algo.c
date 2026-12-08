@@ -775,6 +775,27 @@ static void set_inlinifies(css_state * st, bool inlinifies) {
   }
 }
 
+/* Writing Modes 4, 3.2: "If a box has a different writing-mode value than its parent box (i.e. nearest ancestor without display: contents)". The element's own computed
+   `writing-mode` as a number that two styles can compare; 0, `horizontal-tb`, where the registry has no such property. */
+static uint8_t writing_mode_of(css_state * st) {
+  static const char * const modes[] = {"horizontal-tb", "vertical-rl", "vertical-lr", "sideways-rl", "sideways-lr"};
+  const GMARK_CSS_Property_Id id = st->cc->pid[CSS_P_WRITING_MODE];
+  const GMARK_CSS_Value * v = id ? css_st_root(st, id) : NULL;
+  for (size_t i = 0; v && i < sizeof modes / sizeof *modes; i++) {
+    if (kw(v, modes[i])) {
+      return (uint8_t)i;
+    }
+  }
+  return 0;
+}
+
+/* What the children of the element are told: the writing mode of the nearest box at or above it, which is its own unless it is `display: contents` and so has none. */
+static void set_box_writing_mode(css_state * st, uint8_t mode) {
+  if (!st->read_only) {
+    st->style->box_writing_mode = mode;
+  }
+}
+
 /* Display 3, 2.7, "Automatic Box Type Transformations", and the specifications that ask for one. Blockification: the root, a floated or absolutely positioned box, a flex or grid item.
    Inlinification: an in-flow box directly contained by a ruby box (Ruby 1, "Anonymous Ruby Box Generation": "Any in-flow boxes directly contained by a ruby container, ruby base
    container, ruby annotation container, ruby base box, or ruby annotation box are inlinified"), by a run-in box (Display 3, run-in layout), or by an inline box that was itself inlinified
@@ -788,6 +809,10 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     st->style->legacy_clamp = false;
   }
   set_inlinifies(st, false);
+  /* the root has no parent box, and so no writing mode to differ from */
+  const uint8_t writing_mode = writing_mode_of(st);
+  const bool turned = st->parent && writing_mode != st->parent->box_writing_mode;
+  set_box_writing_mode(st, writing_mode);
   const bool in_inlinifying = st->parent && st->parent->inlinifies_children;
   if (!display_words(v, words, &nw)) {
     *out = gmark_css_value_set_retain(src);
@@ -901,13 +926,18 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     /* `contents` passes on what its parent's box does; a ruby box inlinifies what it holds, unless it is blockified and so no ruby box. Inlinification has no effect on a
        layout-internal box (Display 3, 2.7). */
     set_inlinifies(st, (is_contents && in_inlinifying) || (nw == 1 && display_is_ruby_internal(words[0]) && !blockify));
+    if (is_contents) {
+      set_box_writing_mode(st, st->parent->box_writing_mode);
+    }
     /* Display 3, 2.7: "If a layout-internal box is blockified, its inner display type converts to flow so that it becomes a block container." */
     static const char * const layout_internal[] = {"table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell",
         "table-column-group", "table-column", "table-caption", "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container"};
     if (blockify && nw == 1) {
       for (size_t k = 0; k < sizeof layout_internal / sizeof *layout_internal; k++) {
         if (strcmp(words[0], layout_internal[k]) == 0) {
-          return emit_keyword(st, "block", out);
+          /* `ruby-base` and `ruby-text` have the inner type `flow` (Display 3, 2, the table of values): see below; a cell and a caption are `flow-root` already */
+          const bool flows = strcmp(words[0], "ruby-base") == 0 || strcmp(words[0], "ruby-text") == 0;
+          return emit_keyword(st, turned && flows ? "flow-root" : "block", out);
         }
       }
     }
@@ -920,6 +950,7 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
   if (outer == OUT_NONE) {
     outer = inner == 5 ? OUT_INLINE : OUT_BLOCK;
   }
+  const bool specified_flow = inner == 0;
   if (blockify && outer != OUT_BLOCK) {
     /* Display 3, 2.7: "For legacy reasons, if an inline block box (inline flow-root) is blockified, it becomes a block box (losing its flow-root
        nature)", and "a run-in flow-root box also blockifies to a block box" */
@@ -934,6 +965,12 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
       inner = 1;
     }
     outer = OUT_INLINE;
+  }
+  /* Writing Modes 4, 3.2, of a box whose writing mode is not its parent box's: "if its specified inner display type is flow, then its computed inner display type becomes flow-root".
+     That covers the other rule there, that an in-flow `inline` computes to `inline-block`. The inner type is the specified one: an `inline-block` that blockification made a `block`
+     stays one. */
+  if (turned && specified_flow) {
+    inner = 1;
   }
   /* A ruby box inlinifies what it holds, whatever its outer type (a non-inline ruby holds an inline ruby container, which holds the children); so does a run-in box with a flow inner
      type; so does an inline box that is itself held by one of these. A replaced element is no inline box, and nothing in it is a box of its own. */

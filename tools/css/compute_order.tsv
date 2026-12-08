@@ -17,7 +17,7 @@ position	-	float (computes to none under an absolutely positioned box), display 
 float	position	display (blockification), wrap-flow
 -webkit-box-orient	-	display (a vertical -webkit-box that clamps lines is a block)
 continue	-	display (the same)
-display	float,position,-webkit-box-orient,continue	every property that reads the display of the parent (a flex or grid item)
+display	writing-mode,float,position,-webkit-box-orient,continue	every property that reads the display of the parent (a flex or grid item)
 unicode-bidi	display	a ruby box forces bidi isolation (Ruby 1)
 position-area	-	anchor() and anchor-size() are their fallback when the box has no default anchor element: position-anchor: normal is none when position-area is none (Anchor Positioning 1, "Resolution of anchor()")
 position-anchor	position-area	the same: the default anchor element, which a function with no <anchor-name> is for

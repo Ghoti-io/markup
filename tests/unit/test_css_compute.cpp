@@ -28,6 +28,7 @@
  */
 
 #include <cmath>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -784,6 +785,87 @@ TEST(CssCompute, DisplayIsBlockifiedUnderFloatPositionTheRootAndAFlexOrGridParen
   EXPECT_EQ(root_computed("display: inline", "display"), "block") << "the root element is blockified";
   EXPECT_EQ(root_computed("display: inline-flex", "display"), "flex");
   EXPECT_EQ(root_computed("", "display"), "block") << "the initial display of the root: inline, blockified";
+}
+
+/// The computed value of a property of the last of a chain of elements, each the child of the one before (the first is a root).
+std::string of_chain(const std::vector<std::string> & chain, const std::string & property = "display") {
+  Context ctx(R());
+  std::vector<std::unique_ptr<Block>> blocks;
+  std::vector<std::unique_ptr<Style>> styles;
+  for (size_t i = 0; i < chain.size(); i++) {
+    blocks.push_back(std::make_unique<Block>(R(), chain[i]));
+    styles.push_back(std::make_unique<Style>());
+    styles[i]->compute(ctx, blocks[i].get(), i ? styles[i - 1].get() : nullptr);
+    if (styles[i]->status != GMARK_CSS_OK) {
+      return std::string("<") + gmark_css_status_string(styles[i]->status) + ">";
+    }
+  }
+  return styles.back()->value(property);
+}
+
+// Writing Modes 4, 3.2: "If a box has a different writing-mode value than its parent box (i.e. nearest ancestor without display: contents)": an in-flow `inline` computes to
+// `inline-block`, and "if its specified inner display type is flow, then its computed inner display type becomes flow-root". Chromium 156 and Firefox 158 do only the first.
+TEST(CssCompute, ABoxWhoseWritingModeIsNotItsParentBoxsHasAFlowRootForItsFlow) {
+  const std::string turn = "writing-mode: vertical-rl; display: ";
+  const struct {
+    const char * specified;
+    const char * computed;
+  } rows[] = {
+    {"inline", "inline-block"}, {"block", "flow-root"}, {"list-item", "block flow-root list-item"}, {"inline list-item", "inline flow-root list-item"},
+    {"run-in", "run-in flow-root"}, {"inline flow", "inline-block"}, {"inline-block", "inline-block"}, {"flow-root", "flow-root"}, {"flex", "flex"},
+    {"inline-grid", "inline-grid"}, {"table", "table"}, {"inline-table", "inline-table"}, {"ruby", "ruby"}, {"block ruby", "block ruby"}, {"table-cell", "table-cell"},
+    {"table-caption", "table-caption"}, {"table-row", "table-row"}, {"ruby-text", "ruby-text"}, {"none", "none"}, {"contents", "contents"},
+    // blockification first: the inner type asked about is the specified one
+    {"inline; float: left", "flow-root"}, {"inline-block; float: left", "block"}, {"block; position: absolute", "flow-root"},
+    {"ruby-text; position: absolute", "flow-root"}, {"table-cell; position: absolute", "block"}, {"table-row; float: left", "block"},
+  };
+  for (const auto & r : rows) {
+    EXPECT_EQ(of_chain({"display: block", turn + r.specified}), r.computed) << r.specified;
+  }
+  // every pair of different values, and no pair of equal ones
+  const char * const modes[] = {"horizontal-tb", "vertical-rl", "vertical-lr", "sideways-rl", "sideways-lr"};
+  for (const char * above : modes) {
+    for (const char * below : modes) {
+      EXPECT_EQ(of_chain({std::string("writing-mode: ") + above, std::string("writing-mode: ") + below}), std::string(above) == below ? "inline" : "inline-block")
+          << above << " over " << below;
+    }
+  }
+  EXPECT_EQ(of_chain({"writing-mode: vertical-rl", ""}), "inline") << "an inherited writing mode is the same one";
+  EXPECT_EQ(of_chain({"writing-mode: vertical-rl", "writing-mode: initial; display: block"}), "flow-root");
+  EXPECT_EQ(of_chain({"writing-mode: vertical-rl; display: block"}), "block") << "the root element has no parent box";
+  EXPECT_EQ(of_chain({"writing-mode: vertical-rl; display: inline"}), "block");
+  EXPECT_EQ(of_chain({"writing-mode: vertical-rl; display: contents"}), "block");
+}
+
+TEST(CssCompute, TheParentBoxOfAWritingModeIsTheNearestAncestorWithOne) {
+  // `display: contents` has no box: its writing mode is inherited by what it holds and is not what that is compared with
+  EXPECT_EQ(of_chain({"", "display: contents; writing-mode: vertical-rl", "display: inline"}), "inline-block");
+  EXPECT_EQ(of_chain({"", "display: contents; writing-mode: vertical-rl", "writing-mode: horizontal-tb"}), "inline");
+  EXPECT_EQ(of_chain({"writing-mode: vertical-rl", "display: contents; writing-mode: horizontal-tb", ""}), "inline-block");
+  EXPECT_EQ(of_chain({"writing-mode: vertical-rl", "display: contents; writing-mode: horizontal-tb", "writing-mode: vertical-rl"}), "inline");
+  EXPECT_EQ(of_chain({"", "display: contents; writing-mode: vertical-lr", "display: contents; writing-mode: vertical-rl", "display: block"}), "flow-root") << "through any number";
+  EXPECT_EQ(of_chain({"writing-mode: sideways-lr", "display: contents; writing-mode: vertical-rl", "display: contents; writing-mode: horizontal-tb", "writing-mode: sideways-lr"}), "inline");
+  // a positioned or floated `contents` element has no box either
+  EXPECT_EQ(of_chain({"", "display: contents; position: absolute; writing-mode: vertical-rl", ""}), "inline-block");
+  // a box between them is the parent box, whatever its own is compared with
+  EXPECT_EQ(of_chain({"", "writing-mode: vertical-rl", ""}), "inline");
+  EXPECT_EQ(of_chain({"", "writing-mode: vertical-rl", "writing-mode: horizontal-tb"}), "inline-block");
+  // a root that was `contents` computes to `block`, and is the parent box
+  EXPECT_EQ(of_chain({"display: contents; writing-mode: vertical-rl", ""}), "inline");
+  // what the changed box does to what it holds: an inline box that an inlinification makes a `flow-root` passes none on
+  EXPECT_EQ(of_chain({"", "display: ruby", "display: inline", "display: block"}), "inline-block") << "an inlinified inline box inlinifies its children";
+  EXPECT_EQ(of_chain({"", "display: ruby", "writing-mode: vertical-rl", "display: block"}), "block") << "a flow-root box does not";
+  // a declared `inherit` is adjusted as any other value, and the initial value of `display` is computed in the same place
+  EXPECT_EQ(of_chain({"", "display: block", "writing-mode: vertical-rl; display: inherit"}), "flow-root");
+  EXPECT_EQ(of_chain({"", "writing-mode: vertical-rl; display: initial"}), "inline-block");
+  Context ctx(R());
+  Block parent(R(), ""), turned(R(), "writing-mode: vertical-rl"), declared(R(), "writing-mode: vertical-rl; display: block");
+  Style p, a, b;
+  p.compute(ctx, &parent);
+  a.compute(ctx, &turned, &p);
+  b.compute(ctx, &declared, &p);
+  EXPECT_TRUE(gmark_css_computed_is_initial(a.s, find(R(), "display"))) << "inline-block is the initial value here";
+  EXPECT_FALSE(gmark_css_computed_is_initial(b.s, find(R(), "display")));
 }
 
 // Color 4, 4.4 and 15.5: "The currentcolor keyword computes to itself. In the color property, the used value of currentcolor is the resolved inherited value." The computed value of `color` keeps the

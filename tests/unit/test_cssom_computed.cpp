@@ -827,6 +827,30 @@ TEST(CssomComputed, ARunInBoxInlinifiesItsContents) {
   EXPECT_EQ(m.value("#d", "display"), "block");
 }
 
+/* Writing Modes 4, 3.2, through the document: the parent box is the one above any `display: contents`, for an element and for the pseudo-element of a `contents` element, and a change
+ * of its writing mode reaches the box below a `contents` element whose own values do not change. SVG elements and replaced ones are no exception, as in both browsers. */
+TEST(CssomComputed, TheWritingModeOfTheBoxAboveDecidesThroughDisplayContents) {
+  Cs m("<!DOCTYPE html><html><head><style>.c{display:contents;writing-mode:vertical-rl} .c::before{content:'x'} #root::before{content:'y';writing-mode:vertical-lr}"
+       "</style></head><body><div id=top><span id=mid class=c><span id=leaf></span></span></div>"
+       "<div id=root><img id=img style='writing-mode:vertical-rl'><svg id=svg><g id=g style='writing-mode:vertical-rl'></g></svg></div></body></html>");
+  Decl leaf = m.computed("#leaf");
+  Decl before = m.computed("#mid", "::before");
+  EXPECT_EQ(get(leaf.d, "display"), "inline-block");
+  EXPECT_EQ(get(before.d, "display"), "inline-block");
+  Decl own = m.computed("#root", "::before");
+  EXPECT_EQ(get(own.d, "display"), "inline-block") << "a pseudo-element with a writing mode of its own";
+  EXPECT_EQ(m.value("#img", "display"), "inline-block");
+  EXPECT_EQ(m.value("#svg", "display"), "inline");
+  EXPECT_EQ(m.value("#g", "display"), "inline-block");
+  GMARK_Tree_Node * top = m.el("#top");
+  ASSERT_EQ(gmark_tree_element_set_attribute(top, nullptr, nullptr, "style", "writing-mode: vertical-rl", 25), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#mid", "display"), "contents");
+  EXPECT_EQ(get(leaf.d, "display"), "inline") << "the contents element between did not change";
+  EXPECT_EQ(get(before.d, "display"), "inline");
+  EXPECT_EQ(m.value("#top", "display"), "inline-block") << "the box that is now the turned one (no style sheet makes a div a block here)";
+}
+
 /* The children's `display` follows the box above them as it changes, and an inherited `display` is adjusted as a declared one is. */
 TEST(CssomComputed, InlinificationFollowsAChangeOfTheBoxAbove) {
   Cs m("<!DOCTYPE html><html><body><div id=top style='display:block'><span id=mid><div id=leaf style='display:block'></div><div id=inh style='display:inherit'></div></span></div></body></html>");

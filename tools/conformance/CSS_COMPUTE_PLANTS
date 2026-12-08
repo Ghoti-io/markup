@@ -1,4 +1,4 @@
-# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords, of `-webkit-fill-available` and of box type transformations and bidi isolation, each seen to fail. Columns (tab separated): name, file under src/css/,
+# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords, of `-webkit-fill-available` and of box type transformations (those of a changed writing mode included) and bidi isolation, each seen to fail. Columns (tab separated): name, file under src/css/,
 # the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_COMPUTE_PROGRAMS that must fail.
 rule-width-inside-repeat-skipped	css_compute_algo.c	if (in->kind == GMARK_CSS_VAL_LIST || is_repeat_function(in)) {	if (in->kind == GMARK_CSS_VAL_LIST) {	compute
 rule-width-zeroed	css_compute_algo.c	css_v_dimension(out, c->snap ? snap_border(st, px) : px, GMARK_CSS_UNIT_PX);	css_v_dimension(out, c->snap ? 0.0 : px, GMARK_CSS_UNIT_PX);	compute
@@ -22,3 +22,8 @@ grid-lanes-makes-no-items	css_compute_algo.c	"inline-grid", "grid-lanes", "inlin
 ruby-box-not-isolated	css_compute_algo.c	return emit_keyword(st, forced, out);	break;	box
 inherited-unicode-bidi-not-adjusted	css_compute.c	id != st->cc->pid[CSS_P_FLOAT] && id != st->cc->pid[CSS_P_UNICODE_BIDI]))	id != st->cc->pid[CSS_P_FLOAT]))	box
 initial-unicode-bidi-shared-by-every-box	css_compute.c	 || m->algo == GMARK_CSS_ALGO_BIDI;	;	box
+a-changed-writing-mode-is-not-noticed	css_compute_algo.c	const bool turned = st->parent && writing_mode != st->parent->box_writing_mode;	const bool turned = false;	compute,box
+a-changed-writing-mode-keeps-a-block-flow	css_compute_algo.c	if (turned && specified_flow) {	if (turned && specified_flow && outer == OUT_INLINE) {	compute
+a-changed-writing-mode-adjusts-a-blockified-inline-block	css_compute_algo.c	  const bool specified_flow = inner == 0;\n	  const bool specified_flow = inner == 0 || (inner == 1 && blockify);\n	compute
+contents-is-taken-for-the-parent-box	css_compute_algo.c	      set_box_writing_mode(st, st->parent->box_writing_mode);		compute,box
+a-blockified-ruby-text-keeps-a-block-flow	css_compute_algo.c	turned && flows ? "flow-root" : "block"	"block"	compute
