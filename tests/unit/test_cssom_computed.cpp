@@ -744,6 +744,161 @@ TEST(CssomComputed, TheChildrenOfADisplayContentsElementAreItemsOfTheContainerAb
   EXPECT_EQ(m.value("#ab", "display"), "contents");
 }
 
+/* Ruby 1, "Anonymous Ruby Box Generation": "Any in-flow boxes directly contained by a ruby container, ruby base container, ruby annotation container, ruby base box, or ruby annotation box
+ * are inlinified" (Display 3, 2.7: a block flow box becomes an inline flow-root, and inlinification has no effect on layout-internal boxes). Firefox 158.0.1 computes every row of this;
+ * Chromium 156.0.8078.47 knows only `ruby` and `ruby-text`, and keeps `inline list-item` for a list item. */
+TEST(CssomComputed, TheInFlowChildrenOfARubyBoxAreInlinified) {
+  const struct {
+    const char * specified;
+    const char * computed;
+  } rows[] = {{"inline", "inline"}, {"block", "inline-block"}, {"inline-block", "inline-block"}, {"flow-root", "inline-block"}, {"list-item", "inline flow-root list-item"},
+      {"inline list-item", "inline list-item"}, {"flow-root list-item", "inline flow-root list-item"}, {"flex", "inline-flex"}, {"grid", "inline-grid"},
+      {"grid-lanes", "inline-grid-lanes"}, {"table", "inline-table"}, {"inline-table", "inline-table"}, {"ruby", "ruby"}, {"block ruby", "ruby"}, {"math", "inline math"},
+      {"run-in", "inline"}, {"run-in flow-root", "inline-block"}, {"-webkit-box", "-webkit-inline-box"}, {"-webkit-inline-box", "-webkit-inline-box"}, {"-webkit-flex", "inline-flex"},
+      {"table-row", "table-row"}, {"table-cell", "table-cell"}, {"table-caption", "table-caption"}, {"ruby-base", "ruby-base"}, {"ruby-text", "ruby-text"},
+      {"ruby-base-container", "ruby-base-container"}, {"ruby-text-container", "ruby-text-container"}, {"none", "none"}, {"contents", "contents"}};
+  for (const char * parent : {"ruby", "block ruby", "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container"}) {
+    for (const auto & row : rows) {
+      SCOPED_TRACE(std::string(parent) + " > " + row.specified);
+      Cs m(std::string("<!DOCTYPE html><html><body><div style='display:") + parent + "'><div id=c style='display:" + row.specified + "'></div></div></body></html>");
+      EXPECT_EQ(m.value("#c", "display"), row.computed);
+    }
+  }
+}
+
+/* "If an inline box (inline flow) is inlinified, it recursively inlinifies all of its in-flow children"; a `display: contents` element has no box, so what it holds is held by the box
+ * above it; a box that is not an inline box stops it; and an element that is not in flow is blockified, not inlinified. Both browsers agree on the first three, Firefox on the fourth. */
+TEST(CssomComputed, InlinificationReachesThroughInlineBoxesAndDisplayContentsAndStopsAtEverythingElse) {
+  Cs m("<!DOCTYPE html><html><head><style>"
+       "div{display:block} #r,#r2,#r3,#r4,#r5{display:ruby} .c{display:contents} .i{display:inline} .ib{display:inline-block} .li{display:inline list-item}"
+       "#abs{position:absolute} #fix{position:fixed} #fl{float:left} #rel{position:relative} #sp{position:absolute;display:inline} #flt{display:ruby-text;float:left}"
+       "#p::before{content:'x';display:block} #p::after{content:'y';display:table} #ct::before{content:'x';display:block}"
+       "</style></head><body>"
+       "<div id=r><span id=a><span id=b><div id=c><div id=d></div></div></span></span><span class=c id=e><div id=f></div></span><span class=ib><div id=g></div></span>"
+       "<span class=li><div id=h></div></span></div>"
+       "<div id=r2><div id=abs></div><div id=fix></div><div id=fl></div><div id=rel></div><span id=sp><div id=insp></div></span><div id=flt><div id=inflt></div></div></div>"
+       "<div id=r3><span class=c><span class=c><span id=i1><div id=i2></div></span></span></span></div>"
+       "<div id=r4><img id=img style='display:block'><svg id=svg style='display:inline'><g id=gg style='display:block'></g></svg></div>"
+       "<div id=r5><div style='display:table-cell'><div id=incell></div></div></div>"
+       "<div id=p style='display:ruby-text'></div><div id=r6 style='display:ruby'><span id=ct class=c></span></div>"
+       "<span><div id=plain></div></span>"
+       "<div style='display:flex'><div id=item style='display:ruby'><div id=initem></div></div></div>"
+       "<div id=lone style='display:ruby-text'><div id=inlone></div></div><div id=beside></div>"
+       "</body></html>");
+  EXPECT_EQ(m.value("#a", "display"), "inline");
+  EXPECT_EQ(m.value("#b", "display"), "inline");
+  EXPECT_EQ(m.value("#c", "display"), "inline-block") << "through two inline boxes";
+  EXPECT_EQ(m.value("#d", "display"), "block") << "an inline-block holds blocks";
+  EXPECT_EQ(m.value("#f", "display"), "inline-block") << "through display: contents";
+  EXPECT_EQ(m.value("#g", "display"), "block");
+  EXPECT_EQ(m.value("#h", "display"), "inline-block") << "an inline list item is an inline box";
+  EXPECT_EQ(m.value("#abs", "display"), "block");
+  EXPECT_EQ(m.value("#fix", "display"), "block");
+  EXPECT_EQ(m.value("#fl", "display"), "block");
+  EXPECT_EQ(m.value("#rel", "display"), "inline-block") << "a relatively positioned box is in flow";
+  EXPECT_EQ(m.value("#sp", "display"), "block");
+  EXPECT_EQ(m.value("#insp", "display"), "block") << "an out-of-flow box starts again";
+  EXPECT_EQ(m.value("#flt", "display"), "block") << "a floated internal ruby box is a block (Ruby 1)";
+  EXPECT_EQ(m.value("#inflt", "display"), "block") << "and so no ruby box";
+  EXPECT_EQ(m.value("#i1", "display"), "inline");
+  EXPECT_EQ(m.value("#i2", "display"), "inline-block");
+  EXPECT_EQ(m.value("#img", "display"), "inline-block");
+  EXPECT_EQ(m.value("#svg", "display"), "inline");
+  EXPECT_EQ(m.value("#gg", "display"), "block") << "a replaced element is no inline box";
+  EXPECT_EQ(m.value("#incell", "display"), "block") << "a table cell is layout-internal: it is not inlinified and it is no ruby box";
+  Decl before = m.computed("#p", "::before");
+  Decl after = m.computed("#p", "::after");
+  EXPECT_EQ(get(before.d, "display"), "inline-block");
+  EXPECT_EQ(get(after.d, "display"), "inline-table");
+  Decl through = m.computed("#ct", "::before");
+  EXPECT_EQ(get(through.d, "display"), "inline-block") << "the pseudo-element of a contents element is held by the ruby box above";
+  EXPECT_EQ(m.value("#plain", "display"), "block") << "an inline box that was not inlinified inlinifies nothing";
+  EXPECT_EQ(m.value("#item", "display"), "block ruby") << "a flex item is blockified, and is a ruby still";
+  EXPECT_EQ(m.value("#initem", "display"), "inline-block");
+  EXPECT_EQ(m.value("#inlone", "display"), "inline-block") << "a misparented annotation is wrapped in an anonymous ruby container, and holds its children";
+  EXPECT_EQ(m.value("#beside", "display"), "block") << "which holds nothing beside it";
+}
+
+/* Display 3, run-in layout: "A run-in box with a flow inner display type inlinifies its contents." Neither browser has run-in. */
+TEST(CssomComputed, ARunInBoxInlinifiesItsContents) {
+  Cs m("<!DOCTYPE html><html><body><div id=a style='display:run-in'><div id=b style='display:block'></div></div><div id=c style='display:run-in flow-root'><div id=d style='display:block'></div></div></body></html>");
+  EXPECT_EQ(m.value("#a", "display"), "run-in") << "a box with nothing above that inlinifies keeps its type";
+  EXPECT_EQ(m.value("#b", "display"), "inline-block");
+  EXPECT_EQ(m.value("#d", "display"), "block");
+}
+
+/* The children's `display` follows the box above them as it changes, and an inherited `display` is adjusted as a declared one is. */
+TEST(CssomComputed, InlinificationFollowsAChangeOfTheBoxAbove) {
+  Cs m("<!DOCTYPE html><html><body><div id=top style='display:block'><span id=mid><div id=leaf style='display:block'></div><div id=inh style='display:inherit'></div></span></div></body></html>");
+  Decl leaf = m.computed("#leaf");
+  EXPECT_EQ(get(leaf.d, "display"), "block");
+  GMARK_Tree_Node * top = m.el("#top");
+  ASSERT_EQ(gmark_tree_element_set_attribute(top, nullptr, nullptr, "style", "display: ruby", 13), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(get(leaf.d, "display"), "inline-block") << "the span's own value did not change";
+  EXPECT_EQ(m.value("#mid", "display"), "inline");
+  EXPECT_EQ(m.value("#inh", "display"), "inline");
+  ASSERT_EQ(gmark_tree_element_set_attribute(top, nullptr, nullptr, "style", "display: block", 14), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(get(leaf.d, "display"), "block");
+}
+
+/* Grid 3: "Grid items are formed and blockified exactly the same as in a regular grid container". Neither browser has `grid-lanes`. */
+TEST(CssomComputed, TheItemsOfAGridLanesContainerAreBlockified) {
+  Cs m("<!DOCTYPE html><html><body><div style='display:grid-lanes'><span id=a></span><span id=b style='display:inline-grid-lanes'></span><span style='display:contents'><span id=c></span></span></div>"
+       "<div style='display:inline-grid-lanes'><span id=d></span></div><span id=e style='display:inline-grid-lanes;float:left'></span></body></html>");
+  EXPECT_EQ(m.value("#a", "display"), "block");
+  EXPECT_EQ(m.value("#b", "display"), "grid-lanes");
+  EXPECT_EQ(m.value("#c", "display"), "block");
+  EXPECT_EQ(m.value("#d", "display"), "block");
+  EXPECT_EQ(m.value("#e", "display"), "grid-lanes");
+}
+
+/* Ruby 1, "Bidi Reordering": "Bidi isolation is forced on all internal ruby boxes and the ruby container: the normal and embed values of unicode-bidi compute to isolate, and bidi-override
+ * computes to isolate-override." Firefox 158.0.1 computes every row; Chromium 156.0.8078.47 forces nothing. */
+TEST(CssomComputed, ARubyBoxForcesBidiIsolation) {
+  const struct {
+    const char * specified;
+    const char * forced;
+  } rows[] = {{"normal", "isolate"}, {"embed", "isolate"}, {"isolate", "isolate"}, {"bidi-override", "isolate-override"}, {"isolate-override", "isolate-override"}, {"plaintext", "plaintext"}};
+  const struct {
+    const char * display;
+    bool ruby;
+  } boxes[] = {{"ruby", true}, {"block ruby", true}, {"ruby-base", true}, {"ruby-text", true}, {"ruby-base-container", true}, {"ruby-text-container", true},
+      {"block", false}, {"inline", false}, {"inline-block", false}, {"table-cell", false}, {"contents", false}, {"none", false}};
+  for (const auto & box : boxes) {
+    for (const auto & row : rows) {
+      SCOPED_TRACE(std::string(box.display) + " " + row.specified);
+      Cs m(std::string("<!DOCTYPE html><html><body><div id=a style='display:") + box.display + ";unicode-bidi:" + row.specified + "'><span id=b style='unicode-bidi:inherit'></span></div></body></html>");
+      const std::string want = box.ruby ? row.forced : row.specified;
+      EXPECT_EQ(m.value("#a", "unicode-bidi"), want);
+      EXPECT_EQ(m.value("#b", "unicode-bidi"), want) << "the computed value is what is inherited";
+    }
+  }
+}
+
+/* The initial value is forced too, `initial` and `unset` with it, a blockified internal box is no ruby box, and a value inherited into a ruby box is forced there. */
+TEST(CssomComputed, TheBidiIsolationOfARubyBoxIsOfItsComputedDisplay) {
+  Cs m("<!DOCTYPE html><html><body><div id=a style='display:ruby'></div><div id=b style='display:ruby-text;unicode-bidi:initial'></div><div id=c style='display:ruby-text;float:left'></div>"
+       "<div id=d style='display:ruby;float:left;unicode-bidi:bidi-override'></div><div style='unicode-bidi:embed'><div id=e style='display:ruby-base;unicode-bidi:inherit'></div></div>"
+       "<div id=f style='display:ruby;unicode-bidi:unset'></div></body></html>");
+  EXPECT_EQ(m.value("#a", "unicode-bidi"), "isolate");
+  EXPECT_EQ(m.value("#b", "unicode-bidi"), "isolate");
+  EXPECT_EQ(m.value("#c", "unicode-bidi"), "normal") << "floated: its display is block";
+  EXPECT_EQ(m.value("#d", "unicode-bidi"), "isolate-override") << "a floated ruby is a block ruby, which holds a ruby container";
+  EXPECT_EQ(m.value("#e", "unicode-bidi"), "isolate");
+  EXPECT_EQ(m.value("#f", "unicode-bidi"), "isolate");
+  /* what the style says its initial value is */
+  GMARK_CSS_Computed_Style * style = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#a"), nullptr, 0, &style), GMARK_CSS_OK);
+  const GMARK_CSS_Property_Id bidi = gmark_css_registry_find_property(R(), "unicode-bidi", 12);
+  EXPECT_TRUE(gmark_css_computed_is_initial(style, bidi));
+  gmark_css_computed_free(style);
+  ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#d"), nullptr, 0, &style), GMARK_CSS_OK);
+  EXPECT_FALSE(gmark_css_computed_is_initial(style, bidi));
+  gmark_css_computed_free(style);
+}
+
 TEST(CssomComputed, TheRootElementIsBlockifiedAndDisplayContentsOnItComputesToBlock) {
   Cs m("<!DOCTYPE html><html><head><style>html{display:contents} body{display:contents}</style></head><body><p id=p>x</p></body></html>");
   EXPECT_EQ(m.value("html", "display"), "block");

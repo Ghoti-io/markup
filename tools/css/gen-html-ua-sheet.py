@@ -97,6 +97,20 @@ UA_SHEET_LINE = re.compile(
 REWRITES = {
     "css-ui-4.bs": (("button, meter, progress, select", "html|button, html|meter, html|progress, html|select"),),
     "css-writing-modes-4.bs": (('@namespace svg "http://www.w3.org/2000/svg";\n', ""),),
+    # the last selector list of the draft ends in a comma, which would make it no rule
+    "css-ruby-1.bs": (
+        ("ruby { display: ruby; }", "html|ruby { display: ruby; }"),
+        ("rp   { display: none; }", "html|rp   { display: none; }"),
+        ("rbc  { display: ruby-base-container; }", "html|rbc  { display: ruby-base-container; }"),
+        ("rtc  { display: ruby-text-container; }", "html|rtc  { display: ruby-text-container; }"),
+        ("rb   { display: ruby-base; white-space: nowrap; }", "html|rb   { display: ruby-base; white-space: nowrap; }"),
+        ("rt   { display: ruby-text; }", "html|rt   { display: ruby-text; }"),
+        ("ruby, rb, rt, rbc, rtc { unicode-bidi: isolate; }", "html|ruby, html|rb, html|rt, html|rbc, html|rtc { unicode-bidi: isolate; }"),
+        ("rtc, rt {\n", "html|rtc, html|rt {\n"),
+        ("rtc, :not(rtc) > rt {\n", "html|rtc, :not(html|rtc) > html|rt {\n"),
+        ("rtc:lang(zh-TW), :not(rtc) > rt:lang(zh-TW),\n", "html|rtc:lang(zh-TW), :not(html|rtc) > html|rt:lang(zh-TW),\n"),
+        ("rtc:lang(zh-Hanb), :not(rtc) > rt:lang(zh-Hanb), {", "html|rtc:lang(zh-Hanb), :not(html|rtc) > html|rt:lang(zh-Hanb) {"),
+    ),
     "css-transforms-1.bs": (("*:not(svg), *:not(foreignObject) > svg", "svg|*:not(svg|svg), svg|*:not(svg|foreignObject) > svg|svg"),),
 }
 

@@ -125,7 +125,7 @@ TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_DETAILS_SHADOW), 1u);
   // tools/css/modules_ua_inventory.tsv: the rows of the CSS drafts that are in the sheet
-  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 6u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 7u);
 }
 
 TEST(CssHtmlUa, ThePinIsACommitAndTheHashOfTheFileItNames) {
@@ -186,10 +186,10 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
 }
 
 /* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 344, 9, 49, 203,
-   21 and 2, and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+   21, 2 and 40 (the seventh the sheet of the CSS modules), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 21};
+  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 40};
   const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
@@ -337,6 +337,55 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas)
   EXPECT_EQ(m.value("#tl", "writing-mode"), "horizontal-tb");
   ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
   gmark_css_sheet_free(sheet);
+}
+
+/* CSS Ruby 1, Appendix A.1, beside the Rendering section's `ruby`, `rt` and `rp` rules. Firefox 158.0.1 gives the same for `rb`, `rt` and `rtc` but for the zh-TW annotation inside a container,
+   which it makes smaller again; Chromium 156.0.8078.47 has the font size of `rt` alone. */
+TEST(CssHtmlUa, TheSheetOfTheCssModulesRendersRubyMarkupAsRubyLayout) {
+  const char * html = "<!DOCTYPE html><html><body><p style='font-size:20px'><ruby id=ruby>x<rp id=rp>(</rp><rb id=rb>b</rb><rt id=rt>t</rt><rbc id=rbc></rbc>"
+      "<rtc id=rtc><rt id=in>u</rt></rtc></ruby></p><p lang=zh-TW style='font-size:20px'><ruby>x<rt id=tw>t</rt><rtc id=twc><rt id=twin>u</rt></rtc></ruby></p>"
+      "<p lang=zh-Hant-TW style='font-size:20px'><ruby>x<rt id=hant>t</rt></ruby></p><p lang=zh-Hanb style='font-size:20px'><ruby>x<rt id=hanb>t</rt></ruby></p></body></html>";
+  Cs m(html);
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, nullptr, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#rt", "display"), "ruby-text") << "the Rendering section";
+  EXPECT_EQ(m.value("#rb", "display"), "inline");
+  EXPECT_EQ(m.value("#rt", "font-size"), "20px") << "the Rendering section gives no size";
+  GMARK_CSS_Sheet * sheet = nullptr;
+  GMARK_CSSOM_Outcome o{};
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, &o), GMARK_CSS_OK);
+  const struct {
+    const char * id;
+    const char * display;
+  } displays[] = {{"#ruby", "ruby"}, {"#rp", "none"}, {"#rb", "ruby-base"}, {"#rt", "ruby-text"}, {"#rbc", "ruby-base-container"}, {"#rtc", "ruby-text-container"}, {"#in", "ruby-text"}};
+  for (const auto & row : displays) {
+    EXPECT_EQ(m.value(row.id, "display"), row.display) << row.id;
+  }
+  for (const char * id : {"#ruby", "#rb", "#rt", "#rbc", "#rtc", "#in"}) {
+    EXPECT_EQ(m.value(id, "unicode-bidi"), "isolate") << id;
+  }
+  EXPECT_EQ(m.value("#rb", "text-wrap-mode"), "nowrap");
+  EXPECT_EQ(m.value("#ruby", "text-wrap-mode"), "wrap");
+  for (const char * id : {"#rt", "#rtc", "#in"}) {
+    EXPECT_EQ(m.value(id, "font-variant-east-asian"), "ruby") << id;
+    EXPECT_EQ(m.value(id, "text-justify"), "ruby") << id;
+    EXPECT_EQ(m.value(id, "text-emphasis-style"), "none") << id;
+    EXPECT_EQ(m.value(id, "text-wrap-mode"), "nowrap") << id;
+    EXPECT_EQ(m.value(id, "font-size"), "10px") << id << ": half, once";
+  }
+  GMARK_CSS_Computed_Style * style = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#rt"), nullptr, 0, &style), GMARK_CSS_OK);
+  const GMARK_CSS_Value * lh = gmark_css_computed_root(style, gmark_css_registry_find_property(R(), "line-height", 11));
+  ASSERT_NE(lh, nullptr);
+  EXPECT_EQ(lh->kind, GMARK_CSS_VAL_NUMBER);
+  EXPECT_EQ(lh->number, 1.0);
+  gmark_css_computed_free(style);
+  for (const char * id : {"#tw", "#twc", "#hant", "#hanb"}) {
+    EXPECT_EQ(m.value(id, "font-size"), "6px") << id << ": bopomofo";
+  }
+  EXPECT_EQ(m.value("#twin", "font-size"), "6px") << "an annotation in a container has the container's size";
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(sheet);
+  EXPECT_EQ(m.value("#rb", "display"), "inline");
 }
 
 TEST(CssHtmlUa, TheStandardSheetMakesTheElementsTheStandardNames) {

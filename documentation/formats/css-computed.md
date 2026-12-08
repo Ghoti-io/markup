@@ -353,6 +353,27 @@ basis too (Chromium keeps the name inside `calc-size()`), so a layout reads one 
 - `flex-basis` does not take it (Chromium refuses it there; Firefox takes it), nor does `column-width`.
 - `-moz-available` and `fill-available` are not taken.
 
+## Blockification, inlinification and bidi isolation
+
+The computed `display` is the box type after CSS Display 3's automatic transformations (2.7), so a layout does not repeat them.
+
+- **Blockification**: the root element, a floated or absolutely positioned box, and an item of a flex, grid or grid lanes container (`grid-lanes`, `inline-grid-lanes`; CSS Grid 3).
+- **Inlinification**: an in-flow box directly contained by a ruby container, ruby base container, ruby annotation container, ruby base box or ruby annotation box (CSS Ruby 1, box
+  fixup); by a run-in box with a `flow` inner type (CSS Display 3); or by an inline box that is itself so contained, to any depth. A `block` or `flow-root` box becomes `inline-block`,
+  `list-item` becomes `inline flow-root list-item`, `flex`, `grid` and `table` their inline forms, `block ruby` becomes `ruby` and `-webkit-box` `-webkit-inline-box`. A layout-internal box
+  (a table part, a ruby base, text or container) is not changed. A replaced element is no inline box, so nothing inside it is inlinified through it. An out-of-flow box is blockified instead.
+- "Directly contained" is a question of boxes: a `display: contents` element passes on what its parent's box does, its `::before` and `::after` included. The anonymous boxes that Ruby 1
+  makes (a ruby container around a misparented annotation, a base around bare text) hold only boxes that are already inline-level or ruby boxes, so they change no computed value. A
+  `display: block ruby` element generates a block box and an inline ruby container inside it; its children are in the container, and are inlinified.
+- The box above is the style given as the parent (the inheritance parent: the slot of an assigned element, the `::details-content` of a `details`), as for blockification.
+- **Bidi isolation** (CSS Ruby 1, "Bidi Reordering"): on an element whose computed `display` is a ruby container or an internal ruby box, a `unicode-bidi` of `normal` or `embed` computes to
+  `isolate` and `bidi-override` to `isolate-override`. The initial value and an inherited one are treated the same way.
+
+Firefox 158 computes these values as written here. Chromium 156 knows `ruby` and `ruby-text` only, forces no isolation, and inlinifies a list item to `inline list-item`. Both browsers
+inlinify the `display` of elements inside an inline `svg`, which have no CSS boxes; here they keep theirs. Neither browser has `run-in` or `grid-lanes`.
+
+CSS Writing Modes 4 also changes the computed `display` of a box whose `writing-mode` differs from its parent box's. That rule is **not applied** here.
+
 ## How a value is computed
 
 Every property of the pin has a **class** (`gmark_css_compute_class()`), taken from the sentence the pin gives for its computed value and held by a
@@ -375,7 +396,7 @@ Some of the specifications' rules are easy to misread, and this layer follows th
 display type to `block` and keeps the inner one, except that "an inline block box (inline flow-root) is blockified, it becomes a block box (losing its flow-root
 nature)" and "a layout-internal box is blockified, its inner display type converts to flow" (CSS Display 3, 2.7), so a floated `display: inline-block` is `block`
 and a floated `display: table-cell` is `block`, `inline math` is `block math`; and `inherit` takes the parent's computed value ("the property's specified and
-computed values are the inherited value" - CSS Cascade 5), to which `display` and `float` make the adjustments the element's own box calls for, as Chromium and Firefox do
+computed values are the inherited value" - CSS Cascade 5), to which `display`, `float` and `unicode-bidi` make the adjustments the element's own box calls for, as Chromium and Firefox do
 (`display: inherit` under an `inline` parent is `block` on a floated or absolutely positioned child, and `float: inherit` is `none` on an absolutely positioned one). No other property
 is adjusted after `inherit`, so `border-top-style: none; border-top-width: inherit` has the parent's width, and a width of its own keeps its length as well (only the resolved value is 0 under `none`). `display: contents` is `none` on the element's own box wherever CSS Display 3, Appendix B says so ("For all MathML elements, display: contents computes to display: none."): the HTML elements `br`, `wbr`, `meter`, `progress`, `canvas`, `embed`, `object`, `audio`, `iframe`, `img`, `video`, `frame`, `frameset`, `input`, `textarea` and `select`, every MathML element, and an SVG element other than a container that is rendered, a text content child or `use`; every other HTML element, `button`, `details`, `fieldset` and `legend` included, keeps it, and so does a pseudo-element of any of them. It comes before the blockification of the root, so such a root is `none` too. Where the engines differ from the appendix or from each other the appendix is followed: Firefox computes an `area` to `none` and neither engine's own sheet lets a `frameset` take the value, Chromium computes an SVG `a` and `textPath` to `none`, and Chromium computes a MathML or SVG root to `block`. The rule
 needs the element, so a computation with no tree keeps it; `color-scheme: normal` is the page's scheme (the used scheme of the root, which every style of a chain carries; for a subtree computed without its ancestors, `GMARK_CSS_Compute_Options::root_scheme`), the user agent default (light)

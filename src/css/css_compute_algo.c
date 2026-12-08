@@ -728,12 +728,12 @@ static bool contents_is_none(css_state * st) {
    -webkit-box or -webkit-inline-box and the value of the -webkit-box-orient property is vertical"). Both pinned browsers keep the keyword as the computed value, blockify `-webkit-inline-box`
    to `-webkit-box` and do not blockify the children; and a box of either that is vertical and has a `continue` other than `normal` computes to `flow-root`, or `inline-block` for an
    inline-level one (web-platform-tests, css-overflow/parsing/webkit-box-computed.html). */
-static GMARK_CSS_Status display_legacy_box(css_state * st, const GMARK_CSS_Value_Set * src, bool inline_level, bool blockify, GMARK_CSS_Value_Set ** out) {
+static GMARK_CSS_Status display_legacy_box(css_state * st, const GMARK_CSS_Value_Set * src, bool inline_level, bool blockify, bool inlinify, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Compute_Context * cc = st->cc;
   const bool vertical = cc->pid[CSS_P_BOX_ORIENT] && kw(css_st_root(st, cc->pid[CSS_P_BOX_ORIENT]), "vertical");
   const GMARK_CSS_Value * more = cc->pid[CSS_P_CONTINUE] ? css_st_root(st, cc->pid[CSS_P_CONTINUE]) : NULL;
   const bool clamps = vertical && more && !kw(more, "normal");
-  const bool still_inline = inline_level && !blockify;
+  const bool still_inline = inlinify || (inline_level && !blockify);
   if (!st->read_only) {
     st->style->legacy_clamp = clamps;
   }
@@ -743,10 +743,42 @@ static GMARK_CSS_Status display_legacy_box(css_state * st, const GMARK_CSS_Value
   if (inline_level && !still_inline) {
     return emit_keyword(st, "-webkit-box", out);
   }
+  if (inlinify && !inline_level) {
+    return emit_keyword(st, "-webkit-inline-box", out);
+  }
   *out = gmark_css_value_set_retain(src);
   return GMARK_CSS_OK;
 }
 
+/* The words of a `display` that make a container whose in-flow children are blockified flex or grid items (Flexbox 1, 4; Grid; Grid 3: "Grid items are formed and blockified exactly the
+   same as in a regular grid container" of a grid lanes container). */
+static bool display_makes_items(const char * const * words, size_t n) {
+  static const char * const containers[] = {"flex", "inline-flex", "grid", "inline-grid", "grid-lanes", "inline-grid-lanes"};
+  for (size_t i = 0; i < n; i++) {
+    for (size_t k = 0; k < sizeof containers / sizeof *containers; k++) {
+      if (strcmp(words[i], containers[k]) == 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+static bool display_is_ruby_internal(const char * word) {
+  return strcmp(word, "ruby-base") == 0 || strcmp(word, "ruby-text") == 0 || strcmp(word, "ruby-base-container") == 0 || strcmp(word, "ruby-text-container") == 0;
+}
+
+/* What the children of the element are told (the style keeps no parent): written only when the style is being made. */
+static void set_inlinifies(css_state * st, bool inlinifies) {
+  if (!st->read_only) {
+    st->style->inlinifies_children = inlinifies;
+  }
+}
+
+/* Display 3, 2.7, "Automatic Box Type Transformations", and the specifications that ask for one. Blockification: the root, a floated or absolutely positioned box, a flex or grid item.
+   Inlinification: an in-flow box directly contained by a ruby box (Ruby 1, "Anonymous Ruby Box Generation": "Any in-flow boxes directly contained by a ruby container, ruby base
+   container, ruby annotation container, ruby base box, or ruby annotation box are inlinified"), by a run-in box (Display 3, run-in layout), or by an inline box that was itself inlinified
+   ("it recursively inlinifies all of its in-flow children"). A `display: contents` element has no box, so what it holds is held by its parent's box. */
 static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Compute_Context * cc = st->cc;
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
@@ -755,6 +787,8 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
   if (!st->read_only) {
     st->style->legacy_clamp = false;
   }
+  set_inlinifies(st, false);
+  const bool in_inlinifying = st->parent && st->parent->inlinifies_children;
   if (!display_words(v, words, &nw)) {
     *out = gmark_css_value_set_retain(src);
     return GMARK_CSS_OK;
@@ -781,22 +815,13 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
       const char * pw[3] = {NULL, NULL, NULL};
       size_t pn = 0;
       if (display_words(gmark_css_value_set_root(st->parent->vals[cc->pid[CSS_P_DISPLAY] - 1]), pw, &pn)) {
-        for (size_t i = 0; i < pn; i++) {
-          parent_makes_items = parent_makes_items || strcmp(pw[i], "flex") == 0 || strcmp(pw[i], "inline-flex") == 0 || strcmp(pw[i], "grid") == 0 ||
-              strcmp(pw[i], "inline-grid") == 0;
-        }
+        parent_makes_items = display_makes_items(pw, pn);
       }
     }
   }
-  {
-    bool container = false;
-    for (size_t i = 0; i < nw; i++) {
-      container = container || strcmp(words[i], "flex") == 0 || strcmp(words[i], "inline-flex") == 0 || strcmp(words[i], "grid") == 0 ||
-          strcmp(words[i], "inline-grid") == 0;
-    }
-    if (!st->read_only) {
-      st->style->item_container = container || (nw == 1 && strcmp(words[0], "contents") == 0 && parent_makes_items);
-    }
+  const bool is_contents = nw == 1 && strcmp(words[0], "contents") == 0;
+  if (!st->read_only) {
+    st->style->item_container = display_makes_items(words, nw) || (is_contents && parent_makes_items);
   }
   /* blockification (Display 3, 2.7): a floated, absolutely positioned or root box, and a flex or grid item */
   bool blockify = st->parent == NULL;
@@ -809,19 +834,21 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     blockify = kw(p, "absolute") || kw(p, "fixed");
   }
   blockify = blockify || parent_makes_items;
+  /* only an in-flow box is inlinified, and one that is not is blockified: the two do not meet */
+  const bool inlinify = in_inlinifying && !blockify;
   if (nw == 1 && (strcmp(words[0], "-webkit-box") == 0 || strcmp(words[0], "-webkit-inline-box") == 0)) {
-    return display_legacy_box(st, src, strcmp(words[0], "-webkit-inline-box") == 0, blockify, out);
+    return display_legacy_box(st, src, strcmp(words[0], "-webkit-inline-box") == 0, blockify, inlinify, out);
   }
   /* the model: outer (0 inline, 1 block, 2 run-in), inner, list-item */
   enum { OUT_NONE = -1, OUT_INLINE = 0, OUT_BLOCK = 1, OUT_RUNIN = 2 };
-  static const char * const inner_words[] = {"flow", "flow-root", "table", "flex", "grid", "ruby", "math"};
+  static const char * const inner_words[] = {"flow", "flow-root", "table", "flex", "grid", "ruby", "math", "grid-lanes"};
   int outer = OUT_NONE, inner = -1;
   bool li = false, other = false;
   static const struct { const char * w; int outer; int inner; bool li; } legacy[] = {
     {"inline", OUT_INLINE, 0, false}, {"block", OUT_BLOCK, 0, false}, {"inline-block", OUT_INLINE, 1, false}, {"flow-root", OUT_BLOCK, 1, false},
     {"flex", OUT_BLOCK, 3, false}, {"inline-flex", OUT_INLINE, 3, false}, {"grid", OUT_BLOCK, 4, false}, {"inline-grid", OUT_INLINE, 4, false},
     {"table", OUT_BLOCK, 2, false}, {"inline-table", OUT_INLINE, 2, false}, {"list-item", OUT_BLOCK, 0, true}, {"ruby", OUT_INLINE, 5, false},
-    {"math", OUT_BLOCK, 6, false},
+    {"math", OUT_BLOCK, 6, false}, {"grid-lanes", OUT_BLOCK, 7, false}, {"inline-grid-lanes", OUT_INLINE, 7, false},
     {"run-in", OUT_RUNIN, 0, false},
   };
   for (size_t i = 0; i < nw && !other; i++) {
@@ -868,9 +895,12 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
   }
   if (other) {
     /* the root element is blockified, and `contents` generates no box to be one: it computes to `block` there and nowhere else (a floated, positioned or item `contents` stays) */
-    if (nw == 1 && strcmp(words[0], "contents") == 0 && st->parent == NULL) {
+    if (is_contents && st->parent == NULL) {
       return emit_keyword(st, "block", out);
     }
+    /* `contents` passes on what its parent's box does; a ruby box inlinifies what it holds, unless it is blockified and so no ruby box. Inlinification has no effect on a
+       layout-internal box (Display 3, 2.7). */
+    set_inlinifies(st, (is_contents && in_inlinifying) || (nw == 1 && display_is_ruby_internal(words[0]) && !blockify));
     /* Display 3, 2.7: "If a layout-internal box is blockified, its inner display type converts to flow so that it becomes a block container." */
     static const char * const layout_internal[] = {"table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell",
         "table-column-group", "table-column", "table-caption", "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container"};
@@ -898,12 +928,22 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     }
     outer = OUT_BLOCK;
   }
+  if (inlinify && outer != OUT_INLINE) {
+    /* "If a block box (block flow) is inlinified, its inner display type is set to flow-root so that it remains a block container." */
+    if (outer == OUT_BLOCK && inner == 0) {
+      inner = 1;
+    }
+    outer = OUT_INLINE;
+  }
+  /* A ruby box inlinifies what it holds, whatever its outer type (a non-inline ruby holds an inline ruby container, which holds the children); so does a run-in box with a flow inner
+     type; so does an inline box that is itself held by one of these. A replaced element is no inline box, and nothing in it is a box of its own. */
+  set_inlinifies(st, inner == 5 || (outer == OUT_RUNIN && inner == 0) || (inlinify && outer == OUT_INLINE && inner == 0 && !contents_is_none(st)));
   /* the shortest spelling */
   static const struct { int outer; int inner; bool li; const char * w; } shortest[] = {
     {OUT_INLINE, 0, false, "inline"}, {OUT_BLOCK, 0, false, "block"}, {OUT_BLOCK, 1, false, "flow-root"}, {OUT_INLINE, 1, false, "inline-block"},
     {OUT_BLOCK, 3, false, "flex"}, {OUT_INLINE, 3, false, "inline-flex"}, {OUT_BLOCK, 4, false, "grid"}, {OUT_INLINE, 4, false, "inline-grid"},
     {OUT_BLOCK, 2, false, "table"}, {OUT_INLINE, 2, false, "inline-table"}, {OUT_INLINE, 5, false, "ruby"}, {OUT_BLOCK, 0, true, "list-item"},
-    {OUT_RUNIN, 0, false, "run-in"},
+    {OUT_RUNIN, 0, false, "run-in"}, {OUT_BLOCK, 7, false, "grid-lanes"}, {OUT_INLINE, 7, false, "inline-grid-lanes"},
   };
   for (size_t k = 0; k < sizeof shortest / sizeof *shortest; k++) {
     if (shortest[k].outer == outer && shortest[k].inner == inner && shortest[k].li == li) {
@@ -932,6 +972,26 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     css_v_list(root, kids, n, GMARK_CSS_SEP_SPACE);
   }
   return ab_close(&a, root, NULL, NULL, out);
+}
+
+/* Ruby 1, "Bidi Reordering": "Bidi isolation is forced on all internal ruby boxes and the ruby container: the normal and embed values of unicode-bidi compute to isolate, and bidi-override
+   computes to isolate-override." What box the element generates is its computed `display`. */
+static GMARK_CSS_Status algo_bidi(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
+  const char * forced = v && (kw(v, "normal") || kw(v, "embed")) ? "isolate" : v && kw(v, "bidi-override") ? "isolate-override" : NULL;
+  if (forced && st->cc->pid[CSS_P_DISPLAY]) {
+    const char * words[3] = {NULL, NULL, NULL};
+    size_t n = 0;
+    if (display_words(css_st_root(st, st->cc->pid[CSS_P_DISPLAY]), words, &n)) {
+      for (size_t i = 0; i < n; i++) {
+        if (strcmp(words[i], "ruby") == 0 || display_is_ruby_internal(words[i])) {
+          return emit_keyword(st, forced, out);
+        }
+      }
+    }
+  }
+  *out = gmark_css_value_set_retain(src);
+  return GMARK_CSS_OK;
 }
 
 /* CSS Positioned Layout 3: "A position value of absolute or fixed blockifies the box, causes float to compute to none, and forces the box to establish an
@@ -2749,6 +2809,7 @@ GMARK_CSS_Status css_algo_compute(css_state * st, GMARK_CSS_Property_Id id, cons
   case GMARK_CSS_ALGO_RULE_WIDTH: return algo_width_list(st, id, src, true, false, out);
   case GMARK_CSS_ALGO_LINE_WIDTH: return algo_width_list(st, id, src, false, true, out);
   case GMARK_CSS_ALGO_DISPLAY: return algo_display(st, src, out);
+  case GMARK_CSS_ALGO_BIDI: return algo_bidi(st, src, out);
   case GMARK_CSS_ALGO_FLOAT: return algo_float(st, src, out);
   case GMARK_CSS_ALGO_COLOR: return algo_color(st, id, src, out);
   case GMARK_CSS_ALGO_OPACITY: return algo_opacity(st, id, src, out);

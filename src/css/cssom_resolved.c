@@ -752,9 +752,9 @@ static GMARK_CSS_Status animation_duration(rctx * r, const GMARK_CSS_Property_In
   return st;
 }
 
-/// Whether the display value (a computed one, `flex`, `inline-flex`, `grid`, `inline-grid`) makes the box a flex or grid container.
+/// Whether the display value (a computed one, `flex`, `inline-flex`, `grid`, `inline-grid`, a grid lanes container) makes the box a flex or grid container.
 static bool is_flex_or_grid(const char * t, size_t n) {
-  static const char * const words[] = {"flex", "inline-flex", "grid", "inline-grid", "block flex", "inline flex", "block grid", "inline grid"};
+  static const char * const words[] = {"flex", "inline-flex", "grid", "inline-grid", "block flex", "inline flex", "block grid", "inline grid", "grid-lanes", "inline-grid-lanes"};
   for (size_t i = 0; i < sizeof words / sizeof *words; i++) {
     if (text_is(t, n, words[i])) {
       return true;

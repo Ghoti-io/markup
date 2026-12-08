@@ -79,6 +79,7 @@ static const char * const algo_names[GMARK_CSS_ALGO_COUNT] = {
   [GMARK_CSS_ALGO_RULE_WIDTH] = "RULE_WIDTH",
   [GMARK_CSS_ALGO_LINE_WIDTH] = "LINE_WIDTH",
   [GMARK_CSS_ALGO_DISPLAY] = "DISPLAY",
+  [GMARK_CSS_ALGO_BIDI] = "BIDI",
   [GMARK_CSS_ALGO_FLOAT] = "FLOAT",
   [GMARK_CSS_ALGO_COLOR] = "COLOR",
   [GMARK_CSS_ALGO_OPACITY] = "OPACITY",
@@ -1150,7 +1151,8 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
        of a child (whose parent holds no legacy value) cannot show */
     const GMARK_CSS_Value * spec = m->initial_spec ? gmark_css_value_set_root(m->initial_spec) : NULL;
     const bool legacy = css_val_is_keyword(spec, "legacy");
-    m->initial_dependent = dependent || legacy || m->initial_unit;
+    /* Ruby 1: the initial `unicode-bidi` is `isolate` on a ruby box, which no probe is */
+    m->initial_dependent = dependent || legacy || m->initial_unit || m->algo == GMARK_CSS_ALGO_BIDI;
     m->initial = gmark_css_value_set_retain(base->vals[i]);
     /* a value that is not the same under a parent as under none depends on the inheritance parent, which a style does not keep: it records the initial value it computed
        (record_parent_initial()) */
@@ -1337,6 +1339,7 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   s->quirks = parent->quirks;
   s->flow = parent->flow;
   s->item_container = parent->item_container;
+  s->inlinifies_children = parent->inlinifies_children;
   s->legacy_clamp = parent->legacy_clamp;
   s->content_initial_none = parent->content_initial_none;
   s->animation_context = parent->animation_context;
@@ -1542,10 +1545,10 @@ bool gmark_css_computed_is_initial(const GMARK_CSS_Computed_Style * style, GMARK
   return gmark_css_computed_is_initial_status(style, property, &initial) == GMARK_CSS_OK && initial;
 }
 
-/// A declared `inherit`. The adjustments that `display` and `float` make for the element's own box (blockification; `float: none` under an absolutely positioned box) are made to an
-/// inherited value as to any other.
+/// A declared `inherit`. The adjustments that `display`, `float` and `unicode-bidi` make for the element's own box (blockification and inlinification; `float: none` under an absolutely
+/// positioned box; the bidi isolation of a ruby box) are made to an inherited value as to any other.
 static GMARK_CSS_Status declared_inherit(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out) {
-  if (!st->parent || (id != st->cc->pid[CSS_P_DISPLAY] && id != st->cc->pid[CSS_P_FLOAT])) {
+  if (!st->parent || (id != st->cc->pid[CSS_P_DISPLAY] && id != st->cc->pid[CSS_P_FLOAT] && id != st->cc->pid[CSS_P_UNICODE_BIDI])) {
     return inherit_value(st, id, out);
   }
   st->assumed |= css_style_assumed(st->parent, id);

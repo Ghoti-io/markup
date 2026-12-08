@@ -116,8 +116,8 @@ gmark_cssom_document_register_html_ua_sheet(document, GMARK_CSS_HTML_UA_STANDARD
 gmark_cssom_document_register_html_ua_sheet(document, GMARK_CSS_HTML_UA_CSS_MODULES, NULL, NULL);
 ```
 
-It is a sheet of its own so that the standard sheet stays what the Standard says and so that a caller who renders SVG alone can take these rules without the HTML ones. Neither
-contradicts the other, so their order does not matter. It declares the `html` and `svg` namespaces; the drafts write the rules for one language without a namespace, and the generator adds
+It is a sheet of its own so that the standard sheet stays what the Standard says and so that a caller who renders SVG alone can take these rules without the HTML ones. With the
+standard sheet neither contradicts the other, so their order does not matter. It declares the `html` and `svg` namespaces; the drafts write the rules for one language without a namespace, and the generator adds
 it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` for the SVG elements).
 
 | Draft | Rules | What the draft says |
@@ -128,16 +128,28 @@ it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` 
 | CSS Inline 3 | `initial-letter-align` by `lang` (ideographic, hanging, alphabetic) | "UAs must include" |
 | CSS Writing Modes 4 | the SVG 1.1 values of the `writing-mode` attribute | "SVG UAs must add" |
 | CSS Transforms 1 | `transform-origin: 0 0` for SVG elements with no CSS layout box | "as if the user agent style sheet contained" |
+| CSS Ruby 1, Appendix A.1 | the ruby elements as ruby boxes (below) | informative; "a UA that supports ruby layout should provide these by default" |
 
 Where the pinned browsers differ: Chromium 156 and Firefox 158 give the `::marker`, `writing-mode` and `transform-origin` results of the sheet. Neither implements
 `initial-letter-align`. Neither gives `button`, `meter` or `progress` a computed `user-select` of `none` (Firefox does for `select`); the draft says the list is incomplete, and the
 sheet follows it.
 
+**Ruby.** The Rendering section gives `ruby { display: ruby }`, `rt { display: ruby-text }` and `rp { display: none }`, which is not enough for ruby layout. This sheet adds, as CSS Ruby 1
+writes them: `rb`, `rbc` and `rtc` as the ruby base, base container and annotation container; `unicode-bidi: isolate` on `ruby`, `rb`, `rt`, `rbc` and `rtc`; `white-space: nowrap` on `rb`,
+`rt` and `rtc`; `font-variant-east-asian: ruby`, `text-justify: ruby`, `text-emphasis: none` and `line-height: 1` on `rt` and `rtc`; and a font size of 50% (30% for `zh-TW` and `zh-Hanb`,
+bopomofo) on `rtc` and on an `rt` that is not a child of one. The draft's last selector list ends in a comma, which would make it no rule; the sheet leaves the comma out. The three rules
+the two sheets share have the same values. One thing differs when `GMARK_CSS_HTML_UA_ISO_8859_8` is registered too: its `*|* { unicode-bidi: bidi-override }` is less specific than
+this sheet's rule for the five ruby elements, which therefore compute `isolate` and not `isolate-override`. The rest of the appendix (annotations laid out inline, generated parentheses) is
+a sample for authors and is not in the sheet. The `display`, inlinification and isolation that follow from these values are computed whether or not a sheet is registered
+(\ref format_css_computed "Computed values").
+
+Firefox 158 gives these values (and makes a zh-TW `rt` inside an `rtc` smaller again, which the draft does not); Chromium 156 has the font size of `rt` alone.
+
 **The inventory.** Every line of the pinned drafts that speaks of a user-agent style sheet is claimed by one row of `tools/css/modules_ua_inventory.tsv` with a disposition, and
-`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 86 lines in 78
-rows: 6 rows are the rules above; 16 are informative appendices and samples (CSS Color, Forms, Lists, Ruby, Tables, Text, Text Decoration, UI); 4 are rules the HTML sheet has
-(`list-item` counters, `::details-content`, `slot`); 4 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 40 state no rule (definitions,
-examples, changelogs); and what is not in the sheet for another reason is:
+`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 90 lines in 82
+rows: 7 rows are the rules above; 14 are informative appendices and samples (CSS Color, Forms, Lists, Tables, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
+(`list-item` counters, `::details-content`, `slot`); 4 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 43 state no rule (definitions,
+examples, changelogs); 2 are the predefined counter styles, which the library has as data; and what is not in the sheet for another reason is:
 
 * **CSS Text Decoration 4**, `ins, del { text-decoration-skip: none }`: the section says it is a rough draft that the working group has not vetted and has an open issue on whether `none`
   is compatible with the web; `none` turns ink skipping off, which no browser does for `ins` or `del`.

@@ -423,7 +423,7 @@ env-argument-block-may-sit-beside-a-name	css_value.c	if (!first || (first_block 
 registered-url-taint-ignored	css_substitute.c	if (matched && tainted && m.set) {	if (0 && matched && tainted && m.set) {	computed
 moved-style-keeps-its-sheet	cssom_markup.c	->implicit_root != implicit_scope_root(e->element)) {	->implicit_root != implicit_scope_root(e->element) && 0) {	markup
 contents-chain-forgotten	css_compute_algo.c	parent_makes_items = st->parent->item_container;	parent_makes_items = false;	computed
-root-contents-stays-contents	css_compute_algo.c	if (nw == 1 && strcmp(words[0], "contents") == 0 && st->parent == NULL) {	if (0) {	computed
+root-contents-stays-contents	css_compute_algo.c	if (is_contents && st->parent == NULL) {	if (0) {	computed
 replaced-element-keeps-contents	css_compute_algo.c	return name_among(&name, unboxed_html, sizeof unboxed_html / sizeof *unboxed_html);	return false;	computed
 mathml-element-keeps-contents	css_compute_algo.c	if (ns_is(&ns, "http://www.w3.org/1998/Math/MathML")) {\n    return true;	if (ns_is(&ns, "http://www.w3.org/1998/Math/MathML")) {\n    return false;	computed
 pseudo-element-unboxed-with-its-element	css_compute_algo.c	if (st->of_pseudo || !st->iface || !st->element) {	if (!st->iface || !st->element) {	computed

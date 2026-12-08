@@ -134,7 +134,7 @@ typedef enum {
   GMARK_CSS_ALGO_BORDER_WIDTH,     ///< Border and outline widths: keywords to px, snapped to device pixels, whatever the style (a border of style `none` or `hidden` has a used width of 0, which getComputedStyle() answers; the computed value keeps the length).
   GMARK_CSS_ALGO_RULE_WIDTH,       ///< `column-rule-width`, `row-rule-width`: each width of the list, those inside `repeat()` too, as a border width; the rule's style changes neither the computed nor the resolved value.
   GMARK_CSS_ALGO_LINE_WIDTH,       ///< `<line-width>` keywords and numbers to px (`stroke-width`, `-webkit-text-stroke-width`).
-  GMARK_CSS_ALGO_DISPLAY,          ///< `display`: blockification under `float`, `position`, the root and a flex or grid parent (an `inline flow-root` and a layout-internal box become `block`).
+  GMARK_CSS_ALGO_DISPLAY,          ///< `display`: blockification under `float`, `position`, the root and a flex, grid or grid lanes parent (an `inline flow-root` and a layout-internal box become `block`); inlinification of the in-flow children of ruby and run-in boxes (a `block` box becomes `inline-block`), and of the children of the inline boxes among them.
   GMARK_CSS_ALGO_FLOAT,            ///< `float`: `none` under `position: absolute` and `fixed`.
   GMARK_CSS_ALGO_COLOR,            ///< `color`: a color computed as the other colors are, `currentcolor` kept (its used value is the inherited one, gmark_css_computed_used_color()).
   GMARK_CSS_ALGO_OPACITY,          ///< Opacities: a number or percentage clamped to 0 to 1, as a number.
@@ -167,6 +167,7 @@ typedef enum {
   GMARK_CSS_ALGO_KEYWORD_ALIAS,    ///< `align-content`, `justify-content`, `align-self`, `justify-self`, `align-items`, `justify-items`: the legacy `flex-start` and `flex-end` are their aliases `flow-start` and `flow-end`; `text-justify`: the legacy `distribute` computes to `inter-character`; `writing-mode`: the obsolete SVG 1.1 values `lr`, `lr-tb`, `rl` and `rl-tb` compute to `horizontal-tb`, `tb` and `tb-rl` to `vertical-rl`; `text-orientation`: the legacy `sideways-right` computes to `sideways`; `-webkit-box-orient`: `inline-axis` computes to `horizontal` and `block-axis` to `vertical`.
   GMARK_CSS_ALGO_TEXT_COMBINE,     ///< `text-combine-upright`: `digits` without its integer computes to `digits 2`.
   GMARK_CSS_ALGO_SHAPE,            ///< `clip-path`, `shape-outside`, `offset-path`, `border-shape`, `filter`, `backdrop-filter` (filter functions: omitted arguments written, percentages as numbers, amounts clamped) and the image properties (`background-image`, `mask-image`, `border-image-source`, `list-style-image`, `content`): gradients drop their defaults, write positions as percentages and expand double-position stops; `rect()` and `xywh()` are the equivalent `inset()`, positions are percentages, a ray's angle is in degrees, path data is absolute, and a default is not written.
+  GMARK_CSS_ALGO_BIDI,             ///< `unicode-bidi`: on a ruby container and on an internal ruby box (a `display` of `ruby`, `ruby-base`, `ruby-text` or one of the two containers), `normal` and `embed` are `isolate` and `bidi-override` is `isolate-override`.
   GMARK_CSS_ALGO_CUSTOM,           ///< `--*`.
   GMARK_CSS_ALGO_COUNT             ///< The number of algorithms; not one.
 } GMARK_CSS_Compute_Algorithm;

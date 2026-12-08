@@ -52,9 +52,9 @@ css-pseudo-4.bs	<li>Improved the [[#highlight-ua-styles	not-a-rule	a changelog
 css-pseudo-4.bs	<li>Specified ''spelling-error''	not-a-rule	a changelog
 css-ruby-1.bs	(See <a href="#default-stylesheet">Appendix A</a>.)	not-a-rule	a reference
 css-ruby-1.bs	The [[#default-ua-ruby|default UA style sheet]] applies	not-a-rule	a reference
-css-ruby-1.bs	<h2 id="default-stylesheet"	informative	Appendix A is informative; the Rendering section has the ruby rules
-css-ruby-1.bs	Default UA Style Sheet</h3>	informative	Appendix A.1
-css-ruby-1.bs	The following represents a default UA style sheet	informative	Appendix A.1
+css-ruby-1.bs	<h2 id="default-stylesheet"	not-a-rule	the heading of Appendix A
+css-ruby-1.bs	Default UA Style Sheet</h3>	not-a-rule	the heading of the rules
+css-ruby-1.bs	The following represents a default UA style sheet	sheet	ruby markup as ruby layout (Appendix A.1, informative; "a UA that supports ruby layout should provide these by default")
 css-ruby-1.bs	<li>Added <code>text-justify: ruby</code>	not-a-rule	a changelog
 css-ruby-1.bs	<li>Tweak the <a href="#default-stylesheet">	not-a-rule	a changelog
 css-ruby-1.bs	<dt>Added <a href="#default-stylesheet">	not-a-rule	a changelog

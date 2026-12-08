@@ -3,10 +3,10 @@ initial-always-true	css_compute.c	    *is_initial = equal;	    *is_initial = tru
 initial-always-false	css_compute.c	    *is_initial = equal;	    *is_initial = false;	initial
 initial-compares-only-the-length-of-the-text	css_compute.c	    *equal = la == lb && memcmp(sa, sb, la) == 0;	    *equal = la == lb;	initial
 initial-of-a-property-that-depends-on-the-element-is-the-cached-one	css_compute.c	  else if (!m->initial_dependent && !axis_member) {	  else if (m->initial) {	initial
-initial-with-an-em-in-it-is-not-computed-for-the-element	css_compute.c	m->initial_dependent = dependent || legacy || m->initial_unit;	m->initial_dependent = dependent || legacy;	initial
+initial-with-an-em-in-it-is-not-computed-for-the-element	css_compute.c	m->initial_dependent = dependent || legacy || m->initial_unit ||	m->initial_dependent = dependent || legacy ||	initial
 initial-of-a-position-axis-member-is-not-said-in-its-own-words	css_compute.c	  const bool axis_member = m->group >= 0 &&	  const bool axis_member = 0 && m->group >= 0 &&	initial
 initial-that-depends-on-the-parent-is-not-recorded	css_compute.c	  if (cc->meta[id - 1].parent_initial) {\n    status = record_parent_initial(st, id);	  if (0 && cc->meta[id - 1].parent_initial) {\n    status = record_parent_initial(st, id);	initial
-initial-recorded-for-the-style-overwrites-what-its-children-read	css_compute_algo.c	    if (!st->read_only) {\n      st->style->item_container = container	    if (1) {\n      st->style->item_container = container	initial
+initial-recorded-for-the-style-overwrites-what-its-children-read	css_compute_algo.c	  if (!st->read_only) {\n    st->style->item_container =	  if (1) {\n    st->style->item_container =	initial
 initial-content-of-a-pseudo-element-is-normal	css_style.c	  style->content_initial_none = true;	  style->content_initial_none = false;	initial
 initial-of-a-highlight-does-not-follow-its-origin	css_style.c	      GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(origin->pinit[k]);	      GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(style->pinit[k]);	initial
 initial-shorthand-answers-as-a-longhand	css_compute.c	  if (m->shorthand || m->klass == GMARK_CSS_COMPUTE_CUSTOM) {\n    return GMARK_CSS_E_INVALID;\n  }\n  const GMARK_CSS_Value_Set * current = style->vals[i];	  if (m->klass == GMARK_CSS_COMPUTE_CUSTOM) {\n    return GMARK_CSS_E_INVALID;\n  }\n  const GMARK_CSS_Value_Set * current = style->vals[i];	initial
@@ -27,9 +27,9 @@ box-orient-keeps-the-axis-keyword	css_compute_algo.c	return kw(v, "inline-axis")
 box-clamp-ignores-continue	css_compute_algo.c	const bool clamps = vertical && more && !kw(more, "normal");	const bool clamps = vertical && more;	webkitbox
 box-clamp-ignores-the-orientation	css_compute_algo.c	const bool clamps = vertical && more && !kw(more, "normal");	const bool clamps = (vertical || true) && more && !kw(more, "normal");	webkitbox
 box-clamping-inline-box-is-a-flow-root	css_compute_algo.c	still_inline ? "inline-block" : "flow-root"	still_inline ? "flow-root" : "flow-root"	webkitbox
-box-blockified-inline-box-stays-inline	css_compute_algo.c	const bool still_inline = inline_level && !blockify;	const bool still_inline = inline_level && (!blockify || true);	webkitbox
+box-blockified-inline-box-stays-inline	css_compute_algo.c	const bool still_inline = inlinify || (inline_level && !blockify);	const bool still_inline = inlinify || (inline_level && (!blockify || true));	webkitbox
 box-legacy-flex-is-not-flex	css_compute_algo.c	words[0] = "flex";	words[0] = "-webkit-flex";	webkitbox
-box-children-are-items	css_compute_algo.c	parent_makes_items = parent_makes_items || strcmp(pw[i], "flex") == 0 ||	parent_makes_items = parent_makes_items || strcmp(pw[i], "-webkit-box") == 0 || strcmp(pw[i], "flex") == 0 ||	webkitbox
+box-children-are-items	css_compute_algo.c	parent_makes_items = display_makes_items(pw, pn);	parent_makes_items = display_makes_items(pw, pn) || (pn == 1 && strcmp(pw[0], "-webkit-box") == 0);	webkitbox
 box-clamp-is-not-remembered	css_compute_algo.c	st->style->legacy_clamp = clamps;	st->style->legacy_clamp = false;	webkitbox
 box-vertical-box-ignores-the-orientation	css_compute.c	strcmp(o->text.data, "vertical") == 0;	strcmp(o->text.data, "") != 0;	webkitbox
 box-dump-does-not-say-the-clamp	css_dump.c	if (st == GMARK_CSS_OK && style->legacy_clamp) {	if (st == GMARK_CSS_OK && style->legacy_clamp && false) {	webkitbox

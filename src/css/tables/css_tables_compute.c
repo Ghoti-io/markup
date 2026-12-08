@@ -39,7 +39,7 @@ const size_t gmark_css_tbl_compute_count = 824;
 /* one row for each property of the pin in the order of its ids: class, algorithm, shorthand kind, flags, position in the order of computation (0: none),
    and the initial value override (length, offset into the pool) */
 const css_tbl_compute gmark_css_tbl_compute[824] = {
-  {6, 43, 0, 1, 0, 0, 0}, /* --* */
+  {6, 44, 0, 1, 0, 0, 0}, /* --* */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-content */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-items */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-self */
@@ -626,8 +626,8 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* pointer-timeline-axis */
   {1, 0, 0, 0, 0, 0, 0}, /* pointer-timeline-name */
   {1, 0, 0, 0, 12, 0, 0}, /* position */
-  {1, 0, 0, 0, 18, 0, 0}, /* position-anchor */
-  {3, 42, 0, 0, 17, 0, 0}, /* position-area */
+  {1, 0, 0, 0, 19, 0, 0}, /* position-anchor */
+  {3, 42, 0, 0, 18, 0, 0}, /* position-area */
   {4, 0, 3, 0, 0, 0, 0}, /* position-try */
   {3, 42, 0, 0, 0, 0, 0}, /* position-try-fallbacks */
   {1, 0, 0, 0, 0, 0, 0}, /* position-try-order */
@@ -821,7 +821,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {3, 42, 0, 0, 0, 0, 0}, /* transition-timing-function */
   {3, 30, 0, 0, 0, 0, 0}, /* translate */
   {1, 0, 0, 0, 0, 0, 0}, /* trigger-scope */
-  {1, 0, 0, 1, 0, 0, 0}, /* unicode-bidi */
+  {3, 43, 0, 1, 17, 0, 0}, /* unicode-bidi */
   {1, 0, 0, 0, 0, 0, 0}, /* user-select */
   {1, 0, 0, 1, 0, 0, 0}, /* vector-effect */
   {4, 0, 3, 0, 0, 0, 0}, /* vertical-align */
@@ -874,5 +874,5 @@ const char gmark_css_tbl_compute_pool[28] = {
 const size_t gmark_css_tbl_compute_pool_size = 28;
 
 /* the properties computed first, by property index + 1, in order */
-const size_t gmark_css_tbl_compute_order_count = 18;
-const uint32_t gmark_css_tbl_compute_order[18] = {820, 324, 745, 243, 362, 371, 386, 387, 368, 369, 453, 587, 353, 28, 278, 325, 589, 588};
+const size_t gmark_css_tbl_compute_order_count = 19;
+const uint32_t gmark_css_tbl_compute_order[19] = {820, 324, 745, 243, 362, 371, 386, 387, 368, 369, 453, 587, 353, 28, 278, 325, 783, 589, 588};

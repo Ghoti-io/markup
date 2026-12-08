@@ -1,4 +1,4 @@
-# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords and of `-webkit-fill-available`, each seen to fail. Columns (tab separated): name, file under src/css/,
+# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords, of `-webkit-fill-available` and of box type transformations and bidi isolation, each seen to fail. Columns (tab separated): name, file under src/css/,
 # the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_COMPUTE_PROGRAMS that must fail.
 rule-width-inside-repeat-skipped	css_compute_algo.c	if (in->kind == GMARK_CSS_VAL_LIST || is_repeat_function(in)) {	if (in->kind == GMARK_CSS_VAL_LIST) {	compute
 rule-width-zeroed	css_compute_algo.c	css_v_dimension(out, c->snap ? snap_border(st, px) : px, GMARK_CSS_UNIT_PX);	css_v_dimension(out, c->snap ? 0.0 : px, GMARK_CSS_UNIT_PX);	compute
@@ -12,3 +12,13 @@ compute-element-without-the-mode	css_compute.c	compute_style_with(context, block
 style-query-value-in-standards-mode	css_container_style.c	cq->style && cq->style->quirks, &child, &cr);	false, &child, &cr);	ua
 fill-available-is-not-stretch	css_compute_algo.c	  if (kw(v, "-webkit-fill-available")) {\n    return "stretch";	  if (kw(v, "-webkit-fill-available")) {\n    return NULL;	fixes
 fill-available-stays-a-calc-size-basis	css_compute_algo.c	    return build_calc_size_basis(a, m, root, out_root);	    return GMARK_CSS_OK;	fixes
+ruby-children-not-inlinified	css_compute_algo.c	const bool inlinify = in_inlinifying && !blockify;	const bool inlinify = false;	box
+inlinified-block-stays-block-flow	css_compute_algo.c	    if (outer == OUT_BLOCK && inner == 0) {\n      inner = 1;	    if (outer == OUT_BLOCK && inner == 0) {\n      inner = 0;	box
+inlinification-stops-at-the-first-inline-box	css_compute_algo.c	|| (inlinify && outer == OUT_INLINE && inner == 0 && !contents_is_none(st)));	|| false);	box
+inlinification-through-a-replaced-element	css_compute_algo.c	inner == 0 && !contents_is_none(st)	inner == 0	box
+contents-drops-the-inlinification	css_compute_algo.c	set_inlinifies(st, (is_contents && in_inlinifying) ||	set_inlinifies(st,	box
+run-in-holds-blocks	css_compute_algo.c	|| (outer == OUT_RUNIN && inner == 0) ||	||	box
+grid-lanes-makes-no-items	css_compute_algo.c	"inline-grid", "grid-lanes", "inline-grid-lanes"}	"inline-grid"}	box
+ruby-box-not-isolated	css_compute_algo.c	return emit_keyword(st, forced, out);	break;	box
+inherited-unicode-bidi-not-adjusted	css_compute.c	id != st->cc->pid[CSS_P_FLOAT] && id != st->cc->pid[CSS_P_UNICODE_BIDI]))	id != st->cc->pid[CSS_P_FLOAT]))	box
+initial-unicode-bidi-shared-by-every-box	css_compute.c	 || m->algo == GMARK_CSS_ALGO_BIDI;	;	box
