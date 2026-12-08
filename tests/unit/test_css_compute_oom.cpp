@@ -234,6 +234,7 @@ TEST(CssComputeOom, ExpandingAShorthandKeepsNothingWhenAnAllocationFails) {
 GMARK_CSS_Status make_context(FaultAllocator & fa, GMARK_CSS_Compute_Context ** c) {
   GMARK_CSS_Compute_Options o = gmark_css_compute_options_default();
   o.allocator = &fa.alloc;
+  o.custom_hash_seed = 12345;   // a fixed key for the custom properties' map: the same allocations in every run of a sweep
   GMARK_CSS_Compute_Result r{};
   return gmark_css_compute_context_new(R(), nullptr, &o, c, &r);
 }

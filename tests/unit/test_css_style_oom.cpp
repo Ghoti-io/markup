@@ -67,6 +67,7 @@ TEST(CssStyleOom, ComputingAStyleSweptOverEveryAllocation) {
       GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
       co.elements = &tree.table;
       co.allocator = &fa.alloc;
+      co.custom_hash_seed = 12345;   // a fixed key for the custom properties' map: the same allocations in every run of a sweep
       GMARK_CSS_Compute_Context * ctx = nullptr;
       ASSERT_EQ(gmark_css_compute_context_new(svgreg::shared(), nullptr, &co, &ctx, nullptr), GMARK_CSS_OK);
       GMARK_CSS_Computed_Style * parent = nullptr;
@@ -266,6 +267,7 @@ TEST(CssStyleOom, TheDumpAndTheHashSweptOverEveryAllocation) {
     GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
     co.elements = &tree.table;
     co.allocator = &fa.alloc;
+    co.custom_hash_seed = 12345;   // a fixed key for the custom properties' map: the same allocations in every run of a sweep
     GMARK_CSS_Compute_Context * ctx = nullptr;
     ASSERT_EQ(gmark_css_compute_context_new(svgreg::shared(), nullptr, &co, &ctx, nullptr), GMARK_CSS_OK);
     GMARK_CSS_Computed_Style * s = nullptr;

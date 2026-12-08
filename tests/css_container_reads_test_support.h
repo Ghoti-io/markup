@@ -261,6 +261,7 @@ struct Doc {
       return gmark_css_conditions_condition_element(d->cond, kind, text, h, d->units == Units::HelperNoCall ? nullptr : &d->call, answer, detail);
     };
     GMARK_CSS_Compute_Options cmo = gmark_css_compute_options_default();
+    cmo.custom_hash_seed = 12345;   // a fixed key for the custom properties' map: the same allocations in every run of a sweep
     cmo.allocator = compute_alloc;
     cmo.elements = &iface;
     status = GMARK_CSS_OK;

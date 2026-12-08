@@ -125,6 +125,7 @@ TEST(CssCustomOom, ComputingAStyleSweptOverEveryAllocation) {
     {
       World w;
       w.options.allocator = &fa.alloc;
+      w.options.custom_hash_seed = 12345;   // a fixed key for the custom properties' map: the same allocations in every run of a sweep
       w.condition = [](GMARK_CSS_Condition_Kind, const std::string & text) { return text.find("media") != std::string::npos || text.find("1px") != std::string::npos ? GMARK_CSS_TRI_TRUE : GMARK_CSS_TRI_FALSE; };
       ASSERT_EQ(w.build(kRegs), GMARK_CSS_OK);
       Computed p;

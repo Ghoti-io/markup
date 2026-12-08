@@ -102,6 +102,27 @@ size_t env_size(const char * name, size_t otherwise) {
   return v > 0 ? static_cast<size_t>(v) : otherwise;
 }
 
+/// The document computing in a context of the test's, with a fixed key for the balance of the custom properties' map. The key of a context the document makes is drawn from addresses, so that no
+/// style sheet can choose names that make the map deep; it moves the number of allocations of a computation from run to run, and a sweep that fails them one at a time then names a different site at
+/// each index and can pass by one without ever failing it.
+struct SameEveryRun {
+  Cs & m;
+  GMARK_CSS_Compute_Context * context = nullptr;
+  SameEveryRun(Cs & document, const GMARK_Allocator * alloc) : m(document) {
+    GMARK_CSS_Environment env = gmark_css_environment_default();
+    GMARK_CSS_Compute_Options options = gmark_css_compute_options_default();
+    options.allocator = alloc;
+    options.elements = gmark_css_markup_interface(m.page->adapter);
+    options.custom_hash_seed = 12345;
+    EXPECT_EQ(gmark_css_compute_context_new(R(), &env, &options, &context, nullptr), GMARK_CSS_OK);
+    EXPECT_EQ(gmark_cssom_document_set_compute_context(m.d(), context), GMARK_CSS_OK);
+  }
+  ~SameEveryRun() {
+    EXPECT_EQ(gmark_cssom_document_set_compute_context(m.d(), nullptr), GMARK_CSS_OK);
+    gmark_css_compute_context_free(context);
+  }
+};
+
 void sweep(const Scenario & sc) {
   SCOPED_TRACE(sc.name);
   Layout lay;
@@ -126,6 +147,7 @@ void sweep(const Scenario & sc) {
     ASSERT_FALSE(want.empty());
   }
   size_t failed_runs = 0;
+  size_t phase_calls = 0;   // the allocation attempts of the phase in the last run
   // one run: the allocation `n` of the phase is failed; false once the phase needs fewer than n allocations
   auto run = [&](size_t n, bool in_make) -> bool {
     FaultAllocator fa;
@@ -136,8 +158,10 @@ void sweep(const Scenario & sc) {
           lay.install(c);
         }
       }, &fa.alloc);
+      std::unique_ptr<SameEveryRun> seeded;
       std::unique_ptr<Decl> warmed;
       if (sc.warm) {
+        seeded.reset(new SameEveryRun(m, &fa.alloc));
         warmed.reset(new Decl(m.computed(sc.warm)));
         GMARK_CSS_Status ws = GMARK_CSS_OK;
         EXPECT_FALSE(everything(warmed->d, &ws).empty());
@@ -153,6 +177,7 @@ void sweep(const Scenario & sc) {
         const GMARK_CSS_Status mk = gmark_cssom_computed_style(m.d(), h, sc.pseudo, plen, &made);
         fa.disarm();
         fired = fa.failed;
+        phase_calls = fa.calls;
         if (mk != GMARK_CSS_OK) {
           failed_runs++;
           EXPECT_EQ(mk, GMARK_CSS_E_OOM) << n;
@@ -181,6 +206,7 @@ void sweep(const Scenario & sc) {
         st = gmark_cssom_decl_length(made, &len);
         fa.disarm();
         fired = fa.failed;
+        phase_calls = fa.calls;
         if (st != GMARK_CSS_OK) {
           failed_runs++;
           EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
@@ -196,6 +222,17 @@ void sweep(const Scenario & sc) {
     EXPECT_EQ(fa.bad_frees, 0u);
     return fired;
   };
+  if (sc.warm) {
+    /* what makes the exhaustive sweep exhaustive: allocation n of one run is allocation n of every other */
+    for (const bool in_make : {true, false}) {
+      run(SIZE_MAX, in_make);
+      const size_t once = phase_calls;
+      for (int again = 0; again < 3; again++) {
+        run(SIZE_MAX, in_make);
+        EXPECT_EQ(phase_calls, once) << "the allocations of a phase differ from run to run" << (in_make ? " (making)" : " (reading)");
+      }
+    }
+  }
   const size_t first = env_size("GHOTI_OOM_FIRST", 1);
   const size_t stride = sc.warm ? 1 : env_size("GHOTI_OOM_STRIDE", sc.cold_stride);
   for (const bool in_make : {true, false}) {
@@ -243,6 +280,8 @@ TEST(CssomComputedOom, ReadingAgainAfterTheTreeMoved) {
    making of the context, which is some twenty-five thousand allocations of the same sites in every scenario, so a stride that lands on a site of the read itself
    is a matter of how many allocations the context made: the leak of a style in the step that lists the declarations to roll back was found by a stride that landed
    on its one allocation on one platform and not on another. Here the read is a few hundred allocations and none is skipped.
+
+   The context of these is the test's own, with a fixed hash key (SameEveryRun): with the document's, the allocations of one read differ in number from run to run.
 
    Each of these costs the making of a context for each of those allocations. The first two (an element, and one whose declarations roll back: the paths every
    read takes, and the one that was found) run always; the others are the same sweep over a pseudo-element, a layout, an animation and a moved tree, and run with
