@@ -106,6 +106,16 @@ GMARK_CSS_Status css_sheet_collect_functions(css_core * core, css_sheet * sheet,
 /// The same for the `@keyframes` rules (and the group and layer rules that hold them): added to `*set`, made first when it is NULL (cssom_index.c freezes it).
 GMARK_CSS_Status css_sheet_collect_keyframes(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set);
 
+/// The `@counter-style` rules of a live sheet and of the sheets it imports (an import's conditions and layer apply), added to `*set`, made first when it is NULL and a rule can hold one
+/// (cssom_snapshot.c; cssom_index.c freezes it).
+GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set);
+
+/// The set to look a counter style of the tree scope `context` up in, current with the document's sheets: NULL when no sheet has a `@counter-style` rule (the predefined styles are all there is).
+/// `*version` moves when the rules the sets hold change; the sets, and the styles found in them, stay while it does not (cssom_index.c).
+GMARK_CSS_Status css_index_counter_styles(css_core * core, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version);
+/// Free the sets.
+void css_core_counter_styles_free(css_core * core);
+
 /// The `@keyframes` of a document, a set for each tree scope that has any (cssom_index.c): whether there are any, a set to start the lookup of the tree scope `context` from (the tree scope's own, else the
 /// nearest enclosing tree scope's that has one; the sets are linked, so the search goes up from there), and one that stands for "there are keyframes" when the tree scope is not known. The document's set
 /// is `core->keyframes`.

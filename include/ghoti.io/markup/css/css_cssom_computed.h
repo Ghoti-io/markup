@@ -73,6 +73,7 @@
 #ifndef GHOTI_IO_GMARK_CSS_CSS_CSSOM_COMPUTED_H
 #define GHOTI_IO_GMARK_CSS_CSS_CSSOM_COMPUTED_H
 
+#include <ghoti.io/markup/css/css_counter_style.h>
 #include <ghoti.io/markup/css/css_cssom_core.h>
 #include <ghoti.io/markup/css/css_custom_function.h>
 #include <ghoti.io/markup/css/css_cssom_decl.h>
@@ -435,6 +436,33 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_property_rules(GMARK_CSSOM_Docum
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM; the limits of css_custom_function.h (GMARK_CSS_E_LIMIT_REGISTRY ...) when the rules are more than it holds, and the statuses of building the index.
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_document_function_rules(GMARK_CSSOM_Document * document, const GMARK_CSS_Function_Set ** set, bool * applied);
+
+/**
+ * @brief The counter style a name denotes in the document: what `list-style-type: <name>`, `counter()` and `counters()` mean.
+ *
+ * The author's `@counter-style` rules over the predefined styles (css_counter_style.h), each tree scope's names its own and those of the trees above it. The rules are those of the sheets that take
+ * part (not disabled, media true for the conditions) and of the sheets they `@import` (whose `supports()`, media and `layer` apply), cascaded by layer and order. The style's `extends` and `fallback`
+ * chains are resolved: see css_counter_style.h for how to read it.
+ *
+ * **Which tree scope.** A `<counter-style-name>` is a tree-scoped reference: it means the name as seen from the tree of the declaration that wrote it, which an inherited value keeps and which a
+ * `::part()` rule takes from the outer tree. Give `context` as gmark_css_computed_declaration_context(style, property) of the computed style that holds the name (`list-style-type`, or `content` for
+ * `counter()`); 0 is the document. The element's own tree is not it.
+ *
+ * **Lifetime.** `*out` is valid until a call of this function, after the sheets or the conditions changed, finds other rules; `*version` says so: it is the same while the definitions are the same,
+ * and gmark_cssom_document_computed_style_version() does not see them. A predefined style is constant data unless a rule replaced a name it refers to.
+ *
+ * **Not read.** The sheets registered for the user-agent and user origins are compiled sheets and have no rules to read.
+ *
+ * @param document The document. Not NULL.
+ * @param name The counter style name; need not be terminated. A predefined name is ASCII case-insensitive. Not NULL.
+ * @param length Its length.
+ * @param context The tree scope of the reference.
+ * @param out Receives the style, or NULL for a name that denotes none (CSS then uses `decimal`). Not NULL.
+ * @param version Receives a number that moves when the document's `@counter-style` definitions do; NULL if not wanted.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM; the statuses of building the index and of reading the rules.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_counter_style(GMARK_CSSOM_Document * document, const char * name, size_t length, uint32_t context, const GMARK_CSS_Counter_Style ** out,
+    uint64_t * version);
 
 #ifdef __cplusplus
 }

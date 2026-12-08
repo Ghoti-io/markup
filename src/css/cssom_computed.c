@@ -3884,6 +3884,20 @@ GMARK_CSS_Status gmark_cssom_document_function_rules(GMARK_CSSOM_Document * docu
   return GMARK_CSS_OK;
 }
 
+GMARK_CSS_Status gmark_cssom_document_counter_style(GMARK_CSSOM_Document * document, const char * name, size_t length, uint32_t context, const GMARK_CSS_Counter_Style ** out,
+    uint64_t * version) {
+  if (!document || !name || !out) {
+    return GMARK_CSS_E_INVALID;
+  }
+  const GMARK_CSS_Atrule_Set * set = NULL;
+  const GMARK_CSS_Status st = css_index_counter_styles(css_document_core(document), context, &set, version);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  *out = set ? gmark_css_atrule_set_counter_style(set, name, length) : gmark_css_counter_style_predefined(name, length);
+  return GMARK_CSS_OK;
+}
+
 bool css_computed_position_text(const GMARK_CSSOM_Decl * d, const char ** text, size_t * length) {
   if (!d || !d->comp || !d->comp->position) {
     return false;

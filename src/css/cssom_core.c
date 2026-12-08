@@ -241,6 +241,7 @@ void css_core_release(css_core * core) {
   gmark_css_function_set_free(core->fns);
   core->fns = NULL;
   css_core_keyframes_free(core);
+  css_core_counter_styles_free(core);
   css_index_teardown(core);
   gmark_css_conditions_free(core->conditions);
   GMARK_Allocator a = core->alloc;

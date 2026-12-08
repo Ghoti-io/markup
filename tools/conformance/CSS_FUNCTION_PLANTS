@@ -37,7 +37,7 @@ keyframes-scope-search-stops-at-the-own-tree	css_atrule_set.c	  for (size_t guar
 keyframes-scope-parent-sets-not-linked	cssom_index.c	        st = gmark_css_atrule_set_set_parent(c.v[i].set, found->set);	        st = GMARK_CSS_OK;	scope
 keyframes-scope-declarations-in-the-callers-tree	css_anim_sample.c	    css_block_set_context_since(b, mark, e->kf_context);	    css_block_set_context_since(b, mark, 0);	scope
 keyframes-scope-animation-name-tree-not-recorded	css_compute.c	    st->style->animation_context = it.context;	    st->style->animation_context = 0;	scope
-keyframes-scope-one-set-for-every-tree	cssom_index.c	    if (c->v[i].context == scope->context) {\n      slot = &c->v[i];	    if (1) {\n      slot = &c->v[i];	scope
+keyframes-scope-one-set-for-every-tree	cssom_index.c	    if (c->v[i].context == context) {\n      *out = &c->v[i];	    if (1) {\n      *out = &c->v[i];	scope
 keyframes-scope-found-in-the-wrong-tree	css_atrule_set.c	        *context = s->opt.context;\n      }\n      return s->ents[s->frames[i].entry].typed;	        *context = 0;\n      }\n      return s->ents[s->frames[i].entry].typed;	atruleset
 fontface-scope-search-stops-at-the-own-tree	css_atrule_set.c	    const long last = ref_last(s->faces, s->nfaces, key, kl, "", 0);\n    if (last < 0) {\n      continue;	    const long last = ref_last(s->faces, s->nfaces, key, kl, "", 0);\n    if (last < 0) {\n      return 0;	atruleset
 fontface-scope-found-in-the-wrong-tree	css_atrule_set.c	      *context = s->opt.context;\n    }\n    return total;	      *context = 0;\n    }\n    return total;	atruleset
@@ -175,3 +175,8 @@ flat-walk-takes-a-child-that-inherits-elsewhere	css_element.c	if (up(iface->user
 flat-walk-depth-unbounded	css_element.c	if (depth == max_depth) {	if (0 && depth == max_depth) {	flattree
 flat-walk-takes-one-element-too-many	css_element.c	if (visited == max_elements) {	if (visited == max_elements + 1) {	flattree
 markup-flat-child-stops-at-the-first	css_markup.c	return previous ? cb_next_sibling(user, previous) : cb_first_child(user, h);	return previous ? NULL : cb_first_child(user, h);	flattree
+counter-styles-never-read-again	cssom_index.c	  if (!core->counter_valid || memcmp(key, core->counter_key, sizeof key) != 0) {	  if (!core->counter_valid) {	scope
+counter-styles-version-moves-for-nothing	cssom_index.c	  const bool same = st == GMARK_CSS_OK && c.n == core->ncounter_sets	  const bool same = st != GMARK_CSS_OK && c.n == core->ncounter_sets	scope
+counter-styles-no-document-set	cssom_index.c	  if (st == GMARK_CSS_OK && n && !document) {	  if (st == GMARK_CSS_OK && n && !document && !n) {	scope
+counter-styles-import-conditions-ignored	cssom_snapshot.c	    st = import_holds(core, r, &yes);	    st = import_holds(core, r, &yes);\n    yes = true;	scope
+counter-styles-import-layer-ignored	cssom_snapshot.c	      st = counter_levels(core, r->import_sheet, context, set, inner, levels - 1);	      st = counter_levels(core, r->import_sheet, context, set, layer, levels - 1);	scope

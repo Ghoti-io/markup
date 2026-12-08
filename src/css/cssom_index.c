@@ -31,6 +31,7 @@
  * **The build** is all or nothing: the index under construction is freed on any failure and the previous one is kept.
  */
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "css_creg.h"
@@ -510,6 +511,29 @@ typedef struct {
   size_t n, cap;
 } kf_collect;
 
+/// The set of a tree scope among those being collected, made (empty) when it is the first sheet of that scope.
+static GMARK_CSS_Status slot_for(css_core * core, kf_collect * c, uint32_t context, kf_slot ** out) {
+  for (size_t i = 0; i < c->n; i++) {
+    if (c->v[i].context == context) {
+      *out = &c->v[i];
+      return GMARK_CSS_OK;
+    }
+  }
+  if (c->n == c->cap) {
+    const size_t cap = c->cap ? c->cap * 2 : 4;
+    kf_slot * grown = gmark_allocator_realloc(&core->alloc, c->v, cap * sizeof *grown);
+    if (!grown) {
+      return GMARK_CSS_E_OOM;
+    }
+    c->v = grown;
+    c->cap = cap;
+  }
+  *out = &c->v[c->n++];
+  (*out)->context = context;
+  (*out)->set = NULL;
+  return GMARK_CSS_OK;
+}
+
 static GMARK_CSS_Status keyframes_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
   (void)implicit_root;
   kf_collect * c = user;
@@ -520,24 +544,9 @@ static GMARK_CSS_Status keyframes_live_fn(css_core * core, void * user, css_shee
   }
   /* "The name of @keyframes is a tree-scoped name": the rules of a tree scope are its own, in a set of their own, and a layer of the one is not the other's */
   kf_slot * slot = NULL;
-  for (size_t i = 0; i < c->n; i++) {
-    if (c->v[i].context == scope->context) {
-      slot = &c->v[i];
-    }
-  }
-  if (!slot) {
-    if (c->n == c->cap) {
-      const size_t cap = c->cap ? c->cap * 2 : 4;
-      kf_slot * grown = gmark_allocator_realloc(&core->alloc, c->v, cap * sizeof *grown);
-      if (!grown) {
-        return GMARK_CSS_E_OOM;
-      }
-      c->v = grown;
-      c->cap = cap;
-    }
-    slot = &c->v[c->n++];
-    slot->context = scope->context;
-    slot->set = NULL;
+  st = slot_for(core, c, scope->context, &slot);
+  if (st != GMARK_CSS_OK) {
+    return st;
   }
   return css_sheet_collect_keyframes(core, sheet, scope->context, &slot->set);
 }
@@ -660,6 +669,240 @@ const GMARK_CSS_Atrule_Set * css_core_keyframes_for(const css_core * core, uint3
     context = next;
   }
   return core->keyframes;
+}
+
+static GMARK_CSS_Status current(css_core * core, const GMARK_CSS_Rule_Index ** out);
+
+/* ---- the @counter-style rules --------------------------------------------------------------------------------------------------------------------- */
+
+static GMARK_CSS_Status counters_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
+  (void)implicit_root;
+  kf_collect * c = user;
+  bool yes = false;
+  GMARK_CSS_Status st = takes_part(core, sheet, &yes);
+  if (st != GMARK_CSS_OK || !yes) {
+    return st;
+  }
+  kf_slot * slot = NULL;
+  st = slot_for(core, c, scope->context, &slot);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  return css_sheet_collect_counter_styles(core, sheet, scope->context, &slot->set);
+}
+
+static int slot_cmp(const void * a, const void * b) {
+  const kf_slot * x = a;
+  const kf_slot * y = b;
+  return x->context < y->context ? -1 : (x->context > y->context);
+}
+
+static uint32_t parent_of_context(const css_core * core, uint32_t context) {
+  for (size_t k = 0; k < core->nscopes; k++) {
+    if (core->scopes[k]->context == context) {
+      return scope_parent_context(core->scopes[k]);
+    }
+  }
+  return 0;
+}
+
+/// Append to the signature.
+static GMARK_CSS_Status signature_add(css_core * core, char ** text, size_t * length, size_t * cap, const void * bytes, size_t n) {
+  if (*length + n > *cap) {
+    size_t grown = *cap ? *cap : 256;
+    while (grown < *length + n) {
+      grown *= 2;
+    }
+    char * bigger = gmark_allocator_realloc(&core->alloc, *text, grown);
+    if (!bigger) {
+      return GMARK_CSS_E_OOM;
+    }
+    *text = bigger;
+    *cap = grown;
+  }
+  if (n) {
+    memcpy(*text + *length, bytes, n);
+    *length += n;
+  }
+  return GMARK_CSS_OK;
+}
+
+/// What the sets say: for each, its tree scope, the one it is linked to and its rules in cascade order.
+static GMARK_CSS_Status counter_signature(css_core * core, const kf_slot * v, size_t n, const uint32_t * parents, char ** out, size_t * out_length) {
+  char * text = NULL;
+  size_t length = 0, cap = 0;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t i = 0; st == GMARK_CSS_OK && i < n; i++) {
+    const uint32_t head[3] = {v[i].context, parents[i], (uint32_t)gmark_css_atrule_set_count(v[i].set)};
+    st = signature_add(core, &text, &length, &cap, head, sizeof head);
+    for (size_t k = 0; st == GMARK_CSS_OK && k < gmark_css_atrule_set_count(v[i].set); k++) {
+      GMARK_CSS_Atrule_Entry e;
+      if (!gmark_css_atrule_set_entry(v[i].set, k, &e)) {
+        st = GMARK_CSS_E_INTERNAL;
+        break;
+      }
+      char * rule = NULL;
+      size_t rule_n = 0;
+      st = gmark_css_atrule_serialize_buffer(e.rule, &core->alloc, &rule, &rule_n);
+      if (st == GMARK_CSS_OK) {
+        st = signature_add(core, &text, &length, &cap, rule, rule_n);
+      }
+      if (st == GMARK_CSS_OK) {
+        st = signature_add(core, &text, &length, &cap, "", 1);
+      }
+      gmark_allocator_free(&core->alloc, rule);
+    }
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_allocator_free(&core->alloc, text);
+    return st;
+  }
+  *out = text;
+  *out_length = length;
+  return GMARK_CSS_OK;
+}
+
+/// Read the `@counter-style` rules of the sheets that take part, a set for each tree scope that has any and one for the document whenever any has (a predefined style that names another means the
+/// document's rules for that name, and no shadow tree's), each linked to the nearest above it, the outer ones first.
+static GMARK_CSS_Status build_counter_styles(css_core * core) {
+  kf_collect c = {NULL, 0, 0};
+  GMARK_CSS_Status st = walk_live(core, counters_live_fn, &c);
+  /* drop the sets that hold no rule; keep room for the document's */
+  size_t n = 0;
+  bool document = false;
+  for (size_t i = 0; i < c.n; i++) {
+    if (c.v[i].set && gmark_css_atrule_set_count(c.v[i].set)) {
+      document = document || c.v[i].context == 0;
+      c.v[n++] = c.v[i];
+    }
+    else {
+      gmark_css_atrule_set_free(c.v[i].set);
+    }
+  }
+  c.n = n;
+  if (st == GMARK_CSS_OK && n && !document) {
+    kf_slot * grown = gmark_allocator_realloc(&core->alloc, c.v, (n + 1) * sizeof *grown);
+    if (!grown) {
+      st = GMARK_CSS_E_OOM;
+    }
+    else {
+      c.v = grown;
+      c.v[n].context = 0;
+      c.v[n].set = NULL;
+      GMARK_CSS_Atrule_Set_Options o = gmark_css_atrule_set_options_default();
+      GMARK_Allocator a = core->alloc;
+      o.allocator = &a;
+      o.conditions = core->conditions;
+      st = gmark_css_atrule_set_new(core->registry, &o, &c.v[n].set);
+      c.n = st == GMARK_CSS_OK ? n + 1 : n;
+    }
+  }
+  if (c.n) {
+    qsort(c.v, c.n, sizeof *c.v, slot_cmp);
+  }
+  uint32_t * parents = NULL;
+  GMARK_CSS_Atrule_Set ** sets = NULL;
+  if (st == GMARK_CSS_OK && c.n) {
+    parents = gmark_allocator_calloc(&core->alloc, c.n, sizeof *parents);
+    sets = gmark_allocator_malloc(&core->alloc, c.n * sizeof *sets);
+    if (!parents || !sets) {
+      st = GMARK_CSS_E_OOM;
+    }
+  }
+  /* a scope's parent has a smaller context: in ascending order a set is linked to one that is linked already */
+  for (size_t i = 0; st == GMARK_CSS_OK && i < c.n; i++) {
+    st = gmark_css_atrule_set_freeze(c.v[i].set);
+    const kf_slot * above = NULL;
+    uint32_t up = c.v[i].context;
+    while (st == GMARK_CSS_OK && up != 0 && !above) {
+      up = parent_of_context(core, up);
+      for (size_t k = 0; k < i; k++) {
+        if (c.v[k].context == up) {
+          above = &c.v[k];
+        }
+      }
+    }
+    if (st == GMARK_CSS_OK && above) {
+      parents[i] = above->context;
+      st = gmark_css_atrule_set_set_parent(c.v[i].set, above->set);
+    }
+  }
+  char * signature = NULL;
+  size_t signature_length = 0;
+  if (st == GMARK_CSS_OK) {
+    st = counter_signature(core, c.v, c.n, parents, &signature, &signature_length);
+  }
+  gmark_allocator_free(&core->alloc, parents);
+  const bool same = st == GMARK_CSS_OK && c.n == core->ncounter_sets && signature_length == core->counter_signature_length &&
+      (signature_length == 0 || memcmp(signature, core->counter_signature, signature_length) == 0);
+  if (st != GMARK_CSS_OK || same) {
+    /* a failure leaves what there was; nothing changed keeps the sets, and the styles a caller holds */
+    for (size_t i = 0; i < c.n; i++) {
+      gmark_css_atrule_set_free(c.v[i].set);
+    }
+    gmark_allocator_free(&core->alloc, sets);
+    gmark_allocator_free(&core->alloc, signature);
+  }
+  else {
+    for (size_t i = 0; i < c.n; i++) {
+      sets[i] = c.v[i].set;
+    }
+    css_core_counter_styles_free(core);
+    core->counter_sets = sets;
+    core->ncounter_sets = c.n;
+    core->counter_signature = signature;
+    core->counter_signature_length = signature_length;
+    core->counter_version++;
+  }
+  gmark_allocator_free(&core->alloc, c.v);
+  return st;
+}
+
+void css_core_counter_styles_free(css_core * core) {
+  for (size_t i = 0; i < core->ncounter_sets; i++) {
+    gmark_css_atrule_set_free(core->counter_sets[i]);
+  }
+  gmark_allocator_free(&core->alloc, core->counter_sets);
+  gmark_allocator_free(&core->alloc, core->counter_signature);
+  core->counter_sets = NULL;
+  core->ncounter_sets = 0;
+  core->counter_signature = NULL;
+  core->counter_signature_length = 0;
+  core->counter_valid = false;
+}
+
+GMARK_CSS_Status css_index_counter_styles(css_core * core, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version) {
+  const GMARK_CSS_Rule_Index * index = NULL;
+  GMARK_CSS_Status st = current(core, &index);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  uint64_t key[4];
+  css_index_dependency(core, key);
+  if (!core->counter_valid || memcmp(key, core->counter_key, sizeof key) != 0) {
+    st = build_counter_styles(core);
+    if (st != GMARK_CSS_OK) {
+      core->counter_valid = false;
+      return st;
+    }
+    memcpy(core->counter_key, key, sizeof key);
+    core->counter_valid = true;
+  }
+  *set = NULL;
+  for (; core->ncounter_sets; context = parent_of_context(core, context)) {
+    for (size_t i = 0; i < core->ncounter_sets && !*set; i++) {
+      if (gmark_css_atrule_set_context(core->counter_sets[i]) == context) {
+        *set = core->counter_sets[i];
+      }
+    }
+    if (*set || context == 0) {
+      break;
+    }
+  }
+  if (version) {
+    *version = core->counter_version;
+  }
+  return GMARK_CSS_OK;
 }
 
 static bool same_text(const char * a, size_t an, const char * b, size_t bn) {

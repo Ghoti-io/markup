@@ -65,6 +65,7 @@ struct GMARK_CSS_Atrule_Set {
   size_t n, cap;
   size_t * sorted;        ///< Entry indexes in cascade order.
   bool frozen;
+  bool counters_only;     ///< Collect `@counter-style` rules only (css_atrule_set_only_counter_styles()).
   size_t trees;
   holder * h;             ///< The arena of the indexes and the merged objects.
   name_ref * faces; size_t nfaces;
@@ -337,7 +338,7 @@ static GMARK_CSS_Status declare_layers(GMARK_CSS_Atrule_Set * s, const GMARK_CSS
   return layer_names(s, r, parent, block, true, inner, valid);
 }
 
-static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule * const * pointers, size_t pointer_count) {
+static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule * const * pointers, size_t pointer_count, GMARK_CSS_Layer_Id base_layer) {
   s->trees++;
   GMARK_CSS_Status status = GMARK_CSS_OK;
   size_t cap = 16, sp = 0;
@@ -346,6 +347,7 @@ static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree *
     return GMARK_CSS_E_OOM;
   }
   memset(&stack[0], 0, sizeof stack[0]);
+  stack[0].layer = base_layer;
   if (pointers) {
     stack[0].pointers = pointers;
     stack[0].rule_count = pointer_count;
@@ -467,6 +469,9 @@ static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree *
     if (!row || !collected_kind(css_atrule_row_kind(row)) || (s->opt.keyframes_only && css_atrule_row_kind(row) != GMARK_CSS_ATRULE_KEYFRAMES)) {
       continue;
     }
+    if (s->counters_only && css_atrule_row_kind(row) != GMARK_CSS_ATRULE_COUNTER_STYLE) {
+      continue;
+    }
     if (top->unresolved) {
       status = GMARK_CSS_E_UNSUPPORTED;
       break;
@@ -491,7 +496,7 @@ GMARK_CSS_Status gmark_css_atrule_set_add_tree(GMARK_CSS_Atrule_Set * s, const G
   if (!s || !tree || s->frozen) {
     return GMARK_CSS_E_INVALID;
   }
-  return collect(s, tree, NULL, 0);
+  return collect(s, tree, NULL, 0, GMARK_CSS_LAYER_NONE);
 }
 
 GMARK_CSS_Status gmark_css_atrule_set_add_rules(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Rule * const * rules, size_t count) {
@@ -501,7 +506,42 @@ GMARK_CSS_Status gmark_css_atrule_set_add_rules(GMARK_CSS_Atrule_Set * s, const 
   if (count == 0) {
     return GMARK_CSS_OK;
   }
-  return collect(s, NULL, rules, count);
+  return collect(s, NULL, rules, count, GMARK_CSS_LAYER_NONE);
+}
+
+void css_atrule_set_only_counter_styles(GMARK_CSS_Atrule_Set * s) {
+  s->counters_only = true;
+}
+
+GMARK_CSS_Status css_atrule_set_add_rules_in_layer(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer) {
+  if (!s || (!rules && count) || s->frozen) {
+    return GMARK_CSS_E_INVALID;
+  }
+  return count ? collect(s, NULL, rules, count, layer) : GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_atrule_set_import_layer(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
+  *valid = false;
+  /* read the name as the prelude of an `@layer` block, which is what the import makes of it */
+  char * text = gmark_allocator_malloc(&s->alloc, length + 10);
+  if (!text) {
+    return GMARK_CSS_E_OOM;
+  }
+  memcpy(text, "@layer ", 7);
+  if (length) {
+    memcpy(text + 7, name, length);
+  }
+  memcpy(text + 7 + length, " {}", 3);
+  GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+  po.allocator = &s->alloc;
+  GMARK_CSS_Tree * tree = NULL;
+  GMARK_CSS_Status st = gmark_css_parse_stylesheet(text, length + 10, &po, &tree, NULL);
+  if (st == GMARK_CSS_OK && tree->rule_count == 1 && tree->rules[0].kind == GMARK_CSS_RULE_AT) {
+    st = declare_layers(s, &tree->rules[0], parent, true, out, valid);
+  }
+  gmark_css_tree_free(tree);
+  gmark_allocator_free(&s->alloc, text);
+  return st;
 }
 
 /* ---- freezing -------------------------------------------------------------------------------------------------------------------------- */

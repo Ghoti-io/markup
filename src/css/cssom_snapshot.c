@@ -42,6 +42,7 @@
 
 #include <string.h>
 
+#include "css_counter_style_internal.h"
 #include "css_internal.h"
 #include "cssom_doc_internal.h"
 #include "cssom_rule_internal.h"
@@ -720,6 +721,133 @@ GMARK_CSS_Status css_sheet_collect_keyframes(css_core * core, css_sheet * sheet,
   gmark_allocator_free(&a, (void *)nodes);
   ctx_free(&c);
   return st;
+}
+
+static GMARK_CSS_Status import_attribute(css_rule * rule, const char * name, char ** out, size_t * length, bool * is_null);
+
+/* ---- the @counter-style rules --------------------------------------------------------------------------------------------------------------------- */
+
+/// A rule that matters to the reader of `@counter-style` rules: the rule itself, a group rule it enters, and `@layer`.
+static bool can_hold_counter_style(const css_rule * r) {
+  return r->kind == GMARK_CSSOM_RULE_COUNTER_STYLE || (r->kind != GMARK_CSSOM_RULE_PROPERTY && can_hold_property(r));
+}
+
+static GMARK_CSS_Status counter_set(css_core * core, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
+  if (*set) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_Allocator a = core->alloc;
+  GMARK_CSS_Atrule_Set_Options o = gmark_css_atrule_set_options_default();
+  o.allocator = &a;
+  o.conditions = core->conditions;
+  o.context = context;
+  const GMARK_CSS_Status st = gmark_css_atrule_set_new(core->registry, &o, set);
+  if (st == GMARK_CSS_OK) {
+    css_atrule_set_only_counter_styles(*set);
+  }
+  return st;
+}
+
+/// Whether the conditions of an `@import` hold: `supports()`, then the media queries.
+static GMARK_CSS_Status import_holds(css_core * core, css_rule * rule, bool * yes) {
+  *yes = false;
+  char * supports = NULL;
+  char * media = NULL;
+  size_t supports_n = 0, media_n = 0;
+  bool supports_null = true;
+  bool holds = true;
+  GMARK_CSS_Status st = import_attribute(rule, "supportsText", &supports, &supports_n, &supports_null);
+  if (st == GMARK_CSS_OK && !supports_null) {
+    st = gmark_css_conditions_supports_text(core->conditions, supports ? supports : "", supports_n, &holds);
+  }
+  if (st == GMARK_CSS_OK && holds) {
+    st = css_rule_media_text(rule, &media, &media_n);
+  }
+  if (st == GMARK_CSS_OK && holds && media_n) {
+    GMARK_CSS_Media_Options mo = gmark_css_media_options_default();
+    mo.allocator = &core->alloc;
+    mo.parse.max_input_bytes = core->config.max_input_bytes;
+    GMARK_CSS_Media_List * list = NULL;
+    st = gmark_css_media_list_parse(media, media_n, &mo, &list, NULL);
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_conditions_matches_list(core->conditions, list, NULL, &holds);
+    }
+    gmark_css_media_list_free(list);
+  }
+  gmark_cssom_buffer_free(&core->alloc, supports);
+  gmark_cssom_buffer_free(&core->alloc, media);
+  if (st == GMARK_CSS_OK) {
+    *yes = holds;
+  }
+  return st;
+}
+
+/// A sheet's rules in the layer `layer`: its `@layer` statements before the imports (they order the layers), the imported sheets, then the rest, which is the order they cascade in.
+static GMARK_CSS_Status counter_levels(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set, GMARK_CSS_Layer_Id layer, size_t levels) {
+  snap_ctx c;
+  memset(&c, 0, sizeof c);
+  c.core = core;
+  const GMARK_CSS_Rule ** nodes = NULL;
+  size_t n = 0;
+  GMARK_CSS_Status st = gather_nodes(core, sheet, can_hold_counter_style, &c, &nodes, &n);
+  size_t imports[4];
+  css_rule_list_totals(&sheet->rules, imports);
+  size_t first = 0;   /* the leading `@layer` statements */
+  if (st == GMARK_CSS_OK && imports[CSS_CLASS_IMPORT]) {
+    while (first < n && nodes[first]->kind == GMARK_CSS_RULE_AT && !nodes[first]->has_block && css_ascii_ieq(&nodes[first]->name, "layer")) {
+      first++;
+    }
+    if (first) {
+      st = counter_set(core, context, set);
+      if (st == GMARK_CSS_OK) {
+        st = css_atrule_set_add_rules_in_layer(*set, nodes, first, layer);
+      }
+    }
+  }
+  for (size_t k = 0; st == GMARK_CSS_OK && k < imports[CSS_CLASS_IMPORT]; k++) {
+    css_rule * r = (css_rule *)css_rule_list_nth_of_class(&sheet->rules, CSS_CLASS_IMPORT, k);
+    if (!r || !r->import_sheet || r->import_sheet->disabled) {
+      continue;
+    }
+    bool yes = false;
+    st = import_holds(core, r, &yes);
+    if (st != GMARK_CSS_OK || !yes) {
+      continue;
+    }
+    if (levels == 0) {
+      st = GMARK_CSS_E_LIMIT_RULE_NESTING;
+      break;
+    }
+    GMARK_CSS_Layer_Id inner = layer;
+    char * name = NULL;
+    size_t name_n = 0;
+    bool unlayered = true;
+    st = import_attribute(r, "layerName", &name, &name_n, &unlayered);
+    bool valid = true;
+    if (st == GMARK_CSS_OK && !unlayered) {
+      st = counter_set(core, context, set);
+      if (st == GMARK_CSS_OK) {
+        st = css_atrule_set_import_layer(*set, layer, name ? name : "", name_n, &inner, &valid);
+      }
+    }
+    gmark_cssom_buffer_free(&core->alloc, name);
+    if (st == GMARK_CSS_OK && valid) {
+      st = counter_levels(core, r->import_sheet, context, set, inner, levels - 1);
+    }
+  }
+  if (st == GMARK_CSS_OK && n > first) {
+    st = counter_set(core, context, set);
+    if (st == GMARK_CSS_OK) {
+      st = css_atrule_set_add_rules_in_layer(*set, nodes + first, n - first, layer);
+    }
+  }
+  gmark_allocator_free(&core->alloc, (void *)nodes);
+  ctx_free(&c);
+  return st;
+}
+
+GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
+  return counter_levels(core, sheet, context, set, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
 /* ---- the compile ---------------------------------------------------------------------------------------------------------------------------------- */

@@ -709,4 +709,244 @@ TEST(CssomDeclarationContext, EveryAllocationFailureOfAStyleThatKeepsTheTableIsA
   (void)answered;   /* most failures end the read: each is on the path of an allocation its result needs */
 }
 
+/* ---- gmark_cssom_document_counter_style() ------------------------------------------------------------------------------------------------- */
+
+namespace {
+
+struct Looked {
+  const GMARK_CSS_Counter_Style * style = nullptr;
+  uint64_t version = 0;
+};
+
+Looked look(Sw & w, const char * name, uint32_t context = 0) {
+  Looked out;
+  EXPECT_EQ(gmark_cssom_document_counter_style(w.doc->d, name, std::strlen(name), context, &out.style, &out.version), GMARK_CSS_OK) << name;
+  return out;
+}
+
+/// The first symbol of the style that supplies the symbols: which rule was found.
+std::string first_symbol(const GMARK_CSS_Counter_Style * s) {
+  if (!s) {
+    return "<none>";
+  }
+  const GMARK_CSS_Counter_Style * from = s->base ? s->base : s;
+  return from->symbol_count ? std::string(from->symbols[0].text.data, from->symbols[0].text.length) : std::string("<no symbols>");
+}
+
+std::string symbol_of(Sw & w, const char * name, uint32_t context = 0) {
+  return first_symbol(look(w, name, context).style);
+}
+
+std::string rule_of(const char * name, const char * symbol) {
+  return std::string("@counter-style ") + name + " { system: cyclic; symbols: " + symbol + "; }";
+}
+
+}  // namespace
+
+TEST(CssomCounterStyle, ADocumentWithNoRuleAnswersWithThePredefinedStyles) {
+  Sw w;
+  w.sheet(0, "div { list-style-type: lower-roman } @media screen { p { color: red } }");
+  const Looked roman = look(w, "LOWER-Roman");
+  EXPECT_EQ(roman.style, gmark_css_counter_style_predefined("lower-roman", 11));
+  EXPECT_EQ(look(w, "lower-roman").version, roman.version);
+  EXPECT_EQ(look(w, "nothing").style, nullptr);
+  EXPECT_EQ(look(w, "Disc", 77).style, gmark_css_counter_style_predefined("disc", 4)) << "a context no scope has is the document's";
+  const GMARK_CSS_Counter_Style * out = nullptr;
+  EXPECT_EQ(gmark_cssom_document_counter_style(nullptr, "disc", 4, 0, &out, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_counter_style(w.doc->d, nullptr, 0, 0, &out, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_counter_style(w.doc->d, "disc", 4, 0, nullptr, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_counter_style(w.doc->d, "disc", 4, 0, &out, nullptr), GMARK_CSS_OK);
+}
+
+TEST(CssomCounterStyle, EveryChangeOfTheRulesIsSeenAndNothingElseMovesTheVersion) {
+  Sw w;
+  GMARK_CSSOM_Sheet * s = w.sheet(0, rule_of("lower-roman", "a") + rule_of("mine", "m") + "p { color: red }");
+  const Looked first = look(w, "lower-roman");
+  EXPECT_EQ(first_symbol(first.style), "a");
+  EXPECT_NE(first.style->rule, nullptr);
+  /* a change that is not of a counter style rebuilds nothing the caller can see */
+  ASSERT_EQ(insert_rule(s, "q { color: blue }", 0).st, GMARK_CSS_OK);
+  const Looked again = look(w, "lower-roman");
+  EXPECT_EQ(again.version, first.version);
+  EXPECT_EQ(again.style, first.style);
+  /* insertRule, deleteRule */
+  ASSERT_EQ(insert_rule(s, rule_of("lower-roman", "b").c_str(), gmark_cssom_sheet_rule_total(s)).st, GMARK_CSS_OK);
+  const Looked inserted = look(w, "lower-roman");
+  EXPECT_EQ(first_symbol(inserted.style), "b");
+  EXPECT_NE(inserted.version, first.version);
+  const GMARK_CSSOM_Rule_List * list = nullptr;
+  ASSERT_EQ(gmark_cssom_sheet_rules(s, &list), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_sheet_delete_rule(s, gmark_cssom_rule_list_length(list) - 1, nullptr), GMARK_CSS_OK);
+  const Looked deleted = look(w, "lower-roman");
+  EXPECT_EQ(first_symbol(deleted.style), "a");
+  EXPECT_NE(deleted.version, inserted.version);
+  /* the setters of CSSCounterStyleRule */
+  Rule mine = at(list, 2);
+  ASSERT_TRUE(mine);
+  ASSERT_EQ(gmark_cssom_rule_set_attribute(mine.r, "symbols", 7, "n", 1, nullptr), GMARK_CSS_OK);
+  const Looked set = look(w, "mine");
+  EXPECT_EQ(first_symbol(set.style), "n");
+  EXPECT_NE(set.version, deleted.version);
+  ASSERT_EQ(gmark_cssom_rule_set_attribute(mine.r, "name", 4, "yours", 5, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(look(w, "mine").style, nullptr);
+  EXPECT_EQ(symbol_of(w, "yours"), "n");
+  /* disabled, enabled, removed */
+  ASSERT_EQ(gmark_cssom_sheet_set_disabled(s, true, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(look(w, "lower-roman").style, gmark_css_counter_style_predefined("lower-roman", 11));
+  EXPECT_EQ(look(w, "yours").style, nullptr);
+  ASSERT_EQ(gmark_cssom_sheet_set_disabled(s, false, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(symbol_of(w, "lower-roman"), "a");
+  ASSERT_EQ(gmark_cssom_scope_remove_sheet(w.scope_of(0), s, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(look(w, "yours").style, nullptr);
+}
+
+TEST(CssomCounterStyle, ConditionsAndLayersAndImportsDecideWhichRuleWins) {
+  Sw w;
+  GMARK_CSSOM_Sheet * s = w.sheet(0, "@layer low, high; @media (min-width: 500px) { " + rule_of("wide", "w") + "} @supports (display: nothing-at-all) { " + rule_of("never", "n") + "}" +
+      "@layer high { " + rule_of("layered", "h") + "} @layer low { " + rule_of("layered", "l") + "}" + rule_of("plain", "p") + "@layer high { " + rule_of("plain", "q") + "}");
+  (void)s;
+  EXPECT_EQ(symbol_of(w, "wide"), "w");
+  EXPECT_EQ(look(w, "never").style, nullptr);
+  EXPECT_EQ(symbol_of(w, "layered"), "h");
+  EXPECT_EQ(symbol_of(w, "plain"), "p") << "an unlayered rule over a layered one";
+  GMARK_CSS_Media_Environment env = gmark_css_media_environment_default(nullptr);
+  env.viewport.width = 300;
+  GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
+  co.media = &env;
+  GMARK_CSS_Conditions * narrow = nullptr;
+  ASSERT_EQ(gmark_css_conditions_new(R(), &co, &narrow), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_set_conditions(w.doc->d, narrow, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(look(w, "wide").style, nullptr);
+  gmark_css_conditions_free(narrow);
+
+  /* imports: before the importer's own rules, in the import's layer, under its conditions */
+  GMARK_CSSOM_Sheet * host = w.sheet(0, "@layer base, top; @import url(a.css) layer(top); @import url(b.css) layer(base); @import url(c.css) print; @import url(d.css) supports(display: nothing-at-all);"
+                                        "@import url(e.css); " + rule_of("own", "o"));
+  ASSERT_EQ(gmark_cssom_sheet_rules(host, nullptr), GMARK_CSS_E_INVALID);
+  const GMARK_CSSOM_Rule_List * list = nullptr;
+  ASSERT_EQ(gmark_cssom_sheet_rules(host, &list), GMARK_CSS_OK);
+  EXPECT_EQ(look(w, "in-top").style, nullptr) << "an import with no sheet gives nothing";
+  const struct {
+    size_t at;
+    std::string text;
+  } children[] = {
+      {1, rule_of("both", "t") + rule_of("in-top", "t")},
+      {2, rule_of("both", "b")},
+      {3, rule_of("printed", "c")},
+      {4, rule_of("unsupported", "d")},
+      {5, "@layer inner { " + rule_of("deep", "e") + "}" + rule_of("own", "e")},
+  };
+  std::vector<std::unique_ptr<Sheet>> kept;
+  for (const auto & c : children) {
+    kept.push_back(std::make_unique<Sheet>(*w.doc, c.text));
+    Rule import = at(list, c.at);
+    ASSERT_EQ(gmark_cssom_import_rule_complete(import.r, kept.back()->s, nullptr), GMARK_CSS_OK) << c.at;
+  }
+  EXPECT_EQ(symbol_of(w, "in-top"), "t");
+  EXPECT_EQ(symbol_of(w, "both"), "t") << "`top` is the later layer, though its import comes first";
+  EXPECT_EQ(look(w, "printed").style, nullptr);
+  EXPECT_EQ(look(w, "unsupported").style, nullptr);
+  EXPECT_EQ(symbol_of(w, "deep"), "e");
+  EXPECT_EQ(symbol_of(w, "own"), "o");
+  ASSERT_EQ(gmark_cssom_sheet_set_disabled(kept[4]->s, true, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(look(w, "deep").style, nullptr) << "a disabled imported sheet";
+  ASSERT_EQ(gmark_cssom_sheet_set_disabled(kept[4]->s, false, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(insert_rule(kept[4]->s, rule_of("later", "z").c_str(), 0).st, GMARK_CSS_OK);
+  EXPECT_EQ(symbol_of(w, "later"), "z") << "a rule inserted into an imported sheet";
+}
+
+TEST(CssomCounterStyle, ATreeScopeHasItsOwnNamesAndThoseAbove) {
+  Sw w;
+  const int host = w.t.add(0, "div", "host");
+  const int sr = w.shadow(host);
+  const int inner_host = w.t.add_in_shadow(sr, "div", "innerhost");
+  const int sr2 = w.shadow(inner_host);   /* a scope with no sheet between */
+  const int deep_host = w.t.add_in_shadow(sr2, "div", "deephost");
+  const int sr3 = w.shadow(deep_host);
+  const int leaf = w.t.add_in_shadow(sr3, "div", "leaf");
+  const int own = w.t.add_in_shadow(sr, "div", "own");
+  /* a sheet in the shadow trees and none of counter styles in the document */
+  w.sheet(sr, rule_of("mine", "s") + rule_of("lower-alpha", "S") + "#own { list-style-type: mine } #innerhost { list-style-type: inherit }");
+  w.sheet(sr3, rule_of("leafs", "T") + "@counter-style up { system: extends mine; } @counter-style latin { system: extends lower-latin; }");
+  w.sheet(0, "#host { list-style-type: mine }");
+  auto context_of = [&](int element) {
+    Ctx c;
+    read_contexts(w, element, c, {"list-style-type"});
+    EXPECT_EQ(c.status, GMARK_CSS_OK);
+    return c.of["list-style-type"];
+  };
+  const uint32_t shadow = context_of(own);
+  ASSERT_NE(shadow, 0u);
+  EXPECT_EQ(context_of(host), 0u);
+  EXPECT_EQ(context_of(leaf), 0u) << "inherited from the document: the reference is the document's";
+  EXPECT_EQ(look(w, "mine", 0).style, nullptr) << "a shadow tree's name is not the document's";
+  EXPECT_EQ(symbol_of(w, "mine", shadow), "s");
+  EXPECT_EQ(symbol_of(w, "lower-alpha", shadow), "S");
+  EXPECT_EQ(look(w, "lower-latin", shadow).style, gmark_css_counter_style_predefined("lower-latin", 11)) << "the user agent's references are not the shadow tree's";
+  /* the third scope, past one with no sheet */
+  const uint32_t third = gmark_cssom_scope_context(w.scope_of(sr3));
+  const uint32_t second = gmark_cssom_scope_context(w.scope_of(sr2));
+  EXPECT_EQ(symbol_of(w, "leafs", third), "T");
+  EXPECT_EQ(symbol_of(w, "mine", third), "s");
+  EXPECT_EQ(symbol_of(w, "up", third), "s");
+  EXPECT_EQ(symbol_of(w, "mine", second), "s");
+  EXPECT_EQ(look(w, "leafs", second).style, nullptr);
+  EXPECT_EQ(symbol_of(w, "latin", third), "a");
+  /* a rule of the document: under the shadow's, and what the user agent's references mean everywhere */
+  w.sheet(0, rule_of("lower-alpha", "D") + rule_of("mine", "d"));
+  EXPECT_EQ(symbol_of(w, "mine", 0), "d");
+  EXPECT_EQ(symbol_of(w, "mine", third), "s");
+  EXPECT_EQ(symbol_of(w, "lower-alpha", shadow), "S");
+  EXPECT_EQ(symbol_of(w, "lower-latin", shadow), "D");
+  EXPECT_EQ(symbol_of(w, "latin", third), "D");
+  /* an adopted sheet takes part, and leaving takes it away */
+  GMARK_CSSOM_Sheet_Options options = gmark_cssom_sheet_options_default();
+  GMARK_CSSOM_Sheet * constructed = nullptr;
+  ASSERT_EQ(gmark_cssom_sheet_new_constructed(w.doc->d, &options, &constructed), GMARK_CSS_OK);
+  const std::string text = rule_of("adopted", "A");
+  ASSERT_EQ(gmark_cssom_sheet_replace_sync(constructed, text.data(), text.size(), nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_scope_adopted_insert(w.scope_of(sr), constructed, 0, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(symbol_of(w, "adopted", shadow), "A");
+  EXPECT_EQ(look(w, "adopted", 0).style, nullptr);
+  ASSERT_EQ(gmark_cssom_scope_adopted_remove(w.scope_of(sr), 0, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(look(w, "adopted", shadow).style, nullptr);
+  gmark_cssom_sheet_release(constructed);
+}
+
+TEST(CssomCounterStyle, AnAllocationFailureIsAStatusAndLeavesTheNextCallToAnswer) {
+  FaultAllocator fa;
+  long refused = 0;
+  bool done = false;
+  /* arm(0) never fails; each round fails one allocation of the lookup, the n-th it makes */
+  for (size_t n = 1; n < 4000 && !done; n++) {
+    fa.disarm();
+    Sw w(&fa.alloc);
+    const int host = w.t.add(0, "div", "host");
+    const int sr = w.shadow(host);
+    w.sheet(0, "@layer a; " + rule_of("lower-alpha", "D"));
+    GMARK_CSSOM_Sheet * s = w.sheets.back()->s;
+    w.sheet(sr, "@counter-style x { system: extends lower-latin; }");
+    (void)look(w, "disc");
+    ASSERT_EQ(insert_rule(s, rule_of("later", "L"), 1).st, GMARK_CSS_OK);
+    const uint32_t context = gmark_cssom_scope_context(w.scope_of(sr));
+    fa.arm(n);
+    const GMARK_CSS_Counter_Style * out = nullptr;
+    const GMARK_CSS_Status st = gmark_cssom_document_counter_style(w.doc->d, "x", 1, context, &out, nullptr);
+    const bool failed = fa.failed;
+    fa.disarm();
+    if (!failed) {
+      ASSERT_EQ(st, GMARK_CSS_OK);
+      done = true;
+    }
+    else if (st != GMARK_CSS_OK) {
+      EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
+      refused++;
+    }
+    EXPECT_EQ(symbol_of(w, "x", context), "D") << n;
+    EXPECT_EQ(symbol_of(w, "later"), "L") << n;
+  }
+  EXPECT_TRUE(done);
+  EXPECT_GT(refused, 20);
+}
+
 }  // namespace
