@@ -60,7 +60,7 @@ holds the extended style's value. `fallback_style` is the style `fallback` names
 
 **Predefined counter styles.** The 61 names of CSS Counter Styles 3 (the "Simple" and "Complex Predefined Counter Styles", the legacy aliases among them) are constant data,
 generated from the draft's own `@counter-style` rules by `tools/css/gen-counter-styles.py` (`make check-css-counter-styles`): `gmark_css_counter_style_predefined()` gives the user agent's
-definition, and a lookup in a set gives it where no rule of the author's has the name. `decimal`, `disc`, `circle`, `square`, `disclosure-open` and `disclosure-closed` cannot be defined by a
+definition, and a lookup in a set gives it where no rule of the author's has the name. A predefined name is ASCII lowercased where a value uses it (`list-style-type: LOWER-ROMAN` is `lower-roman`); any other keeps its case. `decimal`, `disc`, `circle`, `square`, `disclosure-open` and `disclosure-closed` cannot be defined by a
 rule. The styles the draft makes by an algorithm have the system `GMARK_CSS_COUNTER_ALGORITHMIC` and `algorithm` says which (the four Chinese styles and `ethiopic-numeric`); `nko-ordinal`
 adds a dot, and the disclosure glyphs turn with the writing mode (`css_counter_style.h`). Choices where the draft leaves one, or browsers differ:
 

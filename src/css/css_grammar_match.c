@@ -66,6 +66,7 @@
  * css_value.h shape rules describe.
  */
 
+#include <ghoti.io/markup/css/css_counter_style.h>
 #include <ghoti.io/markup/macros.h>
 
 #include <string.h>
@@ -3049,11 +3050,17 @@ static bool terminal_value(builder * B, uint32_t node, uint32_t pos, uint32_t en
     out->flags |= GMARK_CSS_VFLAG_IDENT;
     out->atom = gmark_css_atom_lookup(m->c->atoms, v->value.data, v->value.length);
     return arena_text(B, v->value.data, v->value.length, &out->text) != NULL;
+  case NT_COUNTER_STYLE_IDENT: {
+    /* Counter Styles 3, 2.1: "The names defined in this specification are ASCII lowercased on parse wherever they are used as counter styles"; any other name is kept as written */
+    value_init(out, GMARK_CSS_VAL_CUSTOM_IDENT, node, v);
+    const GMARK_CSS_Counter_Style * predefined = gmark_css_counter_style_predefined(v->value.data, v->value.length);
+    const GMARK_CSS_String text = predefined ? predefined->name : v->value;
+    return arena_text(B, text.data, text.length, &out->text) != NULL;
+  }
   case NT_CUSTOM_IDENT:
   case NT_GRID_IDENT:
   case NT_CONTAINER_IDENT:
   case NT_WILLCHANGE_IDENT:
-  case NT_COUNTER_STYLE_IDENT:
   case NT_IDENT_NOT_NONE:
   case NT_FAMILY_IDENT:
   case NT_VOICE_IDENT:

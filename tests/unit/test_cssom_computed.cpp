@@ -1769,3 +1769,14 @@ TEST(CssomComputed, TheSpecifiedValueOfAnObsoleteSvgWritingModeIsTheKeywordThatW
 }
 
 }  // namespace
+
+/* Counter Styles 3, 2.1: "The names defined in this specification are ASCII lowercased on parse wherever they are used as counter styles". Chromium 156 and Firefox 158 write these. */
+TEST(CssomComputed, APredefinedCounterStyleNameIsLowercasedAndAnyOtherIsKept) {
+  cc::Cs m("<!DOCTYPE html><html><head><style>div{list-style-type:LOWER-Roman} p{list-style-type:Foo} p::before{content:counter(a, UPPER-ALPHA) counters(b, '.', Disc) counter(c, Bar)}"
+           "span{list-style:Square inside}</style></head><body><div id=a>x</div><p id=b></p><span id=c></span></body></html>");
+  EXPECT_EQ(m.value("#a", "list-style-type"), "lower-roman");
+  EXPECT_EQ(m.value("#b", "list-style-type"), "Foo");
+  EXPECT_EQ(m.value("#c", "list-style-type"), "square");
+  cc::Decl d = m.computed("#b", "::before");
+  EXPECT_EQ(cc::get(d.d, "content"), "counter(a, upper-alpha) counters(b, \".\", disc) counter(c, Bar)");
+}
