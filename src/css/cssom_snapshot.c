@@ -734,12 +734,16 @@ GMARK_CSS_Status css_mixin_scan_new(css_core * core, css_mixin_scan ** out) {
   o.allocator = &a;
   o.mixins = true;
   o.no_functions = true;
-  /* no `active` callback: a mixin in a conditional group rule is not read, and the layers of a sheet are the ones its rules say */
+  /* the document's conditions say which conditional group rules are entered for their layers (without a callback such an `@layer` stopped every style computation of a document that had an
+     `@apply`); the mixins inside them are not read */
+  o.user = core->conditions;
+  o.active_status = gmark_css_conditions_active_rule_status;
   const GMARK_CSS_Status st = gmark_css_function_set_new(core->registry, &o, &scan->set);
   if (st != GMARK_CSS_OK) {
     gmark_allocator_free(&a, scan);
     return st;
   }
+  css_function_set_mixins_outside_conditions(scan->set);
   *out = scan;
   return GMARK_CSS_OK;
 }

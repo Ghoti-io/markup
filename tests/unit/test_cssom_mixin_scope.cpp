@@ -62,6 +62,24 @@ TEST(CssomMixinScope, AMixinIsFoundInItsOwnTreeScopeAndTheOnesAboveItButNotBelow
   EXPECT_EQ(records_of(outer.s), 0u) << "the shadow tree's mixin is not found from the document";
 }
 
+// An @layer in a conditional group rule orders the mixins where the document's conditions say the rule holds, and does not stop a style from being computed (it did, with
+// GMARK_CSS_E_UNSUPPORTED, wherever the document had an @apply). A mixin inside such a rule is still not read.
+TEST(CssomMixinScope, ALayerInAConditionalGroupRuleOrdersTheMixins) {
+  struct Case {
+    const char * order;
+    const char * want;
+  };
+  for (const Case & c : {Case{"@media screen { @layer low, high; }", "blue"}, Case{"@media screen { @layer high, low; }", "red"}, Case{"@media print { @layer high, low; }", "blue"},
+                         Case{"@media screen { @layer high, low; @mixin --m { color: green } }", "red"}}) {
+    World w;
+    Cond wide(1280);
+    ASSERT_EQ(gmark_cssom_document_set_conditions(w.d(), wide.c, nullptr), GMARK_CSS_OK);
+    Owned lib(w, std::string(c.order) + "@layer low { @mixin --m { color: red } } @layer high { @mixin --m { color: blue } }");
+    Owned user(w, "p { @apply --m }");
+    EXPECT_EQ(w.value("#a", "color"), c.want) << c.order;
+  }
+}
+
 // The sheets an @import brings in are read too: the mixin of the imported sheet is found by the sheet that imports it.
 TEST(CssomMixinScope, AMixinOfAnImportedSheetIsFound) {
   Importer imp;

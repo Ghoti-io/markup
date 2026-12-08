@@ -48,6 +48,10 @@ GMARK_CSS_Status css_at_property_import_layer(GMARK_CSS_At_Property_Set * set, G
 /// As css_at_property_collect_in_layer(), for `@function` and `@mixin` rules, in the layers of the context the set is reading.
 GMARK_CSS_Status css_function_collect_in_layer(GMARK_CSS_Function_Set * set, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet);
 
+/// Read no `@mixin` rule that is inside a conditional group rule, while still entering those whose conditions hold for the layers they declare, which order the mixins that are read: where a
+/// mixin is applied is decided when a sheet is compiled.
+void css_function_set_mixins_outside_conditions(GMARK_CSS_Function_Set * set);
+
 /// css_layer_declare_import() in the layers of the context the set is reading.
 GMARK_CSS_Status css_function_import_layer(GMARK_CSS_Function_Set * set, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid);
 

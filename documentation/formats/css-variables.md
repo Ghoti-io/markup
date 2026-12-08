@@ -456,9 +456,9 @@ means unlimited), and a `max_mixin_depth` above 256 is 256.
 **Where the pinned text is silent, and what was chosen** ("Evaluating Mixins" is still marked "TODO rewrite to use the new `@private` concepts" and is written with the dropped `@result`; twenty-two of the
 twenty-seven pinned web-platform-tests pages are too, and neither Chromium 156 nor Firefox 158 implements `@mixin`; every reading is the conservative one and has one place to change):
 
-- *A mixin in a conditional group rule* (`@media`, `@supports`, `@container`, `@when`) is not read: where a mixin is applied is decided when the sheet is compiled, before a condition is evaluated. Change: `walk_rule()` of `css_custom_function.c`.
+- *A mixin in a conditional group rule* (`@media`, `@supports`, `@container`, `@when`) is not read: where a mixin is applied is decided when the sheet is compiled, before a condition is evaluated. An `@layer` in such a rule still orders the mixins that are read: in a document where the conditions hold, and in a sheet compiled on its own only inside `@container` and `@starting-style`, which ask nothing of a name. Change: `walk_rule()` of `css_custom_function.c`.
 - *An `@apply` directly in an `@scope`* (not in a style rule) does nothing: "only valid in the body of a style rule or nested group rule" and an `@scope` is neither.
-- *A mixin of an imported sheet* is read as unlayered, whatever `layer()` the `@import` has, and the conditions of the import are not read.
+- *A mixin of an imported sheet* takes part in a document under the `@import`'s conditions and in its layer, as its other rules do.
 - *A cycle* does nothing (above); the draft names no behavior.
 - *The argument or the default of a typed parameter that is not a value of the type* is declared and is invalid at computed-value time (the registration's rule), so `var()` of it falls back; the draft's "the default value must parse successfully according to that parameter type's syntax" is the check of the `@mixin` rule that has one.
 - *A parameter with no argument and no default* has no value. The draft says only that "the missing arguments take their default values".

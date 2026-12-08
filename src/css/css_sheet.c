@@ -32,6 +32,7 @@
 #include <string.h>
 
 #include "css_fndef.h"
+#include "css_import_layer.h"
 #include "css_private_internal.h"
 #include "css_registry_internal.h"
 #include "css_sheet_internal.h"
@@ -1170,6 +1171,13 @@ static GMARK_CSS_Status emit_declarations(build * b, const GMARK_CSS_Rule * rule
 
 /* ---- mixins ------------------------------------------------------------------------------------------------------------ */
 
+/// The `active` callback of a set made without conditions: no condition holds. A container query does not constrain what defines a name or orders the layers (CSS Conditional 5: "Global,
+/// name-defining at-rules ... that are defined inside container queries are not constrained by the container query conditions"), and `@starting-style` asks nothing.
+static bool unconditional_only(void * user, const GMARK_CSS_Rule * rule) {
+  (void)user;
+  return css_ascii_ieq(&rule->name, "container") || css_ascii_ieq(&rule->name, "starting-style");
+}
+
 /// The set of mixins `@apply` finds, asked for at the first `@apply` (css_sheet.h): the caller's, or one made of the sheet's own rules.
 static GMARK_CSS_Status mixin_set(build * b, const GMARK_CSS_Function_Set ** out) {
   if (!b->mixins_asked) {
@@ -1187,8 +1195,12 @@ static GMARK_CSS_Status mixin_set(build * b, const GMARK_CSS_Function_Set ** out
       fo.allocator = &b->sheet->alloc;
       fo.mixins = true;
       fo.no_functions = true;
+      fo.active = unconditional_only;   /* no condition is evaluated here; without a callback an `@layer` in a conditional group rule stopped the compile */
       fo.max_rule_depth = b->max_depth;
       GMARK_CSS_Status st = gmark_css_function_set_new(b->sheet->registry, &fo, &b->own_mixins);
+      if (st == GMARK_CSS_OK) {
+        css_function_set_mixins_outside_conditions(b->own_mixins);
+      }
       for (size_t i = 0; st == GMARK_CSS_OK && b->sources && i < b->nsources; i++) {
         st = gmark_css_function_collect_rules(b->own_mixins, &b->sources[i].rule, 1, NULL);
       }

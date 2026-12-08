@@ -69,6 +69,7 @@ typedef struct {
 } scope_link;
 
 struct GMARK_CSS_Function_Set {
+  bool mixins_outside_conditions;  ///< css_function_set_mixins_outside_conditions().
   GMARK_Allocator alloc;
   const GMARK_CSS_Registry * registry;
   GMARK_CSS_Function_Options opt;
@@ -1426,10 +1427,10 @@ typedef struct {
   const GMARK_CSS_Rule * failing;
   const char * detail;
   GMARK_CSS_Status active_failure;
+  size_t conditional_end;          ///< Where the conditional group rules entered end, in the bytes of the tree being read.
 } walk_state;
 
-static bool walk_active(void * user, const GMARK_CSS_Rule * rule) {
-  walk_state * w = user;
+static bool walk_applies(walk_state * w, const GMARK_CSS_Rule * rule) {
   if (w->set->opt.active_status) {
     bool applies = false;
     const GMARK_CSS_Status st = w->set->opt.active_status(w->set->opt.user, rule, &applies);
@@ -1445,9 +1446,22 @@ static bool walk_active(void * user, const GMARK_CSS_Rule * rule) {
   return w->set->opt.active(w->set->opt.user, rule);
 }
 
+static bool walk_active(void * user, const GMARK_CSS_Rule * rule) {
+  walk_state * w = user;
+  const bool applies = walk_applies(w, rule);
+  /* the rules are met in order and a group's contents lie in its span: how far into the text the groups entered so far reach says whether a later rule is inside one */
+  if (applies && rule->span.end > w->conditional_end) {
+    w->conditional_end = rule->span.end;
+  }
+  return applies;
+}
+
 static GMARK_CSS_Status walk_rule(void * user, const GMARK_CSS_Rule * rule, const GMARK_CSS_Layer_Rule_Context * ctx) {
   walk_state * w = user;
   if (w->set->opt.mixins && ieq(&rule->name, "mixin")) {
+    if (w->set->mixins_outside_conditions && rule->span.offset < w->conditional_end) {
+      return GMARK_CSS_OK;
+    }
     w->set->work++;
     /* "A @mixin rule cannot be a nested group rule; it is invalid within the body of a style rule", and a mixin in a conditional group rule is not read: what a mixin is, where it is applied,
        is decided when a sheet is compiled, before any condition is evaluated (css_sheet.h) */
@@ -1608,6 +1622,10 @@ GMARK_CSS_Status gmark_css_function_collect_rules(GMARK_CSS_Function_Set * s, co
   }
   s->sheets++;
   return collect_each(s, rules, count, GMARK_CSS_LAYER_NONE, result);
+}
+
+void css_function_set_mixins_outside_conditions(GMARK_CSS_Function_Set * s) {
+  s->mixins_outside_conditions = true;
 }
 
 GMARK_CSS_Status css_function_collect_in_layer(GMARK_CSS_Function_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet) {

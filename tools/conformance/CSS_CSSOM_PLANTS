@@ -533,7 +533,7 @@ empty-contents-block-is-no-block	css_sheet.c	  inst->has_cont = rule->has_block;
 contents-block-takes-rules	css_sheet.c	if (top->decls_only && it->kind != GMARK_CSS_ITEM_DECLARATIONS) {	if (0 && top->decls_only && it->kind != GMARK_CSS_ITEM_DECLARATIONS) {	mixineval
 group-rule-that-holds-only-an-apply-is-nothing	css_sheet.c	css_ascii_ieq(&r->name, "private") || css_ascii_ieq(&r->name, "apply") ||	css_ascii_ieq(&r->name, "private") ||	mixineval
 mixin-rules-are-attributed-to-themselves	css_sheet.c	    b->attrib = top->inst ? top->inst->apply : NULL;	    b->attrib = NULL;	sheetmixin
-mixin-in-a-conditional-group-rule-is-read	css_custom_function.c	if (ctx->in_style || ctx->unresolved) {\n      return GMARK_CSS_OK;\n    }\n    const GMARK_CSS_Status st = handle_mixin	if (ctx->in_style) {\n      return GMARK_CSS_OK;\n    }\n    const GMARK_CSS_Status st = handle_mixin	mixineval,sheetmixin
+mixin-in-a-conditional-group-rule-is-read	css_custom_function.c	if (ctx->in_style || ctx->unresolved) {\n      return GMARK_CSS_OK;\n    }\n    const GMARK_CSS_Status st = handle_mixin	if (ctx->in_style) {\n      return GMARK_CSS_OK;\n    }\n    const GMARK_CSS_Status st = handle_mixin	sheetmixin
 earlier-mixin-of-a-name-wins	css_custom_function.c	    css_fn_def_free(s->mdefs[at]);\n    s->mdefs[at] = d;\n    return GMARK_CSS_OK;	    css_fn_def_free(d);\n    return GMARK_CSS_OK;	mixineval
 weaker-layer-mixin-wins	css_custom_function.c	if (layer_compare(layers_of(s, d->context), layer, s->mdefs[at]->layer) < 0) {	if (layer_compare(layers_of(s, d->context), layer, s->mdefs[at]->layer) > 0) {	mixineval,sheetmixin
 snapshot-ignores-what-the-mixins-were	cssom_snapshot.c	(!applies || memcmp(dep, sheet->snap_dep, sizeof dep) == 0)	(1)	mixineval
@@ -670,3 +670,6 @@ custom-style-answer-marks-nothing	css_container_style.c	cq->assumed |= (uint16_t
 substituted-size-value-marks-nothing	css_container_style.c	cq->assumed |= (uint16_t)gmark_css_computed_custom_assumed(child, name, nlen);	(void)0;	containerunits
 an-imported-sheet-has-its-own-media-list	cssom_media.c	  css_rule * import = sheet->owner_rule;\n  if (import) {	  css_rule * import = sheet->owner_rule;\n  if (0 && import) {	imports
 a-list-made-before-the-import-stays-on-the-sheet	cssom_media.c	    if (import) {\n      return &import->obj;	    if (0 && import) {\n      return &import->obj;	imports
+a-mixin-in-a-conditional-group-is-read	css_custom_function.c	if (w->set->mixins_outside_conditions && rule->span.offset < w->conditional_end) {	if (w->set->mixins_outside_conditions && rule->span.offset > w->conditional_end + rule->span.end) {	sheetmixin,mixinscope,mixineval
+a-layer-in-a-conditional-group-stops-a-compile	css_sheet.c	fo.active = unconditional_only;	fo.active = 0 ? unconditional_only : NULL;	sheetmixin
+a-layer-in-a-conditional-group-stops-a-document	cssom_snapshot.c	  o.active_status = gmark_css_conditions_active_rule_status;\n  const GMARK_CSS_Status st = gmark_css_function_set_new	  const GMARK_CSS_Status st = gmark_css_function_set_new	mixinscope
