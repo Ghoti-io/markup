@@ -141,8 +141,8 @@ each, is five records and compiles in time linear in the text, not 5^40. Style r
 the node it is inside), and every record, every layer occurrence and every import carries the node it is under (`GMARK_CSS_Sheet_Record::condition`, `gmark_css_sheet_condition()`).
 So one compiled sheet serves any number of environments and documents: a resize is a new `GMARK_CSS_Conditions` (\ref format_css_conditions "css-conditions.md") and a new index, and
 the sheet is untouched. A condition that cannot be read is a node that never applies, with a diagnostic (an `@media` list replaces an invalid query by `not all`, as Media Queries 4
-says). `@else` joins the rule before it, if that is an `@when` or `@else` with nothing but white space and comments between: it applies only if no earlier rule of its chain does
-(Conditional 5, 4), and an `@else` outside a chain is invalid. A conditional rule that holds only data (`@media print { @font-face {} }`) is no node. Nodes are limited by
+says). `@else` joins the rule before it, if that is a conditional group rule (`@media`, `@supports`, `@container`, `@when` or another `@else`) with nothing but white space and comments between: it applies only if no earlier rule of its chain does
+(Conditional 5, 4), and an `@else` outside a chain is invalid. After an `@container` the question is the element's: the `@else` applies to the elements the container condition is not true for (false or unknown). A rule whose condition cannot be read is a rule of its chain that never holds. Neither Chromium 156 nor Firefox 158 implements `@else`: both drop it. A conditional rule that holds only data (`@media print { @font-face {} }`) and has no `@else` after it is no node. Nodes are limited by
 `max_conditions` (default 1,048,576, `GMARK_CSS_E_LIMIT_CONDITIONS`).
 
 **Imports.** `GMARK_CSS_Sheet_Options::import` is asked for **every** import. It gets the rule's `url`, `layer`, `scope()`, `supports()` and media list, as text and **parsed**

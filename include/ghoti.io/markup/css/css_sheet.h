@@ -42,7 +42,8 @@
  * import carries the node it is under. So the same compiled sheet serves any number of environments: a resize is a new @ref GMARK_CSS_Conditions and a new index, and the sheet is untouched.
  * A condition that cannot be read makes a node that never applies (a media query list replaces an invalid query by `not all`, as Media Queries 4 says), with a diagnostic. Rules nested in a style rule
  * (`.a { @media (...) { color: red; & b { } } }`) are condition nodes over the nested records, a declaration directly in one being the implied `& { }`. `@else` joins the rule before it (the draft's
- * chain): it applies only if no rule earlier in its chain did. `@import ... scope()` wraps the imported sheet's rules in an implicit `@scope`, shared through a prefix link (O(1) a record).
+ * chain, which any conditional group rule other than `@else` begins: `@media`, `@supports`, `@container`, `@when`): it applies only if no rule earlier in its chain did, and after an
+ * `@container` that is a matter of the element. `@import ... scope()` wraps the imported sheet's rules in an implicit `@scope`, shared through a prefix link (O(1) a record).
  * The caller's import callback is asked for **every** import, with the conditions parsed in the request, so that a caller can decline to fetch what is false for its environment; the index drops
  * the imports and the records whose conditions are false.
  *
@@ -199,7 +200,7 @@ typedef struct {
  *
  * @param tree A tree of a style sheet (GMARK_CSS_TREE_STYLESHEET or _STYLESHEET_CONTENTS). Not NULL. The caller need not keep it: what the sheet needs it copies, except that a sheet with
  *   rules that define a name (`@keyframes`, `@property`, `@function`, `@mixin`, `@counter-style`, `@font-face`, `@font-feature-values`, `@font-palette-values`,
- *   `@color-profile`, `@page`) or order layers, an `@when` rule, or (compiled with no `mixins` source) an `@apply` here or in
+ *   `@color-profile`, `@page`) or order layers, a conditional rule chain with an `@else`, or (compiled with no `mixins` source) an `@apply` here or in
  *   a sheet it imports, keeps an owner of the tree (gmark_css_tree_retain()), so the tree's allocator must outlive the sheet; the bytes of a tree kept count against `max_compiled_bytes`.
  * @param registry The property registry the declarations are resolved through. Not NULL; it must outlive the sheet.
  * @param options NULL for the defaults.
@@ -306,7 +307,7 @@ typedef enum {
 typedef struct {
   GMARK_CSS_Sheet_Condition_Kind kind;
   uint32_t parent;                   ///< The enclosing node (0: none).
-  uint32_t previous;                 ///< `@when`/`@else`: the previous rule of the chain (0: it begins one).
+  uint32_t previous;                 ///< `@else`: the node of the previous rule of the chain, of any conditional kind (0 for every other rule).
   bool else_rule;                    ///< `@else`.
   bool always;                       ///< A bare `@else`: no condition, true unless an earlier rule of the chain applies.
   bool element_dependent;            ///< The node or one it is inside is a container query.

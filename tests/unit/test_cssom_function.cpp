@@ -109,6 +109,24 @@ TEST(CssomFunction, ALocalVariableInAConditionalRuleOfTheBody) {
 /* An `@container` rule of a body needs a conditions object with a container interface, which the pinned pages of css-mixins/functions (function-container-*.html) give the document
    and the script gate scores; a bare document answers false for the rule, as it does for a style rule's. */
 
+/* The conditional group rules of a body form chains like any others. */
+TEST(CssomFunction, ConditionalRuleChainsInABodyAreRead) {
+  for (const auto & [width, want] : {std::pair<const char *, const char *>{"width > 1000px", "20px"}, {"width > 5000px", "30px"}}) {
+    Cs m(page(std::string("@function --f() { result: 1px; @media (") + width + ") { result: 20px } @else { result: 30px } } #b { width: --f() }"));
+    EXPECT_EQ(m.value("#b", "width"), want) << width;
+  }
+  auto width_of = [](const std::string & body) {
+    Cs m(page("@function --f() { result: 1px; " + body + " } #b { width: --f() }"));
+    return m.value("#b", "width");
+  };
+  EXPECT_EQ(width_of("@when media(width > 5000px) { result: 2px } @else supports(color: red) { result: 3px } @else { result: 4px }"), "3px");
+  EXPECT_EQ(width_of("@supports (nonesuch: 1) { result: 2px } @else media(width > 5000px) { result: 3px } @else { result: 4px }"), "4px");
+  EXPECT_EQ(width_of("@when media(width > 1000px) { result: 2px } @else { result: 4px }"), "2px");
+  EXPECT_EQ(width_of("@else { result: 4px }"), "1px") << "an @else of no chain is invalid";
+  EXPECT_EQ(width_of("@media print { result: 2px } --x: 1; @else { result: 4px }"), "1px") << "a declaration breaks the chain";
+  EXPECT_EQ(width_of("@media screen { @media print { result: 2px } @else { result: 5px } }"), "5px") << "a chain of a nested list";
+}
+
 TEST(CssomFunction, ARuleInsertedIntoASheetDefinesTheFunctionAtTheNextRead) {
   Cs m(page("#b { width: --double(3px) }"));
   EXPECT_EQ(m.value("#b", "width"), "auto");

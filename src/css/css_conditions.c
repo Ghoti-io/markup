@@ -788,8 +788,19 @@ static GMARK_CSS_Status media_argument(const GMARK_CSS_Conditions * c, const GMA
 }
 
 GMARK_CSS_Tristate gmark_css_conditions_condition(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Kind kind, const GMARK_CSS_String * text) {
-  if (!c || !text || (kind != GMARK_CSS_CONDITION_MEDIA && kind != GMARK_CSS_CONDITION_SUPPORTS)) {
+  if (!c || !text || (kind != GMARK_CSS_CONDITION_MEDIA && kind != GMARK_CSS_CONDITION_SUPPORTS && kind != GMARK_CSS_CONDITION_WHEN)) {
     return GMARK_CSS_TRI_UNKNOWN;
+  }
+  if (kind == GMARK_CSS_CONDITION_WHEN) {
+    GMARK_CSS_Media_Options o = gmark_css_media_options_default();
+    o.allocator = &c->alloc;
+    GMARK_CSS_Boolean_Condition * condition = NULL;
+    GMARK_CSS_Tristate t = GMARK_CSS_TRI_UNKNOWN;
+    if (gmark_css_when_parse(text->data, text->length, &o, &condition, NULL) != GMARK_CSS_OK || gmark_css_conditions_evaluate_boolean(c, condition, NULL, &t) != GMARK_CSS_OK) {
+      t = GMARK_CSS_TRI_UNKNOWN;
+    }
+    gmark_css_media_list_free(condition);
+    return t;
   }
   bool m = false;
   GMARK_CSS_Status st;

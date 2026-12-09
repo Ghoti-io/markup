@@ -493,6 +493,34 @@ TEST(CssomAtProperty, AContextHandedToAConditionsObjectSurvivesAReplacementAndAC
   compute();
 }
 
+/* Of a chain of conditional rules the readers of `@property` take the branch that holds; an `@container` constrains no name, so the `@else` after it is read as well. Both when the sheet is read
+   from its own text and after a rule of it has been changed through the object model. */
+TEST(CssomAtProperty, ConditionalRuleChainsAreReadByTheNameReaders) {
+  auto prop = [](const char * name, const char * value) {
+    return std::string("@property ") + name + " { syntax: '<length>'; inherits: false; initial-value: " + value + " }";
+  };
+  const std::string css = "@media print { " + prop("--a", "1px") + " } @else { " + prop("--a", "2px") + " }" +
+      "@supports (color: red) { " + prop("--b", "3px") + " } @else { " + prop("--b", "4px") + " }" +
+      "@media screen {} @else { " + prop("--c", "5px") + " }" +
+      "@container (width > 0px) { " + prop("--d", "6px") + " } @else { " + prop("--e", "7px") + " }" +
+      "@media print {} p {} @else { " + prop("--f", "8px") + " }";
+  Cs m(page(css));
+  auto expect = [&] {
+    EXPECT_EQ(m.value("#b", "--a"), "2px");
+    EXPECT_EQ(m.value("#b", "--b"), "3px");
+    EXPECT_EQ(m.value("#b", "--c"), "");
+    EXPECT_EQ(m.value("#b", "--d"), "6px");
+    EXPECT_EQ(m.value("#b", "--e"), "7px");
+    EXPECT_EQ(m.value("#b", "--f"), "") << "the @else is in no chain";
+  };
+  expect();
+  GMARK_CSSOM_Sheet * sh = m.sheet(m.el("#s"));
+  const char * rule = "q { color: red }";
+  ASSERT_EQ(gmark_cssom_sheet_insert_rule(sh, rule, std::strlen(rule), 0, nullptr, nullptr), GMARK_CSS_OK);
+  gmark_cssom_sheet_release(sh);
+  expect();
+}
+
 /* A consumer with an environment of its own (a viewport, a palette) gives it to the document, which makes its context with it and with the registrations of the rules: the environment's
    callbacks are the caller's, and the registrations are the document's. */
 TEST(CssomAtProperty, ADocumentMadeWithAnEnvironmentComputesItsOwnContextInThatEnvironmentWithTheRules) {

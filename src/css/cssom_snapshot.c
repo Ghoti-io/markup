@@ -409,11 +409,12 @@ static GMARK_CSS_Status gather_nodes(css_core * core, css_sheet * sheet, holds_f
   const GMARK_CSS_Rule ** nodes = NULL;
   size_t n = 0, cap = 0;
   GMARK_CSS_Status st = GMARK_CSS_OK;
-  bool chain = false;   /* the rule before is an @when or a chained @else */
+  bool chain = false;   /* the rule before is a rule of a conditional rule chain */
   for (css_rule * r = css_rule_list_first(&sheet->rules); r && st == GMARK_CSS_OK; r = css_rule_list_next(r)) {
     /* an @else that is in no chain is invalid. It is left out here, where the rules before it can be seen: the ones `holds` passes over are not in what is read */
     const bool orphan = r->kind == GMARK_CSSOM_RULE_ELSE && !chain;
-    chain = r->kind == GMARK_CSSOM_RULE_WHEN || (r->kind == GMARK_CSSOM_RULE_ELSE && chain);
+    chain = r->kind == GMARK_CSSOM_RULE_WHEN || r->kind == GMARK_CSSOM_RULE_MEDIA || r->kind == GMARK_CSSOM_RULE_SUPPORTS || r->kind == GMARK_CSSOM_RULE_CONTAINER ||
+        (r->kind == GMARK_CSSOM_RULE_ELSE && chain);
     if (orphan || !holds(r)) {
       continue;
     }

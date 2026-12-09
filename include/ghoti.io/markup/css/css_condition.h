@@ -445,7 +445,8 @@ GMARK_API GMARK_CSS_Status gmark_css_container_environment_size(const GMARK_CSS_
 
 /**
  * @brief A filter for the tree walkers that stay filters (gmark_css_cascade_collect_layers(), gmark_css_at_property_collect()): `@media`, `@supports`, `@when` and `@else` are
- *   evaluated (the walkers say which rules of a chain of the last two are asked about); `@container` and `@starting-style` are true, because the condition depends on the element (Cascade 5, 6.4.3). Pass the conditions object as the filter's `user`. An
+ *   evaluated (the walkers say which rules of a conditional rule chain are asked about: any of these, and `@container`, may begin one, and no `@else` is asked about after a rule of its chain
+ *   other than an `@container` has been accepted); `@container` and `@starting-style` are true, because the condition depends on the element (Cascade 5, 6.4.3). Pass the conditions object as the filter's `user`. An
  *   evaluation that fails is false.
  */
 GMARK_API bool gmark_css_conditions_active_rule(void * conditions, const GMARK_CSS_Rule * rule);

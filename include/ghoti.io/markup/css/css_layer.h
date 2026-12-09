@@ -241,7 +241,7 @@ GMARK_API size_t gmark_css_layer_path(const GMARK_CSS_Layer_Registry * registry,
  *
  * Cascade 5, 6.4.3: "Layers that are defined inside of a conditional group rule do not contribute to the layer order unless the condition is
  * true or unless the conditional group rule can evaluate differently for different elements in the document." A rule whose condition depends on
- * the element (`@container`) is not asked about: what it holds is read, as in `@scope` and `@starting-style`. Of a conditional rule chain (Conditional 5, 4: an `@when` and the `@else` rules
+ * the element (`@container`) is not asked about: what it holds is read, as in `@scope` and `@starting-style`. Of a conditional rule chain (Conditional 5, 4: a conditional group rule and the `@else` rules
  * right after it) the rules after the first the callback accepts are not asked about and not read, and an `@else` that is in no chain is invalid and not read. The conditions object (css_condition.h) supplies the answer: gmark_css_conditions_active_fn().
  */
 typedef bool (*GMARK_CSS_Layer_Active_Fn)(void * user, const GMARK_CSS_Rule * rule);

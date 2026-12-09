@@ -86,3 +86,7 @@ the-details-content-is-never-a-query-container	css_container.c	return content ? 
 a-length-skips-the-details-of-its-pseudo-container	css_container.c	from = ap != GMARK_CSS_CONTAINER_NO_PSEUDO;	from = false;	reads
 report-drops-the-pseudo-of-the-container	css_container_reads.c	r.container_pseudo = container_pseudo;	r.container_pseudo = 0 * container_pseudo;	reads
 readers-of-the-pseudo-container-are-the-elements	css_container_reads.c	(r->container != container || r->container_pseudo != (uint8_t)container_pseudo)	(r->container != container || (container_pseudo && 0))	reads
+only-a-when-begins-a-chain	css_sheet.c	if (css_chain_part(rule)) {\n    b->chain_out = *id;	if (kind == SCK_WHEN) {\n    b->chain_out = *id;	sheetcond
+an-empty-head-of-a-chain-is-dropped	css_sheet.c	if (!chained && !b->else_next) {	if (!chained) {	sheetcond
+a-container-head-takes-its-chain	css_rule_index.c	bool taken = own && c->kind != SCK_CONTAINER;	bool taken = own;	container
+an-else-ignores-its-container	css_rule_index.c	    if (c->unless) {	    if (c->unless && 0) {	container

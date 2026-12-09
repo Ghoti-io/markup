@@ -59,6 +59,7 @@
 #include "css_cascade_internal.h"
 #include "css_container_reads.h"
 #include "css_fndef.h"
+#include "css_import_layer.h"
 #include "css_readings.h"
 #include "css_style_range.h"
 #include "css_substitute_internal.h"
@@ -4899,6 +4900,7 @@ static GMARK_CSS_Status scope_for_arguments(css_sub * sub, frame_t * f, scope_t 
 typedef struct {
   const GMARK_CSS_Rule * rule;
   size_t item;
+  css_chain chain;   ///< The conditional rule chain of the body's rules read so far.
 } body_frame;
 
 /// Whether a conditional group rule of a body applies: it is asked of the environment, as the `media()` and `supports()` of an `if()` are ("Conditional group rules within
@@ -4918,6 +4920,17 @@ static GMARK_CSS_Status body_rule_applies(css_sub * sub, const GMARK_CSS_Rule * 
   }
   else if (fn_name_is(&r->name, "container")) {
     kind = sub->st->pseudo ? GMARK_CSS_CONDITION_CONTAINER_PSEUDO : GMARK_CSS_CONDITION_CONTAINER;
+  }
+  else if (fn_name_is(&r->name, "when") || fn_name_is(&r->name, "else")) {
+    kind = GMARK_CSS_CONDITION_WHEN;
+    bool bare = fn_name_is(&r->name, "else");
+    for (size_t i = 0; bare && i < r->prelude_count; i++) {
+      bare = r->prelude[i].kind == GMARK_CSS_VALUE_TOKEN && r->prelude[i].type == GMARK_CSS_TOKEN_WHITESPACE;
+    }
+    if (bare) {
+      *applies = r->has_block;   /* "If its <boolean-condition> is omitted, it's treated as having a condition that's always true" */
+      return GMARK_CSS_OK;
+    }
   }
   else {
     return GMARK_CSS_OK;
@@ -5038,7 +5051,7 @@ static GMARK_CSS_Status scope_for_body(css_sub * sub, frame_t * f, const scope_t
       st = GMARK_CSS_E_OOM;
     }
     else {
-      stack[top++] = (body_frame){fn->rule, 0};
+      stack[top++] = (body_frame){fn->rule, 0, {false, false}};
     }
   }
   while (st == GMARK_CSS_OK && top) {
@@ -5051,8 +5064,12 @@ static GMARK_CSS_Status scope_for_body(css_sub * sub, frame_t * f, const scope_t
     sub->work++;
     if (item->kind == GMARK_CSS_ITEM_RULE) {
       bool applies = false;
-      if (item->rule) {
+      const int part = item->rule ? css_chain_part(item->rule) : 0;
+      if (item->rule && css_chain_enter(&bf->chain, part)) {
         st = body_rule_applies(sub, item->rule, &applies);
+      }
+      if (applies && part) {
+        bf->chain.taken = true;   /* here the element is known, so an @container decides its chain like any other */
       }
       if (st == GMARK_CSS_OK && applies) {
         if (top >= sub->max_depth) {
@@ -5069,11 +5086,12 @@ static GMARK_CSS_Status scope_for_body(css_sub * sub, frame_t * f, const scope_t
           }
         }
         if (st == GMARK_CSS_OK && applies) {
-          stack[top++] = (body_frame){item->rule, 0};
+          stack[top++] = (body_frame){item->rule, 0, {false, false}};
         }
       }
       continue;
     }
+    bf->chain.open = false;   /* anything but a rule between two conditional group rules ends a chain */
     for (size_t k = 0; k < item->declaration_count && st == GMARK_CSS_OK; k++) {
       const GMARK_CSS_Declaration * decl = &item->declarations[k];
       sub->work++;

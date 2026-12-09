@@ -249,6 +249,40 @@ TEST(CssConditionsOptions, AnObjectsOptionsReadBackAndMakeAnother) {
   gmark_css_conditions_free(plain);
 }
 
+/* A chain an `@container` begins is decided element by element: the `@else` applies where the container condition is not true, which unknown is not. */
+TEST(CssContainerChain, AnElseAfterAContainerRuleIsTheElementsOwn) {
+  Doc d;
+  const int big = d.add(0, "div", "big");
+  const int small = d.add(0, "div", "small");
+  const int in_big = d.add(big, "p", "a");
+  const int in_small = d.add(small, "p", "b");
+  const int outside = d.add(0, "p", "c");
+  d.own[big] = "container-type: size";
+  d.own[small] = "container-type: size";
+  d.boxes[big] = {800, 600};
+  d.boxes[small] = {200, 100};
+  d.sheets.push_back("@container (width > 500px) { p { color: rgb(1, 1, 1) } } @else { p { color: rgb(2, 2, 2) } }"
+                     /* an @else with a condition of its own after the container, and a last one: neither is reached where the container rule holds */
+                     "@container (width > 500px) { p {} } @else supports(display: grid) { p { background-color: rgb(3, 3, 3) } } @else { p { background-color: rgb(4, 4, 4) } }"
+                     "@container (width > 500px) {} @else media(width < 0px) { p { outline-color: rgb(5, 5, 5) } } @else { p { outline-color: rgb(6, 6, 6) } }"
+                     /* nested rules inside the @else are the element's too */
+                     "@container (width > 500px) {} @else { @media screen { p { border-top-color: rgb(7, 7, 7) } } }");
+  d.build();
+  ASSERT_EQ(d.status, GMARK_CSS_OK) << d.last_name;
+  EXPECT_EQ(d.get(in_big, "color"), "rgb(1, 1, 1)");
+  EXPECT_NE(d.get(in_big, "background-color"), "rgb(3, 3, 3)");
+  EXPECT_NE(d.get(in_big, "background-color"), "rgb(4, 4, 4)");
+  EXPECT_NE(d.get(in_big, "outline-color"), "rgb(6, 6, 6)");
+  EXPECT_NE(d.get(in_big, "border-top-color"), "rgb(7, 7, 7)");
+  for (const int e : {in_small, outside}) {
+    EXPECT_EQ(d.get(e, "color"), "rgb(2, 2, 2)") << e;
+    EXPECT_EQ(d.get(e, "background-color"), "rgb(3, 3, 3)") << e;
+    EXPECT_EQ(d.get(e, "outline-color"), "rgb(6, 6, 6)") << e;
+    EXPECT_NE(d.get(e, "outline-color"), "rgb(5, 5, 5)") << e;
+    EXPECT_EQ(d.get(e, "border-top-color"), "rgb(7, 7, 7)") << e;
+  }
+}
+
 TEST(CssContainerParse, SerializationIsCanonicalAndAFixedPoint) {
   EXPECT_EQ(serialized("card (min-width:400px) and (max-width:  900px)"), "card (min-width: 400px) and (max-width: 900px)");
   EXPECT_EQ(serialized("(INLINE-SIZE > 10px), NAME"), "(inline-size > 10px), NAME");

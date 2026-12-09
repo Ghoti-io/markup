@@ -88,21 +88,22 @@ typedef enum {
   SCK_SUPPORTS,      ///< `@supports`: `list` is the condition.
   SCK_CONTAINER,     ///< `@container`: `list` is the container query list. Element-dependent.
   SCK_STARTING_STYLE, ///< `@starting-style`: always true; the records under it are the starting style's.
-  SCK_WHEN,          ///< `@when` or `@else`: `list` is the boolean condition (none: a bare `@else`, always true), `prev` the rule before it in its chain.
+  SCK_WHEN,          ///< `@when` or `@else`: `list` is the boolean condition (none: a bare `@else`, always true), `prev` the rule before an `@else` in its chain, which may be an `@media`, `@supports` or `@container` node.
   SCK_NEVER,         ///< A rule whose condition is not valid, or `@document`: it never applies.
   SCK_IMPORT         ///< An `@import` with conditions: `list2` is its `supports()` condition, `list` its media query list (each may be NULL).
 } sheet_cond_kind;
 
 #define SCF_ELSE 0x1u      ///< `@else`: it applies only if no earlier rule of its chain does.
 #define SCF_STARTING 0x2u  ///< The node is `@starting-style` or inside one.
-#define SCF_ELEMENT 0x4u   ///< The node is a container query or inside one.
+#define SCF_ELEMENT 0x4u   ///< The node depends on the element: a container query, an `@else` after one, or inside either.
 
 /// A condition node: immutable once the sheet is compiled, shared by every record under it. The ids are from 1, in the order the rules are met (a parent before its children).
 typedef struct {
   uint8_t kind;
   uint8_t flags;
   uint32_t parent;                 ///< The enclosing node (0: none).
-  uint32_t prev;                   ///< SCK_WHEN: the previous node of the chain (0: it begins one).
+  uint32_t prev;                   ///< An `@else`: the node of the rule before it in its chain (0: not an `@else`).
+  uint32_t unless;                 ///< An `@else` of a chain an `@container` begins: that rule's node; the `@else` applies only to the elements its condition is not true for (0: none).
   GMARK_CSS_Media_List * list;
   GMARK_CSS_Media_List * list2;
   GMARK_CSS_Span span;

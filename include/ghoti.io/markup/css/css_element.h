@@ -497,7 +497,8 @@ typedef enum {
    *  element's ancestors, not the element (Mixins 1: "all values which would normally refer to the element being styled instead refer to calling context's root element"). */
   GMARK_CSS_CONDITION_CONTAINER,
   /** As GMARK_CSS_CONDITION_CONTAINER for a pseudo-element: `element` is its originating element, which is a candidate container. */
-  GMARK_CSS_CONDITION_CONTAINER_PSEUDO
+  GMARK_CSS_CONDITION_CONTAINER_PSEUDO,
+  GMARK_CSS_CONDITION_WHEN       ///< The `<boolean-condition>` of an `@when` or `@else` in a function body: `media()` and `supports()` as leaves.
 } GMARK_CSS_Condition_Kind;
 
 /** @brief The answer to a condition in three-valued logic (CSS Values 5, Appendix B). */
@@ -611,7 +612,7 @@ typedef struct {
   /** The random base value (0 up to but not including 1) of a key, when the caller wants to decide it (reproducibly across runs, say). Returns false for no
    *  opinion: the seed decides. */
   bool (*random_base)(void * user, const GMARK_CSS_Random_Key * key, double * base);
-  /** As `condition`, for a caller that can say why it cannot answer: used by the conditional group rules of a custom function's body (`@media`, `@supports`, `@container`; the container kinds
+  /** As `condition`, for a caller that can say why it cannot answer: used by the conditional group rules of a custom function's body (`@media`, `@supports`, `@container`, `@when`, `@else`; the container kinds
    *  are asked for the element the function is called on) in preference to `condition`. Returns GMARK_CSS_OK with `*answer`, or a status: GMARK_CSS_E_UNSUPPORTED (with `*detail`, a static
    *  name of the callback the answer needs, `container.size`) fails the computation naming it, as a missing callback does everywhere else; GMARK_CSS_E_OOM and the limits fail it; any other
    *  status is an answer of unknown. Appended after the fields above. */

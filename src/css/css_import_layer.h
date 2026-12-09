@@ -37,28 +37,32 @@
 #include <stddef.h>
 #include <string.h>
 
-/// A conditional rule chain (Conditional 5, 4) being read in one list of rules: whether the rule before was an `@when` or a chained `@else`, and whether one of the chain's rules has held.
+/// A conditional rule chain (Conditional 5, 4) being read in one list of rules: whether the rule before was a rule of one, and whether one of the chain's rules has held.
 /// A zeroed one is the start of a list.
 typedef struct {
   bool open;
   bool taken;
 } css_chain;
 
-/// The part a rule has in a chain: 0 none (it ends one), 1 `@when` (it begins one), 2 `@else`.
+/// The part a rule has in a chain: 0 none (it ends one), 1 a conditional group rule other than `@else` (`@when`, `@media`, `@supports`, `@container`: it begins one), 2 `@else`.
 static inline int css_chain_part(const GMARK_CSS_Rule * rule) {
-  if (rule->kind != GMARK_CSS_RULE_AT || !rule->has_block || rule->name.length != 4) {
+  if (rule->kind != GMARK_CSS_RULE_AT || !rule->has_block || rule->name.length < 4 || rule->name.length > 9) {
     return 0;
   }
-  char n[4];
-  for (size_t i = 0; i < 4; i++) {
+  char n[10] = {0};
+  for (size_t i = 0; i < rule->name.length; i++) {
     const char c = rule->name.data[i];
     n[i] = c >= 'A' && c <= 'Z' ? (char)(c + 32) : c;
   }
-  return memcmp(n, "when", 4) == 0 ? 1 : (memcmp(n, "else", 4) == 0 ? 2 : 0);
+  if (strcmp(n, "else") == 0) {
+    return 2;
+  }
+  return strcmp(n, "when") == 0 || strcmp(n, "media") == 0 || strcmp(n, "supports") == 0 || strcmp(n, "container") == 0;
 }
 
 /// Take the next rule of the list, of the part `part`. False: it is an `@else` that is not to be read, because it is in no chain (it is invalid) or an earlier rule of its chain has held
-/// ("the conditions of all following conditional group rules in the chain evaluate to false"). Set `chain->taken` when the condition of a rule that is part of a chain holds.
+/// ("the conditions of all following conditional group rules in the chain evaluate to false"). Set `chain->taken` when the condition of a rule that is part of a chain holds: a reader with no
+/// element does not set it for an `@container`, which holds for some elements and not for others.
 static inline bool css_chain_enter(css_chain * chain, int part) {
   if (part == 2) {
     return chain->open && !chain->taken;

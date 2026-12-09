@@ -332,6 +332,30 @@ TEST(CssSheetWhen, WhenAndElseFormAChainAndTheFirstTrueRuleWins) {
   EXPECT_EQ(win(pg, ix, p, "margin-top"), "-");
 }
 
+TEST(CssSheetWhen, AnyConditionalGroupRuleBeginsAChain) {
+  /* "A conditional rule chain is a series of consecutive conditional group rules, starting with a conditional group rule other than @else, followed by zero or more @else rules." */
+  Conds wide(900), narrow(400);
+  for (const char * head : {"@media (width >= 600px)", "@MEDIA screen and (width >= 600px)", "@supports (display: grid)", "@when media(width >= 600px)"}) {
+    const std::string css = std::string(head) + " { p { color: red } } @else { p { color: blue } }";
+    EXPECT_EQ(color_of(css, wide.c), "red") << css;
+    EXPECT_EQ(color_of(css, narrow.c), std::string(head).find("supports") != std::string::npos ? "red" : "blue") << css;
+  }
+  const std::string three = "@media (width >= 600px) { p { color: red } } @else supports(display: grid) { p { color: blue } } @else { p { color: green } }";
+  EXPECT_EQ(color_of(three, wide.c), "red");
+  EXPECT_EQ(color_of(three, narrow.c), "blue");
+  EXPECT_EQ(color_of("@media (width >= 600px) {} @else { p { color: blue } }", wide.c), "-") << "an empty head holds like any other";
+  EXPECT_EQ(color_of("@media (width >= 600px) {} @else { p { color: blue } }", narrow.c), "blue");
+  EXPECT_EQ(color_of("@media (width >= 600px) { @keyframes k {} } @else { p { color: blue } }", wide.c), "-") << "as does one with nothing of the cascade's";
+  EXPECT_EQ(color_of("@media print { p { color: red } } @media (width >= 600px) { p { color: green } } @else { p { color: blue } }", wide.c), "green")
+      << "a chain begins at the last rule that is not an @else";
+  EXPECT_EQ(color_of("@supports garbage { p { color: red } } @else { p { color: blue } }", wide.c), "blue") << "a condition that cannot be read never holds, and the rule is still of its chain";
+  /* nested in a style rule, and in a group rule; a declaration breaks a chain */
+  EXPECT_EQ(color_of("p { @media (width >= 600px) { color: red } @else { color: blue } }", narrow.c), "blue");
+  EXPECT_EQ(color_of("p { @media (width >= 600px) { color: red } @else { color: blue } }", wide.c), "red");
+  EXPECT_EQ(color_of("@media screen { @supports (display: nonesuch) { p { color: red } } @else { p { color: blue } } }", wide.c), "blue");
+  EXPECT_EQ(color_of("p { @media (width >= 600px) { color: red } color: black; @else { color: blue } }", narrow.c), "black");
+}
+
 TEST(CssSheetWhen, BooleanAlgebraAndTheLeaves) {
   Conds wide(900), narrow(400);
   EXPECT_EQ(color_of("@when media(width >= 600px) and supports(display: grid) { p { color: red } }", wide.c), "red");
@@ -352,7 +376,9 @@ TEST(CssSheetWhen, AnElseThatIsNotInAChainIsInvalid) {
   /* "An @else rule that is not part of a conditional rule chain is invalid and must be ignored." "There cannot be anything between the successive conditional group rules other than whitespace and/or comments." */
   Conds wide(900);
   EXPECT_EQ(color_of("@else { p { color: red } }", wide.c), "-");
-  EXPECT_EQ(color_of("@media print { p { color: blue } } @else { p { color: red } }", wide.c), "-") << "a chain begins with a conditional group rule other than @else: @media is not one of the chain's";
+  EXPECT_EQ(color_of("@starting-style { p { color: blue } } @else { p { color: red } }", wide.c), "-") << "@starting-style is a grouping rule with no condition: it begins no chain";
+  EXPECT_EQ(color_of("@scope (p) { :scope { color: blue } } @else { p { color: red } }", wide.c), "blue") << "nor is @scope";
+  EXPECT_EQ(color_of("@layer a { p { color: blue } } @else { p { color: red } }", wide.c), "blue") << "nor @layer";
   EXPECT_EQ(color_of("@when media(width > 5000px) { p { color: blue } } p { color: black } @else { p { color: red } }", wide.c), "black") << "a style rule breaks the chain";
   EXPECT_EQ(color_of("@when media(width > 5000px) { p { color: blue } } /* a comment */ @else { p { color: red } }", wide.c), "red") << "a comment does not";
   Compiled c("@else { p { color: red } } p { color: black }");

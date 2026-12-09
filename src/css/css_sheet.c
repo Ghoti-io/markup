@@ -202,7 +202,9 @@ typedef struct {
   uint32_t * decl_count; ///< ... and how many.
   uint32_t * decl_layers; ///< The registry ids of the layers the rules declared (or found again), in order: the layer occurrences.
   size_t ndecl, capdecl;
-  uint32_t chain_out;    ///< Set by visit(): the node of the `@when` / `@else` it read (else 0).
+  uint32_t chain_out;    ///< Set by visit(): the node of the rule of a conditional rule chain it read (else 0).
+  bool else_next;        ///< Set for visit(): an `@else` comes right after the rule, so what it depends on is kept even if the rule holds nothing.
+  bool else_next_top;    ///< The same for the top-level rule being read, whose list has it alone.
   const GMARK_CSS_Selector_List * amp; ///< `&` alone, for the declarations directly in an `@scope`.
   size_t layer_count;
   GMARK_CSS_Status status;
@@ -915,14 +917,14 @@ static bool names_something(build * b, const GMARK_CSS_Rule * rule, bool * oom) 
 
 /// Keep a top-level rule for the readers of name-defining at-rules, with the tree that holds it. The bytes of a tree that is kept count against `max_compiled_bytes`, once for the rules
 /// of it that stand together.
-static GMARK_CSS_Status keep_named(build * b, const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule * rule, bool chained) {
-  /* every rule of a conditional rule chain is kept, whether or not it holds a name: which of the others are read depends on it. An @else of no chain is invalid and is not */
+static GMARK_CSS_Status keep_named(build * b, const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule * rule, bool chained, bool else_next) {
+  /* every rule of a conditional rule chain with an @else is kept, whether or not it holds a name: which of the others are read depends on it. An @else of no chain is invalid and is not */
   const int part = css_chain_part(rule);
   if (part == 2 && !chained) {
     return GMARK_CSS_OK;
   }
   bool oom = false;
-  if (!part && !names_something(b, rule, &oom)) {
+  if (part != 2 && !(part && else_next) && !names_something(b, rule, &oom)) {
     return oom ? bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL) : GMARK_CSS_OK;
   }
   GMARK_CSS_Sheet * s = b->sheet;
@@ -1231,7 +1233,7 @@ static GMARK_CSS_Status condition_of(build * b, const GMARK_CSS_Rule * rule, con
     return b->status;
   }
   if (kind == SCK_WHEN) {
-    /* the chain: an @else joins the @when or @else right before it; the first of a chain begins one */
+    /* the chain: an @else joins the conditional group rule or @else right before it */
     if (flags & SCF_ELSE) {
       if (!cur->chain) {
         gmark_css_media_list_free(list);
@@ -1249,8 +1251,15 @@ static GMARK_CSS_Status condition_of(build * b, const GMARK_CSS_Rule * rule, con
   sheet_cond * c = &b->sheet->conds[*id - 1];
   c->flags |= flags;
   c->list = list;
-  if (kind == SCK_WHEN) {
-    b->chain_out = *id;
+  if (prev) {
+    const sheet_cond * before = &b->sheet->conds[prev - 1];
+    c->unless = before->kind == SCK_CONTAINER ? prev : before->unless;
+    if (c->unless) {
+      c->flags |= SCF_ELEMENT;
+    }
+  }
+  if (css_chain_part(rule)) {
+    b->chain_out = *id;   /* a rule whose condition is not valid is a rule of its chain that never holds */
   }
   return GMARK_CSS_OK;
 }
@@ -1638,7 +1647,7 @@ static GMARK_CSS_Status visit(build * b, const GMARK_CSS_Rule * rule, const fram
     if (!rule->has_block) {
       return GMARK_CSS_OK;
     }
-    if (!chained) {
+    if (!chained && !b->else_next) {
       if (rule->content_count == 0) {
         return GMARK_CSS_OK;
       }
@@ -2108,6 +2117,12 @@ static GMARK_CSS_Status drain(build * b, size_t base) {
       next = &top->rules[top->pos++];
     }
     const frame cur = *top; // the stack may not move while the rule is read, but it is pushed to
+    if (cur.items) {
+      b->else_next = cur.pos < cur.nitems && cur.items[cur.pos].kind == GMARK_CSS_ITEM_RULE && css_chain_part(cur.items[cur.pos].rule) == 2;
+    }
+    else {
+      b->else_next = cur.pos < cur.nrules ? css_chain_part(&cur.rules[cur.pos]) == 2 : b->sp == 1 && b->else_next_top;
+    }
     const GMARK_CSS_Status st = visit(b, next, &cur);
     top->chain = b->chain_out; /* the frame's slot stays where it is: push() copies into the next slot */
     if (st != GMARK_CSS_OK) {
@@ -2280,8 +2295,10 @@ static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CS
         st = namespace_rule(&b, r, ns_open);
         continue;
       }
+      const GMARK_CSS_Rule * following = i + 1 < count ? (multi ? sources[i + 1].rule : &tree->rules[i + 1]) : NULL;
+      b.else_next_top = following && css_chain_part(following) == 2;
       if (r->kind == GMARK_CSS_RULE_AT) {
-        st = keep_named(&b, multi ? sources[i].tree : tree, r, top_chain != 0);
+        st = keep_named(&b, multi ? sources[i].tree : tree, r, top_chain != 0, b.else_next_top);
         if (st != GMARK_CSS_OK) {
           break;
         }

@@ -852,7 +852,7 @@ typedef struct {
 } body_frame;
 
 static bool is_conditional(const GMARK_CSS_Rule * r) {
-  return r->kind == GMARK_CSS_RULE_AT && (ieq(&r->name, "media") || ieq(&r->name, "supports") || ieq(&r->name, "container"));
+  return r->kind == GMARK_CSS_RULE_AT && (ieq(&r->name, "media") || ieq(&r->name, "supports") || ieq(&r->name, "container") || ieq(&r->name, "when") || ieq(&r->name, "else"));
 }
 
 /// Look through the body: whether it has a `result`, and which declarations are neither that nor a custom property (reported). Conditional group rules are entered with a stack of

@@ -133,7 +133,7 @@ declares nothing. A layer inside `@media`, `@supports`, `@when`, `@else` or `@do
 (`GMARK_CSS_Layer_Collect_Options::active`) says the condition applies; with no filter such a rule that holds a layer is `GMARK_CSS_E_UNSUPPORTED` naming
 `active_rule`, and one that holds none is skipped. `gmark_css_conditions_active_rule()` (css_condition.h, with the conditions object as the filter's `user`) is that filter:
 `@media`, `@supports`, `@when` and `@else` are evaluated and `@document` is false. A layer inside `@container`, `@scope` or `@starting-style` counts without the filter
-being asked, since those depend on the element. Of an `@when` and the `@else` rules right after it, the filter is asked until it says yes, and an `@else` outside such a chain is not read. The import
+being asked, since those depend on the element. Of a conditional rule chain (`@media`, `@supports`, `@container` or `@when`, and the `@else` rules right after it), the filter is asked until it says yes (an `@container`, never asked, leaves the `@else` after it to be asked), and an `@else` outside a chain is not read. The import
 grammar is `[ layer | layer(name) ] || [ scope | scope(...) ] || supports(...)` in any order. `GMARK_CSS_Layer_Collect_Options::on_declare` is called for every layer a rule declares
 or finds again, statements included: the occurrences a style sheet that keeps its conditions as data records (css_sheet.h).
 

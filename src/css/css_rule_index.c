@@ -543,8 +543,8 @@ static GMARK_CSS_Status evaluate_nodes(GMARK_CSS_Rule_Index * x, placed * p, GMA
       return eval_failure(res, st, &x->call);
     }
     uint8_t v = 0;
-    bool taken = own;
-    if (c->kind == SCK_WHEN && c->prev) {
+    bool taken = own && c->kind != SCK_CONTAINER;   /* whether an @container holds is a matter of the element: chain_containers_hold() */
+    if (c->prev) {
       const bool earlier = (p->tv[c->prev] & TV_TAKEN) != 0;
       taken = own || earlier;
       own = own && !earlier; /* "If one of them is true, the conditions of all following conditional group rules in the chain evaluate to false" */
@@ -1277,28 +1277,36 @@ static bool add_hit(walk * w, const placed * pl, uint32_t ei, const sheet_record
   return true;
 }
 
-/// Whether the container nodes of a record's chain hold for the element: every one of them, each true if some condition of its list is true for the container it selects.
+/// Whether some condition of an `@container` node is true for the container it selects for the element. False also when the evaluation fails, with `w->status` set.
+static bool container_node_true(walk * w, const sheet_cond * c) {
+  bool any = false;
+  for (size_t k = 0; c->list && k < c->list->in.root_count && !any; k++) {
+    GMARK_CSS_Tristate t = GMARK_CSS_TRI_FALSE;
+    const css_cq_querier querier = {w->element, w->element, w->pseudo != NULL, w->pseudo};
+    const GMARK_CSS_Status st = css_cq_eval_root(w->x->cond, w->call, &w->ctx->iface, &c->list->in, c->list->in.roots[k], &querier, w->from_element, &t);
+    if (st != GMARK_CSS_OK) {
+      w->status = st;
+      ires(w->res, st, w->call->detail ? w->call->detail : "condition", st == GMARK_CSS_E_UNSUPPORTED ? "a container query needs something the container interface lacks" : NULL);
+      return false;
+    }
+    any = t == GMARK_CSS_TRI_TRUE;
+  }
+  return any;
+}
+
+/// Whether the element-dependent nodes of a record's chain hold for the element: every `@container` among them, and for an `@else` of a chain one begins, that it does not.
 static bool chain_containers_hold(walk * w, const placed * pl, uint32_t node) {
   const sheet_cond * conds = pl->sheet->conds;
   for (; node; node = conds[node - 1].parent) {
     const sheet_cond * c = &conds[node - 1];
-    if (c->kind != SCK_CONTAINER) {
-      continue;
+    if (c->kind == SCK_CONTAINER && !container_node_true(w, c)) {
+      return false;
     }
-    bool any = false;
-    for (size_t k = 0; k < c->list->in.root_count && !any; k++) {
-      GMARK_CSS_Tristate t = GMARK_CSS_TRI_FALSE;
-      const css_cq_querier querier = {w->element, w->element, w->pseudo != NULL, w->pseudo};
-      const GMARK_CSS_Status st = css_cq_eval_root(w->x->cond, w->call, &w->ctx->iface, &c->list->in, c->list->in.roots[k], &querier, w->from_element, &t);
-      if (st != GMARK_CSS_OK) {
-        w->status = st;
-        ires(w->res, st, w->call->detail ? w->call->detail : "condition", st == GMARK_CSS_E_UNSUPPORTED ? "a container query needs something the container interface lacks" : NULL);
+    if (c->unless) {
+      /* "If one of them is true, the conditions of all following conditional group rules in the chain evaluate to false": unknown is not true */
+      if (container_node_true(w, &conds[c->unless - 1]) || w->status != GMARK_CSS_OK) {
         return false;
       }
-      any = t == GMARK_CSS_TRI_TRUE;
-    }
-    if (!any) {
-      return false;
     }
   }
   return true;

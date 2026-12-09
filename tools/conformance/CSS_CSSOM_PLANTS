@@ -703,3 +703,6 @@ box-tree-refusal-ignored	css_container.c	    if (c->container.box_contains(c->co
 box-tree-read-not-reported	css_container.c	(uint8_t)*pseudo, GMARK_CSS_CONTAINER_READ_BOX_TREE);	(uint8_t)*pseudo, 0u);	containerunits
 box-tree-pseudo-not-named	css_style.c	(css_cq_style_pseudo){options && options->pseudo ? element : NULL,	(css_cq_style_pseudo){NULL,	containerunits
 box-tree-range-operand-asks-for-the-pseudo	css_compute.c	  const css_cq_style_pseudo outer = css_cq_style_pseudo_set((css_cq_style_pseudo){NULL, NULL});\n  const GMARK_CSS_Status status = css_sub_range_value	  const css_cq_style_pseudo outer = css_cq_style_pseudo_set((css_cq_style_pseudo){element, NULL});\n  css_cq_style_pseudo_set(outer);\n  const GMARK_CSS_Status status = css_sub_range_value	containerunits
+body-chain-never-taken	css_substitute.c	        bf->chain.taken = true;	        (void)part;	cssomfunction
+body-chain-not-broken-by-a-declaration	css_substitute.c	    bf->chain.open = false;   /* anything but	    (void)0;   /* anything but	cssomfunction
+snapshot-chain-begins-at-a-when-only	cssom_snapshot.c	    chain = r->kind == GMARK_CSSOM_RULE_WHEN || r->kind == GMARK_CSSOM_RULE_MEDIA || r->kind == GMARK_CSSOM_RULE_SUPPORTS || r->kind == GMARK_CSSOM_RULE_CONTAINER ||	    chain = r->kind == GMARK_CSSOM_RULE_WHEN ||	atproperty
