@@ -312,7 +312,8 @@ typedef struct {
    *  it is from text; a diagnostic of a block has no position. Not copied; it must outlive the call. Appended after the fields above. */
   const GMARK_CSS_Declaration_Block * style_attribute_block;
   /** The style is of a box, or of the part of a box, that is on a first formatted line, and this is what it inherits from there: the style of its parent *as it is on that line* (the
-   *  `::first-line` pseudo-element, or the style an ancestor box on the line was computed with by this same rule). CSS Pseudo-Elements 4, "Inheritance and the ::first-line Pseudo-element":
+   *  `::first-line` pseudo-element, or the style an ancestor box on the line was computed with by this same rule; for the `::first-line` of a block, that of the ancestor block
+   *  nested around it, as css_cssom_computed.h sets out). CSS Pseudo-Elements 4, "Inheritance and the ::first-line Pseudo-element":
    *  "the fragment of a child that occurs on the first line inherits any standard inherited properties" except `writing-mode`, `direction` and `text-orientation` "from the ::first-line
    *  pseudo-element. For all other properties, including all custom properties, inheritance is from the non-pseudo parent." So every inherited property is read from this style where the
    *  computation reads the parent's (an inherited or `unset` value, `inherit`, `currentcolor` in `color`, an `em`, a percentage or an `lh` of `font-size`, a relative keyword such as

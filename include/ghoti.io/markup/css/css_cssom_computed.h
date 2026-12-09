@@ -175,17 +175,34 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Docum
  * - `parent`: the style the result is made from *in place of* the one the document would take (the element's inheritance parent, or `::details-content` of it; for a pseudo-element its
  *   originating element; for a chain such as `::before::marker` the pseudo-element before the last). Everything is inherited from it, custom properties included. NULL: the document's own.
  *   Its use is a box that sits inside another box than the element tree says: CSS Pseudo-Elements 4 wraps `::first-letter` "immediately around the first-letter text it represents, even if
- *   that text is in a descendant", so `p::first-letter` whose letter is in a `span` is `element` p, `pseudo` `"::first-letter"` and `parent` the style of the span; where several
- *   `::first-letter`s nest, the inner one's `parent` is the outer one's style.
+ *   that text is in a descendant", so `p::first-letter` whose letter is in a `span` is `element` p, `pseudo` `"::first-letter"` and `parent` the style of the span; and the `::first-line`
+ *   and `::first-letter` of an ancestor block are boxes inside the descendant whose text they wrap (below).
  * - `first_line_parent`: what the result inherits from on a first formatted line (GMARK_CSS_Style_Options::first_line_parent, css_style.h, which has the rule): every inherited property
  *   but `writing-mode`, `direction` and `text-orientation` is inherited from it, and everything else from `parent`. NULL: the box is not on a first line.
  *
- * **The styles of a first line.** The root inline box's part on the line of a block `B` is `gmark_cssom_document_computed_style(document, B, "::first-line")`. A child `C` of `B` that is on
- * that line, an element or a pseudo-element (`::before`), is this function with `first_line_parent` that style; a child of `C` on the line is it again with the style just made for `C`; and
- * so on. `::first-letter` on the first line is `parent` the box it is in and `first_line_parent` the first-line style of that box. Where one line is the first formatted line of a block and
- * of an ancestor of it, the `::first-line`s nest in the order of their elements: the inner block's is `element` the inner block, `pseudo` `"::first-line"` and `first_line_parent` the
- * outer one's (a block with no `::first-line` rules gets from this the style of its text on the outer block's first line). The parts of a box that are not on the first line have the style
- * of gmark_cssom_document_computed_style().
+ * **The styles of a first line.** Let `B` be the block container the line box is in (the innermost block whose first formatted line it is) and `S` its style,
+ * gmark_cssom_document_computed_style(document, B, NULL). The blocks whose `::first-line` is on the line are `A1` (the outermost), ..., `An` = `B`. CSS Pseudo-Elements 4 nests these
+ * pseudo-elements "in the same order as their originating elements", *inside* `B`, with the line's "inline-level contents ... including its root inline box fragment ... within the
+ * innermost": its example is `<P><DIV::first-line><P::first-line>`. So the box tree on the line is `B`, then `A1::first-line`, ..., then `B::first-line`, and each is computed in that
+ * order, outermost first, with `B`'s style as the non-pseudo parent:
+ * - `L1`: `element` A1, `pseudo` `"::first-line"`, `parent` **S**, `first_line_parent` NULL;
+ * - `Lk`, for each further block up to `B`: `element` Ak, `pseudo` `"::first-line"`, `parent` **S**, `first_line_parent` L(k-1). (`parent` may be NULL for `B` itself.)
+ *
+ * `Ln` is the style of the root inline box on the line. With one block (`n` = 1) it is gmark_cssom_document_computed_style(document, B, "::first-line"). With more, an ancestor's style read
+ * without `parent` = `S` is wrong: it takes what its rules do not set from the ancestor, where the line takes it from `B` (and from the boxes between them). An ancestor with no
+ * `::first-line` rules may be left out of the list, which changes nothing; `B` is always computed. The properties that are not inherited (`background-color`, `opacity`,
+ * `text-decoration-line`) are each box's own, so `L1`, ..., `Ln` are all boxes to be painted, not only `Ln`.
+ *
+ * A child `C` of `B` that is on the line, an element or a pseudo-element (`::before`), is this function with `first_line_parent` = `Ln`; a child of `C` on the line is it again with the style
+ * just made for `C`; and so on. The parts of a box that are not on the first line have the style of gmark_cssom_document_computed_style().
+ *
+ * **The styles of a first letter.** `T` is the box the letter's text is in (`B`, a descendant of it, or a pseudo-element), `S_T` its style off the line and `T_line` its style on the line
+ * (`Ln` when `T` is `B`; NULL when no `::first-line` applies to the line). The `::first-letter`s of the blocks `A1`, ..., `An` that share the letter nest the same way, around the text and so
+ * inside `T` and every `::first-line`:
+ * - `F1`: `element` A1, `pseudo` `"::first-letter"`, `parent` S_T, `first_line_parent` T_line;
+ * - `Fk`: `element` Ak, `pseudo` `"::first-letter"`, `parent` **F(k-1)**, `first_line_parent` NULL (the line is already in `F(k-1)`, and a `first_line_parent` here would take its place).
+ *
+ * `Fn` is the style of the letter.
  *
  * **The result** has the cascade of the element or pseudo-element as it always is: its own declarations win, the values of its running animations and transitions are in it (sampled as for a
  * read, with keyframes computed against the given parents), and a font metric that had to be assumed is marked (gmark_css_computed_assumed()), marks of the given styles included. Computing
