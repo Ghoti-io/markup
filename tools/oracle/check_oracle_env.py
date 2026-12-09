@@ -556,17 +556,26 @@ esac
 
 
 def check_orphans_are_the_dead_owners():
-    """reap_orphans() removes the containers of a process that is gone and no other: the dead owner's, not a live one's, not this process's, not a name of another shape."""
+    """orphans() names the labelled containers of a creator that is gone, pid and start time both, on this host, and no other: not a live creator's, not this process's, not a reused pid, not another host's or tool's, not an unlabelled one."""
     mine = os.getpid()
-    names = ["ghoti-oracle-4000000-html-2", "ghoti-oracle-%d-html-1" % mine, "ghoti-oracle-4000001-encoding-183", "other-container", "ghoti-oracle-x-html-1", "ghoti-oracle-123"]
-    got = oracle_env.orphans(names, lambda pid: pid == 4000001)
-    if got != ["ghoti-oracle-4000000-html-2"]:
-        fail("orphans() answered %r: only the container of the dead owner 4000000 is an orphan" % got)
-    if oracle_env.orphans(names, lambda pid: False) != ["ghoti-oracle-4000000-html-2", "ghoti-oracle-4000001-encoding-183"]:
-        fail("orphans() with every owner dead did not name the two of another process")
-    if not oracle_env._pid_alive(mine) or oracle_env._pid_alive(4000000):
-        fail("_pid_alive() does not tell this process from a pid that does not exist")
-
+    host = "h"
+    def lab(pid, start, h=host, tool="oracle_env"):
+        return {oracle_env.LABEL_TOOL: tool, oracle_env.LABEL_PID: str(pid), oracle_env.LABEL_START: str(start), oracle_env.LABEL_HOST: h}
+    found = [("dead", lab(4000000, 10)), ("live", lab(4000001, 20)), ("reused", lab(4000002, 30)), ("mine", lab(mine, 5)),
+             ("other-host", lab(4000000, 10, h="x")), ("other-tool", lab(4000000, 10, tool="y")), ("unlabelled", {}), ("garbled", {oracle_env.LABEL_TOOL: "oracle_env", oracle_env.LABEL_HOST: host, oracle_env.LABEL_PID: "x", oracle_env.LABEL_START: "1"})]
+    starts = {4000001: 20, 4000002: 31}
+    got = oracle_env.orphans(found, starts.get, host)
+    if got != ["dead", "reused"]:
+        fail("orphans() answered %r: only the creator that is gone (dead), or whose pid another process now holds (reused), makes an orphan" % got)
+    if oracle_env._start_time(mine) is None or oracle_env._start_time(4000000) is not None:
+        fail("_start_time() does not tell this process from a pid that does not exist")
+    own = oracle_env.labels()
+    if oracle_env.orphans([("me", own)], oracle_env._start_time, own[oracle_env.LABEL_HOST]) != []:
+        fail("a container labelled by this very process was called an orphan")
+    if "reap_orphans" in open(oracle_env.__file__).read().split("def guard", 1)[1].split("def run", 1)[0]:
+        fail("guard() removes orphans by itself: removal is the explicit `orphans --remove` command")
+    if set(own) != {oracle_env.LABEL_TOOL, oracle_env.LABEL_PID, oracle_env.LABEL_START, oracle_env.LABEL_HOST} or own[oracle_env.LABEL_PID] != str(mine):
+        fail("labels() does not carry tool, creator pid, start time and host")
 
 def check_killed_driver_leaves_no_container():
     """A driver that is stopped removes the container it started, and a gate script that is stopped stops its driver.

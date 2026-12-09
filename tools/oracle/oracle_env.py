@@ -287,7 +287,8 @@ ALIAS = dict(
 # `finally`, and the process removes every container of its prefix at exit and when it is sent
 # SIGTERM, SIGHUP or SIGINT (the caller that starts one with Popen, or runs one from a thread,
 # is covered by that). SIGKILL cannot be caught, by anyone: a process killed that way leaves its
-# containers, and the next process that starts one removes them (`reap_orphans()`: those whose owner pid is gone), or a person with `reap(prefix)`.
+# containers. Every container carries labels naming its creator (pid, start time, host, tool); `python3 oracle_env.py orphans` lists those whose creator is gone and `--remove` removes them. Nothing removes
+# them by itself: a container that is not provably this tool's own, from a process that is gone, is somebody's work.
 _COUNTER = itertools.count(1)
 _GUARDED = False
 _GUARD_LOCK = threading.Lock()
@@ -326,36 +327,83 @@ def reap(prefix=None):
     return len(found)
 
 
-def _owner_pid(name):
-    """The pid in a container's name (`ghoti-oracle-<pid>-<reference>-<n>`), or None for a name of another shape."""
-    parts = name.split("-")
-    if len(parts) >= 4 and parts[0] == "ghoti" and parts[1] == "oracle" and parts[2].isdigit():
-        return int(parts[2])
-    return None
+LABEL_TOOL = "ghoti.oracle.tool"
+LABEL_PID = "ghoti.oracle.pid"
+LABEL_START = "ghoti.oracle.start"
+LABEL_HOST = "ghoti.oracle.host"
 
 
-def orphans(names, alive):
-    """The names among `names` whose owner process is gone (`alive(pid)` says whether one is running). A process that was killed with SIGKILL could not remove its containers; this is how
-    the next one does, so that nothing waits for a person to run `reap(prefix)`. Another live process's containers, and a name of another shape, are not touched."""
-    return [n for n in names if _owner_pid(n) is not None and _owner_pid(n) != os.getpid() and not alive(_owner_pid(n))]
-
-
-def _pid_alive(pid):
+def _start_time(pid):
+    """The start time of a process in clock ticks since boot (field 22 of /proc/<pid>/stat), or None when there is no such process. With the pid it names one process: a pid is reused, the pair is not."""
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+        with open("/proc/%d/stat" % pid, "rb") as f:
+            data = f.read().decode("utf-8", "replace")
+        return int(data[data.rindex(")") + 2:].split()[19])
+    except (OSError, ValueError, IndexError):
+        return None
 
 
-def reap_orphans():
-    """Remove the containers of every process that is no longer running; returns how many."""
-    listed = _engine_quietly(["ps", "-a", "--filter", "name=^ghoti-oracle-", "--format", "{{.Names}}"])
-    found = orphans([l.strip() for l in listed.splitlines() if l.strip()], _pid_alive)
-    remove(found)
-    return len(found)
+def labels():
+    """The labels every container this module starts carries: the tool, the creating process (pid and start time) and the host, so that whose a container is can be read from it."""
+    import socket
+    return {LABEL_TOOL: "oracle_env", LABEL_PID: str(os.getpid()), LABEL_START: str(_start_time(os.getpid())), LABEL_HOST: socket.gethostname()}
+
+
+def orphans(found, start_of, host):
+    """The containers among `found` (name, labels) that carry this tool's labels, were made on `host`, and whose creating process, pid and start time both, is gone (`start_of(pid)` is that
+    process's start time, or None). A container without the labels, one of another host or tool, one whose creator runs (or whose pid another process now holds: the start time differs
+    then, and the creator is gone) is judged by the pair and by nothing else. Pure: it removes nothing."""
+    out = []
+    for name, lab in found:
+        try:
+            if lab.get(LABEL_TOOL) != "oracle_env" or lab.get(LABEL_HOST) != host:
+                continue
+            pid, start = int(lab[LABEL_PID]), lab[LABEL_START]
+        except (KeyError, ValueError, AttributeError):
+            continue
+        if pid == os.getpid():
+            continue
+        if str(start_of(pid)) == start:
+            continue   # the creator is running
+        out.append(name)
+    return out
+
+
+def list_orphans():
+    """The labelled containers of this host whose creator is gone, as (name, labels); nothing is changed."""
+    import socket
+    text = _engine_quietly(["ps", "-a", "--filter", "label=%s=oracle_env" % LABEL_TOOL, "--format", "json"])
+    items = []
+    try:
+        data = json.loads(text) if text.strip().startswith("[") else [json.loads(l) for l in text.splitlines() if l.strip()]
+    except ValueError:
+        data = []
+    for c in data:
+        names = c.get("Names") or c.get("Name") or ""
+        name = names[0] if isinstance(names, list) else str(names).split(",")[0]
+        lab = c.get("Labels") or {}
+        if isinstance(lab, str):
+            lab = dict(kv.split("=", 1) for kv in lab.split(",") if "=" in kv)
+        items.append((name, lab))
+    return [(n, l) for n, l in items if n in set(orphans(items, _start_time, socket.gethostname()))]
+
+
+def main(argv):
+    """`python3 oracle_env.py orphans [--remove]`: list the containers a run killed without cleanup left (labelled by this tool, made on this host, creator pid and start time dead). They are only
+    listed unless --remove is given; nothing else is ever removed by this module except the containers of its own process (reap)."""
+    if len(argv) < 2 or argv[1] != "orphans" or any(a not in ("--remove",) for a in argv[2:]):
+        sys.stderr.write(main.__doc__ + "\n")
+        return 2
+    found = list_orphans()
+    for name, lab in found:
+        print("%s  creator pid %s started %s on %s" % (name, lab.get(LABEL_PID), lab.get(LABEL_START), lab.get(LABEL_HOST)))
+    print("%d orphaned container(s)" % len(found))
+    if "--remove" in argv and found:
+        remove([n for n, _ in found])
+        print("removed")
+    elif found:
+        print("not removed: pass --remove to remove them")
+    return 0
 
 
 def _on_signal(number, frame):
@@ -373,7 +421,6 @@ def guard():
         if _GUARDED:
             return
         _GUARDED = True
-    reap_orphans()
     atexit.register(reap)
     if threading.current_thread() is threading.main_thread():
         for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
@@ -424,7 +471,10 @@ def command(name, argv=None, scratch=None, readonly=None, env=None):
         return list(inner)
     image = runnable(name)
     guard()
-    out = [ENGINE, "run", "--rm", "-i", "--name", _container_name(name),
+    out = [ENGINE, "run", "--rm", "-i", "--name", _container_name(name)]
+    for key, value in labels().items():
+        out += ["--label", "%s=%s" % (key, value)]
+    out += [
            "--network", "none",
            "--volume", "%s:%s:ro" % (ROOT, ROOT)]
     for path in ([readonly] if isinstance(readonly, str) else (readonly or [])):
@@ -591,6 +641,8 @@ def provenance(names):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1:
+        sys.exit(main(sys.argv))
     # `make oracle-version`: resolve every pin and say what answered, so that
     # "are the images here and do they match" is one command rather than a gate
     # run.
