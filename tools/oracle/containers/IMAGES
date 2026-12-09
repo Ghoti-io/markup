@@ -8,6 +8,11 @@
 # A line may end with a fifth field, `id=sha256:<hex>`: the ID of the image (the digest of its config). The reference names the digest of the manifest, which
 # an image copied between engines with save and load does not keep (podman to docker, which is how an image reaches a build host); the ID it does keep.
 # Where the reference is not in the engine and the tag of it carries the pinned ID, oracle_env.py runs the tag. A pin with no ID is run by its reference only.
+# A reference pinned by digest must carry the ID (check-oracle-env refuses one without it, and a fifth field that is not `id=sha256:` and 64 lowercase hex digits).
+# Measured with podman 5.4.2 on an overlay store, saving the chromium pin and loading it into a separate store: with `--format docker-archive` and with
+# `--format oci-archive` alike, the ID and the layers' diff IDs were kept and the manifest digest was new (a docker schema 2 manifest from the first, an OCI
+# manifest of recompressed layers from the second), so the digest in the reference named nothing there. An engine whose image ID is the manifest digest (a
+# containerd image store) gives the copy an ID that is not the pinned one, and the tag is then refused, not run.
 #
 # A stock ref carries a tag *and* a digest. The tag is for a human reading this
 # file; the digest is what runs. A tag can be moved under you and a digest

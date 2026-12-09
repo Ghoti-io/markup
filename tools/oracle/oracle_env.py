@@ -46,6 +46,7 @@ import hashlib
 import itertools
 import json
 import os
+import re
 import shutil
 import signal
 import threading
@@ -152,8 +153,13 @@ def pins():
                     table[parts[0]] = (parts[1], parts[2],
                                        parts[3] if len(parts) > 3 else "")
                     # An optional fifth field, `id=sha256:<hex>`: the image ID (the digest of its config), which an image keeps when it is copied from one
-                    # engine to another with save and load, where the digest of its manifest (the one in the reference) does not survive.
-                    if len(parts) > 4 and parts[4].startswith("id=sha256:"):
+                    # engine to another with save and load, where the digest of its manifest (the one in the reference) does not survive. Anything else there
+                    # is refused rather than read as no ID: a misspelt ID would turn the comparison off without a word.
+                    if len(parts) > 4:
+                        if len(parts) > 5 or not re.fullmatch(r"id=sha256:[0-9a-f]{64}", parts[4]):
+                            raise OracleUnavailable(
+                                "containers/IMAGES: the fifth field is not id=sha256:<64 hex digits>: %r"
+                                % line)
                         ids[parts[0]] = parts[4][len("id="):]
         _ids.clear()
         _ids.update(ids)

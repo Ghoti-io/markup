@@ -84,6 +84,11 @@ def audit(table):
         elif "@sha256:" not in image:
             problems.append("%s: a stock image with no digest: %s"
                             % (name, image))
+        # A reference pinned by digest carries the image ID too. `podman save` and `load` (either archive format) give the image a new manifest, so the
+        # digest in the reference names nothing on the host it was copied to, and the ID, which the copy keeps, is the identity that is compared there.
+        if "@sha256:" in image and name not in oracle_env._ids:
+            problems.append("%s: pinned by digest with no image ID (id=sha256:...), which is what survives save and load: %s"
+                            % (name, image))
     return problems
 
 
@@ -115,6 +120,8 @@ def check_images_rules_fire():
          "xml\tdocker.io/library/debian@sha256:abc\t\tx\n"),
         ("names no references at all",
          "# nothing but a comment\n"),
+        ("with no image ID",
+         "cssprop\tlocalhost/ghoti-markup-oracle-cssprop:1@sha256:" + "a" * 64 + "\tx\tx\n"),
     ]
     for expect, text in cases:
         planted = images_saying(text)
@@ -136,6 +143,25 @@ def check_images_rules_fire():
         pass
     else:
         fail("control: a two-field IMAGES line was accepted")
+    finally:
+        restore_images(saved, planted)
+    # Nor a fifth field that is not an image ID: read as no ID, it would turn the comparison off.
+    for bad in ("ID=sha256:" + "a" * 64, "id=sha256:" + "a" * 63, "id=" + "a" * 64, "id=sha256:" + "A" * 64, "id=sha256:" + "a" * 64 + "\textra"):
+        planted = images_saying("xml\tlocalhost/ghoti-markup-oracle-xml:1\tx\tx\t%s\n" % bad)
+        try:
+            oracle_env.pins()
+        except oracle_env.OracleUnavailable:
+            pass
+        else:
+            fail("control: an IMAGES line whose fifth field is %r was accepted" % bad)
+        finally:
+            restore_images(saved, planted)
+    planted = images_saying("xml\tlocalhost/ghoti-markup-oracle-xml:1\tx\tx\tid=sha256:" + "a" * 64 + "\n")
+    try:
+        if oracle_env._pins is None and oracle_env.pins() and oracle_env._ids.get("xml") != "sha256:" + "a" * 64:
+            fail("control: a well-formed image ID was not read")
+    except oracle_env.OracleUnavailable as why:
+        fail("control: a well-formed image ID was refused: %s" % why)
     finally:
         restore_images(saved, planted)
 
