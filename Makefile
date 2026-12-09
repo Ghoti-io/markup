@@ -2150,6 +2150,7 @@ check-css-html-ua:
 	@$(REQUIRE_PYTHON3); \
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/html-standard,tools/css/fetch.sh); \
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/drafts,tools/css/fetch.sh); \
+	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/mathml-core,tools/css/fetch.sh); \
 	python3 -I tools/css/gen-html-ua-sheet.py --check --controls
 
 check-css-html-hints: ## Fail if a rule or requirement of the pinned Rendering section is not claimed exactly once by the inventories in tools/css/, and show the check refuse each planted defect

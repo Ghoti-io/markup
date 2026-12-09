@@ -117,7 +117,7 @@ gmark_cssom_document_register_html_ua_sheet(document, GMARK_CSS_HTML_UA_CSS_MODU
 ```
 
 It is a sheet of its own so that the standard sheet stays what the Standard says and so that a caller who renders SVG alone can take these rules without the HTML ones. With the
-standard sheet neither contradicts the other, so their order does not matter. It declares the `html` and `svg` namespaces; the drafts write the rules for one language without a namespace, and the generator adds
+standard sheet neither contradicts the other, so their order does not matter. It declares the `html`, `svg` and `math` namespaces; the drafts write the rules for one language without a namespace, and the generator adds
 it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` for the SVG elements).
 
 | Draft | Rules | What the draft says |
@@ -129,7 +129,10 @@ it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` 
 | CSS Writing Modes 4 | the SVG 1.1 values of the `writing-mode` attribute | "SVG UAs must add" |
 | CSS Transforms 1 | `transform-origin: 0 0` for SVG elements with no CSS layout box | "as if the user agent style sheet contained" |
 | CSS View Transitions 2 | the global view transition style sheet: `:root { view-transition-name: root }` and the layout and the default cross-fade of the `::view-transition` tree | "a user-agent origin style sheet containing the following rules" |
+| MathML Core | the default `display` of MathML elements (`block math`; the `math` root `inline math`, `block math` for `display="block"`; `inline-table`, `table-row` and `table-cell` for `mtable`, `mtr` and `mtd`; `none` for all but the first child of `maction` and `semantics`) and `writing-mode: horizontal-tb !important` on all of them | written from the prose of the pinned page, whose own sheet is an include that the pin does not carry |
 | CSS Ruby 1, Appendix A.1 | the ruby elements as ruby boxes (below) | informative; "a UA that supports ruby layout should provide these by default" |
+
+The MathML rules are written by the generator from six sentences of the pinned MathML Core (`tools/css/MATHML_SHA256`), each of which must be on the page as it was read; the page's own style sheet is a separate file (`user-agent-stylesheet/*.css`) that the pin does not carry, so its other rules (`math-style`, `math-depth`, `text-transform: math-auto`, operator spacing) are not here. The page says `horizontal-lr` for the writing mode, an old name; both browsers compute `horizontal-tb`.
 
 The view transition sheet is the draft's own text, with a `view-transition-name` of `root` on the root element; the pseudo-elements it styles are those of the pinned selector table, matched as `::view-transition-group(*)` is (a name, or `*`, and the classes the captured element has). The dynamic sheet the draft makes while a transition runs is not a style sheet of the document and is not here. Chromium 156 and Firefox 158 compute `view-transition-name: root` for the root element and `none` for every other.
 

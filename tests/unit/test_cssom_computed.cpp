@@ -886,6 +886,58 @@ TEST(CssomComputed, DisplayMathIsAFlowBoxOffMathML) {
   EXPECT_EQ(m.value("#below", "display"), "inline-block") << "an inlinified inline box, which passes it on";
 }
 
+/* MathML Core, "The display: block math and display: inline math value": the tabular elements are tables, rows and cells where `display` is of the math kind, and "The float property does not
+ * create floating of elements whose parent's computed display value is block math or inline math". Chromium 156 computes `block math` for all of them (and blockifies the children of a math
+ * box), Firefox 158 does not take the value; the page decides. */
+TEST(CssomComputed, MathMLTabularElementsAreTablesWhereDisplayIsMath) {
+  const struct {
+    const char * specified;
+    const char * mtable;
+    const char * mtr;
+    const char * mtd;
+    const char * mi;
+  } rows[] = {{"math", "inline-table", "table-row", "table-cell", "math"},
+              {"inline math", "inline-table", "table-row", "table-cell", "math"},
+              {"math inline", "inline-table", "table-row", "table-cell", "math"},
+              {"block math", "table", "table-row", "table-cell", "block math"},
+              {"math block", "table", "table-row", "table-cell", "block math"},
+              {"block", "block", "block", "block", "block"},
+              {"inline-table", "inline-table", "inline-table", "inline-table", "inline-table"},
+              {"table-cell", "table-cell", "table-cell", "table-cell", "table-cell"}};
+  for (const auto & r : rows) {
+    SCOPED_TRACE(r.specified);
+    const std::string d = std::string("display:") + r.specified;
+    Cs m("<!DOCTYPE html><html><body><math><mtable id=tb style='" + d + "'><mtr id=tr style='" + d + "'><mtd id=td style='" + d + "'><mi id=mi style='" + d + "'></mi></mtd></mtr></mtable></math>"
+         "<div id=dv style='" + d + "'></div></body></html>");
+    EXPECT_EQ(m.value("#tb", "display"), r.mtable);
+    EXPECT_EQ(m.value("#tr", "display"), r.mtr);
+    EXPECT_EQ(m.value("#td", "display"), r.mtd);
+    EXPECT_EQ(m.value("#mi", "display"), r.mi) << "another MathML element keeps the math box";
+  }
+  // The tabular element of another namespace is no table: `mtable` in HTML
+  Cs h("<!DOCTYPE html><html><body><mtable id=tb style='display:block math'></mtable></body></html>");
+  EXPECT_EQ(h.value("#tb", "display"), "block") << "an HTML element named mtable";
+  // The conversion comes before blockification: a positioned row is a block, as a positioned `table-row` is, and a floated one is no float under a math parent, so stays a row
+  Cs b("<!DOCTYPE html><html><body><math style='display:block math'><mtr id=abs style='display:math;position:absolute'></mtr><mtr id=fl style='display:math;float:left'></mtr></math>"
+       "<math style='display:block flow'><mtable id=outtable style='display:inline math;float:left'></mtable></math></body></html>");
+  EXPECT_EQ(b.value("#abs", "display"), "block");
+  EXPECT_EQ(b.value("#fl", "display"), "table-row");
+  EXPECT_EQ(b.value("#outtable", "display"), "table") << "the parent is a box that is not of the math kind, so the float blockifies";
+}
+
+TEST(CssomComputed, AFloatInAMathBoxIsNoReasonToBlockify) {
+  Cs m("<!DOCTYPE html><html><body><div id=host><math id=root style='display:math;float:left'>"
+       "<mrow id=a style='display:inline math;float:left'><mi id=b style='display:inline math;float:right'></mi></mrow>"
+       "<mrow id=c style='display:inline math;position:absolute'></mrow>"
+       "<mrow id=d style='display:inline-block;float:left'></mrow></math></div></body></html>");
+  EXPECT_EQ(m.value("#root", "display"), "block math") << "its parent is a div";
+  EXPECT_EQ(m.value("#a", "display"), "math") << "its parent is a math box";
+  EXPECT_EQ(m.value("#b", "display"), "math");
+  EXPECT_EQ(m.value("#c", "display"), "block math") << "a positioned box is blockified wherever it is";
+  EXPECT_EQ(m.value("#d", "display"), "inline-block") << "nor is an inline-block under a math box floated";
+  EXPECT_EQ(m.value("#a", "float"), "left") << "the computed float is what was specified";
+}
+
 /* The children's `display` follows the box above them as it changes, and an inherited `display` is adjusted as a declared one is. */
 TEST(CssomComputed, InlinificationFollowsAChangeOfTheBoxAbove) {
   Cs m("<!DOCTYPE html><html><body><div id=top style='display:block'><span id=mid><div id=leaf style='display:block'></div><div id=inh style='display:inherit'></div></span></div></body></html>");

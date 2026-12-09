@@ -369,8 +369,14 @@ The computed `display` is the box type after CSS Display 3's automatic transform
 - The box above is the style given as the parent (the inheritance parent: the slot of an assigned element, the `::details-content` of a `details`), as for blockification.
 - **`math`**: the inner type is for MathML boxes. On every other element, and on every pseudo-element, it computes to `flow` before any other adjustment, so `math` and
   `inline math` are `inline` and `block math` is `block`. `math` alone is `inline math`, and is how that is written. Where a computation knows no element, the inner type stays. This is what
-  the web-platform-tests of CSS Display ask and Chromium 156 does; Firefox 158 does not take the value. Chromium also blockifies the children of a MathML element, which is **not**
-  done here.
+  the web-platform-tests of CSS Display ask and Chromium 156 does; Firefox 158 does not take the value. On a MathML element MathML Core ("The display: block math and display: inline math
+  value", pinned at `tools/css/MATHML_COMMIT`) decides the rest: an `mtable` with `block math` or `inline math` computes to `table` or `inline-table` (`math` alone, `inline math`, is
+  `inline-table`), an `mtr` to `table-row` and an `mtd` to `table-cell`, before blockification, so a positioned `mtr` is `block` as a positioned `table-row` is; a value that is not of
+  the math kind is left alone, and so is an element of another namespace named `mtable`. "The float property does not create floating of elements whose parent's computed display value is
+  block math or inline math, and does not take them out-of-flow": a float under such a parent is no reason to blockify (the computed `float` is what was specified; a positioned box is
+  still blockified, as Core's layout allows it). Where Chromium 156 differs the page is followed: Chromium blockifies the children of a MathML box (an `inline math` child computes to
+  `block math`, and `mtable`, `mtr`, `mtd` to `table`, `table-row`, `table-cell` only by its own sheet, where the specified `display: math` of an `mtd` is `block math`), which Core does not say.
+  The default `display` of MathML elements is in the sheet of the CSS modules (css-html-ua-sheet.md).
 - **Bidi isolation** (CSS Ruby 1, "Bidi Reordering"): on an element whose computed `display` is a ruby container or an internal ruby box, a `unicode-bidi` of `normal` or `embed` computes to
   `isolate` and `bidi-override` to `isolate-override`. The initial value and an inherited one are treated the same way.
 

@@ -743,6 +743,29 @@ static bool math_is_flow(css_state * st) {
   return !found || !ns_is(&ns, MATHML_NS);
 }
 
+/* MathML Core, "The display: block math and display: inline math value": "For elements that are not MathML elements, if the specified value of display is block math or inline math then the
+   computed value is block flow and inline flow respectively. For the mtable element the computed value is block table and inline table respectively. For the mtr element, the computed
+   value is table-row. For the mtd element, the computed value is table-cell." Which of the three tabular elements the element is: 'T' (mtable), 'R' (mtr), 'D' (mtd), or 0. */
+static char math_tabular(css_state * st) {
+  if (!st->iface || !st->element || st->of_pseudo) {
+    return 0;
+  }
+  GMARK_CSS_String ns, name;
+  bool found_ns = false, found_name = false;
+  GMARK_CSS_Element_Result er;
+  if (gmark_css_element_get_namespace_uri(st->iface, st->element, &ns, &found_ns, &er) != GMARK_CSS_OK || !found_ns || !ns_is(&ns, MATHML_NS) ||
+      gmark_css_element_get_local_name(st->iface, st->element, &name, &found_name, &er) != GMARK_CSS_OK || !found_name) {
+    return 0;
+  }
+  static const struct { const char * name; char kind; } tabular[] = {{"mtable", 'T'}, {"mtr", 'R'}, {"mtd", 'D'}};
+  for (size_t i = 0; i < sizeof tabular / sizeof *tabular; i++) {
+    if (name.length == strlen(tabular[i].name) && memcmp(name.data, tabular[i].name, name.length) == 0) {
+      return tabular[i].kind;
+    }
+  }
+  return 0;
+}
+
 /* The legacy `-webkit-box` and `-webkit-inline-box` (Compatibility Standard; Overflow 4, `continue: -webkit-legacy`: "it only takes effect if the specified value of the display property is
    -webkit-box or -webkit-inline-box and the value of the -webkit-box-orient property is vertical"). Both pinned browsers keep the keyword as the computed value, blockify `-webkit-inline-box`
    to `-webkit-box` and do not blockify the children; and a box of either that is vertical and has a `continue` other than `normal` computes to `flow-root`, or `inline-block` for an
@@ -843,6 +866,30 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     }
     return emit_keyword(st, "none", out);
   }
+  /* MathML Core: the tabular elements are tables, rows and cells where the display is of the math kind, whatever MathML box that would have been (Chromium 156 keeps `block math`; the
+     page decides). It comes before the blockification below, as `contents` does above: a floated or positioned row is then a layout-internal box that blockification converts. */
+  bool converted_row = false;
+  if (nw >= 1 && nw <= 2) {
+    bool math_display = false;
+    for (size_t i = 0; i < nw; i++) {
+      math_display = math_display || strcmp(words[i], "math") == 0;
+    }
+    const char tab = math_display ? math_tabular(st) : 0;
+    if (tab == 'R' || tab == 'D') {
+      words[0] = tab == 'R' ? "table-row" : "table-cell";
+      nw = 1;
+      converted_row = true;
+    }
+    else if (tab == 'T') {
+      /* `math` alone is `inline math`: an inline table; `block math` keeps its outer type, and the inner type is the table's */
+      if (nw == 1) {
+        words[0] = "inline-table";
+      }
+      for (size_t i = 0; i < nw; i++) {
+        words[i] = strcmp(words[i], "math") == 0 ? "table" : words[i];
+      }
+    }
+  }
   /* `-webkit-flex` and `-webkit-inline-flex` are `flex` and `inline-flex` in the computed value */
   if (nw == 1 && strcmp(words[0], "-webkit-flex") == 0) {
     words[0] = "flex";
@@ -867,9 +914,20 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
   if (!st->read_only) {
     st->style->item_container = display_makes_items(words, nw) || (is_contents && parent_makes_items);
   }
-  /* blockification (Display 3, 2.7): a floated, absolutely positioned or root box, and a flex or grid item */
+  /* blockification (Display 3, 2.7): a floated, absolutely positioned or root box, and a flex or grid item. MathML Core: "The float property does not create floating of elements whose
+     parent's computed display value is block math or inline math, and does not take them out-of-flow", so a float there is no reason to blockify. */
+  bool parent_is_math = false;
+  if (st->parent && cc->pid[CSS_P_DISPLAY]) {
+    const char * pw[3] = {NULL, NULL, NULL};
+    size_t pn = 0;
+    if (display_words(gmark_css_value_set_root(st->parent->vals[cc->pid[CSS_P_DISPLAY] - 1]), pw, &pn)) {
+      for (size_t i = 0; i < pn; i++) {
+        parent_is_math = parent_is_math || strcmp(pw[i], "math") == 0;
+      }
+    }
+  }
   bool blockify = st->parent == NULL;
-  if (!blockify && cc->pid[CSS_P_FLOAT]) {
+  if (!blockify && cc->pid[CSS_P_FLOAT] && !parent_is_math) {
     const GMARK_CSS_Value * f = css_st_root(st, cc->pid[CSS_P_FLOAT]);
     blockify = f && f->kind == GMARK_CSS_VAL_KEYWORD && !kw(f, "none");
   }
@@ -959,6 +1017,9 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
           return emit_keyword(st, turned && flows ? "flow-root" : "block", out);
         }
       }
+    }
+    if (converted_row) {
+      return emit_keyword(st, words[0], out);
     }
     *out = gmark_css_value_set_retain(src);
     return GMARK_CSS_OK;

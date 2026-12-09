@@ -67,6 +67,8 @@ INVENTORY_DEFAULT = os.path.join(HERE, "modules_ua_inventory.tsv")
 DRAFT_PINS = ("DRAFTS_SHA256", "HOUDINI_SHA256")
 COMMIT_FILE = os.path.join(HERE, "HTML_COMMIT")
 SHA_FILE = os.path.join(HERE, "HTML_SHA256")
+MATHML_DEFAULT = os.path.join(ROOT, "third_party", "css", "mathml-core", "spec.html")
+MATHML_SHA_FILE = os.path.join(HERE, "MATHML_SHA256")
 
 NAMESPACE = '@namespace "http://www.w3.org/1999/xhtml";'
 SECTION_START = '<h2 split-filename="rendering" id="rendering">'
@@ -82,7 +84,7 @@ EXPECTED = {"standard": 19, "quirks": 5, "iso-8859-8": 1, "presentational-hints"
 # ---- the rules the CSS drafts state for a user agent's sheet ----------------------------------------------------------------------------------------------------------------------
 
 MODULES_ENUM = "GMARK_CSS_HTML_UA_CSS_MODULES"
-MODULES_NAMESPACES = '@namespace html "http://www.w3.org/1999/xhtml";\n@namespace svg "http://www.w3.org/2000/svg";\n'
+MODULES_NAMESPACES = '@namespace html "http://www.w3.org/1999/xhtml";\n@namespace svg "http://www.w3.org/2000/svg";\n@namespace math "http://www.w3.org/1998/Math/MathML";\n'
 DISPOSITIONS = ("sheet", "informative", "not-a-rule", "unstated", "open-issue", "in-html-sheet", "predefined-data", "not-implemented", "unvetted")
 
 # A line of a draft that speaks of a user agent's style sheet: the denominator of the inventory.
@@ -180,7 +182,48 @@ def block_after(name, text, at):
     return css
 
 
-def modules_sheet(drafts, rows):
+def load_mathml(path):
+    """The text of the pinned MathML Core, hashing as pinned (tools/css/MATHML_SHA256)."""
+    with open(MATHML_SHA_FILE, encoding="utf-8") as f:
+        pinned = next(l.split()[0] for l in f if l.strip() and not l.startswith("#"))
+    with open(path, "rb") as f:
+        raw = f.read()
+    got = hashlib.sha256(raw).hexdigest()
+    if got != pinned:
+        raise Refusal("%s hashes to %s, pinned %s (tools/css/MATHML_SHA256)" % (path, got, pinned))
+    return raw.decode("utf-8")
+
+
+# The sentences of MathML Core that state the user-agent rules for MathML elements. Its style sheet is an include of the page that the pin does not carry, so the rules are written from
+# these sentences, each of which must be there as it was read.
+MATHML_SENTENCES = (
+    "For the <math> root, it is equal to inline math or block math according to the value of the [^math/display^] attribute.",
+    "If the display attribute is absent or has an invalid value, the User Agent stylesheet treats it the same as inline.",
+    "For Tabular MathML elements [^mtable^], [^mtr^], [^mtd^] it is respectively equal to inline-table, table-row and table-cell.",
+    "For all but the first children of the [^maction^] and [^semantics^] elements, it is equal to none.",
+    "For all the other MathML elements it is equal to block math.",
+    "In particular, this adds !important rules to force writing mode to horizontal-lr on all MathML elements.",
+)
+
+
+def mathml_rules(text):
+    """The rules of MathML Core's prose for the user-agent sheet: the default `display` of MathML elements and the writing mode they are forced to."""
+    words = " ".join(html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<!--.*?-->", "", text, flags=re.S))).split())
+    for sentence in MATHML_SENTENCES:
+        if words.count(sentence) != 1:
+            raise Refusal("a sentence of MathML Core that the rules of its elements were written from is not there: %r" % sentence[:70])
+    # `horizontal-lr` is the page's old name for the horizontal writing mode; the keyword of Writing Modes is `horizontal-tb`
+    return ("/* mathml-core: the user-agent sheet of MathML elements, which the page states in prose (its style sheet is an include of the page) */\n"
+            "math|* { display: block math; writing-mode: horizontal-tb !important; }\n"
+            "math|math { display: inline math; }\n"
+            "math|math[display=\"block\" i] { display: block math; }\n"
+            "math|mtable { display: inline-table; }\n"
+            "math|mtr { display: table-row; }\n"
+            "math|mtd { display: table-cell; }\n"
+            "math|maction > :not(:first-child), math|semantics > :not(:first-child) { display: none; }\n")
+
+
+def modules_sheet(drafts, rows, mathml=None):
     """(the text of the sheet, the number of its blocks, the number of found lines)."""
     claimed = [0] * len(rows)
     found = 0
@@ -212,6 +255,8 @@ def modules_sheet(drafts, rows):
                 raise Refusal("%s: the selector %r is not in the block as it was read" % (r["draft"], written))
             css = css.replace(written, meant).lstrip("\n")
         bodies.append("/* %s: %s */\n%s" % (r["draft"][:-3], r["note"], css))
+    if mathml is not None:
+        bodies.append(mathml_rules(mathml))
     return MODULES_NAMESPACES + "\n" + "\n".join(bodies), len(bodies), found
 
 
@@ -484,7 +529,7 @@ def carray(text):
 
 def render(commit, digest, blocks, text, modules=None):
     if modules is None:
-        modules = modules_sheet(load_drafts(DRAFTS_DEFAULT), read_inventory(INVENTORY_DEFAULT))
+        modules = modules_sheet(load_drafts(DRAFTS_DEFAULT), read_inventory(INVENTORY_DEFAULT), load_mathml(MATHML_DEFAULT))
     made = sheets(blocks, details_content_rules(text), input_text_state_rule(text))
     margins = default_margin_elements(text)
     summaries = default_summary(blocks)
@@ -505,7 +550,7 @@ def render(commit, digest, blocks, text, modules=None):
  * @file
  *
  * GENERATED by tools/css/gen-html-ua-sheet.py from the Rendering section of the HTML Standard (whatwg/html, `source`, SHA-256 %s) and,
- * for GMARK_CSS_HTML_UA_CSS_MODULES, from the pinned CSS drafts that tools/css/modules_ua_inventory.tsv names. Do not edit.
+ * for GMARK_CSS_HTML_UA_CSS_MODULES, from the pinned CSS drafts that tools/css/modules_ua_inventory.tsv names and the pinned MathML Core. Do not edit.
  *
  * Regenerate with:  tools/css/gen-html-ua-sheet.py
  * Verify with:      make check-css-html-ua
@@ -593,6 +638,23 @@ def controls(source):
 
     drafts = load_drafts(DRAFTS_DEFAULT)
     rows = read_inventory(INVENTORY_DEFAULT)
+    mathml = load_mathml(MATHML_DEFAULT)
+    def broken(pattern, replacement):
+        changed = re.sub(pattern, replacement, mathml, count=1)
+        if changed == mathml:
+            raise Refusal("control not built: %r is not in MathML Core" % pattern)
+        return mathml_rules(changed)
+    expect("a MathML sentence about the default display gone", lambda: broken(r"For\s+all\s+the\s+other", "For all other"), "is not there")
+    expect("a MathML sentence about the tables that changed", lambda: broken(r"respectively\s+equal", "respectively set"), "is not there")
+    expect("a MathML sentence about the writing mode gone", lambda: broken(r"rules\s+to\s+force", "rules to keep"), "is not there")
+
+    def mathml_hashed():
+        with tempfile.TemporaryDirectory() as d:
+            copy = os.path.join(d, "spec.html")
+            with open(copy, "wb") as f:
+                f.write(mathml.encode("utf-8") + b"!")
+            load_mathml(copy)
+    expect("a MathML Core that does not hash as pinned", mathml_hashed, "hashes to")
 
     def with_draft(name, old, new):
         if old not in drafts[name]:
@@ -650,7 +712,7 @@ def main():
     try:
         commit, digest, text = load(args.source)
         blocks = extract(text)
-        modules = modules_sheet(load_drafts(DRAFTS_DEFAULT), read_inventory(INVENTORY_DEFAULT))
+        modules = modules_sheet(load_drafts(DRAFTS_DEFAULT), read_inventory(INVENTORY_DEFAULT), load_mathml(MATHML_DEFAULT))
         table = render(commit, digest, blocks, text, modules)
     except (Refusal, OSError) as e:
         sys.stderr.write("gen-html-ua-sheet: %s\n" % e)

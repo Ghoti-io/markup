@@ -95,7 +95,7 @@ TEST(CssHtmlUa, TheTextOfEveryKindIsTheStandardsAndBeginsWithTheXhtmlNamespace) 
       EXPECT_EQ(std::string(text, 13), ":host summary") << k;
     }
     else if (k == GMARK_CSS_HTML_UA_CSS_MODULES) {
-      EXPECT_EQ(std::string(text).find("@namespace html \"http://www.w3.org/1999/xhtml\";\n@namespace svg \"http://www.w3.org/2000/svg\";\n\n"), 0u) << "the drafts' rules are of HTML, of SVG and of any element";
+      EXPECT_EQ(std::string(text).find("@namespace html \"http://www.w3.org/1999/xhtml\";\n@namespace svg \"http://www.w3.org/2000/svg\";\n@namespace math \"http://www.w3.org/1998/Math/MathML\";\n\n"), 0u) << "the drafts' rules are of HTML, of SVG, of MathML and of any element";
     }
     else {
       EXPECT_EQ(std::string(text, 44), "@namespace \"http://www.w3.org/1999/xhtml\";\n\n") << k;
@@ -125,7 +125,7 @@ TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_DETAILS_SHADOW), 1u);
   // tools/css/modules_ua_inventory.tsv: the rows of the CSS drafts that are in the sheet
-  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 8u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 9u);
 }
 
 TEST(CssHtmlUa, ThePinIsACommitAndTheHashOfTheFileItNames) {
@@ -186,10 +186,10 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
 }
 
 /* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 344, 9, 49, 203,
-   21, 2 and 50 (the seventh the sheet of the CSS modules), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+   21, 2 and 58 (the seventh the sheet of the CSS modules), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 50};
+  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 58};
   const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
@@ -364,6 +364,40 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesHoldsTheGlobalViewTransitionStyleSheet) {
   ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
   gmark_css_sheet_free(sheet);
   EXPECT_EQ(m.value("#h", "view-transition-name"), "none");
+}
+
+/* MathML Core: "For the <math> root, it is equal to inline math or block math according to the value of the display attribute", "For all the other MathML elements it is equal to block math",
+   `inline-table`, `table-row` and `table-cell` for `mtable`, `mtr` and `mtd`, and `none` "For all but the first children of the maction and semantics elements"; the sheet also "adds !important
+   rules to force writing mode to horizontal-lr on all MathML elements". Chromium 156 computes the same (its `math` root is `math`, an `mtable` is a `table` there, since it blockifies the children
+   of a math box, which the page does not say); Firefox 158 computes `inline` for all and does not take the values. */
+TEST(CssHtmlUa, TheSheetOfTheCssModulesGivesMathMLElementsTheirDisplayAndHorizontalWritingMode) {
+  Cs m("<!DOCTYPE html><html><body>"
+       "<math id=m><mrow id=r style='writing-mode:vertical-rl'><mi id=i>x</mi></mrow><mtable id=tb><mtr id=tr><mtd id=td><mi>a</mi></mtd></mtr></mtable>"
+       "<maction id=ma><mi id=ma1>a</mi><mi id=ma2>b</mi><mi id=ma3>c</mi></maction><semantics id=se><mi id=s1>a</mi><annotation id=an>t</annotation></semantics><foo id=unk></foo></math>"
+       "<math id=m2 display=block></math><math id=m3 display=BLOCK></math><math id=m4 display=inline></math><math id=m5 display=foo></math>"
+       "<div id=d style='writing-mode:vertical-rl'></div></body></html>");
+  EXPECT_EQ(m.value("#m", "display"), "inline") << "no sheet of the library's is registered";
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#m", "display"), "math");
+  for (const char * id : {"#r", "#i", "#ma", "#ma1", "#se", "#s1", "#unk"}) {
+    EXPECT_EQ(m.value(id, "display"), "block math") << id;
+  }
+  EXPECT_EQ(m.value("#tb", "display"), "inline-table");
+  EXPECT_EQ(m.value("#tr", "display"), "table-row");
+  EXPECT_EQ(m.value("#td", "display"), "table-cell");
+  EXPECT_EQ(m.value("#ma2", "display"), "none");
+  EXPECT_EQ(m.value("#ma3", "display"), "none");
+  EXPECT_EQ(m.value("#an", "display"), "none");
+  EXPECT_EQ(m.value("#m2", "display"), "block math");
+  EXPECT_EQ(m.value("#m3", "display"), "block math") << "ASCII case-insensitively";
+  EXPECT_EQ(m.value("#m4", "display"), "math");
+  EXPECT_EQ(m.value("#m5", "display"), "math") << "an invalid value is inline";
+  EXPECT_EQ(m.value("#r", "writing-mode"), "horizontal-tb") << "an !important rule of the user-agent origin beats the author's style attribute";
+  EXPECT_EQ(m.value("#d", "writing-mode"), "vertical-rl") << "only MathML elements";
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(sheet);
+  EXPECT_EQ(m.value("#r", "writing-mode"), "vertical-rl");
 }
 
 /* CSS Ruby 1, Appendix A.1, beside the Rendering section's `ruby`, `rt` and `rp` rules. Firefox 158.0.1 gives the same for `rb`, `rt` and `rtc` but for the zh-TW annotation inside a container,

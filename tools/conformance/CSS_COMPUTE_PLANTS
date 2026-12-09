@@ -31,3 +31,11 @@ math-stays-math-off-mathml	css_compute_algo.c	if (inner == 6 && math_is_flow(st)
 math-is-flow-on-mathml-too	css_compute_algo.c	  return !found || !ns_is(&ns, MATHML_NS);	  return true;	box
 math-on-a-pseudo-element-of-mathml-stays	css_compute_algo.c	static bool math_is_flow(css_state * st) {\n  if (st->of_pseudo) {	static bool math_is_flow(css_state * st) {\n  if (false) {	box
 math-alone-is-a-block	css_compute_algo.c	{"math", OUT_INLINE, 6, false}	{"math", OUT_BLOCK, 6, false}	compute,box
+mtable-math-is-not-a-table	css_compute_algo.c	    else if (tab == 'T') {	    else if (tab == 'T' && 0) {	box
+mtr-math-is-not-a-row	css_compute_algo.c	    if (tab == 'R' || tab == 'D') {	    if (tab == 'D') {	box
+mtd-math-is-not-a-cell	css_compute_algo.c	words[0] = tab == 'R' ? "table-row" : "table-cell";	words[0] = "table-row";	box
+tabular-conversion-ignores-the-display-kind	css_compute_algo.c	const char tab = math_display ? math_tabular(st) : 0;	const char tab = math_tabular(st);	box
+tabular-row-keeps-the-specified-display	css_compute_algo.c	    if (converted_row) {\n      return emit_keyword(st, words[0], out);\n    }\n		box
+tabular-names-match-in-any-namespace	css_compute_algo.c	!found_ns || !ns_is(&ns, MATHML_NS) ||\n      gmark_css_element_get_local_name	!found_ns ||\n      gmark_css_element_get_local_name	box
+a-float-under-math-blockifies	css_compute_algo.c	if (!blockify && cc->pid[CSS_P_FLOAT] && !parent_is_math) {	if (!blockify && cc->pid[CSS_P_FLOAT]) {	box
+any-parent-is-math	css_compute_algo.c	parent_is_math = parent_is_math || strcmp(pw[i], "math") == 0;	parent_is_math = true;	box
