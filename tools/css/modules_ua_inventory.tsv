@@ -81,6 +81,7 @@ css-ui-4.bs	provided by the same UA stylesheet	not-a-rule	advice to authors
 css-ui-4.bs	Issue: Documenting what UAs need to put	open-issue	CSS UI
 css-ui-4.bs	<h2 class="no-num" id="default-style-sheet">	informative	Appendix E is informative
 css-ui-4.bs	Appendix E: Default style sheet additions	informative	Appendix E
+css-viewport-1.bs	<li>Created UA stylesheets section.	not-a-rule	a changelog (the draft has no such section now)
 cssom-1.bs	Default-Style	not-a-rule	an HTTP header
 mediaqueries-5.bs	in all stylesheets applied to an	not-a-rule	preference overrides
 mediaqueries-5.bs	* Removed the user agent style sheet rule	not-a-rule	a changelog: there is no rule for inverted-colors
