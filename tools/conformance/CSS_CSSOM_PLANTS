@@ -694,3 +694,5 @@ cq-inline-axis-not-the-elements	css_compute_units.c	inline_axis = vertical ? GMA
 flow-not-computed-for-a-unit	css_compute_units.c	if (logical && !css_st_flow_ready(st)) {	if (0 && logical && !css_st_flow_ready(st)) {	containerunits
 size-feature-axis-not-the-containers	css_media_eval.c	horizontal = (unit == GMARK_CSS_UNIT_CQI) == u->view->inline_horizontal;	horizontal = unit == GMARK_CSS_UNIT_CQI;	containerunits
 size-feature-axis-not-reported	css_media_eval.c	u->view->reads_flow(u->view->cq_user);		containerunits
+read-report-freed-with-the-compute-context	cssom_computed.c	  if (cs->call_init) {\n    css_cq_call_forget_memo(&cs->call);\n    css_cq_call_forget_memo(&cs->unit_call);\n  }\n  cs->pair_valid = false;	  if (cs->call_init) {\n    gmark_css_condition_call_free(&cs->call);\n    css_cq_call_forget_memo(&cs->unit_call);\n  }\n  cs->pair_valid = false;	containerunits
+handed-out-context-freed-when-replaced	cssom_computed.c	  if (cs->own && cs->own_exported && cs->nretired < cs->retired_cap) {	  if (cs->own && cs->own_exported && cs->nretired > cs->retired_cap) {	atproperty

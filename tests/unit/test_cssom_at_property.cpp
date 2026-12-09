@@ -465,6 +465,34 @@ TEST(CssomAtProperty, AContextHandedToAConditionsObjectSurvivesAChangeOfTheRegis
   gmark_cssom_sheet_release(sh);
 }
 
+/* a replacement by the caller keeps the handed-out context too, with the functions it borrows, which a later change of the `@function` rules would otherwise free under it */
+TEST(CssomAtProperty, AContextHandedToAConditionsObjectSurvivesAReplacementAndAChangeOfTheFunctions) {
+  Cs m(page("@function --five() { result: 5px } #b { --y: --five() }"));
+  EXPECT_EQ(m.value("#b", "--y"), "5px");
+  GMARK_CSS_Container_Interface first;
+  ASSERT_EQ(gmark_cssom_document_container_interface(m.d(), &first), GMARK_CSS_OK);
+  ASSERT_NE(first.compute_context, nullptr);
+  auto compute = [&] {
+    GMARK_CSS_Computed_Style * style = nullptr;
+    GMARK_CSS_Style_Options so = gmark_css_style_options_default();
+    GMARK_CSS_Compute_Result res;
+    std::memset(&res, 0, sizeof res);
+    EXPECT_EQ(gmark_css_style_compute(first.compute_context, m.handle("#b"), nullptr, nullptr, 0, &so, &style, &res), GMARK_CSS_OK);
+    gmark_css_computed_free(style);
+  };
+  ASSERT_EQ(gmark_cssom_document_set_compute_context(m.d(), nullptr), GMARK_CSS_OK);
+  compute();   /* the sanitizers see a use after free here and below */
+  EXPECT_EQ(m.value("#b", "--y"), "5px");
+  GMARK_CSS_Container_Interface second;
+  ASSERT_EQ(gmark_cssom_document_container_interface(m.d(), &second), GMARK_CSS_OK);
+  EXPECT_NE(second.compute_context, first.compute_context);
+  GMARK_CSSOM_Sheet * sh = m.sheet(m.el("#s"));
+  ASSERT_EQ(gmark_cssom_sheet_delete_rule(sh, 0, nullptr), GMARK_CSS_OK);
+  gmark_cssom_sheet_release(sh);
+  EXPECT_NE(m.value("#b", "--y"), "5px") << "the function is gone";
+  compute();
+}
+
 /* A consumer with an environment of its own (a viewport, a palette) gives it to the document, which makes its context with it and with the registrations of the rules: the environment's
    callbacks are the caller's, and the registrations are the document's. */
 TEST(CssomAtProperty, ADocumentMadeWithAnEnvironmentComputesItsOwnContextInThatEnvironmentWithTheRules) {

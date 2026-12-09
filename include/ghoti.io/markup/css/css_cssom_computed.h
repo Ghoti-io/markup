@@ -431,7 +431,8 @@ GMARK_API GMARK_CSS_Status gmark_cssom_computed_failure(const GMARK_CSSOM_Docume
  * Pass the result as GMARK_CSS_Conditions_Options::container of the conditions object the document evaluates with, then give the document that object
  * (gmark_cssom_document_set_conditions()); a `@container` rule, `if(style())` and a `cq*` unit are then answered from the styles the document computes and the boxes `content_box` gives
  * (see "Container query lengths" above). The conditions object
- * copies the struct, so `compute_context` is the one at the time of the call: make the interface again (and give the document the new conditions object) after replacing the compute context.
+ * copies the struct, so `compute_context` is the one at the time of the call: make the interface again (and give the document the new conditions object) after replacing the compute context. A context
+ * the document made and handed out this way stays alive until the document goes, whatever replaces it, so a conditions object that still holds it is never left with a freed one.
  *
  * `computed_style` returns **the style the document has already computed** for the element in the state of the tree it is computing, and NULL for one it has not (the library asks
  * for the ancestors of the element it is styling, which the chain of a read computes first) or no longer holds (the cache is bounded, GMARK_CSSOM_Config::max_cached_styles).
@@ -448,7 +449,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_container_interface(GMARK_CSSOM_
  *   container, and how, through an `@container` condition, a `style()` query or a `cq*` unit.
  *
  * Turning it on starts an empty report and drops the cached styles, so that every style read afterwards is in it; turning it on again starts again. The report only grows until then: a change of the
- * tree, of a sheet or of a container does not clear it, so it may name an element that no longer reads (or one the caller has since released: its handles are identities to compare), and it never
+ * tree, of a sheet (its `@property` and `@function` rules included), of the compute context (gmark_cssom_document_set_compute_context()) or of a container does not clear it, so it may name an element that no longer reads (or one the caller has since released: its handles are identities to compare), and it never
  * leaves a reader out. One difference from the report of a caller's own call: a pseudo-element's reads are lines of its element, with `pseudo` NULL.
  *
  * With a `container_size` callback of the caller's own that does not go through gmark_css_container_environment_size(), a unit's reader is reported with GMARK_CSS_CONTAINER_READ_UNNAMED.

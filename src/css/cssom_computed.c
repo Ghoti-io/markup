@@ -48,6 +48,7 @@
 #include "cssom_computed_internal.h"
 #include "cssom_doc_internal.h"
 #include "css_element_internal.h"
+#include "css_fndef.h"
 #include "css_html_ua_internal.h"
 
 #define DEFAULT_MAX_CACHED_STYLES 65536u
@@ -391,15 +392,32 @@ static void flush_released(css_core * core, css_cmps * cs) {
   cs->nreleased = 0;
 }
 
-static void session_free_contexts(css_cmps * cs) {
+/// Drop what was made for the styles of the context in use: the match context and the memos of the container queries. The dependency report of `call` is not one of them: it is the caller's
+/// until it is turned off or started again (gmark_cssom_document_track_container_reads()), whatever happens to the context.
+static void session_drop_memos(css_cmps * cs) {
   gmark_css_selector_match_context_free(cs->match);
   cs->match = NULL;
   if (cs->call_init) {
-    gmark_css_condition_call_free(&cs->call);
-    gmark_css_condition_call_free(&cs->unit_call);
-    cs->call_init = false;
+    css_cq_call_forget_memo(&cs->call);
+    css_cq_call_forget_memo(&cs->unit_call);
   }
   cs->pair_valid = false;
+}
+
+/// Let go of the context the document made, which borrows `functions`. One that was handed out (gmark_cssom_document_container_interface()) is kept until the document goes, with its functions:
+/// a conditions object may hold it. The room for that was reserved when it was handed out, so this cannot fail.
+static void session_drop_own(css_cmps * cs, GMARK_CSS_Function_Set * functions) {
+  if (cs->own && cs->own_exported && cs->nretired < cs->retired_cap) {
+    cs->retired[cs->nretired].ctx = cs->own;
+    cs->retired[cs->nretired].fns = css_function_set_hold(functions);
+    cs->nretired++;
+  }
+  else {
+    gmark_css_compute_context_free(cs->own);
+  }
+  cs->own = NULL;
+  cs->own_exported = false;
+  cs->ctx = NULL;
 }
 
 void css_computed_teardown(css_core * core) {
@@ -427,13 +445,10 @@ void css_computed_teardown(css_core * core) {
     comp_detach(core, cs, d);
   }
   cs->dv_valid = false;
-  session_free_contexts(cs);
+  session_drop_memos(cs);
   gmark_css_selector_list_free(cs->details_content);
   cs->details_content = NULL;
-  gmark_css_compute_context_free(cs->own);
-  cs->own = NULL;
-  cs->own_exported = false;
-  cs->ctx = NULL;
+  session_drop_own(cs, core->fns);
 }
 
 void css_computed_teardown_soon(css_core * core) {
@@ -451,6 +466,10 @@ void css_computed_free(css_core * core) {
     return;
   }
   css_computed_teardown(core);
+  if (cs->call_init) {
+    gmark_css_condition_call_free(&cs->call);
+    gmark_css_condition_call_free(&cs->unit_call);
+  }
   for (size_t i = 0; i < cs->nretired; i++) {
     gmark_css_compute_context_free(cs->retired[i].ctx);
     gmark_css_function_set_free(cs->retired[i].fns);
@@ -480,11 +499,8 @@ GMARK_CSS_Status gmark_cssom_document_set_compute_context(GMARK_CSSOM_Document *
   for (GMARK_CSSOM_Decl * d = cs->all_head; d; d = d->comp->all_next) {
     d->comp->valid = false;
   }
-  session_free_contexts(cs);
-  gmark_css_compute_context_free(cs->own);
-  cs->own = NULL;
-  cs->own_exported = false;
-  cs->ctx = NULL;
+  session_drop_memos(cs);
+  session_drop_own(cs, core->fns);
   cs->cepoch++;
   return GMARK_CSS_OK;
 }
@@ -492,6 +508,7 @@ GMARK_CSS_Status gmark_cssom_document_set_compute_context(GMARK_CSSOM_Document *
 void css_computed_properties_changed(css_core * core, GMARK_CSS_At_Property_Set * props, GMARK_CSS_Function_Set * fns) {
   GMARK_CSS_At_Property_Set * old = core->props == props ? NULL : core->props;
   GMARK_CSS_Function_Set * old_fns = core->fns == fns ? NULL : core->fns;
+  GMARK_CSS_Function_Set * const borrowed = core->fns;   /* what a context of the document's own was made with */
   core->props = props;
   core->fns = fns;
   css_cmps * cs = core->cs;
@@ -506,26 +523,13 @@ void css_computed_properties_changed(css_core * core, GMARK_CSS_At_Property_Set 
   for (GMARK_CSSOM_Decl * d = cs->all_head; d; d = d->comp->all_next) {
     d->comp->valid = false;
   }
-  session_free_contexts(cs);
+  session_drop_memos(cs);
   if (cs->own) {
     core->counters.property_context_rebuilds++;
-    if (cs->own_exported && cs->nretired < cs->retired_cap) {
-      /* a conditions object may hold the context (gmark_cssom_document_container_interface()): it stays valid, with the functions it borrows, until the document goes; the room was
-         reserved when it was handed out */
-      cs->retired[cs->nretired].ctx = cs->own;
-      cs->retired[cs->nretired].fns = old_fns;
-      cs->nretired++;
-      old_fns = NULL;
-    }
-    else {
-      gmark_css_compute_context_free(cs->own);
-    }
   }
+  session_drop_own(cs, borrowed);
   gmark_css_at_property_set_free(old);
   gmark_css_function_set_free(old_fns);
-  cs->own = NULL;
-  cs->own_exported = false;
-  cs->ctx = NULL;
   cs->cepoch++;
 }
 

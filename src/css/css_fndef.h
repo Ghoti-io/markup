@@ -41,6 +41,10 @@
 extern "C" {
 #endif
 
+/// One holder more of a set that something borrows (a compute context kept after its document replaced it): each holder gives it back with gmark_css_function_set_free(), and the set goes with
+/// the last. Not thread-safe: a set of a document is the document's thread's. Returns `set` (NULL is NULL).
+GMARK_CSS_Function_Set * css_function_set_hold(GMARK_CSS_Function_Set * set);
+
 /// One parameter: its name, its type compiled (when it has one) and its default as text.
 typedef struct {
   char * name;                     ///< `--name`, NUL-terminated.

@@ -84,6 +84,7 @@ struct GMARK_CSS_Function_Set {
   size_t work;
   uint32_t context;            ///< The tree-scope context of the rules collected next (gmark_css_function_set_context()).
   uint32_t home;               ///< The tree scope an `@apply` that is given this set is in (gmark_css_function_set_home()).
+  size_t held;                 ///< Holders beside the owner (css_function_set_hold()).
   lreg * lregs;                ///< The layer registries, one for each context that had a sheet read: "Cascade layers are scoped to their origin and context".
   size_t nlregs, caplregs;
   scope_link * links;          ///< The nesting of the contexts that have a host in another one, by context.
@@ -147,8 +148,19 @@ void css_fn_def_free(css_fn_def * d) {
   gmark_allocator_free(&a, d);
 }
 
+GMARK_CSS_Function_Set * css_function_set_hold(GMARK_CSS_Function_Set * s) {
+  if (s) {
+    s->held++;
+  }
+  return s;
+}
+
 void gmark_css_function_set_free(GMARK_CSS_Function_Set * s) {
   if (!s) {
+    return;
+  }
+  if (s->held) {
+    s->held--;
     return;
   }
   GMARK_Allocator a = s->alloc;

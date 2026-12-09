@@ -531,6 +531,36 @@ TEST(CssomContainerUnits, TheDocumentReportsWhoReadWhichContainer) {
   EXPECT_EQ(gmark_cssom_document_container_reads(p.d(), nullptr), GMARK_CSS_E_INVALID);
 }
 
+/* The report is the caller's until it is turned off, and a compute context made again (a change of the `@property` rules, a context given or taken back) is not that. */
+TEST(CssomContainerUnits, TheReportOutlivesTheComputeContext) {
+  Page p(html("#o { container-type: size } #t { width: 1cqw } #u { height: 1cqh }", "<div id=o><div id=t></div><div id=u></div></div>"));
+  p.size("#o", 800, 600);
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+  EXPECT_EQ(p.of("#t", "width"), "8px");
+  EXPECT_EQ(report(p.d()).size(), 1u);
+  GMARK_CSSOM_Sheet * sheet = p.sheet(p.el("style"));
+  ASSERT_NE(sheet, nullptr);
+  const char * rule = "@property --x { syntax: '<length>'; inherits: false; initial-value: 1px }";
+  ASSERT_EQ(gmark_cssom_sheet_insert_rule(sheet, rule, std::strlen(rule), 0, nullptr, nullptr), GMARK_CSS_OK);
+  gmark_cssom_sheet_release(sheet);
+  EXPECT_EQ(p.of("#u", "height"), "6px");
+  EXPECT_EQ(p.dc().property_context_rebuilds, 1u) << "the context was made again";
+  std::vector<Line> lines = report(p.d());
+  EXPECT_EQ(kinds_of(lines, p.handle("#t"), p.handle("#o")), GMARK_CSS_CONTAINER_READ_UNIT) << "read before the change";
+  EXPECT_EQ(kinds_of(lines, p.handle("#u"), p.handle("#o")), GMARK_CSS_CONTAINER_READ_UNIT) << "read after it";
+  GMARK_CSS_Compute_Options options = gmark_css_compute_options_default();
+  options.elements = gmark_css_markup_interface(p.page->adapter);
+  GMARK_CSS_Compute_Context * mine = nullptr;
+  ASSERT_EQ(gmark_css_compute_context_new(R(), nullptr, &options, &mine, nullptr), GMARK_CSS_OK);
+  for (const GMARK_CSS_Compute_Context * given : {static_cast<const GMARK_CSS_Compute_Context *>(mine), static_cast<const GMARK_CSS_Compute_Context *>(nullptr)}) {
+    ASSERT_EQ(gmark_cssom_document_set_compute_context(p.d(), given), GMARK_CSS_OK);
+    EXPECT_EQ(report(p.d()).size(), lines.size()) << "before any read in the new context";
+    EXPECT_EQ(p.of("#t", "width"), "8px");
+    EXPECT_EQ(report(p.d()).size(), lines.size());
+  }
+  gmark_css_compute_context_free(mine);
+}
+
 /* The cache is bounded; a style of an ancestor that was evicted must not stop the ancestor being a container. */
 TEST(CssomContainerUnits, ASmallStyleCacheKeepsTheContainers) {
   for (size_t bound : {1, 2, 3}) {
