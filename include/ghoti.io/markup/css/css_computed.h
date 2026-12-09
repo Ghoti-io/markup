@@ -497,6 +497,43 @@ GMARK_API GMARK_CSS_Flow gmark_css_computed_flow(const GMARK_CSS_Computed_Style 
  */
 GMARK_API double gmark_css_computed_effective_zoom(const GMARK_CSS_Computed_Style * style);
 
+/** @brief The grouping property values of a computed style (CSS Transforms 2, "Grouping property values"): a bit for each that is present (gmark_css_computed_grouping()). */
+typedef enum {
+  GMARK_CSS_GROUPING_OVERFLOW = 1u << 0,           ///< `overflow-x` or `overflow-y` other than `visible` or `clip`.
+  GMARK_CSS_GROUPING_OPACITY = 1u << 1,            ///< `opacity` less than 1.
+  GMARK_CSS_GROUPING_FILTER = 1u << 2,             ///< `filter` other than `none`.
+  GMARK_CSS_GROUPING_CLIP = 1u << 3,               ///< `clip` other than `auto`.
+  GMARK_CSS_GROUPING_CLIP_PATH = 1u << 4,          ///< `clip-path` other than `none`.
+  GMARK_CSS_GROUPING_ISOLATION = 1u << 5,          ///< `isolation: isolate`.
+  GMARK_CSS_GROUPING_MASK_IMAGE = 1u << 6,         ///< A layer of `mask-image` other than `none`.
+  GMARK_CSS_GROUPING_MASK_BORDER_SOURCE = 1u << 7, ///< `mask-border-source` other than `none`.
+  GMARK_CSS_GROUPING_MIX_BLEND_MODE = 1u << 8,     ///< `mix-blend-mode` other than `normal`.
+  GMARK_CSS_GROUPING_PAINT_CONTAINMENT = 1u << 9   ///< Paint containment that takes effect: `contain: paint`, `strict` or `content`, or `content-visibility: auto` or `hidden`.
+} GMARK_CSS_Grouping;
+
+/**
+ * @brief The grouping property values present on an element (CSS Transforms 2, "Grouping property values"): those that "require the user agent to create a flattened representation of the
+ *   descendant elements before they can be applied, and therefore force the element to have a used style of flat for preserve-3d". A bit of @ref GMARK_CSS_Grouping for each.
+ *
+ * Every one is a computed-value matter. `isolation` counts when it is `isolate` (Compositing 1 isolates the group of every stacking context, which is not the property's value). Paint
+ * containment counts where CSS Containment 2 lets it take effect: not on an element whose `display` is `none` or `contents`, an internal table box other than `table-cell`, an internal ruby
+ * box, or a non-atomic inline-level box, which `display: inline` is unless the element is replaced.
+ *
+ * @param style The computed style; NULL is 0.
+ * @param replaced Whether the element is a replaced element (its inline-level box is atomic).
+ */
+GMARK_API uint32_t gmark_css_computed_grouping(const GMARK_CSS_Computed_Style * style, bool replaced);
+
+/**
+ * @brief The used value of `transform-style` is `preserve-3d` (CSS Transforms 2: "Used value: flat if a grouping property is present, specified keyword otherwise"): its computed value is
+ *   `preserve-3d` and gmark_css_computed_grouping() is 0. Only then does the element establish or extend a 3D rendering context; the computed `preserve-3d` alone makes the stacking context
+ *   and the containing block for all descendants.
+ *
+ * @param style The computed style; NULL is false.
+ * @param replaced As for gmark_css_computed_grouping().
+ */
+GMARK_API bool gmark_css_computed_used_preserve_3d(const GMARK_CSS_Computed_Style * style, bool replaced);
+
 /** @brief Whether the style's box is a vertical legacy box: `display` was specified `-webkit-box` or `-webkit-inline-box` and `-webkit-box-orient` computes to `vertical`.
  *
  * It is the condition under which `continue: -webkit-legacy` takes effect (CSS Overflow 4; `-webkit-line-clamp` sets that value), and `display` alone cannot say it: a box of this kind whose

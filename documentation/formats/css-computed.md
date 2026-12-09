@@ -397,6 +397,40 @@ The results are the pinned calc-size-interpolation-expansion.html's except in tw
 - The text substitutes a nested basis where Chromium keeps the nesting. The two results are the same size.
 - The text keeps `(1 * size)`: Values 4's simplification multiplies out only a product of numeric values.
 
+## Motion paths and 3D
+
+The motion path properties (CSS Motion Path 1) compute as their definitions say, with lengths in px:
+
+- `offset-path` is `none`, a `ray()`, a `url()`, a `<basic-shape>` and/or a `<coord-box>`. A `ray()` has its angle in degrees, its default size and `at` position omitted, and a written
+  position computed. `xywh()` and `rect()` become `inset()`, and the `<coord-box>` is written after the shape.
+- `offset-distance` is a computed `<length-percentage>`.
+- `offset-position` is `normal`, `auto` or a computed `<position>`, and `offset-anchor` is `auto` or a computed `<position>`.
+- `offset-rotate` is an angle, optionally preceded by `auto` (`reverse` is `auto 180deg`).
+
+These are what Chromium 156 and Firefox 158 answer, with three exceptions where the pinned text decides against both:
+
+- A `path()` keeps its fill rule.
+- A `url()` keeps its `<coord-box>`.
+- An `ellipse()` that mixes an extent and a length is refused (Images 4's `<radial-size>`).
+
+What happens at used-value time is the layout's job:
+
+- the default path when only a `<coord-box>` is given ("inset(0 round X), where X is the value of 'border-radius' on the element that establishes the containing block");
+- `path("m 0 0")` for a `url()` that names no shape element;
+- the offset starting position used as a shape's omitted `at <position>`.
+
+`perspective` is `none` or a px length, and `perspective-origin` is a computed `<position>`. The `getComputedStyle()` of a laid-out box reports the used length pair, which this layer does
+not.
+
+`transform-style` computes to the keyword written. A computed `preserve-3d` makes a stacking context and a containing block for all descendants. Its **used** value is `flat` when a
+grouping property value is present (CSS Transforms 2, "Grouping property values"), and every one of those is a computed-value matter:
+
+- `gmark_css_computed_grouping()` returns which are present: `overflow`, `opacity`, `filter`, `clip`, `clip-path`, `isolation`, `mask-image`, `mask-border-source`, `mix-blend-mode`,
+  and paint containment from `contain` or `content-visibility`, where paint containment takes effect.
+- `gmark_css_computed_used_preserve_3d()` returns whether the used value is still `preserve-3d`, the condition for making or extending a 3D rendering context.
+
+Both take whether the element is replaced, which the style cannot know. A replaced element's `display: inline` box is atomic, so paint containment applies to it.
+
 ## Blockification, inlinification, orthogonal flows and bidi isolation
 
 The computed `display` is the box type after CSS Display 3's automatic transformations (2.7), so a layout does not repeat them.

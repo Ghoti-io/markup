@@ -63,6 +63,9 @@ VIEWPORT = "third_party/css/drafts/css-viewport-1.bs"
 COMPUTED_H = "include/ghoti.io/markup/css/css_computed.h"
 CSSOM_CORE_H = "include/ghoti.io/markup/css/css_cssom_core.h"
 SIZING4 = "third_party/css/drafts/css-sizing-4.bs"
+TRANSFORMS2 = "third_party/css/drafts/css-transforms-2.bs"
+MOTION = "third_party/css/drafts/css-motion-1.bs"
+CONTAIN2 = "third_party/css/drafts/css-contain-2.bs"
 
 # (the pinned page, the sentence, the files that quote it)
 QUOTES = [
@@ -107,6 +110,11 @@ QUOTES = [
     (SIZING4, "evaluating any percentages normally (if they are definite) or against 0px (if they are not)", [COMPUTED_H, COMPUTED]),
     (SIZING4, "If this substitution would produce a value larger than an UA-defined limit, return failure", [COMPUTED, "tests/unit/test_css_calc_size.cpp"]),
     (SIZING4, "Sizing values can also be combined if one of them is an <size-keyword> and the other is a <length-percentage>", ["src/css/css_calc_size.c", "tests/unit/test_css_calc_size.cpp"]),
+    # motion paths, and the used value of transform-style
+    (TRANSFORMS2, "flat if a grouping property is present, specified keyword otherwise", [COMPUTED_H]),
+    (TRANSFORMS2, "require the user agent to create a flattened representation of the descendant elements before they can be applied", [COMPUTED_H]),
+    (CONTAIN2, "an internal ruby box or a non-atomic inline-level box", ["src/css/css_grouping.c", "tests/unit/test_css_motion_3d.cpp"]),
+    (MOTION, "inset(0 round X), where X is the value of 'border-radius' on the element that establishes the containing block", [COMPUTED]),
     # zoom, and the effective zoom of the computed style
     (VIEWPORT, "the product of its computed value of 'zoom' and all flat tree ancestors' computed values of 'zoom'", [COMPUTED_H, COMPUTED]),
     (VIEWPORT, "The used value for zoom is always its effective zoom", [COMPUTED_H, COMPUTED, "src/css/css_compute_algo.c"]),
