@@ -77,6 +77,34 @@ TEST(CssShapeCompute, XywhIsTheEquivalentInset) {
   });
 }
 
+// The rule is the <basic-shape-rect>'s, so it holds in every property whose grammar takes one: `object-view-box` ("none | <basic-shape-rect>", computed "specified keyword,
+// or computed <basic-shape> function") and `shape-inside` too, not only the four that take a whole <basic-shape>. The object-view-box values are Chromium 156's (Firefox 158
+// has no such property); the em is 16px here.
+TEST(CssShapeCompute, EveryPropertyThatTakesABasicShapeRectComputesItToInset) {
+  expect_all({
+      {"object-view-box", "rect(10px auto 20px 30px)", "inset(10px 0% calc(100% - 20px) 30px)"},
+      {"object-view-box", "rect(auto auto auto auto)", "inset(0%)"},
+      {"object-view-box", "rect(10% 20% 15% 12%)", "inset(10% 80% 85% 12%)"},
+      {"object-view-box", "rect(0px 1% auto 3% round 0 1px)", "inset(0px 99% 0% 3% round 0px 1px)"},
+      {"object-view-box", "rect(10px calc(100% - 20px) 2% 3em)", "inset(10px calc(0% + 20px) 98% 48px)"},
+      {"object-view-box", "rect(calc(10px + 1em) 50% auto 0 round 10%)", "inset(26px 50% 0% 0px round 10%)"},
+      {"object-view-box", "rect(10px auto 20px 30px round 1px 2px 3px 4px / 5px)", "inset(10px 0% calc(100% - 20px) 30px round 1px 2px 3px 4px / 5px)"},
+      {"object-view-box", "rect(0 0 0 0)", "inset(0px 100% 100% 0px)"},
+      {"object-view-box", "xywh(0px 1px 2% 3em)", "inset(1px 98% calc(100% - 49px) 0px)"},
+      {"object-view-box", "xywh(10px 20px 30px 25px round 0 1px)", "inset(20px calc(100% - 40px) calc(100% - 45px) 10px round 0px 1px)"},
+      {"object-view-box", "xywh(calc(10% + 5px) 0 50% 50% round 5px / 10px)", "inset(0px calc(40% - 5px) 50% calc(10% + 5px) round 5px / 10px)"},
+      {"object-view-box", "xywh(-10px -5% 200% 0px)", "inset(-5% calc(-100% + 10px) 105% -10px)"},
+      {"object-view-box", "xywh(1px 2px 3px 4px round 0px)", "inset(2px calc(100% - 4px) calc(100% - 6px) 1px)"},
+      {"object-view-box", "xywh(0 0 100% 100%)", "inset(0px 0% 0% 0px)"},
+      {"object-view-box", "inset(10px 10px round 5px)", "inset(10px round 5px)"},
+      {"object-view-box", "none", "none"},
+      {"shape-inside", "rect(1px 2px 3px 4px)", "inset(1px calc(100% - 2px) calc(100% - 3px) 4px)"},
+      {"shape-inside", "xywh(1px 2px 3px 4px round 2px)", "inset(2px calc(100% - 4px) calc(100% - 6px) 1px round 2px)"},
+      {"border-shape", "rect(10px auto 20px 30px)", "inset(10px 0% calc(100% - 20px) 30px)"},
+      {"border-shape", "xywh(1px 2px 3px 4px) content-box", "inset(2px calc(100% - 4px) calc(100% - 6px) 1px) content-box"},
+  });
+}
+
 // Four equal offsets of an inset() are written as one, as a specified inset() is ("the shortest form").
 TEST(CssShapeCompute, EqualInsetOffsetsAreOne) {
   expect_all({

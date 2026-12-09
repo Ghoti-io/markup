@@ -98,6 +98,7 @@ min-block-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percen
 min-height	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 min-inline-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 min-width	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
+object-view-box	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-shapes-1/: All <basic-shape-rect> functions compute to the equivalent inset() function.
 object-position	algorithm	POSITION	exact	-	as for background-position
 offset-anchor	algorithm	POSITION	exact	-	the auto keyword or a computed <position>
 offset-path	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-shapes-1/: All <basic-shape-rect> functions compute to the equivalent inset() function.
@@ -118,6 +119,7 @@ row-rule-inset-junction-start	by-type	-	exact	-	draft:https://drafts.csswg.org/c
 row-rule-width	algorithm	RULE_WIDTH	exact	-	list of absolute lengths, snapped as a border width
 scale	algorithm	SCALE	exact	-	the keyword none, or a list of 3 <number>s
 shape-image-threshold	algorithm	OPACITY	exact	-	specified number, clamped to the range [0,1]
+shape-inside	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-shapes-1/: All <basic-shape-rect> functions compute to the equivalent inset() function.
 shape-outside	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-shapes-1/: All <basic-shape-rect> functions compute to the equivalent inset() function.
 stop-color	by-type	-	exact	black	draft:https://www.w3.org/TR/SVG2/pservers.html: stop-color computed value: computed color
 stop-opacity	algorithm	OPACITY	exact	1	draft:https://www.w3.org/TR/SVG2/pservers.html: stop-opacity has the computed value of an opacity, a number clamped to 0 to 1

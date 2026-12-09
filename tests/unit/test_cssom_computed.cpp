@@ -49,6 +49,17 @@ TEST(CssomComputed, TheBoxShadowOfNoShadowIsNone) {
   EXPECT_EQ(get(a.d, "box-shadow"), "none");
 }
 
+/* getComputedStyle() of a <basic-shape-rect> is the equivalent inset() in every property that takes one (CSS Shapes 1: "All <basic-shape-rect> functions compute to the equivalent
+   inset() function"); the specified value keeps the function as written. Chromium 156 answers these (Firefox 158 has no object-view-box). */
+TEST(CssomComputed, ARectOrXywhReadsAsItsInsetInEveryPropertyThatTakesOne) {
+  Cs m("<!DOCTYPE html><html><head><style>#a{object-view-box: xywh(10px 20px 30px 25px round 0 1px); clip-path: rect(10px auto 20px 30px)}</style></head>"
+       "<body><img id=a style='offset-path: xywh(0px 1px 2% 3em)'></body></html>");
+  Decl a = m.computed("#a");
+  EXPECT_EQ(get(a.d, "object-view-box"), "inset(20px calc(100% - 40px) calc(100% - 45px) 10px round 0px 1px)");
+  EXPECT_EQ(get(a.d, "clip-path"), "inset(10px 0% calc(100% - 20px) 30px)");
+  EXPECT_EQ(get(a.d, "offset-path"), "inset(1px 98% calc(100% - 49px) 0px)");
+}
+
 /* A computed background whose position is the initial one is written without it: the computed longhands keep the origin edge (`left 0%`), and a shorthand leaves out what omitting changes
    nothing (CSSOM; Firefox writes the same, `rgb(0, 0, 255)`). */
 TEST(CssomComputed, TheBackgroundShorthandLeavesOutAnInitialPosition) {

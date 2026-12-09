@@ -573,6 +573,233 @@ static const GMARK_CSS_Value * blend(bctx * c, const GMARK_CSS_Value * a, const 
   }
 }
 
+/* ---- inset() written in its shortest form ------------------------------------------------------------------------------------------------------- */
+
+/* CSS Shapes 1, "Interpolating Basic Shapes": two inset() functions interpolate "between each value in their computed lists". A computed inset() is written in its shortest form (an
+   omitted offset or radius repeats one written, a zero radius and its `round` are left out), so `inset(0px)` and `inset(10% 40% 40% 10%)` are trees of different shape although
+   their lists are the same length once filled in. Both are filled in before they are compared: four offsets, and, where either has `round`, four horizontal radii and (where either
+   has `/`) four vertical ones, a missing radius being zero. The computed layer writes the result in its shortest form again. */
+
+/// A list of one to four values (`a`, `a b`, `a b c`) filled in to four as a box's sides are ("a b" is "a b a b", "a b c" is "a b c b"); NULL when it is not such a list.
+static const GMARK_CSS_Value * four_sides(css_vb * vb, const GMARK_CSS_Value * list) {
+  if (!list || list->kind != GMARK_CSS_VAL_LIST || list->child_count < 1 || list->child_count > 4) {
+    return NULL;
+  }
+  if (list->child_count == 4) {
+    return list;
+  }
+  static const size_t from[3][4] = {{0, 0, 0, 0}, {0, 1, 0, 1}, {0, 1, 2, 1}};
+  GMARK_CSS_Value * kids = css_vb_values(vb, 4);
+  GMARK_CSS_Value * v = kids ? css_vb_value(vb) : NULL;
+  if (!v) {
+    return NULL;
+  }
+  for (size_t i = 0; i < 4; i++) {
+    kids[i] = list->children[from[list->child_count - 1][i]];
+  }
+  *v = *list;
+  v->children = kids;
+  v->child_count = 4;
+  return v;
+}
+
+/// Four zero radii, those of an inset() without `round` (or without `/`) beside the four of the other side, `like`: a zero of each one's own kind, so that a percentage meets `0%`
+/// (both pinned browsers write `inset(10px round 5%)` halfway from `inset(10px round 10%)` to `inset(10px)`), and `0px` beside anything else.
+static const GMARK_CSS_Value * zero_radii(css_vb * vb, const GMARK_CSS_Value * like) {
+  GMARK_CSS_Value * kids = css_vb_values(vb, 4);
+  GMARK_CSS_Value * v = kids ? css_vb_value(vb) : NULL;
+  if (!v) {
+    return NULL;
+  }
+  for (size_t i = 0; i < 4; i++) {
+    const GMARK_CSS_Value * o = like && like->child_count == 4 ? &like->children[i] : NULL;
+    if (o && !o->math && o->kind == GMARK_CSS_VAL_PERCENTAGE) {
+      kids[i].kind = GMARK_CSS_VAL_PERCENTAGE;
+    }
+    else {
+      kids[i].kind = GMARK_CSS_VAL_DIMENSION;
+      kids[i].unit = o && !o->math && o->kind == GMARK_CSS_VAL_DIMENSION ? o->unit : GMARK_CSS_UNIT_PX;
+    }
+  }
+  v->kind = GMARK_CSS_VAL_LIST;
+  v->separator = GMARK_CSS_SEP_SPACE;
+  v->children = kids;
+  v->child_count = 4;
+  return v;
+}
+
+/// The parts of a computed inset(): its offsets, and the `round` keyword, the horizontal radii, the `/` token and the vertical radii where it has them. False when the function is not of
+/// the shape the grammar gives it: `inset( <length-percentage>{1,4} [ round <'border-radius'> ]? )`, one list of the offsets and the optional round part.
+typedef struct {
+  const GMARK_CSS_Value * offsets;
+  const GMARK_CSS_Value * round;
+  const GMARK_CSS_Value * h;
+  const GMARK_CSS_Value * slash;
+  const GMARK_CSS_Value * v;
+  GMARK_CSS_List_Separator sep_whole, sep_round, sep_radii, sep_slash;
+} inset_parts;
+
+static bool inset_read(const GMARK_CSS_Value * f, inset_parts * out) {
+  memset(out, 0, sizeof *out);
+  if (f->kind != GMARK_CSS_VAL_FUNCTION || !fn_is(f, "inset") || f->child_count != 1 || f->children[0].kind != GMARK_CSS_VAL_LIST) {
+    return false;
+  }
+  const GMARK_CSS_Value * w = &f->children[0];
+  if (w->child_count < 1 || w->child_count > 2 || w->children[0].kind != GMARK_CSS_VAL_LIST) {
+    return false;
+  }
+  out->sep_whole = w->separator;
+  out->offsets = &w->children[0];
+  if (w->child_count == 1) {
+    return true;
+  }
+  const GMARK_CSS_Value * r = &w->children[1];
+  if (r->kind != GMARK_CSS_VAL_LIST || r->child_count != 2 || r->children[0].kind != GMARK_CSS_VAL_KEYWORD || r->children[1].kind != GMARK_CSS_VAL_LIST) {
+    return false;
+  }
+  out->sep_round = r->separator;
+  out->round = &r->children[0];
+  const GMARK_CSS_Value * radii = &r->children[1];
+  if (radii->child_count < 1 || radii->child_count > 2 || radii->children[0].kind != GMARK_CSS_VAL_LIST) {
+    return false;
+  }
+  out->sep_radii = radii->separator;
+  out->h = &radii->children[0];
+  if (radii->child_count == 2) {
+    const GMARK_CSS_Value * sl = &radii->children[1];
+    if (sl->kind != GMARK_CSS_VAL_LIST || sl->child_count != 2 || sl->children[0].kind != GMARK_CSS_VAL_TOKEN || sl->children[1].kind != GMARK_CSS_VAL_LIST) {
+      return false;
+    }
+    out->sep_slash = sl->separator;
+    out->slash = &sl->children[0];
+    out->v = &sl->children[1];
+  }
+  return true;
+}
+
+/// A list of the given items.
+static GMARK_CSS_Value * list_of(css_vb * vb, GMARK_CSS_List_Separator sep, const GMARK_CSS_Value * const * items, size_t n) {
+  GMARK_CSS_Value * kids = css_vb_values(vb, n);
+  GMARK_CSS_Value * v = kids ? css_vb_value(vb) : NULL;
+  if (!v) {
+    return NULL;
+  }
+  for (size_t i = 0; i < n; i++) {
+    kids[i] = *items[i];
+  }
+  v->kind = GMARK_CSS_VAL_LIST;
+  v->separator = sep;
+  v->children = kids;
+  v->child_count = n;
+  return v;
+}
+
+/// inset() `f` (read as `p`) filled in: four offsets; with `round` (its own, or `round` taken from the other side), four radii, and with `slash` four vertical radii.
+static const GMARK_CSS_Value * inset_filled(css_vb * vb, const GMARK_CSS_Value * f, const inset_parts * p, const inset_parts * other) {
+  const GMARK_CSS_Value * offsets = four_sides(vb, p->offsets);
+  if (!offsets) {
+    return NULL;
+  }
+  const GMARK_CSS_Value * round = p->round ? p->round : other->round;
+  const GMARK_CSS_Value * slash = p->slash ? p->slash : other->slash;
+  const GMARK_CSS_Value * whole_items[2] = {offsets, NULL};
+  size_t whole_n = 1;
+  if (round) {
+    const GMARK_CSS_Value * h = p->h ? four_sides(vb, p->h) : zero_radii(vb, four_sides(vb, other->h));
+    const GMARK_CSS_Value * v = p->v ? four_sides(vb, p->v) : !p->h && other->v ? zero_radii(vb, four_sides(vb, other->v)) : h;
+    if (!h || !v) {
+      return NULL;
+    }
+    const GMARK_CSS_Value * radii_items[2] = {h, NULL};
+    size_t radii_n = 1;
+    if (slash) {
+      const GMARK_CSS_Value * sl_items[2] = {slash, v};
+      radii_items[1] = list_of(vb, p->slash ? p->sep_slash : other->sep_slash, sl_items, 2);
+      if (!radii_items[1]) {
+        return NULL;
+      }
+      radii_n = 2;
+    }
+    const GMARK_CSS_Value * radii = list_of(vb, p->h ? p->sep_radii : other->sep_radii, radii_items, radii_n);
+    const GMARK_CSS_Value * r_items[2] = {round, radii};
+    whole_items[1] = radii ? list_of(vb, p->round ? p->sep_round : other->sep_round, r_items, 2) : NULL;
+    if (!whole_items[1]) {
+      return NULL;
+    }
+    whole_n = 2;
+  }
+  const GMARK_CSS_Value * whole = list_of(vb, p->sep_whole, whole_items, whole_n);
+  GMARK_CSS_Value * fn = whole ? css_vb_value(vb) : NULL;
+  if (!fn) {
+    return NULL;
+  }
+  *fn = *f;
+  fn->children = whole;
+  fn->child_count = 1;
+  return fn;
+}
+
+/// `a` and `b` with every pair of inset() functions at the same place in both filled in (`*fa`, `*fb`); the values themselves where there is none. False only when memory ran out.
+static bool fill_insets(css_vb * vb, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, const GMARK_CSS_Value ** fa, const GMARK_CSS_Value ** fb, int depth) {
+  *fa = a;
+  *fb = b;
+  if (depth > MAX_DEPTH || a->kind != b->kind) {
+    return true;
+  }
+  inset_parts pa, pb;
+  if (inset_read(a, &pa) && inset_read(b, &pb)) {
+    *fa = inset_filled(vb, a, &pa, &pb);
+    *fb = *fa ? inset_filled(vb, b, &pb, &pa) : NULL;
+    if (!*fa || !*fb) {
+      *fa = a;
+      *fb = b;
+      return vb->status == GMARK_CSS_OK;
+    }
+    return true;
+  }
+  if ((a->kind != GMARK_CSS_VAL_LIST && a->kind != GMARK_CSS_VAL_FUNCTION && a->kind != GMARK_CSS_VAL_BLOCK) || a->child_count != b->child_count || a->child_count == 0 || a->math || b->math) {
+    return true;
+  }
+  GMARK_CSS_Value * ka = NULL;
+  GMARK_CSS_Value * kb = NULL;
+  for (size_t i = 0; i < a->child_count; i++) {
+    const GMARK_CSS_Value * x = NULL;
+    const GMARK_CSS_Value * y = NULL;
+    if (!fill_insets(vb, &a->children[i], &b->children[i], &x, &y, depth + 1)) {
+      return false;
+    }
+    if ((x != &a->children[i] || y != &b->children[i]) && !ka) {
+      ka = css_vb_values(vb, a->child_count);
+      kb = ka ? css_vb_values(vb, a->child_count) : NULL;
+      if (!kb) {
+        return false;
+      }
+      for (size_t j = 0; j < a->child_count; j++) {
+        ka[j] = a->children[j];
+        kb[j] = b->children[j];
+      }
+    }
+    if (ka) {
+      ka[i] = *x;
+      kb[i] = *y;
+    }
+  }
+  if (ka) {
+    GMARK_CSS_Value * na = css_vb_value(vb);
+    GMARK_CSS_Value * nb = na ? css_vb_value(vb) : NULL;
+    if (!nb) {
+      return false;
+    }
+    *na = *a;
+    na->children = ka;
+    *nb = *b;
+    nb->children = kb;
+    *fa = na;
+    *fb = nb;
+  }
+  return true;
+}
+
 /* ---- the entry point ---------------------------------------------------------------------------------------------------------------------------- */
 
 static GMARK_CSS_Status finish(const GMARK_Allocator * alloc, const GMARK_CSS_Value * v, char ** text, size_t * length) {
@@ -610,12 +837,6 @@ GMARK_CSS_Status css_interp_text(const GMARK_Allocator * alloc, css_blend_op op,
       return ts;
     }
   }
-  if (!compat(a, b, 0, op)) {
-    if (discrete) {
-      *discrete = true;
-    }
-    return finish(alloc, op == CSS_BLEND_LERP && p < 0.5 ? a : b, text, length);
-  }
   bctx c;
   c.op = op;
   c.p = p;
@@ -624,7 +845,21 @@ GMARK_CSS_Status css_interp_text(const GMARK_Allocator * alloc, css_blend_op op,
   if (!css_vb_begin(&c.vb, alloc, 0)) {
     return c.vb.status;
   }
-  const GMARK_CSS_Value * r = blend(&c, a, b);
+  const GMARK_CSS_Value * fa = a;
+  const GMARK_CSS_Value * fb = b;
+  if (!compat(a, b, 0, op) && !fill_insets(&c.vb, a, b, &fa, &fb, 0)) {
+    const GMARK_CSS_Status st = c.vb.status != GMARK_CSS_OK ? c.vb.status : GMARK_CSS_E_OOM;
+    css_vb_abort(&c.vb);
+    return st;
+  }
+  if (!compat(fa, fb, 0, op)) {
+    css_vb_abort(&c.vb);
+    if (discrete) {
+      *discrete = true;
+    }
+    return finish(alloc, op == CSS_BLEND_LERP && p < 0.5 ? a : b, text, length);
+  }
+  const GMARK_CSS_Value * r = blend(&c, fa, fb);
   GMARK_CSS_Status st = c.vb.status;
   if (st == GMARK_CSS_OK && r) {
     st = finish(alloc, r, text, length);

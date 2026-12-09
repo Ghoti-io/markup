@@ -557,7 +557,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* nav-up */
   {1, 0, 0, 0, 0, 0, 0}, /* object-fit */
   {3, 27, 0, 0, 0, 0, 0}, /* object-position */
-  {2, 0, 0, 0, 0, 0, 0}, /* object-view-box */
+  {3, 42, 0, 0, 0, 0, 0}, /* object-view-box */
   {4, 0, 17, 0, 0, 0, 0}, /* offset */
   {3, 27, 0, 0, 0, 0, 0}, /* offset-anchor */
   {2, 0, 0, 0, 0, 0, 0}, /* offset-distance */
@@ -716,7 +716,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* scrollbar-gutter */
   {1, 0, 0, 0, 0, 0, 0}, /* scrollbar-width */
   {3, 13, 0, 0, 0, 0, 0}, /* shape-image-threshold */
-  {2, 0, 0, 0, 0, 0, 0}, /* shape-inside */
+  {3, 42, 0, 0, 0, 0, 0}, /* shape-inside */
   {2, 0, 0, 0, 0, 0, 0}, /* shape-margin */
   {3, 42, 0, 0, 0, 0, 0}, /* shape-outside */
   {2, 0, 0, 0, 0, 0, 0}, /* shape-padding */

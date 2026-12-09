@@ -544,6 +544,56 @@ TEST(CssTransition, TheOffsetsBeforeRoundOfAnInsetAreNotClamped) {
   }
 }
 
+/* `object-view-box` interpolates "as <basic-shape> if possible": its rect() and xywh() are computed to inset() first, so a rect() and an xywh() interpolate (Chromium 156 answers these
+   values at 50% and 25%; Firefox 158 has no such property), and so do a rect() and an inset() whose offsets are a percentage and a length (the sum is a calculation). */
+TEST(CssTransition, AnObjectViewBoxRectAndXywhInterpolateAsTheirInsets) {
+  struct Case {
+    const char * from;
+    const char * to;
+    const char * half;
+    const char * quarter;
+  };
+  for (const Case & c : {Case{"rect(0px 100px 100px 0px)", "xywh(10px 10px 50px 50px)", "inset(5px calc(100% - 80px) calc(100% - 80px) 5px)",
+                              "inset(2.5px calc(100% - 90px) calc(100% - 90px) 2.5px)"},
+                          Case{"inset(0px)", "xywh(10% 10% 50% 50%)", "inset(5% 20% 20% 5%)", "inset(2.5% 10% 10% 2.5%)"},
+                          Case{"rect(0px auto auto 0px)", "inset(20px)", "inset(10px calc(0% + 10px) calc(0% + 10px) 10px)", "inset(5px calc(0% + 5px) calc(0% + 5px) 5px)"}}) {
+    Tx t;
+    const std::string after = std::string("transition: all 100s linear; object-view-box: ") + c.to;
+    ASSERT_EQ(t.event(std::string("object-view-box: ") + c.from, after, 0), GMARK_CSS_OK) << c.from;
+    ASSERT_EQ(t.running(), 1u) << c.from;
+    EXPECT_EQ(t.shown(after, "object-view-box", 50000), c.half) << c.from;
+    EXPECT_EQ(t.shown(after, "object-view-box", 25000), c.quarter) << c.from;
+  }
+}
+
+/* CSS Shapes 1, "Interpolating Basic Shapes": two inset() functions interpolate "between each value in their computed lists", and a computed inset() is written in its shortest form,
+   so the lists are filled in first (four offsets, four radii, a missing radius zero of the other side's kind). Before, two insets written with a different number of values were
+   discrete. Both pinned browsers answer every value here alike (Chromium 156, Firefox 158). */
+TEST(CssTransition, InsetsOfDifferentShortestFormsInterpolate) {
+  struct Case {
+    const char * property;
+    const char * from;
+    const char * to;
+    const char * half;
+    const char * quarter;
+  };
+  for (const Case & c : {Case{"clip-path", "inset(10px)", "inset(10px round 20px)", "inset(10px round 10px)", "inset(10px round 5px)"},
+                          Case{"clip-path", "inset(0px)", "inset(10% 40% 40% 10%)", "inset(5% 20% 20% 5%)", "inset(2.5% 10% 10% 2.5%)"},
+                          Case{"clip-path", "inset(10px round 5px)", "inset(10px round 5px / 15px)", "inset(10px round 5px / 10px)", "inset(10px round 5px / 7.5px)"},
+                          Case{"clip-path", "inset(10px 20px)", "inset(30px)", "inset(20px 25px)", "inset(15px 22.5px)"},
+                          Case{"clip-path", "inset(10px round 10%)", "inset(10px)", "inset(10px round 5%)", "inset(10px round 7.5%)"},
+                          Case{"shape-outside", "inset(1px 2px 3px)", "inset(5px round 4px 8px)", "inset(3px 3.5px 4px round 2px 4px)", "inset(2px 2.75px 3.5px round 1px 2px)"},
+                          Case{"clip-path", "inset(0px) content-box", "inset(20px round 10px) content-box", "inset(10px round 5px) content-box", "inset(5px round 2.5px) content-box"},
+                          Case{"clip-path", "rect(0px auto auto 0px)", "inset(20px)", "inset(10px calc(0% + 10px) calc(0% + 10px) 10px)", "inset(5px calc(0% + 5px) calc(0% + 5px) 5px)"}}) {
+    Tx t;
+    const std::string after = std::string("transition: all 100s linear; ") + c.property + ": " + c.to;
+    ASSERT_EQ(t.event(std::string(c.property) + ": " + c.from, after, 0), GMARK_CSS_OK) << c.from;
+    ASSERT_EQ(t.running(), 1u) << c.from;
+    EXPECT_EQ(t.shown(after, c.property, 50000), c.half) << c.from;
+    EXPECT_EQ(t.shown(after, c.property, 25000), c.quarter) << c.from;
+  }
+}
+
 /* A flow-relative name in `transition-property` stands for the physical property it shares its value with, and the flow-relative property is not transitioned on its own (CSS Logical 1). */
 TEST(CssTransition, AFlowRelativePropertyTransitionsAsItsPhysicalOne) {
   Tx t;

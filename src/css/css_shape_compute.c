@@ -22,7 +22,7 @@
 /**
  * @file
  *
- * The computed value of a basic shape (`clip-path`, `shape-outside`, `offset-path`, `border-shape`).
+ * The computed value of a basic shape (`clip-path`, `shape-outside`, `shape-inside`, `offset-path`, `border-shape`, `object-view-box`).
  *
  * CSS Shapes 1 (Editor's Draft of 8 October 2026, served 2026-10-30), 3.2: "The values in a <basic-shape> function are computed as specified, with these
  * exceptions:" and "All <basic-shape-rect> functions compute to the equivalent inset() function."; 3.3: "Omitting optional components means that default
@@ -1064,7 +1064,7 @@ static bool is_shape_fn(span t) {
   return false;
 }
 
-typedef enum { SHAPE_PROP_OTHER, SHAPE_PROP_OUTSIDE, SHAPE_PROP_BORDER_SHAPE, SHAPE_PROP_PALETTE, SHAPE_PROP_RANGE_LIMIT, SHAPE_PROP_EASING, SHAPE_PROP_SETTINGS, SHAPE_PROP_AREAS, SHAPE_PROP_ROTATE, SHAPE_PROP_CORNER, SHAPE_PROP_POSITION_AREA, SHAPE_PROP_TRY_FALLBACKS, SHAPE_PROP_EMPHASIS } shape_prop;
+typedef enum { SHAPE_PROP_OTHER, SHAPE_PROP_OUTSIDE, SHAPE_PROP_INSIDE, SHAPE_PROP_BORDER_SHAPE, SHAPE_PROP_PALETTE, SHAPE_PROP_RANGE_LIMIT, SHAPE_PROP_EASING, SHAPE_PROP_SETTINGS, SHAPE_PROP_AREAS, SHAPE_PROP_ROTATE, SHAPE_PROP_CORNER, SHAPE_PROP_POSITION_AREA, SHAPE_PROP_TRY_FALLBACKS, SHAPE_PROP_EMPHASIS } shape_prop;
 
 /* ---- mixes: dynamic-range-limit-mix() and palette-mix() ------------------------------------------------------------------ */
 
@@ -1960,6 +1960,10 @@ static bool rewrite_item(sb * out, span text, shape_prop prop, bool * changed) {
       if (prop == SHAPE_PROP_OUTSIDE) {
         drop = box_is(tk.v[i], "margin-box");
       }
+      else if (prop == SHAPE_PROP_INSIDE) {
+        /* `shape-inside` (CSS Shapes 2, its pinned property data only): no pinned text gives a default box, so the box written is kept */
+        drop = false;
+      }
       else if (prop == SHAPE_PROP_BORDER_SHAPE) {
         if (shapes == 2) {
           drop = seen == 1 ? box_is(tk.v[i], "border-box") : box_is(tk.v[i], "padding-box");
@@ -2683,6 +2687,9 @@ GMARK_CSS_Status css_algo_shape(css_state * st, GMARK_CSS_Property_Id id, const 
   shape_prop prop = SHAPE_PROP_OTHER;
   if (m->name_length == 13 && memcmp(m->name, "shape-outside", 13) == 0) {
     prop = SHAPE_PROP_OUTSIDE;
+  }
+  else if (m->name_length == 12 && memcmp(m->name, "shape-inside", 12) == 0) {
+    prop = SHAPE_PROP_INSIDE;
   }
   else if (m->name_length == 12 && memcmp(m->name, "border-shape", 12) == 0) {
     prop = SHAPE_PROP_BORDER_SHAPE;
