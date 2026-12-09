@@ -426,8 +426,8 @@ static bool match_nesting(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
 
 /* ---- pseudo-classes ----------------------------------------------------------------------------------------- */
 
-static uint64_t state_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
-  uint64_t st = ctx->iface.state(ctx->iface.user, e);
+/// The state bits a match sees: with GMARK_CSS_VISITED_NEVER a visited link is an unvisited one.
+static uint64_t seen_state(const struct GMARK_CSS_Selector_Match_Context * ctx, uint64_t st) {
   if (ctx->opt.visited == GMARK_CSS_VISITED_NEVER) {
     if (st & GMARK_CSS_STATE_VISITED) {
       st |= GMARK_CSS_STATE_LINK;
@@ -435,6 +435,10 @@ static uint64_t state_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
     st &= ~(uint64_t)GMARK_CSS_STATE_VISITED;
   }
   return st;
+}
+
+static uint64_t state_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
+  return seen_state(ctx, ctx->iface.state(ctx->iface.user, e));
 }
 
 /// The level of an HTML heading element (1 to 6), or 0.
@@ -453,6 +457,36 @@ static int heading_level(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
   return ln.data[1] - '0';
 }
 
+/**
+ * A pseudo-class after an element-backed pseudo-element whose element the tree does not hold (`::details-content`, the content slot of a `details`), `e` being the originating element. CSS
+ * Pseudo-Elements 4: such a pseudo-element "can define itself as representing a real element ... all pseudo-classes and pseudo-elements not otherwise disallowed ... match as they would on that
+ * real element"; the structural ones, `:has()`, `:scope` and the `:host` ones "never match" (the parser refuses them, as the pinned CSS-supports-details-content-pseudo-parsing.html does). So the
+ * states are the slot's, asked of the caller; `:lang()` and `:dir()` are the host's, which the slot, a child of the shadow root, takes (HTML, "The lang and xml:lang attributes", "The dir
+ * attribute"); `:heading` and `:state()` never match a `slot`. `:is()`, `:where()` and `:not()` match their arguments as the same element.
+ */
+static bool eval_backed_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * s, El e, bool * handled) {
+  *handled = true;
+  switch (s->pseudo) {
+  case GMARK_CSS_SEL_PC_IS_FN:
+  case GMARK_CSS_SEL_PC_WHERE_FN:
+  case GMARK_CSS_SEL_PC_NOT_FN:
+  case GMARK_CSS_SEL_PC_DIR_FN:
+  case GMARK_CSS_SEL_PC_LANG_FN:
+    *handled = false;
+    return false;
+  default: break;
+  }
+  const sel_row * r = css_sel_row_of(s);
+  if (!r->state) {
+    return false; /* :heading, :heading(), :state(), and (refused by the parser) the structural and shadow pseudo-classes */
+  }
+  if (!HAVE(ctx, GMARK_CSS_ELEMENT_CB_BACKING_STATE)) {
+    return css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_BACKING_STATE);
+  }
+  const uint64_t st = seen_state(ctx, ctx->iface.backing_state(ctx->iface.user, e, (GMARK_CSS_Backed_Pseudo)ctx->backed));
+  return (st & r->state) != 0;
+}
+
 static bool eval_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * s, El e) {
   const sel_row * r = css_sel_row_of(s);
   if (r->status == SELS_PARSE_ONLY && (s->pseudo == GMARK_CSS_SEL_PC_CURRENT_FN || s->pseudo == GMARK_CSS_SEL_PC_ACTIVE_VIEW_TRANSITION_TYPE_FN)) {
@@ -461,6 +495,13 @@ static bool eval_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, con
       ctx->unsupported = r->name;
     }
     return false;
+  }
+  if (ctx->backed) {
+    bool handled = false;
+    const bool m = eval_backed_pseudo_class(ctx, s, e, &handled);
+    if (handled) {
+      return m;
+    }
   }
   switch (s->pseudo) {
   case GMARK_CSS_SEL_PC_IS_FN:
@@ -977,19 +1018,30 @@ bool css_match_complex_full(struct GMARK_CSS_Selector_Match_Context * ctx, const
   if (first->pseudo == GMARK_CSS_SEL_PE_SLOTTED_FN && !css_match_chain(ctx, list, cx, n - 1, origin)) {
     return false;
   }
-  // the pseudo-classes that follow the pseudo-element are tests of the element
+  /* the pseudo-classes that follow the pseudo-element are tests of the element; after a `::details-content`, of the slot that backs it (eval_backed_pseudo_class()), and so for the rest of the
+     compound, whose pseudo-elements are the slot's. The memo is not used there: an answer about the slot is not an answer about the element. */
   size_t chain = 0;
-  for (size_t i = k; i < last->simple_count; i++) {
+  const uint8_t saved_backed = ctx->backed;
+  const bool saved_memo = ctx->opt.disable_memo;
+  bool ok = true;
+  for (size_t i = k; i < last->simple_count && ok; i++) {
     const GMARK_CSS_Simple * s = &last->simples[i];
     if (s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT) {
       if (i >= after) {
         chain++;
       }
+      if (css_pe_effective(s) == GMARK_CSS_SEL_PE_DETAILS_CONTENT) {
+        ctx->backed = (uint8_t)GMARK_CSS_BACKED_DETAILS_CONTENT;
+        ctx->opt.disable_memo = true;
+      }
       continue;
     }
-    if (s->never || !eval_simple(ctx, s, element) || ctx->status != GMARK_CSS_OK) {
-      return false;
-    }
+    ok = !s->never && eval_simple(ctx, s, element) && ctx->status == GMARK_CSS_OK;
+  }
+  ctx->backed = saved_backed;
+  ctx->opt.disable_memo = saved_memo;
+  if (!ok) {
+    return false;
   }
   if (!request) {
     return chain == 0;

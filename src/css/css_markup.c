@@ -788,6 +788,37 @@ static uint64_t cb_state(void * user, GMARK_CSS_Element_Handle h) {
   return derive_state(user, h);
 }
 
+/**
+ * The content slot of a `details` (`::details-content`): a `slot` element of its shadow tree, so `:defined` (an element of the HTML namespace whose name is not a custom element name); never
+ * editable (`:read-only`: the slot is in a user-agent shadow tree that no editing host reaches, as Chromium 156 answers for a `details` with `contenteditable`); `:has-slotted` when the `details`
+ * has a child node the slot takes, every element and text node but the first `summary` child ("Even a single whitespace text node is sufficient", CSS Scoping). The dynamic states are the
+ * caller's `backing_state` option.
+ */
+static uint64_t cb_backing_state(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_Backed_Pseudo pseudo) {
+  const struct GMARK_CSS_Markup_Adapter * a = user;
+  Node * el = (Node *)h;
+  if (pseudo != GMARK_CSS_BACKED_DETAILS_CONTENT || !is_el(el) || !html_is(el, "details")) {
+    return 0;
+  }
+  uint64_t st = GMARK_CSS_STATE_DEFINED | GMARK_CSS_STATE_READ_ONLY;
+  bool summary_seen = false;
+  for (Node * c = gmark_tree_node_first_child(el); c; c = gmark_tree_node_next_sibling(c)) {
+    const GMARK_Tree_Kind k = gmark_tree_node_kind(c);
+    if (k == GMARK_TREE_KIND_ELEMENT && !summary_seen && html_is(c, "summary")) {
+      summary_seen = true;
+      continue;
+    }
+    if (k == GMARK_TREE_KIND_ELEMENT || k == GMARK_TREE_KIND_TEXT || k == GMARK_TREE_KIND_CDATA) {
+      st |= GMARK_CSS_STATE_HAS_SLOTTED;
+      break;
+    }
+  }
+  if (a->opt.backing_state) {
+    st |= a->opt.backing_state(a->opt.user, el, pseudo);
+  }
+  return st;
+}
+
 /* ---- language and direction ---------------------------------------------------------------------------------------- */
 
 static bool cb_lang(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_String * out) {
@@ -993,6 +1024,7 @@ GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * docume
   i->custom_state = cb_no_state;
   i->column_cell = cb_no_column;
   i->flat_child = cb_flat_child;
+  i->backing_state = cb_backing_state;
   *out = a;
   return GMARK_CSS_OK;
 }

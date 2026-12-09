@@ -80,7 +80,12 @@ matched by `::details-content`, that takes every other child. A caller's tree ha
   the caller's ("implementation-defined (and probably locale-specific)"). `gmark_cssom_document_html_default_summary_style_with_parents()` gives it with the parents of a caller's
   layout (the box it inherits from, and the `::first-line` style of the `details` when it is on that line), as `gmark_cssom_document_computed_style_with_parents()` does for an element.
 * **The pseudo-elements of the content slot.** `::details-content` is an element-backed pseudo-element (CSS Pseudo-Elements 4), so any pseudo-element but `::part()` and `::slotted()` may
-  follow it, and `:lang()`, `:dir()` and the user action pseudo-classes, answered for the `details` (the slot's language and direction are its host's). `::details-content::before`,
+  follow it, and so may every pseudo-class but the structural ones, `:has()`, `:scope` and the `:host` ones. Since it "represents a real element", the content slot, a pseudo-class
+  after it matches as on that slot: its states are the element interface's `backing_state` callback for the `details` and GMARK_CSS_BACKED_DETAILS_CONTENT (never the `details`' own
+  state: `details:hover::details-content` and `details::details-content:hover` differ while the pointer is on the summary), `:lang()` and `:dir()` are the `details`' (the slot is a
+  child of its shadow root), `:heading` and `:state()` never match. A table without `backing_state` makes such a selector GMARK_CSS_E_UNSUPPORTED. The Markup adapter derives what the
+  markup says (`:defined`, `:read-only`, `:has-slotted` when the `details` has a child the slot takes) and takes the rest from its `backing_state` option. Chromium 156 answers the
+  same for the slot (it has no `:has-slotted`); Firefox 158 matches `:not(:defined)` on it and none of the others probed. `::details-content::before`,
   `::after`, `::marker`, `::first-line` and the rest have computed styles that inherit from the slot's, with versions, after-change styles and transitions of their own; a `::before` or
   `::after` of it is generated only while its `content` is neither `none` nor `normal`. As CSSOM says, getComputedStyle() takes one pseudo-element, so it answers a chain with an empty
   declaration. A highlight of the content inherits through the slot's: `p::selection` in a `details` from `details::details-content::selection`, and that from `details::selection`.

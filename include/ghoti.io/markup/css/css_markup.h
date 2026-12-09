@@ -34,7 +34,8 @@
  * The states that the HTML Standard defines from the markup alone are derived: `:link` and `:any-link` (`a` and `area` with `href`), `:checked` and `:default` (a checked
  * checkbox or radio button, a selected option), `:disabled` and `:enabled` (including a descendant of a disabled `fieldset`), `:required` and `:optional`, `:read-only` and
  * `:read-write`, `:placeholder-shown`, `:indeterminate` (a `progress` without a value), `:open` (`details` and `dialog` with `open`) and `:defined` (an element whose name is
- * not a valid custom element name, as no custom element is upgraded in a static tree). The dynamic states (hover, focus, active, visited, target, ...) are never set, and neither are
+ * not a valid custom element name, as no custom element is upgraded in a static tree). The content slot of a `details`, which `::details-content` stands for and the tree does not hold
+ * (`backing_state`), is `:defined` and `:read-only`, and `:has-slotted` when the `details` has a child element or text node other than its first `summary`. The dynamic states (hover, focus, active, visited, target, ...) are never set, and neither are
  * the states that need a constraint validation or a layout (`:valid`, `:invalid`, `:in-range`, ...). A caller's `state` callback in the options adds bits to what is derived.
  * `:dir()` is the element's `dir` attribute, inherited, and for `auto` the first strong character of its text by the Unicode bidirectional class; `:lang()` is the nearest `lang`
  * (or `xml:lang`) attribute.
@@ -73,7 +74,10 @@ typedef struct {
   GMARK_CSS_Markup_Kind kind;        ///< See above.
   /** More state bits for an element (GMARK_CSS_STATE_*), OR-ed with the derived ones; NULL for none. Called with the node. */
   uint64_t (*state)(void * user, const GMARK_Tree_Node * element);
-  void * user;                       ///< Passed to `state`.
+  void * user;                       ///< Passed to `state` and `backing_state`.
+  /** More state bits for the element that backs a pseudo-element of `element` (the content slot of a `details` for GMARK_CSS_BACKED_DETAILS_CONTENT: hovered, active, focus within, target within),
+   *  OR-ed with the derived ones; NULL for none. Called with the `details` node. */
+  uint64_t (*backing_state)(void * user, const GMARK_Tree_Node * element, GMARK_CSS_Backed_Pseudo pseudo);
 } GMARK_CSS_Markup_Options;
 
 /**

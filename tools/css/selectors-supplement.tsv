@@ -153,7 +153,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 ::cue()	element	compound-list	-	user	-	-	-	element	pseudo	implemented	
 ::cue-region	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::cue-region()	element	compound-list	-	user	-	-	-	element	pseudo	implemented	
-::details-content	element	none	-	user,lang(),dir()	*shadow	-	-	element	pseudo	implemented	element-backed (css-pseudo-4): any pseudo-element but ::part() and ::slotted() may follow, as the pinned CSS-supports-details-content-pseudo-parsing.html and both browsers have it; :lang() and :dir() are the slot's, which are its host's
+::details-content	element	none	-	nontree	*shadow	-	-	element	pseudo	implemented	element-backed (css-pseudo-4): any pseudo-element but ::part() and ::slotted() may follow, and every pseudo-class but the structural ones, :has(), :scope and the :host ones, as the pinned CSS-supports-details-content-pseudo-parsing.html and both browsers have it; they match as on the content slot (the backing_state callback), :lang() and :dir() as on its host
 ::field-component	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::field-content	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::field-separator	element	none	-	user	-	-	-	element	pseudo	implemented	

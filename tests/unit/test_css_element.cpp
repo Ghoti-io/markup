@@ -143,6 +143,28 @@ TEST(CssElement, EveryCallbackNameIsItsFieldAndAnUnknownNumberHasNone) {
   }
 }
 
+TEST(CssElement, TheStateOfABackingElementIsItsOwnCallback) {
+  Tree t = sample();
+  GMARK_CSS_Element_Interface table = full_table(t);
+  EXPECT_STREQ(gmark_css_element_callback_name(GMARK_CSS_ELEMENT_CB_BACKING_STATE), "backing_state");
+  GMARK_CSS_Element_Result r;
+  uint64_t bits = 7;
+  EXPECT_FALSE(gmark_css_element_has(&table, GMARK_CSS_ELEMENT_CB_BACKING_STATE));
+  EXPECT_EQ(gmark_css_element_get_backing_state(&table, h(2), GMARK_CSS_BACKED_DETAILS_CONTENT, &bits, &r), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_STREQ(r.callback, "backing_state");
+  EXPECT_EQ(bits, 7u);
+  table.backing_state = [](void *, GMARK_CSS_Element_Handle e, GMARK_CSS_Backed_Pseudo p) -> uint64_t {
+    return p == GMARK_CSS_BACKED_DETAILS_CONTENT && e == h(2) ? GMARK_CSS_STATE_DEFINED | GMARK_CSS_STATE_HAS_SLOTTED : 0;
+  };
+  EXPECT_TRUE(gmark_css_element_has(&table, GMARK_CSS_ELEMENT_CB_BACKING_STATE));
+  EXPECT_EQ(gmark_css_element_get_backing_state(&table, h(2), GMARK_CSS_BACKED_DETAILS_CONTENT, &bits, &r), GMARK_CSS_OK);
+  EXPECT_EQ(bits, GMARK_CSS_STATE_DEFINED | GMARK_CSS_STATE_HAS_SLOTTED);
+  EXPECT_EQ(gmark_css_element_get_backing_state(&table, h(2), GMARK_CSS_BACKED_NONE, &bits, &r), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_element_get_backing_state(&table, h(2), GMARK_CSS_BACKED_DETAILS_CONTENT, nullptr, &r), GMARK_CSS_E_INVALID);
+  table.size = offsetof(GMARK_CSS_Element_Interface, backing_state);
+  EXPECT_FALSE(gmark_css_element_has(&table, GMARK_CSS_ELEMENT_CB_BACKING_STATE)) << "a table from before the field";
+}
+
 TEST(CssElement, ATableFromAnOlderHeaderIsSmallerAndWhatIsBeyondItsSizeIsAbsent) {
   Tree t = sample();
   GMARK_CSS_Element_Interface table = full_table(t);

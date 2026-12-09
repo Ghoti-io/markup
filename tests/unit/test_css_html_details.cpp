@@ -410,6 +410,136 @@ TEST(CssHtmlDetails, ThePseudoElementsOfTheContentSlotHaveStylesThatInheritFromI
   }
 }
 
+/* CSS Pseudo-Elements 4: ::details-content represents a real element, the content slot, so "all pseudo-classes ... not otherwise disallowed ... match as they would on that real
+   element"; the structural ones, :has(), :scope and the :host ones never match (both pinned browsers and the pinned CSS-supports-details-content-pseudo-parsing.html refuse them). What
+   Chromium 156 answers for these documents: the slot is :defined, :read-only (with a contenteditable details too), has :focus-within when
+   the content has the focus and not when the summary has, and is never :open, :focus, :checked or a link; :lang() and :dir() are the details'. Firefox 158 answers none of these as on a
+   slot (it matches :not(:defined)). :has-slotted is CSS Scoping's ("matches slot elements which have a non-empty list of flattened slotted nodes"): Chromium 156 does not have it. */
+TEST(CssHtmlDetails, APseudoClassAfterTheContentSlotIsTheSlots) {
+  for (const char * ok : {"details::details-content:open", "details::details-content:focus", "details::details-content:defined", "details::details-content:has-slotted",
+                          "details::details-content:state(x)", "details::details-content:heading", "details::details-content:is(:open, :defined)", "details::details-content:not(:defined)",
+                          "details::details-content:checked", "details::details-content:read-only", "details::details-content:popover-open::before"}) {
+    GMARK_CSS_Selector_List * list = nullptr;
+    ASSERT_EQ(gmark_css_selector_parse(ok, std::strlen(ok), nullptr, &list, nullptr), GMARK_CSS_OK) << ok;
+    EXPECT_NE(list, nullptr) << ok << " is valid";
+    if (list) {
+      GMARK_CSS_Selector_Requires req;
+      gmark_css_selector_requires(list, &req);
+      EXPECT_EQ(req.callbacks & (1ull << GMARK_CSS_ELEMENT_CB_STATE), 0u) << ok << ": not the details' state";
+    }
+    gmark_css_selector_list_free(list);
+  }
+  for (const char * bad : {"details::details-content:root", "details::details-content:scope", "details::details-content:empty", "details::details-content:host",
+                           "details::details-content:not(:first-child)", "details::details-content:not(:has(p))"}) {
+    GMARK_CSS_Selector_List * list = nullptr;
+    ASSERT_EQ(gmark_css_selector_parse(bad, std::strlen(bad), nullptr, &list, nullptr), GMARK_CSS_OK) << bad;
+    EXPECT_EQ(list, nullptr) << bad << " is not valid";
+    gmark_css_selector_list_free(list);
+  }
+  GMARK_CSS_Selector_List * list = nullptr;
+  ASSERT_EQ(gmark_css_selector_parse("details:hover::details-content:hover", 36, nullptr, &list, nullptr), GMARK_CSS_OK);
+  ASSERT_NE(list, nullptr);
+  GMARK_CSS_Selector_Requires req;
+  gmark_css_selector_requires(list, &req);
+  EXPECT_NE(req.callbacks & (1ull << GMARK_CSS_ELEMENT_CB_STATE), 0u) << "the first :hover is the details'";
+  EXPECT_NE(req.callbacks & (1ull << GMARK_CSS_ELEMENT_CB_BACKING_STATE), 0u) << "the second the slot's";
+  gmark_css_selector_list_free(list);
+
+  Page m("<!DOCTYPE html><html><head><style>"
+         "details::details-content:defined{--defined:y}details::details-content:not(:open){--not-open:y}details::details-content:open{--open:y}"
+         "details::details-content:read-only{--ro:y}details::details-content:read-write{--rw:y}details::details-content:has-slotted{--hs:y}"
+         "details::details-content:heading{--h:y}details::details-content:state(x){--st:y}details::details-content:is(:defined):where(:read-only){--is:y}"
+         "details::details-content:checked{--checked:y}details::details-content:lang(fr){--lang:y}details::details-content:dir(rtl){--dir:y}"
+         "details::details-content:not(:defined)::before{content:'n'}details::details-content:defined::after{content:'d'}"
+         "</style></head><body><details id=a open contenteditable lang=fr dir=rtl><summary>s</summary><p id=a1>x</p></details>"
+         "<details id=b><summary>s</summary></details><details id=c><summary>s</summary> </details><details id=e><summary>s</summary><summary>t</summary></details>"
+         "</body></html>");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--defined"), "y");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--not-open"), "y") << "the details is open, the slot is not";
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--open"), "<absent>");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--ro"), "y") << "the details is editable, the slot is not";
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--rw"), "<absent>");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--hs"), "y");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--h"), "<absent>");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--st"), "<absent>");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--is"), "y");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--checked"), "<absent>");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--lang"), "y");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content", "--dir"), "y");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::before", "content"), "none");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::after", "content"), "\"d\"");
+  EXPECT_EQ(m.value("#a1", "--defined"), "y") << "the content inherits what the slot matched";
+  EXPECT_EQ(chain_value(m, "#b", "::details-content", "--hs"), "<absent>") << "the summary is in the other slot";
+  EXPECT_EQ(chain_value(m, "#c", "::details-content", "--hs"), "y") << "a white space text node is slotted";
+  EXPECT_EQ(chain_value(m, "#e", "::details-content", "--hs"), "y") << "a second summary is slotted";
+}
+
+/// The adapter's table with a `state` and a `backing_state` of the test's: what the caller knows of the focus and the pointer.
+struct Dynamic {
+  static uint64_t element_bits, slot_bits;
+  static GMARK_CSS_Element_Interface table;
+  static const GMARK_CSS_Element_Interface * adapter;
+  static uint64_t state(void * user, GMARK_CSS_Element_Handle e) {
+    return adapter->state(user, e) | element_bits;
+  }
+  static uint64_t backing(void * user, GMARK_CSS_Element_Handle e, GMARK_CSS_Backed_Pseudo pseudo) {
+    return adapter->backing_state(user, e, pseudo) | slot_bits;
+  }
+};
+uint64_t Dynamic::element_bits = 0, Dynamic::slot_bits = 0;
+GMARK_CSS_Element_Interface Dynamic::table;
+const GMARK_CSS_Element_Interface * Dynamic::adapter = nullptr;
+
+const char * kDynamic = "<!DOCTYPE html><html><head><style>details::details-content:hover{--hover:y}details::details-content:focus-within{--fw:y}"
+                        "details:focus-within::details-content{--details-fw:y}details::details-content:is(:active){--active:y}</style></head>"
+                        "<body><details id=a open><summary>s</summary><input id=i></details></body></html>";
+
+std::function<void(GMARK_CSSOM_Config &)> dynamic_table(bool with_backing) {
+  return [with_backing](GMARK_CSSOM_Config & c) {
+    Dynamic::adapter = c.element_interface;
+    Dynamic::table = *c.element_interface;
+    Dynamic::table.state = &Dynamic::state;
+    Dynamic::table.backing_state = with_backing ? &Dynamic::backing : nullptr;
+    c.element_interface = &Dynamic::table;
+  };
+}
+
+TEST(CssHtmlDetails, TheDynamicStatesOfTheContentSlotAreAskedOfTheCallerAndNeverTakenFromTheDetails) {
+  {
+    Dynamic::element_bits = GMARK_CSS_STATE_HOVER | GMARK_CSS_STATE_FOCUS_WITHIN | GMARK_CSS_STATE_ACTIVE; // the pointer and the focus are on the summary
+    Dynamic::slot_bits = 0;
+    Page m(kDynamic, true, dynamic_table(true));
+    EXPECT_EQ(chain_value(m, "#a", "::details-content", "--hover"), "<absent>");
+    EXPECT_EQ(chain_value(m, "#a", "::details-content", "--fw"), "<absent>");
+    EXPECT_EQ(chain_value(m, "#a", "::details-content", "--active"), "<absent>");
+    EXPECT_EQ(chain_value(m, "#a", "::details-content", "--details-fw"), "y") << "before the pseudo-element it is the details'";
+  }
+  {
+    Dynamic::element_bits = GMARK_CSS_STATE_HOVER | GMARK_CSS_STATE_FOCUS_WITHIN | GMARK_CSS_STATE_ACTIVE; // on the content
+    Dynamic::slot_bits = GMARK_CSS_STATE_HOVER | GMARK_CSS_STATE_FOCUS_WITHIN | GMARK_CSS_STATE_ACTIVE;
+    Page m(kDynamic, true, dynamic_table(true));
+    EXPECT_EQ(chain_value(m, "#a", "::details-content", "--hover"), "y");
+    EXPECT_EQ(chain_value(m, "#a", "::details-content", "--fw"), "y");
+    EXPECT_EQ(chain_value(m, "#a", "::details-content", "--active"), "y");
+    EXPECT_EQ(m.value("#i", "--fw"), "y") << "and the content inherits it";
+  }
+  {
+    Dynamic::element_bits = GMARK_CSS_STATE_HOVER;
+    Dynamic::slot_bits = 0;
+    Page m(kDynamic, true, dynamic_table(false));
+    GMARK_CSS_Computed_Style * s = nullptr;
+    EXPECT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#a"), "::details-content", 17, &s), GMARK_CSS_E_UNSUPPORTED)
+        << "without backing_state the slot's state is not known, and the details' is not a stand-in";
+    EXPECT_EQ(s, nullptr);
+    GMARK_CSSOM_Computed_Failure f;
+    ASSERT_EQ(gmark_cssom_computed_failure(m.d(), &f), GMARK_CSS_OK);
+    EXPECT_STREQ(f.callback, "backing_state");
+    ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#a"), nullptr, 0, &s), GMARK_CSS_OK) << "the details itself needs no slot";
+    gmark_css_computed_free(s);
+  }
+  Dynamic::element_bits = Dynamic::slot_bits = 0;
+}
+
 TEST(CssHtmlDetails, APseudoElementOfTheContentSlotHasAVersionOfItsOwnAndAnAfterChangeStyle) {
   Page m(kChains);
   uint64_t chain = 0, slot = 0, before = 0;

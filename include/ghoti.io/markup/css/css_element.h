@@ -182,8 +182,24 @@ typedef enum {
   GMARK_CSS_ELEMENT_CB_TOP_LAYER,        ///< Whether an element is in the top layer (`overlay`).
   GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS, ///< Whether an element has substantial siblings (the margin collapsing quirks of css_html_ua.h).
   GMARK_CSS_ELEMENT_CB_FLAT_CHILD, ///< `flat_child`
+  GMARK_CSS_ELEMENT_CB_BACKING_STATE, ///< `backing_state`: the state of the element that backs a pseudo-element the tree does not hold (`::details-content:open`).
   GMARK_CSS_ELEMENT_CB_COUNT ///< The number of callbacks; not one.
 } GMARK_CSS_Element_Callback;
+
+/**
+ * @brief An element-backed pseudo-element (CSS Pseudo-Elements 4, "Element-backed Pseudo-Elements") whose element the caller's tree does not hold, as the `backing_state` callback names it.
+ *
+ * Such a pseudo-element "can define itself as representing a real element (possibly one not accessible in the current tree). If it does so, all pseudo-classes and pseudo-elements not otherwise
+ * disallowed ... match as they would on that real element." So a pseudo-class after it is a question about that element, which the library asks through the originating element and this name.
+ */
+typedef enum {
+  GMARK_CSS_BACKED_NONE = 0,            ///< None; never passed to a callback.
+  /** `::details-content`: the second slot of the user-agent shadow tree of an HTML `details` element (HTML, "The details and summary elements": "expected to match the '::details-content'
+   *  pseudo-element"). It is a `slot` element, so it is defined; it is never focusable, open, checked, a link or a form control, and the HTML Standard makes it read-only; its flattened
+   *  slotted nodes are the children of the `details` other than its first `summary` child, text included. It is hovered, active, has focus within or a target within as the element of the
+   *  layout box that is the content's parent. */
+  GMARK_CSS_BACKED_DETAILS_CONTENT = 1
+} GMARK_CSS_Backed_Pseudo;
 
 /**
  * @struct GMARK_CSS_Element_Interface
@@ -269,6 +285,16 @@ typedef struct {
    * host that no slot takes, the fallback of a slot that has assigned nodes) has an inheritance parent that does not name its tree parent.
    */
   GMARK_CSS_Element_Handle (*flat_child)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Element_Handle previous);
+  /* ---- appended for the pseudo-classes of element-backed pseudo-elements ---- */
+  /**
+   * The dynamic state (GMARK_CSS_STATE_* bits, as `state` gives them for an element) of the element that backs the pseudo-element `pseudo` of `element`: for GMARK_CSS_BACKED_DETAILS_CONTENT,
+   * `element` is the `details` and the answer is its content slot's. A pseudo-class that follows that pseudo-element in a selector (`details::details-content:hover`,
+   * `::details-content:is(:defined, :focus-within)`) asks this, not `state`; the structural pseudo-classes, `:has()`, `:scope` and the `:host` ones are invalid there. `:lang()` and `:dir()` there
+   * are the originating element's (the slot's parent is the shadow root of the `details`, whose language and directionality it takes), `:heading` and `:state()` never match it. The answer is
+   * the caller's: the library adds nothing to it (a `slot` is `:defined`, `:read-only` and, with slotted nodes, `:has-slotted` only if the bits say so). Absent: a selector that needs it is
+   * GMARK_CSS_E_UNSUPPORTED naming `backing_state`, never the originating element's state. A change of the answer is a change of the originating element's state.
+   */
+  uint64_t (*backing_state)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Backed_Pseudo pseudo);
 } GMARK_CSS_Element_Interface;
 
 /** @name Which sides have a substantial sibling (the value `substantial_siblings` returns)
@@ -346,6 +372,10 @@ GMARK_API GMARK_CSS_Status gmark_css_element_get_sibling_count(const GMARK_CSS_E
 GMARK_API GMARK_CSS_Status gmark_css_element_compare_order(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle a,
     GMARK_CSS_Element_Handle b, int * out, GMARK_CSS_Element_Result * result);
 GMARK_API GMARK_CSS_Status gmark_css_element_get_state(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
+    uint64_t * out, GMARK_CSS_Element_Result * result);
+/** @brief `backing_state`: the state bits of the element that backs `pseudo` of `element`. GMARK_CSS_E_INVALID for GMARK_CSS_BACKED_NONE or a value that is not one; GMARK_CSS_E_UNSUPPORTED naming the
+ *  callback when the table has none. */
+GMARK_API GMARK_CSS_Status gmark_css_element_get_backing_state(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, GMARK_CSS_Backed_Pseudo pseudo,
     uint64_t * out, GMARK_CSS_Element_Result * result);
 GMARK_API GMARK_CSS_Status gmark_css_element_get_lang(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
     GMARK_CSS_String * out, bool * found, GMARK_CSS_Element_Result * result);

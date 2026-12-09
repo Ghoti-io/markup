@@ -69,6 +69,7 @@ static const char * const callback_names[GMARK_CSS_ELEMENT_CB_COUNT] = {
   [GMARK_CSS_ELEMENT_CB_TOP_LAYER] = "top_layer",
   [GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS] = "substantial_siblings",
   [GMARK_CSS_ELEMENT_CB_FLAT_CHILD] = "flat_child",
+  [GMARK_CSS_ELEMENT_CB_BACKING_STATE] = "backing_state",
 };
 
 const char * gmark_css_element_callback_name(GMARK_CSS_Element_Callback callback) {
@@ -111,6 +112,7 @@ static size_t field_end(GMARK_CSS_Element_Callback cb) {
   case GMARK_CSS_ELEMENT_CB_TOP_LAYER: return END(top_layer);
   case GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS: return END(substantial_siblings);
   case GMARK_CSS_ELEMENT_CB_FLAT_CHILD: return END(flat_child);
+  case GMARK_CSS_ELEMENT_CB_BACKING_STATE: return END(backing_state);
   default: return (size_t)-1;
   }
 #undef END
@@ -153,6 +155,7 @@ bool gmark_css_element_has(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_
   case GMARK_CSS_ELEMENT_CB_TOP_LAYER: return iface->top_layer != NULL;
   case GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS: return iface->substantial_siblings != NULL;
   case GMARK_CSS_ELEMENT_CB_FLAT_CHILD: return iface->flat_child != NULL;
+  case GMARK_CSS_ELEMENT_CB_BACKING_STATE: return iface->backing_state != NULL;
   default: return false;
   }
 }
@@ -434,6 +437,19 @@ GMARK_CSS_Status gmark_css_element_get_state(const GMARK_CSS_Element_Interface *
     return element_done(result, GMARK_CSS_E_INVALID, NULL);
   }
   *out = iface->state(iface->user, element);
+  return element_done(result, GMARK_CSS_OK, NULL);
+}
+
+GMARK_CSS_Status gmark_css_element_get_backing_state(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, GMARK_CSS_Backed_Pseudo pseudo,
+    uint64_t * out, GMARK_CSS_Element_Result * result) {
+  GMARK_CSS_Status st = element_need(iface, GMARK_CSS_ELEMENT_CB_BACKING_STATE, result);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (!out || pseudo != GMARK_CSS_BACKED_DETAILS_CONTENT) {
+    return element_done(result, GMARK_CSS_E_INVALID, NULL);
+  }
+  *out = iface->backing_state(iface->user, element, pseudo);
   return element_done(result, GMARK_CSS_OK, NULL);
 }
 
