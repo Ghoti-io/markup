@@ -1,9 +1,10 @@
 # The places of the pinned CSS drafts (tools/css/DRAFTS_SHA256, tools/css/HOUDINI_SHA256) that speak of a user agent's style sheet, which tools/css/gen-html-ua-sheet.py reads.
 # Columns (tab separated): draft, anchor, disposition, note. A row claims every line of the draft that the generator's pattern finds and that holds the anchor; every found line
 # must be claimed by exactly one row, and every row must claim one. For `sheet` the rules of the first code block after the anchor's line are written into the sheet of
-# GMARK_CSS_HTML_UA_CSS_MODULES, in the order of the rows.
+# GMARK_CSS_HTML_UA_CSS_MODULES, in the order of the rows; for `sheet-table` the rows of the first table after it are (css-page-3's Table 2: an `@page` rule with a margin rule for
+# each page-margin box, which takes the value of each property the head names).
 #
-# Dispositions: sheet (in the sheet); informative (an appendix or sample the draft marks informative); not-a-rule (prose that states no rule of its own); unstated (the draft asks
+# Dispositions: sheet (in the sheet); sheet-table (in the sheet, written from a table); informative (an appendix or sample the draft marks informative); not-a-rule (prose that states no rule of its own); unstated (the draft asks
 # for rules and writes none); open-issue (an issue of the draft, not a requirement); in-html-sheet (the HTML Standard's sheet has it); predefined-data (the rules are not style
 # rules of the sheet: the library has them as the predefined counter styles tools/css/gen-counter-styles.py writes); not-implemented (a part of a module the library does not implement); unvetted (a rule of a section that the draft itself says is not vetted, and that the browsers contradict).
 css-lists-3.bs	UAs must add the following rule to their default style sheet:	sheet	::marker
@@ -42,8 +43,8 @@ css-lists-3.bs	See, e.g. [[#ua-stylesheet]].	not-a-rule	a reference to the appen
 css-lists-3.bs	<h2 id='ua-stylesheet'>	informative	a sample sheet for HTML lists; the Rendering section is normative
 css-lists-3.bs	<li>Added ''text-transform: none''	not-a-rule	a changelog
 css-lists-3.bs	<li>Added ''white-space: pre''	not-a-rule	a changelog
-css-page-3.bs	page margin via the user agent stylesheet	not-implemented	no page context is cascaded
-css-page-3.bs	default style sheet.	not-implemented	page-margin boxes: no page context is cascaded
+css-page-3.bs	page margin via the user agent stylesheet	not-implemented	a default page margin that includes the non-printable area is the printing device's: no device here
+css-page-3.bs	default style sheet.	sheet-table	the default text-align and vertical-align of the page-margin boxes (Table 2)
 css-page-3.bs	borders or padding set in the UA default style sheet	not-a-rule	prose on the page area
 css-pseudo-4.bs	Default UA Styles</h3>	not-a-rule	the heading of the rules
 css-pseudo-4.bs	Note: The default UA styles defined for HTML	in-html-sheet	a note

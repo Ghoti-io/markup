@@ -142,6 +142,7 @@ it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` 
 | CSS Transforms 1 | `transform-origin: 0 0` for SVG elements with no CSS layout box | "as if the user agent style sheet contained" |
 | CSS View Transitions 2 | the global view transition style sheet: `:root { view-transition-name: root }` and the layout and the default cross-fade of the `::view-transition` tree | "a user-agent origin style sheet containing the following rules" |
 | MathML Core | the default `display` of MathML elements (`block math`; the `math` root `inline math`, `block math` for `display="block"`; `inline-table`, `table-row` and `table-cell` for `mtable`, `mtr` and `mtd`; `none` for all but the first child of `maction` and `semantics`) and `writing-mode: horizontal-tb !important` on all of them | written from the prose of the pinned page, whose own sheet is an include that the pin does not carry |
+| CSS Paged Media 3 | an `@page` rule with a margin rule for each of the sixteen page-margin boxes, giving it the `text-align` and `vertical-align` of the draft's Table 2 (`@top-left-corner { text-align: right; vertical-align: middle; }` and so on) | "user agents must behave as though the values in the following table were established by rules in the UA default style sheet"; written from the table |
 | CSS Ruby 1, Appendix A.1 | the ruby elements as ruby boxes (below) | informative; "a UA that supports ruby layout should provide these by default" |
 
 The MathML rules are written by the generator from six sentences of the pinned MathML Core (`tools/css/MATHML_SHA256`), each of which must be on the page as it was read; the page's own style sheet is a separate file (`user-agent-stylesheet/*.css`) that the pin does not carry, so its other rules (`math-style`, `math-depth`, `text-transform: math-auto`, operator spacing) are not here. The page says `horizontal-lr` for the writing mode, an old name; both browsers compute `horizontal-tb`.
@@ -165,14 +166,14 @@ Firefox 158 gives these values (and makes a zh-TW `rt` inside an `rtc` smaller a
 
 **The inventory.** Every line of the pinned drafts that speaks of a user-agent style sheet is claimed by one row of `tools/css/modules_ua_inventory.tsv` with a disposition, and
 `make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 98 lines in 90
-rows: 8 rows are the rules above; 14 are informative appendices and samples (CSS Color, Forms, Lists, Tables, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
+rows: 9 rows are the rules above (one written from a table, whose head must name the box and the properties and whose rows must be the sixteen boxes in order); 14 are informative appendices and samples (CSS Color, Forms, Lists, Tables, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
 (`list-item` counters, `::details-content`, `slot`); 4 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 50 state no rule (definitions,
 examples, changelogs); 2 are the predefined counter styles, which the library has as data; and what is not in the sheet for another reason is:
 
 * **CSS Text Decoration 4**, `ins, del { text-decoration-skip: none }`: the section says it is a rough draft that the working group has not vetted and has an open issue on whether `none`
   is compatible with the web; `none` turns ink skipping off, which no browser does for `ins` or `del`.
 * **Link Parameters** (the `color` and `accent-color` of an SVG root from `env()`): the library does not implement link parameters, so nothing sets those variables.
-* **CSS Paged Media 3** (a default page margin and the default values of the page-margin boxes): the library parses `@page` and cascades no page context.
+* **CSS Paged Media 3**, a default page margin "that includes any non-printable area": that area is the printing device's, which the library does not know. The page context and the margin boxes are cascaded by `gmark_css_atrule_set_page_candidates()` from `gmark_cssom_document_resource_rules()`, which hold this sheet's `@page` rule as a rule of the user-agent origin.
 * **CSS Forms 1** (`appearance: base`): the appendix is marked non-normative.
 
 The pinned drafts state no user-agent rule for `::placeholder`. The rules for `::backdrop` and `::file-selector-button` are in the HTML sheet. Modules whose drafts are not pinned (CSS

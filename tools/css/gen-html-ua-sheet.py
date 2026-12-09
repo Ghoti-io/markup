@@ -85,7 +85,7 @@ EXPECTED = {"standard": 19, "quirks": 5, "iso-8859-8": 1, "presentational-hints"
 
 MODULES_ENUM = "GMARK_CSS_HTML_UA_CSS_MODULES"
 MODULES_NAMESPACES = '@namespace html "http://www.w3.org/1999/xhtml";\n@namespace svg "http://www.w3.org/2000/svg";\n@namespace math "http://www.w3.org/1998/Math/MathML";\n'
-DISPOSITIONS = ("sheet", "informative", "not-a-rule", "unstated", "open-issue", "in-html-sheet", "predefined-data", "not-implemented", "unvetted")
+DISPOSITIONS = ("sheet", "sheet-table", "informative", "not-a-rule", "unstated", "open-issue", "in-html-sheet", "predefined-data", "not-implemented", "unvetted")
 
 # A line of a draft that speaks of a user agent's style sheet: the denominator of the inventory.
 UA_SHEET_LINE = re.compile(
@@ -182,6 +182,40 @@ def block_after(name, text, at):
     return css
 
 
+# The page-margin boxes of css-page-3, in the order of its Table 2 ("Default values for Page-Margin Boxes").
+MARGIN_BOXES = ("top-left-corner", "top-left", "top-center", "top-right", "top-right-corner", "left-top", "left-middle", "left-bottom", "right-top", "right-middle", "right-bottom",
+                "bottom-left-corner", "bottom-left", "bottom-center", "bottom-right", "bottom-right-corner")
+
+
+def table_after(name, text, at):
+    """The rules of the table that follows offset `at`: css-page-3's Table 2, whose rows give each page-margin box the value of each property its head names. "user agents must behave as
+    though the values in the following table were established by rules in the UA default style sheet", so they are written as one `@page` rule with a margin rule for each box."""
+    m = re.compile(r"<table\b[^>]*>(.*?)</table>", re.S).search(text, at)
+    if not m or text.count("\n", at, m.start()) > 12:
+        raise Refusal("%s: no table follows the sentence of a rule" % name)
+    body = m.group(1)
+    cell = lambda s: " ".join(html.unescape(re.sub(r"<[^>]+>", "", s)).split())
+    head = re.search(r"<thead>(.*?)<tbody>", body, re.S)
+    if not head:
+        raise Refusal("%s: the table after the sentence of a rule has no head" % name)
+    columns = [cell(c) for c in re.split(r"<th\b[^>]*>", head.group(1))[1:]]
+    if len(columns) < 2 or columns[0] != "Page-margin box" or not all(re.fullmatch(r"'[a-z-]+'", c) for c in columns[1:]):
+        raise Refusal("%s: the head of the margin table is not a box and properties: %r" % (name, columns))
+    rows = []
+    for tr in re.split(r"<tr\b[^>]*>", body[head.end():])[1:]:
+        cells = [cell(c) for c in re.split(r"<td\b[^>]*>", tr)[1:]]
+        if len(cells) != len(columns) or not all(re.fullmatch(r"[a-z-]+", c) for c in cells):
+            raise Refusal("%s: a row of the margin table is not a box and a keyword for each property: %r" % (name, cells))
+        rows.append(cells)
+    if tuple(r[0] for r in rows) != MARGIN_BOXES:
+        raise Refusal("%s: the rows of the margin table are not the sixteen page-margin boxes in order" % name)
+    out = ["@page {"]
+    for r in rows:
+        out.append("  @%s { %s }" % (r[0], " ".join("%s: %s;" % (p.strip("'"), v) for p, v in zip(columns[1:], r[1:]))))
+    out.append("}")
+    return "\n".join(out) + "\n"
+
+
 def load_mathml(path):
     """The text of the pinned MathML Core, hashing as pinned (tools/css/MATHML_SHA256)."""
     with open(MATHML_SHA_FILE, encoding="utf-8") as f:
@@ -242,14 +276,15 @@ def modules_sheet(drafts, rows, mathml=None):
             raise Refusal("a row of the inventory claims no line: %s %r" % (r["draft"], r["anchor"]))
     bodies = []
     for r, n in zip(rows, claimed):
-        if r["disposition"] != "sheet":
+        if r["disposition"] not in ("sheet", "sheet-table"):
             continue
         if n != 1:
             raise Refusal("the anchor of a rule is not one line: %s %r" % (r["draft"], r["anchor"]))
         text = drafts[r["draft"]]
         lines = text.split("\n")
         index = next(i for i, l in enumerate(lines) if r["anchor"] in " ".join(l.split()))
-        css = block_after(r["draft"], text, len("\n".join(lines[:index + 1])))
+        after = len("\n".join(lines[:index + 1]))
+        css = block_after(r["draft"], text, after) if r["disposition"] == "sheet" else table_after(r["draft"], text, after)
         for written, meant in REWRITES.get(r["draft"], ()):
             if css.count(written) != 1:
                 raise Refusal("%s: the selector %r is not in the block as it was read" % (r["draft"], written))
@@ -664,6 +699,10 @@ def controls(source):
     expect("a draft whose rule sentence changed", lambda: with_draft("css-lists-3.bs", "to their default style sheet:", "to their default style sheet."), "claim")
     expect("a draft rule that lost its block", lambda: with_draft("css-ui-4.bs", '<pre><code class="lang-css">\n\tbutton, meter', '<p><code class="lang-css">\n\tbutton, meter'), "block")
     expect("a draft selector that changed", lambda: with_draft("css-ui-4.bs", "button, meter, progress, select {", "button, meter, progress {"), "is not in the block")
+    expect("a margin table with a box fewer", lambda: with_draft("css-page-3.bs", '<td><a href="#left-middle-box-def">left-middle</a>\n\t\t\t\t<td>center\n\t\t\t\t<td>middle\n\t\t\t<tr>\n', ""), "sixteen page-margin boxes")
+    expect("a margin table whose head changed", lambda: with_draft("css-page-3.bs", "<th>'vertical-align'", "<th>vertical alignment"), "head of the margin table")
+    expect("a margin table with a cell that is no keyword", lambda: with_draft("css-page-3.bs", '<td><a href="#top-center-box-def">top-center</a>\n\t\t\t\t<td>center', '<td><a href="#top-center-box-def">top-center</a>\n\t\t\t\t<td>center (see below)'), "a keyword for each property")
+    expect("a margin table that no longer follows its sentence", lambda: with_draft("css-page-3.bs", '<table id="margin-values" class="data">', '<div id="margin-values">'), "no table follows")
     expect("an inventory row with nothing to claim", lambda: modules_sheet(drafts, rows + [{"draft": "css-lists-3.bs", "anchor": "no such words", "disposition": "not-a-rule", "note": ""}]), "claims no line")
     expect("an inventory with a rule left out", lambda: modules_sheet(drafts, [r for r in rows if r["draft"] != "css-inline-3.bs"]), "claim it, not one")
 

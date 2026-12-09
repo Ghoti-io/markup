@@ -33,6 +33,7 @@
 
 #include <gtest/gtest.h>
 
+#include "../css_cascade_test_support.h"
 #include "../css_synth_tree.h"
 #include "../cssom_computed_test_support.h"
 
@@ -125,7 +126,45 @@ TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_DETAILS_SHADOW), 1u);
   // tools/css/modules_ua_inventory.tsv: the rows of the CSS drafts that are in the sheet
-  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 9u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 10u);
+}
+
+/* css-page-3, "Page-margin boxes and default values": "user agents must behave as though the values in the following table were established by rules in the UA default style sheet". The
+   sheet of the CSS modules has them as an `@page` rule of the user-agent origin, so the cascade of each margin box starts from them and an author's `@page` rule overrides them. Both
+   properties are shorthands (`text-align` of Text 4, `vertical-align` of Inline 3), so their longhands are what is cascaded. */
+TEST(CssHtmlUa, TheSheetOfTheCssModulesGivesEachPageMarginBoxItsDefaultAlignment) {
+  Cs m("<!DOCTYPE html><html><head><style>@page { @bottom-center { text-align: left } }</style></head><body></body></html>");
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, nullptr), GMARK_CSS_OK);
+  const GMARK_CSS_Atrule_Set * set = nullptr;
+  ASSERT_EQ(gmark_cssom_document_resource_rules(m.d(), 0, &set, nullptr), GMARK_CSS_OK);
+  ASSERT_NE(set, nullptr);
+  GMARK_CSS_Page_Context page;
+  std::memset(&page, 0, sizeof page);
+  auto value = [&](const char * box, const char * property) {
+    cas::Set candidates(gmark_css_atrule_set_layers(set));
+    EXPECT_EQ(gmark_css_atrule_set_page_candidates(set, &page, box, box ? std::strlen(box) : 0, candidates.s, nullptr), GMARK_CSS_OK);
+    cas::Out out(candidates);
+    return out.value(property);
+  };
+  const struct {
+    const char * box, * align, * vertical;
+  } table[] = {{"top-left-corner", "right", "middle"}, {"top-left", "left", "middle"}, {"top-center", "center", "middle"}, {"top-right", "right", "middle"},
+      {"top-right-corner", "left", "middle"}, {"left-top", "center", "top"}, {"left-middle", "center", "middle"}, {"left-bottom", "center", "bottom"},
+      {"right-top", "center", "top"}, {"right-middle", "center", "middle"}, {"right-bottom", "center", "bottom"}, {"bottom-left-corner", "right", "middle"},
+      {"bottom-left", "left", "middle"}, {"bottom-right", "right", "middle"}, {"bottom-right-corner", "left", "middle"}};
+  for (const auto & row : table) {
+    EXPECT_EQ(value(row.box, "text-align-all"), row.align) << row.box;
+    // `vertical-align` is a shorthand (Inline 3): `middle` is the alignment baseline, `top` and `bottom` the baseline shift
+    const bool middle = std::string(row.vertical) == "middle";
+    EXPECT_EQ(value(row.box, "alignment-baseline"), middle ? "middle" : "baseline") << row.box;
+    EXPECT_EQ(value(row.box, "baseline-shift"), middle ? "0px" : row.vertical) << row.box;
+  }
+  EXPECT_EQ(value("bottom-center", "text-align-all"), "left") << "the author's rule wins over the user agent's";
+  EXPECT_EQ(value("bottom-center", "alignment-baseline"), "middle") << "and leaves the rest of the user agent's";
+  EXPECT_EQ(value(nullptr, "text-align-all"), "-") << "the page context itself has no default";
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(sheet);
 }
 
 TEST(CssHtmlUa, ThePinIsACommitAndTheHashOfTheFileItNames) {
