@@ -26,6 +26,7 @@
  */
 
 #include <algorithm>
+#include <cstring>
 
 #include <gtest/gtest.h>
 
@@ -170,6 +171,25 @@ TEST(CssomComputed, AnUnrenderedElementAccordingToTheLayoutIsEmptyAndADisplayNon
   lay.unrendered.insert(m.handle("#b"));
   Decl b = m.computed("#b");
   EXPECT_EQ(length(b.d), 0u) << "the layout says the element is not being rendered";
+}
+
+/* CSS Viewport 1: the effective zoom is "the product of its computed value of 'zoom' and all flat tree ancestors' computed values of 'zoom'". A pseudo-element's flat tree parent is its
+   originating element; a highlight copies the properties it does not list from it, `zoom` with them, and a style on the first line is the element's own box. */
+TEST(CssomComputed, APseudoElementHasTheEffectiveZoomOfWhatItOriginatesFrom) {
+  Cs m("<!DOCTYPE html><html><head><style>#d{zoom:2} #a{zoom:1.5} #a::before{content:'b'; zoom:2} #a::selection{zoom:4; color:red}</style></head>"
+       "<body><div id=d><p id=a>x</p></div></body></html>");
+  auto zoom = [&](const char * pseudo) {
+    GMARK_CSS_Computed_Style * s = nullptr;
+    EXPECT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#a"), pseudo, pseudo ? std::strlen(pseudo) : 0, &s), GMARK_CSS_OK) << (pseudo ? pseudo : "");
+    const double z = gmark_css_computed_effective_zoom(s);
+    gmark_css_computed_free(s);
+    return z;
+  };
+  EXPECT_EQ(zoom(nullptr), 3.0);
+  EXPECT_EQ(zoom("::before"), 6.0) << "its own zoom times its originating element's effective zoom";
+  EXPECT_EQ(zoom("::first-line"), 3.0);
+  EXPECT_EQ(zoom("::first-letter"), 3.0);
+  EXPECT_EQ(zoom("::selection"), 3.0) << "zoom does not apply to a highlight: it is the originating element's";
 }
 
 /* CSSOM, 7.2: "If pseudoElt is provided, is not the empty string, and starts with a colon, then: Parse pseudoElt as a <pseudo-element-selector>, and let type be the result. If type is

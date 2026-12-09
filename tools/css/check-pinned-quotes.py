@@ -59,6 +59,9 @@ CASCADE5 = "third_party/css/drafts/css-cascade-5.bs"
 FN_HEADER = "include/ghoti.io/markup/css/css_custom_function.h"
 FN_SOURCE = "src/css/css_custom_function.c"
 FN_TESTS = "tests/unit/test_cssom_function_scope.cpp"
+VIEWPORT = "third_party/css/drafts/css-viewport-1.bs"
+COMPUTED_H = "include/ghoti.io/markup/css/css_computed.h"
+CSSOM_CORE_H = "include/ghoti.io/markup/css/css_cssom_core.h"
 
 # (the pinned page, the sentence, the files that quote it)
 QUOTES = [
@@ -98,6 +101,13 @@ QUOTES = [
     (MIXINS, "be the result of dereferencing ... as a tree-scoped reference", [FN_TESTS]),
     (MIXINS, "Due to tree-scoping, the same function name may appear multiple times on the stack while referring to different custom functions", [FN_TESTS]),
     (CASCADE5, "Cascade layers are scoped to their origin and context", [FN_HEADER, FN_SOURCE]),
+    # zoom, and the effective zoom of the computed style
+    (VIEWPORT, "the product of its computed value of 'zoom' and all flat tree ancestors' computed values of 'zoom'", [COMPUTED_H, COMPUTED]),
+    (VIEWPORT, "The used value for zoom is always its effective zoom", [COMPUTED_H, COMPUTED, "src/css/css_compute_algo.c"]),
+    (VIEWPORT, "is pre-multiplied (before any other steps in the used value stage) by the used value of 'zoom' for the element", [COMPUTED_H, COMPUTED]),
+    (VIEWPORT, "that are non-auto and non-percentage lengths must be unscaled", [COMPUTED_H, COMPUTED, CSSOM_CORE_H]),
+    (VIEWPORT, "The unscaled value of a CSS length relative to an element is the scaled value divided by the element's effective zoom", ["src/css/css_compute.c"]),
+    (VIEWPORT, "A 0 value is treated as if it was 1.", ["src/css/css_compute_algo.c", "tests/unit/test_css_zoom.cpp"]),
 ]
 
 

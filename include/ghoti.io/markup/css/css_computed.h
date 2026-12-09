@@ -443,6 +443,20 @@ GMARK_API uint32_t gmark_css_computed_declaration_context(const GMARK_CSS_Comput
 /** @brief The element's flow: its computed `writing-mode`, `direction` and `text-orientation`. */
 GMARK_API GMARK_CSS_Flow gmark_css_computed_flow(const GMARK_CSS_Computed_Style * style);
 
+/**
+ * @brief The element's **effective zoom** (CSS Viewport 1, "The zoom property"): "the product of its computed value of 'zoom' and all flat tree ancestors' computed values of 'zoom'"
+ *   (the inheritance parent is the flat tree parent, css_element.h), a positive finite number; 1 for NULL.
+ *
+ * Computed values are **unscaled**: no length of a computed style is multiplied by it. The text applies zoom at used-value time ("the used value of a CSS property ... is pre-multiplied
+ * (before any other steps in the used value stage) by the used value of 'zoom' for the element", and "The used value for zoom is always its effective zoom"), and `getComputedStyle()`
+ * answers unscaled lengths ("Computed style APIs ... that are non-auto and non-percentage lengths must be unscaled"). So a layout multiplies every absolute length of the computed
+ * style by this number before it uses it (font sizes, line heights, `em`, `rem`, `lh` and viewport units resolved to px included: the computed px are unscaled, Chromium 156 and Firefox
+ * 158 agree), leaves `auto` and percentages alone ("'zoom' has no effect on <length> property values with computed values that are auto or <percentage>"), and multiplies the natural
+ * size of replaced elements, background images and nested frames by it. The one computed-time effect is the snapping of a border width (and every length "snapped as a border width"),
+ * which is done in the element's device pixels: the device pixel ratio times this number (css_element.h, GMARK_CSS_Environment::device_pixel_ratio).
+ */
+GMARK_API double gmark_css_computed_effective_zoom(const GMARK_CSS_Computed_Style * style);
+
 /** @brief Whether the style's box is a vertical legacy box: `display` was specified `-webkit-box` or `-webkit-inline-box` and `-webkit-box-orient` computes to `vertical`.
  *
  * It is the condition under which `continue: -webkit-legacy` takes effect (CSS Overflow 4; `-webkit-line-clamp` sets that value), and `display` alone cannot say it: a box of this kind whose

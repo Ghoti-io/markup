@@ -526,6 +526,7 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
       }
     }
     style->flow = origin->flow;
+    style->effective_zoom = origin->effective_zoom; /* `zoom` is not listed: copied with the rest, and so is the product it gives */
     /* the values of the properties not listed were copied, and so were the initial values that go with them (a parent-dependent one is of a property that is not listed) */
     for (size_t k = 0; k < style->npinit && k < origin->npinit; k++) {
       GMARK_CSS_Value_Set * copy = gmark_css_value_set_retain(origin->pinit[k]);

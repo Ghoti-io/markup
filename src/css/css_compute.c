@@ -31,6 +31,7 @@
 
 #include <ghoti.io/markup/css/css_computed.h>
 
+#include <float.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -282,6 +283,7 @@ static GMARK_CSS_Computed_Style * style_new(const GMARK_CSS_Compute_Context * cc
   }
   s->pinit = s->vals + (cc->nprops ? cc->nprops : 1);
   s->npinit = cc->nparent_initial;
+  s->effective_zoom = 1.0;
   context_retain(cc);
   return s;
 }
@@ -699,7 +701,7 @@ static const struct { int slot; const char * name; } well_known[] = {
   {CSS_P_COLOR, "color"}, {CSS_P_MATH_DEPTH, "math-depth"}, {CSS_P_MATH_STYLE, "math-style"}, {CSS_P_TEXT_ALIGN_ALL, "text-align-all"},
   {CSS_P_ALL, "all"}, {CSS_P_UNICODE_BIDI, "unicode-bidi"}, {CSS_P_COLOR_SCHEME, "color-scheme"}, {CSS_P_CUSTOM, "--*"}, {CSS_P_ANIMATION_NAME, "animation-name"},
   {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"}, {CSS_P_BOX_ORIENT, "-webkit-box-orient"}, {CSS_P_CONTINUE, "continue"},
-  {CSS_P_LIST_STYLE_POSITION, "list-style-position"},
+  {CSS_P_LIST_STYLE_POSITION, "list-style-position"}, {CSS_P_ZOOM, "zoom"},
 };
 
 /// The property of a name, 0 if there is none.
@@ -1339,6 +1341,7 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   s->element = parent->element;
   s->quirks = parent->quirks;
   s->flow = parent->flow;
+  s->effective_zoom = parent->effective_zoom;
   s->item_container = parent->item_container;
   s->inlinifies_children = parent->inlinifies_children;
   s->box_writing_mode = parent->box_writing_mode;
@@ -2348,6 +2351,7 @@ static GMARK_CSS_Status compute_property_inner(css_state * st, GMARK_CSS_Propert
 }
 
 static void read_flow(css_state * st);
+static double effective_zoom_of(css_state * st);
 static void root_fill(css_state * st, bool after_line_height);
 
 /// The computed initial value of a property that depends on the inheritance parent (css_pmeta::parent_initial), kept in the style: the style does not keep its parent, and the
@@ -2411,6 +2415,9 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
     /* the page's color scheme is the root's used scheme (Color Adjust 1); every style below it carries it (css_root_info) */
     st->style->root.scheme = css_st_used_scheme(st);
   }
+  if (id == cc->pid[CSS_P_ZOOM]) {
+    st->style->effective_zoom = effective_zoom_of(st);
+  }
   if (id == cc->pid[CSS_P_FONT_SIZE]) {
     root_fill(st, false);
   }
@@ -2448,6 +2455,41 @@ GMARK_CSS_Status css_st_ensure(css_state * st, GMARK_CSS_Property_Id id, bool * 
 
 bool css_st_is_done(const css_state * st, GMARK_CSS_Property_Id id) {
   return id && id <= st->cc->nprops && st->done[id - 1];
+}
+
+/* ---- the effective zoom ---------------------------------------------------------------------------------- */
+
+/* CSS Viewport 1, "The zoom property": "The effective zoom of an element is the product of its computed value of 'zoom' and all flat tree ancestors' computed values of 'zoom'." The
+   inheritance parent is the flat tree parent (css_element.h), and its own effective zoom is that product already. The computed value is a positive number (a 0 is 1, algo_zoom()); a value that
+   is not a number (none is: the grammar is a number or a percentage, and a calculation of one is simplified) leaves the parent's. The product is kept in a double's range of positive numbers, so
+   that a consumer can always divide by it ("The unscaled value of a CSS length relative to an element is the scaled value divided by the element's effective zoom"). */
+static double effective_zoom_of(css_state * st) {
+  const double inherited = st->parent ? st->parent->effective_zoom : 1.0;
+  const GMARK_CSS_Value * z = css_st_root(st, st->cc->pid[CSS_P_ZOOM]);
+  double own = 1.0;
+  if (z && (z->kind == GMARK_CSS_VAL_NUMBER || z->kind == GMARK_CSS_VAL_INTEGER) && z->number > 0.0 && z->number <= DBL_MAX) {
+    own = z->number;
+  }
+  const double product = inherited * own;
+  if (!(product <= DBL_MAX)) {
+    return DBL_MAX;
+  }
+  return product < DBL_MIN ? DBL_MIN : product;
+}
+
+double css_st_effective_zoom(css_state * st) {
+  const GMARK_CSS_Property_Id zoom = st->cc->pid[CSS_P_ZOOM];
+  if (!zoom || !st->style) {
+    return 1.0;
+  }
+  /* a failure is the computation's (css_st_ensure() records it), and the style is not kept; a cycle cannot reach `zoom`, whose value has no length */
+  bool cycle = false;
+  (void)css_st_ensure(st, zoom, &cycle);
+  return st->style->effective_zoom;
+}
+
+double gmark_css_computed_effective_zoom(const GMARK_CSS_Computed_Style * style) {
+  return style ? style->effective_zoom : 1.0;
 }
 
 /* ---- the flow and the root ----------------------------------------------------------------------------- */

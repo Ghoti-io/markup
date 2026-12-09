@@ -206,7 +206,9 @@ typedef struct {
   GMARK_CSS_Status (*is_rendered)(void * user, const void * element, const GMARK_CSS_Selector_List * pseudo, bool * rendered);
   /** The used value of a property for the element: set `*applies` false for "does not apply, use computed" (the property does not apply to the box, the element is not positioned,
    *  an inset is over-constrained, the box is not a grid container ...: the resolved value is then the computed value), else give the value in `*out`, a set the library takes (a typed
-   *  value, serialized like any specified value; release with gmark_css_value_set_free() if the library does not take it, which it always does on GMARK_CSS_OK). Any status
+   *  value, serialized like any specified value; release with gmark_css_value_set_free() if the library does not take it, which it always does on GMARK_CSS_OK). Its lengths are
+   *  **unscaled** (CSS Viewport 1: the values of `getComputedStyle()` "that are non-auto and non-percentage lengths must be unscaled"): a layout that works in zoomed lengths divides them by
+   *  the element's effective zoom (gmark_css_computed_effective_zoom()) first; the library does not, since only the layout knows which numbers of a used value are lengths. Any status
    *  but GMARK_CSS_OK fails the read; GMARK_CSS_E_UNSUPPORTED names the callback and the property (gmark_cssom_computed_failure()), never a guess. Optional. */
   GMARK_CSS_Status (*used_value)(void * user, const void * element, const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Property_Id property, bool * applies,
       GMARK_CSS_Value_Set ** out);

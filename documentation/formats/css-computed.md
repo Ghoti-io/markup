@@ -640,6 +640,26 @@ members (`overlay`, whose `auto` computes to `none` unless the element is in the
 `overflow-x` and `overflow-y` are one pair: `visible` beside a `hidden` computes to `auto`, so the `visible` that was written is not what the
 property has and is not initial. The style is not written by the call and may be asked by any number of threads.
 
+## Zoom
+
+`zoom` (CSS Viewport 1) computes to a number: a percentage is divided by 100, and `0` (or `0%`) is `1`, as the text says and both pinned browsers answer. The text applies zoom at used-value
+time: "the used value of a CSS property ... is pre-multiplied (before any other steps in the used value stage) by the used value of 'zoom' for the element", and "The used value for zoom is
+always its effective zoom". So **computed lengths are unscaled**. `gmark_css_computed_effective_zoom()` gives the element's effective zoom, "the product of its computed value of 'zoom'
+and all flat tree ancestors' computed values of 'zoom'" (the inheritance parent is the flat tree parent; a pseudo-element's is its originating element, and a highlight has its originating
+element's), kept a positive finite number. A layout multiplies every absolute length of the computed style by it before using it, leaves `auto` and percentages alone, and scales the natural
+size of replaced elements, background images and nested frames by it.
+
+Since the computed px are unscaled, `em`, `rem`, `lh`, `rlh`, the viewport units and an inherited length need no correction: a `zoom: 2` element whose font size is 10px has `1em` = 10px
+and draws 20px, and a child that inherits a `width` of 50px computes 50px. Chromium 156 and Firefox 158 report the same unscaled values (the values of `getComputedStyle()` "that are non-auto
+and non-percentage lengths must be unscaled"). The environment's lengths are unscaled too: the viewport, a query container's size (a container query reads CSS pixels "not multiplied by effective zoom") and a
+font metric at the query's size. A layout that answers a used value through the CSSOM layout interface divides its lengths by the effective zoom first.
+
+The one place zoom changes a computed value is a length **snapped as a border width** (border, outline and rule widths): Values 4 snaps it to whole device pixels, and the used width is the
+computed one times the effective zoom, so the snapping is in the element's device pixels, `device_pixel_ratio` times the effective zoom. `1.5px` under an effective zoom of 3 is 4 device
+pixels, `1.333333px`; under 0.5 it rounds up to one device pixel, `2px`. Both pinned browsers answer these.
+
+`zoom` interpolates as a number.
+
 ## Limits
 
 The depth of an element chain, the length of a list and the number of nodes of one computed value are limits (`GMARK_CSS_Compute_Options`), each with

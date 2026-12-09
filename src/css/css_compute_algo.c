@@ -550,8 +550,15 @@ static double snap_border(css_state * st, double px) {
   if (!(px > 0.0)) {
     return 0.0;
   }
-  const double dpr = st->env->device_pixel_ratio;
+  /* Values 4, "snap a length as a line width": the length is a whole number of device pixels. The computed length is unscaled, and CSS Viewport 1 pre-multiplies its used value by the used
+     value of 'zoom' ("The used value for zoom is always its effective zoom"), so a device pixel of this element is 1 / (device pixel ratio x effective zoom) of its computed px: the used
+     width is the whole number of device pixels. Chromium 156 and Firefox 158 agree (1.5px under an effective zoom of 3 is 1.33333px, 0.3px under 4 is 0.25px, 1.5px under
+     0.5 is 2px). */
+  const double dpr = st->env->device_pixel_ratio * css_st_effective_zoom(st);
   double dev = px * dpr;
+  if (!(dev <= DBL_MAX) || !(dpr <= DBL_MAX) || !(dpr >= DBL_MIN)) {
+    return px; /* a width of more device pixels than a double holds is a whole number of them already, and a device pixel larger than a double's range has no width to snap to */
+  }
   if (dev < 16777216.0) {
     /* Both pinned browsers hold a length in single precision, so a width that is a whole device pixel less the rounding error of the interpolation that made it (a transition's 13px as 12.999999999999998) is that
        pixel and not the one below. The text says "snapped" and no more; below 2^24 every whole number is one a single has. */
@@ -1302,9 +1309,9 @@ static GMARK_CSS_Status algo_zoom(css_state * st, GMARK_CSS_Property_Id id, cons
     return s;
   }
   const GMARK_CSS_Value * b = gmark_css_value_set_root(bt);
-  /* Viewport 1 (served 2026-10-30), zoom: "A 0 value is treated as if it was 1." and "A 0 percentage is treated as if it was 100%."; the computed value line is
-     silent on whether that is written, so the answer both pinned browsers give decides (recorded case zoom.2): 1. `normal` is in neither the pin nor the served
-     grammar; both browsers accept it as 1 (recorded case zoom.1). */
+  /* CSS Viewport 1 (pinned), zoom: "A 0 value is treated as if it was 1." and "A 0 percentage is treated as if it was 100%."; the computed value line ("as specified, but with
+     <percentage> converted to the equivalent <number>") is silent on whether that is written, so the answer both pinned browsers give decides (recorded case zoom.2): 1. `normal` is in
+     neither the pin nor the grammar; both browsers accept it as 1 (recorded case zoom.1). The effective zoom, the product down the tree, is css_compute.c's (effective_zoom_of()). */
   if (kw(b, "normal") || (b && (is_pct(b) || is_number(b)) && b->number == 0.0)) {
     gmark_css_value_set_free(bt);
     return emit_number(st, 1.0, false, out);

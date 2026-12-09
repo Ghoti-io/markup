@@ -629,7 +629,9 @@ typedef struct {
  * @struct GMARK_CSS_Environment
  * @brief What a style depends on that no document says. Initialize it with gmark_css_environment_default(), then set what differs.
  *
- * Lengths are CSS pixels. The struct is copied by the computation context, so it may change or go away afterwards, but `user` and the
+ * Lengths are CSS pixels, **unscaled**: none is multiplied by an element's effective zoom (css_computed.h, gmark_css_computed_effective_zoom()), so a viewport, a query container's size
+ * ("Container queries use CSS pixels (i.e. not multiplied by effective zoom)", the pinned css-viewport/zoom/container-queries.html) and a font metric at the query's size are given as
+ * a layout has them before it applies zoom. The struct is copied by the computation context, so it may change or go away afterwards, but `user` and the
  * strings must outlive the context.
  */
 typedef struct {
@@ -640,7 +642,7 @@ typedef struct {
   /** What `medium` is, in px. Default 16. At a whole number of pixels from 9 to 16 the absolute-size keywords are the sizes browsers give (`x-small` is 10px and `large` 18px at 16), which
    *  differ between standards and quirks mode below 16; at any other size they are `medium` times the factors of CSS Fonts 4. */
   double default_font_size;
-  double device_pixel_ratio;         ///< Device pixels per CSS pixel (a border width is snapped to whole ones). Default 1.
+  double device_pixel_ratio;         ///< Device pixels per CSS pixel (a border width is snapped to whole ones, of the element's device pixels: this times its effective zoom, gmark_css_computed_effective_zoom()). Default 1.
   GMARK_CSS_Color_Scheme color_scheme; ///< The user's preference: it chooses a side of `light-dark()` where the element's `color-scheme` supports it (`normal`, the page declaring none, is light). Default light.
   const char * language;             ///< The language of the document (BCP 47), or NULL for none.
   const char * base_url;             ///< The URL that a relative `url()` is resolved against, or NULL for none (then a relative URL stays one).
