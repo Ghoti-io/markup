@@ -44,7 +44,10 @@ blocks the classification has not been written for, and a block with no class.
 
 One more sheet is not the Standard's: the rules that the pinned CSS drafts state for a user agent's style sheet (GMARK_CSS_HTML_UA_CSS_MODULES). modules_ua_inventory.tsv claims every
 line of the drafts that speaks of such a sheet, each with a disposition; the `sheet` rows' code blocks make the text. A line with no row, a row with no line, a block that is gone and a
-selector that changed are refused.
+selector that changed are refused. The sheet ends with MathML Core's appendix "User Agent Stylesheet", the files of user-agent-stylesheet/ it includes put in its place
+and its selectors written in the MathML namespace that its default namespace rule names (the sheet has prefixes for three namespaces, so it cannot have that default). Every file the page
+includes is classified by its directory or as one of MATHML_NOT_IN_SHEET; an include that is not pinned or not classified, a pin nothing includes, and a rule the prefixing was not written
+for are refused.
 
 --check fails unless the committed table is what this writes. --controls shows each refusal fail on a planted defect. --list prints what was read.
 
@@ -216,45 +219,154 @@ def table_after(name, text, at):
     return "\n".join(out) + "\n"
 
 
-def load_mathml(path):
-    """The text of the pinned MathML Core, hashing as pinned (tools/css/MATHML_SHA256)."""
+class MathML:
+    """The pinned MathML Core: the text of spec.html and of each file of user-agent-stylesheet/ that it includes, by its path in the repository."""
+
+    def __init__(self, spec, includes):
+        self.spec = spec
+        self.includes = includes
+
+
+def mathml_manifest():
+    """[(hash, name, path)] of tools/css/MATHML_SHA256, spec.html first."""
+    rows = []
     with open(MATHML_SHA_FILE, encoding="utf-8") as f:
-        pinned = next(l.split()[0] for l in f if l.strip() and not l.startswith("#"))
-    with open(path, "rb") as f:
-        raw = f.read()
-    got = hashlib.sha256(raw).hexdigest()
-    if got != pinned:
-        raise Refusal("%s hashes to %s, pinned %s (tools/css/MATHML_SHA256)" % (path, got, pinned))
-    return raw.decode("utf-8")
+        for line in f:
+            if line.strip() and not line.startswith("#"):
+                rows.append(tuple(line.split()))
+    if not rows or rows[0][2] != "spec.html" or any(len(r) != 3 for r in rows):
+        raise Refusal("tools/css/MATHML_SHA256 is not spec.html and then the files it includes, three columns each")
+    return rows
 
 
-# The sentences of MathML Core that state the user-agent rules for MathML elements. Its style sheet is an include of the page that the pin does not carry, so the rules are written from
-# these sentences, each of which must be there as it was read.
-MATHML_SENTENCES = (
-    "For the <math> root, it is equal to inline math or block math according to the value of the [^math/display^] attribute.",
-    "If the display attribute is absent or has an invalid value, the User Agent stylesheet treats it the same as inline.",
-    "For Tabular MathML elements [^mtable^], [^mtr^], [^mtd^] it is respectively equal to inline-table, table-row and table-cell.",
-    "For all but the first children of the [^maction^] and [^semantics^] elements, it is equal to none.",
-    "For all the other MathML elements it is equal to block math.",
-    "In particular, this adds !important rules to force writing mode to horizontal-lr on all MathML elements.",
-)
+def load_mathml(path):
+    """The pinned MathML Core, every file hashing as pinned (tools/css/MATHML_SHA256): `path` is spec.html and the files it includes are beside it."""
+    here = os.path.dirname(path)
+    texts = {}
+    for pinned, name, repo_path in mathml_manifest():
+        copy = path if repo_path == "spec.html" else os.path.join(here, name)
+        if not os.path.isfile(copy):
+            raise Refusal("%s is not there: the pinned MathML Core is spec.html and the style sheets it includes. Fetch them:  tools/css/fetch.sh" % copy)
+        with open(copy, "rb") as f:
+            raw = f.read()
+        got = hashlib.sha256(raw).hexdigest()
+        if got != pinned:
+            raise Refusal("%s hashes to %s, pinned %s (tools/css/MATHML_SHA256)" % (copy, got, pinned))
+        texts[repo_path] = raw.decode("utf-8")
+    spec = texts.pop("spec.html")
+    return MathML(spec, texts)
 
 
-def mathml_rules(text):
-    """The rules of MathML Core's prose for the user-agent sheet: the default `display` of MathML elements and the writing mode they are forced to."""
-    words = " ".join(html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<!--.*?-->", "", text, flags=re.S))).split())
-    for sentence in MATHML_SENTENCES:
-        if words.count(sentence) != 1:
-            raise Refusal("a sentence of MathML Core that the rules of its elements were written from is not there: %r" % sentence[:70])
-    # `horizontal-lr` is the page's old name for the horizontal writing mode; the keyword of Writing Modes is `horizontal-tb`
-    return ("/* mathml-core: the user-agent sheet of MathML elements, which the page states in prose (its style sheet is an include of the page) */\n"
-            "math|* { display: block math; writing-mode: horizontal-tb !important; }\n"
-            "math|math { display: inline math; }\n"
-            "math|math[display=\"block\" i] { display: block math; }\n"
-            "math|mtable { display: inline-table; }\n"
-            "math|mtr { display: table-row; }\n"
-            "math|mtd { display: table-cell; }\n"
-            "math|maction > :not(:first-child), math|semantics > :not(:first-child) { display: none; }\n")
+# MathML Core's style sheet is its appendix "User Agent Stylesheet": one `<pre class="css">` with a default namespace rule and the files of user-agent-stylesheet/ included in it in
+# order. The page includes other files too, each for what its directory holds; an include of user-agent-stylesheet/ that the appendix does not include is classified here, by its
+# path, and anything else is refused.
+MATHML_APPENDIX = '<section class="appendix normative" id="user-agent-stylesheet">'
+MATHML_NAMESPACE = "@namespace url(http://www.w3.org/1998/Math/MathML);"
+MATHML_SHEET_DIR = "user-agent-stylesheet/"
+MATHML_OTHER_INCLUDES = {
+    "examples/": "an example of markup",
+    "webidl/": "an IDL fragment",
+    "tables/": "a table of data that layout and text rendering read (the operator dictionary, the italic mappings of text-transform: math-auto), no style rule",
+}
+MATHML_NOT_IN_SHEET = {
+    "user-agent-stylesheet/ms-legacy.css": "the section on <ms>: rules \"one can add\" to legacy documents for the lquote and rquote attributes, which are no longer supported; an author's, not the user agent's",
+}
+
+
+def mathml_prefix(selector):
+    """The selector list with the namespace that the appendix's default namespace rule gives it written out: `math|` before each type and universal selector at the top level and `math|*`
+    before a compound that has neither. Inside a functional pseudo-class nothing changes (Selectors 4: the default namespace does not affect the subject of a selector inside :not())."""
+    out = []
+    depth = 0
+    quote = None
+    at_start = True
+    for ch in selector:
+        if ch in "|\\":
+            raise Refusal("MathML Core: a selector of the appendix has a namespace or an escape, which the prefixing was not written for: %r" % selector)
+        if quote:
+            out.append(ch)
+            if ch == quote:
+                quote = None
+            continue
+        if depth == 0 and ch in " \t\n>+~,":
+            out.append(ch)
+            at_start = True
+            continue
+        if at_start and depth == 0:
+            out.append("math|" if (ch.isalpha() or ch in "*_-") else "math|*")
+            at_start = False
+        if ch in "\"'":
+            quote = ch
+        elif ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth -= 1
+            if depth < 0:
+                raise Refusal("MathML Core: a selector of the appendix does not balance: %r" % selector)
+        out.append(ch)
+    if depth or quote:
+        raise Refusal("MathML Core: a selector of the appendix does not balance: %r" % selector)
+    return "".join(out)
+
+
+def mathml_rules(m):
+    """The appendix "User Agent Stylesheet" of MathML Core with its includes in place and its selectors in the MathML namespace (the modules sheet has prefixes for three namespaces and so no
+    default one)."""
+    spec = m.spec
+    if spec.count(MATHML_APPENDIX) != 1:
+        raise Refusal("MathML Core: the appendix \"User Agent Stylesheet\" is not there exactly once")
+    at = spec.index(MATHML_APPENDIX)
+    section_end = spec.find("</section>", at)
+    pre = re.search(r'<pre class="css">(.*?)</pre>', spec[at:section_end], re.S)
+    if not pre:
+        raise Refusal("MathML Core: the appendix \"User Agent Stylesheet\" holds no <pre class=\"css\">")
+    appendix = pre.group(1)
+    in_appendix = re.findall(r'<span data-include-replace="true" data-include="([^"]+)"></span>', appendix)
+    if not in_appendix or len(set(in_appendix)) != len(in_appendix):
+        raise Refusal("MathML Core: the appendix includes no file, or one twice")
+    for path in re.findall(r'data-include="([^"]+)"', spec):
+        if path.startswith(MATHML_SHEET_DIR):
+            if path not in m.includes:
+                raise Refusal("MathML Core includes %s, which tools/css/MATHML_SHA256 does not pin" % path)
+            if path not in in_appendix and path not in MATHML_NOT_IN_SHEET:
+                raise Refusal("MathML Core includes %s outside its appendix and it is not classified (MATHML_NOT_IN_SHEET)" % path)
+            if path in in_appendix and path in MATHML_NOT_IN_SHEET:
+                raise Refusal("MathML Core's appendix includes %s, which is classified as not of the sheet" % path)
+        elif not any(path.startswith(d) for d in MATHML_OTHER_INCLUDES):
+            raise Refusal("MathML Core includes %s, in a directory that is not classified (MATHML_OTHER_INCLUDES)" % path)
+    included = set(re.findall(r'data-include="([^"]+)"', spec))
+    for path in m.includes:
+        if path not in included:
+            raise Refusal("tools/css/MATHML_SHA256 pins %s, which MathML Core does not include" % path)
+
+    def include(match):
+        text = m.includes[match.group(1)]
+        return text if text.endswith("\n") else text + "\n"
+    css = re.sub(r'<span data-include-replace="true" data-include="([^"]+)"></span>', include, appendix)
+    if re.search(r"<[a-zA-Z/!]", css):
+        raise Refusal("MathML Core: the appendix holds markup that is not an include")
+    css = html.unescape(css).strip("\n") + "\n"
+    if not css.startswith(MATHML_NAMESPACE + "\n") or css.count("@") != 1:
+        raise Refusal("MathML Core: the appendix is not its default namespace rule and then style rules")
+    css = css[len(MATHML_NAMESPACE) + 1:].lstrip("\n")
+    out = []
+    i = 0
+    while i < len(css):
+        if css.startswith("/*", i):
+            j = css.index("*/", i) + 2
+            out.append(css[i:j])
+            i = j
+        elif css[i].isspace():
+            out.append(css[i])
+            i += 1
+        else:
+            j = css.find("{", i)
+            k = css.find("}", j)
+            if j < 0 or k < 0 or "{" in css[j + 1:k] or "/*" in css[i:j]:
+                raise Refusal("MathML Core: the appendix has a rule that is not a selector and a block: %r" % css[i:i + 60])
+            out.append(mathml_prefix(css[i:j].rstrip()) + " " + css[j:k + 1])
+            i = k + 1
+    return ("/* mathml-core: the appendix User Agent Stylesheet, its includes in place, its selectors in the MathML namespace that its default namespace rule names */\n" + "".join(out).strip("\n") + "\n")
 
 
 def modules_sheet(drafts, rows, mathml=None):
@@ -674,22 +786,42 @@ def controls(source):
     drafts = load_drafts(DRAFTS_DEFAULT)
     rows = read_inventory(INVENTORY_DEFAULT)
     mathml = load_mathml(MATHML_DEFAULT)
-    def broken(pattern, replacement):
-        changed = re.sub(pattern, replacement, mathml, count=1)
-        if changed == mathml:
-            raise Refusal("control not built: %r is not in MathML Core" % pattern)
-        return mathml_rules(changed)
-    expect("a MathML sentence about the default display gone", lambda: broken(r"For\s+all\s+the\s+other", "For all other"), "is not there")
-    expect("a MathML sentence about the tables that changed", lambda: broken(r"respectively\s+equal", "respectively set"), "is not there")
-    expect("a MathML sentence about the writing mode gone", lambda: broken(r"rules\s+to\s+force", "rules to keep"), "is not there")
 
-    def mathml_hashed():
+    def appendix(old, new, includes=None):
+        if old not in mathml.spec:
+            raise Refusal("control not built: %r is not in MathML Core" % old)
+        return mathml_rules(MathML(mathml.spec.replace(old, new, 1), dict(mathml.includes, **(includes or {}))))
+
+    def include(path, old, new):
+        if old not in mathml.includes[path]:
+            raise Refusal("control not built: %r is not in %s" % (old, path))
+        return mathml_rules(MathML(mathml.spec, dict(mathml.includes, **{path: mathml.includes[path].replace(old, new, 1)})))
+    ms_legacy = '<pre class="css" data-include="user-agent-stylesheet/ms-legacy.css"></pre>'
+    first = '<span data-include-replace="true" data-include="user-agent-stylesheet/universal.css"></span>'
+    expect("a MathML appendix that is gone", lambda: appendix(MATHML_APPENDIX, '<section class="appendix" id="user-agent-stylesheet">'), "not there exactly once")
+    expect("a MathML appendix with no default namespace", lambda: appendix(MATHML_NAMESPACE + "\n", ""), "default namespace rule")
+    expect("a MathML appendix that includes a file unpinned", lambda: appendix(first, first + first.replace("universal.css", "mglyph.css")), "does not pin")
+    expect("a MathML appendix that includes a file twice", lambda: appendix(first, first + first), "one twice")
+    mfrac = first.replace("universal.css", "mfrac.css")
+    expect("a MathML appendix that lost an include", lambda: appendix(mfrac, ""), "outside its appendix")
+    expect("a MathML pin that nothing includes", lambda: appendix(first, ""), "does not include")
+    expect("a MathML include the appendix lists as an author's", lambda: appendix(first, first + first.replace("universal.css", "ms-legacy.css")), "classified as not of the sheet")
+    expect("a MathML pin no include names", lambda: appendix(ms_legacy, "<pre class=\"css\"></pre>"), "does not include")
+    expect("a MathML include in a directory not classified", lambda: appendix(ms_legacy, ms_legacy.replace("user-agent-stylesheet/ms-legacy.css", "styles/ms-legacy.css") + ms_legacy), "directory that is not classified")
+    expect("a MathML appendix with markup left in it", lambda: appendix(first, first + "<b>x</b>"), "markup")
+    expect("a MathML include with a namespace already", lambda: include("user-agent-stylesheet/mi.css", "mi {", "math|mi {"), "namespace or an escape")
+    expect("a MathML include with an at-rule", lambda: include("user-agent-stylesheet/mi.css", "mi {", "@media print { mi {} }\nmi {"), "default namespace rule and then style rules")
+    expect("a MathML include with a nested block", lambda: include("user-agent-stylesheet/mi.css", "mi {", "mi { & b { color: red } }\nmi {"), "not a selector and a block")
+    expect("a MathML selector that does not balance", lambda: include("user-agent-stylesheet/semantics.css", ":not(:first-child)", ":not(:first-child"), "does not balance")
+
+    def mathml_hashed(name):
         with tempfile.TemporaryDirectory() as d:
-            copy = os.path.join(d, "spec.html")
-            with open(copy, "wb") as f:
-                f.write(mathml.encode("utf-8") + b"!")
-            load_mathml(copy)
-    expect("a MathML Core that does not hash as pinned", mathml_hashed, "hashes to")
+            for _, kept, path in mathml_manifest():
+                with open(os.path.join(d, kept), "wb") as f:
+                    f.write((mathml.spec if path == "spec.html" else mathml.includes[path]).encode("utf-8") + (b"!" if kept == name else b""))
+            load_mathml(os.path.join(d, "spec.html"))
+    expect("a MathML Core that does not hash as pinned", lambda: mathml_hashed("spec.html"), "hashes to")
+    expect("a MathML include that does not hash as pinned", lambda: mathml_hashed("mfrac.css"), "hashes to")
 
     def with_draft(name, old, new):
         if old not in drafts[name]:

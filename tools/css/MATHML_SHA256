@@ -1,5 +1,21 @@
-# MathML Core, as tools/css/fetch.sh puts it in third_party/css/mathml-core/: the SHA-256 of its one source, spec.html, in the w3c/mathml-core repository at the commit in
-# tools/css/MATHML_COMMIT, the name it is kept under, and its path in the repository. A commit does not change, so a stranger fetches the same bytes on any day; the rendered
-# page at w3c.github.io/mathml-core follows the newest commit and does not. Columns (two spaces between the first two, then one): hash, name, path. Raising the pin is a
-# deliberate edit of MATHML_COMMIT and this file in one commit, with the display rules of src/css/ (the MathML clauses of the display computation) re-read against the new text.
+# MathML Core, as tools/css/fetch.sh puts it in third_party/css/mathml-core/: the SHA-256 of each file of the w3c/mathml-core repository at the commit in
+# tools/css/MATHML_COMMIT that the library is written from, the name it is kept under, and its path in the repository: `spec.html`, the page, and the files of
+# user-agent-stylesheet/ that it includes (its appendix "User Agent Stylesheet" is made of thirteen of them; ms-legacy.css is an example of an author's rules in the
+# section on <ms>). A commit does not change, so a stranger fetches the same bytes on any day; the rendered page at w3c.github.io/mathml-core follows the newest commit and
+# does not. Columns (two spaces between the first two, then one): hash, name, path. Raising the pin is a deliberate edit of MATHML_COMMIT and this file in one commit, with
+# the display rules of src/css/ (the MathML clauses of the display computation) re-read against the new text and the sheet regenerated (tools/css/gen-html-ua-sheet.py).
 77e00e17bed41ee4e5fb7a0fa3ff76ae62f5bd0ea4c20fbc9e7ca16f36dce1e4  spec.html  spec.html
+6a95521a13b7283feb5880784a387489d6750997b47978a08febef541003c498  maction.css  user-agent-stylesheet/maction.css
+fe28efa374da8f117f715da7aafa31e367c5d9fd71a408ec8a1f5a3fb2d508ec  math.css  user-agent-stylesheet/math.css
+5db78efe0fd0ea1ad66666522a813b23e1c163c2eadceb6ceca66448903cfffe  merror.css  user-agent-stylesheet/merror.css
+deafd659cdf580c3e1ec6b9c95a90c2a815e7a07b03fd57c7005b9af80a992e9  mfrac.css  user-agent-stylesheet/mfrac.css
+251cd15920786f329780fcee77ea6926fadc3a95f32016683a02a83ebc972287  mi.css  user-agent-stylesheet/mi.css
+a30cca5da2bf3fbf411a68702a988e339c05e16a3899415c0cc971f3884c85fd  mphantom.css  user-agent-stylesheet/mphantom.css
+272abb5c66b604595b940abf346090d3b4d7f80369ed887a1ba695fd49a0f398  ms-legacy.css  user-agent-stylesheet/ms-legacy.css
+2f9296e0a399cab343d3ec8f228d7e7b5f3842ac56947bb9f83d9474fbc42053  mtable.css  user-agent-stylesheet/mtable.css
+86a4d379f6b7e299ca0584714d4e86155d8a6b50d21cb1b5c56e64c0c5f31df3  mtd.css  user-agent-stylesheet/mtd.css
+e22e76d16c5b0ffe9a8e7efce472c435665fcd66609a1c949e6abe2b5a5b37fd  mtr.css  user-agent-stylesheet/mtr.css
+3f4e6f301dde0a13c9d35461ab8cb1238963e3893f6a18509884e0f9680ca436  radicals.css  user-agent-stylesheet/radicals.css
+6b510ed6362bc1827cb24ee2793d8c2126801e6fbd1baf630c6ac4045996423e  scripts.css  user-agent-stylesheet/scripts.css
+02e557a8ecd6dc8373f18882b43c617d4ebb167fc01486bee5b05b5f19ff8cb8  semantics.css  user-agent-stylesheet/semantics.css
+68c1bb715f47cf8f267bfafabeef1125649bb012eb6b7edc29dd845af132f011  universal.css  user-agent-stylesheet/universal.css

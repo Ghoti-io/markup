@@ -397,9 +397,9 @@ else
 	mv "$html_dir.partial" "$html_dir"
 fi
 
-# ---- MathML Core: the source of the MathML display rules -------------------------------------------------------------------------------
-# tools/css/MATHML_COMMIT is a commit of w3c/mathml-core and tools/css/MATHML_SHA256 lists the SHA-256 of its `spec.html`, the name it is kept under in
-# third_party/css/mathml-core/ and its path in the repository. A commit does not change. Nothing is kept unless HEAD is the pinned commit and the file hashes as pinned, and a
+# ---- MathML Core: the source of the MathML display rules and of its user-agent sheet ---------------------------------------------------------------
+# tools/css/MATHML_COMMIT is a commit of w3c/mathml-core and tools/css/MATHML_SHA256 lists the SHA-256 of its `spec.html` and of the style sheets of
+# user-agent-stylesheet/ that the page includes, the name each is kept under in third_party/css/mathml-core/ and its path in the repository. A commit does not change. Nothing is kept unless HEAD is the pinned commit and the file hashes as pinned, and a
 # copy that is here is checked offline.
 mathml_manifest="$root/tools/css/MATHML_SHA256"
 want_mathml=$(cat "$root/tools/css/MATHML_COMMIT")

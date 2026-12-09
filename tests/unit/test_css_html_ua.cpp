@@ -225,10 +225,10 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
 }
 
 /* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 344, 9, 49, 203,
-   21, 2 and 58 (the seventh the sheet of the CSS modules), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+   21, 2 and 86 (the seventh the sheet of the CSS modules, 36 of them MathML Core's), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 58};
+  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 86};
   const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
@@ -405,10 +405,76 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesHoldsTheGlobalViewTransitionStyleSheet) {
   EXPECT_EQ(m.value("#h", "view-transition-name"), "none");
 }
 
-/* MathML Core: "For the <math> root, it is equal to inline math or block math according to the value of the display attribute", "For all the other MathML elements it is equal to block math",
-   `inline-table`, `table-row` and `table-cell` for `mtable`, `mtr` and `mtd`, and `none` "For all but the first children of the maction and semantics elements"; the sheet also "adds !important
-   rules to force writing mode to horizontal-lr on all MathML elements". Chromium 156 computes the same (its `math` root is `math`, an `mtable` is a `table` there, since it blockifies the children
-   of a math box, which the page does not say); Firefox 158 computes `inline` for all and does not take the values. */
+/* The rest of MathML Core's appendix "User Agent Stylesheet": the `math` root's font and `math-style` (math.css), `font-size: math` on every MathML element (universal.css) with the `math-depth`
+   and `math-style` of the children of fractions, radicals and scripts (mfrac.css, radicals.css, scripts.css), `font-size: inherit` for an accent, the `math-shift` of the lowered children,
+   `text-transform: math-auto` for `mi`, the border and background of `merror`, `visibility: hidden` for `mphantom` and the padding and alignment of `mtd`. ms-legacy.css, which the page
+   includes in its section on `ms` as rules an author can add, is not in the sheet. Without the font's MATH constants a level is 0.71 (the sizes are marked as assumed, which
+   test_css_font_size_math.cpp covers). Chromium 156 computes every value here but two that the library does not compute the same: `mtd`'s `text-align` (it gives `-webkit-center`,
+   Firefox 158 `-moz-center`, for the page's `center`) and its `padding-top` (0.5ex of the font that Chromium had; without one CSS Values 4 assumes an ex of 0.5em). Firefox 158 takes the
+   sizes, levels and styles of fractions, radicals and scripts and the `merror` and `mphantom` rules, but not `text-transform: math-auto` or `mtd`'s padding, and it gives the over-script
+   of a `mover` with no `accent` attribute the size of an accent (level 0, 100px), from the operator dictionary, where the page's sheet gives it level 1. */
+TEST(CssHtmlUa, TheSheetOfTheCssModulesHasMathMLCoresFontSizesLevelsStylesAndTheRestOfItsAppendix) {
+  Cs m("<!DOCTYPE html><html><body><div style='font-size:100px'><math id=m><mfrac id=fr><mi id=num>a</mi><mn id=den>2</mn></mfrac>"
+       "<msup id=sp><mi id=base>x</mi><mn id=sup>2</mn></msup><msub><mi>y</mi><mn id=sub>1</mn></msub><mroot><mi id=rb>z</mi><mn id=ri>3</mn></mroot><msqrt id=sq><mi>w</mi></msqrt>"
+       "<msup><mi>q</mi><msup><mi>r</mi><mn id=sup2>2</mn></msup></msup><mover accent=true><mi id=ab>a</mi><mo id=ac>^</mo></mover><mover><mi>a</mi><mo id=nac>^</mo></mover>"
+       "<merror id=er><mi>e</mi></merror><mphantom id=ph><mi>p</mi></mphantom><mtable id=tb><mtr id=tr><mtd id=td><mi>t</mi></mtd></mtr></mtable>"
+       "<mmultiscripts><mi>m</mi><mn id=ms1>1</mn><mn id=ms2>2</mn><mprescripts/><mn id=mp1>3</mn><mn id=mp2>4</mn></mmultiscripts><ms id=ms>s</ms></math>"
+       "<math id=mb display=block><mfrac><mi id=bnum>a</mi><mn>1</mn></mfrac></math></div></body></html>");
+  EXPECT_EQ(m.value("#num", "font-size"), "100px") << "no sheet of the library's is registered";
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, nullptr), GMARK_CSS_OK);
+  struct Row {
+    const char * id;
+    const char * font_size;
+    const char * depth;
+    const char * style;
+    const char * shift;
+  } rows[] = {
+      {"#m", "100px", "0", "compact", "normal"},     {"#mb", "100px", "0", "normal", "normal"},     {"#fr", "100px", "0", "compact", "normal"},
+      {"#num", "71px", "1", "compact", "normal"},    {"#den", "71px", "1", "compact", "compact"},   {"#base", "100px", "0", "compact", "normal"},
+      {"#sup", "71px", "1", "compact", "normal"},    {"#sub", "71px", "1", "compact", "compact"},   {"#rb", "100px", "0", "compact", "compact"},
+      {"#ri", "50.41px", "2", "compact", "compact"}, {"#sup2", "50.41px", "2", "compact", "normal"}, {"#ab", "100px", "0", "compact", "compact"},
+      {"#ac", "100px", "1", "compact", "normal"},    {"#nac", "71px", "1", "compact", "normal"},    {"#td", "100px", "0", "compact", "normal"},
+      {"#bnum", "100px", "0", "compact", "normal"},  {"#ms1", "71px", "1", "compact", "compact"},   {"#mp1", "71px", "1", "compact", "compact"},
+      {"#mp2", "71px", "1", "compact", "normal"},    {"#tb", "100px", "0", "compact", "normal"},
+  };
+  for (const Row & r : rows) {
+    EXPECT_EQ(m.value(r.id, "font-size"), r.font_size) << r.id;
+    EXPECT_EQ(m.value(r.id, "math-depth"), r.depth) << r.id;
+    EXPECT_EQ(m.value(r.id, "math-style"), r.style) << r.id;
+    EXPECT_EQ(m.value(r.id, "math-shift"), r.shift) << r.id;
+  }
+  EXPECT_EQ(m.value("#m", "font-family"), "math");
+  EXPECT_EQ(m.value("#m", "direction"), "ltr");
+  EXPECT_EQ(m.value("#m", "line-height"), "normal");
+  EXPECT_EQ(m.value("#m", "font-weight"), "400");
+  EXPECT_EQ(m.value("#base", "text-transform"), "math-auto");
+  EXPECT_EQ(m.value("#den", "text-transform"), "none");
+  EXPECT_EQ(m.value("#er", "border-top-style"), "solid");
+  EXPECT_EQ(m.value("#er", "border-top-width"), "1px");
+  EXPECT_EQ(m.value("#er", "border-top-color"), "rgb(255, 0, 0)");
+  EXPECT_EQ(m.value("#er", "background-color"), "rgb(255, 255, 224)");
+  EXPECT_EQ(m.value("#ph", "visibility"), "hidden");
+  EXPECT_EQ(m.value("#td", "text-align"), "center");
+  EXPECT_EQ(m.value("#td", "padding-top"), "25px") << "0.5ex, an ex being 0.5em without a font";
+  EXPECT_EQ(m.value("#td", "padding-left"), "40px");
+  EXPECT_EQ(m.value("#fr", "padding-left"), "1px");
+  EXPECT_EQ(m.value("#sq", "display"), "block math");
+  EXPECT_EQ(m.value("#ms", "content"), "normal") << "ms-legacy.css is an author's example";
+  EXPECT_EQ(m.value("#ms", "font-size"), "100px");
+  size_t length = 0;
+  const std::string text = gmark_css_html_ua_sheet_text(GMARK_CSS_HTML_UA_CSS_MODULES, &length);
+  EXPECT_EQ(text.find("lquote"), std::string::npos);
+  EXPECT_NE(text.find("math|mmultiscripts > math|mprescripts ~ math|*:nth-child(even) {\n  math-shift: inherit;\n}"), std::string::npos) << "the last rule of the appendix";
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(sheet);
+  EXPECT_EQ(m.value("#num", "font-size"), "100px");
+}
+
+/* MathML Core's appendix "User Agent Stylesheet" (its includes universal.css, math.css, semantics.css, maction.css, mtable.css, mtr.css and mtd.css): `block math` for every MathML element,
+   `inline math` for the `math` root and `block math` with `display="block"`, `inline-table`, `table-row` and `table-cell` for `mtable`, `mtr` and `mtd`, `none` for all but the first child of
+   `maction` and `semantics`, and `writing-mode: horizontal-tb !important` on all of them. Chromium 156 computes the same (its `math` root is `math`, an `mtable` is a `table` there, since it
+   blockifies the children of a math box, which the page does not say); Firefox 158 computes `inline` for all and does not take the values. */
 TEST(CssHtmlUa, TheSheetOfTheCssModulesGivesMathMLElementsTheirDisplayAndHorizontalWritingMode) {
   Cs m("<!DOCTYPE html><html><body>"
        "<math id=m><mrow id=r style='writing-mode:vertical-rl'><mi id=i>x</mi></mrow><mtable id=tb><mtr id=tr><mtd id=td><mi>a</mi></mtd></mtr></mtable>"
