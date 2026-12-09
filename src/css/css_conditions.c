@@ -603,6 +603,23 @@ const GMARK_CSS_Media_Environment * gmark_css_conditions_media_environment(const
   return conditions ? &conditions->env : NULL;
 }
 
+GMARK_CSS_Status gmark_css_conditions_options(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Conditions_Options * out) {
+  if (!conditions || !out) {
+    return GMARK_CSS_E_INVALID;
+  }
+  memset(out, 0, sizeof *out);
+  out->allocator = &conditions->alloc;
+  out->media = &conditions->env;
+  out->defs = conditions->defs;
+  out->custom_media = conditions->custom_media;
+  out->policy = &conditions->policy;
+  out->element_interface = conditions->iface;
+  out->max_work = conditions->max_work;
+  out->container = conditions->container.size ? &conditions->container : NULL;
+  out->max_container_requests = conditions->max_requests;
+  return GMARK_CSS_OK;
+}
+
 size_t gmark_css_conditions_cycle_count(const GMARK_CSS_Conditions * conditions) {
   return conditions ? conditions->defs->cycle_count : 0;
 }

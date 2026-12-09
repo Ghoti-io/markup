@@ -178,6 +178,21 @@ GMARK_API void gmark_css_conditions_free(const GMARK_CSS_Conditions * conditions
 /** @brief The media environment the object evaluates against (a copy; valid for the object's life). */
 GMARK_API const GMARK_CSS_Media_Environment * gmark_css_conditions_media_environment(const GMARK_CSS_Conditions * conditions);
 
+/**
+ * @brief The options an object was made with, as it uses them: to make another like it with one thing changed (another media environment, another container interface).
+ *
+ * Every default is spelled out: `max_work` and `max_container_requests` are never 0, `allocator`, `media`, `defs` and `policy` are never NULL (a zeroed policy and an empty set of definitions are
+ * what NULL gives gmark_css_conditions_new()), and `container` is NULL when the object has no container interface. The pointers `allocator`, `media`, `defs`, `policy` and `container` are the
+ * object's own copies, borrowed and valid for its life; gmark_css_conditions_new() copies or retains what they point to, so a new object does not depend on this one. `element_interface` and the
+ * `user` pointers and callbacks inside `policy` and `container` are the caller's, as they were given. A container interface of an older build is reported with the size of this one, the callbacks
+ * it did not have NULL.
+ *
+ * @param conditions The object. Not NULL.
+ * @param out Receives the options. Not NULL.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_conditions_options(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Conditions_Options * out);
+
 /** @brief The number of custom media names that a cycle makes undefined. */
 GMARK_API size_t gmark_css_conditions_cycle_count(const GMARK_CSS_Conditions * conditions);
 

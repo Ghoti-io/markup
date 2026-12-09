@@ -192,6 +192,63 @@ TEST(CssContainerUnitsInQueries, TheSearchForAUnitWalksTheTreeOfTheEvaluation) {
   }
 }
 
+TEST(CssConditionsOptions, AnObjectsOptionsReadBackAndMakeAnother) {
+  Doc d;
+  const int container = d.add(0, "div", "c");
+  const int child = d.add(container, "div", "t");
+  d.own[container] = "container-type: size";
+  d.boxes[container] = {400, 300};
+  d.max_container_requests = 7;
+  d.env.viewport.width = 321;
+  d.build();
+  ASSERT_EQ(d.status, GMARK_CSS_OK);
+  GMARK_CSS_Conditions_Options o;
+  ASSERT_EQ(gmark_css_conditions_options(d.cond, &o), GMARK_CSS_OK);
+  EXPECT_EQ(o.element_interface, &d.iface);
+  EXPECT_EQ(o.max_container_requests, 7u);
+  EXPECT_EQ(o.max_work, static_cast<size_t>(1) << 24);
+  EXPECT_TRUE(o.custom_media);
+  ASSERT_NE(o.media, nullptr);
+  EXPECT_EQ(o.media->viewport.width, 321);
+  ASSERT_NE(o.allocator, nullptr);
+  ASSERT_NE(o.defs, nullptr);
+  ASSERT_NE(o.policy, nullptr);
+  EXPECT_EQ(o.policy->property_supported, nullptr);
+  ASSERT_NE(o.container, nullptr);
+  EXPECT_EQ(o.container->size, sizeof(GMARK_CSS_Container_Interface));
+  EXPECT_EQ(o.container->user, &d);
+  EXPECT_EQ(o.container->content_box, d.ci.content_box);
+  EXPECT_EQ(o.container->computed_style, d.ci.computed_style);
+  EXPECT_EQ(o.container->compute_context, d.cc);
+  /* another made from them, with one thing changed, answers for itself after the first is gone */
+  GMARK_CSS_Container_Interface changed = *o.container;
+  changed.content_box = nullptr;
+  o.container = &changed;
+  GMARK_CSS_Conditions * other = nullptr;
+  ASSERT_EQ(gmark_css_conditions_new(nullptr, &o, &other), GMARK_CSS_OK);
+  GMARK_CSS_Container_Query * q = nullptr;
+  ASSERT_EQ(gmark_css_container_parse("(width > 1px)", 13, nullptr, &q, nullptr), GMARK_CSS_OK);
+  bool matches = false;
+  EXPECT_EQ(gmark_css_conditions_evaluate_container(other, q, synth::Tree::H(child), false, nullptr, &matches), GMARK_CSS_E_UNSUPPORTED);
+  GMARK_CSS_Conditions_Options again;
+  ASSERT_EQ(gmark_css_conditions_options(other, &again), GMARK_CSS_OK);
+  EXPECT_EQ(again.media->viewport.width, 321);
+  EXPECT_EQ(again.container->content_box, nullptr);
+  gmark_css_conditions_free(other);
+  gmark_css_media_list_free(q);
+  /* an object made with nothing says what the defaults are */
+  GMARK_CSS_Conditions * plain = nullptr;
+  ASSERT_EQ(gmark_css_conditions_new(nullptr, nullptr, &plain), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_conditions_options(plain, &o), GMARK_CSS_OK);
+  EXPECT_EQ(o.container, nullptr);
+  EXPECT_EQ(o.element_interface, nullptr);
+  EXPECT_EQ(o.max_container_requests, 4096u);
+  EXPECT_NE(o.media, nullptr);
+  EXPECT_EQ(gmark_css_conditions_options(nullptr, &o), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_conditions_options(plain, nullptr), GMARK_CSS_E_INVALID);
+  gmark_css_conditions_free(plain);
+}
+
 TEST(CssContainerParse, SerializationIsCanonicalAndAFixedPoint) {
   EXPECT_EQ(serialized("card (min-width:400px) and (max-width:  900px)"), "card (min-width: 400px) and (max-width: 900px)");
   EXPECT_EQ(serialized("(INLINE-SIZE > 10px), NAME"), "(inline-size > 10px), NAME");
