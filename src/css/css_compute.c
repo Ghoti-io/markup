@@ -1108,7 +1108,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
     m->initial_unit = initial_has_element_unit(text, tl);
   }
   cc->building = true;
-  GMARK_CSS_Computed_Style *base = NULL, *other = NULL, *child = NULL, *scheme_light = NULL, *scheme_dark = NULL;
+  GMARK_CSS_Computed_Style *base = NULL, *other = NULL, *child = NULL, *scheme_light = NULL, *scheme_dark = NULL, *zoomed = NULL;
   GMARK_CSS_Status st = probe_style(cc, &cc->env, NULL, 0, &base);
   GMARK_CSS_Environment perturbed = cc->env;
   /* the one thing an initial value can depend on that a probe of a root does not show: the color scheme (the system colors are the element's), which a
@@ -1128,12 +1128,21 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
   if (st == GMARK_CSS_OK) {
     st = probe_style(cc, &cc->env, NULL, 2, &scheme_dark);
   }
+  /* the effective zoom (CSS Viewport 1) is the element's, not the context's: a width snapped as a border width is a whole number of the element's device pixels, which are its effective zoom
+     times the pixel ratio (css_compute_algo.c, snap_border()). A child of a parent whose effective zoom is not 1 shows which initial values depend on it: those are computed for each
+     style whose effective zoom is not 1 (css_pmeta::initial_zoom), and the shared one serves the others. 1.5 makes `medium` 4.5 device pixels and `thin` 1.5, neither whole. */
+  if (st == GMARK_CSS_OK) {
+    base->effective_zoom = 1.5;
+    st = probe_style(cc, &cc->env, base, 0, &zoomed);
+    base->effective_zoom = 1.0;
+  }
   if (st != GMARK_CSS_OK) {
     gmark_css_computed_free(base);
     gmark_css_computed_free(other);
     gmark_css_computed_free(child);
     gmark_css_computed_free(scheme_light);
     gmark_css_computed_free(scheme_dark);
+    gmark_css_computed_free(zoomed);
     cc->building = false;
     gmark_css_compute_context_free(cc);
     if (result) {
@@ -1156,6 +1165,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
     const bool legacy = css_val_is_keyword(spec, "legacy");
     /* Ruby 1: the initial `unicode-bidi` is `isolate` on a ruby box, which no probe is */
     m->initial_dependent = dependent || legacy || m->initial_unit || m->algo == GMARK_CSS_ALGO_BIDI;
+    m->initial_zoom = !same_value(child->vals[i], zoomed->vals[i]);
     m->initial = gmark_css_value_set_retain(base->vals[i]);
     /* a value that is not the same under a parent as under none depends on the inheritance parent, which a style does not keep: it records the initial value it computed
        (record_parent_initial()) */
@@ -1195,6 +1205,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
   gmark_css_computed_free(child);
   gmark_css_computed_free(scheme_light);
   gmark_css_computed_free(scheme_dark);
+  gmark_css_computed_free(zoomed);
   cc->building = false;
   const char * failed_at = "the initial value of a registered custom property could not be computed";
   if (st == GMARK_CSS_OK && gmark_css_registry_find_property(registry, "content", 7)) {
@@ -1304,7 +1315,7 @@ static GMARK_CSS_Status compute_value(css_state * st, GMARK_CSS_Property_Id id, 
 static GMARK_CSS_Status initial_value(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out) {
   const css_pmeta * m = &st->cc->meta[id - 1];
   *out = NULL;
-  if (!st->cc->building && !m->initial_dependent && m->initial) {
+  if (!st->cc->building && !m->initial_dependent && m->initial && !(m->initial_zoom && css_st_effective_zoom(st) != 1.0)) {
     *out = gmark_css_value_set_retain(m->initial);
     return GMARK_CSS_OK;
   }
@@ -1494,7 +1505,7 @@ GMARK_CSS_Status gmark_css_computed_is_initial_status(const GMARK_CSS_Computed_S
   else if (id == cc->pid[CSS_P_CONTENT] && style->content_initial_none && cc->content_none) {
     initial = cc->content_none;
   }
-  else if (!m->initial_dependent && !axis_member) {
+  else if (!m->initial_dependent && !axis_member && !(m->initial_zoom && style->effective_zoom != 1.0)) {
     initial = m->initial;
   }
   else if (m->initial_spec) {

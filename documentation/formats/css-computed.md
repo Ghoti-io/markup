@@ -726,6 +726,10 @@ The one place zoom changes a computed value is a length **snapped as a border wi
 computed one times the effective zoom, so the snapping is in the element's device pixels, `device_pixel_ratio` times the effective zoom. `1.5px` under an effective zoom of 3 is 4 device
 pixels, `1.333333px`; under 0.5 it rounds up to one device pixel, `2px`. Both pinned browsers answer these.
 
+The initial `medium` (3px) is snapped the same way: under an effective zoom of 1.5 an element that declares no width has `2.666667px` (4 device pixels), as it does when it declares `3px`.
+A compute context computes each initial value once and shares it; the ones that depend on the effective zoom are found by a probe whose parent is zoomed, and a style whose effective zoom is
+not 1 computes its own. Chromium 156 answers so; Firefox 158 takes the width keywords as device pixels (`2px` under 1.5), which the text, which makes `medium` the length 3px, does not.
+
 `zoom` interpolates as a number.
 
 ## Limits

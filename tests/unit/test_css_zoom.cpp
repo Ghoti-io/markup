@@ -144,6 +144,36 @@ TEST(CssZoom, ABorderWidthIsSnappedInTheElementsDevicePixels) {
   EXPECT_EQ(last({"zoom: 1e300", "zoom: 1e300; border-top: solid 1.5px"}, "border-top-width"), "1.5px") << "past a double's device pixels the width is kept";
 }
 
+TEST(CssZoom, AnInitialBorderWidthIsSnappedInTheElementsDevicePixelsToo) {
+  // The initial `medium` is 3px, snapped as any other width: under an effective zoom of 1.5 that is 4.5 device pixels, 4 (2.666667px). The context's shared initial value is the one of an
+  // effective zoom of 1; before, an element that declared no width took it under any zoom (3px), and the same 3px written as a declaration computed to 2.666667px, which the compute
+  // fuzzer's fixed point refused (seed family-plain-088, `zoom: 150%`). Chromium 156 answers 2.66667px for every case here; Firefox 158 takes the
+  // keywords as device pixels (2px, and 4.28571px under 0.7), and both answer 2.66667px for a declared 3px. The text makes `medium` a length, 3px, so Chromium's answer is the one kept.
+  EXPECT_EQ(last({"zoom: 1.5; border-top-style: solid"}, "border-top-width"), "2.666667px");
+  EXPECT_EQ(last({"zoom: 150%; border-top-style: solid"}, "border-top-width"), "2.666667px");
+  EXPECT_EQ(last({"zoom: 150%; border-top: solid 3px"}, "border-top-width"), "2.666667px") << "the same width declared";
+  EXPECT_EQ(last({"zoom: 1.5; border-top-style: solid; border-top-width: initial"}, "border-top-width"), "2.666667px");
+  EXPECT_EQ(last({"zoom: 1.5; border-top-style: solid; border-top-width: medium"}, "border-top-width"), "2.666667px");
+  EXPECT_EQ(last({"zoom: 1.5"}, "outline-width"), "2.666667px");
+  EXPECT_EQ(last({"zoom: 1.5; column-rule-style: solid"}, "column-rule-width"), "2.666667px");
+  EXPECT_EQ(last({"zoom: 0.7; border-top-style: solid"}, "border-top-width"), "2.857143px") << "2.1 device pixels are 2";
+  EXPECT_EQ(last({"zoom: 2", "zoom: 0.75; border-top-style: solid"}, "border-top-width"), "2.666667px") << "the effective zoom, not the element's own";
+  EXPECT_EQ(last({"zoom: 1.5", "border-top-style: solid"}, "border-top-width"), "2.666667px") << "a zoom inherited through the effective zoom alone";
+  EXPECT_EQ(last({"zoom: 2; border-top-style: solid"}, "border-top-width"), "3px") << "6 device pixels are whole";
+  EXPECT_EQ(last({"border-top-style: solid"}, "border-top-width"), "3px");
+  // the width is still the initial value: what `initial` gives on this element
+  Chain c({"zoom: 1.5; border-top-style: solid"});
+  bool initial = false;
+  ASSERT_EQ(gmark_css_computed_is_initial_status(c.styles.back()->s, find(R(), "border-top-width"), &initial), GMARK_CSS_OK);
+  EXPECT_TRUE(initial);
+  Chain d({"zoom: 1.5; border-top-style: solid; border-top-width: 3px"});
+  ASSERT_EQ(gmark_css_computed_is_initial_status(d.styles.back()->s, find(R(), "border-top-width"), &initial), GMARK_CSS_OK);
+  EXPECT_TRUE(initial) << "3px snapped is what `medium` snaps to here";
+  Chain e({"zoom: 1.5; border-top-style: solid; border-top-width: 2px"});
+  ASSERT_EQ(gmark_css_computed_is_initial_status(e.styles.back()->s, find(R(), "border-top-width"), &initial), GMARK_CSS_OK);
+  EXPECT_FALSE(initial);
+}
+
 TEST(CssZoom, ZoomInterpolatesAsANumber) {
   Context ctx(R());
   Block a(R(), "zoom: 1"), b(R(), "zoom: 200%");

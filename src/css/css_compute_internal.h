@@ -153,6 +153,7 @@ typedef struct {
   GMARK_CSS_Value_Set * initial_spec; ///< The specified initial value (parsed); NULL when the property has none.
   bool initial_dependent;        ///< The computed initial value depends on the element: it is computed for each style.
   bool initial_unit;             ///< The specified initial value has a length in a unit that is the element's own (font-relative or container): the probes do not vary what it is computed against, so its computed initial value is made for each style.
+  bool initial_zoom;             ///< The computed initial value depends on the element's effective zoom (a width snapped as a border width): the shared `initial` is the one of an effective zoom of 1, and a style whose effective zoom is another computes its own.
   uint32_t parent_initial;       ///< 1 + the index into a style's `pinit` when the computed initial value depends on the inheritance parent (the probe of a root and the probe of its child differ, or the initial value is `legacy`): every style records it when it computes the property (gmark_css_computed_is_initial()); 0 when it does not.
   const char * name;             ///< The property's name (owned by the registry).
   size_t name_length;

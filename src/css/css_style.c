@@ -582,7 +582,7 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
         return st;
       }
     }
-    else if (cc->meta[id - 1].initial && !cc->meta[id - 1].initial_dependent) {
+    else if (cc->meta[id - 1].initial && !cc->meta[id - 1].initial_dependent && !(cc->meta[id - 1].initial_zoom && style->effective_zoom != 1.0)) {
       set = gmark_css_value_set_retain(cc->meta[id - 1].initial);
     }
     else {

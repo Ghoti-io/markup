@@ -2,7 +2,7 @@
 initial-always-true	css_compute.c	    *is_initial = equal;	    *is_initial = true;	initial
 initial-always-false	css_compute.c	    *is_initial = equal;	    *is_initial = false;	initial
 initial-compares-only-the-length-of-the-text	css_compute.c	    *equal = la == lb && memcmp(sa, sb, la) == 0;	    *equal = la == lb;	initial
-initial-of-a-property-that-depends-on-the-element-is-the-cached-one	css_compute.c	  else if (!m->initial_dependent && !axis_member) {	  else if (m->initial) {	initial
+initial-of-a-property-that-depends-on-the-element-is-the-cached-one	css_compute.c	  else if (!m->initial_dependent && !axis_member && !(m->initial_zoom && style->effective_zoom != 1.0)) {	  else if (m->initial) {	initial
 initial-with-an-em-in-it-is-not-computed-for-the-element	css_compute.c	m->initial_dependent = dependent || legacy || m->initial_unit ||	m->initial_dependent = dependent || legacy ||	initial
 initial-of-a-position-axis-member-is-not-said-in-its-own-words	css_compute.c	  const bool axis_member = m->group >= 0 &&	  const bool axis_member = 0 && m->group >= 0 &&	initial
 initial-that-depends-on-the-parent-is-not-recorded	css_compute.c	  if (cc->meta[id - 1].parent_initial) {\n    status = record_parent_initial(st, id);	  if (0 && cc->meta[id - 1].parent_initial) {\n    status = record_parent_initial(st, id);	initial
@@ -35,3 +35,6 @@ box-vertical-box-ignores-the-orientation	css_compute.c	strcmp(o->text.data, "ver
 box-dump-does-not-say-the-clamp	css_dump.c	if (st == GMARK_CSS_OK && style->legacy_clamp) {	if (st == GMARK_CSS_OK && style->legacy_clamp && false) {	webkitbox
 box-inherited-display-is-not-adjusted	css_compute.c	return compute_value(st, id, st->parent->vals[id - 1], true, out);	return inherit_value(st, id, out);	webkitbox
 box-direction-has-no-computed-value	tables/css_tables_compute.c	{1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-direction */	{0, 0, 0, 0, 0, 0, 0}, /* -webkit-box-direction */	webkitbox
+zoomed-initial-is-the-shared-one	css_compute.c	m->initial && !(m->initial_zoom && css_st_effective_zoom(st) != 1.0)) {	m->initial) {	zoom
+zoomed-initial-compared-with-the-shared-one	css_compute.c	 && !(m->initial_zoom && style->effective_zoom != 1.0)) {	) {	zoom
+zoom-probe-not-taken	css_compute.c	m->initial_zoom = !same_value(child->vals[i], zoomed->vals[i]);	m->initial_zoom = false;	zoom
