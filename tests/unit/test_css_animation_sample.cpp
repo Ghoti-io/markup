@@ -405,6 +405,18 @@ TEST(CssAnimationSample, TheCompositeOperationCombinesTheEffectWithTheUnderlying
   EXPECT_EQ(Sampled(own, "width: 10px; animation: a 10s linear both", {{"a", 0.0}}).value("width"), "10px");
 }
 
+/* CSS Sizing 4, 7.4: `interpolate-size` is read from the element ("not animatable": a keyframe's value of it is ignored), as the pinned interpolate-size-which-value.html has it for an animation
+   ("Use the non-animation value of interpolate-size"); and a composite addition of a length to `auto` is the sum of the two (interpolate-size-width-composition.html). */
+TEST(CssAnimationSample, InterpolateSizeIsTheElementsAndNotTheKeyframes) {
+  const char * kf = "@keyframes a { from { width: min-content; interpolate-size: numeric-only } to { width: 100px; interpolate-size: numeric-only } }";
+  EXPECT_EQ(Sampled(kf, "interpolate-size: allow-keywords; animation: a 10s linear -1s paused", {{"a", 0.0}}).value("width"), "calc-size(min-content, 10px + (0.9 * size))");
+  const char * kf2 = "@keyframes a { from { width: min-content; interpolate-size: allow-keywords } to { width: 100px; interpolate-size: allow-keywords } }";
+  EXPECT_EQ(Sampled(kf2, "interpolate-size: numeric-only; animation: a 10s linear -1s paused", {{"a", 0.0}}).value("width"), "min-content");
+  const char * add = "@keyframes a { from { width: 100px } to { width: auto } }";
+  EXPECT_EQ(Sampled(add, "interpolate-size: allow-keywords; width: 100px; animation: a 10s linear both; animation-composition: add", {{"a", 5000.0}}).value("width"),
+      "calc-size(auto, 100px + (0.5 * (100px + size)))") << "200px to 100px + auto, 150px + half of auto (the product of a number and a sum with `size` in it is kept: Values 4's simplification multiplies out only a sum of numeric values)";
+}
+
 /* Web Animations 1, "Animation types": "Addition of two shadow lists ... is defined as list concatenation", and the same for the lists of filter functions (the pinned `animation-composition` pages), where
    accumulation adds the lengths of the functions that match. `none` is the empty list. */
 TEST(CssAnimationSample, AdditionOfShadowAndFilterListsConcatenatesThemAndAccumulationAddsTheirComponents) {

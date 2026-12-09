@@ -1008,6 +1008,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/css_anim_interp.c \
 	src/css/css_anim_transform.c \
 	src/css/css_anim_list.c \
+	src/css/css_calc_size.c \
 	src/css/css_anim_sample.c \
 	src/css/css_transition.c \
 	src/animation/timing.c \

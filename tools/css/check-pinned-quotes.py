@@ -62,6 +62,7 @@ FN_TESTS = "tests/unit/test_cssom_function_scope.cpp"
 VIEWPORT = "third_party/css/drafts/css-viewport-1.bs"
 COMPUTED_H = "include/ghoti.io/markup/css/css_computed.h"
 CSSOM_CORE_H = "include/ghoti.io/markup/css/css_cssom_core.h"
+SIZING4 = "third_party/css/drafts/css-sizing-4.bs"
 
 # (the pinned page, the sentence, the files that quote it)
 QUOTES = [
@@ -101,6 +102,11 @@ QUOTES = [
     (MIXINS, "be the result of dereferencing ... as a tree-scoped reference", [FN_TESTS]),
     (MIXINS, "Due to tree-scoping, the same function name may appear multiple times on the stack while referring to different custom functions", [FN_TESTS]),
     (CASCADE5, "Cascade layers are scoped to their origin and context", [FN_HEADER, FN_SOURCE]),
+    # calc-size(): the computed value, its used size and its interpolation
+    (SIZING4, "Before used value time, calc-size() functions are not resolved or simplified", [COMPUTED_H, COMPUTED]),
+    (SIZING4, "evaluating any percentages normally (if they are definite) or against 0px (if they are not)", [COMPUTED_H, COMPUTED]),
+    (SIZING4, "If this substitution would produce a value larger than an UA-defined limit, return failure", [COMPUTED, "tests/unit/test_css_calc_size.cpp"]),
+    (SIZING4, "Sizing values can also be combined if one of them is an <size-keyword> and the other is a <length-percentage>", ["src/css/css_calc_size.c", "tests/unit/test_css_calc_size.cpp"]),
     # zoom, and the effective zoom of the computed style
     (VIEWPORT, "the product of its computed value of 'zoom' and all flat tree ancestors' computed values of 'zoom'", [COMPUTED_H, COMPUTED]),
     (VIEWPORT, "The used value for zoom is always its effective zoom", [COMPUTED_H, COMPUTED, "src/css/css_compute_algo.c"]),

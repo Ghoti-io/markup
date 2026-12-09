@@ -452,6 +452,19 @@ TEST(CssTransition, ADiscretePropertyTransitionsOnlyWithAllowDiscrete) {
   EXPECT_EQ(t.shown(a, "visibility", 600), "visible");
 }
 
+/* CSS Sizing 4, 7.4: whether a size keyword and a length are transitionable is decided by the after-change style's `interpolate-size` (the pinned interpolate-size-which-value.html: "Use the
+   after-change value of interpolate-size ... when starting CSS transition"). */
+TEST(CssTransition, InterpolateSizeOfTheAfterChangeStyleDecidesWhetherAKeywordTransitions) {
+  Tx t;
+  const std::string a = "transition: width 10s linear; interpolate-size: allow-keywords; width: min-content";
+  ASSERT_EQ(t.event("interpolate-size: numeric-only; width: 100px", a, 0), GMARK_CSS_OK);
+  ASSERT_EQ(t.running(), 1u);
+  EXPECT_EQ(t.shown(a, "width", 2500), "calc-size(min-content, 75px + (0.25 * size))");
+  Tx none;
+  ASSERT_EQ(none.event("interpolate-size: allow-keywords; width: 100px", "transition: width 10s linear; interpolate-size: numeric-only; width: min-content", 0), GMARK_CSS_OK);
+  EXPECT_EQ(none.running(), 0u);
+}
+
 /* "Note that above rules mean that transitions do not start when the computed value of a property changes as a result of declarative animation (as opposed to scripted animation). This
    happens because the before-change style includes up-to-date style for declarative animations." The before-change style here was sampled at an earlier time than the after-change style, so the
    animated value moved between them: the property an animation applies starts no transition. */

@@ -57,6 +57,12 @@ bool css_interp_compatible(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b)
 GMARK_CSS_Status css_interp_text(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, const GMARK_CSS_Value * current_color, char ** text,
     size_t * length, bool * discrete);
 
+/// The combination of two computed values of a sizing property where one is a `calc-size()`, or (`allow_keywords`, the element's `interpolate-size: allow-keywords`, on a `sizing_property`)
+/// one is a size keyword and the other a `<length-percentage>` (CSS Sizing 4, 7.3 and 7.4; css_calc_size.c). `*handled` false: the pair is not such a pair and nothing was written;
+/// css_interp_text() combines it. Otherwise as css_interp_text(): the text of a `calc-size()` whose calculation the computed layer simplifies, or the discrete end (`*discrete`).
+GMARK_CSS_Status css_interp_calc_size(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, bool sizing_property, bool allow_keywords,
+    char ** text, size_t * length, bool * discrete, bool * handled);
+
 /// css_interp_text() for a property whose computed value is a pair (`border-top-left-radius`: "pair of computed <length-percentage> values"): a value written with one member is that pair of it
 /// twice, so `20px` and `10px 30px` are combined member by member. Any other two values are css_interp_text()'s.
 GMARK_CSS_Status css_interp_pair(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, const GMARK_CSS_Value * current_color, char ** text,

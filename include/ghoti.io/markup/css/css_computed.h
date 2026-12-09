@@ -374,6 +374,46 @@ GMARK_API const GMARK_CSS_Value * gmark_css_computed_root(const GMARK_CSS_Comput
  */
 GMARK_API bool gmark_css_percentage_resolve(const GMARK_CSS_Value * value, double basis, double * px);
 
+/**
+ * @brief The two arguments of a computed `calc-size()` (CSS Sizing 4, 7 "Calculating With Intrinsic Sizes"): its **basis** and its **calculation**.
+ *
+ * A sizing property's computed value is a `calc-size()` when one was written or when an interpolation made one (a `calc-size()` with a length or a keyword, or a keyword with a
+ * `<length-percentage>` under `interpolate-size: allow-keywords`). "Before used value time, calc-size() functions are not resolved or simplified": the computed value keeps the basis and the
+ * calculation, lengths in px, and a layout resolves it.
+ *
+ * The basis is one of: a keyword (`auto`, `min-content`, `max-content`, `fit-content`, `stretch`, and `content` for `flex-basis`; the alias `-webkit-fill-available` computes to `stretch`), the
+ * function `fit-content(<length-percentage>)`, a `<length-percentage>` (a length, a percentage or a calculation of them, flagged GMARK_CSS_VFLAG_MATH_BARE), the keyword `any`, or another
+ * `calc-size()` (nesting is kept: `calc-size(calc-size(min-content, size + 20px), 2 * size)`). The calculation is a value with GMARK_CSS_VFLAG_MATH and GMARK_CSS_VFLAG_MATH_BARE whose
+ * `math` is the simplified tree, in which `size` is a GMARK_CSS_MATH_SYMBOL leaf, or, when it has no `size` and simplified to one, a length in px, a percentage or a zero
+ * (`calc-size(any, 30px)`); resolve either with gmark_css_calc_size_resolve().
+ *
+ * @param value A computed value (gmark_css_computed_root()).
+ * @param basis Receives the basis (may be NULL).
+ * @param calculation Receives the calculation (may be NULL).
+ * @return true when `value` is a `calc-size()`; false (nothing written) otherwise.
+ */
+GMARK_API bool gmark_css_calc_size_parts(const GMARK_CSS_Value * value, const GMARK_CSS_Value ** basis, const GMARK_CSS_Value ** calculation);
+
+/**
+ * @brief The used size of a computed `calc-size()` (CSS Sizing 4, 7.2 "Resolving calc-size()"): its calculation resolved "by substituting in the used value of the calc-size basis for the
+ *   size keyword ... and evaluating any percentages normally (if they are definite) or against 0px (if they are not)".
+ *
+ * The layout supplies the used size of the basis, which is its own to find: the size the keyword or `fit-content()` gives in the context, the `<length-percentage>` resolved (a percentage of a
+ * basis that is not definite is then whatever the property's percentage behavior says, `auto` for `width`), any number for `any` (a calculation beside
+ * `any` has no `size`: "calc-size(any, size / 2) ... declaration is invalid"), and for a nested `calc-size()` the result of this function on it ("The calc-size calculation will use the
+ * size of the inner calc-size() as its size keyword").
+ * The calculation's lengths are absolute px (unscaled, like every computed length: multiply the result by gmark_css_computed_effective_zoom()). Nothing is clamped (a sizing property's
+ * negative used value is the layout's to floor).
+ *
+ * @param value A computed `calc-size()`.
+ * @param basis_size The used size of its basis, in px.
+ * @param percent_definite Whether the percentages of the calculation resolve against `percent_basis`; when false they resolve against 0px.
+ * @param percent_basis The size percentages are of, in px (read only when `percent_definite`).
+ * @param px Receives the size. Not NULL.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID when `value` is not a `calc-size()` or its calculation does not resolve (it then holds something no environment knows); GMARK_CSS_E_OOM.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_calc_size_resolve(const GMARK_CSS_Value * value, double basis_size, bool percent_definite, double percent_basis, double * px);
+
 /** @brief The used value of `color`: a color, never the keyword. The computed value of `color` is `currentcolor` when that is what the declaration said ("The currentcolor keyword
  *   computes to itself", Color 4), and its used value is then "the resolved inherited value": the used value of `color` of the parent, and at the root the initial value. This is the
  *   color a painter, or a `currentcolor` in any other property, needs. For a highlight pseudo-element that inherited the keyword it is the used `color` of its originating element.

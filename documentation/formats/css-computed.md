@@ -363,6 +363,40 @@ basis too (Chromium keeps the name inside `calc-size()`), so a layout reads one 
 - `flex-basis` does not take it (Chromium refuses it there; Firefox takes it), nor does `column-width`.
 - `-moz-available` and `fill-available` are not taken.
 
+## `calc-size()` and `interpolate-size`
+
+A sizing property (`width`, `height`, `inline-size`, `block-size`, their `min-` and `max-` forms, and `flex-basis`) takes `calc-size(<basis>, <calculation>)` (CSS Sizing 4, section 7).
+"Before used value time, calc-size() functions are not resolved or simplified", so the computed value keeps both arguments:
+
+- The **basis** is a size keyword, `fit-content(<length-percentage>)`, a `<length-percentage>`, `any`, or another `calc-size()`. Nesting is kept; the keyword alias `-webkit-fill-available`
+  computes to `stretch`.
+- The **calculation** is the simplified tree, with lengths in px and `size` as a symbol. When it has no `size` it may simplify to a plain length or percentage.
+
+`gmark_css_calc_size_parts()` returns the two parts. `gmark_css_calc_size_resolve()` finds the used size. The layout supplies the used size of the basis, which for a nested `calc-size()`
+is that function's own result, and says whether percentages are definite: "evaluating any percentages normally (if they are definite) or against 0px (if they are not)".
+
+Interpolation follows 7.3:
+
+- A `<length-percentage>` is `calc-size(any, value)` and a size keyword is `calc-size(keyword, size)`.
+- Each side is then "prepared": a nested basis is replaced by its own basis, with its calculation substituted for `size`. A length basis becomes `any` with the length substituted. A percentage
+  basis becomes `100%`, de-percentified (`N%` is `size * N/100`) and substituted.
+- Two bases that are the same, or where one is `any`, interpolate their calculations. Any other pair is discrete. So is a substitution that would make a calculation longer than 64 KiB
+  ("If this substitution would produce a value larger than an UA-defined limit, return failure").
+- Composite addition and accumulation add the two calculations.
+
+Where one side is a `calc-size()`, these rules apply whatever `interpolate-size` is. A size keyword meets a `<length-percentage>` only on the twelve sizing properties (not `flex-basis`), and
+only when the element's `interpolate-size` is `allow-keywords`. "The element" means:
+
+- for an animation, its non-animated style (a keyframe's own `interpolate-size` is ignored, since the property is not animatable);
+- for a transition, its after-change style.
+
+Both readings are what the pinned interpolate-size-which-value.html tests.
+
+The results are the pinned calc-size-interpolation-expansion.html's except in two places:
+
+- The text substitutes a nested basis where Chromium keeps the nesting. The two results are the same size.
+- The text keeps `(1 * size)`: Values 4's simplification multiplies out only a product of numeric values.
+
 ## Blockification, inlinification, orthogonal flows and bidi isolation
 
 The computed `display` is the box type after CSS Display 3's automatic transformations (2.7), so a layout does not repeat them.

@@ -1138,6 +1138,35 @@ static bool track_list(const GMARK_CSS_Registry * reg, const key * k) {
   return (pi.name_length == 21 && memcmp(pi.name, "grid-template-columns", 21) == 0) || (pi.name_length == 18 && memcmp(pi.name, "grid-template-rows", 18) == 0);
 }
 
+/// Whether the key is one of the sizing properties, whose keywords `interpolate-size: allow-keywords` lets combine with a `<length-percentage>` (CSS Sizing 4, 7.4: "This property allows
+/// keywords on the sizing properties to smoothly combine with <length-percentage> values"; the sizing properties are CSS Sizing 3's `width`, `height`, `min-*`, `max-*` and their flow-relative
+/// equivalents of CSS Logical Properties 1).
+static bool sizing_property(const GMARK_CSS_Registry * reg, const key * k) {
+  static const char * const names[] = {"width", "height", "min-width", "min-height", "max-width", "max-height", "inline-size", "block-size", "min-inline-size", "min-block-size",
+      "max-inline-size", "max-block-size"};
+  GMARK_CSS_Property_Info pi;
+  if (!k->id || !gmark_css_registry_property_info(reg, k->id, &pi)) {
+    return false;
+  }
+  for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+    if (pi.name_length == strlen(names[i]) && memcmp(pi.name, names[i], pi.name_length) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// The element's `interpolate-size` is `allow-keywords`: of the style the combination is for (the base style of an animation, "the non-animation value"; the after-change style of a
+/// transition, which the pinned interpolate-size-which-value.html reads). The property is not animatable, so a keyframe's own value is never this one.
+static bool allows_keywords(const sampler * s) {
+  if (!s->base_style) {
+    return false;
+  }
+  const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(s->reg, "interpolate-size", 16);
+  const GMARK_CSS_Value * v = id ? gmark_css_computed_root(s->base_style, id) : NULL;
+  return v && v->kind == GMARK_CSS_VAL_KEYWORD && v->text.length == 14 && memcmp(v->text.data, "allow-keywords", 14) == 0;
+}
+
 /// The combination of two values of a key as a value: typed values by type, texts (unregistered custom properties) discrete.
 static GMARK_CSS_Status combine_values(sampler * s, const key * k, css_blend_op op, const val * a, const val * b, double p, val * out) {
   const GMARK_CSS_Value * ra = val_root(a);
@@ -1186,12 +1215,21 @@ static GMARK_CSS_Status combine_values(sampler * s, const key * k, css_blend_op 
     gmark_css_serialize_buffer_free(&so, tb);
     return st;
   }
+  bool calc_size = false;
   if (ra && rb) {
+    st = css_interp_calc_size(&s->al, op, ra, rb, p, sizing_property(s->reg, k), allows_keywords(s), &text, &n, NULL, &calc_size);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+  }
+  if (ra && rb && !calc_size) {
     bool unused = false;
     st = font_palette(s->reg, k) ? css_interp_palette(&s->al, op, ra, rb, p, &text, &n, &unused) : repeatable_list(s->reg, k) ? css_interp_repeatable(&s->al, op, ra, rb, p, current_color(s), &text, &n, &unused) : track_list(s->reg, k) ? css_interp_tracks(&s->al, op, ra, rb, p, current_color(s), &text, &n, &unused) : (pair_computed(s->reg, k) ? css_interp_pair : css_interp_text)(&s->al, op, ra, rb, display_progress(s->reg, k, op, ra, rb, p), current_color(s), &text, &n, NULL);
     if (st != GMARK_CSS_OK) {
       return st;
     }
+  }
+  if (ra && rb) {
     st = val_of_text(s, k, text, n, out);
     GMARK_CSS_Serialize_Options so;
     memset(&so, 0, sizeof so);
@@ -2429,13 +2467,17 @@ GMARK_CSS_Status css_blend_key_text(const GMARK_CSS_Compute_Context * cc, const 
   if (st == GMARK_CSS_OK) {
     const GMARK_CSS_Value * ra = val_root(&va);
     const GMARK_CSS_Value * rb = val_root(&vb);
+    bool calc_size = false;
     if (ra && rb) {
+      st = css_interp_calc_size(&s.al, CSS_BLEND_LERP, ra, rb, p, sizing_property(s.reg, &k), allows_keywords(&s), text, length, discrete, &calc_size);
+    }
+    if (ra && rb && st == GMARK_CSS_OK && !calc_size) {
       st = font_palette(s.reg, &k) ? css_interp_palette(&s.al, CSS_BLEND_LERP, ra, rb, p, text, length, discrete)
          : repeatable_list(s.reg, &k) ? css_interp_repeatable(&s.al, CSS_BLEND_LERP, ra, rb, p, current_color(&s), text, length, discrete)
                                       : track_list(s.reg, &k) ? css_interp_tracks(&s.al, CSS_BLEND_LERP, ra, rb, p, current_color(&s), text, length, discrete)
                                       : (pair_computed(s.reg, &k) ? css_interp_pair : css_interp_text)(&s.al, CSS_BLEND_LERP, ra, rb, display_progress(s.reg, &k, CSS_BLEND_LERP, ra, rb, p), current_color(&s), text, length, discrete);
     }
-    else {
+    else if (!(ra && rb)) {
       /* a text that is no typed value of the property (the guaranteed-invalid value, a value that does not parse): discrete */
       const val * pick = p < 0.5 ? &va : &vb;
       *discrete = true;
