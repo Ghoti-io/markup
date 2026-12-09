@@ -41,6 +41,12 @@ typedef GMARK_CSS_Status (*css_html_hint_sink)(void * user, const css_html_hint 
 GMARK_CSS_Status css_html_hints_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_HTML_Hint_Options * options, bool quirks,
     const GMARK_Allocator * allocator, css_html_hint_sink sink, void * user, const char ** callback);
 
+/// The presentational hints of MathML Core for the attributes of a MathML element (css_mathml_hints.c), to `sink`: the global attributes (`dir`, `mathcolor`, `mathbackground`,
+/// `mathsize`, `displaystyle`, `scriptlevel`), then the element's own (`mathvariant` of `mi`, `width`, `height` and `depth` of `mspace`, `width` of `mpadded`). Nothing for an element of
+/// another namespace. `registry` checks the values that must be a `<length-percentage>`. On GMARK_CSS_E_UNSUPPORTED `*callback` names the callback of the table that is absent.
+GMARK_CSS_Status css_mathml_hints_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_Registry * registry, const GMARK_Allocator * allocator,
+    css_html_hint_sink sink, void * user, const char ** callback);
+
 /// "Rules marked 'only if border is not equivalent to zero' ... apply only if the border attribute ... is not only present but, when parsed using the rules for parsing non-negative
 /// integers, is also found to have a value other than zero or to generate an error": whether the nearest `table` that is `element` or an ancestor of it has such a `border`.
 GMARK_CSS_Status css_html_hints_table_has_border(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, bool * out, const char ** callback);

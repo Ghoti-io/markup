@@ -53,6 +53,7 @@ void css_index_teardown(css_core * core) {
   }
   core->nregs = 0;
   css_hints_teardown(core);
+  core->mathml_hints = false;
 }
 
 /* ---- the user-agent and user sheets ------------------------------------------------------------------------------------------------------------- */
@@ -194,6 +195,44 @@ GMARK_CSS_Status gmark_cssom_document_unregister_html_presentational_hints(GMARK
     return GMARK_CSS_E_NOT_FOUND;
   }
   css_hints_teardown(core);
+  hints_changed(core, GMARK_CSSOM_EVENT_SHEET_REMOVED, outcome);
+  return GMARK_CSS_OK;
+}
+
+/* ---- the presentational hints of MathML ---------------------------------------------------------------------------------------------------------- */
+
+GMARK_CSS_Status gmark_cssom_document_register_mathml_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome) {
+  if (!document) {
+    return GMARK_CSS_E_INVALID;
+  }
+  css_core * core = css_document_core(document);
+  css_outcome_reset(outcome, core);
+  const GMARK_CSS_Status st = css_cssom_enter(core);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (core->mathml_hints) {
+    return GMARK_CSS_E_INVALID_STATE;
+  }
+  core->mathml_hints = true;
+  hints_changed(core, GMARK_CSSOM_EVENT_SHEET_ADDED, outcome);
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status gmark_cssom_document_unregister_mathml_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome) {
+  if (!document) {
+    return GMARK_CSS_E_INVALID;
+  }
+  css_core * core = css_document_core(document);
+  css_outcome_reset(outcome, core);
+  const GMARK_CSS_Status st = css_cssom_enter(core);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (!core->mathml_hints) {
+    return GMARK_CSS_E_NOT_FOUND;
+  }
+  core->mathml_hints = false;
   hints_changed(core, GMARK_CSSOM_EVENT_SHEET_REMOVED, outcome);
   return GMARK_CSS_OK;
 }

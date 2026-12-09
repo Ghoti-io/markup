@@ -76,3 +76,29 @@ Compared with Chromium 156 and Firefox 158; the library follows the pinned Stand
 * **Browsers compute vendor values** for `align` of `div`, `p`, headings and cells (`-webkit-center`, `-moz-center`); the computed value here is `center`.
 * **`table bordercolor` and `frame`**: Chromium also forces a solid style; the Standard's `outset` and `inset` stay. **`hr color`** sets `color` (Chromium does not).
   **`align=bottom`** of an image is `vertical-align: bottom` (both browsers say `baseline`).
+
+## MathML
+
+MathML Core makes some attributes of MathML elements presentational hints too, in the same author presentational hint origin. They are a **second opt-in**,
+`gmark_cssom_document_register_mathml_presentational_hints()` (and `GMARK_CSS_STYLE_MATHML_PRESENTATIONAL_HINTS` without a CSSOM document), because they belong to MathML and not to
+HTML's legacy attributes: a caller that renders MathML in a document with no wish for `<font>` and `bgcolor` registers these and the CSS modules user-agent sheet (which holds MathML
+Core's) alone. Registering the HTML hints applies none of them.
+
+| Attribute | Element | Property | Read as |
+|---|---|---|---|
+| `dir` | any MathML element | `direction` | `ltr` or `rtl`, ASCII case-insensitive, the whole value |
+| `mathcolor`, `mathbackground` | any | `color`, `background-color` | a `<color>`, the attribute's own text |
+| `mathsize` | any | `font-size` | a `<length-percentage>` (no keyword) |
+| `displaystyle` | any | `math-style` | `true` is `normal`, `false` is `compact`, ASCII case-insensitive |
+| `scriptlevel` | any | `math-depth` | `+U` is `add(U)`, `-U` is `add(-U)`, `U` is `U`; U is ASCII digits |
+| `mathvariant` | `mi` | `text-transform` | `normal`, ASCII case-insensitive, is `none`; any other value nothing |
+| `width` | `mspace`, `mpadded` | `width` | a `<length-percentage>` that is not a percentage |
+| `height`, `depth` | `mspace` | `height` | `calc(height + depth)`, or the one valid |
+
+An attribute's text is the value: a CSS-wide keyword or `var()` in it is no value of the property, and a value the property refuses is a diagnostic of source
+`GMARK_CSS_STYLE_SOURCE_MATHML_HINT`. A calculation with a percentage in it is "a percentage", as Chromium 156 reads it. Firefox 158 differs in four places, and the library follows the
+text: it reads `mathcolor` as an HTML legacy color, accepts `scriptlevel` with white space around it, ignores a `mathsize` with `calc()`, and gives `text-transform: none` for any
+`mathvariant` of `mi`. The `height` and `depth` of `mpadded` and its other attributes are its layout's (MathML Core's "requested" sizes), not hints.
+
+`tools/css/mathml_hints_inventory.tsv` claims each paragraph of the pinned MathML Core that speaks of a presentational hint exactly once (`make check-css-mathml-hints`), and its probes
+(`tests/unit/test_css_mathml_hints.cpp`) give a value that differs without the hints.

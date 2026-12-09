@@ -16,7 +16,7 @@
 #
 # You should have received a copy of the GNU Lesser General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Fail when a sentence that the sources and the documentation quote from SVG 2, CSS Transforms 1, Filter Effects 1 or Color 4 is not in the pinned page, or is no longer where it is quoted.
+"""Fail when a sentence that the sources and the documentation quote from SVG 2, MathML Core or a CSS draft is not in the pinned page, or is no longer where it is quoted.
 
     tools/css/check-pinned-quotes.py [--control]
 
@@ -66,6 +66,9 @@ SIZING4 = "third_party/css/drafts/css-sizing-4.bs"
 TRANSFORMS2 = "third_party/css/drafts/css-transforms-2.bs"
 MOTION = "third_party/css/drafts/css-motion-1.bs"
 CONTAIN2 = "third_party/css/drafts/css-contain-2.bs"
+MATHML_DIR = "third_party/css/mathml-core/"
+MATHML = MATHML_DIR + "spec.html"
+MATHML_HINTS = "src/css/css_mathml_hints.c"
 
 # (the pinned page, the sentence, the files that quote it)
 QUOTES = [
@@ -115,6 +118,10 @@ QUOTES = [
     (TRANSFORMS2, "require the user agent to create a flattened representation of the descendant elements before they can be applied", [COMPUTED_H]),
     (CONTAIN2, "an internal ruby box or a non-atomic inline-level box", ["src/css/css_grouping.c", "tests/unit/test_css_motion_3d.cpp"]),
     (MOTION, "inset(0 round X), where X is the value of 'border-radius' on the element that establishes the containing block", [COMPUTED]),
+    (MATHML, "If both the height and depth attributes are present, valid and not a percentage then they are used as a presentational hint setting the element's height property to the concatenation of the strings", [MATHML_HINTS]),
+    (MATHML, "an ASCII case-insensitive match to true is mapped to normal while an ASCII case-insensitive match to false is mapped to compact", [MATHML_HINTS]),
+    (MATHML, "The mathvariant attribute, if present, must be an ASCII case-insensitive match of normal", [MATHML_HINTS]),
+    (MATHML, "An <integer> value as defined in [[CSS-VALUES-4]], whose first character is neither U+002D HYPHEN-MINUS character (-) nor U+002B PLUS SIGN (+)", [MATHML_HINTS]),
     # zoom, and the effective zoom of the computed style
     (VIEWPORT, "the product of its computed value of 'zoom' and all flat tree ancestors' computed values of 'zoom'", [COMPUTED_H, COMPUTED]),
     (VIEWPORT, "The used value for zoom is always its effective zoom", [COMPUTED_H, COMPUTED, "src/css/css_compute_algo.c"]),
@@ -133,9 +140,9 @@ def squash(s):
 
 
 def pinned_hash(path):
-    """The SHA-256 a pinned page must have, from the manifest that pins it (tools/css/SVG2_SHA256 or tools/css/DRAFTS_SHA256)."""
+    """The SHA-256 a pinned page must have, from the manifest that pins it (tools/css/SVG2_SHA256, tools/css/MATHML_SHA256 or tools/css/DRAFTS_SHA256)."""
     name = os.path.basename(path)
-    manifest = "SVG2_SHA256" if path.startswith(SVG2) else "DRAFTS_SHA256"
+    manifest = "SVG2_SHA256" if path.startswith(SVG2) else "MATHML_SHA256" if path.startswith(MATHML_DIR) else "DRAFTS_SHA256"
     for line in open(os.path.join(HERE, manifest), encoding="utf-8"):
         if line.startswith("#") or not line.strip():
             continue
@@ -146,7 +153,7 @@ def pinned_hash(path):
 
 
 def page_text(path):
-    """The text of a pinned page: an HTML page of SVG 2 with its tags dropped, or a Bikeshed source read as the CSS script gate reads it (draft_text)."""
+    """The text of a pinned page: an HTML page (of SVG 2 or MathML Core) with its tags dropped, or a Bikeshed source read as the CSS script gate reads it (draft_text)."""
     if path.endswith(".bs"):
         spec = importlib.util.spec_from_file_location("css_cssom_script_suite", os.path.join(ROOT, "tools", "conformance", "css_cssom_script_suite.py"))
         mod = importlib.util.module_from_spec(spec)

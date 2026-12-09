@@ -188,6 +188,7 @@ struct css_core {
   uint64_t structure_version;          ///< Advances when a scope, a `styleSheets` list or an adopted list changed.
   uint64_t registration_version;       ///< Advances when a user-agent or user sheet, or the HTML presentational hints, were registered or taken out.
   bool html_hints;                     ///< The presentational hints of HTML are registered (css_html_hints.h).
+  bool mathml_hints;                   ///< The presentational hints of MathML Core are registered (css_html_hints.h).
   css_html_hint_config html_hint_config;   ///< With `html_hints`: the caller's options, copied.
   GMARK_CSS_Sheet * html_hint_sheet;       ///< With `html_hints`: the Standard's rules that are hints, compiled once (one owner held).
   css_registered_sheet * regs;

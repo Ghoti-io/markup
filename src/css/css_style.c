@@ -63,6 +63,7 @@ typedef struct {
   size_t ndiag, capdiag, diag_total;
   uint32_t ordinal; ///< The next `declaration` key.
   size_t work;
+  GMARK_CSS_Style_Source hint_source; ///< Where the hints add_html_hint() is given come from (HTML's or MathML's), for its diagnostics.
 } build;
 
 static GMARK_CSS_Status fail(build * b, GMARK_CSS_Status status, const char * name, size_t name_length, const char * detail) {
@@ -365,7 +366,7 @@ static GMARK_CSS_Status add_html_hint(void * user, const css_html_hint * hint) {
     if (outcome == GMARK_CSS_PROP_RESULT_UNKNOWN && kind != GMARK_CSS_STYLE_DIAG_UNJUDGEABLE) {
       kind = GMARK_CSS_STYLE_DIAG_UNKNOWN_PROPERTY;
     }
-    st = add_diag(b, kind, GMARK_CSS_STYLE_SOURCE_HTML_HINT, 0, hint->attribute, strlen(hint->attribute), 0, 0, 0, 0);
+    st = add_diag(b, kind, b->hint_source, 0, hint->attribute, strlen(hint->attribute), 0, 0, 0, 0);
     if (st != GMARK_CSS_OK) {
       return fail(b, st, NULL, 0, NULL);
     }
@@ -379,8 +380,20 @@ bool css_style_options_quirks(const GMARK_CSS_Style_Options * options) {
 
 static GMARK_CSS_Status add_html_hints(build * b, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
   const char * callback = NULL;
+  b->hint_source = GMARK_CSS_STYLE_SOURCE_HTML_HINT;
   const bool quirks = css_style_options_quirks(b->options);
   const GMARK_CSS_Status st = css_html_hints_element(iface, element, b->options->html_hints, quirks, &b->cc->alloc, add_html_hint, b, &callback);
+  if (st != GMARK_CSS_OK && (!b->res || b->res->status == GMARK_CSS_OK)) {
+    return fail(b, st, callback, callback ? strlen(callback) : 0, callback ? "the element interface lacks a callback the presentational hints need" : NULL);
+  }
+  return st;
+}
+
+/** The presentational hints of MathML Core (css_mathml_hints.c), in the same origin as HTML's. */
+static GMARK_CSS_Status add_mathml_hints(build * b, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
+  const char * callback = NULL;
+  b->hint_source = GMARK_CSS_STYLE_SOURCE_MATHML_HINT;
+  const GMARK_CSS_Status st = css_mathml_hints_element(iface, element, b->cc->registry, &b->cc->alloc, add_html_hint, b, &callback);
   if (st != GMARK_CSS_OK && (!b->res || b->res->status == GMARK_CSS_OK)) {
     return fail(b, st, callback, callback ? strlen(callback) : 0, callback ? "the element interface lacks a callback the presentational hints need" : NULL);
   }
@@ -730,6 +743,9 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
   }
   if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS) && !options->pseudo) {
     st = add_html_hints(b, iface, element);
+  }
+  if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_MATHML_PRESENTATIONAL_HINTS) && !options->pseudo) {
+    st = add_mathml_hints(b, iface, element);
   }
   if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_STYLE_ATTRIBUTE) && options->style_attribute_block) {
     GMARK_CSS_Cascade_Entry keys;

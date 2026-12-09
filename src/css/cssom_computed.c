@@ -1006,6 +1006,9 @@ static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK
     so.sources |= GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS;
     so.html_hints = &core->html_hint_config.options;
   }
+  if (core->mathml_hints && !pseudo) {
+    so.sources |= GMARK_CSS_STYLE_MATHML_PRESENTATIONAL_HINTS;
+  }
   if (!pseudo) {
     /* the element's own declaration object keeps the numbers the page gave; the attribute has at most six decimals of them (css_inline_cascade_text()) */
     const GMARK_CSS_Status is = css_inline_cascade_text(core, element, &so.style_attribute_text, &so.style_attribute_text_length, &so.style_attribute_block);

@@ -110,6 +110,9 @@ typedef struct {
  *  as CSS are rules: gmark_css_rule_index_add_html_presentational_hints()). Not in the default options: a style has no HTML hint unless the caller asks. Needs `attribute`,
  *  `local_name`, `namespace_uri` and `parent`. */
 #define GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS 0x4u
+/** The presentational hints of MathML Core, from the attributes of MathML elements, in the same author presentational hint origin (css_html_hints.h, "MathML"). Not in the default
+ *  options. Needs `attribute`, `local_name` and `namespace_uri`. */
+#define GMARK_CSS_STYLE_MATHML_PRESENTATIONAL_HINTS 0x8u
 
 /**
  * @struct GMARK_CSS_Script_Effect
@@ -386,7 +389,8 @@ typedef enum {
   GMARK_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE = 0, ///< The `style` attribute.
   GMARK_CSS_STYLE_SOURCE_PRESENTATION,        ///< A presentation attribute.
   GMARK_CSS_STYLE_SOURCE_ENTRY,               ///< An entry the caller gave.
-  GMARK_CSS_STYLE_SOURCE_HTML_HINT            ///< A presentational hint of an HTML element's attribute; the name is the attribute's (or `center`).
+  GMARK_CSS_STYLE_SOURCE_HTML_HINT,           ///< A presentational hint of an HTML element's attribute; the name is the attribute's (or `center`).
+  GMARK_CSS_STYLE_SOURCE_MATHML_HINT          ///< A presentational hint of a MathML element's attribute; the name is the attribute's (`depth` for an `mspace` height from it alone).
 } GMARK_CSS_Style_Source;
 
 /** @brief A declaration or attribute that was dropped. */

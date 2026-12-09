@@ -129,6 +129,38 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_unregister_html_presentational_h
  */
 GMARK_API GMARK_CSS_Status gmark_css_rule_index_add_html_presentational_hints(GMARK_CSS_Rule_Index * index, const GMARK_Allocator * allocator, GMARK_CSS_Rule_Index_Result * result);
 
+/**
+ * @brief Apply the presentational hints of MathML Core to the document's MathML elements: a second opt-in, beside the HTML one.
+ *
+ * MathML Core says of some attributes of MathML elements that "the user agent is expected to treat the attribute as a presentational hint", in the same author presentational hint origin
+ * as HTML's (above the user and user-agent origins, below every author declaration, never `!important`):
+ *
+ * - on every MathML element: `dir` (`ltr` or `rtl`, ASCII case-insensitive) sets `direction`; `mathcolor` and `mathbackground`, a `<color>`, set `color` and `background-color`; `mathsize`,
+ *   a `<length-percentage>`, sets `font-size`; `displaystyle` sets `math-style` (`true` is `normal`, `false` is `compact`); `scriptlevel` sets `math-depth` (`+U` is `add(U)`, `-U` is
+ *   `add(-U)`, `U` is `U`, where U is ASCII digits);
+ * - `mathvariant=normal` of `mi` sets `text-transform: none`;
+ * - `width` of `mspace` and `mpadded` sets `width`, and `height` and `depth` of `mspace` set `height` (`calc(height + depth)` when both are given), each when it is a valid
+ *   `<length-percentage>` and not a percentage (a calculation with a percentage in it is one).
+ *
+ * The values are the attributes' own text: a CSS-wide keyword or a substitution function in an attribute is no value. They are separate from the HTML hints because they belong to
+ * MathML, which a document without HTML has: a caller that renders MathML registers these (and the CSS modules user-agent sheet, which holds MathML Core's user-agent sheet) without HTML's
+ * legacy hints. A caller with no CSSOM document passes GMARK_CSS_STYLE_MATHML_PRESENTATIONAL_HINTS to gmark_css_style_compute() (css_style.h). One `SHEET_ADDED` event with no sheet
+ * object is delivered. The documentation page `documentation/formats/css-html-presentational-hints.md` lists each sentence of the pinned MathML Core and what became of it.
+ *
+ * @param document The document. Not NULL.
+ * @param outcome NULL, or the outcome of the change.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL `document`); GMARK_CSS_E_INVALID_STATE (registered already); GMARK_CSS_E_REENTRANT.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_register_mathml_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome);
+
+/**
+ * @brief Take the MathML hints out again.
+ * @param document The document. Not NULL.
+ * @param outcome NULL, or the outcome.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (NULL `document`); GMARK_CSS_E_NOT_FOUND (they are not registered); GMARK_CSS_E_REENTRANT.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_unregister_mathml_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome);
+
 /** @brief A horizontal alignment of the HTML `align` attribute. */
 typedef enum {
   GMARK_CSS_HTML_ALIGN_NONE = 0,   ///< No instruction.

@@ -1,0 +1,23 @@
+# The inventory of the presentational hints of MathML Core (the pin in MATHML_COMMIT: third_party/css/mathml-core/spec.html).
+# row <id> <status> <anchors, separated by " || "> <note>;  probe <id> <property> <computed value> <html; the element is #x>
+# status: implemented, layout (no computed value; the note says what layout reads), not-applicable (the note says why), context.
+# tools/css/check-mathml-hints-inventory.py checks that every paragraph of the specification that speaks of a presentational hint is claimed exactly once; tests/unit/test_css_mathml_hints.cpp runs the probes.
+row	dir	implemented	text:The dir attribute, if present, must be an ASCII case-insensitive match to ltr or rtl	The global dir attribute: direction, ltr or rtl, ASCII case-insensitive, nothing else
+probe	dir	direction	rtl	<math><mrow id=x dir=RTL><mn>1</mn></mrow></math>
+row	mathcolor-mathbackground	implemented	text:The mathcolor and mathbackground attributes, if present, must have a value that is a	The global mathcolor and mathbackground attributes: color and background-color, the value read as the attribute's own text (a CSS-wide keyword or var() is no <color>)
+probe	mathcolor-mathbackground	color	rgb(0, 255, 0)	<math><mrow id=x mathcolor="#0f0"><mn>1</mn></mrow></math>
+probe	mathcolor-mathbackground	background-color	rgb(0, 0, 255)	<math><mrow id=x mathbackground=blue><mn>1</mn></mrow></math>
+row	mathsize	implemented	text:The mathsize attribute, if present, must have a value that is a valid	The global mathsize attribute: font-size, a <length-percentage> only (no font-size keyword)
+probe	mathsize	font-size	20px	<math><mrow id=x mathsize="calc(10px + 10px)"><mn>1</mn></mrow></math>
+row	displaystyle	implemented	text:The displaystyle attribute, if present, must have a value that is a boolean	The global displaystyle attribute: math-style, true is normal and false is compact
+probe	displaystyle	math-style	compact	<math display=block><mrow id=x displaystyle=FALSE><mn>1</mn></mrow></math>
+row	scriptlevel	implemented	text:The scriptlevel attribute, if present, must have value	The global scriptlevel attribute: math-depth, +U add(U), -U add(-U), U; U is ASCII digits and nothing else
+probe	scriptlevel	math-depth	3	<math><mrow id=x scriptlevel=3><mn>1</mn></mrow></math>
+row	mi-mathvariant	implemented	text:The mathvariant attribute, if present, must be an ASCII case-insensitive match of normal	mathvariant=normal of mi: text-transform none; any other value has no effect
+probe	mi-mathvariant	text-transform	none	ua:<math><mi id=x mathvariant=Normal>x</mi></math>
+row	width	implemented	text:If the width attribute is present, valid and not a percentage then that attribute is used as a presentational hint	The width of mspace, and in the same words the width of mpadded (one anchor finds both): width, when a valid <length-percentage> with no percentage in it
+probe	width	width	12px	<math><mspace id=x width=12px></mspace></math>
+probe	width	width	30px	<math><mpadded id=x width="calc(10px + 20px)"><mn>1</mn></mpadded></math>
+row	mspace-height-depth	implemented	text:If both the height and depth attributes are present, valid and not a percentage	The height and depth of mspace: height, calc(height + depth) or the one given
+probe	mspace-height-depth	height	8px	<math><mspace id=x height=5px depth=3px></mspace></math>
+probe	mspace-height-depth	height	3px	<math><mspace id=x height=10% depth=3px></mspace></math>
