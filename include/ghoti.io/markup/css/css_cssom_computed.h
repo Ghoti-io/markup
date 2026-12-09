@@ -83,6 +83,7 @@
 #ifndef GHOTI_IO_GMARK_CSS_CSS_CSSOM_COMPUTED_H
 #define GHOTI_IO_GMARK_CSS_CSS_CSSOM_COMPUTED_H
 
+#include <ghoti.io/markup/css/css_atrule_set.h>
 #include <ghoti.io/markup/css/css_counter_style.h>
 #include <ghoti.io/markup/css/css_cssom_core.h>
 #include <ghoti.io/markup/css/css_custom_function.h>
@@ -547,6 +548,33 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_function_rules(GMARK_CSSOM_Docum
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_document_counter_style(GMARK_CSSOM_Document * document, const char * name, size_t length, uint32_t context, const GMARK_CSS_Counter_Style ** out,
     uint64_t * version);
+
+/**
+ * @brief The `@font-face`, `@font-feature-values`, `@font-palette-values`, `@color-profile` and `@page` rules of the document: what a font stack, a color pipeline and a paged layout look up.
+ *
+ * `*set` is a frozen set (css_atrule_set.h) that is asked with its own functions: gmark_css_atrule_set_font_faces_in(), _feature_values_in(), _palette_values_in(), _color_profile_in(), and for
+ * pages gmark_css_atrule_set_page_collect(), _page_candidates() and _page_descriptor(). It holds the rules of the sheets that take part (not disabled, media true for the conditions), of the sheets
+ * they `@import` (whose `supports()`, media and `layer` apply) and of the registered user-agent and user sheets, in cascade order: origin, then layer, then place. Group rules constrain them as
+ * css-conditional-5 says: `@media` and `@supports` do, `@container`, `@scope` and `@starting-style` do not. A rule that defines nothing (an `@font-face` with no family or no `src`) is not what any of the finds returns.
+ *
+ * **Which tree scope.** The names of `@font-face` and the other rules here are tree-scoped and global (CSS Shadow Module 1): give `context` as gmark_css_computed_declaration_context() of the
+ * computed style that names the family, palette or profile; the `_in` functions search that tree scope and then the ones above it. The set returned is the nearest that has any of these rules.
+ * `@page` rules are the document's: ask with a `context` of 0; those in the sheets of a shadow tree style no page and are in no set.
+ *
+ * **Base URLs.** GMARK_CSS_Atrule_Entry::base_url is that of the sheet a rule is from (gmark_cssom_sheet_base_url()), NULL for a registered sheet; a face's rule is GMARK_CSS_Font_Face::rule.
+ *
+ * `@position-try` and `@view-transition` rules are not looked up here or anywhere else in a document.
+ *
+ * **Lifetime.** `*set`, and everything it returns, is valid until a call of this function, after the sheets or the conditions changed, finds other rules; `*version` says so: it is the same while
+ * the rules are the same. The computed style version does not see these rules.
+ *
+ * @param document The document. Not NULL.
+ * @param context The tree scope of the reference; 0 is the document.
+ * @param set Receives the set, or NULL when neither the tree scope nor one above it has such a rule. Not NULL.
+ * @param version Receives a number that moves when the rules do; NULL if not wanted.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM; the statuses of building the index and of reading the rules.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_resource_rules(GMARK_CSSOM_Document * document, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version);
 
 #ifdef __cplusplus
 }

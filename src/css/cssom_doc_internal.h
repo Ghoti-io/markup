@@ -110,6 +110,10 @@ GMARK_CSS_Status css_sheet_collect_keyframes(css_core * core, css_sheet * sheet,
 /// (cssom_snapshot.c; cssom_index.c freezes it).
 GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set);
 
+/// As css_sheet_collect_counter_styles(), for the font, color profile and page rules (css_atrule_set_only_resources()), each with the base URL of its sheet.
+GMARK_CSS_Status css_sheet_collect_resources(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set);
+GMARK_CSS_Status css_compiled_collect_resources(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set);
+
 /// The same readers for a compiled sheet registered for the user-agent or user origin, `origin`, and the sheets it imports (cssom_snapshot.c): its rules are the document's, of no tree
 /// scope's own. The sets are the ones the live sheets are read into afterwards.
 GMARK_CSS_Status css_compiled_collect_properties(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_At_Property_Set ** set);
@@ -121,7 +125,10 @@ GMARK_CSS_Status css_compiled_collect_counter_styles(css_core * core, const GMAR
 /// `*version` moves when the rules the sets hold change; the sets, and the styles found in them, stay while it does not (cssom_index.c).
 GMARK_CSS_Status css_index_counter_styles(css_core * core, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version);
 /// Free the sets.
-void css_core_counter_styles_free(css_core * core);
+void css_core_scoped_rules_free(css_core * core);
+
+/// As css_index_counter_styles(), for the font, color profile and page rules.
+GMARK_CSS_Status css_index_resources(css_core * core, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version);
 
 /// The `@keyframes` of a document, a set for each tree scope that has any (cssom_index.c): whether there are any, a set to start the lookup of the tree scope `context` from (the tree scope's own, else the
 /// nearest enclosing tree scope's that has one; the sets are linked, so the search goes up from there), and one that stands for "there are keyframes" when the tree scope is not known. The document's set

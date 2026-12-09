@@ -198,7 +198,8 @@ typedef struct {
  * @brief Compile a parsed style sheet.
  *
  * @param tree A tree of a style sheet (GMARK_CSS_TREE_STYLESHEET or _STYLESHEET_CONTENTS). Not NULL. The caller need not keep it: what the sheet needs it copies, except that a sheet with
- *   rules that define a name (`@keyframes`, `@property`, `@function`, `@mixin`, `@counter-style`) or order layers, an `@when` rule, or (compiled with no `mixins` source) an `@apply` here or in
+ *   rules that define a name (`@keyframes`, `@property`, `@function`, `@mixin`, `@counter-style`, `@font-face`, `@font-feature-values`, `@font-palette-values`,
+ *   `@color-profile`, `@page`) or order layers, an `@when` rule, or (compiled with no `mixins` source) an `@apply` here or in
  *   a sheet it imports, keeps an owner of the tree (gmark_css_tree_retain()), so the tree's allocator must outlive the sheet; the bytes of a tree kept count against `max_compiled_bytes`.
  * @param registry The property registry the declarations are resolved through. Not NULL; it must outlive the sheet.
  * @param options NULL for the defaults.

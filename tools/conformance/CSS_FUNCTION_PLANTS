@@ -175,8 +175,8 @@ flat-walk-takes-a-child-that-inherits-elsewhere	css_element.c	if (up(iface->user
 flat-walk-depth-unbounded	css_element.c	if (depth == max_depth) {	if (0 && depth == max_depth) {	flattree
 flat-walk-takes-one-element-too-many	css_element.c	if (visited == max_elements) {	if (visited == max_elements + 1) {	flattree
 markup-flat-child-stops-at-the-first	css_markup.c	return previous ? cb_next_sibling(user, previous) : cb_first_child(user, h);	return previous ? NULL : cb_first_child(user, h);	flattree
-counter-styles-never-read-again	cssom_index.c	  if (!core->counter_valid || memcmp(key, core->counter_key, sizeof key) != 0) {	  if (!core->counter_valid) {	scope
-counter-styles-version-moves-for-nothing	cssom_index.c	  const bool same = st == GMARK_CSS_OK && c.n == core->ncounter_sets	  const bool same = st != GMARK_CSS_OK && c.n == core->ncounter_sets	scope
+counter-styles-never-read-again	cssom_index.c	  if (!rules->valid || memcmp(key, rules->key, sizeof key) != 0) {	  if (!rules->valid) {	scope
+counter-styles-version-moves-for-nothing	cssom_index.c	  const bool same = st == GMARK_CSS_OK && c.n == rules->n	  const bool same = st != GMARK_CSS_OK && c.n == rules->n	scope
 counter-styles-no-document-set	cssom_index.c	  if (st == GMARK_CSS_OK && n && !document) {	  if (st == GMARK_CSS_OK && n && !document && !n) {	scope
 counter-styles-import-conditions-ignored	cssom_snapshot.c	    st = import_holds(core, r, &yes);	    st = import_holds(core, r, &yes);\n    yes = true;	scope
 counter-styles-import-layer-ignored	cssom_snapshot.c	st = read_levels(rd, r->import_sheet, inner, levels - 1);	st = read_levels(rd, r->import_sheet, layer, levels - 1);	scope

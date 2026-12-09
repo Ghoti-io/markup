@@ -34,4 +34,5 @@ mediaassumed	test_css_media.cpp
 assumed	test_css_assumed.cpp
 computedparents	test_cssom_computed_parents.cpp
 originrules	test_cssom_origin_at_rules.cpp
+resourcerules	test_cssom_resource_rules.cpp
 functionscope	test_cssom_function_scope.cpp

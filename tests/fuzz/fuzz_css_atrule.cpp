@@ -540,6 +540,33 @@ void pipeline(const std::string & input, FaultAllocator & fa) {
           fail("page matches are not in layer order", "", input);
         }
       }
+      // the page cascade over the same rules, for the page context and a margin box
+      for (const char * margin : {static_cast<const char *>(nullptr), "top-center"}) {
+        GMARK_CSS_Candidate_Options co{};
+        co.allocator = &fa.alloc;
+        GMARK_CSS_Candidates * candidates = nullptr;
+        GMARK_CSS_Status ps = gmark_css_candidates_new(reg, gmark_css_atrule_set_layers(set), &co, &candidates);
+        if (ps == GMARK_CSS_OK) {
+          ps = gmark_css_atrule_set_page_candidates(set, &pc, margin, margin ? std::strlen(margin) : 0, candidates, nullptr);
+        }
+        GMARK_CSS_Cascaded * cascaded = nullptr;
+        if (ps == GMARK_CSS_OK) {
+          GMARK_CSS_Cascade_Options cc{};
+          cc.allocator = &fa.alloc;
+          ps = gmark_css_cascade(candidates, &cc, &cascaded, nullptr);
+        }
+        if (!allowed(ps)) {
+          fail("the page cascade failed for an unexpected reason", gmark_css_status_string(ps), input);
+        }
+        gmark_css_cascaded_free(cascaded);
+        gmark_css_candidates_free(candidates);
+      }
+      for (const char * name : {"size", "marks", "bleed"}) {
+        GMARK_CSS_Atrule_Descriptor d;
+        if (gmark_css_atrule_set_page_descriptor(set, &pc, name, std::strlen(name), &d) && (pn == 0 || d.property)) {
+          fail("a page descriptor is given that no matching page rule has", name, input);
+        }
+      }
     }
   }
   else if (!allowed(st)) {

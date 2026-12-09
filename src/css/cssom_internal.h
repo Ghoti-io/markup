@@ -69,6 +69,17 @@ typedef struct {
   uint64_t expanded_for[4];            ///< css_index_dependency() when it was.
 } css_registered_sheet;
 
+/// The at-rules of one family, by tree scope, made when one is asked for (cssom_index.c).
+typedef struct {
+  GMARK_CSS_Atrule_Set ** sets;          ///< Ascending by context, the document's (0) first; owned. `n` of them: none when no sheet has a rule.
+  size_t n;
+  char * signature;                      ///< The rules and links the sets hold, to tell whether a rebuild changed anything; owned.
+  size_t signature_length;
+  bool valid;                            ///< The sets are those of `key`.
+  uint64_t key[4];                       ///< css_index_dependency() when they were last read.
+  uint64_t version;                      ///< Moves when the signature does.
+} css_scoped_rules;
+
 /// The base of every object.
 struct css_obj {
   uint8_t kind;                        ///< GMARK_CSSOM_Object_Kind.
@@ -192,13 +203,8 @@ struct css_core {
   GMARK_CSS_Atrule_Set * keyframes;     ///< The `@keyframes` rules of the document's own sheets (the tree scope 0) in `index` (cssom_index.c), by name, or NULL when none has one. Owned; a style computed for `getComputedStyle()` samples its animations from it.
   GMARK_CSS_Atrule_Set ** kf_scopes;    ///< The same for each shadow tree that has any, one set for each, linked to the set of the nearest tree above it that has one (gmark_css_atrule_set_set_parent()); owned. `nkf_scopes` of them.
   size_t nkf_scopes;
-  GMARK_CSS_Atrule_Set ** counter_sets;  ///< The `@counter-style` rules by tree scope, ascending by context, the document's (0) first, made when one is asked for (cssom_index.c); owned. `ncounter_sets` of them: none when no sheet has a rule.
-  size_t ncounter_sets;
-  char * counter_signature;              ///< The rules and links the sets hold, to tell whether a rebuild changed anything; owned.
-  size_t counter_signature_length;
-  bool counter_valid;                    ///< The sets are those of `counter_key`.
-  uint64_t counter_key[4];               ///< css_index_dependency() when they were last read.
-  uint64_t counter_version;              ///< Moves when the signature does.
+  css_scoped_rules counter_rules;        ///< The `@counter-style` rules.
+  css_scoped_rules resource_rules;       ///< The font, color profile and page rules.
   /* getComputedStyle() (cssom_computed.c) */
   struct css_cmps * cs;                  ///< The session, made on first use.
   GMARK_CSSOM_Layout_Interface layout; ///< The caller's layout interface, copied (`has_layout`).

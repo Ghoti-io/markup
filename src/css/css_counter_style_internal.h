@@ -66,6 +66,9 @@ extern const GMARK_CSS_Counter_Symbol gmark_css_tbl_counter_disclosure[3];  ///<
 /** Make a set that was just made collect `@counter-style` rules only: the other at-rules are skipped without being read. */
 void css_atrule_set_only_counter_styles(GMARK_CSS_Atrule_Set * set);
 
+/** Collect the rules a document looks resources up in: `@font-face`, `@font-feature-values`, `@font-palette-values`, `@color-profile` and, in the document's own tree scope, `@page`. */
+void css_atrule_set_only_resources(GMARK_CSS_Atrule_Set * set);
+
 /** The origin of the rules added next (the options' until this is called). A document reads the user-agent sheets, the user sheets, then the author's into one set: a later origin wins. */
 void css_atrule_set_origin(GMARK_CSS_Atrule_Set * set, GMARK_CSS_Origin origin);
 

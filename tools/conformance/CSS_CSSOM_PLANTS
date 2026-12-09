@@ -680,7 +680,13 @@ a-registered-sheet-is-not-compiled-again	cssom_index.c	return r->expanded ? r->e
 a-registration-of-a-weaker-origin-wins-by-its-layer	css_at_property.c	if (held && held->origin == c->origin && layer_compare(	if (held && layer_compare(	originrules
 a-function-of-a-weaker-origin-wins-by-its-layer	css_custom_function.c	if (held->origin == d->origin && layer_compare(layers_of(s, d->context), layer, held->layer)	if (layer_compare(layers_of(s, d->context), layer, held->layer)	originrules
 a-mixin-of-a-weaker-origin-wins-by-its-layer	css_custom_function.c	if (s->mdefs[at]->origin == d->origin && layer_compare(	if (layer_compare(	originrules
-a-keyframes-of-a-weaker-origin-wins	css_atrule_set.c	return x->origin < y->origin ? -1 : 1;	return x->origin < y->origin ? 1 : -1;	originrules
+a-keyframes-of-a-weaker-origin-wins	css_atrule_set.c	return x->origin < y->origin ? -1 : 1;   /* the user-agent origin	return x->origin < y->origin ? 1 : -1;   /* the user-agent origin	originrules
 an-import-of-a-registered-sheet-ignores-its-conditions	cssom_snapshot.c	    st = compiled_import_holds(rd->core, sheet, import->cond, &yes);	    st = compiled_import_holds(rd->core, sheet, 0, &yes);	originrules
 an-import-of-a-registered-sheet-ignores-its-layer	cssom_snapshot.c	if (st == GMARK_CSS_OK && yes && import->layered) {	if (st == GMARK_CSS_OK && yes && import->layered && !import->layered) {	originrules
 the-tree-a-sheet-keeps-is-not-counted	css_sheet.c	sizeof *s->named + (another ? gmark_css_tree_bytes(tree) : 0)	sizeof *s->named + (another ? 0 : 0)	originrules
+a-page-rule-of-a-weaker-origin-wins	css_atrule_set.c	return (x->origin > y->origin) != important;	return (x->origin > y->origin);	resourcerules
+the-page-matches-ignore-the-origin	css_atrule_set.c	  if (x->origin != y->origin) {\n    return x->origin < y->origin ? -1 : 1;\n  }\n  if (x->layer_rank != y->layer_rank) {	  if (x->layer_rank != y->layer_rank) {	resourcerules
+a-page-declaration-loses-its-specificity	css_atrule_set.c	keys.specificity = gmark_css_specificity_make(sp.f, sp.g, sp.h);	keys.specificity = gmark_css_specificity_make(0, 0, 0);	resourcerules
+a-shadow-tree-styles-a-page	css_atrule_set.c	    return s->opt.context == 0;	    return true;	resourcerules
+a-rule-forgets-its-base-url	css_atrule_set.c	  e->base = s->base;\n	  e->base = NULL;\n	resourcerules
+a-compiled-sheet-forgets-its-font-faces	css_sheet.c	css_ascii_ieq(n, "font-face") || 		resourcerules

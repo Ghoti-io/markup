@@ -46,6 +46,7 @@ typedef struct {
   size_t tree;
   void * typed;       ///< The face, counter style, keyframes, feature values, palette or color profile (owned).
   size_t pos;         ///< The place in cascade order, from freeze.
+  const char * base;  ///< The base URL (in the set's arena), or NULL.
 } entry;
 
 typedef struct {
@@ -68,6 +69,8 @@ struct GMARK_CSS_Atrule_Set {
   size_t * sorted;        ///< Entry indexes in cascade order.
   bool frozen;
   bool counters_only;     ///< Collect `@counter-style` rules only (css_atrule_set_only_counter_styles()).
+  bool resources_only;    ///< Collect the rules css_atrule_set_only_resources() names.
+  const char * base;      ///< The base URL of the rules added now (arena), or NULL.
   size_t trees;
   holder * h;             ///< The arena of the indexes and the merged objects.
   name_ref * faces; size_t nfaces;
@@ -234,6 +237,21 @@ static bool collected_kind(GMARK_CSS_Atrule_Kind k) {
   }
 }
 
+/// The kinds a set of a document's resources holds. A page is the document's: the `@page` rules of a shadow tree's sheets style no page.
+static bool resource_kind(const GMARK_CSS_Atrule_Set * s, GMARK_CSS_Atrule_Kind kind) {
+  switch (kind) {
+  case GMARK_CSS_ATRULE_FONT_FACE:
+  case GMARK_CSS_ATRULE_FONT_FEATURE_VALUES:
+  case GMARK_CSS_ATRULE_FONT_PALETTE_VALUES:
+  case GMARK_CSS_ATRULE_COLOR_PROFILE:
+    return true;
+  case GMARK_CSS_ATRULE_PAGE:
+    return s->opt.context == 0;
+  default:
+    return false;
+  }
+}
+
 static GMARK_CSS_Status add_entry(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Atrule * a, GMARK_CSS_Layer_Id layer) {
   if (s->n >= s->opt.max_rules) {
     gmark_css_atrule_free(a);
@@ -257,6 +275,7 @@ static GMARK_CSS_Status add_entry(GMARK_CSS_Atrule_Set * s, GMARK_CSS_Atrule * a
   e->origin = s->opt.origin;
   e->order = s->n;
   e->tree = s->trees - 1;
+  e->base = s->base;
   s->n++;
   return GMARK_CSS_OK;
 }
@@ -489,6 +508,9 @@ static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree *
     if (s->counters_only && css_atrule_row_kind(row) != GMARK_CSS_ATRULE_COUNTER_STYLE) {
       continue;
     }
+    if (s->resources_only && !resource_kind(s, css_atrule_row_kind(row))) {
+      continue;
+    }
     if (top->unresolved) {
       status = GMARK_CSS_E_UNSUPPORTED;
       break;
@@ -528,6 +550,31 @@ GMARK_CSS_Status gmark_css_atrule_set_add_rules(GMARK_CSS_Atrule_Set * s, const 
 
 void css_atrule_set_only_counter_styles(GMARK_CSS_Atrule_Set * s) {
   s->counters_only = true;
+}
+
+void css_atrule_set_only_resources(GMARK_CSS_Atrule_Set * s) {
+  s->resources_only = true;
+}
+
+GMARK_CSS_Status gmark_css_atrule_set_set_base_url(GMARK_CSS_Atrule_Set * s, const char * base_url) {
+  if (!s || s->frozen) {
+    return GMARK_CSS_E_INVALID;
+  }
+  if (!base_url) {
+    s->base = NULL;
+    return GMARK_CSS_OK;
+  }
+  if (s->base && strcmp(s->base, base_url) == 0) {
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_String in = {(char *)(uintptr_t)base_url, strlen(base_url)};
+  bool oom = false;
+  const GMARK_CSS_String kept = copy_string(s->h, &in, &oom);
+  if (oom) {
+    return GMARK_CSS_E_OOM;
+  }
+  s->base = kept.data;
+  return GMARK_CSS_OK;
 }
 
 GMARK_CSS_Status css_atrule_set_add_rules_in_layer(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer) {
@@ -1228,6 +1275,7 @@ bool gmark_css_atrule_set_entry(const GMARK_CSS_Atrule_Set * s, size_t index, GM
   out->layer_rank = e->rank;
   out->order = e->order;
   out->tree = e->tree;
+  out->base_url = e->base;
   return true;
 }
 
@@ -1444,6 +1492,9 @@ const GMARK_CSS_Atrule * gmark_css_atrule_set_position_try(const GMARK_CSS_Atrul
 static int match_cmp(const void * a, const void * b) {
   const GMARK_CSS_Page_Match * x = a;
   const GMARK_CSS_Page_Match * y = b;
+  if (x->origin != y->origin) {
+    return x->origin < y->origin ? -1 : 1;
+  }
   if (x->layer_rank != y->layer_rank) {
     return x->layer_rank < y->layer_rank ? -1 : 1;
   }
@@ -1471,6 +1522,7 @@ size_t gmark_css_atrule_set_page_collect(const GMARK_CSS_Atrule_Set * s, const G
       out[total].layer = e->layer;
       out[total].layer_rank = e->rank;
       out[total].order = e->order;
+      out[total].origin = e->origin;
     }
     total++;
   }
@@ -1478,4 +1530,122 @@ size_t gmark_css_atrule_set_page_collect(const GMARK_CSS_Atrule_Set * s, const G
     qsort(out, total < capacity ? total : capacity, sizeof *out, match_cmp);
   }
   return total;
+}
+
+/* ---- the page cascade ------------------------------------------------------------------------------------------ */
+
+/// The margin rule of a name that is the `index`th child of a page rule, or NULL.
+static const GMARK_CSS_Atrule * margin_child(const GMARK_CSS_Atrule * page, size_t index, const char * margin, size_t length) {
+  const GMARK_CSS_Atrule * kid = page->kids[index];
+  if (kid->kind != GMARK_CSS_ATRULE_PAGE_MARGIN || kid->name_len != length) {
+    return NULL;
+  }
+  for (size_t i = 0; i < length; i++) {
+    const char a = kid->name[i] >= 'A' && kid->name[i] <= 'Z' ? (char)(kid->name[i] + 32) : kid->name[i];
+    const char b = margin[i] >= 'A' && margin[i] <= 'Z' ? (char)(margin[i] + 32) : margin[i];
+    if (a != b) {
+      return NULL;
+    }
+  }
+  return kid;
+}
+
+GMARK_CSS_Status gmark_css_atrule_set_page_candidates(const GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Page_Context * page, const char * margin, size_t margin_length,
+    GMARK_CSS_Candidates * candidates, GMARK_CSS_Cascade_Result * result) {
+  if (result) {
+    memset(result, 0, sizeof *result);
+    result->message = gmark_css_status_string(GMARK_CSS_OK);
+  }
+  if (!s || !s->frozen || !page || !candidates || (!margin && margin_length)) {
+    if (result) {
+      result->status = GMARK_CSS_E_INVALID;
+      result->message = gmark_css_status_string(GMARK_CSS_E_INVALID);
+    }
+    return GMARK_CSS_E_INVALID;
+  }
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t i = 0; st == GMARK_CSS_OK && i < s->npages; i++) {
+    const entry * e = &s->ents[s->pages[i]];
+    GMARK_CSS_Page_Specificity sp;
+    if (!gmark_css_page_matches(e->rule->sels, e->rule->nsels, page, &sp)) {
+      continue;
+    }
+    GMARK_CSS_Cascade_Entry keys;
+    memset(&keys, 0, sizeof keys);
+    keys.origin = e->origin;
+    keys.layer = e->layer;
+    keys.specificity = gmark_css_specificity_make(sp.f, sp.g, sp.h);
+    keys.rule = (uint32_t)e->order;
+    /* the page context's declarations are the rule's own; a margin box's are those of each margin rule of its name, in order */
+    size_t place = 0;
+    const size_t blocks = margin ? e->rule->nkids : 1;
+    for (size_t k = 0; st == GMARK_CSS_OK && k < blocks; k++) {
+      const GMARK_CSS_Atrule * block = margin ? margin_child(e->rule, k, margin, margin_length) : e->rule;
+      for (size_t d = 0; block && st == GMARK_CSS_OK && d < block->nds; d++, place++) {
+        const atrule_desc * ds = &block->ds[d];
+        if (!ds->property) {
+          continue;
+        }
+        keys.important = ds->important;
+        keys.declaration = (uint32_t)place;
+        keys.declaration_id = ds->decl;
+        keys.span = ds->span;
+        const bool custom = ds->name_len > 2 && ds->name[0] == '-' && ds->name[1] == '-';
+        st = custom ? gmark_css_candidates_add_custom(candidates, &keys, ds->name, ds->name_len, &ds->pv, result)
+                    : gmark_css_candidates_add(candidates, &keys, &ds->pv, result);
+      }
+    }
+  }
+  return st;
+}
+
+/// Whether a declaration of importance `important` in the entry `x`, of specificity `xs`, takes the place of one in `y`, which was met before it.
+static bool page_outranks(bool important, const entry * x, GMARK_CSS_Page_Specificity xs, bool other_important, const entry * y, GMARK_CSS_Page_Specificity ys) {
+  if (important != other_important) {
+    return important;
+  }
+  if (x->origin != y->origin) {
+    return (x->origin > y->origin) != important;   /* "!important" reverses the origins, and the layers of one */
+  }
+  if (x->rank != y->rank) {
+    return (x->rank > y->rank) != important;
+  }
+  const int c = gmark_css_page_specificity_compare(xs, ys);
+  return c ? c > 0 : x->order >= y->order;
+}
+
+bool gmark_css_atrule_set_page_descriptor(const GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Page_Context * page, const char * name, size_t length, GMARK_CSS_Atrule_Descriptor * out) {
+  if (!s || !s->frozen || !page || !name || !out) {
+    return false;
+  }
+  const entry * best = NULL;
+  GMARK_CSS_Page_Specificity best_sp = {0, 0, 0};
+  GMARK_CSS_Atrule_Descriptor won;
+  memset(&won, 0, sizeof won);
+  for (size_t i = 0; i < s->npages; i++) {
+    const entry * e = &s->ents[s->pages[i]];
+    GMARK_CSS_Page_Specificity sp;
+    if (!gmark_css_page_matches(e->rule->sels, e->rule->nsels, page, &sp)) {
+      continue;
+    }
+    for (size_t d = 0; d < gmark_css_atrule_descriptor_count(e->rule); d++) {
+      GMARK_CSS_Atrule_Descriptor one;
+      if (!gmark_css_atrule_descriptor_at(e->rule, d, &one) || one.property || one.name_length != length) {
+        continue;
+      }
+      bool same = true;
+      for (size_t k = 0; same && k < length; k++) {
+        same = one.name[k] == (name[k] >= 'A' && name[k] <= 'Z' ? (char)(name[k] + 32) : name[k]);
+      }
+      if (same && (!best || page_outranks(one.important, e, sp, won.important, best, best_sp))) {
+        best = e;
+        best_sp = sp;
+        won = one;
+      }
+    }
+  }
+  if (best) {
+    *out = won;
+  }
+  return best != NULL;
 }

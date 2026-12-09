@@ -36,6 +36,7 @@
 #define GHOTI_IO_GMARK_CSS_CSS_ATRULE_SET_H
 
 #include <ghoti.io/markup/css/css_atrule.h>
+#include <ghoti.io/markup/css/css_cascade.h>
 #include <ghoti.io/markup/css/css_condition.h>
 #include <ghoti.io/markup/css/css_counter_style.h>
 #include <ghoti.io/markup/css/css_font_rules.h>
@@ -104,7 +105,17 @@ typedef struct {
   GMARK_CSS_Origin origin;        ///< Its origin: the options' for a set a caller fills. A set a document fills holds the rules of its user-agent and user sheets too, before the author's.
   size_t order;                   ///< The place among the collected rules (document order, across trees).
   size_t tree;                    ///< Which tree: 0 for the first given.
+  const char * base_url;          ///< The base URL a relative `url()` of the rule is resolved against: what gmark_css_atrule_set_set_base_url() last said before the rule was added; NULL for none. Owned by the set.
 } GMARK_CSS_Atrule_Entry;
+
+/**
+ * @brief Say the base URL of the style sheet whose rules are added next (an `@font-face` or `@color-profile` `src` is resolved against its sheet's). The text is copied; it is opaque to the set.
+ *
+ * @param set The set. Not NULL.
+ * @param base_url NUL-terminated, or NULL for none (the default).
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL or frozen set); GMARK_CSS_E_OOM.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_atrule_set_set_base_url(GMARK_CSS_Atrule_Set * set, const char * base_url);
 
 /** @brief How many rules the set holds (all kinds). */
 GMARK_API size_t gmark_css_atrule_set_count(const GMARK_CSS_Atrule_Set * set);
@@ -204,13 +215,48 @@ typedef struct {
   GMARK_CSS_Layer_Id layer;
   size_t layer_rank;
   size_t order;
+  GMARK_CSS_Origin origin;
 } GMARK_CSS_Page_Match;
 
 /**
- * @brief The `@page` rules that match a page, in the order the page cascade applies them: layer rank, then specificity (f, g, h), then place; the later wins. The return is the total.
- *   Its margin rules and declarations are on the rule (child rules of kind GMARK_CSS_ATRULE_PAGE_MARGIN, descriptors).
+ * @brief The `@page` rules that match a page, in the order the page cascade applies their normal declarations: origin, layer rank, specificity (f, g, h), place; the later wins. The return is
+ *   the total; when it is more than `capacity`, call again with room for all, since what was written is not the first `capacity` of the order. Its margin rules and declarations are on the rule
+ *   (child rules of kind GMARK_CSS_ATRULE_PAGE_MARGIN, descriptors). `!important` reverses the order of origins and layers: use gmark_css_atrule_set_page_candidates() for the cascaded values.
  */
 GMARK_API size_t gmark_css_atrule_set_page_collect(const GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Page_Context * page, GMARK_CSS_Page_Match * out, size_t capacity);
+
+/**
+ * @brief The declarations of the page context of a page, or of one of its margin boxes, as the candidates of a cascade (Paged Media 3: "Declarations in page and margin contexts cascade just like
+ *   declarations in style rule for elements"): gmark_css_cascade() then gives the winners by origin, importance, layer, specificity and order, shorthands expanded, and the caller computes them with
+ *   the page's inheritance parent (the root element's style for the page context, the page context's for a margin box).
+ *
+ * Each declaration of a property, a custom property included, of every `@page` rule that matches (or of its margin rule of that name) is added with the rule's origin and layer, the specificity of
+ * the most specific selector of the rule that matches, as (f, g, h), and its place. The descriptors (`size`, `page-orientation`, `marks`, `bleed`, `page-margin-safety`) are not properties:
+ * gmark_css_atrule_set_page_descriptor() cascades those.
+ *
+ * @param set A frozen set. Not NULL.
+ * @param page The page. Not NULL.
+ * @param margin The name of a margin box (`top-left`; ASCII case-insensitive), or NULL for the page context.
+ * @param margin_length Its length.
+ * @param candidates A set made with gmark_css_candidates_new() with the set's registry and gmark_css_atrule_set_layers(). Not NULL.
+ * @param result NULL, or filled.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM; the statuses of gmark_css_candidates_add().
+ */
+GMARK_API GMARK_CSS_Status gmark_css_atrule_set_page_candidates(const GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Page_Context * page, const char * margin, size_t margin_length,
+    GMARK_CSS_Candidates * candidates, GMARK_CSS_Cascade_Result * result);
+
+/**
+ * @brief The cascaded descriptor of a name (`size`, `page-orientation`, `marks`, `bleed`) for a page: the winner among the `@page` rules that match, by importance, origin, layer, specificity and
+ *   place, as a property would be.
+ *
+ * @param set A frozen set. Not NULL.
+ * @param page The page. Not NULL.
+ * @param name The descriptor's name (ASCII case-insensitive). Not NULL.
+ * @param length Its length.
+ * @param out Receives the descriptor; its pointers are owned by the set. Not NULL.
+ * @return Whether one was written.
+ */
+GMARK_API bool gmark_css_atrule_set_page_descriptor(const GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Page_Context * page, const char * name, size_t length, GMARK_CSS_Atrule_Descriptor * out);
 
 #ifdef __cplusplus
 }

@@ -503,6 +503,8 @@ typedef struct {
   GMARK_CSS_Status (*import_layer)(void * user, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid);
   /// NULL, or where the trees of the rules read again are to live, for a set that points into them: a new context for each sheet read.
   snap_ctx * (*keep)(void * user);
+  /// NULL, or told the live sheet whose rules the next `add` gives.
+  GMARK_CSS_Status (*sheet)(void * user, const css_sheet * sheet);
 } sheet_reader;
 
 /* ---- a compiled sheet (the user-agent and user origins) ----------------------------------------------------------------------------------------- */
@@ -602,7 +604,8 @@ static GMARK_CSS_Status read_levels(const sheet_reader * rd, css_sheet * sheet, 
       first = n;
     }
     if (first) {
-      st = rd->add(rd->user, nodes, first, layer, true);
+      st = rd->sheet ? rd->sheet(rd->user, sheet) : GMARK_CSS_OK;
+      st = st == GMARK_CSS_OK ? rd->add(rd->user, nodes, first, layer, true) : st;
       new_sheet = false;
     }
   }
@@ -635,7 +638,8 @@ static GMARK_CSS_Status read_levels(const sheet_reader * rd, css_sheet * sheet, 
     st = read_levels(rd, r->import_sheet, inner, levels - 1);
   }
   if (st == GMARK_CSS_OK && n > first) {
-    st = rd->add(rd->user, nodes + first, n - first, layer, new_sheet);
+    st = rd->sheet ? rd->sheet(rd->user, sheet) : GMARK_CSS_OK;
+    st = st == GMARK_CSS_OK ? rd->add(rd->user, nodes + first, n - first, layer, new_sheet) : st;
   }
   gmark_allocator_free(&core->alloc, (void *)nodes);
   if (!rd->keep) {
@@ -721,7 +725,7 @@ static GMARK_CSS_Status property_layer(void * user, GMARK_CSS_Layer_Id parent, c
 
 GMARK_CSS_Status css_sheet_collect_properties(css_core * core, css_sheet * sheet, GMARK_CSS_At_Property_Set ** set) {
   property_reader p = {core, set, GMARK_CSS_ORIGIN_AUTHOR};
-  const sheet_reader rd = {core, can_hold_property, &p, add_properties, property_layer, NULL};
+  const sheet_reader rd = {core, can_hold_property, &p, add_properties, property_layer, NULL, NULL};
   GMARK_CSS_Status st = read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
   if (st == GMARK_CSS_OK && sheet_has_private(sheet, depth_of(sheet))) {
     /* the registrations of the private properties (`@property` inside `@private`) are the compiled sheet's: the names it gave them are its own */
@@ -754,7 +758,7 @@ static bool compiled_has_private(const GMARK_CSS_Sheet * sheet) {
 
 GMARK_CSS_Status css_compiled_collect_properties(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_At_Property_Set ** set) {
   property_reader p = {core, set, origin};
-  const sheet_reader rd = {core, NULL, &p, add_properties, property_layer, NULL};
+  const sheet_reader rd = {core, NULL, &p, add_properties, property_layer, NULL, NULL};
   GMARK_CSS_Status st = read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
   if (st == GMARK_CSS_OK && compiled_has_private(sheet)) {
     st = property_set(core, set);
@@ -818,13 +822,13 @@ static GMARK_CSS_Status function_layer(void * user, GMARK_CSS_Layer_Id parent, c
 
 GMARK_CSS_Status css_sheet_collect_functions(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Function_Set ** set) {
   function_reader f = {core, context, set, GMARK_CSS_ORIGIN_AUTHOR};
-  const sheet_reader rd = {core, can_hold_function, &f, add_functions, function_layer, NULL};
+  const sheet_reader rd = {core, can_hold_function, &f, add_functions, function_layer, NULL, NULL};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
 GMARK_CSS_Status css_compiled_collect_functions(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Function_Set ** set) {
   function_reader f = {core, 0, set, origin};   /* a sheet of these origins is the document's: no tree scope's own */
-  const sheet_reader rd = {core, NULL, &f, add_functions, function_layer, NULL};
+  const sheet_reader rd = {core, NULL, &f, add_functions, function_layer, NULL, NULL};
   return read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
 }
 
@@ -932,7 +936,7 @@ GMARK_CSS_Status css_mixin_scan_compiled(css_mixin_scan * scan, const GMARK_CSS_
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  const sheet_reader rd = {scan->core, NULL, scan, add_mixins, mixin_layer, NULL};
+  const sheet_reader rd = {scan->core, NULL, scan, add_mixins, mixin_layer, NULL, NULL};
   css_function_set_origin(scan->set, origin);
   st = read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
   css_function_set_origin(scan->set, GMARK_CSS_ORIGIN_AUTHOR);
@@ -940,7 +944,7 @@ GMARK_CSS_Status css_mixin_scan_compiled(css_mixin_scan * scan, const GMARK_CSS_
 }
 
 GMARK_CSS_Status css_mixin_scan_sheet(css_mixin_scan * scan, css_sheet * sheet) {
-  const sheet_reader rd = {scan->core, can_hold_mixin, scan, add_mixins, mixin_layer, mixin_keep};
+  const sheet_reader rd = {scan->core, can_hold_mixin, scan, add_mixins, mixin_layer, mixin_keep, NULL};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
@@ -951,10 +955,12 @@ static bool can_hold_keyframes(const css_rule * r) {
   return r->kind == GMARK_CSSOM_RULE_KEYFRAMES || can_hold_property(r);
 }
 
+typedef enum { WANT_KEYFRAMES, WANT_COUNTER_STYLES, WANT_RESOURCES } atrule_want;
+
 typedef struct {
   css_core * core;
   uint32_t context;
-  bool keyframes;                   ///< `@keyframes` rules, else `@counter-style` rules.
+  atrule_want want;                 ///< Which rules the set holds.
   GMARK_CSS_Atrule_Set ** set;
   GMARK_CSS_Origin origin;
 } atrule_reader;
@@ -967,11 +973,14 @@ static GMARK_CSS_Status atrule_set(atrule_reader * r) {
   GMARK_CSS_Atrule_Set_Options o = gmark_css_atrule_set_options_default();
   o.allocator = &a;
   o.conditions = r->core->conditions;
-  o.keyframes_only = r->keyframes;
+  o.keyframes_only = r->want == WANT_KEYFRAMES;
   o.context = r->context;
   const GMARK_CSS_Status st = gmark_css_atrule_set_new(r->core->registry, &o, r->set);
-  if (st == GMARK_CSS_OK && !r->keyframes) {
+  if (st == GMARK_CSS_OK && r->want == WANT_COUNTER_STYLES) {
     css_atrule_set_only_counter_styles(*r->set);
+  }
+  if (st == GMARK_CSS_OK && r->want == WANT_RESOURCES) {
+    css_atrule_set_only_resources(*r->set);
   }
   return st;
 }
@@ -998,8 +1007,8 @@ static GMARK_CSS_Status atrule_layer(void * user, GMARK_CSS_Layer_Id parent, con
 }
 
 GMARK_CSS_Status css_sheet_collect_keyframes(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
-  atrule_reader r = {core, context, true, set, GMARK_CSS_ORIGIN_AUTHOR};
-  const sheet_reader rd = {core, can_hold_keyframes, &r, add_atrules, atrule_layer, NULL};
+  atrule_reader r = {core, context, WANT_KEYFRAMES, set, GMARK_CSS_ORIGIN_AUTHOR};
+  const sheet_reader rd = {core, can_hold_keyframes, &r, add_atrules, atrule_layer, NULL, NULL};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
@@ -1011,15 +1020,43 @@ static bool can_hold_counter_style(const css_rule * r) {
 }
 
 GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
-  atrule_reader r = {core, context, false, set, GMARK_CSS_ORIGIN_AUTHOR};
-  const sheet_reader rd = {core, can_hold_counter_style, &r, add_atrules, atrule_layer, NULL};
+  atrule_reader r = {core, context, WANT_COUNTER_STYLES, set, GMARK_CSS_ORIGIN_AUTHOR};
+  const sheet_reader rd = {core, can_hold_counter_style, &r, add_atrules, atrule_layer, NULL, NULL};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
-/// The `@keyframes` or the `@counter-style` rules of a compiled sheet, into the document's own set.
-static GMARK_CSS_Status compiled_atrules(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, bool keyframes, GMARK_CSS_Atrule_Set ** set) {
-  atrule_reader r = {core, 0, keyframes, set, origin};
-  const sheet_reader rd = {core, NULL, &r, add_atrules, atrule_layer, NULL};
+/* ---- the resources: the font, color profile and page rules ----------------------------------------------------------------------------------------- */
+
+static bool can_hold_resource(const css_rule * r) {
+  switch (r->kind) {
+    case GMARK_CSSOM_RULE_FONT_FACE:
+    case GMARK_CSSOM_RULE_FONT_FEATURE_VALUES:
+    case GMARK_CSSOM_RULE_FONT_PALETTE_VALUES:
+    case GMARK_CSSOM_RULE_COLOR_PROFILE:
+    case GMARK_CSSOM_RULE_PAGE:
+      return true;
+    default:
+      return r->kind != GMARK_CSSOM_RULE_PROPERTY && can_hold_property(r);
+  }
+}
+
+/// The base URL of the sheet whose rules come next.
+static GMARK_CSS_Status resource_sheet(void * user, const css_sheet * sheet) {
+  atrule_reader * r = user;
+  const GMARK_CSS_Status st = atrule_set(r);
+  return st != GMARK_CSS_OK ? st : gmark_css_atrule_set_set_base_url(*r->set, sheet->base_url);
+}
+
+GMARK_CSS_Status css_sheet_collect_resources(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
+  atrule_reader r = {core, context, WANT_RESOURCES, set, GMARK_CSS_ORIGIN_AUTHOR};
+  const sheet_reader rd = {core, can_hold_resource, &r, add_atrules, atrule_layer, NULL, resource_sheet};
+  return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
+}
+
+/// The `@keyframes`, the `@counter-style` or the resource rules of a compiled sheet, into the document's own set. A compiled sheet has no base URL.
+static GMARK_CSS_Status compiled_atrules(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, atrule_want want, GMARK_CSS_Atrule_Set ** set) {
+  atrule_reader r = {core, 0, want, set, origin};
+  const sheet_reader rd = {core, NULL, &r, add_atrules, atrule_layer, NULL, NULL};
   const GMARK_CSS_Status st = read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
   if (*set) {
     css_atrule_set_origin(*set, GMARK_CSS_ORIGIN_AUTHOR);
@@ -1028,11 +1065,15 @@ static GMARK_CSS_Status compiled_atrules(css_core * core, const GMARK_CSS_Sheet 
 }
 
 GMARK_CSS_Status css_compiled_collect_keyframes(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set) {
-  return compiled_atrules(core, sheet, origin, true, set);
+  return compiled_atrules(core, sheet, origin, WANT_KEYFRAMES, set);
 }
 
 GMARK_CSS_Status css_compiled_collect_counter_styles(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set) {
-  return compiled_atrules(core, sheet, origin, false, set);
+  return compiled_atrules(core, sheet, origin, WANT_COUNTER_STYLES, set);
+}
+
+GMARK_CSS_Status css_compiled_collect_resources(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set) {
+  return compiled_atrules(core, sheet, origin, WANT_RESOURCES, set);
 }
 
 /* ---- the compile ---------------------------------------------------------------------------------------------------------------------------------- */

@@ -751,12 +751,30 @@ const GMARK_CSS_Atrule_Set * css_core_keyframes_for(const css_core * core, uint3
 
 static GMARK_CSS_Status current(css_core * core, const GMARK_CSS_Rule_Index ** out);
 
-/* ---- the @counter-style rules --------------------------------------------------------------------------------------------------------------------- */
+/* ---- the @counter-style rules, and the font, color profile and page rules ------------------------------------------------------------------------- */
 
 static GMARK_CSS_Status counters_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
   kf_slot * slot = NULL;
   const GMARK_CSS_Status st = slot_for(core, (kf_collect *)user, 0, &slot);
   return st != GMARK_CSS_OK ? st : css_compiled_collect_counter_styles(core, sheet, origin, &slot->set);
+}
+
+static GMARK_CSS_Status resources_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  kf_slot * slot = NULL;
+  const GMARK_CSS_Status st = slot_for(core, (kf_collect *)user, 0, &slot);
+  return st != GMARK_CSS_OK ? st : css_compiled_collect_resources(core, sheet, origin, &slot->set);
+}
+
+static GMARK_CSS_Status resources_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
+  (void)implicit_root;
+  bool yes = false;
+  GMARK_CSS_Status st = takes_part(core, sheet, &yes);
+  if (st != GMARK_CSS_OK || !yes) {
+    return st;
+  }
+  kf_slot * slot = NULL;
+  st = slot_for(core, (kf_collect *)user, scope->context, &slot);
+  return st != GMARK_CSS_OK ? st : css_sheet_collect_resources(core, sheet, scope->context, &slot->set);
 }
 
 static GMARK_CSS_Status counters_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
@@ -812,7 +830,7 @@ static GMARK_CSS_Status signature_add(css_core * core, char ** text, size_t * le
 }
 
 /// What the sets say: for each, its tree scope, the one it is linked to and its rules in cascade order.
-static GMARK_CSS_Status counter_signature(css_core * core, const kf_slot * v, size_t n, const uint32_t * parents, char ** out, size_t * out_length) {
+static GMARK_CSS_Status scoped_signature(css_core * core, const kf_slot * v, size_t n, const uint32_t * parents, char ** out, size_t * out_length) {
   char * text = NULL;
   size_t length = 0, cap = 0;
   GMARK_CSS_Status st = GMARK_CSS_OK;
@@ -825,9 +843,15 @@ static GMARK_CSS_Status counter_signature(css_core * core, const kf_slot * v, si
         st = GMARK_CSS_E_INTERNAL;
         break;
       }
+      /* a rule means something else in another origin, or with another base URL */
+      const unsigned char origin = (unsigned char)e.origin;
+      st = signature_add(core, &text, &length, &cap, &origin, 1);
+      if (st == GMARK_CSS_OK) {
+        st = signature_add(core, &text, &length, &cap, e.base_url ? e.base_url : "", e.base_url ? strlen(e.base_url) + 1 : 1);
+      }
       char * rule = NULL;
       size_t rule_n = 0;
-      st = gmark_css_atrule_serialize_buffer(e.rule, &core->alloc, &rule, &rule_n);
+      st = st != GMARK_CSS_OK ? st : gmark_css_atrule_serialize_buffer(e.rule, &core->alloc, &rule, &rule_n);
       if (st == GMARK_CSS_OK) {
         st = signature_add(core, &text, &length, &cap, rule, rule_n);
       }
@@ -846,13 +870,27 @@ static GMARK_CSS_Status counter_signature(css_core * core, const kf_slot * v, si
   return GMARK_CSS_OK;
 }
 
-/// Read the `@counter-style` rules of the sheets that take part, a set for each tree scope that has any and one for the document whenever any has (a predefined style that names another means the
+/// Free the sets of a family and forget that it was read.
+static void scoped_free(css_core * core, css_scoped_rules * rules) {
+  for (size_t i = 0; i < rules->n; i++) {
+    gmark_css_atrule_set_free(rules->sets[i]);
+  }
+  gmark_allocator_free(&core->alloc, rules->sets);
+  gmark_allocator_free(&core->alloc, rules->signature);
+  rules->sets = NULL;
+  rules->n = 0;
+  rules->signature = NULL;
+  rules->signature_length = 0;
+  rules->valid = false;
+}
+
+/// Read the rules of one family of the sheets that take part, a set for each tree scope that has any and one for the document whenever any has (a predefined style that names another means the
 /// document's rules for that name, and no shadow tree's), each linked to the nearest above it, the outer ones first.
-static GMARK_CSS_Status build_counter_styles(css_core * core) {
+static GMARK_CSS_Status build_scoped(css_core * core, css_scoped_rules * rules, registered_fn registered, live_fn live) {
   kf_collect c = {NULL, 0, 0};
-  GMARK_CSS_Status st = walk_registered(core, counters_registered_fn, &c);
+  GMARK_CSS_Status st = walk_registered(core, registered, &c);
   if (st == GMARK_CSS_OK) {
-    st = walk_live(core, counters_live_fn, &c);
+    st = walk_live(core, live, &c);
   }
   /* drop the sets that hold no rule; keep room for the document's */
   size_t n = 0;
@@ -917,11 +955,11 @@ static GMARK_CSS_Status build_counter_styles(css_core * core) {
   char * signature = NULL;
   size_t signature_length = 0;
   if (st == GMARK_CSS_OK) {
-    st = counter_signature(core, c.v, c.n, parents, &signature, &signature_length);
+    st = scoped_signature(core, c.v, c.n, parents, &signature, &signature_length);
   }
   gmark_allocator_free(&core->alloc, parents);
-  const bool same = st == GMARK_CSS_OK && c.n == core->ncounter_sets && signature_length == core->counter_signature_length &&
-      (signature_length == 0 || memcmp(signature, core->counter_signature, signature_length) == 0);
+  const bool same = st == GMARK_CSS_OK && c.n == rules->n && signature_length == rules->signature_length &&
+      (signature_length == 0 || memcmp(signature, rules->signature, signature_length) == 0);
   if (st != GMARK_CSS_OK || same) {
     /* a failure leaves what there was; nothing changed keeps the sets, and the styles a caller holds */
     for (size_t i = 0; i < c.n; i++) {
@@ -934,31 +972,25 @@ static GMARK_CSS_Status build_counter_styles(css_core * core) {
     for (size_t i = 0; i < c.n; i++) {
       sets[i] = c.v[i].set;
     }
-    css_core_counter_styles_free(core);
-    core->counter_sets = sets;
-    core->ncounter_sets = c.n;
-    core->counter_signature = signature;
-    core->counter_signature_length = signature_length;
-    core->counter_version++;
+    scoped_free(core, rules);
+    rules->sets = sets;
+    rules->n = c.n;
+    rules->signature = signature;
+    rules->signature_length = signature_length;
+    rules->version++;
   }
   gmark_allocator_free(&core->alloc, c.v);
   return st;
 }
 
-void css_core_counter_styles_free(css_core * core) {
-  for (size_t i = 0; i < core->ncounter_sets; i++) {
-    gmark_css_atrule_set_free(core->counter_sets[i]);
-  }
-  gmark_allocator_free(&core->alloc, core->counter_sets);
-  gmark_allocator_free(&core->alloc, core->counter_signature);
-  core->counter_sets = NULL;
-  core->ncounter_sets = 0;
-  core->counter_signature = NULL;
-  core->counter_signature_length = 0;
-  core->counter_valid = false;
+void css_core_scoped_rules_free(css_core * core) {
+  scoped_free(core, &core->counter_rules);
+  scoped_free(core, &core->resource_rules);
 }
 
-GMARK_CSS_Status css_index_counter_styles(css_core * core, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version) {
+/// The set of a family a reference from a tree scope starts at: that of the scope, else of the nearest above it that has one. The family is read again when the document may have changed.
+static GMARK_CSS_Status scoped_rules(css_core * core, css_scoped_rules * rules, registered_fn registered, live_fn live, uint32_t context, const GMARK_CSS_Atrule_Set ** set,
+    uint64_t * version) {
   const GMARK_CSS_Rule_Index * index = NULL;
   GMARK_CSS_Status st = current(core, &index);
   if (st != GMARK_CSS_OK) {
@@ -966,20 +998,20 @@ GMARK_CSS_Status css_index_counter_styles(css_core * core, uint32_t context, con
   }
   uint64_t key[4];
   css_index_dependency(core, key);
-  if (!core->counter_valid || memcmp(key, core->counter_key, sizeof key) != 0) {
-    st = build_counter_styles(core);
+  if (!rules->valid || memcmp(key, rules->key, sizeof key) != 0) {
+    st = build_scoped(core, rules, registered, live);
     if (st != GMARK_CSS_OK) {
-      core->counter_valid = false;
+      rules->valid = false;
       return st;
     }
-    memcpy(core->counter_key, key, sizeof key);
-    core->counter_valid = true;
+    memcpy(rules->key, key, sizeof key);
+    rules->valid = true;
   }
   *set = NULL;
-  for (; core->ncounter_sets; context = parent_of_context(core, context)) {
-    for (size_t i = 0; i < core->ncounter_sets && !*set; i++) {
-      if (gmark_css_atrule_set_context(core->counter_sets[i]) == context) {
-        *set = core->counter_sets[i];
+  for (; rules->n; context = parent_of_context(core, context)) {
+    for (size_t i = 0; i < rules->n && !*set; i++) {
+      if (gmark_css_atrule_set_context(rules->sets[i]) == context) {
+        *set = rules->sets[i];
       }
     }
     if (*set || context == 0) {
@@ -987,9 +1019,17 @@ GMARK_CSS_Status css_index_counter_styles(css_core * core, uint32_t context, con
     }
   }
   if (version) {
-    *version = core->counter_version;
+    *version = rules->version;
   }
   return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_index_counter_styles(css_core * core, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version) {
+  return scoped_rules(core, &core->counter_rules, counters_registered_fn, counters_live_fn, context, set, version);
+}
+
+GMARK_CSS_Status css_index_resources(css_core * core, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version) {
+  return scoped_rules(core, &core->resource_rules, resources_registered_fn, resources_live_fn, context, set, version);
 }
 
 static bool same_text(const char * a, size_t an, const char * b, size_t bn) {

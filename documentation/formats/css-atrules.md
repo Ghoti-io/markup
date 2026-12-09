@@ -53,7 +53,15 @@ Each `_from_atrule()` reads the canonical text of the descriptors and returns an
 3. The finds. Everything they return belongs to the set. The last rule of a name in the highest layer wins: keyframes, counter styles, `@position-try`, palettes (by name and family),
    color profiles; `gmark_css_atrule_set_view_transition()` gives the last `@view-transition`. `gmark_css_atrule_set_font_faces()` gives the defined faces of a family key in cascade
    order. `gmark_css_atrule_set_feature_values()` gives the merge of every `@font-feature-values` rule for a family (a later name replaces an earlier one, per type; names sorted).
-   `gmark_css_atrule_set_page_collect()` gives the `@page` rules that match a page in the order of the page cascade: layer rank, then specificity, then place.
+   `gmark_css_atrule_set_page_collect()` gives the `@page` rules that match a page in the order of the page cascade: origin, then layer rank, then specificity, then place.
+
+**The page cascade** (css-page-3, "Cascading in the page context": declarations cascade as those of style rules do). `gmark_css_atrule_set_page_candidates()` adds the property declarations of
+the `@page` rules that match a page, or of their margin rules of one name, to a candidate set (css_cascade.h) with the origin, importance, layer, specificity and place of each, so that
+`gmark_css_cascade()` applies the same rules it applies to elements: `!important`, the reversal of origins and layers it brings, shorthands and the CSS-wide keywords included. Make the candidate
+set with `gmark_css_atrule_set_layers()`. The descriptors that are not properties (`size`, `page-orientation`, `marks`, `bleed`, `page-margin-safety`) are cascaded by the same keys with
+`gmark_css_atrule_set_page_descriptor()`.
+
+**Base URLs.** `gmark_css_atrule_set_set_base_url()` names the base URL of the trees added after it, and `GMARK_CSS_Atrule_Entry::base_url` gives it back: what a `url()` in the rule is relative to.
 
 A counter style's `extends` chain is followed to a base (a cycle makes each style on it extend `decimal`: `extends_cycle`, `resolved_system` numeric), and a descriptor the style does not write
 holds the extended style's value. `fallback_style` is the style `fallback` names, `decimal` for an unknown name, never NULL; a loop of fallbacks is not an error, so whoever follows them watches for one

@@ -4110,6 +4110,13 @@ GMARK_CSS_Status gmark_cssom_document_counter_style(GMARK_CSSOM_Document * docum
   return GMARK_CSS_OK;
 }
 
+GMARK_CSS_Status gmark_cssom_document_resource_rules(GMARK_CSSOM_Document * document, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version) {
+  if (!document || !set) {
+    return GMARK_CSS_E_INVALID;
+  }
+  return css_index_resources(css_document_core(document), context, set, version);
+}
+
 bool css_computed_position_text(const GMARK_CSSOM_Decl * d, const char ** text, size_t * length) {
   if (!d || !d->comp || !d->comp->position) {
     return false;

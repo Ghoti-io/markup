@@ -4,7 +4,7 @@ font-family-key-not-folded	css_font_rules.c	  if (guni_case_fold_utf8(s->data ? 
 keyframes-not-sorted	css_keyframes.c	  qsort(slots, n, sizeof *slots, slot_cmp);	  (void)slot_cmp;	fonts,seeds
 keyframes-later-declaration-loses	css_keyframes.c	        arr[np++] = p;	        if (np == 0) {\n          arr[np++] = p;\n        }	fonts
 counter-extends-cycle-ignored	css_atrule_set.c	    if (cyc_from != (size_t)-1) {	    if (0) {	sets
-set-layer-rank-ignored	css_atrule_set.c	  if (x->rank != y->rank) {	  if (0) {	sets
+set-layer-rank-ignored	css_atrule_set.c	  if (x->rank != y->rank) {\n    return x->rank < y->rank ? -1 : 1;	  if (0) {\n    return x->rank < y->rank ? -1 : 1;	sets
 set-false-group-collected	css_atrule_set.c	          if (!holds) {	          if (0) {	sets
 page-specificity-ignored	css_atrule_set.c	  const int c = gmark_css_page_specificity_compare(x->specificity, y->specificity);	  const int c = 0;	sets
 validity-keeps-the-invalid	css_atrule.c	  v->refused++;\n  return false;	  v->refused++;\n  return true;	atrule

@@ -222,7 +222,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_scope_adopted_set(GMARK_CSSOM_Scope * sco
  * An `@apply` of the registered sheet, or of a sheet it imported, names a mixin of the document, as its `animation-name` and its function calls do: the mixins of the registered sheets and of the
  * author's sheets of the document's own tree scope, the later origin winning. For that a sheet that was compiled with no `mixins` source is compiled again, with the options of its compile and the
  * sheets its imports gave, when the document needs its rules, and again when the mixins or the conditions may have changed; the limits of its compile apply, and a failure is the failure of the
- * call that needed the rules. The sheet the caller holds is not changed. A sheet compiled with a `mixins` source, or from a tree no parse made, stays as it was compiled. `@font-face`, `@page` and the other at-rules the document has no lookup for are not read.
+ * call that needed the rules. The sheet the caller holds is not changed. A sheet compiled with a `mixins` source, or from a tree no parse made, stays as it was compiled. The `@font-face`, `@font-feature-values`, `@font-palette-values`, `@color-profile` and `@page` rules are those gmark_cssom_document_resource_rules() looks up; `@position-try` and `@view-transition` are not read.
  *
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (NULL, an origin that is neither); GMARK_CSS_E_INVALID_STATE (the sheet is registered already); GMARK_CSS_E_REENTRANT; GMARK_CSS_E_LIMIT_CSSOM;
  *   GMARK_CSS_E_OOM.
