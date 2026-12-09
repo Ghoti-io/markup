@@ -1527,20 +1527,24 @@ static void finish_complex(GMARK_CSS_Complex * cx) {
 
 /* ---- the root list's summaries (requires, dependencies) --------------------------------------------------- */
 
-/// The callbacks a pseudo-class asks for. After `::details-content` (`backed`) a state is the slot's (`backing_state`), and `:heading` and `:state()` ask nothing (they never match a `slot`).
-static uint64_t pclass_callbacks(const sel_row * r, bool backed) {
-  if (!backed || r->kind != SELK_CLASS || r->alias_row == GMARK_CSS_SEL_PC_LANG_FN || r->alias_row == GMARK_CSS_SEL_PC_DIR_FN) {
+/// Whose the pseudo-classes being walked are: the element's, the slot's after `::details-content`, or a pseudo-element's after any other but `::part()` and `::slotted()` (css_match.c).
+typedef enum { OF_ELEMENT, OF_BACKING, OF_PSEUDO } pclass_of;
+
+/// The callbacks a pseudo-class asks for. After `::details-content` a state is the slot's (`backing_state`), and `:heading` and `:state()` ask nothing (they never match a `slot`); after another
+/// pseudo-element a state is the pseudo-element's (`pseudo_state`).
+static uint64_t pclass_callbacks(const sel_row * r, pclass_of of) {
+  if (of == OF_ELEMENT || r->kind != SELK_CLASS || (of == OF_BACKING && (r->alias_row == GMARK_CSS_SEL_PC_LANG_FN || r->alias_row == GMARK_CSS_SEL_PC_DIR_FN))) {
     return r->callbacks;
   }
-  return r->state ? 1ull << GMARK_CSS_ELEMENT_CB_BACKING_STATE : 0;
+  return r->state ? 1ull << (of == OF_BACKING ? GMARK_CSS_ELEMENT_CB_BACKING_STATE : GMARK_CSS_ELEMENT_CB_PSEUDO_STATE) : 0;
 }
 
-static void walk_list(P * p, const GMARK_CSS_Selector_List * l, GMARK_CSS_Selector_List * root, bool backed_list) {
+static void walk_list(P * p, const GMARK_CSS_Selector_List * l, GMARK_CSS_Selector_List * root, pclass_of of_list) {
   for (size_t i = 0; i < l->count && p->status == GMARK_CSS_OK; i++) {
     const GMARK_CSS_Complex * cx = &l->complex[i];
     for (size_t j = 0; j < cx->compound_count; j++) {
       const GMARK_CSS_Compound * cmp = &cx->compounds[j];
-      bool backed = backed_list;
+      pclass_of of = of_list;
       switch (cmp->combinator) {
       case GMARK_CSS_COMBINATOR_DESCENDANT:
       case GMARK_CSS_COMBINATOR_CHILD: root->callbacks |= 1ull << GMARK_CSS_ELEMENT_CB_PARENT; break;
@@ -1586,10 +1590,11 @@ static void walk_list(P * p, const GMARK_CSS_Selector_List * l, GMARK_CSS_Select
         case GMARK_CSS_SIMPLE_PSEUDO_CLASS:
         case GMARK_CSS_SIMPLE_PSEUDO_ELEMENT: {
           const sel_row * r = css_sel_row_of(s);
-          if (s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && s->pseudo == GMARK_CSS_SEL_PE_DETAILS_CONTENT) {
-            backed = true; /* what follows in the compound is the content slot's (css_match.c, eval_backed_pseudo_class()) */
+          if (s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && s->pseudo != GMARK_CSS_SEL_PE_PART_FN && s->pseudo != GMARK_CSS_SEL_PE_SLOTTED_FN) {
+            /* what follows in the compound is the content slot's (css_match.c, eval_backed_pseudo_class()) or the pseudo-element's (eval_pseudo_element_class()) */
+            of = s->pseudo == GMARK_CSS_SEL_PE_DETAILS_CONTENT ? OF_BACKING : OF_PSEUDO;
           }
-          root->callbacks |= pclass_callbacks(r, backed);
+          root->callbacks |= pclass_callbacks(r, of);
           root->state |= r->state;
           if (r->status == SELS_PARSE_ONLY) {
             root->unmatchable = true;
@@ -1598,7 +1603,7 @@ static void walk_list(P * p, const GMARK_CSS_Selector_List * l, GMARK_CSS_Select
         }
         }
         if (s->list) {
-          walk_list(p, s->list, root, backed && s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS);
+          walk_list(p, s->list, root, s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS ? of : OF_ELEMENT);
         }
       }
     }
@@ -1746,7 +1751,7 @@ static GMARK_CSS_Status parse_impl(const V * values, size_t count, const GMARK_C
   }
   if (list && p.status == GMARK_CSS_OK) {
     list->internal = in;
-    walk_list(&p, list, list, false);
+    walk_list(&p, list, list, OF_ELEMENT);
     list->node_count = p.nodes;
     if (p.status == GMARK_CSS_OK) {
       in->dep.kinds = list->dependencies;

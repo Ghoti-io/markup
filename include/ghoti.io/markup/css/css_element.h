@@ -76,6 +76,9 @@ extern "C" {
 /** @brief An element of the caller's tree. Opaque to the library; NULL is none. */
 typedef const void * GMARK_CSS_Element_Handle;
 
+/** @brief A parsed selector list (css_selector.h); the `pseudo_state` callback is given the pseudo-element asked for as one. */
+typedef struct GMARK_CSS_Selector_List GMARK_CSS_Selector_List;
+
 /** @brief The direction of text, for the `direction` callback and for the logical mappings. */
 typedef enum {
   GMARK_CSS_DIRECTION_LTR = 0, ///< Left to right.
@@ -183,6 +186,7 @@ typedef enum {
   GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS, ///< Whether an element has substantial siblings (the margin collapsing quirks of css_html_ua.h).
   GMARK_CSS_ELEMENT_CB_FLAT_CHILD, ///< `flat_child`
   GMARK_CSS_ELEMENT_CB_BACKING_STATE, ///< `backing_state`: the state of the element that backs a pseudo-element the tree does not hold (`::details-content:open`).
+  GMARK_CSS_ELEMENT_CB_PSEUDO_STATE, ///< `pseudo_state`: the state of a pseudo-element that is no element (`::file-selector-button:hover`).
   GMARK_CSS_ELEMENT_CB_COUNT ///< The number of callbacks; not one.
 } GMARK_CSS_Element_Callback;
 
@@ -295,6 +299,19 @@ typedef struct {
    * GMARK_CSS_E_UNSUPPORTED naming `backing_state`, never the originating element's state. A change of the answer is a change of the originating element's state.
    */
   uint64_t (*backing_state)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_Backed_Pseudo pseudo);
+  /* ---- appended for the pseudo-classes of pseudo-elements ---- */
+  /**
+   * The dynamic state (GMARK_CSS_STATE_* bits) of a pseudo-element of `element` that is not an element of the tree: the first `links` pseudo-elements of `pseudo`, which is the pseudo-element
+   * the style or the match was asked for (the list given to gmark_css_rules_collect(), gmark_css_selector_match() or GMARK_CSS_Style_Options::pseudo, or the one the library read from the text
+   * a caller gave), a list of one compound of pseudo-elements; `links` is at least 1 and at most their number. Selectors 4, "Pseudo-classing Pseudo-elements": a pseudo-element followed by
+   * pseudo-classes "is represented only when it is in the corresponding state", and the user action pseudo-classes (`:hover`, `:active`, `:focus`, `:focus-visible`, `:focus-within`) may
+   * follow any pseudo-element; other specifications add `:disabled` and `:enabled` to `::scroll-button()` and `:current` to `::search-text`. So `::file-selector-button:hover` asks this with
+   * `links` 1, and `::before::marker:hover` with 2; the state of the originating element is not the answer (a focused `input` does not make its `::file-selector-button` `:focus`, as
+   * Chromium 156 and Firefox 158 answer). Not asked after `::part()` (the part is an element) or of `::details-content` (`backing_state`); asked of a pseudo-element that follows
+   * `::details-content`. Hovering a pseudo-element hovers its originating element, which `state` says; the library adds nothing. Absent: a selector that needs it is GMARK_CSS_E_UNSUPPORTED
+   * naming `pseudo_state`, never the originating element's state. A change of the answer is a change of the originating element's state.
+   */
+  uint64_t (*pseudo_state)(void * user, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo, size_t links);
 } GMARK_CSS_Element_Interface;
 
 /** @name Which sides have a substantial sibling (the value `substantial_siblings` returns)
@@ -377,6 +394,10 @@ GMARK_API GMARK_CSS_Status gmark_css_element_get_state(const GMARK_CSS_Element_I
  *  callback when the table has none. */
 GMARK_API GMARK_CSS_Status gmark_css_element_get_backing_state(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, GMARK_CSS_Backed_Pseudo pseudo,
     uint64_t * out, GMARK_CSS_Element_Result * result);
+/** @brief `pseudo_state`: the state bits of the first `links` pseudo-elements of `pseudo` of `element`. GMARK_CSS_E_INVALID when `pseudo` is not a list of one compound of pseudo-elements, or
+ *  `links` is 0 or more than their number; GMARK_CSS_E_UNSUPPORTED naming the callback when the table has none. */
+GMARK_API GMARK_CSS_Status gmark_css_element_get_pseudo_state(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo,
+    size_t links, uint64_t * out, GMARK_CSS_Element_Result * result);
 GMARK_API GMARK_CSS_Status gmark_css_element_get_lang(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element,
     GMARK_CSS_String * out, bool * found, GMARK_CSS_Element_Result * result);
 GMARK_API GMARK_CSS_Status gmark_css_element_get_direction(const GMARK_CSS_Element_Interface * iface,

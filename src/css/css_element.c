@@ -27,6 +27,7 @@
  */
 
 #include <ghoti.io/markup/css/css_element.h>
+#include <ghoti.io/markup/css/css_selector.h>
 
 #include <string.h>
 
@@ -70,6 +71,7 @@ static const char * const callback_names[GMARK_CSS_ELEMENT_CB_COUNT] = {
   [GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS] = "substantial_siblings",
   [GMARK_CSS_ELEMENT_CB_FLAT_CHILD] = "flat_child",
   [GMARK_CSS_ELEMENT_CB_BACKING_STATE] = "backing_state",
+  [GMARK_CSS_ELEMENT_CB_PSEUDO_STATE] = "pseudo_state",
 };
 
 const char * gmark_css_element_callback_name(GMARK_CSS_Element_Callback callback) {
@@ -113,6 +115,7 @@ static size_t field_end(GMARK_CSS_Element_Callback cb) {
   case GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS: return END(substantial_siblings);
   case GMARK_CSS_ELEMENT_CB_FLAT_CHILD: return END(flat_child);
   case GMARK_CSS_ELEMENT_CB_BACKING_STATE: return END(backing_state);
+  case GMARK_CSS_ELEMENT_CB_PSEUDO_STATE: return END(pseudo_state);
   default: return (size_t)-1;
   }
 #undef END
@@ -156,6 +159,7 @@ bool gmark_css_element_has(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_
   case GMARK_CSS_ELEMENT_CB_SUBSTANTIAL_SIBLINGS: return iface->substantial_siblings != NULL;
   case GMARK_CSS_ELEMENT_CB_FLAT_CHILD: return iface->flat_child != NULL;
   case GMARK_CSS_ELEMENT_CB_BACKING_STATE: return iface->backing_state != NULL;
+  case GMARK_CSS_ELEMENT_CB_PSEUDO_STATE: return iface->pseudo_state != NULL;
   default: return false;
   }
 }
@@ -450,6 +454,20 @@ GMARK_CSS_Status gmark_css_element_get_backing_state(const GMARK_CSS_Element_Int
     return element_done(result, GMARK_CSS_E_INVALID, NULL);
   }
   *out = iface->backing_state(iface->user, element, pseudo);
+  return element_done(result, GMARK_CSS_OK, NULL);
+}
+
+GMARK_CSS_Status gmark_css_element_get_pseudo_state(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo,
+    size_t links, uint64_t * out, GMARK_CSS_Element_Result * result) {
+  GMARK_CSS_Status st = element_need(iface, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE, result);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (!out || !pseudo || pseudo->count != 1 || pseudo->complex[0].compound_count != 1 || pseudo->complex[0].compounds[0].first_pseudo_element != 0 || links == 0 ||
+      links > pseudo->complex[0].compounds[0].simple_count) {
+    return element_done(result, GMARK_CSS_E_INVALID, NULL);
+  }
+  *out = iface->pseudo_state(iface->user, element, pseudo, links);
   return element_done(result, GMARK_CSS_OK, NULL);
 }
 

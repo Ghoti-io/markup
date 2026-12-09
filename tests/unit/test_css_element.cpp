@@ -165,6 +165,39 @@ TEST(CssElement, TheStateOfABackingElementIsItsOwnCallback) {
   EXPECT_FALSE(gmark_css_element_has(&table, GMARK_CSS_ELEMENT_CB_BACKING_STATE)) << "a table from before the field";
 }
 
+TEST(CssElement, TheStateOfAPseudoElementIsItsOwnCallback) {
+  Tree t = sample();
+  GMARK_CSS_Element_Interface table = full_table(t);
+  EXPECT_STREQ(gmark_css_element_callback_name(GMARK_CSS_ELEMENT_CB_PSEUDO_STATE), "pseudo_state");
+  GMARK_CSS_Selector_List * chain = nullptr;
+  ASSERT_EQ(gmark_css_selector_parse("::before::marker", 16, nullptr, &chain, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Selector_List * element = nullptr;
+  ASSERT_EQ(gmark_css_selector_parse("p", 1, nullptr, &element, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Element_Result r;
+  uint64_t bits = 7;
+  EXPECT_FALSE(gmark_css_element_has(&table, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE));
+  EXPECT_EQ(gmark_css_element_get_pseudo_state(&table, h(2), chain, 1, &bits, &r), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_STREQ(r.callback, "pseudo_state");
+  EXPECT_EQ(bits, 7u);
+  table.pseudo_state = [](void *, GMARK_CSS_Element_Handle e, const GMARK_CSS_Selector_List *, size_t links) -> uint64_t {
+    return e == h(2) && links == 2 ? GMARK_CSS_STATE_HOVER : 0;
+  };
+  EXPECT_TRUE(gmark_css_element_has(&table, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE));
+  EXPECT_EQ(gmark_css_element_get_pseudo_state(&table, h(2), chain, 2, &bits, &r), GMARK_CSS_OK);
+  EXPECT_EQ(bits, GMARK_CSS_STATE_HOVER);
+  EXPECT_EQ(gmark_css_element_get_pseudo_state(&table, h(2), chain, 1, &bits, &r), GMARK_CSS_OK);
+  EXPECT_EQ(bits, 0u);
+  EXPECT_EQ(gmark_css_element_get_pseudo_state(&table, h(2), chain, 0, &bits, &r), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_element_get_pseudo_state(&table, h(2), chain, 3, &bits, &r), GMARK_CSS_E_INVALID) << "more links than the chain has";
+  EXPECT_EQ(gmark_css_element_get_pseudo_state(&table, h(2), element, 1, &bits, &r), GMARK_CSS_E_INVALID) << "not a pseudo-element";
+  EXPECT_EQ(gmark_css_element_get_pseudo_state(&table, h(2), nullptr, 1, &bits, &r), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_element_get_pseudo_state(&table, h(2), chain, 1, nullptr, &r), GMARK_CSS_E_INVALID);
+  table.size = offsetof(GMARK_CSS_Element_Interface, pseudo_state);
+  EXPECT_FALSE(gmark_css_element_has(&table, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE)) << "a table from before the field";
+  gmark_css_selector_list_free(element);
+  gmark_css_selector_list_free(chain);
+}
+
 TEST(CssElement, ATableFromAnOlderHeaderIsSmallerAndWhatIsBeyondItsSizeIsAbsent) {
   Tree t = sample();
   GMARK_CSS_Element_Interface table = full_table(t);

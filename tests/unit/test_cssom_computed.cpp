@@ -666,6 +666,76 @@ TEST(CssomComputed, TheSearchTextHighlightThatIsNotTheCurrentMatchTakesTheNotCur
   EXPECT_EQ(get(d.d, "color"), "rgb(0, 255, 0)");
 }
 
+/// The state of every element and of every pseudo-element, as a caller that knows the pointer and the focus would give them.
+struct FocusTable {
+  static uint64_t element_bits, pseudo_bits;
+  static size_t links;
+  static GMARK_CSS_Element_Interface table;
+  static const GMARK_CSS_Element_Interface * adapter;
+  static uint64_t state(void * user, GMARK_CSS_Element_Handle e) {
+    return adapter->state(user, e) | element_bits;
+  }
+  static uint64_t pseudo(void *, GMARK_CSS_Element_Handle, const GMARK_CSS_Selector_List *, size_t n) {
+    links = n;
+    return pseudo_bits;
+  }
+  static std::function<void(GMARK_CSSOM_Config &)> tweak(bool with_pseudo) {
+    return [with_pseudo](GMARK_CSSOM_Config & c) {
+      adapter = c.element_interface;
+      table = *c.element_interface;
+      table.state = &state;
+      table.pseudo_state = with_pseudo ? &pseudo : nullptr;
+      c.element_interface = &table;
+    };
+  }
+};
+uint64_t FocusTable::element_bits = 0, FocusTable::pseudo_bits = 0;
+size_t FocusTable::links = 0;
+GMARK_CSS_Element_Interface FocusTable::table;
+const GMARK_CSS_Element_Interface * FocusTable::adapter = nullptr;
+
+/* Selectors 4, "Pseudo-classing Pseudo-elements": `::file-selector-button:focus` is represented "only when it is in the corresponding state", the button's, which the caller says. With the input
+   focused, Chromium 156 and Firefox 158 apply `#f:focus::file-selector-button` and neither `::file-selector-button:focus` nor `:focus-visible` nor `:focus-within`. Without the callback the
+   style of the button is not known, and that of the input is. */
+TEST(CssomComputed, AUserActionPseudoClassAfterTheFileSelectorButtonIsTheButtonsStateNotTheInputs) {
+  const char * page = "<!DOCTYPE html><html><head><style>"
+                      "#f::file-selector-button:focus { --focus: y } #f::file-selector-button:focus-visible { --fv: y } #f::file-selector-button:focus-within { --fw: y }"
+                      "#f::file-selector-button:hover { --hover: y } #f:focus::file-selector-button { --input: y }"
+                      "</style></head><body><input id=f type=file></body></html>";
+  {
+    FocusTable::element_bits = GMARK_CSS_STATE_FOCUS | GMARK_CSS_STATE_FOCUS_VISIBLE | GMARK_CSS_STATE_FOCUS_WITHIN;
+    FocusTable::pseudo_bits = 0;
+    Cs m(page, FocusTable::tweak(true));
+    Decl d = m.computed("#f", "::file-selector-button");
+    EXPECT_EQ(get(d.d, "--focus"), "");
+    EXPECT_EQ(get(d.d, "--fv"), "");
+    EXPECT_EQ(get(d.d, "--fw"), "");
+    EXPECT_EQ(get(d.d, "--input"), "y");
+    EXPECT_EQ(FocusTable::links, 1u);
+  }
+  {
+    FocusTable::element_bits = GMARK_CSS_STATE_HOVER;
+    FocusTable::pseudo_bits = GMARK_CSS_STATE_HOVER;
+    Cs m(page, FocusTable::tweak(true));
+    Decl d = m.computed("#f", "::file-selector-button");
+    EXPECT_EQ(get(d.d, "--hover"), "y") << "the pointer is on the button";
+    EXPECT_EQ(get(d.d, "--input"), "");
+  }
+  {
+    FocusTable::element_bits = GMARK_CSS_STATE_HOVER;
+    Cs m(page, FocusTable::tweak(false));
+    GMARK_CSS_Status st = GMARK_CSS_OK;
+    Decl d = m.computed("#f", "::file-selector-button", &st);
+    size_t n = 0;
+    EXPECT_EQ(d.d ? gmark_cssom_decl_length(d.d, &n) : st, GMARK_CSS_E_UNSUPPORTED) << "the button's state is not known, and the input's is not a stand-in";
+    GMARK_CSSOM_Computed_Failure f;
+    std::memset(&f, 0, sizeof f);
+    ASSERT_EQ(gmark_cssom_computed_failure(m.d(), &f), GMARK_CSS_OK);
+    EXPECT_STREQ(f.callback, "pseudo_state");
+  }
+  FocusTable::element_bits = FocusTable::pseudo_bits = 0;
+}
+
 /* "For any properties not listed above, but which are required to resolve the values of applicable properties, their computed values are copied from those of the originating element,
    ignoring any values specified on the highlight pseudo-element itself." (font-size, line-height, color-scheme and the like; the list of what a highlight supports ends before it) */
 TEST(CssomComputed, AHighlightTakesTheValueOfAnUnsupportedPropertyFromTheOriginatingElementAndIgnoresWhatItDeclares) {

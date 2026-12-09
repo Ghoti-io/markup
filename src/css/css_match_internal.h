@@ -91,6 +91,8 @@ struct GMARK_CSS_Selector_Match_Context {
   const GMARK_CSS_Complex * implied_cx; ///< A rule of a sheet imported with `scope()` is being matched: this complex has the implied `:where(:scope)` before it (its compounds are inside the scoping root, strictly).
   const void * memo_aux;             ///< The aux key now: the scope element while a scope-dependent selector is read, else NULL.
   const GMARK_CSS_Flow * request_flow; ///< The flow of the originating element of the pseudo-element asked for, for `::scroll-button()`; NULL: the initial one. Set by the call.
+  const GMARK_CSS_Selector_List * request_list; ///< The pseudo-element asked for, as the caller gave it (the `pseudo_state` callback is given it), or NULL. Set by the call.
+  size_t pseudo_links;               ///< Not 0: the pseudo-classes being matched follow the first this many pseudo-elements of `request_list`, which are no element, and are their state (`pseudo_state`).
   /* the ancestor filter */
   uint8_t * bloom;
   bool bloom_live;

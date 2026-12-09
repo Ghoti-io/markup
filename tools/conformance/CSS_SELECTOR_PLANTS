@@ -114,3 +114,8 @@ vt-name-compared-as-any	css_match.c	if (a->anb_a != 1 && (b->anb_a == 1 ||	if (0
 vt-classes-not-required	css_match.c	      if (!has) {\n        return false;\n      }\n    }\n    return true;	      if (!has && 0) {\n        return false;\n      }\n    }\n    return true;	match
 vt-class-alone-not-accepted	css_selector_parse.c	if (is_delim(&v[i], '.') && s->pseudo != GMARK_CSS_SEL_PE_VIEW_TRANSITION_GROUP_CHILDREN_FN) {	if (0 && is_delim(&v[i], '.') && s->pseudo != GMARK_CSS_SEL_PE_VIEW_TRANSITION_GROUP_CHILDREN_FN) {	selector
 vt-group-children-takes-classes	css_selector_parse.c	if (s->pseudo == GMARK_CSS_SEL_PE_VIEW_TRANSITION_GROUP_CHILDREN_FN || !is_delim(&v[i], '.')	if (!is_delim(&v[i], '.')	selector
+pseudo-element-state-is-the-elements	css_match.c	seen_state(ctx, ctx->iface.pseudo_state(ctx->iface.user, e, ctx->request_list, ctx->pseudo_links))	seen_state(ctx, ctx->iface.state(ctx->iface.user, e))	match
+pseudo-element-classes-are-the-elements	css_match.c	        ctx->pseudo_links = content ? 0 : links;	        ctx->pseudo_links = 0;	match
+pseudo-element-state-asks-the-whole-chain	css_match.c	        ctx->pseudo_links = content ? 0 : links;	        ctx->pseudo_links = content ? 0 : chain;	match
+pseudo-element-state-needs-no-callback	css_selector_parse.c	  return r->state ? 1ull << (of == OF_BACKING ? GMARK_CSS_ELEMENT_CB_BACKING_STATE : GMARK_CSS_ELEMENT_CB_PSEUDO_STATE) : 0;	  return r->state && of == OF_BACKING ? 1ull << GMARK_CSS_ELEMENT_CB_BACKING_STATE : 0;	match
+part-pseudo-classes-are-a-pseudo-elements	css_selector_parse.c	s->pseudo != GMARK_CSS_SEL_PE_PART_FN && s->pseudo != GMARK_CSS_SEL_PE_SLOTTED_FN) {	s->pseudo != GMARK_CSS_SEL_PE_SLOTTED_FN) {	match

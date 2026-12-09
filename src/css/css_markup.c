@@ -819,6 +819,12 @@ static uint64_t cb_backing_state(void * user, GMARK_CSS_Element_Handle h, GMARK_
   return st;
 }
 
+/// A pseudo-element that is no element: nothing is derived (a static tree hovers, focuses or disables none, and has no current search match); the caller's `pseudo_state` option says the rest.
+static uint64_t cb_pseudo_state(void * user, GMARK_CSS_Element_Handle h, const GMARK_CSS_Selector_List * pseudo, size_t links) {
+  const struct GMARK_CSS_Markup_Adapter * a = user;
+  return a->opt.pseudo_state ? a->opt.pseudo_state(a->opt.user, (Node *)h, pseudo, links) : 0;
+}
+
 /* ---- language and direction ---------------------------------------------------------------------------------------- */
 
 static bool cb_lang(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_String * out) {
@@ -1025,6 +1031,7 @@ GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * docume
   i->column_cell = cb_no_column;
   i->flat_child = cb_flat_child;
   i->backing_state = cb_backing_state;
+  i->pseudo_state = cb_pseudo_state;
   *out = a;
   return GMARK_CSS_OK;
 }

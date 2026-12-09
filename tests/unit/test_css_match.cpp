@@ -617,6 +617,122 @@ TEST(CssMatchInterface, AScrollButtonSelectorMatchesTheButtonItNamesInTheFlowItI
   gmark_css_markup_adapter_free(ad);
 }
 
+/* Selectors 4, "Pseudo-classing Pseudo-elements": a pseudo-element followed by pseudo-classes "is represented only when it is in the corresponding state". So `::file-selector-button:focus` is the
+   button's focus, which the caller says (`pseudo_state`), and not the `input`'s: with the input focused, Chromium 156 and Firefox 158 match `#f:focus::file-selector-button` and not
+   `#f::file-selector-button:focus`. The callback is given the pseudo-element asked for and how many of its pseudo-elements the state is of; without it a selector that needs it fails naming it. */
+struct PseudoStates {
+  static uint64_t element, pseudo;
+  static size_t asked_links;
+  static const GMARK_CSS_Selector_List * asked;
+  static uint64_t state(void *, const GMARK_Tree_Node *) {
+    return element;
+  }
+  static uint64_t of_pseudo(void *, const GMARK_Tree_Node *, const GMARK_CSS_Selector_List * list, size_t links) {
+    asked = list;
+    asked_links = links;
+    return links == 1 ? pseudo : 0;
+  }
+};
+uint64_t PseudoStates::element = 0, PseudoStates::pseudo = 0;
+size_t PseudoStates::asked_links = 0;
+const GMARK_CSS_Selector_List * PseudoStates::asked = nullptr;
+
+TEST(CssMatchInterface, APseudoClassAfterAPseudoElementIsThePseudoElementsStateNotTheElements) {
+  Doc d;
+  ASSERT_TRUE(d.html(kPage));
+  GMARK_CSS_Markup_Options o;
+  memset(&o, 0, sizeof o);
+  o.state = &PseudoStates::state;
+  o.pseudo_state = &PseudoStates::of_pseudo;
+  GMARK_CSS_Markup_Adapter * ad = nullptr;
+  ASSERT_EQ(gmark_css_markup_adapter_new(d.doc, &o, &ad), GMARK_CSS_OK);
+  GMARK_CSS_Selector_Match_Options mo = gmark_css_markup_match_options(ad);
+  GMARK_CSS_Selector_Match_Context * ctx = nullptr;
+  ASSERT_EQ(gmark_css_selector_match_context_new(gmark_css_markup_interface(ad), &mo, &ctx), GMARK_CSS_OK);
+  auto parse = [](const char * text) {
+    GMARK_CSS_Selector_List * l = nullptr;
+    EXPECT_EQ(gmark_css_selector_parse(text, strlen(text), nullptr, &l, nullptr), GMARK_CSS_OK) << text;
+    EXPECT_NE(l, nullptr) << text;
+    return l;
+  };
+  GMARK_CSS_Selector_List * button = parse("::file-selector-button");
+  auto asks = [&](const char * rule, const GMARK_CSS_Selector_List * q) {
+    GMARK_CSS_Selector_List * l = parse(rule);
+    GMARK_CSS_Selector_Match_Result r;
+    EXPECT_EQ(gmark_css_selector_match(l, ctx, d.at("p1"), q, &r), GMARK_CSS_OK) << rule;
+    gmark_css_selector_list_free(l);
+    return r.matched;
+  };
+  PseudoStates::element = GMARK_CSS_STATE_FOCUS | GMARK_CSS_STATE_FOCUS_VISIBLE | GMARK_CSS_STATE_FOCUS_WITHIN | GMARK_CSS_STATE_HOVER;
+  PseudoStates::pseudo = 0;
+  EXPECT_FALSE(asks("p::file-selector-button:focus", button)) << "the element's focus is not the button's";
+  EXPECT_FALSE(asks("p::file-selector-button:focus-visible", button));
+  EXPECT_FALSE(asks("p::file-selector-button:focus-within", button));
+  EXPECT_FALSE(asks("p::file-selector-button:hover", button));
+  EXPECT_TRUE(asks("p:focus::file-selector-button", button)) << "before the pseudo-element it is the element's";
+  EXPECT_TRUE(asks("p::file-selector-button:not(:hover)", button)) << "a logical combination is about the pseudo-element too";
+  EXPECT_EQ(PseudoStates::asked, button) << "the callback is given the pseudo-element asked for";
+  EXPECT_EQ(PseudoStates::asked_links, 1u);
+  PseudoStates::element = GMARK_CSS_STATE_HOVER;
+  PseudoStates::pseudo = GMARK_CSS_STATE_HOVER | GMARK_CSS_STATE_ACTIVE;
+  EXPECT_TRUE(asks("p::file-selector-button:hover", button));
+  EXPECT_TRUE(asks("p::file-selector-button:is(:active):hover", button));
+  EXPECT_FALSE(asks("p::file-selector-button:not(:hover)", button));
+  EXPECT_FALSE(asks("p::file-selector-button:focus", button));
+  EXPECT_FALSE(asks("p::file-selector-button:hover", nullptr)) << "the element itself is not the pseudo-element";
+  GMARK_CSS_Selector_List * marker = parse("::before::marker");
+  EXPECT_FALSE(asks("p::before::marker:hover", marker)) << "the state of the marker of the ::before, links 2";
+  EXPECT_EQ(PseudoStates::asked_links, 2u);
+  EXPECT_TRUE(asks("p::before:hover::marker", marker)) << "the state of the ::before, links 1";
+  EXPECT_EQ(PseudoStates::asked_links, 1u);
+  GMARK_CSS_Selector_List * scroll = parse("::scroll-button(up)");
+  PseudoStates::pseudo = GMARK_CSS_STATE_DISABLED;
+  PseudoStates::element = GMARK_CSS_STATE_ENABLED;
+  EXPECT_TRUE(asks("p::scroll-button(up):disabled", scroll)) << "the button is disabled, whatever the element is";
+  EXPECT_FALSE(asks("p::scroll-button(up):enabled", scroll));
+  gmark_css_selector_list_free(scroll);
+  gmark_css_selector_list_free(marker);
+  GMARK_CSS_Selector_List * l = parse("p::file-selector-button:hover");
+  GMARK_CSS_Selector_Requires req;
+  gmark_css_selector_requires(l, &req);
+  EXPECT_NE(req.callbacks & (1ull << GMARK_CSS_ELEMENT_CB_PSEUDO_STATE), 0u);
+  EXPECT_EQ(req.callbacks & (1ull << GMARK_CSS_ELEMENT_CB_STATE), 0u) << "no state of the element is read";
+  gmark_css_selector_list_free(l);
+  l = parse("::part(x):hover");
+  gmark_css_selector_requires(l, &req);
+  EXPECT_EQ(req.callbacks & (1ull << GMARK_CSS_ELEMENT_CB_PSEUDO_STATE), 0u) << "a part is an element";
+  EXPECT_NE(req.callbacks & (1ull << GMARK_CSS_ELEMENT_CB_STATE), 0u);
+  gmark_css_selector_list_free(l);
+  gmark_css_selector_match_context_free(ctx);
+  gmark_css_markup_adapter_free(ad);
+  gmark_css_selector_list_free(button);
+  PseudoStates::element = PseudoStates::pseudo = 0;
+}
+
+/* Without `pseudo_state` the state of a pseudo-element is not known, and the element's is not a stand-in: GMARK_CSS_E_UNSUPPORTED naming the callback. */
+TEST(CssMatchInterface, APseudoClassAfterAPseudoElementWithoutThePseudoStateCallbackFailsNamingIt) {
+  Doc d;
+  ASSERT_TRUE(d.html(kPage));
+  GMARK_CSS_Markup_Adapter * ad = nullptr;
+  ASSERT_EQ(gmark_css_markup_adapter_new(d.doc, nullptr, &ad), GMARK_CSS_OK);
+  GMARK_CSS_Element_Interface table = *gmark_css_markup_interface(ad);
+  table.pseudo_state = nullptr;
+  GMARK_CSS_Selector_Match_Options mo = gmark_css_markup_match_options(ad);
+  GMARK_CSS_Selector_Match_Context * ctx = nullptr;
+  ASSERT_EQ(gmark_css_selector_match_context_new(&table, &mo, &ctx), GMARK_CSS_OK);
+  GMARK_CSS_Selector_List * l = nullptr;
+  ASSERT_EQ(gmark_css_selector_parse("p::file-selector-button:hover", 29, nullptr, &l, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Selector_List * q = nullptr;
+  ASSERT_EQ(gmark_css_selector_parse("::file-selector-button", 22, nullptr, &q, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Selector_Match_Result r;
+  EXPECT_EQ(gmark_css_selector_match(l, ctx, d.at("p1"), q, &r), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_STREQ(r.callback, "pseudo_state");
+  gmark_css_selector_list_free(q);
+  gmark_css_selector_list_free(l);
+  gmark_css_selector_match_context_free(ctx);
+  gmark_css_markup_adapter_free(ad);
+}
+
 /* An adapter keeps the classes of the element it was asked about last (and the form and radio group asked about last). An edit of the tree under it must be seen by the next question,
    whichever element was asked about last: `.z + #p2` asks the class of `p1`, the previous sibling, last. The generation of the document decides whether what it kept is still true. */
 TEST(CssMatchInterface, TheAdapterSeesAnEditOfTheElementItWasAskedAboutLast) {

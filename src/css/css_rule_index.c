@@ -1514,6 +1514,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     w.pseudo = pseudo;
   }
   ctx->request_flow = pseudo && options ? options->flow : NULL;   /* a pointer of the caller's: no other call of the context sees it */
+  ctx->request_list = pseudo;
   w.starting_style = options && options->starting_style;
   const bool marker_inside = options && options->marker_inside;
   w.res = res;

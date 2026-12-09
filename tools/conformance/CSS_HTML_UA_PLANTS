@@ -27,5 +27,5 @@ the-slot-style-is-not-kept	cssom_computed.c	r->content = gmark_css_computed_reta
 the-parent-of-the-slot-is-not-the-details	css_container_style.c	pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;\n  }	pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;\n  }\n  else {\n    return NULL;\n  }	details
 modules-sheet-not-registrable	css_html_ua.c	 && kind != GMARK_CSS_HTML_UA_CSS_MODULES)) {	)) {	ua
 slot-state-is-the-details	css_match.c	seen_state(ctx, ctx->iface.backing_state(ctx->iface.user, e, (GMARK_CSS_Backed_Pseudo)ctx->backed))	seen_state(ctx, ctx->iface.state(ctx->iface.user, e))	details
-slot-pseudo-classes-are-the-details	css_match.c	        ctx->backed = (uint8_t)GMARK_CSS_BACKED_DETAILS_CONTENT;	        ctx->backed = 0;	details
+slot-pseudo-classes-are-the-details	css_match.c	        ctx->backed = content ? (uint8_t)GMARK_CSS_BACKED_DETAILS_CONTENT : 0;	        ctx->backed = 0;	details
 slot-has-slotted-counts-the-summary	css_markup.c	if (k == GMARK_TREE_KIND_ELEMENT && !summary_seen && html_is(c, "summary")) {	if (k == GMARK_TREE_KIND_ELEMENT && summary_seen && html_is(c, "summary")) {	details

@@ -487,6 +487,32 @@ static bool eval_backed_pseudo_class(struct GMARK_CSS_Selector_Match_Context * c
   return (st & r->state) != 0;
 }
 
+/**
+ * A pseudo-class after a pseudo-element that is no element (`::file-selector-button:hover`, `::before::marker:focus`, `::scroll-button(up):disabled`), `e` being the originating element.
+ * Selectors 4: the pseudo-element "is represented only when it is in the corresponding state", so the state is the pseudo-element's, asked of the caller (`pseudo_state`), and not the
+ * originating element's. Only state pseudo-classes and the logical combinations, which match their arguments as the same pseudo-element, are valid there.
+ */
+static bool eval_pseudo_element_class(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * s, El e, bool * handled) {
+  *handled = true;
+  switch (s->pseudo) {
+  case GMARK_CSS_SEL_PC_IS_FN:
+  case GMARK_CSS_SEL_PC_WHERE_FN:
+  case GMARK_CSS_SEL_PC_NOT_FN:
+    *handled = false;
+    return false;
+  default: break;
+  }
+  const sel_row * r = css_sel_row_of(s);
+  if (!r->state) {
+    return false; /* refused by the parser */
+  }
+  if (!HAVE(ctx, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE)) {
+    return css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE);
+  }
+  const uint64_t st = seen_state(ctx, ctx->iface.pseudo_state(ctx->iface.user, e, ctx->request_list, ctx->pseudo_links));
+  return (st & r->state) != 0;
+}
+
 static bool eval_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * s, El e) {
   const sel_row * r = css_sel_row_of(s);
   if (r->status == SELS_PARSE_ONLY && (s->pseudo == GMARK_CSS_SEL_PC_CURRENT_FN || s->pseudo == GMARK_CSS_SEL_PC_ACTIVE_VIEW_TRANSITION_TYPE_FN)) {
@@ -496,9 +522,9 @@ static bool eval_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, con
     }
     return false;
   }
-  if (ctx->backed) {
+  if (ctx->backed || ctx->pseudo_links) {
     bool handled = false;
-    const bool m = eval_backed_pseudo_class(ctx, s, e, &handled);
+    const bool m = ctx->backed ? eval_backed_pseudo_class(ctx, s, e, &handled) : eval_pseudo_element_class(ctx, s, e, &handled);
     if (handled) {
       return m;
     }
@@ -1018,20 +1044,45 @@ bool css_match_complex_full(struct GMARK_CSS_Selector_Match_Context * ctx, const
   if (first->pseudo == GMARK_CSS_SEL_PE_SLOTTED_FN && !css_match_chain(ctx, list, cx, n - 1, origin)) {
     return false;
   }
-  /* the pseudo-classes that follow the pseudo-element are tests of the element; after a `::details-content`, of the slot that backs it (eval_backed_pseudo_class()), and so for the rest of the
-     compound, whose pseudo-elements are the slot's. The memo is not used there: an answer about the slot is not an answer about the element. */
+  /* the pseudo-elements are those asked for, or the selector is not about what was asked; this is settled first, since what the pseudo-classes after them are about is the request */
   size_t chain = 0;
+  for (size_t i = after; i < last->simple_count; i++) {
+    chain += last->simples[i].kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT;
+  }
+  if (!request) {
+    if (chain) {
+      return false;
+    }
+  }
+  else {
+    const GMARK_CSS_Compound * rc = &request->compounds[0];
+    if (chain != rc->simple_count) {
+      return false;
+    }
+    size_t ri = 0;
+    for (size_t i = after; i < last->simple_count; i++) {
+      const GMARK_CSS_Simple * s = &last->simples[i];
+      if (s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && !same_pe(ctx, s, &rc->simples[ri++])) {
+        return false;
+      }
+    }
+  }
+  /* the pseudo-classes that follow the pseudo-element are tests of the element up to the first pseudo-element asked for (those after `::part()` are the part's); after a `::details-content`,
+     of the slot that backs it (eval_backed_pseudo_class()); after any other, of the pseudo-element (eval_pseudo_element_class()). The memo is not used there: an answer about the slot or the
+     pseudo-element is not an answer about the element. */
   const uint8_t saved_backed = ctx->backed;
+  const size_t saved_links = ctx->pseudo_links;
   const bool saved_memo = ctx->opt.disable_memo;
+  size_t links = 0;
   bool ok = true;
   for (size_t i = k; i < last->simple_count && ok; i++) {
     const GMARK_CSS_Simple * s = &last->simples[i];
     if (s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT) {
       if (i >= after) {
-        chain++;
-      }
-      if (css_pe_effective(s) == GMARK_CSS_SEL_PE_DETAILS_CONTENT) {
-        ctx->backed = (uint8_t)GMARK_CSS_BACKED_DETAILS_CONTENT;
+        links++;
+        const bool content = css_pe_effective(s) == GMARK_CSS_SEL_PE_DETAILS_CONTENT;
+        ctx->backed = content ? (uint8_t)GMARK_CSS_BACKED_DETAILS_CONTENT : 0;
+        ctx->pseudo_links = content ? 0 : links;
         ctx->opt.disable_memo = true;
       }
       continue;
@@ -1039,25 +1090,9 @@ bool css_match_complex_full(struct GMARK_CSS_Selector_Match_Context * ctx, const
     ok = !s->never && eval_simple(ctx, s, element) && ctx->status == GMARK_CSS_OK;
   }
   ctx->backed = saved_backed;
+  ctx->pseudo_links = saved_links;
   ctx->opt.disable_memo = saved_memo;
-  if (!ok) {
-    return false;
-  }
-  if (!request) {
-    return chain == 0;
-  }
-  const GMARK_CSS_Compound * rc = &request->compounds[0];
-  if (chain != rc->simple_count) {
-    return false;
-  }
-  size_t ri = 0;
-  for (size_t i = after; i < last->simple_count; i++) {
-    const GMARK_CSS_Simple * s = &last->simples[i];
-    if (s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && !same_pe(ctx, s, &rc->simples[ri++])) {
-      return false;
-    }
-  }
-  return true;
+  return ok;
 }
 
 /* ---- the public match ------------------------------------------------------------------------------------------- */
@@ -1119,6 +1154,7 @@ GMARK_CSS_Status gmark_css_selector_match_in_flow(const GMARK_CSS_Selector_List 
     }
     request = &pseudo->complex[0];
   }
+  ctx->request_list = pseudo;
   begin_call(ctx);
   if (!callbacks_present(ctx, list)) {
     return finish_call(ctx, result, false, 0, gmark_css_specificity_make(0, 0, 0));
