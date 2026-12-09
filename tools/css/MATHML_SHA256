@@ -1,0 +1,5 @@
+# MathML Core, as tools/css/fetch.sh puts it in third_party/css/mathml-core/: the SHA-256 of its one source, spec.html, in the w3c/mathml-core repository at the commit in
+# tools/css/MATHML_COMMIT, the name it is kept under, and its path in the repository. A commit does not change, so a stranger fetches the same bytes on any day; the rendered
+# page at w3c.github.io/mathml-core follows the newest commit and does not. Columns (two spaces between the first two, then one): hash, name, path. Raising the pin is a
+# deliberate edit of MATHML_COMMIT and this file in one commit, with the display rules of src/css/ (the MathML clauses of the display computation) re-read against the new text.
+77e00e17bed41ee4e5fb7a0fa3ff76ae62f5bd0ea4c20fbc9e7ca16f36dce1e4  spec.html  spec.html

@@ -125,7 +125,7 @@ TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_DETAILS_SHADOW), 1u);
   // tools/css/modules_ua_inventory.tsv: the rows of the CSS drafts that are in the sheet
-  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 7u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 8u);
 }
 
 TEST(CssHtmlUa, ThePinIsACommitAndTheHashOfTheFileItNames) {
@@ -186,10 +186,10 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
 }
 
 /* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 344, 9, 49, 203,
-   21, 2 and 40 (the seventh the sheet of the CSS modules), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+   21, 2 and 50 (the seventh the sheet of the CSS modules), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 40};
+  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 50};
   const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
@@ -337,6 +337,33 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas)
   EXPECT_EQ(m.value("#tl", "writing-mode"), "horizontal-tb");
   ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
   gmark_css_sheet_free(sheet);
+}
+
+/* CSS View Transitions 2, "User Agent Stylesheet": the global view transition style sheet is a user-agent origin sheet, so the root element is the "root" of every transition, and the
+   pseudo-element tree is laid out and animated as the sheet says. Chromium 156 and Firefox 158 both compute `view-transition-name: root` for the root element and `none` for the others. */
+TEST(CssHtmlUa, TheSheetOfTheCssModulesHoldsTheGlobalViewTransitionStyleSheet) {
+  Cs m("<!DOCTYPE html><html id=h><body><div id=d></div><svg id=s></svg></body></html>");
+  EXPECT_EQ(m.value("#h", "view-transition-name"), "none") << "no sheet of the library's is registered";
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#h", "view-transition-name"), "root");
+  EXPECT_EQ(m.value("#d", "view-transition-name"), "none");
+  EXPECT_EQ(m.value("#s", "view-transition-name"), "none");
+  Decl tree = m.computed("#h", "::view-transition");
+  EXPECT_EQ(get(tree.d, "position"), "absolute");
+  EXPECT_EQ(get(tree.d, "top"), "0px");
+  Decl group = m.computed("#h", "::view-transition-group(root)");
+  EXPECT_EQ(get(group.d, "position"), "absolute");
+  EXPECT_EQ(get(group.d, "left"), "0px");
+  EXPECT_EQ(get(group.d, "animation-duration"), "0.25s");
+  EXPECT_EQ(get(group.d, "animation-fill-mode"), "both");
+  Decl old = m.computed("#h", "::view-transition-old(root)");
+  EXPECT_EQ(get(old.d, "display"), "block");
+  EXPECT_EQ(get(old.d, "width"), "100%");
+  EXPECT_EQ(get(old.d, "height"), "auto");
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(sheet);
+  EXPECT_EQ(m.value("#h", "view-transition-name"), "none");
 }
 
 /* CSS Ruby 1, Appendix A.1, beside the Rendering section's `ruby`, `rt` and `rp` rules. Firefox 158.0.1 gives the same for `rb`, `rt` and `rtc` but for the zh-TW annotation inside a container,

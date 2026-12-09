@@ -88,3 +88,11 @@ css-counter-styles-3.bs	the UA stylesheet occurs before any other stylesheets,	n
 css-counter-styles-3.bs	UAs must include it in their UA stylesheet	predefined-data	the simple predefined counter styles
 css-counter-styles-3.bs	UAs must include these in their UA stylesheet	predefined-data	the complex predefined counter styles
 css-counter-styles-3.bs	<h2 id='ua-stylesheet'>	informative	a sample style sheet for HTML, which the Rendering section governs
+css-anchor-position-1.bs	due to the ill-considered HTML UA default stylesheet	not-a-rule	a changelog entry on the popover rules of the HTML Standard's sheet
+css-view-transitions-2.bs	text: global view transition user agent style sheet	not-a-rule	the definition of the sheet's name
+css-view-transitions-2.bs	in the [[#ua-styles|user-agent style sheet]]	not-a-rule	a note on the name of the root
+css-view-transitions-2.bs	# User Agent Stylesheet # {#ua-styles}	not-a-rule	the heading of the sheet
+css-view-transitions-2.bs	The <dfn>global view transition user agent style sheet</dfn> is	not-a-rule	the definition of the sheet
+css-view-transitions-2.bs	a [=user-agent origin=] style sheet containing the following rules:	sheet	the global view transition style sheet
+css-view-transitions-2.bs	This UA style sheet does several things:	not-a-rule	the explanatory summary of the sheet
+css-view-transitions-2.bs	ordered after the [=global view transition user agent style sheet=]	not-a-rule	the dynamic view transition style sheet, which is made while a transition runs

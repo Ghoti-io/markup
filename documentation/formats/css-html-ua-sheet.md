@@ -128,7 +128,10 @@ it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` 
 | CSS Inline 3 | `initial-letter-align` by `lang` (ideographic, hanging, alphabetic) | "UAs must include" |
 | CSS Writing Modes 4 | the SVG 1.1 values of the `writing-mode` attribute | "SVG UAs must add" |
 | CSS Transforms 1 | `transform-origin: 0 0` for SVG elements with no CSS layout box | "as if the user agent style sheet contained" |
+| CSS View Transitions 2 | the global view transition style sheet: `:root { view-transition-name: root }` and the layout and the default cross-fade of the `::view-transition` tree | "a user-agent origin style sheet containing the following rules" |
 | CSS Ruby 1, Appendix A.1 | the ruby elements as ruby boxes (below) | informative; "a UA that supports ruby layout should provide these by default" |
+
+The view transition sheet is the draft's own text, with a `view-transition-name` of `root` on the root element; the pseudo-elements it styles are those of the pinned selector table, matched as `::view-transition-group(*)` is (a name, or `*`, and the classes the captured element has). The dynamic sheet the draft makes while a transition runs is not a style sheet of the document and is not here. Chromium 156 and Firefox 158 compute `view-transition-name: root` for the root element and `none` for every other.
 
 Where the pinned browsers differ: Chromium 156 and Firefox 158 give the `::marker`, `writing-mode` and `transform-origin` results of the sheet. Neither implements
 `initial-letter-align`. Neither gives `button`, `meter` or `progress` a computed `user-select` of `none` (Firefox does for `select`); the draft says the list is incomplete, and the
@@ -146,9 +149,9 @@ a sample for authors and is not in the sheet. The `display`, inlinification and 
 Firefox 158 gives these values (and makes a zh-TW `rt` inside an `rtc` smaller again, which the draft does not); Chromium 156 has the font size of `rt` alone.
 
 **The inventory.** Every line of the pinned drafts that speaks of a user-agent style sheet is claimed by one row of `tools/css/modules_ua_inventory.tsv` with a disposition, and
-`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 90 lines in 82
-rows: 7 rows are the rules above; 14 are informative appendices and samples (CSS Color, Forms, Lists, Tables, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
-(`list-item` counters, `::details-content`, `slot`); 4 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 43 state no rule (definitions,
+`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 98 lines in 90
+rows: 8 rows are the rules above; 14 are informative appendices and samples (CSS Color, Forms, Lists, Tables, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
+(`list-item` counters, `::details-content`, `slot`); 4 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 50 state no rule (definitions,
 examples, changelogs); 2 are the predefined counter styles, which the library has as data; and what is not in the sheet for another reason is:
 
 * **CSS Text Decoration 4**, `ins, del { text-decoration-skip: none }`: the section says it is a rough draft that the working group has not vetted and has an open issue on whether `none`

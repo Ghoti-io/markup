@@ -43,7 +43,7 @@
 #
 #   drafts/             The Editors' Drafts of CSS modules that the served-text class of the scoring interpreter quotes (css-values-5, css-fonts-4,
 #                       css-mixins-1, css-inline-3, css-text-5, css-grid-3, css-writing-modes-4, css-forms-1, css-color-4, css-values-4, css-pseudo-4, css-lists-3, css-text-decor-4,
-#                       css-text-4, css-tables-3, css-ui-4, css-multicol-2, css-flexbox-1, cssom-1, css-syntax-3, css-animations-1, css-animations-2, web-animations-1, css-easing-1, css-easing-2, css-backgrounds-4, scroll-animations-1, web-animations-2, css-variables-2, css-env-1, css-color-5, css-align-3, css-content-3, css-link-params-1, css-ruby-1, css-transforms-1, filter-effects-1, css-counter-styles-3, css-display-3, css-conditional-5, css-shadow-1: the module that CSS Scoping 1 became, whose tree-scoped names and references the `@function` lookup is read from; the Overview of css-scoping-1 at the pinned commit is a redirect to it), as the Bikeshed sources (Overview.bs) of w3c/csswg-drafts at the commit
+#                       css-text-4, css-tables-3, css-ui-4, css-multicol-2, css-flexbox-1, cssom-1, css-syntax-3, css-animations-1, css-animations-2, web-animations-1, css-easing-1, css-easing-2, css-backgrounds-4, scroll-animations-1, web-animations-2, css-variables-2, css-env-1, css-color-5, css-align-3, css-content-3, css-link-params-1, css-ruby-1, css-transforms-1, filter-effects-1, css-counter-styles-3, css-display-3, css-conditional-5, css-anchor-position-1, css-view-transitions-2, css-shadow-1: the module that CSS Scoping 1 became, whose tree-scoped names and references the `@function` lookup is read from; the Overview of css-scoping-1 at the pinned commit is a redirect to it), as the Bikeshed sources (Overview.bs) of w3c/csswg-drafts at the commit
 #                       in tools/css/DRAFTS_COMMIT, each pinned by SHA-256 in tools/css/DRAFTS_SHA256. A commit does not move; the rendered pages at drafts.csswg.org do.
 #                       A file already fetched is checked offline.
 #
@@ -52,6 +52,9 @@
 #
 #   html-standard/      The HTML Standard (whatwg/html, its one `source` file, 8 MB) that tools/css/gen-html-ua-sheet.py reads the Rendering section's CSS from, pinned by commit in
 #                       tools/css/HTML_COMMIT and by SHA-256 in tools/css/HTML_SHA256.
+#
+#   mathml-core/        MathML Core (w3c/mathml-core, its one source `spec.html`, 317 KB) that the display computation of MathML elements is read from, pinned by commit in
+#                       tools/css/MATHML_COMMIT and by SHA-256 in tools/css/MATHML_SHA256.
 #
 # None is committed: all are reproducible from a pin and a URL. Each
 # checkout is verified to be exactly its commit, and a mismatch leaves
@@ -389,6 +392,63 @@ else
 	fi
 	rm -rf "$html_dir"
 	mv "$html_dir.partial" "$html_dir"
+fi
+
+# ---- MathML Core: the source of the MathML display rules -------------------------------------------------------------------------------
+# tools/css/MATHML_COMMIT is a commit of w3c/mathml-core and tools/css/MATHML_SHA256 lists the SHA-256 of its `spec.html`, the name it is kept under in
+# third_party/css/mathml-core/ and its path in the repository. A commit does not change. Nothing is kept unless HEAD is the pinned commit and the file hashes as pinned, and a
+# copy that is here is checked offline.
+mathml_manifest="$root/tools/css/MATHML_SHA256"
+want_mathml=$(cat "$root/tools/css/MATHML_COMMIT")
+mathml_dir="$dest/mathml-core"
+mathml_verify() { # dir: every manifest file present and hashing as pinned, and nothing else in it
+	bad=0
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		if [ ! -f "$1/$file" ]; then
+			bad=1
+		elif [ "$(sha256sum "$1/$file" | cut -d' ' -f1)" != "$sum" ]; then
+			printf 'mathml-core: %s does not hash as pinned (%s)\n' "$file" "$sum" >&2
+			bad=1
+		fi
+	done < "$mathml_manifest"
+	for f in "$1"/*; do
+		[ -e "$f" ] || continue
+		awk -v n="$(basename "$f")" '$1 !~ /^#/ && $2 == n { found = 1 } END { exit !found }' "$mathml_manifest" || { printf 'mathml-core: %s is not in tools/css/MATHML_SHA256\n' "$(basename "$f")" >&2; bad=1; }
+	done
+	return $bad
+}
+if [ -d "$mathml_dir" ] && mathml_verify "$mathml_dir"; then
+	printf 'have    mathml-core @ %s (tools/css/MATHML_SHA256)\n' "$want_mathml"
+else
+	printf 'fetch   mathml-core (w3c/mathml-core, the source of tools/css/MATHML_SHA256) @ %s\n' "$want_mathml"
+	rm -rf "$mathml_dir.src" "$mathml_dir.partial"
+	mkdir -p "$mathml_dir.src" "$mathml_dir.partial"
+	git -C "$mathml_dir.src" init --quiet
+	git -C "$mathml_dir.src" remote add origin https://github.com/w3c/mathml-core.git
+	git -C "$mathml_dir.src" sparse-checkout init --no-cone
+	# shellcheck disable=SC2046
+	git -C "$mathml_dir.src" sparse-checkout set $(grep -v '^#' "$mathml_manifest" | awk 'NF { print "/" $3 }')
+	git -C "$mathml_dir.src" fetch --quiet --depth 1 --filter=blob:none origin "$want_mathml"
+	git -C "$mathml_dir.src" checkout --quiet --detach FETCH_HEAD
+	got=$(git -C "$mathml_dir.src" rev-parse HEAD)
+	if [ "$got" != "$want_mathml" ]; then
+		rm -rf "$mathml_dir.src" "$mathml_dir.partial"
+		printf 'mathml-core: checked out %s, pinned %s. Nothing was kept.\n' "$got" "$want_mathml" >&2
+		exit 1
+	fi
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		cp "$mathml_dir.src/$path" "$mathml_dir.partial/$file"
+	done < "$mathml_manifest"
+	rm -rf "$mathml_dir.src"
+	if ! mathml_verify "$mathml_dir.partial"; then
+		rm -rf "$mathml_dir.partial"
+		printf 'mathml-core: the source does not hash as pinned. Nothing was kept. Raising the pin is a deliberate edit of tools/css/MATHML_COMMIT and MATHML_SHA256.\n' >&2
+		exit 1
+	fi
+	rm -rf "$mathml_dir"
+	mv "$mathml_dir.partial" "$mathml_dir"
 fi
 
 # ---- the @webref/css package, the second reading of the same data -------------------------------------------------

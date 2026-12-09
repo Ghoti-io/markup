@@ -68,7 +68,7 @@ extern "C" {
  *
  * ## The rules of the CSS modules
  *
- * Several CSS modules state user-agent rules of their own that the Rendering section does not repeat: the `::marker` rule of CSS Lists 3 among them. They are one more sheet,
+ * Several CSS modules state user-agent rules of their own that the Rendering section does not repeat: the `::marker` rule of CSS Lists 3 and the global view transition style sheet of CSS View Transitions 2 among them. They are one more sheet,
  * GMARK_CSS_HTML_UA_CSS_MODULES, written from the pinned drafts by the same generator, with namespaces of its own (it styles HTML and SVG elements, and `::marker` of any element). It
  * is separate so that the standard sheet stays what the Standard says; a caller that renders HTML registers both, and one that renders SVG alone may register this one. Neither
  * sheet has a rule the other contradicts, so the order of the two registrations does not matter. The documentation (documentation/formats/css-html-ua-sheet.md) lists every

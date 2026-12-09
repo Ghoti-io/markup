@@ -158,7 +158,7 @@ def read_inventory(path):
 
 def block_after(name, text, at):
     """The CSS of the first code block after offset `at`."""
-    m = re.compile(r"<pre\b[^>]*>(.*?)</pre>|^```css\n(.*?)^```", re.S | re.M).search(text, at)
+    m = re.compile(r"<pre\b[^>]*>(.*?)</pre>|^[ \t]*```css\n(.*?)^[ \t]*```", re.S | re.M).search(text, at)
     if not m or text.count("\n", at, m.start()) > 12:
         raise Refusal("%s: no code block follows the sentence of a rule" % name)
     css = re.sub(r"<!--.*?-->", "", m.group(1) or m.group(2), flags=re.S)
