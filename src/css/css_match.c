@@ -858,7 +858,19 @@ int css_scroll_button_slot(const GMARK_CSS_Simple * s, const GMARK_CSS_Flow * fl
   return -1;
 }
 
+unsigned css_pe_effective(const GMARK_CSS_Simple * s) {
+  /* Compatibility Standard, "Pseudo-element aliases": "::-webkit-input-placeholder" is a legacy selector alias of "::placeholder", and getComputedStyle() "resolves to the same
+     pseudo-element as ::placeholder". It is written as it was (both pinned browsers keep it), and it is the pseudo-element ::placeholder for what it matches and applies to. */
+  if (s->pseudo == GMARK_CSS_SEL_PE_WEBKIT_ANY && s->name.length == 25 && memcmp(s->name.data, "-webkit-input-placeholder", 25) == 0) {
+    return GMARK_CSS_SEL_PE_PLACEHOLDER;
+  }
+  return s->pseudo;
+}
+
 static bool same_pe(const struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * a, const GMARK_CSS_Simple * b) {
+  if (css_pe_effective(a) == GMARK_CSS_SEL_PE_PLACEHOLDER && css_pe_effective(b) == GMARK_CSS_SEL_PE_PLACEHOLDER && (a->pseudo != b->pseudo || a->name.length != b->name.length)) {
+    return a->string_count == b->string_count;   /* the alias and the name it stands for: the same pseudo-element */
+  }
   if (a->pseudo == GMARK_CSS_SEL_PE_SCROLL_BUTTON_FN && b->pseudo == a->pseudo) {
     static const GMARK_CSS_Flow initial = {GMARK_CSS_WRITING_MODE_HORIZONTAL_TB, GMARK_CSS_DIRECTION_LTR, GMARK_CSS_TEXT_ORIENTATION_MIXED};
     const GMARK_CSS_Flow * flow = ctx->request_flow ? ctx->request_flow : &initial;

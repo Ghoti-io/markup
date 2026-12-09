@@ -633,6 +633,11 @@ bool css_computed_is_list_item(const GMARK_CSS_Computed_Style * style, GMARK_CSS
   return false;
 }
 
+bool css_computed_marker_inside(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id list_style_position) {
+  const GMARK_CSS_Value * root = style && list_style_position ? gmark_css_computed_root(style, list_style_position) : NULL;
+  return root && root->kind == GMARK_CSS_VAL_KEYWORD && root->text.length == 6 && memcmp(root->text.data, "inside", 6) == 0;
+}
+
 /// The pseudo-elements whose `content` has `none` for its computed initial value. For ::before and ::after (`every` false) a `normal` is `none`: both browsers answer so
 /// (css/css-content/computed-value.html: "initial computed value of content for elements is not none", where the pseudo-element's is). For the `::marker` of what is not a list item
 /// (`every` true) every value is: "Marker boxes only exist for list items: on any other element, the ::marker pseudo-element's content property must compute to none" (CSS Lists 3).
@@ -701,6 +706,7 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
     ro.starting_style = options->starting_style;
     ro.call = options->container_call;
     ro.flow = options->pseudo_flow;
+    ro.marker_inside = css_computed_marker_inside(parent, context->pid[CSS_P_LIST_STYLE_POSITION]);
     st = gmark_css_rules_collect(options->rules, options->match, element, options->pseudo, b->set, &ro, &rr);
     b->work += rr.work;
     if (st != GMARK_CSS_OK) {

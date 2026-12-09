@@ -1,0 +1,18 @@
+# tools/css/check-pseudo-applies-to.py: every property of the pinned data whose "Applies to" names a pseudo-element, and what src/css/css_pseudo_apply.c does with it.
+# Five tab-separated columns:
+#  1 property       as the pinned data names it (`--*` for the custom properties)
+#  2 quote          a text of the "Applies to" that the pinned data (webref's appliesTo or the draft's Applies to line) says of it
+#  3 what is done   the library's rule, in words
+#  4 evidence file  a file of this repository
+#  5 evidence text  a text the file contains: the unit test that shows the rule, or the line of the table that makes it
+# A property found with no line, a line whose property or quote the pinned data no longer says, and evidence that is gone fail the gate.
+--*	all elements and all pseudo-elements	A custom property applies to every pseudo-element, including the ones with a restricted list (css_pseudo_applies returns true for a custom property first of all)	src/css/css_pseudo_apply.c	GMARK_CSS_PROP_CUSTOM
+content	tree-abiding pseudo-elements	Denied on ::first-line and ::first-letter (not tree-abiding), listed for ::marker, applied on ::before, ::after and ::placeholder (a tree-abiding pseudo-element: Chromium applies it, Firefox does not, css-content decides)	src/css/css_pseudo_apply.c	css-content: "tree-abiding pseudo-elements"
+copy-into	but not ::first-line or ::first-letter	Denied on ::first-line and ::first-letter, applied on every other pseudo-element (::marker included, by its own Applies to)	tests/unit/test_cssom_computed.cpp	APropertyThatNamesThePseudoElementsItAppliesToIsKeptToThem
+flow-into	but not pseudo-elements	Applied to no pseudo-element at all	tests/unit/test_cssom_computed.cpp	APropertyThatNamesThePseudoElementsItAppliesToIsKeptToThem
+initial-letter	inside ::marker boxes	Applied on ::first-letter and on a ::marker whose originating element has list-style-position inside; denied on ::first-line, ::placeholder and an outside marker	tests/unit/test_cssom_computed.cpp	TheInitialLetterPropertiesApplyToAMarkerThatIsInside
+initial-letter-align	inside ::marker boxes	Applied on ::first-letter and on an inside ::marker (the inherited property is told apart from an outside marker in css_pseudo_applies); denied on ::first-line and ::placeholder	tests/unit/test_cssom_computed.cpp	TheInitialLetterPropertiesApplyToAMarkerThatIsInside
+initial-letter-wrap	inside ::marker boxes	Applied on ::first-letter and on an inside ::marker; denied on ::first-line and ::placeholder	tests/unit/test_cssom_computed.cpp	TheInitialLetterPropertiesApplyToAMarkerThatIsInside
+link-parameters	all elements and pseudo-elements	Applied on every pseudo-element, ::marker included (it is not inherited, and the marker rule would otherwise deny it)	tests/unit/test_cssom_computed.cpp	APropertyThatNamesThePseudoElementsItAppliesToIsKeptToThem
+string-set	but not pseudo-elements	Applied to no pseudo-element at all	tests/unit/test_cssom_computed.cpp	APropertyThatNamesThePseudoElementsItAppliesToIsKeptToThem
+user-select	optionally to the ::before and ::after	Applied on ::before and ::after, denied on ::first-line, ::first-letter, ::marker and ::placeholder where both browsers leave it unapplied (tools/conformance/css_pseudo_answers.jsonl)	tests/unit/test_cssom_computed.cpp	EXPECT_EQ(read("::before", "user-select"), "none")

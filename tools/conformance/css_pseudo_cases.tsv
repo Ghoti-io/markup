@@ -144,3 +144,15 @@ object-fit	cover
 scroll-behavior	smooth
 appearance	button
 accent-color	rgb(10, 20, 30)
+initial-letter	2 3
+initial-letter-align	hanging
+initial-letter-wrap	all
+baseline-shift	5px
+dominant-baseline	hanging
+text-box-trim	trim-both
+baseline-source	last
+inline-sizing	stretch
+text-box-edge	text alphabetic
+alignment-baseline	hanging
+line-fit-edge	text
+text-box	trim-both

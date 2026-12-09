@@ -699,6 +699,7 @@ static const struct { int slot; const char * name; } well_known[] = {
   {CSS_P_COLOR, "color"}, {CSS_P_MATH_DEPTH, "math-depth"}, {CSS_P_MATH_STYLE, "math-style"}, {CSS_P_TEXT_ALIGN_ALL, "text-align-all"},
   {CSS_P_ALL, "all"}, {CSS_P_UNICODE_BIDI, "unicode-bidi"}, {CSS_P_COLOR_SCHEME, "color-scheme"}, {CSS_P_CUSTOM, "--*"}, {CSS_P_ANIMATION_NAME, "animation-name"},
   {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"}, {CSS_P_BOX_ORIENT, "-webkit-box-orient"}, {CSS_P_CONTINUE, "continue"},
+  {CSS_P_LIST_STYLE_POSITION, "list-style-position"},
 };
 
 /// The property of a name, 0 if there is none.

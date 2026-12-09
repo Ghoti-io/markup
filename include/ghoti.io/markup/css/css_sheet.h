@@ -434,6 +434,11 @@ typedef struct {
   /** The flow (`writing-mode`, `direction`, `text-orientation`) of the originating element of the pseudo-element asked for, which says which button `::scroll-button(up)` and
    *  `::scroll-button(block-start)` are (gmark_css_selector_match_in_flow()). NULL: the initial values, `horizontal-tb` and `ltr`. Not copied; it must outlive the call. */
   const GMARK_CSS_Flow * flow;
+  /** With `::marker`: the originating element's `list-style-position` is `inside`. Of the properties that Lists 3 does not list, CSS Inline 3 makes `initial-letter`,
+   *  `initial-letter-align` and `initial-letter-wrap` apply to "inside ::marker boxes" and to no other marker, so a declaration of them on the `::marker` of an element whose
+   *  `list-style-position` is not `inside` is left out of the candidates. false (the default) is the initial value, `outside`. gmark_css_style_compute() sets it from the style of
+   *  the originating element. */
+  bool marker_inside;
 } GMARK_CSS_Rules_Collect_Options;
 
 /**

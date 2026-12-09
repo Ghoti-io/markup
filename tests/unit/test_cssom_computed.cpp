@@ -250,6 +250,78 @@ TEST(CssomComputed, APropertyThatDoesNotApplyToAPseudoElementIsLeftOutOfItsCasca
   EXPECT_EQ(read("#a", "::before", "position"), "absolute") << "the other pseudo-elements have every property";
 }
 
+/* Inline 3, "Applicability": "the 'initial-letter' property applies not just to the CSS-defined ::first-letter pseudo-element, but also to list-style-position/inside-positioned ::marker
+   pseudo-elements", and the "Applies to" line of 'initial-letter', 'initial-letter-align' and 'initial-letter-wrap' ends in "and inside ::marker boxes". Lists 3 lists the properties that
+   "actually apply to a marker box" and says "UAs may either treat such properties as not applying", and expects that "future specifications will extend this list": Inline 3 is that, so
+   it decides, for the markers that are inside and for no other. */
+TEST(CssomComputed, TheInitialLetterPropertiesApplyToAMarkerThatIsInside) {
+  Cs m("<!DOCTYPE html><html><head><style>"
+       "li { initial-letter-align: ideographic; initial-letter-wrap: all; }"
+       "li::marker { initial-letter: 3 2; initial-letter-align: hanging; initial-letter-wrap: first; }"
+       "#in { list-style-position: inside; }"
+       "</style></head><body><ul><li id=in>a</li><li id=out>b</li></ul></body></html>");
+  auto read = [&](const char * element, const char * pseudo, const char * property) {
+    Decl d = m.computed(element, pseudo);
+    return get(d.d, property);
+  };
+  EXPECT_EQ(read("#in", "::marker", "initial-letter"), "3 2") << "inside: it applies";
+  EXPECT_EQ(read("#in", "::marker", "initial-letter-align"), "hanging");
+  EXPECT_EQ(read("#in", "::marker", "initial-letter-wrap"), "first");
+  EXPECT_EQ(read("#out", "::marker", "initial-letter"), "normal") << "outside: it does not, and the value of a property that is not inherited is the initial one";
+  EXPECT_EQ(read("#out", "::marker", "initial-letter-align"), "ideographic") << "the two that are inherited take the list item's";
+  EXPECT_EQ(read("#out", "::marker", "initial-letter-wrap"), "all");
+  EXPECT_EQ(read("#out", nullptr, "initial-letter"), "normal") << "and an element's own is its own";
+  EXPECT_EQ(read("#in", "::marker", "initial-letter-align"), "hanging");
+}
+
+/* CSS Pseudo-Elements 4, "Placeholder Pseudo-element": "All properties that apply to the ::first-line pseudo-element also apply to the ::placeholder pseudo-element, except those defined in
+   CSS-INLINE-3", and its own Issue that authors want text-align (both browsers apply it, so it does). The Compatibility Standard makes ::-webkit-input-placeholder the same pseudo-element. */
+TEST(CssomComputed, ThePlaceholderTakesTheFirstLinePropertiesWithoutThoseOfInline3) {
+  Cs m("<!DOCTYPE html><html><head><style>"
+       "#p::placeholder { color: red; text-align: right; line-height: 3; initial-letter: 2; position: absolute; }"
+       "#q::-webkit-input-placeholder { color: blue; }"
+       "</style></head><body><input id=p placeholder=x><input id=q placeholder=y></body></html>");
+  auto read = [&](const char * element, const char * property) {
+    Decl d = m.computed(element, "::placeholder");
+    return get(d.d, property);
+  };
+  EXPECT_EQ(read("#p", "color"), "rgb(255, 0, 0)");
+  EXPECT_EQ(read("#p", "text-align"), "right");
+  EXPECT_EQ(read("#p", "line-height"), "normal") << "a property of Inline 3 does not apply, so the input's own is inherited";
+  EXPECT_EQ(read("#p", "initial-letter"), "normal");
+  EXPECT_EQ(read("#p", "position"), "static") << "a property that does not apply to ::first-line does not apply to ::placeholder";
+  EXPECT_EQ(read("#q", "color"), "rgb(0, 0, 255)") << "the legacy name is the same pseudo-element";
+}
+
+/* The properties whose own "Applies to" names pseudo-elements (tools/conformance/CSS_PSEUDO_APPLIES_TO): string-set ("all elements, but not pseudo-elements") and flow-into ("All elements, but not
+   pseudo-elements such as ::first-line, ::first-letter, ::before or ::after") apply to no pseudo-element; copy-into ("all elements and pseudo-elements, but not ::first-line or ::first-letter")
+   to the others; link-parameters ("all elements and pseudo-elements") to every one; user-select ("optionally to the ::before and ::after") is left on both. */
+TEST(CssomComputed, APropertyThatNamesThePseudoElementsItAppliesToIsKeptToThem) {
+  Cs m("<!DOCTYPE html><html><head><style>"
+       "#a, #a::before, #a::first-line, #a::first-letter, #a::marker { string-set: t 'x'; flow-into: f element; copy-into: c element; link-parameters: param(--a); }"
+       "#a::before { content: 'y'; user-select: none; }"
+       "#a { display: list-item; }"
+       "</style></head><body><div id=a>text</div></body></html>");
+  auto read = [&](const char * pseudo, const char * property) {
+    Decl d = m.computed("#a", pseudo);
+    return get(d.d, property);
+  };
+  EXPECT_NE(read(nullptr, "string-set"), "none") << "the element has them";
+  EXPECT_NE(read(nullptr, "flow-into"), "none");
+  EXPECT_NE(read(nullptr, "copy-into"), "none");
+  EXPECT_NE(read(nullptr, "link-parameters"), "none");
+  for (const char * pe : {"::before", "::first-line", "::first-letter", "::marker"}) {
+    EXPECT_EQ(read(pe, "string-set"), "none") << pe;
+    EXPECT_EQ(read(pe, "flow-into"), "none") << pe;
+    EXPECT_NE(read(pe, "link-parameters"), "none") << pe;
+  }
+  EXPECT_NE(read("::before", "copy-into"), "none");
+  EXPECT_NE(read("::marker", "copy-into"), "none");
+  EXPECT_EQ(read("::first-line", "copy-into"), "none");
+  EXPECT_EQ(read("::first-letter", "copy-into"), "none");
+  EXPECT_EQ(read("::before", "user-select"), "none") << "optionally, and the browsers do";
+}
+
 /* Color 4: a named color "computes to the corresponding sRGB color" and `currentcolor` "computes to itself", whose used value is the element's color. */
 TEST(CssomComputed, ANamedColorIsItsSrgbColorAndCurrentcolorIsTheElementsColor) {
   Cs m("<!DOCTYPE html><html><head><style>"

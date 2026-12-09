@@ -16,12 +16,12 @@
 #
 # You should have received a copy of the GNU Lesser General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Hold the properties that src/css/css_pseudo_apply.c says apply to ::first-line, ::first-letter and ::marker to what the two browsers recorded.
+"""Hold the properties that src/css/css_pseudo_apply.c says apply to ::first-line, ::first-letter, ::marker (outside and inside) and ::placeholder to what the two browsers recorded.
 
     check-pseudo-apply.py <runner> [--controls]
 
 <runner> is the runner of the scoring interpreter (build/css-cssom-script-runner). For every case of tools/conformance/css_pseudo_answers.jsonl (written by
-tools/oracle/css_pseudo_record.py) and each of the three pseudo-elements, the library is asked what `getComputedStyle(element, pseudo)` answers for the property with the case's
+tools/oracle/css_pseudo_record.py) and each of the subjects of the record (tools/oracle/css_pseudo_record.py: the five of them, `::marker` once with an outside and once with an inside list item), the library is asked what `getComputedStyle(element, pseudo)` answers for the property with the case's
 declaration on the pseudo-element and without it; the property *applies* when the two differ, as it is recorded for the browsers. Where Chromium and Firefox agree, the library has
 to agree, unless the line of tools/conformance/CSS_PSEUDO_SERVED says the served text decides otherwise (it quotes the sentence, which the gate looks up in the pinned draft). Where
 they differ, the served text decides and the library may do either; a case on which the library does not parse the value at all is a fault of the case, not an answer.
@@ -39,8 +39,13 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CONF = os.path.join(ROOT, 'tools', 'conformance')
-PSEUDOS = ('::first-line', '::first-letter', '::marker')
 sys.path.insert(0, CONF)
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'oracle'))
+import css_pseudo_record as rec_tool   # the subjects of the record: the key of each, the pseudo-element asked of getComputedStyle() and the element
+
+PSEUDOS = rec_tool.PSEUDOS
+SUBJECTS = {k: (p, t) for k, p, t in rec_tool.SUBJECTS}
+N = len(PSEUDOS)
 
 
 def esc(s):
@@ -91,7 +96,7 @@ def library_answers(runner, rows):
                 answers[(int(f[2]), t)] = (f[3], f[4] if len(f) > 4 else '')
     for k in range(len(rows)):
         for j, ps in enumerate(PSEUDOS):
-            i = k * 3 + j
+            i = k * N + j
             out[(k, ps)] = tuple(value_of(answers.get((i, t))) for t in range(4))
     return out
 
@@ -116,24 +121,24 @@ def single(rows, t):
     body = []
     for k, r in enumerate(rows):
         for j, ps in enumerate(PSEUDOS):
-            i = k * 3 + j
-            css.append('#e%d%s { %s: %s }' % (i, ps, r['property'], r['value']))
+            i = k * N + j
+            pe, template = SUBJECTS[ps]
+            css.append('#e%d%s { %s: %s }' % (i, pe, r['property'], r['value']))
             css.append('#v%d { %s: %s }' % (i, r['property'], r['value']))
-            tagname = 'li' if ps == '::marker' else 'div'
             for tag in ('e', 'b', 'v', 'w'):
-                body.append('<%s id="%s%d">text</%s>' % (tagname, tag, i, tagname))
+                body.append(template.replace('text text text', 'text') % ('%s%d' % (tag, i)))
     html = '<!DOCTYPE html><html><head><title>t</title><style>%s</style></head><body><ul>%s</ul></body></html>' % ('\n'.join(css), ''.join(body))
     ops = ['O\tscript\t%d' % len(html), 'O\tdoc\t%d' % len(html)]
     n = 0
     for k, r in enumerate(rows):
         for j, ps in enumerate(PSEUDOS):
-            i = k * 3 + j
+            i = k * N + j
             prop = camel(r['property'])
-            tag, pse = [('e', ps), ('b', ps), ('v', ''), ('w', '')][t]
+            tag, pse = [('e', SUBJECTS[ps][0]), ('b', SUBJECTS[ps][0]), ('v', ''), ('w', '')][t]
             n += 1
             ops += ['O\ttest\t%d\t%s' % (i, esc('%s %s' % (ps, r['property']))), 'O\telem\tx%d\tsel\tdoc\t#%s%d' % (n, tag, i), 'O\tgcs\ts%d\tx%d\t%s' % (n, n, pse),
                     'O\tsattr\tr%d\ts%d\t%s' % (n, n, prop), 'O\tassert_equals\tr:r%d\ts:@@@\t' % n, 'O\tcleanup', 'O\tend']
-    return 'P\tpseudo.html\t0\t%d\nH\t%s\n%s\n' % (len(rows) * 3, esc(html), '\n'.join(ops))
+    return 'P\tpseudo.html\t0\t%d\nH\t%s\n%s\n' % (len(rows) * N, esc(html), '\n'.join(ops))
 
 
 def applies(rec, engine, ps):
@@ -148,6 +153,8 @@ def check(rows, lib, served, drafts_text, layout=None):
     used = set()
     for k, r in enumerate(rows):
         for ps in PSEUDOS:
+            if (ps, r['property']) in rec_tool.NOT_A_CASE:
+                continue   # the subject's own element already has the value (css_pseudo_record.NOT_A_CASE)
             c, f = applies(r, 'chromium', ps), applies(r, 'firefox', ps)
             if c is None or f is None:
                 out.append('RECORD: %s %s has no answer of %s' % (ps, r['property'], 'chromium' if c is None else 'firefox'))

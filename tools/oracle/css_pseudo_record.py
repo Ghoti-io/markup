@@ -16,7 +16,7 @@
 #
 # You should have received a copy of the GNU Lesser General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Record which properties Chromium and Firefox apply to ::first-line, ::first-letter and ::marker.
+"""Record which properties Chromium and Firefox apply to ::first-line, ::first-letter, ::marker (outside and inside) and ::placeholder.
 
     css_pseudo_record.py [--cases FILE] [--out FILE] [--check]
 
@@ -44,7 +44,19 @@ CASES = os.path.join(ROOT, "tools", "conformance", "css_pseudo_cases.tsv")
 OUT = os.path.join(ROOT, "tools", "conformance", "css_pseudo_answers.jsonl")
 DRIVER = os.path.join(HERE, "containers", "cssprop", "pseudo_driver.mjs")
 ENGINES = ("chromium", "firefox")
-PSEUDOS = ("::first-line", "::first-letter", "::marker")
+# The cases of the record: a key (what the record and tools/css/check-pseudo-apply.py call it), the pseudo-element asked of getComputedStyle(), and the element it is asked of.
+# `::marker (inside)` is the marker of a list item whose `list-style-position` is `inside`, which is where CSS Inline 3 makes initial-letter apply to a marker.
+SUBJECTS = (
+    ("::first-line", "::first-line", '<div id="%s">text text text</div>'),
+    ("::first-letter", "::first-letter", '<div id="%s">text text text</div>'),
+    ("::marker", "::marker", '<li id="%s">text text text</li>'),
+    ("::marker (inside)", "::marker", '<li id="%s" style="list-style-position: inside">text text text</li>'),
+    ("::placeholder", "::placeholder", '<input id="%s" placeholder="text text text">'),
+)
+PSEUDOS = tuple(k for k, _, _ in SUBJECTS)
+# A case that is no case for a subject: the subject's own element already has the value (an input is `inline-block`, the list item of `::marker (inside)` is `inside`), so declaring it
+# changes nothing and there is nothing to compare. tools/css/check-pseudo-apply.py skips these pairs and says how many.
+NOT_A_CASE = frozenset({("::placeholder", "display"), ("::marker (inside)", "list-style-position")})
 PER_DOCUMENT = 40
 
 
@@ -65,8 +77,9 @@ def load_cases(path):
     return cases
 
 
-def document(batch, pseudo):
-    """One document: for each case an element (a list item for ::marker) with the rule that declares the property on its pseudo-element."""
+def document(batch, subject):
+    """One document: for each case an element (see SUBJECTS) with the rule that declares the property on its pseudo-element."""
+    _key, pseudo, template = subject
     rules = []
     body = []
     queries = []
@@ -75,11 +88,11 @@ def document(batch, pseudo):
         rules.append("#%s%s { %s: %s }" % (eid, pseudo, prop, value))
         bid = "b%d" % k
         for i in (eid, bid):
-            body.append('<li id="%s">text text text</li>' % i if pseudo == "::marker" else '<div id="%s">text text text</div>' % i)
+            body.append(template % i)
         queries.append([eid, [prop], pseudo])
         queries.append([bid, [prop], pseudo])
     text = "<!doctype html><html><head><title>t</title><style>%s</style></head><body>%s</body></html>" % (
-        html.escape("\n".join(rules), quote=False), ("<ul>%s</ul>" % "".join(body)) if pseudo == "::marker" else "".join(body))
+        html.escape("\n".join(rules), quote=False), ("<ul>%s</ul>" % "".join(body)) if template.startswith("<li") else "".join(body))
     return {"mode": "h", "text": text, "queries": queries}
 
 
@@ -97,9 +110,9 @@ def run(argv, data):
 
 def ask(engine, cases):
     jobs = []
-    for pseudo in PSEUDOS:
+    for subject in SUBJECTS:
         for i in range(0, len(cases), PER_DOCUMENT):
-            jobs.append((pseudo, cases[i:i + PER_DOCUMENT]))
+            jobs.append((subject, cases[i:i + PER_DOCUMENT]))
     docs = [document(b, p) for p, b in jobs]
     data = "".join(json.dumps(d, ensure_ascii=False) + "\n" for d in docs).encode("utf-8")
     inner = ["sh", "-c", 'cd /opt/cssprop && exec node "%s" %s light' % (DRIVER, engine)]
@@ -107,7 +120,8 @@ def ask(engine, cases):
     if len(rows) != len(docs):
         raise SystemExit("css_pseudo_record: %s answered %d documents to %d" % (engine, len(rows), len(docs)))
     out = {}
-    for (pseudo, batch), answers in zip(jobs, rows):
+    for (subject, batch), answers in zip(jobs, rows):
+        pseudo = subject[0]
         for j in range(0, len(answers), 2):
             (_, prop, with_pseudo), (_, prop2, base) = answers[j], answers[j + 1]
             if prop != prop2:

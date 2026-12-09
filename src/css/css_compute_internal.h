@@ -133,7 +133,7 @@ enum {
   CSS_P_WRITING_MODE = 0, CSS_P_DIRECTION, CSS_P_TEXT_ORIENTATION, CSS_P_FONT_FAMILY, CSS_P_FONT_STYLE, CSS_P_FONT_WEIGHT,
   CSS_P_FONT_WIDTH, CSS_P_FONT_SIZE, CSS_P_FONT_SIZE_ADJUST, CSS_P_LINE_HEIGHT, CSS_P_FLOAT, CSS_P_POSITION, CSS_P_DISPLAY,
   CSS_P_COLOR, CSS_P_MATH_DEPTH, CSS_P_MATH_STYLE, CSS_P_TEXT_ALIGN_ALL, CSS_P_ALL, CSS_P_UNICODE_BIDI, CSS_P_COLOR_SCHEME, CSS_P_CUSTOM, CSS_P_OVERFLOW_X, CSS_P_OVERFLOW_Y,
-  CSS_P_ANIMATION_NAME, CSS_P_CONTENT, CSS_P_BOX_ORIENT, CSS_P_CONTINUE,
+  CSS_P_ANIMATION_NAME, CSS_P_CONTENT, CSS_P_BOX_ORIENT, CSS_P_CONTINUE, CSS_P_LIST_STYLE_POSITION,
   CSS_P_COUNT
 };
 
@@ -368,6 +368,10 @@ bool css_st_cq_available(css_state * st);
 
 /// Whether the computed `display` (the property `display`; 0: false) of the style has the list-item flag, which is what makes its element have a marker box (CSS Lists 3).
 bool css_computed_is_list_item(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id display);
+
+/// Whether the computed `list-style-position` (the property `list-style-position`; 0: false) of the style is `inside`: the style is the one of the originating element of a `::marker`,
+/// and CSS Inline 3 makes `initial-letter` apply to the markers that are inside (css_pseudo_apply.c). A NULL style is the initial value, `outside`.
+bool css_computed_marker_inside(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id list_style_position);
 
 /// Whether the style computation of these options is of a document in quirks mode: the match context's mode where the caller gave one, else the options' own.
 bool css_style_options_quirks(const GMARK_CSS_Style_Options * options);

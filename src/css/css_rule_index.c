@@ -1509,6 +1509,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
   }
   ctx->request_flow = pseudo && options ? options->flow : NULL;   /* a pointer of the caller's: no other call of the context sees it */
   w.starting_style = options && options->starting_style;
+  const bool marker_inside = options && options->marker_inside;
   w.res = res;
   GMARK_CSS_Condition_Call local_call;
   gmark_css_condition_call_init(&local_call);
@@ -1622,7 +1623,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
   unsigned asked = 0;
   if (w.request) {
     const GMARK_CSS_Compound * pc = &w.request->compounds[0];
-    asked = (unsigned)pc->simples[pc->simple_count - 1].pseudo;
+    asked = css_pe_effective(&pc->simples[pc->simple_count - 1]);
   }
   for (size_t i = 0; i < w.nhits && st == GMARK_CSS_OK; i++) {
     if (i > 0 && w.hits[i].number == w.hits[i - 1].number && w.hits[i].run == w.hits[i - 1].run) {
@@ -1636,7 +1637,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       const sheet_decl * d = &run->decls[j];
       if (asked && !d->custom) {
         GMARK_CSS_Property_Info pi;
-        if (gmark_css_registry_property_info(x->registry, d->pv.property, &pi) && !css_pseudo_applies(asked, &pi)) {
+        if (gmark_css_registry_property_info(x->registry, d->pv.property, &pi) && !css_pseudo_applies(asked, &pi, marker_inside)) {
           continue;
         }
       }

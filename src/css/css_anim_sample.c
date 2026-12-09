@@ -110,6 +110,7 @@ typedef struct {
   GMARK_CSS_Property_Id id_timing, id_composition;
   GMARK_CSS_Easing * linear;            ///< The `linear` easing function: the keyframe-specific easing of a keyframe made from the underlying value, and of one that gave none.
   unsigned asked_pseudo;
+  bool marker_inside;                   ///< The originating element's `list-style-position` is `inside` (css_pseudo_apply.c).
   GMARK_CSS_Compute_Result * failure;   ///< What the compute that failed said (the style's result carries it: which callback or property was missing).
   key * keys;
   size_t nkeys, capkeys;
@@ -185,7 +186,7 @@ static bool animatable(const sampler * s, GMARK_CSS_Property_Id id) {
   if (pi.animation == GMARK_CSS_ANIM_NOT_ANIMATABLE) {
     return false;
   }
-  return !s->asked_pseudo || css_pseudo_applies(s->asked_pseudo, &pi);
+  return !s->asked_pseudo || css_pseudo_applies(s->asked_pseudo, &pi, s->marker_inside);
 }
 
 typedef GMARK_CSS_Status (*longhand_fn)(sampler * s, void * user, GMARK_CSS_Property_Id id, const char * name, size_t n);
@@ -1689,7 +1690,7 @@ static unsigned asked_pseudo(const GMARK_CSS_Selector_List * l) {
     return 0;
   }
   const GMARK_CSS_Compound * pc = &l->complex[0].compounds[0];
-  return pc->simple_count ? (unsigned)pc->simples[pc->simple_count - 1].pseudo : 0;
+  return pc->simple_count ? css_pe_effective(&pc->simples[pc->simple_count - 1]) : 0;
 }
 
 /// The declaration (a winner of the cascade) for a property is important: an animation does not override it.
@@ -2092,6 +2093,7 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
   s.base = base;
   s.rollback = rollback;
   s.asked_pseudo = asked_pseudo(options->pseudo);
+  s.marker_inside = css_computed_marker_inside(parent, cc->pid[CSS_P_LIST_STYLE_POSITION]);
   s.failure = failure;
   const GMARK_CSS_Property_Id name_id = gmark_css_registry_find_property(s.reg, "animation-name", 14);
   const bool named = an && an->keyframes && name_id && gmark_css_block_find(base, name_id, NULL, 0, NULL);
@@ -2499,6 +2501,7 @@ GMARK_CSS_Status css_transition_sample(const GMARK_CSS_Compute_Context * cc, con
   s.parent = parent;
   s.base = base;
   s.asked_pseudo = asked_pseudo(options->pseudo);
+  s.marker_inside = css_computed_marker_inside(parent, cc->pid[CSS_P_LIST_STYLE_POSITION]);
   s.failure = failure;
   GMARK_CSS_Declaration_Block * out_block = NULL;
   GMARK_CSS_Status st = GMARK_CSS_OK;
