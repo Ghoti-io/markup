@@ -62,6 +62,8 @@ struct Boxes {
 
 /* The interface's `user` is the document's, so the test's table is found through a global, as a caller with a table of its own would keep it. */
 Boxes * g_boxes = nullptr;
+/* whether the conditions object of a Page is given the tree; the document has it either way */
+bool g_conditions_tree = true;
 
 bool Boxes::box(void *, GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Pseudo, GMARK_CSS_Container_Metrics * out) {
   g_boxes->asked++;
@@ -86,7 +88,7 @@ struct Page : Cs {
       ci.content_box = &Boxes::box;
     }
     GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
-    co.element_interface = gmark_css_markup_interface(page->adapter);
+    co.element_interface = g_conditions_tree ? gmark_css_markup_interface(page->adapter) : nullptr;
     co.container = &ci;
     EXPECT_EQ(gmark_css_conditions_new(R(), &co, &conditions), GMARK_CSS_OK);
     EXPECT_EQ(gmark_cssom_document_set_conditions(d(), conditions, nullptr), GMARK_CSS_OK);
@@ -559,6 +561,23 @@ TEST(CssomContainerUnits, TheReportOutlivesTheComputeContext) {
     EXPECT_EQ(report(p.d()).size(), lines.size());
   }
   gmark_css_compute_context_free(mine);
+}
+
+/* A conditions object need not be given the tree for a document to answer with it: the document walks its own, for a `@container` rule, a unit in a feature value of one, a unit in a style, and
+   an `@container` rule of a function body. */
+TEST(CssomContainerUnits, TheDocumentsTreeServesAConditionsObjectWithout) {
+  for (const bool given : {true, false}) {
+    g_conditions_tree = given;
+    Page p(html("#o { container-type: size } #c { container-type: size; width: 400px } @container (width > 40cqw) { #t { --rule: yes } }"
+                "@function --f() { result: no; @container (width > 1px) { result: yes } } #t { --body: --f(); width: 1cqw }",
+        "<div id=o><div id=c><div id=t></div></div></div>"));
+    g_conditions_tree = true;
+    p.size("#o", 800, 600);
+    p.size("#c", 400, 300);
+    EXPECT_EQ(p.of("#t", "--rule"), "yes") << given;
+    EXPECT_EQ(p.of("#t", "--body"), "yes") << given;
+    EXPECT_EQ(p.of("#t", "width"), "4px") << given;
+  }
 }
 
 /* The cache is bounded; a style of an ancestor that was evicted must not stop the ancestor being a container. */

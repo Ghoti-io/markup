@@ -70,9 +70,9 @@ css_cq_subject css_cq_subject_set(css_cq_subject subject);
 /**
  * The size of the query container on an axis, with the cases a computation tells apart: SIZE; NO_CONTAINER (none qualifies, or the one
  * that does has no principal box); FAILED (a container qualifies and the conditions have no `content_box` callback, or the search itself failed). `reader` is the element that reads, for the
- * dependency report.
+ * dependency report. `iface` is the tree the search walks: the one of the evaluation that reads the unit, which is not always the conditions object's.
  */
-css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle reader, GMARK_CSS_Element_Handle element,
+css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle reader, GMARK_CSS_Element_Handle element,
     bool from_element, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name);
 
 /**

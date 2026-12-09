@@ -635,7 +635,7 @@ static void cq_init(css_cq_ctx * cq, const GMARK_CSS_Conditions * c, GMARK_CSS_C
 static css_cq_unit_answer cq_size_cb(void * user, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name) {
   css_cq_ctx * cq = user;
   /* the container's own query container is a container the element reads too (and is kept with the answer of the condition) */
-  return css_cq_unit_size(cq->c, cq->call, cq->subject, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, axis, px, status, name);
+  return css_cq_unit_size(cq->c, cq->call, cq->iface, cq->subject, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, axis, px, status, name);
 }
 
 /// A feature value was read along the container's inline or block axis (`cqi`, `cqb`): its writing mode is part of the answer.
@@ -1023,7 +1023,7 @@ GMARK_CSS_Status gmark_css_conditions_evaluate_container(const GMARK_CSS_Conditi
   return st;
 }
 
-css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element,
+css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle subject, GMARK_CSS_Element_Handle element,
     bool from_element, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name) {
   GMARK_CSS_Condition_Call local;
   if (!call) {
@@ -1043,7 +1043,7 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
     for (size_t guard = 0; guard < ((size_t)1 << 24); guard++) {
       GMARK_CSS_Element_Handle a = NULL;
       GMARK_CSS_Container_Pseudo ap = GMARK_CSS_CONTAINER_NO_PSEUDO;
-      const GMARK_CSS_Status found = css_cq_resolve(c, call, c->iface, cur, from, NULL, 0, MQC_SIZE, &a, &ap);
+      const GMARK_CSS_Status found = css_cq_resolve(c, call, iface, cur, from, NULL, 0, MQC_SIZE, &a, &ap);
       if (found != GMARK_CSS_OK) {
         *status = found;
         *name = call->detail ? call->detail : "container.size";
@@ -1054,7 +1054,7 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
         break;
       }
       css_cq_ctx cq;
-      cq_init(&cq, c, call, a, ap, c->iface, subject);
+      cq_init(&cq, c, call, a, ap, iface, subject);
       const bool horizontal = axis == GMARK_CSS_CONTAINER_WIDTH;
       const bool contained = (cq.types & GMARK_CSS_CONTAINER_TYPE_SIZE) || horizontal == cq.inline_horizontal;
       if (contained) {
@@ -1120,7 +1120,7 @@ GMARK_CSS_Status gmark_css_container_environment_size(const GMARK_CSS_Conditions
   GMARK_CSS_Status status = GMARK_CSS_OK;
   const char * name = NULL;
   double size = 0.0;
-  const css_cq_unit_answer answer = css_cq_unit_size(c, call, element, element, from_element, axis, &size, &status, &name);
+  const css_cq_unit_answer answer = css_cq_unit_size(c, call, c->iface, element, element, from_element, axis, &size, &status, &name);
   if (answer == CSS_CQ_UNIT_FAILED) {
     return status;
   }

@@ -566,6 +566,15 @@ GMARK_CSS_Status gmark_cssom_computed_failure(const GMARK_CSSOM_Document * docum
 
 /* ---- computing ---------------------------------------------------------------------------------------------------------------------------------------- */
 
+/// The document's conditions object as the document evaluates with it: its own element interface where the object was made without one, as the cascade walks the tree for a `@container` rule.
+/// Read, never retained or released. core->conditions is not NULL.
+static void document_conditions_view(const css_core * core, GMARK_CSS_Conditions * view) {
+  memcpy(view, core->conditions, sizeof *view);
+  if (!view->iface) {
+    view->iface = core->config.element_interface;
+  }
+}
+
 static GMARK_CSS_Tristate environment_condition(void * user, GMARK_CSS_Condition_Kind kind, const GMARK_CSS_String * text, GMARK_CSS_Element_Handle element) {
   (void)element;
   const css_core * core = user;
@@ -577,7 +586,12 @@ static GMARK_CSS_Tristate environment_condition(void * user, GMARK_CSS_Condition
 static GMARK_CSS_Status environment_condition_status(void * user, GMARK_CSS_Condition_Kind kind, const GMARK_CSS_String * text, GMARK_CSS_Element_Handle element, GMARK_CSS_Tristate * answer,
     const char ** detail) {
   css_core * core = user;
-  return gmark_css_conditions_condition_element(core->conditions, kind, text, element, core->cs ? &core->cs->call : NULL, answer, detail);
+  if (!core->conditions) {
+    return gmark_css_conditions_condition_element(NULL, kind, text, element, NULL, answer, detail);
+  }
+  GMARK_CSS_Conditions view;
+  document_conditions_view(core, &view);
+  return gmark_css_conditions_condition_element(&view, kind, text, element, core->cs ? &core->cs->call : NULL, answer, detail);
 }
 
 /// The context in use: the caller's, or one the document makes from the registry, the default environment and the element interface.
@@ -917,17 +931,14 @@ static css_cq_unit_answer document_unit_size(void * user, const GMARK_CSS_Comput
     return CSS_CQ_UNIT_NOT_MINE;
   }
   GMARK_CSS_Conditions view;
-  memcpy(&view, core->conditions, sizeof view);   /* read, never retained or released */
-  if (!view.iface) {
-    view.iface = core->config.element_interface;
-  }
+  document_conditions_view(core, &view);
   GMARK_CSS_Condition_Call * call = &core->cs->call;
   if (!view.container.computed_style) {
     view.fallback_style = unit_container_style;
     view.fallback_user = core;
     call = &core->cs->unit_call;
   }
-  return css_cq_unit_size(&view, call, element, element, from_element, axis, px, status, name);
+  return css_cq_unit_size(&view, call, view.iface, element, element, from_element, axis, px, status, name);
 }
 
 const css_cq_resolver * css_computed_cq_begin(css_core * core) {

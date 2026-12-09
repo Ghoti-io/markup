@@ -105,6 +105,7 @@ struct Doc {
   bool give_content_box = true;
   bool give_scroll = true;
   bool give_style = true;
+  bool give_element_interface = true; ///< The conditions object is made with the tree; the rule index and the match context have it either way.
   bool starting_style = false;
   size_t max_container_requests = 0; ///< 0: the default.
   GMARK_CSS_Status status = GMARK_CSS_OK;
@@ -194,7 +195,7 @@ struct Doc {
     GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
     co.media = &env;
     co.container = &ci;
-    co.element_interface = &iface;
+    co.element_interface = give_element_interface ? &iface : nullptr;
     if (max_container_requests) {
       co.max_container_requests = max_container_requests;
     }

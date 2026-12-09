@@ -156,6 +156,42 @@ TEST(CssContainerUnitsInQueries, ASearchThatFailsFailsTheEvaluation) {
   }
 }
 
+/* The cascade walks the tree it matches in, so a conditions object needs no element interface for a rule's condition, and the search for a unit in a feature value is part of that evaluation.
+   What walks from the conditions object alone says it cannot. */
+TEST(CssContainerUnitsInQueries, TheSearchForAUnitWalksTheTreeOfTheEvaluation) {
+  for (const bool given : {true, false}) {
+    Doc d;
+    d.give_element_interface = given;
+    const int outer = d.add(0, "div", "o");
+    const int container = d.add(outer, "div", "c");
+    const int child = d.add(container, "div", "t");
+    d.own[outer] = "container-type: size";
+    d.own[container] = "container-type: size";
+    d.boxes[outer] = {800, 600};
+    d.boxes[container] = {400, 300};
+    d.sheets.push_back("@container (width > 40cqw) { #t { color: rgb(1, 2, 3) } } @container (width > calc(60cqi + 1px)) { #t { background-color: rgb(1, 2, 3) } }");
+    d.build();
+    ASSERT_EQ(d.status, GMARK_CSS_OK) << given << " " << d.last_name;
+    EXPECT_EQ(d.get(child, "color"), "rgb(1, 2, 3)") << given << ": 400px is more than 40% of 800px";
+    EXPECT_NE(d.get(child, "background-color"), "rgb(1, 2, 3)") << given << ": and not more than 60% of it";
+    GMARK_CSS_Container_Query * q = nullptr;
+    ASSERT_EQ(gmark_css_container_parse("(width > 1px)", 13, nullptr, &q, nullptr), GMARK_CSS_OK);
+    GMARK_CSS_Condition_Call call;
+    gmark_css_condition_call_init(&call);
+    bool matches = false;
+    const GMARK_CSS_Status want = given ? GMARK_CSS_OK : GMARK_CSS_E_UNSUPPORTED;
+    EXPECT_EQ(gmark_css_conditions_evaluate_container(d.cond, q, synth::Tree::H(child), false, &call, &matches), want);
+    if (!given) {
+      EXPECT_STREQ(call.detail, "element_interface");
+    }
+    double px = 0;
+    bool found = false;
+    EXPECT_EQ(gmark_css_container_environment_size(d.cond, &call, synth::Tree::H(child), GMARK_CSS_CONTAINER_WIDTH, &px, &found), want);
+    gmark_css_condition_call_free(&call);
+    gmark_css_media_list_free(q);
+  }
+}
+
 TEST(CssContainerParse, SerializationIsCanonicalAndAFixedPoint) {
   EXPECT_EQ(serialized("card (min-width:400px) and (max-width:  900px)"), "card (min-width: 400px) and (max-width: 900px)");
   EXPECT_EQ(serialized("(INLINE-SIZE > 10px), NAME"), "(inline-size > 10px), NAME");
