@@ -27,7 +27,7 @@ function-scope-style-attribute-in-the-document	css_style.c	      keys.names_cont
 function-scope-cascade-drops-the-context	css_cascade.c	        k->group, k->names);	        k->group, 0);	scope
 mixin-scope-parent-tree-not-visible	cssom_index.c	  bool visible = scope == w->scope || (scope->is_document && !w->scope->is_document);	  bool visible = scope == w->scope;	scope,mixinscope
 mixin-scope-home-not-the-applying-tree	cssom_snapshot.c	  if (st == GMARK_CSS_OK && home) {\n    st = gmark_css_function_set_home(scan->set, context);\n  }	  if (st == GMARK_CSS_OK && home && context == 0) {\n    st = gmark_css_function_set_home(scan->set, context);\n  }	scope
-sibling-function-outer-tree-sees-the-siblings	css_substitute.c	  if (context < css_block_tree_context(st->block)) {	  if (0 && context < css_block_tree_context(st->block)) {	scope
+sibling-function-outer-tree-sees-the-siblings	css_substitute.c	  if (context < (st->block ? css_block_tree_context(st->block) : st->element_context)) {	  if (0 && context < (st->block ? css_block_tree_context(st->block) : st->element_context)) {	scope
 scope-root-host-not-a-candidate	css_rule_index.c	      up = ctx->iface.containing_host(ctx->iface.user, root);	      up = NULL;	sheet
 scope-pseudo-class-never-the-host	css_match.c	(scoped && s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && s->pseudo == GMARK_CSS_SEL_PC_SCOPE)	(0 && scoped && s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && s->pseudo == GMARK_CSS_SEL_PC_SCOPE)	sheet
 scope-pseudo-class-host-in-every-compound	css_match.c	    const bool scoped = ctx->scope == element;	    const bool scoped = true;	sheet

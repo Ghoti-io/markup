@@ -5817,7 +5817,7 @@ GMARK_CSS_Status css_st_sibling_in(css_state * st, bool index, uint32_t context,
      trees." A declaration of a tree above the element's (a `::part()` rule) cannot see the tree the element is in, so the function is the text's 0 (GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW: the
      pinned page tree-counting/tree-scoped-sibling-function.html and both browsers answer 1). A declaration of a tree below (`:host`, `::slotted()`) or of the element's own counts as usual.
      Contexts are numbered so that a tree is nested only in one below it: a rule of another tree that reaches the element is above it when its context is the smaller. */
-  if (context < css_block_tree_context(st->block)) {
+  if (context < (st->block ? css_block_tree_context(st->block) : st->element_context)) {
     *out = GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW;
     return GMARK_CSS_OK;
   }

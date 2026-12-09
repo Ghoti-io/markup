@@ -331,6 +331,7 @@ typedef struct {
   uint16_t all_assumed;           ///< Those behind what was substituted into a pending `all`.
   uint32_t random_index;          ///< The random functions of the value being computed so far (the key of `auto` has it).
   uint32_t decl_context;          ///< The context of the tree scope whose names the declaration being computed refers to (GMARK_CSS_Declaration_Item::context): what a tree-counting function is a reference of.
+  uint32_t element_context;       ///< With no block, the context of the tree the element is in, as css_block_tree_context() says it of a block (a range operand of a style query: css_computed_range_operand()).
   int force_scheme;               ///< While the initial values are probed: 1 makes the used color scheme light, 2 dark, whatever the element and the environment say; else 0.
   bool probing;                   ///< Making the initial values: reads of the style are not traps.
   bool read_only;                 ///< An initial value is being computed for a property of a style that exists (the pipeline's, gmark_css_computed_is_initial()): the algorithms must not write the style.
@@ -466,9 +467,10 @@ bool css_unit_reads_flow(GMARK_CSS_Unit unit);
 /// Set the flag of this thread that says a root-relative unit was made into a length, and return what it was: what a `style()` query asks to know of the computations it makes.
 bool css_root_unit_swap(bool seen);
 /// css_sub_range_value() against a finished style, `element` its element and `of_pseudo` whether it is a pseudo-element's: an operand of a `style()` range, computed as the query container's.
-/// `*assumed` receives the font metrics it was made from that nothing measured.
-GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, const char * text, size_t length, css_range_operand * op,
-    bool * ok, uint16_t * assumed);
+/// `decl_context` and `element_context` are what a tree-counting function in it compares (css_state::decl_context, css_state::element_context). `*assumed` receives the font metrics it was made
+/// from that nothing measured.
+GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, uint32_t decl_context, uint32_t element_context,
+    const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed);
 /// The environment's font query for this element (its computed font properties so far), or the root's.
 void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q);
 

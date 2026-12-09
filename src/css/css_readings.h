@@ -165,6 +165,12 @@
  * is in, and so counts as the only one. The decision rule puts the pinned text first, so it is 0 and the page's test is a `served-text` exception of the script gate; the previous reading was 1 and
  * did not follow the rule (a function that is 1-indexed returning 0 is the text's own answer for a reference that fails). Used by css_st_sibling_in() in css_substitute.c; held by the test
  * CssomSiblingFunctionScope.ARuleOfAnOuterTreeSeesNoSiblingsOfAnElementOfAnInnerOne and by the line of tools/conformance/CSS_CSSOM_SCRIPT_SERVED for the page.
+ *
+ * The same answer is given where the element is the content slot of a `details` (a declaration on `::details-content`, and a `::details-content` query container): Values 5 resolves the functions
+ * "for that real element", which is in the user-agent shadow tree of the `details`, below every style sheet. Chromium 156 answers the slot's place among the children of that shadow root (2) in
+ * both; Firefox 158 answers 2 in a container query and the `details`' own place in a declaration. And in a container query (css_container.c, tree_count_cb()) whose container is in a shadow tree
+ * below the rule's tree. Held by CssomContainerQueryVar.ATreeCountingFunctionOfTheContentSlotOfADetailsIsAReferenceIntoAShadowTree and
+ * CssomSiblingFunctionScope.AContainerQueryCountsTheContainerOnlyFromItsOwnTreeOrATreeBelow.
  */
 #define GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW 0
 

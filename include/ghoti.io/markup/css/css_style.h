@@ -302,8 +302,8 @@ typedef struct {
   size_t style_attribute_text_length;
   /** The context (GMARK_CSS_Cascade_Entry::context) of the tree scope the element is in, when the caller knows it and the style rules (`rules`) do not: a shadow tree that has no sheet of its own
    *  is not in the rule index, and its elements are still in it. 0 (the default) is the document's, and then the index is asked about the element's tree scope. It decides which tree an
-   *  element's `style` attribute belongs to, for the names it refers to (`@function`), and what a tree-counting function in a declaration of an outer tree is (1: the outer tree sees no siblings
-   *  of an element of the inner one). Appended after the fields above. */
+   *  element's `style` attribute belongs to, for the names it refers to (`@function`), and what a tree-counting function in a declaration of an outer tree is (0: the outer tree's reference fails to
+   *  match an element of the inner one, CSS Values 5). Appended after the fields above. */
   uint32_t tree_context;
   /** With GMARK_CSS_STYLE_HTML_PRESENTATIONAL_HINTS: what the element interface cannot say (css_html_hints.h), or NULL for nothing. Not copied. Appended after the fields above. */
   const GMARK_CSS_HTML_Hint_Options * html_hints;

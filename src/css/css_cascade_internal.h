@@ -201,6 +201,10 @@ GMARK_CSS_Status css_block_add_pending(GMARK_CSS_Declaration_Block * block, GMAR
 void css_block_set_tree_context(GMARK_CSS_Declaration_Block * block, uint32_t context);
 uint32_t css_block_tree_context(const GMARK_CSS_Declaration_Block * block);
 
+/// The tree context of the content slot of a `details` (`::details-content`): an element of the user-agent shadow tree of the `details`, a tree below every tree a style sheet is in, so a
+/// tree-counting function of any rule that reaches it is a reference that fails to match (css_st_sibling_in()).
+#define CSS_TREE_CONTEXT_USER_AGENT_SHADOW UINT32_MAX
+
 /// The names context (GMARK_CSS_Declaration_Item::context) of the declarations a block got after `mark` (css_block_mark() before they were added): a caller that writes the declarations of another tree
 /// scope's rule into a block (the keyframes of a shadow tree's `@keyframes`) says whose names they refer to.
 size_t css_block_mark(const GMARK_CSS_Declaration_Block * block);

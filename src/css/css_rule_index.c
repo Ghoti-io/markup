@@ -1281,13 +1281,15 @@ static bool add_hit(walk * w, const placed * pl, uint32_t ei, const sheet_record
   return true;
 }
 
-/// Whether some condition of an `@container` node is true for the container it selects for the element. False also when the evaluation fails, with `w->status` set.
-static bool container_node_true(walk * w, const sheet_cond * c) {
+/// Whether some condition of an `@container` node is true for the container it selects for the element. False also when the evaluation fails, with `w->status` set. The tree of the sheet
+/// is the tree of the condition's tree-counting functions.
+static bool container_node_true(walk * w, const placed * pl, const sheet_cond * c) {
   bool any = false;
+  const css_cq_rule_tree tree = {pl->g->scope, pl->g->context};
   for (size_t k = 0; c->list && k < c->list->in.root_count && !any; k++) {
     GMARK_CSS_Tristate t = GMARK_CSS_TRI_FALSE;
     const css_cq_querier querier = {w->element, w->element, w->pseudo != NULL, w->pseudo};
-    const GMARK_CSS_Status st = css_cq_eval_root(w->x->cond, w->call, &w->ctx->iface, &c->list->in, c->list->in.roots[k], &querier, w->from_element, &t);
+    const GMARK_CSS_Status st = css_cq_eval_root(w->x->cond, w->call, &w->ctx->iface, &c->list->in, c->list->in.roots[k], &querier, w->from_element, &tree, &t);
     if (st != GMARK_CSS_OK) {
       w->status = st;
       ires(w->res, st, w->call->detail ? w->call->detail : "condition", st == GMARK_CSS_E_UNSUPPORTED ? "a container query needs something the container interface lacks" : NULL);
@@ -1303,12 +1305,12 @@ static bool chain_containers_hold(walk * w, const placed * pl, uint32_t node) {
   const sheet_cond * conds = pl->sheet->conds;
   for (; node; node = conds[node - 1].parent) {
     const sheet_cond * c = &conds[node - 1];
-    if (c->kind == SCK_CONTAINER && !container_node_true(w, c)) {
+    if (c->kind == SCK_CONTAINER && !container_node_true(w, pl, c)) {
       return false;
     }
     if (c->unless) {
       /* "If one of them is true, the conditions of all following conditional group rules in the chain evaluate to false": unknown is not true */
-      if (container_node_true(w, &conds[c->unless - 1]) || w->status != GMARK_CSS_OK) {
+      if (container_node_true(w, pl, &conds[c->unless - 1]) || w->status != GMARK_CSS_OK) {
         return false;
       }
     }

@@ -42,6 +42,7 @@
 
 #include <string.h>
 
+#include "css_cascade_internal.h"
 #include "css_compute_internal.h"
 #include "css_container_internal.h"
 #include "css_container_reads.h"
@@ -137,6 +138,13 @@ static GMARK_CSS_Status compute_decl(css_cq_ctx * cq, const char * name, size_t 
   }
   GMARK_CSS_Property_Outcome outcome = GMARK_CSS_PROP_RESULT_INVALID;
   st = gmark_css_block_add_text(block, name, nlen, value, vlen, false, NULL, &outcome, NULL);
+  if (st == GMARK_CSS_OK) {
+    /* the declaration is the rule's: its names are of the rule's tree, and a tree-counting function in it is a reference of that tree to the container (css_cq_tree_contexts()) */
+    uint32_t decl = 0, element = 0;
+    st = css_cq_tree_contexts(cq, &decl, &element);
+    css_block_set_context_since(block, 0, decl);
+    css_block_set_tree_context(block, element);
+  }
   if (st != GMARK_CSS_OK) {
     gmark_css_block_free(block);
     if (st == GMARK_CSS_E_UNSUPPORTED) {
@@ -461,8 +469,12 @@ static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t 
     char * t = NULL;
     size_t tl = 0;
     st = gmark_css_custom_value_text(cv, &so, &t, &tl);
+    uint32_t decl = 0, element = 0;
     if (st == GMARK_CSS_OK) {
-      st = css_computed_range_operand(cq->style, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, t, tl, op, ok, &cq->assumed);
+      st = css_cq_tree_contexts(cq, &decl, &element);
+    }
+    if (st == GMARK_CSS_OK) {
+      st = css_computed_range_operand(cq->style, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, decl, element, t, tl, op, ok, &cq->assumed);
       if (st == GMARK_CSS_E_UNSUPPORTED) {
         *unknown = true;
         st = GMARK_CSS_OK;

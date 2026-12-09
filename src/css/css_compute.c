@@ -1523,8 +1523,8 @@ GMARK_CSS_Status gmark_css_computed_is_initial_status(const GMARK_CSS_Computed_S
   return status;
 }
 
-GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, const char * text, size_t length, css_range_operand * op,
-    bool * ok, uint16_t * assumed) {
+GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, uint32_t decl_context, uint32_t element_context,
+    const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed) {
   css_state st;
   state_init(&st, style->cc, NULL);
   st.style = (GMARK_CSS_Computed_Style *)style; /* finished: read, never written */
@@ -1535,6 +1535,8 @@ GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * sty
   st.quirks = style->quirks;
   st.pseudo = of_pseudo;
   st.of_pseudo = of_pseudo;
+  st.decl_context = decl_context;
+  st.element_context = element_context;
   /* a `cq*` unit is read from the container's own query container (for a pseudo-element, its element too), as it is in a declaration of the container */
   const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, of_pseudo});
   /* the one querying is the container, not the pseudo-element a style is being made of */

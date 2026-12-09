@@ -34,11 +34,13 @@
 
 #include <string.h>
 
+#include "css_cascade_internal.h"
 #include "css_compute_internal.h"
 #include "css_container_internal.h"
 #include "css_container_reads.h"
 #include "css_cq_unit.h"
 #include "css_element_internal.h"
+#include "css_readings.h"
 
 /* ---- the info of a computed style ----------------------------------------------------------------------------- */
 
@@ -283,8 +285,8 @@ static GMARK_CSS_Status cache_put(struct GMARK_CSS_Condition_Call_Internal * ci,
   return GMARK_CSS_OK;
 }
 
-static size_t rhash(const void * container, uint8_t pseudo, size_t serial, uint32_t root) {
-  return phash(container, (uint32_t)((uint64_t)serial * 0x9e3779b1u) ^ (uint32_t)((uint64_t)serial >> 32) ^ (root * 0x85ebca6bu) ^ ((uint32_t)pseudo * 0xc2b2ae35u));
+static size_t rhash(const void * container, uint8_t pseudo, size_t serial, uint32_t root, uint32_t tree) {
+  return phash(container, (uint32_t)((uint64_t)serial * 0x9e3779b1u) ^ (uint32_t)((uint64_t)serial >> 32) ^ (root * 0x85ebca6bu) ^ ((uint32_t)pseudo * 0xc2b2ae35u) ^ (tree * 0x27d4eb2fu));
 }
 
 static GMARK_CSS_Status results_grow(struct GMARK_CSS_Condition_Call_Internal * ci) {
@@ -296,7 +298,7 @@ static GMARK_CSS_Status results_grow(struct GMARK_CSS_Condition_Call_Internal * 
   for (size_t i = 0; i < ci->results_cap; i++) {
     const cq_result_entry * e = &ci->results[i];
     if (e->serial) {
-      size_t j = rhash(e->container, e->pseudo, e->serial, e->root) & (ncap - 1);
+      size_t j = rhash(e->container, e->pseudo, e->serial, e->root, e->tree) & (ncap - 1);
       while (n[j].serial) {
         j = (j + 1) & (ncap - 1);
       }
@@ -309,22 +311,22 @@ static GMARK_CSS_Status results_grow(struct GMARK_CSS_Condition_Call_Internal * 
   return GMARK_CSS_OK;
 }
 
-static const cq_result_entry * results_get(const struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint8_t pseudo, size_t serial, uint32_t root) {
+static const cq_result_entry * results_get(const struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint8_t pseudo, size_t serial, uint32_t root, uint32_t tree) {
   if (!ci->results_cap) {
     return NULL;
   }
-  for (size_t j = rhash(container, pseudo, serial, root) & (ci->results_cap - 1);; j = (j + 1) & (ci->results_cap - 1)) {
+  for (size_t j = rhash(container, pseudo, serial, root, tree) & (ci->results_cap - 1);; j = (j + 1) & (ci->results_cap - 1)) {
     const cq_result_entry * e = &ci->results[j];
     if (!e->serial) {
       return NULL;
     }
-    if (e->container == container && e->pseudo == pseudo && e->serial == serial && e->root == root) {
+    if (e->container == container && e->pseudo == pseudo && e->serial == serial && e->root == root && e->tree == tree) {
       return e;
     }
   }
 }
 
-static GMARK_CSS_Status results_put(struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint8_t pseudo, size_t serial, uint32_t root, uint8_t result,
+static GMARK_CSS_Status results_put(struct GMARK_CSS_Condition_Call_Internal * ci, const void * container, uint8_t pseudo, size_t serial, uint32_t root, uint32_t tree, uint8_t result,
     uint32_t side_start, uint32_t side_n, uint16_t assumed) {
   if ((ci->results_used + 1) * 2 > ci->results_cap) {
     const GMARK_CSS_Status st = results_grow(ci);
@@ -332,11 +334,11 @@ static GMARK_CSS_Status results_put(struct GMARK_CSS_Condition_Call_Internal * c
       return st;
     }
   }
-  size_t j = rhash(container, pseudo, serial, root) & (ci->results_cap - 1);
+  size_t j = rhash(container, pseudo, serial, root, tree) & (ci->results_cap - 1);
   while (ci->results[j].serial) {
     j = (j + 1) & (ci->results_cap - 1);
   }
-  ci->results[j] = (cq_result_entry){container, pseudo, serial, root, result, side_start, side_n, assumed};
+  ci->results[j] = (cq_result_entry){container, pseudo, serial, root, tree, result, side_start, side_n, assumed};
   ci->results_used++;
   return GMARK_CSS_OK;
 }
@@ -631,8 +633,9 @@ GMARK_CSS_Status css_cq_note_root(css_cq_ctx * cq) {
 /* ---- the evaluation context --------------------------------------------------------------------------------------- */
 
 static void cq_init(css_cq_ctx * cq, const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, GMARK_CSS_Element_Handle container, GMARK_CSS_Container_Pseudo container_pseudo,
-    const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle subject) {
+    const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle subject, const css_cq_rule_tree * rule) {
   memset(cq, 0, sizeof *cq);
+  cq->rule = rule;
   cq->subject = subject;
   cq->c = c;
   cq->call = call;
@@ -698,12 +701,62 @@ static bool unit_px_cb(void * user, GMARK_CSS_Unit unit, double * px, GMARK_CSS_
   return *status == GMARK_CSS_OK;
 }
 
-/// A tree-counting function in a feature value: the container element's siblings (Conditional 5, "Tree counting functions ... are evaluated against the container element"). A pseudo-element
-/// container has no answer here (the feature is unknown).
+/// Whether `e` is in the tree of the rule: the document's when `scope` is NULL, else the shadow tree whose handle it is.
+static GMARK_CSS_Status in_rule_tree(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle e, const void * scope, GMARK_CSS_Element_Handle * host, bool * in) {
+  *host = NULL;
+  GMARK_CSS_Status st = gmark_css_element_get_containing_host(iface, e, host, NULL);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (!*host) {
+    *in = scope == NULL;
+    return GMARK_CSS_OK;
+  }
+  const void * own = NULL;
+  st = gmark_css_element_get_tree_scope(iface, e, &own, NULL);
+  *in = st == GMARK_CSS_OK && scope != NULL && own == scope;
+  return st;
+}
+
+GMARK_CSS_Status css_cq_tree_contexts(const css_cq_ctx * cq, uint32_t * decl, uint32_t * element) {
+  *decl = cq->rule ? cq->rule->context : 0;
+  *element = *decl;
+  if (cq->container_pseudo == GMARK_CSS_CONTAINER_DETAILS_CONTENT) {
+    *element = CSS_TREE_CONTEXT_USER_AGENT_SHADOW;
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_Element_Interface * iface = cq->iface;
+  if (!cq->rule || !iface || !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST) || !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_TREE_SCOPE)) {
+    return GMARK_CSS_OK;
+  }
+  /* the container's tree is below the rule's when the rule's tree holds a host above it; it is the rule's own, or one above it or beside it, otherwise */
+  GMARK_CSS_Element_Handle e = cq->container;
+  bool in = false;
+  GMARK_CSS_Element_Handle host = NULL;
+  GMARK_CSS_Status st = in_rule_tree(iface, e, cq->rule->scope, &host, &in);
+  for (size_t guard = 0; st == GMARK_CSS_OK && !in && host && guard < ((size_t)1 << 24); guard++) {
+    e = host;
+    st = in_rule_tree(iface, e, cq->rule->scope, &host, &in);
+    if (st == GMARK_CSS_OK && in) {
+      *element = CSS_TREE_CONTEXT_USER_AGENT_SHADOW;
+    }
+  }
+  return st;
+}
+
+/// A tree-counting function in a feature value: the container element's siblings (Conditional 5, "Tree counting functions ... are evaluated against the container element"), a reference of the
+/// rule's tree (css_cq_tree_contexts(); one that fails to match is GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW, as in a declaration: css_st_sibling_in()).
 static bool tree_count_cb(void * user, bool index, double * value, GMARK_CSS_Status * status, const char ** detail) {
   css_cq_ctx * cq = user;
-  if (cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO) {
+  uint32_t decl = 0, element = 0;
+  *status = css_cq_tree_contexts(cq, &decl, &element);
+  if (*status != GMARK_CSS_OK) {
+    *detail = "tree_scope";
     return false;
+  }
+  if (decl < element) {
+    *value = GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW;
+    return true;
   }
   const GMARK_CSS_Element_Callback cb = index ? GMARK_CSS_ELEMENT_CB_SIBLING_INDEX : GMARK_CSS_ELEMENT_CB_SIBLING_COUNT;
   if (!cq->iface || !gmark_css_element_has(cq->iface, cb)) {
@@ -976,8 +1029,9 @@ uint32_t css_cq_read_kinds(uint32_t bits) {
 
 /// A container condition (one root of a list) for an element: the three-valued answer.
 GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface,
-    const struct GMARK_CSS_Media_List_Internal * list, uint32_t root, const css_cq_querier * querier, bool from_element, GMARK_CSS_Tristate * out) {
+    const struct GMARK_CSS_Media_List_Internal * list, uint32_t root, const css_cq_querier * querier, bool from_element, const css_cq_rule_tree * rule, GMARK_CSS_Tristate * out) {
   GMARK_CSS_Element_Handle element = querier->element;
+  const uint32_t tree = rule ? rule->context : CSS_CQ_NO_RULE_TREE;
   const mq_node * q = &list->nodes[root];
   *out = GMARK_CSS_TRI_FALSE;
   if ((q->flags & MQF_REPLACED) || (q->bits & MQC_UNKNOWN)) {
@@ -1002,7 +1056,7 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
     }
   }
   struct GMARK_CSS_Condition_Call_Internal * ci = call->internal;
-  const cq_result_entry * hit = results_get(ci, container, (uint8_t)cpseudo, list->serial, root);
+  const cq_result_entry * hit = results_get(ci, container, (uint8_t)cpseudo, list->serial, root, tree);
   if (hit) {
     const uint8_t memo = hit->result;
     const uint16_t assumed = hit->assumed;
@@ -1020,7 +1074,7 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
     return GMARK_CSS_OK;
   }
   css_cq_ctx cq;
-  cq_init(&cq, c, call, container, cpseudo, iface, element);
+  cq_init(&cq, c, call, container, cpseudo, iface, element, rule);
   GMARK_CSS_Tristate t = GMARK_CSS_TRI_UNKNOWN;
   call->container_evaluations++;
   css_cq_side_mark mark;
@@ -1037,7 +1091,7 @@ GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Cond
       return st;
     }
   }
-  st = results_put(ci, container, (uint8_t)cpseudo, list->serial, root, (uint8_t)t, side_start, side_n, cq.assumed);
+  st = results_put(ci, container, (uint8_t)cpseudo, list->serial, root, tree, (uint8_t)t, side_start, side_n, cq.assumed);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -1060,7 +1114,7 @@ GMARK_CSS_Status gmark_css_conditions_evaluate_container(const GMARK_CSS_Conditi
   const css_cq_querier querier = css_cq_querier_of(element, from_element);
   for (size_t i = 0; st == GMARK_CSS_OK && i < query->in.root_count && !any; i++) {
     GMARK_CSS_Tristate t = GMARK_CSS_TRI_FALSE;
-    st = css_cq_eval_root(c, call, c->iface, &query->in, query->in.roots[i], &querier, from_element, &t);
+    st = css_cq_eval_root(c, call, c->iface, &query->in, query->in.roots[i], &querier, from_element, NULL, &t);
     any = t == GMARK_CSS_TRI_TRUE;
   }
   if (st == GMARK_CSS_OK) {
@@ -1104,7 +1158,7 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
         break;
       }
       css_cq_ctx cq;
-      cq_init(&cq, c, call, a, ap, iface, subject);
+      cq_init(&cq, c, call, a, ap, iface, subject, NULL);
       const bool horizontal = axis == GMARK_CSS_CONTAINER_WIDTH;
       const bool contained = (cq.types & GMARK_CSS_CONTAINER_TYPE_SIZE) || horizontal == cq.inline_horizontal;
       if (contained) {

@@ -109,6 +109,7 @@ typedef struct {
   uint8_t pseudo;       ///< GMARK_CSS_Container_Pseudo of `container`.
   size_t serial;        ///< The serial of the list the root is of (0: the slot is empty); never an address, which a freed list leaves for the next one.
   uint32_t root;        ///< The node of the root query in that list.
+  uint32_t tree;        ///< The tree context of the rule the condition is of (css_cq_rule_tree), or CSS_CQ_NO_RULE_TREE: one list can be a rule of sheets in two trees, and a tree-counting function answers by it.
   uint8_t result;
   uint32_t side_start;  ///< The reads of other containers that evaluating the condition made (the call's `side` pool): what a later element that is answered from this entry reads too.
   uint32_t side_n;

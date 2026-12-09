@@ -784,6 +784,21 @@ static uint32_t element_tree_context(const GMARK_CSS_Style_Options * options, co
   return context;
 }
 
+/// The tree context a block of the element's (or pseudo-element's) declarations says the element is in, for its tree-counting functions (css_block_set_tree_context()): a `::details-content`
+/// is the content slot of the `details`, a real element of its user-agent shadow tree (Values 5: on an element-backed pseudo-element that is a real element they "resolve for that real element"),
+/// which every rule's reference fails to reach; another pseudo-element resolves against its ultimate originating element.
+static uint32_t block_tree_context(const GMARK_CSS_Style_Options * options, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
+  const GMARK_CSS_Selector_List * p = options->pseudo;
+  if (p && p->count == 1 && p->complex[0].compound_count == 1 && p->complex[0].compounds[0].simple_count) {
+    const GMARK_CSS_Compound * c = &p->complex[0].compounds[0];
+    const GMARK_CSS_Simple * s = &c->simples[c->simple_count - 1];
+    if (s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && s->pseudo == GMARK_CSS_SEL_PE_DETAILS_CONTENT) {
+      return CSS_TREE_CONTEXT_USER_AGENT_SHADOW;
+    }
+  }
+  return element_tree_context(options, iface, element);
+}
+
 /// `revert` in a keyframe (css_anim_internal.h, css_anim_rollback): the cascade of the same element again, with `name: revert` declared in the animation origin on top of everything, which the
 /// cascade rolls back to the value of the user and user-agent origins by its own rules (css_revert.c). The first cascade is sealed, so the candidates are collected anew; this is asked
 /// only when a keyframe holds a `revert`, once for each name in it.
@@ -851,7 +866,7 @@ static GMARK_CSS_Status style_roll_back(void * user, const char * name, size_t n
   if (st == GMARK_CSS_OK) {
     st = gmark_css_cascaded_to_block(cascaded, NULL, out);
     if (st == GMARK_CSS_OK) {
-      css_block_set_tree_context(*out, element_tree_context(r->options, r->iface, r->element));
+      css_block_set_tree_context(*out, block_tree_context(r->options, r->iface, r->element));
     }
   }
   gmark_css_cascaded_free(cascaded);
@@ -991,7 +1006,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
       fail(&b, st, NULL, 0, "the winners could not be made a block");
     }
     else {
-      css_block_set_tree_context(block, element_tree_context(options, iface, element));
+      css_block_set_tree_context(block, block_tree_context(options, iface, element));
     }
   }
   css_anim_untimed untimed, applied_by_animation;
