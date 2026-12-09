@@ -1055,6 +1055,7 @@ typedef struct {
   GMARK_CSS_Status status;
   bool starting_style;                  ///< Records under `@starting-style` take part.
   bool from_element;                    ///< The query container search begins with the element (a pseudo-element of it), not its parent.
+  const GMARK_CSS_Selector_List * pseudo; ///< The pseudo-element asked for, or NULL.
   GMARK_CSS_Condition_Call * call;      ///< The container cache.
   GMARK_CSS_Rule_Index_Result * res;
   bool outer_origins;                   ///< The document's rules are tested for an element of a shadow tree: only those of the user-agent and user origins and the presentational hints take part.
@@ -1287,7 +1288,8 @@ static bool chain_containers_hold(walk * w, const placed * pl, uint32_t node) {
     bool any = false;
     for (size_t k = 0; k < c->list->in.root_count && !any; k++) {
       GMARK_CSS_Tristate t = GMARK_CSS_TRI_FALSE;
-      const GMARK_CSS_Status st = css_cq_eval_root(w->x->cond, w->call, &w->ctx->iface, &c->list->in, c->list->in.roots[k], w->element, w->from_element, &t);
+      const css_cq_querier querier = {w->element, w->element, w->pseudo != NULL, w->pseudo};
+      const GMARK_CSS_Status st = css_cq_eval_root(w->x->cond, w->call, &w->ctx->iface, &c->list->in, c->list->in.roots[k], &querier, w->from_element, &t);
       if (st != GMARK_CSS_OK) {
         w->status = st;
         ires(w->res, st, w->call->detail ? w->call->detail : "condition", st == GMARK_CSS_E_UNSUPPORTED ? "a container query needs something the container interface lacks" : NULL);
@@ -1495,6 +1497,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     }
     w.request = &pseudo->complex[0];
     w.from_element = css_pseudo_queries_originating(pseudo, &ctx->iface, element);
+    w.pseudo = pseudo;
   }
   ctx->request_flow = pseudo && options ? options->flow : NULL;   /* a pointer of the caller's: no other call of the context sees it */
   w.starting_style = options && options->starting_style;

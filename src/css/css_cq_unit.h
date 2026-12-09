@@ -46,6 +46,27 @@ typedef enum {
   CSS_CQ_UNIT_FAILED        ///< It cannot be answered: `*status`, and `*name` for what is missing.
 } css_cq_unit_answer;
 
+/// Who asks for a query container: `reader` is the element the dependency report names, `element` the querying element of Conditional 5 (the container whose condition is being read, for a unit
+/// in a size feature), `of_pseudo` and `pseudo` which pseudo-element of it, as GMARK_CSS_Container_Interface::box_contains is told.
+typedef struct {
+  GMARK_CSS_Element_Handle reader;
+  GMARK_CSS_Element_Handle element;
+  bool of_pseudo;
+  const GMARK_CSS_Selector_List * pseudo;
+} css_cq_querier;
+
+/// The pseudo-element whose style is being made on this thread, by name: the computation below knows only that it is one. `element` NULL: none.
+typedef struct {
+  const void * element;
+  const GMARK_CSS_Selector_List * list;
+} css_cq_style_pseudo;
+
+/// Make `pseudo` the one of this thread and return the one it replaces, which the caller puts back.
+css_cq_style_pseudo css_cq_style_pseudo_set(css_cq_style_pseudo pseudo);
+
+/// The querier for the style of `element` being made (or for a call about it): `from_element` says the search begins with the element, which only a pseudo-element's does.
+css_cq_querier css_cq_querier_of(GMARK_CSS_Element_Handle element, bool from_element);
+
 typedef struct css_cq_resolver {
   /** `from_element`: the walk begins at `element` itself (the style is a pseudo-element's that may query its originating element), not at its parent. */
   css_cq_unit_answer (*size)(void * user, const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element, bool from_element, GMARK_CSS_Container_Axis axis, double * px,
@@ -69,10 +90,10 @@ css_cq_subject css_cq_subject_set(css_cq_subject subject);
 
 /**
  * The size of the query container on an axis, with the cases a computation tells apart: SIZE; NO_CONTAINER (none qualifies, or the one
- * that does has no principal box); FAILED (a container qualifies and the conditions have no `content_box` callback, or the search itself failed). `reader` is the element that reads, for the
- * dependency report. `iface` is the tree the search walks: the one of the evaluation that reads the unit, which is not always the conditions object's.
+ * that does has no principal box); FAILED (a container qualifies and the conditions have no `content_box` callback, or the search itself failed). The search begins above `querier->element`, or at
+ * it with `from_element`. `iface` is the tree the search walks: the one of the evaluation that reads the unit, which is not always the conditions object's.
  */
-css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle reader, GMARK_CSS_Element_Handle element,
+css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * conditions, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, const css_cq_querier * querier,
     bool from_element, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name);
 
 /**

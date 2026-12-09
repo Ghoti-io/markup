@@ -1131,6 +1131,8 @@ GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * conte
      be kept fails the computation, so that no style is handed out whose report is missing a line */
   css_cq_frame frame;
   css_cq_frame_begin(&frame, options ? options->container_call : NULL, element, options ? options->pseudo : NULL);
+  /* and who a size query of this computation is asked for, by name (GMARK_CSS_Container_Interface::box_contains) */
+  const css_cq_style_pseudo outer_pseudo = css_cq_style_pseudo_set((css_cq_style_pseudo){options && options->pseudo ? element : NULL, options ? options->pseudo : NULL});
   GMARK_CSS_Computed_Style * held = NULL;
   GMARK_CSS_Computed_Style ** target = frame.ci && out ? &held : out;
   for (unsigned pass = 1;; pass++) {
@@ -1140,6 +1142,7 @@ GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * conte
       break;
     }
   }
+  css_cq_style_pseudo_set(outer_pseudo);
   if (!css_cq_frame_end(&frame) && st == GMARK_CSS_OK) {
     gmark_css_computed_free(held);
     held = NULL;

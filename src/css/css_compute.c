@@ -1536,7 +1536,10 @@ GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * sty
   st.of_pseudo = of_pseudo;
   /* a `cq*` unit is read from the container's own query container (for a pseudo-element, its element too), as it is in a declaration of the container */
   const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, of_pseudo});
+  /* the one querying is the container, not the pseudo-element a style is being made of */
+  const css_cq_style_pseudo outer = css_cq_style_pseudo_set((css_cq_style_pseudo){NULL, NULL});
   const GMARK_CSS_Status status = css_sub_range_value(&st, text, length, op, ok);
+  css_cq_style_pseudo_set(outer);
   css_cq_subject_set(was);
   *assumed |= st.assumed;
   return status;
@@ -2722,7 +2725,15 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
     return result_done(result, GMARK_CSS_E_OOM);
   }
   const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, pseudo});
+  /* the computation of a `style()` query's value is the container's; any other keeps the pseudo-element the style is of */
+  css_cq_style_pseudo outer = {NULL, NULL};
+  if (query) {
+    outer = css_cq_style_pseudo_set(outer);
+  }
   GMARK_CSS_Status status = run_pipeline(&st);
+  if (query) {
+    css_cq_style_pseudo_set(outer);
+  }
   css_cq_subject_set(was);
   if (result) {
     result->work = st.work;

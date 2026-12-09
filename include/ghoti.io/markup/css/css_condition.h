@@ -249,7 +249,10 @@ GMARK_API void gmark_css_condition_call_reset(GMARK_CSS_Condition_Call * call);
 #define GMARK_CSS_CONTAINER_READ_STYLE 0x4u
 #define GMARK_CSS_CONTAINER_READ_UNIT 0x8u         ///< A `cq*` unit that resolved to a length for the element (also one in a size feature's value, which reads the container's own query container).
 #define GMARK_CSS_CONTAINER_READ_ANCHORED 0x10u    ///< An `anchored()` feature.
-#define GMARK_CSS_CONTAINER_READ_ALL 0x1fu         ///< Every kind above.
+/** The element asked the container interface's `box_contains` (css_container.h) whether this candidate's box contains its boxes, whatever the answer: a change of the box tree that changes that
+ *  answer makes it stale. A candidate that was refused has this kind alone. */
+#define GMARK_CSS_CONTAINER_READ_BOX_TREE 0x40u
+#define GMARK_CSS_CONTAINER_READ_ALL 0x5fu         ///< Every kind above.
 /** With the kinds that were asked for: the read is of a container the library could not name, so `container` is NULL, and the element is stale after a change of *any* container of these kinds. It
  *  stands for a callback of the caller (the environment's `container_size`, `condition`) that answered a container question without the library's answer (gmark_css_container_environment_size(),
  *  gmark_css_conditions_condition_element()), which is the one place the library cannot see what was read. */

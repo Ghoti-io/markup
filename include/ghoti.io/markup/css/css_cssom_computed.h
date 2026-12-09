@@ -70,6 +70,8 @@
  * container size queries on that axis"; for a pseudo-element the originating element is one, except `::scroll-marker-group` and `::scroll-button()`), reading `container-type` from the styles it
  * computes, and asks the `content_box` callback of the conditions object it evaluates with (GMARK_CSS_Conditions_Options::container) for that container's size: the same call that answers an
  * `@container (width > ...)` condition.
+ * - With a `box_contains` callback (GMARK_CSS_Container_Interface, "The box tree"), a container whose box does not contain the element's boxes is passed over the same way, for `@container` size
+ *   queries too.
  * - A container `content_box` returns `false` for has no principal box (`display: contents`, an inline box, a table row): it accepts no size queries, so the search goes on above it, as both
  *   browsers do. (An `@container` condition that selects it is unknown.)
  * - No eligible container: the small viewport of the environment, for that axis.

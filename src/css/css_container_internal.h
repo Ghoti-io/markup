@@ -33,6 +33,7 @@
 #include <ghoti.io/markup/macros.h>
 
 #include "css_condition_internal.h"
+#include "css_cq_unit.h"
 #include "css_media_internal.h"
 
 #ifdef __cplusplus
@@ -60,16 +61,17 @@ struct css_cq_ctx {
 typedef struct css_cq_ctx css_cq_ctx;
 
 /// The nearest inclusive ancestor of `start` (its parent's, with `from_element` false) that is a query container for the request; NULL if none. An ancestor may be a pseudo-element that holds
-/// the elements below it (`*pseudo`): the `::details-content` between a child of a `details` and the `details`.
+/// the elements below it (`*pseudo`): the `::details-content` between a child of a `details` and the `details`. A candidate of a size query whose box does not contain the querier's
+/// (GMARK_CSS_Container_Interface::box_contains) is passed over.
 GMARK_CSS_Status css_cq_resolve(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle start,
-    bool from_element, const char * name, size_t name_len, uint32_t mask, GMARK_CSS_Element_Handle * out, GMARK_CSS_Container_Pseudo * pseudo);
+    bool from_element, const char * name, size_t name_len, uint32_t mask, const css_cq_querier * querier, GMARK_CSS_Element_Handle * out, GMARK_CSS_Container_Pseudo * pseudo);
 
 /// The GMARK_CSS_CONTAINER_READ_* kinds a condition's MQC_* bits ask of its container.
 uint32_t css_cq_read_kinds(uint32_t bits);
 
 /// One condition (root) of a container list for an element, memoized by (container, root).
 GMARK_CSS_Status css_cq_eval_root(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const GMARK_CSS_Element_Interface * iface,
-    const struct GMARK_CSS_Media_List_Internal * list, uint32_t root, GMARK_CSS_Element_Handle element, bool from_element, GMARK_CSS_Tristate * out);
+    const struct GMARK_CSS_Media_List_Internal * list, uint32_t root, const css_cq_querier * querier, bool from_element, GMARK_CSS_Tristate * out);
 
 /**
  * `text` with its substitution functions replaced as on the query container (css_container_style.c): `*out` (released with gmark_css_serialize_buffer_free()) is what is left. `*known` false, and

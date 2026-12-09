@@ -938,7 +938,8 @@ static css_cq_unit_answer document_unit_size(void * user, const GMARK_CSS_Comput
     view.fallback_user = core;
     call = &core->cs->unit_call;
   }
-  return css_cq_unit_size(&view, call, view.iface, element, element, from_element, axis, px, status, name);
+  const css_cq_querier querier = css_cq_querier_of(element, from_element);
+  return css_cq_unit_size(&view, call, view.iface, &querier, from_element, axis, px, status, name);
 }
 
 const css_cq_resolver * css_computed_cq_begin(css_core * core) {
