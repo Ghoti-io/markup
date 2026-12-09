@@ -34,6 +34,7 @@
 
 #include "css_atrule_internal.h"
 #include "css_counter_style_internal.h"
+#include "css_import_layer.h"
 
 typedef struct {
   GMARK_CSS_Atrule * rule;
@@ -198,14 +199,22 @@ typedef struct {
   size_t pos;
   GMARK_CSS_Layer_Id layer;
   bool unresolved;
+  css_chain chain;   ///< The conditional rule chain of this list.
 } frame;
 
 static bool rname(const GMARK_CSS_Rule * r, const char * lit) {
   return css_ascii_ieq(&r->name, lit);
 }
 
-static bool group_name(const GMARK_CSS_Rule * r) {
-  return rname(r, "media") || rname(r, "supports") || rname(r, "when") || rname(r, "else") || rname(r, "container");
+/// A conditional group rule whose condition says whether the rules inside it are there.
+static bool condition_name(const GMARK_CSS_Rule * r) {
+  return rname(r, "media") || rname(r, "supports") || rname(r, "when") || rname(r, "else");
+}
+
+/// A group rule that does not constrain a name-defining rule inside it: a container query depends on the element (css-conditional-5), and `@scope` and `@starting-style` are about style
+/// rules (css-cascade-6: the names of at-rules are not scoped).
+static bool plain_group_name(const GMARK_CSS_Rule * r) {
+  return rname(r, "container") || rname(r, "scope") || rname(r, "starting-style");
 }
 
 static bool collected_kind(GMARK_CSS_Atrule_Kind k) {
@@ -389,11 +398,13 @@ static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree *
       sp--;
       continue;
     }
-    if (rule->kind != GMARK_CSS_RULE_AT) {
+    const int part = css_chain_part(rule);
+    if (!css_chain_enter(&top->chain, part) || rule->kind != GMARK_CSS_RULE_AT) {
       continue;
     }
     const bool layer = rname(rule, "layer");
-    const bool group = group_name(rule);
+    const bool conditional = condition_name(rule);
+    const bool group = conditional || plain_group_name(rule);
     if (layer || group) {
       if (layer && !rule->has_block) {
         bool ok;
@@ -401,7 +412,8 @@ static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree *
         status = declare_layers(s, rule, top->layer, false, &dummy, &ok);
         continue;
       }
-      if (!rule->has_block || rule->content_count == 0) {
+      /* an empty rule of a conditional rule chain holds or not like any other, which the rules after it in the chain depend on */
+      if (!rule->has_block || (rule->content_count == 0 && !(part && s->opt.conditions))) {
         if (layer && rule->has_block) {
           bool ok;
           GMARK_CSS_Layer_Id dummy = GMARK_CSS_LAYER_NONE;
@@ -411,7 +423,7 @@ static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree *
       }
       GMARK_CSS_Layer_Id inner = top->layer;
       bool unresolved = top->unresolved;
-      if (group) {
+      if (conditional) {
         if (s->opt.conditions) {
           /* the status variant: a rule whose condition could not be evaluated for want of memory is a failure, not a rule that does not hold */
           bool holds = false;
@@ -422,12 +434,15 @@ static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree *
           if (!holds) {
             continue;
           }
+          if (part) {
+            top->chain.taken = true;
+          }
         }
         else {
           unresolved = true;
         }
       }
-      else {
+      else if (layer) {
         bool ok;
         status = declare_layers(s, rule, top->layer, true, &inner, &ok);
         if (status != GMARK_CSS_OK || !ok) {

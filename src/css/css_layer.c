@@ -785,6 +785,7 @@ typedef struct {
   uint32_t layer;                          ///< The node new layers nest in.
   bool unresolved;                         ///< Inside a conditional rule the caller cannot evaluate.
   bool in_style;                           ///< Inside the block of a style rule (a nested group rule): a layer statement is not allowed here.
+  css_chain chain;                         ///< The conditional rule chain of this list.
 } frame;
 
 typedef struct {
@@ -797,6 +798,7 @@ typedef struct {
   size_t max_depth;
   bool imports_open;                       ///< No rule that closes the start of the sheet to @import has been seen at the top level.
   bool seen_import_or_namespace;           ///< An @import or @namespace rule has been seen at the top level.
+  bool every_branch;                       ///< Every rule of a conditional rule chain is entered.
   const GMARK_CSS_Component_Value * segs[MAX_SEGS];
 } walker;
 
@@ -854,12 +856,14 @@ static GMARK_CSS_Status declare_segs(walker * w, const GMARK_CSS_Rule * rule, ui
 }
 
 static bool conditional_name(const GMARK_CSS_String * name) {
-  return ci_equal(name, "media") || ci_equal(name, "supports") || ci_equal(name, "container") || ci_equal(name, "document") ||
-      ci_equal(name, "-moz-document") || ci_equal(name, "when") || ci_equal(name, "else");
+  return ci_equal(name, "media") || ci_equal(name, "supports") || ci_equal(name, "document") || ci_equal(name, "-moz-document") || ci_equal(name, "when") ||
+      ci_equal(name, "else");
 }
 
 static bool grouping_name(const GMARK_CSS_String * name) {
-  return ci_equal(name, "scope") || ci_equal(name, "starting-style");
+  /* a container query depends on the element, so it does not constrain a name-defining rule (css-conditional-5), and its layers count in any document ("unless the conditional group rule can
+   * evaluate differently for different elements", Cascade 5, 6.4.3) */
+  return ci_equal(name, "scope") || ci_equal(name, "starting-style") || ci_equal(name, "container");
 }
 
 /// Whether every segment of the segs is a name and none a CSS-wide keyword (a rule that fails this is invalid and skipped).
@@ -1076,6 +1080,13 @@ static GMARK_CSS_Status visit(walker * w, const GMARK_CSS_Rule * rule) {
   frame * cur = &w->stack[w->sp - 1];
   w->reg->work++;
   const bool top = w->sp == 1;
+  const int part = w->every_branch ? 0 : css_chain_part(rule);
+  if (!w->every_branch && !css_chain_enter(&cur->chain, part)) {
+    if (top) {
+      w->imports_open = false;
+    }
+    return GMARK_CSS_OK;
+  }
   if (rule->kind == GMARK_CSS_RULE_QUALIFIED) {
     if (top) {
       w->imports_open = false;
@@ -1117,6 +1128,9 @@ static GMARK_CSS_Status visit(walker * w, const GMARK_CSS_Rule * rule) {
       if (!w->opt->active(w->opt->user, rule)) {
         return GMARK_CSS_OK;
       }
+      if (part) {
+        cur->chain.taken = true;
+      }
     }
     else {
       unresolved = true;
@@ -1153,6 +1167,11 @@ static GMARK_CSS_Status visit(walker * w, const GMARK_CSS_Rule * rule) {
 
 GMARK_CSS_Status gmark_css_cascade_collect_layers(GMARK_CSS_Layer_Registry * registry, GMARK_CSS_Origin origin, GMARK_CSS_Layer_Id base,
     const GMARK_CSS_Tree * tree, const GMARK_CSS_Layer_Collect_Options * options, GMARK_CSS_Layer_Result * result) {
+  return css_layer_collect_part(registry, origin, base, tree, options, NULL, false, result);
+}
+
+GMARK_CSS_Status css_layer_collect_part(GMARK_CSS_Layer_Registry * registry, GMARK_CSS_Origin origin, GMARK_CSS_Layer_Id base, const GMARK_CSS_Tree * tree,
+    const GMARK_CSS_Layer_Collect_Options * options, css_chain * chain, bool every_branch, GMARK_CSS_Layer_Result * result) {
   result_clear(result);
   if (!registry || !tree) {
     return result_done(result, GMARK_CSS_E_INVALID);
@@ -1174,6 +1193,7 @@ GMARK_CSS_Status gmark_css_cascade_collect_layers(GMARK_CSS_Layer_Registry * reg
   w->opt = options;
   w->result = result;
   w->imports_open = true;
+  w->every_branch = every_branch;
   w->max_depth = options && options->max_rule_depth ? options->max_rule_depth : DEFAULT_RULE_DEPTH;
   if (w->max_depth > LIMIT_RULE_DEPTH) {
     w->max_depth = LIMIT_RULE_DEPTH;
@@ -1189,6 +1209,9 @@ GMARK_CSS_Status gmark_css_cascade_collect_layers(GMARK_CSS_Layer_Registry * reg
     f.rule_count = tree->rule_count;
   }
   f.layer = root;
+  if (chain) {
+    f.chain = *chain;
+  }
   GMARK_CSS_Status status = push(w, &f, &(GMARK_CSS_Rule){0});
   while (status == GMARK_CSS_OK && w->sp > 0) {
     frame * top = &w->stack[w->sp - 1];
@@ -1215,6 +1238,9 @@ GMARK_CSS_Status gmark_css_cascade_collect_layers(GMARK_CSS_Layer_Registry * reg
   }
   if (result) {
     result->work = registry->work;
+  }
+  if (chain && w->stack) {
+    *chain = w->stack[0].chain; /* a popped frame keeps its place */
   }
   gmark_allocator_free(&registry->alloc, w->stack);
   gmark_allocator_free(&registry->alloc, w);

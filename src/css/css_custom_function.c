@@ -69,7 +69,6 @@ typedef struct {
 } scope_link;
 
 struct GMARK_CSS_Function_Set {
-  bool mixins_outside_conditions;  ///< css_function_set_mixins_outside_conditions().
   GMARK_CSS_Origin origin;     ///< Of the sheets read now (css_function_set_origin()).
   GMARK_Allocator alloc;
   const GMARK_CSS_Registry * registry;
@@ -1431,10 +1430,10 @@ typedef struct {
   const GMARK_CSS_Rule * failing;
   const char * detail;
   GMARK_CSS_Status active_failure;
-  size_t conditional_end;          ///< Where the conditional group rules entered end, in the bytes of the tree being read.
 } walk_state;
 
-static bool walk_applies(walk_state * w, const GMARK_CSS_Rule * rule) {
+static bool walk_active(void * user, const GMARK_CSS_Rule * rule) {
+  walk_state * w = user;
   if (w->set->opt.active_status) {
     bool applies = false;
     const GMARK_CSS_Status st = w->set->opt.active_status(w->set->opt.user, rule, &applies);
@@ -1450,25 +1449,12 @@ static bool walk_applies(walk_state * w, const GMARK_CSS_Rule * rule) {
   return w->set->opt.active(w->set->opt.user, rule);
 }
 
-static bool walk_active(void * user, const GMARK_CSS_Rule * rule) {
-  walk_state * w = user;
-  const bool applies = walk_applies(w, rule);
-  /* the rules are met in order and a group's contents lie in its span: how far into the text the groups entered so far reach says whether a later rule is inside one */
-  if (applies && rule->span.end > w->conditional_end) {
-    w->conditional_end = rule->span.end;
-  }
-  return applies;
-}
-
 static GMARK_CSS_Status walk_rule(void * user, const GMARK_CSS_Rule * rule, const GMARK_CSS_Layer_Rule_Context * ctx) {
   walk_state * w = user;
   if (w->set->opt.mixins && ieq(&rule->name, "mixin")) {
-    if (w->set->mixins_outside_conditions && rule->span.offset < w->conditional_end) {
-      return GMARK_CSS_OK;
-    }
     w->set->work++;
-    /* "A @mixin rule cannot be a nested group rule; it is invalid within the body of a style rule", and a mixin in a conditional group rule is not read: what a mixin is, where it is applied,
-       is decided when a sheet is compiled, before any condition is evaluated (css_sheet.h) */
+    /* "A @mixin rule cannot be a nested group rule; it is invalid within the body of a style rule". A mixin in a conditional group rule that the caller cannot evaluate is not read; a container
+       query does not constrain it, and the walk does not mark one. */
     if (ctx->in_style || ctx->unresolved) {
       return GMARK_CSS_OK;
     }
@@ -1530,7 +1516,7 @@ static GMARK_CSS_Status need_layers(GMARK_CSS_Function_Set * s, lreg ** out) {
 }
 
 /// `base` is the layer the tree's rules are in (GMARK_CSS_LAYER_NONE: a top-level sheet).
-static GMARK_CSS_Status walk_tree(GMARK_CSS_Function_Set * s, const GMARK_CSS_Tree * tree, GMARK_CSS_Layer_Id base, GMARK_CSS_Function_Result * result) {
+static GMARK_CSS_Status walk_tree(GMARK_CSS_Function_Set * s, const GMARK_CSS_Tree * tree, GMARK_CSS_Layer_Id base, css_chain * chain, GMARK_CSS_Function_Result * result) {
   lreg * lr_entry = NULL;
   GMARK_CSS_Status status = need_layers(s, &lr_entry);
   walk_state w;
@@ -1545,7 +1531,7 @@ static GMARK_CSS_Status walk_tree(GMARK_CSS_Function_Set * s, const GMARK_CSS_Tr
     o.active = s->opt.active || s->opt.active_status ? walk_active : NULL;
     o.max_rule_depth = s->opt.max_rule_depth;
     o.on_rule = walk_rule;
-    status = gmark_css_cascade_collect_layers(lr_entry->layers, s->origin, base, tree, &o, &lr);
+    status = css_layer_collect_part(lr_entry->layers, s->origin, base, tree, &o, chain, false, &lr);
     if (status == GMARK_CSS_OK && w.active_failure != GMARK_CSS_OK) {
       status = w.active_failure;
     }
@@ -1583,7 +1569,7 @@ GMARK_CSS_Status gmark_css_function_collect(GMARK_CSS_Function_Set * s, const GM
     return GMARK_CSS_E_INVALID;
   }
   s->sheets++;
-  return walk_tree(s, tree, GMARK_CSS_LAYER_NONE, result);
+  return walk_tree(s, tree, GMARK_CSS_LAYER_NONE, NULL, result);
 }
 
 void css_function_set_origin(GMARK_CSS_Function_Set * s, GMARK_CSS_Origin origin) {
@@ -1593,6 +1579,7 @@ void css_function_set_origin(GMARK_CSS_Function_Set * s, GMARK_CSS_Origin origin
 /// The rules of one sheet, or of one part of it, read into the layer `base`.
 static GMARK_CSS_Status collect_each(GMARK_CSS_Function_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id base, GMARK_CSS_Function_Result * result) {
   size_t work = 0;
+  css_chain chain = {false, false};   /* the rules are the siblings of one list */
   for (size_t i = 0; i < count; i++) {
     GMARK_CSS_Tree one;
     memset(&one, 0, sizeof one);
@@ -1600,7 +1587,7 @@ static GMARK_CSS_Status collect_each(GMARK_CSS_Function_Set * s, const GMARK_CSS
     one.rules = rules[i];
     one.rule_count = 1;
     GMARK_CSS_Function_Result r;
-    const GMARK_CSS_Status st = walk_tree(s, &one, base, &r);
+    const GMARK_CSS_Status st = walk_tree(s, &one, base, &chain, &r);
     work += r.work;
     if (st != GMARK_CSS_OK) {
       if (result) {
@@ -1630,10 +1617,6 @@ GMARK_CSS_Status gmark_css_function_collect_rules(GMARK_CSS_Function_Set * s, co
   }
   s->sheets++;
   return collect_each(s, rules, count, GMARK_CSS_LAYER_NONE, result);
-}
-
-void css_function_set_mixins_outside_conditions(GMARK_CSS_Function_Set * s) {
-  s->mixins_outside_conditions = true;
 }
 
 GMARK_CSS_Status css_function_collect_in_layer(GMARK_CSS_Function_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet) {

@@ -129,10 +129,11 @@ paths.
 and `@starting-style`, and `@import` with `layer` or `layer(name)`. An invalid rule (a CSS-wide keyword as a name, a name with white space in it, a number)
 declares nothing. `@import` is read only where it is valid: at the top level, before any style rule or at-rule other than `@charset`, `@layer` statements
 and other imports, with a `<url>` or a `<string>` first (its conditions go through the filter like those of `@media`); a statement `@layer` inside a style rule
-declares nothing. A layer inside `@media`, `@supports`, `@container` or `@document` counts only when the **filter** the caller gives
+declares nothing. A layer inside `@media`, `@supports`, `@when`, `@else` or `@document` counts only when the **filter** the caller gives
 (`GMARK_CSS_Layer_Collect_Options::active`) says the condition applies; with no filter such a rule that holds a layer is `GMARK_CSS_E_UNSUPPORTED` naming
 `active_rule`, and one that holds none is skipped. `gmark_css_conditions_active_rule()` (css_condition.h, with the conditions object as the filter's `user`) is that filter:
-`@media`, `@supports`, `@when` and `@else` are evaluated, `@container` and `@starting-style` are true because they depend on the element, and `@document` is false. The import
+`@media`, `@supports`, `@when` and `@else` are evaluated and `@document` is false. A layer inside `@container`, `@scope` or `@starting-style` counts without the filter
+being asked, since those depend on the element. Of an `@when` and the `@else` rules right after it, the filter is asked until it says yes, and an `@else` outside such a chain is not read. The import
 grammar is `[ layer | layer(name) ] || [ scope | scope(...) ] || supports(...)` in any order. `GMARK_CSS_Layer_Collect_Options::on_declare` is called for every layer a rule declares
 or finds again, statements included: the occurrences a style sheet that keeps its conditions as data records (css_sheet.h).
 

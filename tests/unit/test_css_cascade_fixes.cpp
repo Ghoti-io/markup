@@ -371,7 +371,7 @@ TEST(CssLayerFixes, AStatementIsNotAllowedInAStyleRuleButABlockIs) {
 
 TEST(CssLayerFixes, ConditionalRulesAndNamesAreASCIICaseInsensitiveAndEachConditionalRuleIsAsked) {
   EXPECT_EQ(Read("@LAYER A; @Layer B { x { color: red } }").order(), "A, B");
-  for (const char * name : {"media", "supports", "container", "document", "-moz-document", "MEDIA", "Container", "-MOZ-Document"}) {
+  for (const char * name : {"media", "supports", "document", "-moz-document", "MEDIA", "Supports", "-MOZ-Document"}) {
     SCOPED_TRACE(name);
     const std::string css = std::string("@") + name + " (x) { @layer s { x { color: red } } }";
     Read yes(css, 1);
@@ -382,6 +382,18 @@ TEST(CssLayerFixes, ConditionalRulesAndNamesAreASCIICaseInsensitiveAndEachCondit
     EXPECT_EQ(no.asked, 1);
     Read refused(css);
     EXPECT_EQ(refused.status, GMARK_CSS_E_UNSUPPORTED);
+  }
+  /* css-conditional-5: "Global, name-defining at-rules such as @keyframes or @font-face or @layer that are defined inside container queries are not constrained by the container query conditions",
+     so an @container is not asked about, and needs no callback */
+  for (const char * name : {"container", "Container"}) {
+    SCOPED_TRACE(name);
+    const std::string css = std::string("@") + name + " (x) { @layer s { x { color: red } } }";
+    Read no(css, 0);
+    EXPECT_EQ(no.order(), "s");
+    EXPECT_EQ(no.asked, 0);
+    Read none(css);
+    EXPECT_EQ(none.status, GMARK_CSS_OK);
+    EXPECT_EQ(none.order(), "s");
   }
   /* a statement in a conditional rule the caller cannot evaluate is refused too, and a statement with an invalid name is not */
   Read statement("@media print { @layer s; }");

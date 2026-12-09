@@ -910,7 +910,11 @@ GMARK_CSS_Status gmark_css_conditions_active_rule_status(void * user, const GMAR
   }
   if (ident_is(nm, "supports") || ident_is(nm, "when") || ident_is(nm, "else")) {
     const bool is_supports = ident_is(nm, "supports");
-    if (ident_is(nm, "else") && rule->prelude_count == 0) {
+    bool bare = ident_is(nm, "else");   /* white space is all an @else without a condition has before its block */
+    for (size_t i = 0; bare && i < rule->prelude_count; i++) {
+      bare = rule->prelude[i].kind == GMARK_CSS_VALUE_TOKEN && rule->prelude[i].type == GMARK_CSS_TOKEN_WHITESPACE;
+    }
+    if (bare) {
       *applies = true;
       return GMARK_CSS_OK;
     }

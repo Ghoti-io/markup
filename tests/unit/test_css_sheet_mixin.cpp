@@ -117,21 +117,30 @@ TEST(CssSheetMixin, TwoCompilesDumpAlike) {
   EXPECT_NE(a.dump().find(std::string("p_1_--a")), std::string::npos) << "each application has its own private property";
 }
 
-// A mixin is found among the sheet's own rules: at the top and in an @layer block, not in a conditional group rule, and the rule that is invalid is not one.
+// A mixin is found among the sheet's own rules: at the top, in an @layer block and in a group rule that constrains no name (@container, @scope, @starting-style), not in one whose condition
+// a compile cannot evaluate, and the rule that is invalid is not one.
 TEST(CssSheetMixin, AMixinIsFoundAmongTheSheetsOwnRules) {
   Compiled top("@mixin --m { --x: 1; } p { @apply --m; }");
   EXPECT_NE(top.dump().find("--x: 1"), std::string::npos);
   Compiled layered("@layer l { @mixin --m { --x: 1; } } p { @apply --m; }");
   EXPECT_NE(layered.dump().find("--x: 1"), std::string::npos);
   Compiled conditional("@media all { @mixin --m { --x: 1; } } p { @apply --m; }");
-  EXPECT_EQ(conditional.dump().find("--x: 1"), std::string::npos) << "a mixin in a conditional group rule is not read";
+  EXPECT_EQ(conditional.dump().find("--x: 1"), std::string::npos) << "a compile evaluates no condition";
+  for (const char * group : {"@container (min-width: 1px)", "@scope", "@starting-style"}) {
+    Compiled read(std::string(group) + " { @mixin --m { --x: 1; } } p { @apply --m; }");
+    EXPECT_NE(read.dump().find("--x: 1"), std::string::npos) << group;
+  }
+  for (const char * text : {"@when media(min-width: 1px) { @mixin --m { --x: 1; } }", "@when media(max-width: 1px) { } @else { @mixin --m { --x: 1; } }", "@else { @mixin --m { --x: 1; } }"}) {
+    Compiled unread(std::string(text) + " p { @apply --m; }");
+    EXPECT_EQ(unread.dump().find("--x: 1"), std::string::npos) << text;
+  }
   /* a layer in one does not stand in the way of the compile (it was GMARK_CSS_E_UNSUPPORTED), and what follows the group is read */
   Compiled grouped("@media all { @layer a; @layer b { p { color: red } } @mixin --m { --x: 2; } } @supports (display: grid) { @layer c; } @mixin --m { --x: 1; }"
                    " @container (min-width: 1px) { @layer d; @mixin --n { --y: 1; } } p { @apply --m; @apply --n; }");
   ASSERT_EQ(grouped.status, GMARK_CSS_OK);
   EXPECT_NE(grouped.dump().find("--x: 1"), std::string::npos);
   EXPECT_EQ(grouped.dump().find("--x: 2"), std::string::npos);
-  EXPECT_EQ(grouped.dump().find("--y: 1"), std::string::npos);
+  EXPECT_NE(grouped.dump().find("--y: 1"), std::string::npos) << "the container query does not constrain --n";
   Compiled invalid("@mixin m { --x: 1; } @mixin --a(--b, --b) { --x: 1; } p { @apply --m; @apply --a(1); }");
   EXPECT_EQ(invalid.dump().find("--x: 1"), std::string::npos);
   Compiled nested("p { @mixin --m { --x: 1; } @apply --m; }");

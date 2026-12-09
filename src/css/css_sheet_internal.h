@@ -194,7 +194,19 @@ struct GMARK_CSS_Sheet {
   sheet_named_import * named_imports;
   size_t nnamed_imports, capnamed_imports;
   bool uses_mixins;                     ///< The sheet, or a sheet it imports, has an `@apply` that was expanded or looked for a mixin: what it compiled to depends on the `@mixin` rules it was given.
+  /* What css_sheet_expand() compiles again: kept by a sheet that `uses_mixins` and was compiled with no source of mixins, NULL otherwise. */
+  GMARK_CSS_Rule_Source * again;        ///< Its top-level rules, each with an owner of its tree.
+  size_t nagain;
+  GMARK_CSS_Sheet_Options * again_options; ///< The options of the compile, without what pointed at the caller's memory.
+  bool again_imports;                   ///< The compile had a source of imported sheets.
 };
+
+/// Whether a sheet is one css_sheet_expand() compiles again.
+bool css_sheet_expands(const GMARK_CSS_Sheet * sheet);
+
+/// A sheet registered for the user-agent or user origin may apply the mixins of the document it is registered in, which its compile did not have. Compile it again, with the sheets it imported,
+/// finding mixins in `mixins`. `*out` is an owner: of the sheet itself where there is nothing to compile again (css_sheet_expands()).
+GMARK_CSS_Status css_sheet_expand(GMARK_CSS_Sheet * sheet, GMARK_CSS_Mixin_Source_Fn mixins, void * user, GMARK_CSS_Sheet ** out);
 
 /// The layer registry's id of a layer number of the sheet (0 stays 0).
 static inline uint32_t sheet_layer_id(const struct GMARK_CSS_Sheet * s, uint32_t n) {

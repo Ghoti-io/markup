@@ -21,7 +21,8 @@
 /**
  * @file
  *
- * What a reader of the at-rules of a live sheet and the sheets it imports needs of the sets it fills: to read rules into the layer of an `@import`, and to declare that layer. Private.
+ * What a reader of the at-rules of a live sheet and the sheets it imports needs of the sets it fills: to read rules into the layer of an `@import`, and to declare that layer; and what
+ * every reader of name-defining at-rules needs to follow a conditional rule chain. Private.
  */
 
 #ifndef GHOTI_IO_GMARK_SRC_CSS_IMPORT_LAYER_H
@@ -34,6 +35,43 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <string.h>
+
+/// A conditional rule chain (Conditional 5, 4) being read in one list of rules: whether the rule before was an `@when` or a chained `@else`, and whether one of the chain's rules has held.
+/// A zeroed one is the start of a list.
+typedef struct {
+  bool open;
+  bool taken;
+} css_chain;
+
+/// The part a rule has in a chain: 0 none (it ends one), 1 `@when` (it begins one), 2 `@else`.
+static inline int css_chain_part(const GMARK_CSS_Rule * rule) {
+  if (rule->kind != GMARK_CSS_RULE_AT || !rule->has_block || rule->name.length != 4) {
+    return 0;
+  }
+  char n[4];
+  for (size_t i = 0; i < 4; i++) {
+    const char c = rule->name.data[i];
+    n[i] = c >= 'A' && c <= 'Z' ? (char)(c + 32) : c;
+  }
+  return memcmp(n, "when", 4) == 0 ? 1 : (memcmp(n, "else", 4) == 0 ? 2 : 0);
+}
+
+/// Take the next rule of the list, of the part `part`. False: it is an `@else` that is not to be read, because it is in no chain (it is invalid) or an earlier rule of its chain has held
+/// ("the conditions of all following conditional group rules in the chain evaluate to false"). Set `chain->taken` when the condition of a rule that is part of a chain holds.
+static inline bool css_chain_enter(css_chain * chain, int part) {
+  if (part == 2) {
+    return chain->open && !chain->taken;
+  }
+  chain->open = part == 1;
+  chain->taken = false;
+  return true;
+}
+
+/// gmark_css_cascade_collect_layers() for the rules of a list given in parts: `chain` (may be NULL) carries the chain of the top level from one call to the next. `every_branch` enters every
+/// rule of a chain that the callback accepts, for a caller that declares what each could declare.
+GMARK_CSS_Status css_layer_collect_part(GMARK_CSS_Layer_Registry * registry, GMARK_CSS_Origin origin, GMARK_CSS_Layer_Id base, const GMARK_CSS_Tree * tree,
+    const GMARK_CSS_Layer_Collect_Options * options, css_chain * chain, bool every_branch, GMARK_CSS_Layer_Result * result);
 
 /// The layer an `@import` with `layer` or `layer(name)` names under `parent`, declared in `registry` ("" is an anonymous one, a new one each time). `*valid` is false for a name that is none.
 GMARK_CSS_Status css_layer_declare_import(GMARK_CSS_Layer_Registry * registry, GMARK_Allocator * alloc, GMARK_CSS_Origin origin, GMARK_CSS_Layer_Id parent, const char * name, size_t length,
@@ -52,10 +90,6 @@ GMARK_CSS_Status css_at_property_import_layer(GMARK_CSS_At_Property_Set * set, G
 
 /// As css_at_property_collect_in_layer(), for `@function` and `@mixin` rules, in the layers of the context the set is reading.
 GMARK_CSS_Status css_function_collect_in_layer(GMARK_CSS_Function_Set * set, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet);
-
-/// Read no `@mixin` rule that is inside a conditional group rule, while still entering those whose conditions hold for the layers they declare, which order the mixins that are read: where a
-/// mixin is applied is decided when a sheet is compiled.
-void css_function_set_mixins_outside_conditions(GMARK_CSS_Function_Set * set);
 
 /// css_layer_declare_import() in the layers of the context the set is reading.
 GMARK_CSS_Status css_function_import_layer(GMARK_CSS_Function_Set * set, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid);

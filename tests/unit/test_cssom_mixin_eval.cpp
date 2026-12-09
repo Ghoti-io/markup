@@ -372,10 +372,16 @@ TEST(CssomMixinEval, TheSheetsThatApplyAMixinFollowItsDefinition) {
   gmark_cssom_sheet_release(lib);
 }
 
-// A mixin in a conditional group rule is not read (the reading kept: where a mixin is applied is decided before any condition is evaluated).
-TEST(CssomMixinEval, AMixinInAConditionalGroupRuleIsNotRead) {
-  Cs m(page("@media all { @mixin --m { --out: applied; } } p { --out: before; @apply --m; }"));
-  EXPECT_EQ(out(m, "#d"), "before");
+// A mixin in a conditional group rule is there where the condition holds (WPT css-mixins, mixin-media-query-invalidation), and a container query does not constrain it.
+TEST(CssomMixinEval, AMixinInAConditionalGroupRuleIsReadWhereItsConditionHolds) {
+  Cs yes(page("@media all { @mixin --m { --out: applied; } } p { --out: before; @apply --m; }"));
+  EXPECT_EQ(out(yes, "#d"), "applied");
+  Cs no(page("@media print { @mixin --m { --out: applied; } } p { --out: before; @apply --m; }"));
+  EXPECT_EQ(out(no, "#d"), "before");
+  Cs last(page("@mixin --m { --out: plain; } @media all { @mixin --m { --out: media; } } p { @apply --m; }"));
+  EXPECT_EQ(out(last, "#d"), "media") << "the later rule of the name";
+  Cs container(page("@container (min-width: 99999px) { @mixin --m { --out: applied; } } p { --out: before; @apply --m; }"));
+  EXPECT_EQ(out(container, "#d"), "applied");
 }
 
 // A mixin in an @layer block is read, in its layer.

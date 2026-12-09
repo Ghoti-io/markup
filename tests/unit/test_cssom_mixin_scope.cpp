@@ -63,14 +63,15 @@ TEST(CssomMixinScope, AMixinIsFoundInItsOwnTreeScopeAndTheOnesAboveItButNotBelow
 }
 
 // An @layer in a conditional group rule orders the mixins where the document's conditions say the rule holds, and does not stop a style from being computed (it did, with
-// GMARK_CSS_E_UNSUPPORTED, wherever the document had an @apply). A mixin inside such a rule is still not read.
+// GMARK_CSS_E_UNSUPPORTED, wherever the document had an @apply). A mixin inside such a rule is read there too.
 TEST(CssomMixinScope, ALayerInAConditionalGroupRuleOrdersTheMixins) {
   struct Case {
     const char * order;
     const char * want;
   };
   for (const Case & c : {Case{"@media screen { @layer low, high; }", "blue"}, Case{"@media screen { @layer high, low; }", "red"}, Case{"@media print { @layer high, low; }", "blue"},
-                         Case{"@media screen { @layer high, low; @mixin --m { color: green } }", "red"}}) {
+                         Case{"@media screen { @layer high, low; @mixin --m { color: green } }", "green"},
+                         Case{"@media print { @mixin --m { color: green } }", "blue"}, Case{"@container (min-width: 99999px) { @layer high, low; }", "red"}}) {
     World w;
     Cond wide(1280);
     ASSERT_EQ(gmark_cssom_document_set_conditions(w.d(), wide.c, nullptr), GMARK_CSS_OK);

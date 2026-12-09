@@ -297,7 +297,181 @@ TEST(CssomOriginAtRules, AChangeOfTheEnvironmentReadsTheRulesAgain) {
   EXPECT_EQ(w.value("--p"), "1px");
   EXPECT_EQ(w.value("margin-top"), "1px");
   EXPECT_EQ(w.symbol("c"), "s1");
-  EXPECT_EQ(w.value("--out"), "") << "a mixin in a conditional group rule is not read, of any origin";
+  EXPECT_EQ(w.value("--out"), "m1");
+  cod::Cond wide(1280);
+  ASSERT_EQ(gmark_cssom_document_set_conditions(w.m->d(), wide.c, nullptr), GMARK_CSS_OK);
+  EXPECT_NONE(w);
+}
+
+namespace {
+
+/// `$` is where the rules go. With `want` "7" they are read; with "" none is; with "1" the rules of the text's own, which say 1, win or stand alone.
+struct Wrapper {
+  const char * text;
+  const char * want;
+};
+
+std::string wrapped(const char * text, const std::string & rules) {
+  std::string out(text);
+  out.replace(out.find('$'), 1, rules);
+  return out;
+}
+
+}  // namespace
+
+// css-conditional-5: `@media` and `@supports` (and `@when` and `@else`, one rule of a chain at most) say whether a name-defining rule is there; a container query does not constrain it, and
+// `@scope` and `@starting-style` are about style rules. The same of every kind of name and every origin.
+TEST(CssomOriginAtRules, WhichGroupRulesConstrainANameDefiningRule) {
+  const std::string one = named("1");
+  const std::vector<Wrapper> cases = {
+      {"@container (min-width: 99999px) { $ }", "7"},
+      {"@container nothing (min-width: 1px) { $ }", "7"},
+      {"@scope (#nothing) { $ }", "7"},
+      {"@starting-style { $ }", "7"},
+      {"@media all { $ }", "7"},
+      {"@supports (display: block) { $ }", "7"},
+      {"@when media(min-width: 1px) { $ }", "7"},
+      {"@media print { $ }", ""},
+      {"@supports (nothing: 1) { $ }", ""},
+      {"@when media(max-width: 1px) { $ }", ""},
+      {"@when media(max-width: 1px) { } @else { $ }", "7"},
+      {"@when media(max-width: 1px) { } @else media(min-width: 1px) { $ }", "7"},
+      {"@when media(max-width: 1px) { } @else media(max-width: 1px) { } @else { $ }", "7"},
+      {"@when media(max-width: 1px) { } @else media(max-width: 1px) { $ }", ""},
+      {"@when media(min-width: 1px) { } @else { $ }", ""},
+      {"@when media(max-width: 1px) { } @else media(min-width: 1px) { } @else { $ }", ""},
+      {"@else { $ }", ""},
+      {"@when media(max-width: 1px) { } .x { } @else { $ }", ""},
+      {"@when media(max-width: 1px) { } @keyframes other { } @else { $ }", ""},
+      {"@media all { @when media(max-width: 1px) { } @else { $ } }", "7"},
+      {"@media all { @when media(min-width: 1px) { } @else { $ } }", ""},
+      {"@media all { @else { $ } }", ""},
+      {"@container (min-width: 99999px) { @media print { $ } }", ""},
+      {"@media print { @container (min-width: 1px) { $ } }", ""},
+  };
+  for (const Wrapper & c : cases) {
+    const std::string css = wrapped(c.text, named("7"));
+    {
+      SCOPED_TRACE("author: " + std::string(c.text));
+      Doc3 w(css + kUse);
+      if (*c.want) {
+        EXPECT_ALL(w, "7");
+      }
+      else {
+        EXPECT_NONE(w);
+      }
+    }
+    for (const GMARK_CSS_Origin origin : {GMARK_CSS_ORIGIN_USER_AGENT, GMARK_CSS_ORIGIN_USER}) {
+      SCOPED_TRACE("origin " + std::to_string(static_cast<int>(origin)) + ": " + c.text);
+      Registered r(css);
+      Doc3 w(kUse);
+      w.add(origin, r);
+      if (*c.want) {
+        EXPECT_ALL(w, "7");
+      }
+      else {
+        EXPECT_NONE(w);
+      }
+    }
+  }
+}
+
+// Of a chain, the rules of the first branch that holds are read and no other, though a later one comes later in the sheet.
+TEST(CssomOriginAtRules, OneBranchOfAConditionalChainIsRead) {
+  const std::string css = "@when media(min-width: 1px) {" + named("1") + "} @else {" + named("2") + "} @when media(max-width: 1px) {" + named("3") + "} @else {" + named("4") + "}";
+  {
+    Doc3 w(css + kUse);
+    EXPECT_ALL(w, "4");
+  }
+  const std::string first = "@when media(min-width: 1px) {" + named("1") + "} @else {" + named("2") + "}";
+  Doc3 w(first + kUse);
+  EXPECT_ALL(w, "1");
+  Registered r(first);
+  Doc3 u(kUse);
+  u.add(GMARK_CSS_ORIGIN_USER, r);
+  EXPECT_ALL(u, "1");
+}
+
+// An `@apply` of a user-agent or user sheet names a mixin of the document, as its `animation-name` and its function calls do: of its own sheet, of another registered sheet, or of the author's
+// sheets of the document, the later origin winning.
+TEST(CssomOriginAtRules, AnApplyOfARegisteredSheetFindsTheMixinsOfTheDocument) {
+  const std::string apply = "#t { @apply --m; }";
+  for (const GMARK_CSS_Origin origin : {GMARK_CSS_ORIGIN_USER_AGENT, GMARK_CSS_ORIGIN_USER}) {
+    SCOPED_TRACE(static_cast<int>(origin));
+    Registered user(apply);
+    Doc3 w;
+    w.add(origin, user);
+    EXPECT_EQ(w.value("--out"), "") << "no such mixin yet";
+    // a mixin of another registered sheet
+    Registered lib("@mixin --m { --out: registered; }");
+    w.add(GMARK_CSS_ORIGIN_USER_AGENT, lib);
+    EXPECT_EQ(w.value("--out"), "registered");
+    // the author's wins, and follows the author's sheet as it changes
+    GMARK_CSSOM_Sheet * sheet = w.m->sheet(w.m->el("#s"));
+    const std::string rule = "@mixin --m { --out: author; }";
+    ASSERT_EQ(gmark_cssom_sheet_insert_rule(sheet, rule.data(), rule.size(), 0, nullptr, nullptr), GMARK_CSS_OK);
+    EXPECT_EQ(w.value("--out"), "author");
+    ASSERT_EQ(gmark_cssom_sheet_delete_rule(sheet, 0, nullptr), GMARK_CSS_OK);
+    EXPECT_EQ(w.value("--out"), "registered");
+    w.remove(lib);
+    EXPECT_EQ(w.value("--out"), "");
+    gmark_cssom_sheet_release(sheet);
+  }
+}
+
+// The mixin of the sheet's own rules is found as before, one of a later origin replaces it, and the document's conditions say which is there.
+TEST(CssomOriginAtRules, ARegisteredSheetsOwnMixinsAreOnesOfTheDocument) {
+  Registered r("@mixin --m { --out: own; } @media (max-width: 500px) { @mixin --m { --out: narrow; } } #t { @apply --m; }");
+  Doc3 w;
+  w.add(GMARK_CSS_ORIGIN_USER_AGENT, r);
+  EXPECT_EQ(w.value("--out"), "own");
+  cod::Cond narrow(400);
+  ASSERT_EQ(gmark_cssom_document_set_conditions(w.m->d(), narrow.c, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(w.value("--out"), "narrow");
+  Registered user("@mixin --m { --out: of-the-user; }");
+  w.add(GMARK_CSS_ORIGIN_USER, user);
+  EXPECT_EQ(w.value("--out"), "of-the-user");
+  w.remove(user);
+  EXPECT_EQ(w.value("--out"), "narrow");
+  // the same sheet in another document, which has no such conditions
+  Doc3 other;
+  other.add(GMARK_CSS_ORIGIN_USER_AGENT, r);
+  EXPECT_EQ(other.value("--out"), "own");
+}
+
+// What the application brings is the sheet's: its arguments and the private properties of the mixin's body, in the sheet and in a sheet it imported, with the import's layer.
+TEST(CssomOriginAtRules, AnApplyOfAnImportedSheetOfARegisteredSheetIsExpandedToo) {
+  Registered r("@import url(a.css) layer(l); @import url(gone.css); #t { --below: yes; }",
+      {{"a.css", "@import url(b.css); #t { @apply --m(1px); }"}, {"b.css", "div#t { @apply --n; }"}});
+  Registered plain("#t { color: red; }");
+  Doc3 w("@mixin --m(--v) { @private { --p: var(--v); } margin-left: var(--p); } @mixin --n { --out: n; }");
+  w.add(GMARK_CSS_ORIGIN_USER, r);
+  w.add(GMARK_CSS_ORIGIN_USER, plain);
+  EXPECT_EQ(w.value("margin-left"), "1px");
+  EXPECT_EQ(w.value("--out"), "n");
+  EXPECT_EQ(w.value("--below"), "yes");
+  EXPECT_EQ(w.value("color"), "rgb(255, 0, 0)");
+  // an author's mixin is not the caller's sheet's: what was compiled stays as it was
+  Doc3 none;
+  none.add(GMARK_CSS_ORIGIN_USER, r);
+  EXPECT_EQ(none.value("margin-left"), "0px");
+  EXPECT_EQ(none.value("--below"), "yes");
+}
+
+// A sheet compiled with a source of mixins of the caller's was told where to look, and stays as it was compiled.
+TEST(CssomOriginAtRules, ASheetCompiledWithAMixinSourceStaysAsCompiled) {
+  const std::string css = "#t { --out: before; @apply --m; }";
+  GMARK_CSS_Tree * tree = nullptr;
+  ASSERT_EQ(gmark_css_parse_stylesheet(css.data(), css.size(), nullptr, &tree, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Sheet_Options o = gmark_css_sheet_options_default();
+  o.mixins = [](void *, GMARK_CSS_Status *) -> const GMARK_CSS_Function_Set * { return nullptr; };
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_css_sheet_compile(tree, R(), &o, &sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_tree_free(tree);
+  Doc3 w("@mixin --m { --out: author; }");
+  ASSERT_EQ(gmark_cssom_document_register_sheet(w.m->d(), GMARK_CSS_ORIGIN_USER, sheet, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(w.value("--out"), "before");
+  gmark_css_sheet_free(sheet);
 }
 
 TEST(CssomOriginAtRules, TheBytesOfTheTreeThatIsKeptCountAgainstTheLimit) {
@@ -313,10 +487,26 @@ TEST(CssomOriginAtRules, TheBytesOfTheTreeThatIsKeptCountAgainstTheLimit) {
   }
   styles += " } }";
   EXPECT_EQ(Registered(styles, {}, nullptr, 1024 * 1024).status, GMARK_CSS_OK);
+  // a sheet that applies a mixin keeps its tree to be compiled again, and a tree that also holds a name counts once
+  std::string applies = "p { @apply --m; --x:";
+  for (int i = 0; i < 2000; i++) {
+    applies += " a";
+  }
+  applies += " }";
+  size_t plain = 4096, applying = 4096;
+  const std::string unapplied = "p { " + applies.substr(applies.find("--x:"));
+  while (Registered(unapplied, {}, nullptr, plain).status != GMARK_CSS_OK) {
+    plain += 4096;
+  }
+  while (Registered(applies, {}, nullptr, applying).status != GMARK_CSS_OK) {
+    applying += 4096;
+  }
+  EXPECT_GT(applying, plain + 8192);
+  EXPECT_EQ(Registered("@keyframes k {} " + applies, {}, nullptr, applying + 8192).status, GMARK_CSS_OK);
 }
 
 TEST(CssomOriginAtRules, RunningOutOfMemoryIsAStatusAndLeaksNothing) {
-  const std::string text = "@layer a, b; @import 'a.css' layer(a) screen; @media screen {" + named("1") + "}";
+  const std::string text = "@layer a, b; @import 'a.css' layer(a) screen; @media screen {" + named("1") + "} div { @apply --m; }";
   bool finished = false;
   for (size_t n = 1; !finished && n < 20000; n += n < 200 ? 1 : 7) {
     FaultAllocator fa;

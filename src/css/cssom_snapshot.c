@@ -409,8 +409,12 @@ static GMARK_CSS_Status gather_nodes(css_core * core, css_sheet * sheet, holds_f
   const GMARK_CSS_Rule ** nodes = NULL;
   size_t n = 0, cap = 0;
   GMARK_CSS_Status st = GMARK_CSS_OK;
+  bool chain = false;   /* the rule before is an @when or a chained @else */
   for (css_rule * r = css_rule_list_first(&sheet->rules); r && st == GMARK_CSS_OK; r = css_rule_list_next(r)) {
-    if (!holds(r)) {
+    /* an @else that is in no chain is invalid. It is left out here, where the rules before it can be seen: the ones `holds` passes over are not in what is read */
+    const bool orphan = r->kind == GMARK_CSSOM_RULE_ELSE && !chain;
+    chain = r->kind == GMARK_CSSOM_RULE_WHEN || (r->kind == GMARK_CSSOM_RULE_ELSE && chain);
+    if (orphan || !holds(r)) {
       continue;
     }
     if (n == cap) {
@@ -849,8 +853,8 @@ GMARK_CSS_Status css_mixin_scan_new(css_core * core, css_mixin_scan ** out) {
   o.allocator = &a;
   o.mixins = true;
   o.no_functions = true;
-  /* the document's conditions say which conditional group rules are entered for their layers (without a callback such an `@layer` stopped every style computation of a document that had an
-     `@apply`); the mixins inside them are not read */
+  /* the document's conditions say which conditional group rules are entered, and so which mixins and layers there are; its live sheets are compiled again when the conditions change
+     (css_index_dependency()) */
   o.user = core->conditions;
   o.active_status = gmark_css_conditions_active_rule_status;
   const GMARK_CSS_Status st = gmark_css_function_set_new(core->registry, &o, &scan->set);
@@ -858,7 +862,6 @@ GMARK_CSS_Status css_mixin_scan_new(css_core * core, css_mixin_scan ** out) {
     gmark_allocator_free(&a, scan);
     return st;
   }
-  css_function_set_mixins_outside_conditions(scan->set);
   *out = scan;
   return GMARK_CSS_OK;
 }

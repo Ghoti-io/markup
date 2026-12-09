@@ -217,8 +217,12 @@ GMARK_API GMARK_CSS_Status gmark_cssom_scope_adopted_set(GMARK_CSSOM_Scope * sco
  *   registration. The sheet is retained. One `SHEET_ADDED` with no sheet object.
  *
  * The rules of the sheet that define a name (`@keyframes`, `@property`, those inside `@private` included, `@function`, `@mixin`, `@counter-style`), and those of the sheets it imported when
- * it was compiled, are read as the author's are (css_cssom_computed.h), under the document's conditions and below the author's. An `@apply` of the registered sheet itself was expanded when it
- * was compiled, with the mixins its compile was given. `@font-face`, `@page` and the other at-rules the document has no lookup for are not read.
+ * it was compiled, are read as the author's are (css_cssom_computed.h), under the document's conditions and below the author's.
+ *
+ * An `@apply` of the registered sheet, or of a sheet it imported, names a mixin of the document, as its `animation-name` and its function calls do: the mixins of the registered sheets and of the
+ * author's sheets of the document's own tree scope, the later origin winning. For that a sheet that was compiled with no `mixins` source is compiled again, with the options of its compile and the
+ * sheets its imports gave, when the document needs its rules, and again when the mixins or the conditions may have changed; the limits of its compile apply, and a failure is the failure of the
+ * call that needed the rules. The sheet the caller holds is not changed. A sheet compiled with a `mixins` source, or from a tree no parse made, stays as it was compiled. `@font-face`, `@page` and the other at-rules the document has no lookup for are not read.
  *
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (NULL, an origin that is neither); GMARK_CSS_E_INVALID_STATE (the sheet is registered already); GMARK_CSS_E_REENTRANT; GMARK_CSS_E_LIMIT_CSSOM;
  *   GMARK_CSS_E_OOM.

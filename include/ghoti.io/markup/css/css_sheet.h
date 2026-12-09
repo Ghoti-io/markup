@@ -156,7 +156,7 @@ typedef struct {
   size_t max_import_depth;            ///< Deepest chain of imports (an imported sheet's own imports); default 16.
   size_t max_conditions;              ///< Most condition nodes in a sheet. Default 1,048,576. One more is GMARK_CSS_E_LIMIT_CONDITIONS.
   GMARK_CSS_Media_Options condition;  ///< The limits of reading a condition (css_media.h): queries, nodes, depth, diagnostics. Zeroed fields are the defaults.
-  GMARK_CSS_Mixin_Source_Fn mixins;   ///< Where `@apply` finds the mixins: asked once, the first time the compile meets an `@apply`. NULL: the `@mixin` rules among the sheet's own rules (top level, and in `@layer` blocks).
+  GMARK_CSS_Mixin_Source_Fn mixins;   ///< Where `@apply` finds the mixins: asked once, the first time the compile meets an `@apply`. NULL: the `@mixin` rules among the sheet's own rules (top level, and in `@layer`, `@container`, `@scope` and `@starting-style` blocks; the compile evaluates no condition). A sheet compiled with NULL that has an `@apply`, and is registered with a CSSOM document, is compiled again there with the document's mixins.
   void * mixins_user;                 ///< Passed to `mixins`.
   size_t max_mixin_depth;             ///< Deepest chain of mixins applied inside one another. Default 16; at most 256. One more is GMARK_CSS_E_LIMIT_RULE_NESTING.
   size_t max_mixin_expansions;        ///< Most `@apply` rules expanded in a sheet (each application of a mixin, those inside a mixin's body included). Default 65,536. One more is GMARK_CSS_E_LIMIT_WORK.
@@ -198,8 +198,8 @@ typedef struct {
  * @brief Compile a parsed style sheet.
  *
  * @param tree A tree of a style sheet (GMARK_CSS_TREE_STYLESHEET or _STYLESHEET_CONTENTS). Not NULL. The caller need not keep it: what the sheet needs it copies, except that a sheet with
- *   rules that define a name (`@keyframes`, `@property`, `@function`, `@mixin`, `@counter-style`) or order layers keeps an owner of the tree for their readers (gmark_css_tree_retain()), so the
- *   tree's allocator must outlive the sheet; the bytes of a tree kept count against `max_compiled_bytes`.
+ *   rules that define a name (`@keyframes`, `@property`, `@function`, `@mixin`, `@counter-style`) or order layers, an `@when` rule, or (compiled with no `mixins` source) an `@apply` here or in
+ *   a sheet it imports, keeps an owner of the tree (gmark_css_tree_retain()), so the tree's allocator must outlive the sheet; the bytes of a tree kept count against `max_compiled_bytes`.
  * @param registry The property registry the declarations are resolved through. Not NULL; it must outlive the sheet.
  * @param options NULL for the defaults.
  * @param out Receives the sheet (one owner). Not NULL; written only on success.

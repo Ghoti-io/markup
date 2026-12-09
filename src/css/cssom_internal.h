@@ -65,6 +65,8 @@ struct GMARK_CSSOM_Media_Query_List;
 typedef struct {
   GMARK_CSS_Sheet * sheet;             ///< Retained.
   GMARK_CSS_Origin origin;
+  GMARK_CSS_Sheet * expanded;          ///< For a sheet that applies mixins (css_sheet_expands()): it compiled again with the mixins of the document. NULL until the index is built.
+  uint64_t expanded_for[4];            ///< css_index_dependency() when it was.
 } css_registered_sheet;
 
 /// The base of every object.

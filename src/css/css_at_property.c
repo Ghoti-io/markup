@@ -844,7 +844,7 @@ static GMARK_CSS_Status need_layers(GMARK_CSS_At_Property_Set * s) {
 }
 
 /// `base` is the layer the tree's rules are in (GMARK_CSS_LAYER_NONE: a top-level sheet).
-static GMARK_CSS_Status walk_tree(GMARK_CSS_At_Property_Set * s, const GMARK_CSS_Tree * tree, GMARK_CSS_Layer_Id base, GMARK_CSS_At_Property_Result * result) {
+static GMARK_CSS_Status walk_tree(GMARK_CSS_At_Property_Set * s, const GMARK_CSS_Tree * tree, GMARK_CSS_Layer_Id base, css_chain * chain, GMARK_CSS_At_Property_Result * result) {
   GMARK_CSS_Status status = need_layers(s);
   walk_state w;
   memset(&w, 0, sizeof w);
@@ -858,7 +858,7 @@ static GMARK_CSS_Status walk_tree(GMARK_CSS_At_Property_Set * s, const GMARK_CSS
     o.active = s->opt.active || s->opt.active_status ? walk_active : NULL;
     o.max_rule_depth = s->opt.max_rule_depth;
     o.on_rule = walk_rule;
-    status = gmark_css_cascade_collect_layers(s->layers, s->origin, base, tree, &o, &lr);
+    status = css_layer_collect_part(s->layers, s->origin, base, tree, &o, chain, false, &lr);
     if (status == GMARK_CSS_OK && w.active_failure != GMARK_CSS_OK) {
       status = w.active_failure;
     }
@@ -897,7 +897,7 @@ GMARK_CSS_Status gmark_css_at_property_collect(GMARK_CSS_At_Property_Set * s, co
     return GMARK_CSS_E_INVALID;
   }
   s->sheets++;
-  return walk_tree(s, tree, GMARK_CSS_LAYER_NONE, result);
+  return walk_tree(s, tree, GMARK_CSS_LAYER_NONE, NULL, result);
 }
 
 void css_at_property_set_origin(GMARK_CSS_At_Property_Set * s, GMARK_CSS_Origin origin) {
@@ -907,6 +907,7 @@ void css_at_property_set_origin(GMARK_CSS_At_Property_Set * s, GMARK_CSS_Origin 
 /// The rules of one sheet, or of one part of it, read into the layer `base`.
 static GMARK_CSS_Status collect_each(GMARK_CSS_At_Property_Set * s, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id base, GMARK_CSS_At_Property_Result * result) {
   size_t work = 0;
+  css_chain chain = {false, false};   /* the rules are the siblings of one list */
   for (size_t i = 0; i < count; i++) {
     /* a tree of the one rule: the reader looks at nothing else of a tree, so the rules of a sheet that keep their own trees are read as the one sheet they are */
     GMARK_CSS_Tree one;
@@ -915,7 +916,7 @@ static GMARK_CSS_Status collect_each(GMARK_CSS_At_Property_Set * s, const GMARK_
     one.rules = rules[i];
     one.rule_count = 1;
     GMARK_CSS_At_Property_Result r;
-    const GMARK_CSS_Status st = walk_tree(s, &one, base, &r);
+    const GMARK_CSS_Status st = walk_tree(s, &one, base, &chain, &r);
     work += r.work;
     if (st != GMARK_CSS_OK) {
       if (result) {

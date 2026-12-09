@@ -45,8 +45,9 @@ Each `_from_atrule()` reads the canonical text of the descriptors and returns an
 
 `GMARK_CSS_Atrule_Set` collects the at-rules of a document's trees in order, and finds them.
 
-1. `gmark_css_atrule_set_new()`, then `gmark_css_atrule_set_add_tree()` for each sheet in document order. A conditional group (`@media`, `@supports`, `@when`, `@else`, `@container`) holds when
-   the set's `conditions` say so; a group that is false contributes nothing, and declares no layer. Without `conditions`, a group that holds a rule the set collects is
+1. `gmark_css_atrule_set_new()`, then `gmark_css_atrule_set_add_tree()` for each sheet in document order. A conditional group (`@media`, `@supports`, `@when`, `@else`) holds when
+   the set's `conditions` say so; a group that is false contributes nothing, and declares no layer; of an `@when` and the `@else` rules right after it only the first that holds is read. `@container`,
+   `@scope` and `@starting-style` constrain no name-defining rule (css-conditional-5): what they hold is collected whatever their conditions. Without `conditions`, a group that holds a rule the set collects is
    `GMARK_CSS_E_UNSUPPORTED`, never a guess. `@layer` statements and blocks order the rules; the walk uses no recursion.
 2. `gmark_css_atrule_set_freeze()` assigns the layer ranks, types every rule, resolves the counter style chains and merges the feature values.
 3. The finds. Everything they return belongs to the set. The last rule of a name in the highest layer wins: keyframes, counter styles, `@position-try`, palettes (by name and family),

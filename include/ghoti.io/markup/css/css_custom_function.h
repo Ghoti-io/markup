@@ -104,8 +104,9 @@ typedef struct {
    *  written by gmark_css_serialize_rule() and read again, so a declaration's value is the one the serializer writes. Default false: the set borrows the trees. */
   bool own_rules;
   /** Also read the `@mixin` rules (CSS Functions and Mixins 1, "Defining Mixins": "If more than one @mixin exists for a given name, then the rule in the stronger cascade layer wins, and rules
-   *  defined later win within the same layer"), found with gmark_css_mixin_find(). A mixin in a conditional group rule is read only when the set has an `active` callback that says the rule holds (as for
-   *  `@function`); a sheet's compile (css_sheet.h) gives its set none, because where a mixin is applied is decided when the sheet is compiled, before any condition is evaluated. Default false. */
+   *  defined later win within the same layer"), found with gmark_css_mixin_find(). A mixin in a conditional group rule (`@media`, `@supports`, `@when`, `@else`)
+   *  is read only when the set has an `active` callback that says the rule holds (as for `@function`); one in `@container`, `@scope` or `@starting-style` is read, since those constrain no name. A
+   *  sheet's compile (css_sheet.h) that is given no source of mixins evaluates no condition and so reads none of the first kind. Default false. */
   bool mixins;
   /** Read no `@function` rule (a set made for its mixins). Default false. */
   bool no_functions;

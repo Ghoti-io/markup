@@ -670,10 +670,13 @@ custom-style-answer-marks-nothing	css_container_style.c	cq->assumed |= (uint16_t
 substituted-size-value-marks-nothing	css_container_style.c	cq->assumed |= (uint16_t)gmark_css_computed_custom_assumed(child, name, nlen);	(void)0;	containerunits
 an-imported-sheet-has-its-own-media-list	cssom_media.c	  css_rule * import = sheet->owner_rule;\n  if (import) {	  css_rule * import = sheet->owner_rule;\n  if (0 && import) {	imports
 a-list-made-before-the-import-stays-on-the-sheet	cssom_media.c	    if (import) {\n      return &import->obj;	    if (0 && import) {\n      return &import->obj;	imports
-a-mixin-in-a-conditional-group-is-read	css_custom_function.c	if (w->set->mixins_outside_conditions && rule->span.offset < w->conditional_end) {	if (w->set->mixins_outside_conditions && rule->span.offset > w->conditional_end + rule->span.end) {	sheetmixin,mixinscope,mixineval
+a-mixin-in-a-false-conditional-group-is-read	css_custom_function.c	    return applies;\n  }\n  return w->set->opt.active(	    return true;\n  }\n  return w->set->opt.active(	mixinscope,mixineval
+a-compile-reads-a-mixin-under-a-condition	css_sheet.c	  (void)rule;\n  return false;\n}\n\n/// The set of mixins	  (void)rule;\n  return true;\n}\n\n/// The set of mixins	sheetmixin
+a-container-query-constrains-a-name	css_atrule_set.c	return rname(r, "container") || rname(r, "scope")	return rname(r, "scope")	originrules
 a-layer-in-a-conditional-group-stops-a-compile	css_sheet.c	fo.active = unconditional_only;	fo.active = 0 ? unconditional_only : NULL;	sheetmixin
 a-layer-in-a-conditional-group-stops-a-document	cssom_snapshot.c	  o.active_status = gmark_css_conditions_active_rule_status;\n  const GMARK_CSS_Status st = gmark_css_function_set_new	  const GMARK_CSS_Status st = gmark_css_function_set_new	mixinscope
-a-registered-sheet-defines-no-name	cssom_index.c	        st = fn(core, user, core->regs[i].sheet, core->regs[i].origin);	        st = fn ? GMARK_CSS_OK : GMARK_CSS_E_INTERNAL;	originrules,functionscope
+a-registered-sheet-defines-no-name	cssom_index.c	        st = fn(core, user, registered_now(&core->regs[i]), core->regs[i].origin);	        st = fn ? GMARK_CSS_OK : GMARK_CSS_E_INTERNAL;	originrules,functionscope
+a-registered-sheet-is-not-compiled-again	cssom_index.c	return r->expanded ? r->expanded : r->sheet;	return r->sheet;	originrules
 a-registration-of-a-weaker-origin-wins-by-its-layer	css_at_property.c	if (held && held->origin == c->origin && layer_compare(	if (held && layer_compare(	originrules
 a-function-of-a-weaker-origin-wins-by-its-layer	css_custom_function.c	if (held->origin == d->origin && layer_compare(layers_of(s, d->context), layer, held->layer)	if (layer_compare(layers_of(s, d->context), layer, held->layer)	originrules
 a-mixin-of-a-weaker-origin-wins-by-its-layer	css_custom_function.c	if (s->mdefs[at]->origin == d->origin && layer_compare(	if (layer_compare(	originrules

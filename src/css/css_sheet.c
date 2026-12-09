@@ -84,6 +84,9 @@ static void sheet_destroy(GMARK_CSS_Sheet * s) {
   for (size_t i = 0; i < s->nnamed; i++) {
     gmark_css_tree_free(s->named[i].tree);
   }
+  for (size_t i = 0; s->again && i < s->nagain; i++) {
+    gmark_css_tree_free((GMARK_CSS_Tree *)(uintptr_t)s->again[i].tree);
+  }
   for (size_t i = 0; i < s->nconds; i++) {
     gmark_css_media_list_free(s->conds[i].list);
     gmark_css_media_list_free(s->conds[i].list2);
@@ -97,6 +100,8 @@ static void sheet_destroy(GMARK_CSS_Sheet * s) {
   gmark_allocator_free(&a, s->imports);
   gmark_allocator_free(&a, s->named);
   gmark_allocator_free(&a, s->named_imports);
+  gmark_allocator_free(&a, s->again);
+  gmark_allocator_free(&a, s->again_options);
   gmark_allocator_free(&a, s->import_cond);
   gmark_allocator_free(&a, (void *)s->import_scope);
   gmark_allocator_free(&a, s->conds);
@@ -909,9 +914,14 @@ static bool names_something(build * b, const GMARK_CSS_Rule * rule, bool * oom) 
 
 /// Keep a top-level rule for the readers of name-defining at-rules, with the tree that holds it. The bytes of a tree that is kept count against `max_compiled_bytes`, once for the rules
 /// of it that stand together.
-static GMARK_CSS_Status keep_named(build * b, const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule * rule) {
+static GMARK_CSS_Status keep_named(build * b, const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule * rule, bool chained) {
+  /* every rule of a conditional rule chain is kept, whether or not it holds a name: which of the others are read depends on it. An @else of no chain is invalid and is not */
+  const int part = css_chain_part(rule);
+  if (part == 2 && !chained) {
+    return GMARK_CSS_OK;
+  }
   bool oom = false;
-  if (!names_something(b, rule, &oom)) {
+  if (!part && !names_something(b, rule, &oom)) {
     return oom ? bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL) : GMARK_CSS_OK;
   }
   GMARK_CSS_Sheet * s = b->sheet;
@@ -1262,11 +1272,11 @@ static GMARK_CSS_Status emit_declarations(build * b, const GMARK_CSS_Rule * rule
 
 /* ---- mixins ------------------------------------------------------------------------------------------------------------ */
 
-/// The `active` callback of a set made without conditions: no condition holds. A container query does not constrain what defines a name or orders the layers (CSS Conditional 5: "Global,
-/// name-defining at-rules ... that are defined inside container queries are not constrained by the container query conditions"), and `@starting-style` asks nothing.
+/// The `active` callback of a set made without conditions: no condition holds. The walk does not ask about `@container`, `@scope` or `@starting-style`, which constrain no name-defining rule.
 static bool unconditional_only(void * user, const GMARK_CSS_Rule * rule) {
   (void)user;
-  return css_ascii_ieq(&rule->name, "container") || css_ascii_ieq(&rule->name, "starting-style");
+  (void)rule;
+  return false;
 }
 
 /// The set of mixins `@apply` finds, asked for at the first `@apply` (css_sheet.h): the caller's, or one made of the sheet's own rules.
@@ -1289,9 +1299,6 @@ static GMARK_CSS_Status mixin_set(build * b, const GMARK_CSS_Function_Set ** out
       fo.active = unconditional_only;   /* no condition is evaluated here; without a callback an `@layer` in a conditional group rule stopped the compile */
       fo.max_rule_depth = b->max_depth;
       GMARK_CSS_Status st = gmark_css_function_set_new(b->sheet->registry, &fo, &b->own_mixins);
-      if (st == GMARK_CSS_OK) {
-        css_function_set_mixins_outside_conditions(b->own_mixins);
-      }
       for (size_t i = 0; st == GMARK_CSS_OK && b->sources && i < b->nsources; i++) {
         st = gmark_css_function_collect_rules(b->own_mixins, &b->sources[i].rule, 1, NULL);
       }
@@ -1692,7 +1699,7 @@ static GMARK_CSS_Status layers_of(build * b, const GMARK_CSS_Rule * rule) {
   lo.max_rule_depth = b->max_depth;
   GMARK_CSS_Layer_Result lr;
   memset(&lr, 0, sizeof lr);
-  const GMARK_CSS_Status st = gmark_css_cascade_collect_layers(b->sheet->layers, GMARK_CSS_ORIGIN_AUTHOR, GMARK_CSS_LAYER_NONE, &t, &lo, &lr);
+  const GMARK_CSS_Status st = css_layer_collect_part(b->sheet->layers, GMARK_CSS_ORIGIN_AUTHOR, GMARK_CSS_LAYER_NONE, &t, &lo, NULL, true, &lr);
   if (b->status != GMARK_CSS_OK) {
     return b->status;
   }
@@ -2111,6 +2118,74 @@ static GMARK_CSS_Status drain(build * b, size_t base) {
   return b->status;
 }
 
+/// Drop what pointed at memory of the caller of a compile, which may be gone when the sheet is compiled again: the limits stay.
+static void forget_parse(GMARK_CSS_Parse_Options * p) {
+  p->allocator = NULL;
+  p->location = NULL;
+  memset(&p->validity, 0, sizeof p->validity);
+}
+
+/// Keep what css_sheet_expand() needs. A tree that no parse made has no owner to take, and the sheet stays as it is compiled.
+static void keep_sources(build * b, const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule_Source * sources, size_t count) {
+  GMARK_CSS_Sheet * s = b->sheet;
+  /* the bytes of a tree count once: a tree that holds a kept rule (keep_named()) has been counted. The kept rules are in the order of the sources */
+  size_t cost = count * sizeof *s->again + sizeof *s->again_options, named = 0;
+  const GMARK_CSS_Tree * last = NULL;
+  for (size_t i = 0; i < count; i++) {
+    const GMARK_CSS_Tree * t = sources ? sources[i].tree : tree;
+    if (t == last) {
+      continue;
+    }
+    last = t;
+    if (named < s->nnamed && s->named[named].tree == t) {
+      while (named < s->nnamed && s->named[named].tree == t) {
+        named++;
+      }
+      continue;
+    }
+    cost += gmark_css_tree_bytes(t);
+  }
+  if (!count || !account(b, cost, NULL)) {
+    return;
+  }
+  s->again = gmark_allocator_calloc(&s->alloc, count, sizeof *s->again);
+  s->again_options = gmark_allocator_malloc(&s->alloc, sizeof *s->again_options);
+  if (!s->again || !s->again_options) {
+    bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
+    return;
+  }
+  for (size_t i = 0; i < count; i++) {
+    GMARK_CSS_Tree * owned = gmark_css_tree_retain(sources ? sources[i].tree : tree);
+    if (!owned) {
+      for (size_t k = 0; k < i; k++) {
+        gmark_css_tree_free((GMARK_CSS_Tree *)(uintptr_t)s->again[k].tree);
+      }
+      gmark_allocator_free(&s->alloc, s->again);
+      s->again = NULL;
+      return;
+    }
+    s->again[i].tree = owned;
+    s->again[i].rule = sources ? sources[i].rule : &tree->rules[i];
+    s->again[i].source_id = sources ? sources[i].source_id : 0;
+    s->nagain = i + 1;
+  }
+  GMARK_CSS_Sheet_Options * o = s->again_options;
+  *o = *b->opt;
+  s->again_imports = o->import != NULL;
+  o->allocator = NULL;
+  o->import = NULL;
+  o->import_user = NULL;
+  o->mixins = NULL;
+  o->mixins_user = NULL;
+  o->selector.allocator = NULL;
+  o->selector.namespaces = NULL;
+  forget_parse(&o->selector.parse);
+  o->condition.allocator = NULL;
+  o->condition.source = NULL;
+  o->condition.source_length = 0;
+  forget_parse(&o->condition.parse);
+}
+
 /// Both forms: the rules of one tree (`tree`, in `tree->rules`) or of an array of sources (`sources`, `count`, `tree` NULL).
 static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule_Source * sources, size_t count, const GMARK_CSS_Registry * registry,
     const GMARK_CSS_Sheet_Options * options, GMARK_CSS_Sheet ** out, GMARK_CSS_Sheet_Result * result) {
@@ -2205,7 +2280,7 @@ static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CS
         continue;
       }
       if (r->kind == GMARK_CSS_RULE_AT) {
-        st = keep_named(&b, multi ? sources[i].tree : tree, r);
+        st = keep_named(&b, multi ? sources[i].tree : tree, r, top_chain != 0);
         if (st != GMARK_CSS_OK) {
           break;
         }
@@ -2236,6 +2311,9 @@ static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CS
       }
     }
   }
+  if (b.status == GMARK_CSS_OK && s->uses_mixins && !options->mixins) {
+    keep_sources(&b, tree, multi ? sources : NULL, count);
+  }
 done:
   if (b.status == GMARK_CSS_OK) {
     s->pregs = b.priv_regs.v;   /* the sheet's from here */
@@ -2261,6 +2339,59 @@ done:
 
 bool css_sheet_uses_mixins(const GMARK_CSS_Sheet * sheet) {
   return sheet && sheet->uses_mixins;
+}
+
+bool css_sheet_expands(const GMARK_CSS_Sheet * sheet) {
+  return sheet && sheet->again;
+}
+
+/// The imports of a sheet that is compiled again: the sheets it was given the first time, each compiled again too. The compile asks in the order of the `@import` rules, once for each that is
+/// valid, which is the order of `named_imports`.
+typedef struct {
+  const GMARK_CSS_Sheet * from;
+  size_t next;
+  GMARK_CSS_Mixin_Source_Fn mixins;
+  void * user;
+  GMARK_CSS_Status status;
+} expansion;
+
+static GMARK_CSS_Sheet * expanded_import(void * user, const GMARK_CSS_Import_Request * request) {
+  (void)request;
+  expansion * e = user;
+  const size_t k = e->next++;
+  if (e->status != GMARK_CSS_OK || k >= e->from->nnamed_imports || e->from->named_imports[k].child == SHEET_NO_IMPORT) {
+    return NULL;
+  }
+  GMARK_CSS_Sheet * child = NULL;
+  e->status = css_sheet_expand(e->from->imports[e->from->named_imports[k].child], e->mixins, e->user, &child);
+  return child;
+}
+
+GMARK_CSS_Status css_sheet_expand(GMARK_CSS_Sheet * sheet, GMARK_CSS_Mixin_Source_Fn mixins, void * user, GMARK_CSS_Sheet ** out) {
+  *out = NULL;
+  if (!css_sheet_expands(sheet)) {
+    *out = gmark_css_sheet_retain(sheet);
+    return GMARK_CSS_OK;
+  }
+  expansion e = {sheet, 0, mixins, user, GMARK_CSS_OK};
+  GMARK_CSS_Sheet_Options o = *sheet->again_options;
+  o.allocator = &sheet->alloc;
+  o.mixins = mixins;
+  o.mixins_user = user;
+  o.import = sheet->again_imports ? expanded_import : NULL;
+  o.import_user = &e;
+  GMARK_CSS_Sheet * made = NULL;
+  GMARK_CSS_Status st = gmark_css_sheet_compile_rules(sheet->again, sheet->nagain, sheet->registry, &o, &made, NULL);
+  if (e.status != GMARK_CSS_OK) {
+    st = e.status;
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_css_sheet_free(made);
+    return st;
+  }
+  made->html_ua = sheet->html_ua;
+  *out = made;
+  return GMARK_CSS_OK;
 }
 
 GMARK_CSS_Status gmark_css_sheet_compile(const GMARK_CSS_Tree * tree, const GMARK_CSS_Registry * registry, const GMARK_CSS_Sheet_Options * options,

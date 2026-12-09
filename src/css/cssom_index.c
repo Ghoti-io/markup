@@ -37,6 +37,7 @@
 #include "css_creg.h"
 #include "css_fndef.h"
 #include "css_internal.h"
+#include "css_sheet_internal.h"
 #include "cssom_computed_internal.h"
 #include "cssom_doc_internal.h"
 
@@ -48,6 +49,7 @@ void css_index_teardown(css_core * core) {
   core->index_valid = false;
   for (size_t i = 0; i < core->nregs; i++) {
     gmark_css_sheet_free(core->regs[i].sheet);
+    gmark_css_sheet_free(core->regs[i].expanded);
   }
   core->nregs = 0;
   css_hints_teardown(core);
@@ -79,6 +81,7 @@ GMARK_CSS_Status gmark_cssom_document_register_sheet(GMARK_CSSOM_Document * docu
     core->regs = grown;
     core->capregs = cap;
   }
+  memset(&core->regs[core->nregs], 0, sizeof core->regs[core->nregs]);
   core->regs[core->nregs].sheet = gmark_css_sheet_retain(sheet);
   core->regs[core->nregs].origin = origin;
   core->nregs++;
@@ -111,6 +114,7 @@ GMARK_CSS_Status gmark_cssom_document_unregister_sheet(GMARK_CSSOM_Document * do
     return GMARK_CSS_E_NOT_FOUND;
   }
   GMARK_CSS_Sheet * held = core->regs[at].sheet;
+  GMARK_CSS_Sheet * expanded = core->regs[at].expanded;
   memmove(&core->regs[at], &core->regs[at + 1], (core->nregs - at - 1) * sizeof *core->regs);
   core->nregs--;
   core->registration_version++;
@@ -121,6 +125,7 @@ GMARK_CSS_Status gmark_cssom_document_unregister_sheet(GMARK_CSSOM_Document * do
     outcome->kind = GMARK_CSSOM_CHANGED;
   }
   css_cssom_commit(core, &ev, outcome);
+  gmark_css_sheet_free(expanded);
   gmark_css_sheet_free(held);   /* the caller's pointer stays valid only if the caller holds its own reference */
   return GMARK_CSS_OK;
 }
@@ -308,6 +313,11 @@ static GMARK_CSS_Status walk_live(css_core * core, live_fn fn, void * user) {
   return st;
 }
 
+/// What the cascade and the readers of its names take for a registered sheet.
+static const GMARK_CSS_Sheet * registered_now(const css_registered_sheet * r) {
+  return r->expanded ? r->expanded : r->sheet;
+}
+
 /// Call `fn` for the sheets registered for the user-agent origin, then those of the user origin, each in the order they were registered: the cascade order of their rules, which is before
 /// that of every author sheet.
 typedef GMARK_CSS_Status (*registered_fn)(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin);
@@ -317,7 +327,7 @@ static GMARK_CSS_Status walk_registered(css_core * core, registered_fn fn, void 
   for (size_t pass = 0; pass < 2 && st == GMARK_CSS_OK; pass++) {
     for (size_t i = 0; i < core->nregs && st == GMARK_CSS_OK; i++) {
       if ((core->regs[i].origin == GMARK_CSS_ORIGIN_USER_AGENT) == (pass == 0)) {
-        st = fn(core, user, core->regs[i].sheet, core->regs[i].origin);
+        st = fn(core, user, registered_now(&core->regs[i]), core->regs[i].origin);
       }
     }
   }
@@ -351,7 +361,9 @@ static GMARK_CSS_Status build(css_core * core, GMARK_CSS_Rule_Index ** out) {
       GMARK_CSS_Sheet_Registration reg;
       memset(&reg, 0, sizeof reg);
       reg.origin = core->regs[i].origin;
-      st = gmark_css_rule_index_add_sheet(index, core->regs[i].sheet, &reg, &res);
+      /* retaining moves only the sheet's count; the const is dropped through void as for the index */
+      const void * now = registered_now(&core->regs[i]);
+      st = gmark_css_rule_index_add_sheet(index, (GMARK_CSS_Sheet *)(uintptr_t)now, &reg, &res);
     }
   }
   if (st == GMARK_CSS_OK) {
@@ -480,11 +492,32 @@ static GMARK_CSS_Status collect_mixins_registered_fn(css_core * core, void * use
   return css_mixin_scan_compiled((css_mixin_scan *)user, sheet, origin);
 }
 
+/// The mixins an `@apply` of a user-agent or user sheet finds: those of every sheet of these origins, then the author's of the document's own tree scope.
+static GMARK_CSS_Status document_mixins(css_core * core, css_mixin_scan * scan) {
+  GMARK_CSS_Status st = walk_registered(core, collect_mixins_registered_fn, scan);
+  for (size_t i = 0; st == GMARK_CSS_OK && i < core->nscopes; i++) {
+    if (core->scopes[i]->is_document) {
+      mixin_walk w = {scan, core->scopes[i]};
+      return walk_live(core, collect_mixins_live_fn, &w);
+    }
+  }
+  return st;
+}
+
 GMARK_CSS_Status css_index_mixin_scan(css_core * core, css_sheet * target, css_mixin_scan ** out) {
   css_mixin_scan * scan = NULL;
   GMARK_CSS_Status st = css_mixin_scan_new(core, &scan);
   if (st != GMARK_CSS_OK) {
     return st;
+  }
+  if (!target) {
+    st = document_mixins(core, scan);
+    if (st != GMARK_CSS_OK) {
+      css_mixin_scan_free(scan);
+      return st;
+    }
+    *out = scan;
+    return GMARK_CSS_OK;
   }
   /* the sheet an `@import` chain starts from is the one the scope lists */
   css_sheet * root = target;
@@ -998,6 +1031,48 @@ static bool same_properties(const GMARK_CSS_At_Property_Set * x, const GMARK_CSS
   }
 }
 
+typedef struct {
+  css_core * core;
+  css_mixin_scan * scan;   ///< Made when the first sheet asks.
+} registered_mixins;
+
+static const GMARK_CSS_Function_Set * registered_mixin_source(void * user, GMARK_CSS_Status * status) {
+  registered_mixins * m = user;
+  *status = m->scan ? GMARK_CSS_OK : css_index_mixin_scan(m->core, NULL, &m->scan);
+  return *status == GMARK_CSS_OK ? css_mixin_scan_set(m->scan) : NULL;
+}
+
+/// Compile again the registered sheets that apply mixins where what a mixin of the document may be has changed since they last were. A failure leaves each sheet as it was or as it now is,
+/// and the index, which has its own owner of what it holds, as it was.
+static GMARK_CSS_Status expand_registered(css_core * core) {
+  registered_mixins m = {core, NULL};
+  uint64_t dep[4];
+  bool stamped = false;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t i = 0; st == GMARK_CSS_OK && i < core->nregs; i++) {
+    css_registered_sheet * r = &core->regs[i];
+    if (!css_sheet_expands(r->sheet)) {
+      continue;
+    }
+    if (!stamped) {
+      css_index_dependency(core, dep);
+      stamped = true;
+    }
+    if (r->expanded && memcmp(r->expanded_for, dep, sizeof dep) == 0) {
+      continue;
+    }
+    GMARK_CSS_Sheet * made = NULL;
+    st = css_sheet_expand(r->sheet, registered_mixin_source, &m, &made);
+    if (st == GMARK_CSS_OK) {
+      gmark_css_sheet_free(r->expanded);
+      r->expanded = made;
+      memcpy(r->expanded_for, dep, sizeof dep);
+    }
+  }
+  css_mixin_scan_free(m.scan);
+  return st;
+}
+
 static GMARK_CSS_Status current(css_core * core, const GMARK_CSS_Rule_Index ** out) {
   uint64_t stamp = 0;
   GMARK_CSS_Status st = compute_stamp(core, &stamp);
@@ -1009,6 +1084,10 @@ static GMARK_CSS_Status current(css_core * core, const GMARK_CSS_Rule_Index ** o
     core->counters.index_hits++;
     *out = core->index;
     return GMARK_CSS_OK;
+  }
+  st = expand_registered(core);
+  if (st != GMARK_CSS_OK) {
+    return st;
   }
   GMARK_CSS_Rule_Index * fresh = NULL;
   st = build(core, &fresh);

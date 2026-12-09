@@ -456,7 +456,10 @@ means unlimited), and a `max_mixin_depth` above 256 is 256.
 **Where the pinned text is silent, and what was chosen** ("Evaluating Mixins" is still marked "TODO rewrite to use the new `@private` concepts" and is written with the dropped `@result`; twenty-two of the
 twenty-seven pinned web-platform-tests pages are too, and neither Chromium 156 nor Firefox 158 implements `@mixin`; every reading is the conservative one and has one place to change):
 
-- *A mixin in a conditional group rule* (`@media`, `@supports`, `@container`, `@when`) is not read: where a mixin is applied is decided when the sheet is compiled, before a condition is evaluated. An `@layer` in such a rule still orders the mixins that are read: in a document where the conditions hold, and in a sheet compiled on its own only inside `@container` and `@starting-style`, which ask nothing of a name. Change: `walk_rule()` of `css_custom_function.c`.
+- *Where a mixin may stand.* `@media`, `@supports`, `@when` and `@else` say whether a mixin in them is there ("@media/@supports" constrain a name-defining rule as they do any other); a document reads it
+  where the condition holds and compiles the sheets that apply it again when the environment changes (the web-platform-tests pages `mixin-media-query-invalidation`). A sheet compiled on its own
+  evaluates no condition and reads none of these. `@container`, `@scope` and `@starting-style` do not constrain it (css-conditional-5: name-defining at-rules in container queries "are not
+  constrained by the container query conditions"). The same is so for `@property`, `@function`, `@keyframes` and `@counter-style`.
 - *An `@apply` directly in an `@scope`* (not in a style rule) does nothing: "only valid in the body of a style rule or nested group rule" and an `@scope` is neither.
 - *A mixin of an imported sheet* takes part in a document under the `@import`'s conditions and in its layer, as its other rules do.
 - *A cycle* does nothing (above); the draft names no behavior.
