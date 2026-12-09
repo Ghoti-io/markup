@@ -108,3 +108,9 @@ implied-universal-has-no-namespace	css_selector_parse.c	      cmp->implied_ns_ur
 implied-universal-matches-every-namespace	css_match.c	    if (!e_ns(ctx, element, &ns) || ns.length != cmp->implied_ns_uri.length || memcmp(ns.data, cmp->implied_ns_uri.data, ns.length) != 0) {\n      return false;\n    }	    if (!e_ns(ctx, element, &ns)) {\n      return false;\n    }	match
 implied-universal-reads-the-simples-of-a-failed-take	css_selector_parse.c	  if (p->ns && p->ns->default_uri && cmp->simples && cmp->simple_count &&	  if (p->ns && p->ns->default_uri && cmp->simple_count &&	match-oom
 featureless-implied-universal-matches-the-host	css_match.c	    if (limit == 0) {	    if (limit == 0 && 0) {	sheet
+vt-name-star-has-specificity	css_selector_specificity.c	if (r->arg == SELARG_PT_NAME && s->anb_a == 1 && s->string_count == 1) {	if (0 && r->arg == SELARG_PT_NAME && s->anb_a == 1 && s->string_count == 1) {	selector
+vt-name-star-with-class-is-zero	css_selector_specificity.c	s->anb_a == 1 && s->string_count == 1) {	s->anb_a == 1) {	selector
+vt-name-compared-as-any	css_match.c	if (a->anb_a != 1 && (b->anb_a == 1 ||	if (0 && a->anb_a != 1 && (b->anb_a == 1 ||	match
+vt-classes-not-required	css_match.c	      if (!has) {\n        return false;\n      }\n    }\n    return true;	      if (!has && 0) {\n        return false;\n      }\n    }\n    return true;	match
+vt-class-alone-not-accepted	css_selector_parse.c	if (is_delim(&v[i], '.') && s->pseudo != GMARK_CSS_SEL_PE_VIEW_TRANSITION_GROUP_CHILDREN_FN) {	if (0 && is_delim(&v[i], '.') && s->pseudo != GMARK_CSS_SEL_PE_VIEW_TRANSITION_GROUP_CHILDREN_FN) {	selector
+vt-group-children-takes-classes	css_selector_parse.c	if (s->pseudo == GMARK_CSS_SEL_PE_VIEW_TRANSITION_GROUP_CHILDREN_FN || !is_delim(&v[i], '.')	if (!is_delim(&v[i], '.')	selector

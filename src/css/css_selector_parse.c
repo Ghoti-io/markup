@@ -807,23 +807,32 @@ static bool parse_argument(P * p, const V * fn, const sel_row * row, GMARK_CSS_S
     if (i >= hi) {
       return arg_fail(p, fn->span);
     }
-    if (is_delim(&v[i], '*')) {
+    /* css-view-transitions-2: <pt-name-and-class-selector> = <pt-name-selector> <pt-class-selector>? | <pt-class-selector>. A class selector alone is any name with the classes (`*.a`), which
+       is how both browsers write it back; ::view-transition-group-children() takes a name only. */
+    if (is_delim(&v[i], '.') && s->pseudo != GMARK_CSS_SEL_PE_VIEW_TRANSITION_GROUP_CHILDREN_FN) {
       s->anb_a = 1;
       if (!push_string(p, "*", 1, false)) {
         return false;
       }
     }
+    else if (is_delim(&v[i], '*')) {
+      s->anb_a = 1;
+      if (!push_string(p, "*", 1, false)) {
+        return false;
+      }
+      i++;
+    }
     else if (is_ident(&v[i])) {
       if (!push_string(p, v[i].value.data, v[i].value.length, false)) {
         return false;
       }
+      i++;
     }
     else {
       return arg_fail(p, fn->span);
     }
-    i++;
     while (i < hi) {
-      if (!is_delim(&v[i], '.') || i + 1 >= hi || !is_ident(&v[i + 1])) {
+      if (s->pseudo == GMARK_CSS_SEL_PE_VIEW_TRANSITION_GROUP_CHILDREN_FN || !is_delim(&v[i], '.') || i + 1 >= hi || !is_ident(&v[i + 1])) {
         return arg_fail(p, fn->span);
       }
       if (!push_string(p, v[i + 1].value.data, v[i + 1].value.length, false)) {

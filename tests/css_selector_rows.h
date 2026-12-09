@@ -190,11 +190,11 @@ static const SelectorProbe selector_probes[] = {
   {"::step-up", "::step-up", "::step-up", 0, 0, 1},
   {"::target-text", "::target-text", "::target-text", 0, 0, 1},
   {"::view-transition", "::view-transition", "::view-transition", 0, 0, 1},
-  {"::view-transition-group()", "::view-transition-group(*)", "::view-transition-group(*)", 0, 0, 1},
-  {"::view-transition-group-children()", "::view-transition-group-children(*)", "::view-transition-group-children(*)", 0, 0, 1},
-  {"::view-transition-image-pair()", "::view-transition-image-pair(*)", "::view-transition-image-pair(*)", 0, 0, 1},
-  {"::view-transition-new()", "::view-transition-new(*)", "::view-transition-new(*)", 0, 0, 1},
-  {"::view-transition-old()", "::view-transition-old(*)", "::view-transition-old(*)", 0, 0, 1},
+  {"::view-transition-group()", "::view-transition-group(root.a)", "::view-transition-group(root.a)", 0, 0, 1},
+  {"::view-transition-group-children()", "::view-transition-group-children(root)", "::view-transition-group-children(root)", 0, 0, 1},
+  {"::view-transition-image-pair()", "::view-transition-image-pair(root)", "::view-transition-image-pair(root)", 0, 0, 1},
+  {"::view-transition-new()", "::view-transition-new(root)", "::view-transition-new(root)", 0, 0, 1},
+  {"::view-transition-old()", "::view-transition-old(root)", "::view-transition-old(root)", 0, 0, 1},
 };
 
 #endif // GHOTI_IO_GMARK_TESTS_CSS_SELECTOR_ROWS_H

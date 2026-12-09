@@ -600,6 +600,19 @@ TEST(CssMatchInterface, AScrollButtonSelectorMatchesTheButtonItNamesInTheFlowItI
   EXPECT_FALSE(asks("p::scroll-button(left)", "::scroll-button(*)", &horizontal)) << "a request of '*' is no one button";
   EXPECT_FALSE(asks("p::scroll-button(up)", "::before", &horizontal)) << "another pseudo-element";
   EXPECT_FALSE(asks("p::scroll-button(up)", "::scroll-marker", &horizontal));
+  /* View Transitions 2: a named view transition pseudo-element selector "only matches a corresponding pseudo-element if its <pt-name-selector> matches that pseudo-element's view transition
+     name, i.e. if it is either `*` or a matching <custom-ident>", and with classes only where the captured element has all of them. The request carries the name and the classes. */
+  EXPECT_TRUE(asks("p::view-transition-group(*)", "::view-transition-group(root)", nullptr));
+  EXPECT_TRUE(asks("p::view-transition-group(root)", "::view-transition-group(root)", nullptr));
+  EXPECT_FALSE(asks("p::view-transition-group(root)", "::view-transition-group(other)", nullptr));
+  EXPECT_FALSE(asks("p::view-transition-group(root)", "::view-transition-group(*)", nullptr)) << "a request of '*' is no one name";
+  EXPECT_FALSE(asks("p::view-transition-group(*)", "::view-transition-old(root)", nullptr)) << "another pseudo-element";
+  EXPECT_TRUE(asks("p::view-transition-group(.a)", "::view-transition-group(x.a.b)", nullptr));
+  EXPECT_TRUE(asks("p::view-transition-group(x.b.a)", "::view-transition-group(x.a.b)", nullptr)) << "all of the classes, in any order";
+  EXPECT_FALSE(asks("p::view-transition-group(.a.c)", "::view-transition-group(x.a.b)", nullptr)) << "the captured element lacks one";
+  EXPECT_FALSE(asks("p::view-transition-group(.a)", "::view-transition-group(x)", nullptr));
+  EXPECT_FALSE(asks("p::view-transition-group(y.a)", "::view-transition-group(x.a)", nullptr));
+  EXPECT_TRUE(asks("p::view-transition-group-children(x)", "::view-transition-group-children(x)", nullptr));
   gmark_css_selector_match_context_free(ctx);
   gmark_css_markup_adapter_free(ad);
 }

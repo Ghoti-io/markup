@@ -230,6 +230,10 @@ TEST(CssSelectorSpecificity, ShadowAndPseudoElementSelectors) {
   EXPECT_EQ(spec_of(":host(.a)"), "(0,2,0)") << "\"The specificity of :host() is that of a pseudo-class, plus the specificity of its argument\"";
   EXPECT_EQ(spec_of(":host(#a)"), "(1,1,0)");
   EXPECT_EQ(spec_of(":host-context(#a)"), "(1,1,0)");
+  EXPECT_EQ(spec_of("::view-transition-group(root)"), "(0,0,1)") << "\"with a <custom-ident> argument is equivalent to a type selector\"";
+  EXPECT_EQ(spec_of("::view-transition-group(*.a)"), "(0,0,1)") << "\"a <pt-class-selector> with at least one <custom-ident>\"";
+  EXPECT_EQ(spec_of("::view-transition-old(root.a.b)"), "(0,0,1)");
+  EXPECT_EQ(spec_of("::view-transition-group(*)"), "(0,0,0)") << "\"with a * argument and with an empty <pt-class-selector> is zero\"";
   EXPECT_EQ(spec_of("::slotted(p)"), "(0,0,2)") << "a pseudo-element plus the specificity of its argument";
   EXPECT_EQ(spec_of("::slotted(.a)"), "(0,1,1)");
   EXPECT_EQ(spec_of("::part(a b)"), "(0,0,1)");
@@ -619,6 +623,15 @@ TEST(CssSelectorPseudoElements, TheArgumentsOfTheOthers) {
   EXPECT_EQ(written("::highlight()"), "INVALID");
   EXPECT_EQ(written("::view-transition-group(root.a.b)"), "::view-transition-group(root.a.b)");
   EXPECT_EQ(written("::view-transition-group(*)"), "::view-transition-group(*)");
+  EXPECT_EQ(written("::view-transition-group(.a)"), "::view-transition-group(*.a)") << "a class selector alone is any name with the class, as Chromium 156 and Firefox 158 write it";
+  EXPECT_EQ(written("::view-transition-old(.a.b)"), "::view-transition-old(*.a.b)");
+  EXPECT_EQ(written("::view-transition-new(*.a)"), "::view-transition-new(*.a)");
+  EXPECT_EQ(written("::view-transition-image-pair( root.a )"), "::view-transition-image-pair(root.a)");
+  EXPECT_EQ(written("::view-transition-group(root .a)"), "INVALID") << "\"white space is forbidden between <pt-name-selector> and <pt-class-selector>\"";
+  EXPECT_EQ(written("::view-transition-group(root. a)"), "INVALID");
+  EXPECT_EQ(written("::view-transition-group-children(root)"), "::view-transition-group-children(root)");
+  EXPECT_EQ(written("::view-transition-group-children(.a)"), "INVALID") << "this one takes a name only";
+  EXPECT_EQ(written("::view-transition-group-children(root.a)"), "INVALID");
   EXPECT_EQ(written("::view-transition(*)"), "INVALID");
   EXPECT_EQ(written("::view-transition:only-child"), "INVALID");
   EXPECT_EQ(written("::column"), "::column");

@@ -64,7 +64,12 @@ GMARK_CSS_Specificity css_selector_simple_specificity(const GMARK_CSS_Simple * s
   const sel_row * r = css_sel_row_of(s);
   switch ((sel_spec)r->spec) {
   case SELSPEC_CLASS: return gmark_css_specificity_make(0, 1, 0);
-  case SELSPEC_ELEMENT: return gmark_css_specificity_make(0, 0, 1);
+  case SELSPEC_ELEMENT:
+    /* css-view-transitions-2: a named view transition pseudo-element with a custom-ident name, or with a class, "is equivalent to a type selector"; with a `*` and no class it "is zero" */
+    if (r->arg == SELARG_PT_NAME && s->anb_a == 1 && s->string_count == 1) {
+      return spec_zero();
+    }
+    return gmark_css_specificity_make(0, 0, 1);
   case SELSPEC_ID: return gmark_css_specificity_make(1, 0, 0);
   case SELSPEC_ZERO: return spec_zero();
   case SELSPEC_MAX: return list_spec(s->list, nesting);

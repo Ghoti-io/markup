@@ -868,6 +868,24 @@ static bool same_pe(const struct GMARK_CSS_Selector_Match_Context * ctx, const G
     }
     return b->anb_a != 1 && sa >= 0 && sa == sb;
   }
+  if (sel_rows[a->pseudo].arg == SELARG_PT_NAME && a->pseudo == b->pseudo && a->string_count && b->string_count) {
+    /* css-view-transitions-2: a named view transition pseudo-element selector "only matches a corresponding pseudo-element if its <pt-name-selector> matches that pseudo-element's view
+       transition name, i.e. if it is either `*` or a matching <custom-ident>", and one with classes only where the captured element has all of them. The request is the pseudo-element,
+       with the name and the classes it has. */
+    if (a->anb_a != 1 && (b->anb_a == 1 || a->strings[0].length != b->strings[0].length || memcmp(a->strings[0].data, b->strings[0].data, a->strings[0].length))) {
+      return false;
+    }
+    for (size_t i = 1; i < a->string_count; i++) {
+      bool has = false;
+      for (size_t k = 1; k < b->string_count && !has; k++) {
+        has = a->strings[i].length == b->strings[k].length && !memcmp(a->strings[i].data, b->strings[k].data, a->strings[i].length);
+      }
+      if (!has) {
+        return false;
+      }
+    }
+    return true;
+  }
   if (a->pseudo != b->pseudo || a->anb_a != b->anb_a || a->anb_b != b->anb_b || a->string_count != b->string_count) {
     return false;
   }
