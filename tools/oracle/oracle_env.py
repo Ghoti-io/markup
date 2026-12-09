@@ -287,7 +287,7 @@ ALIAS = dict(
 # `finally`, and the process removes every container of its prefix at exit and when it is sent
 # SIGTERM, SIGHUP or SIGINT (the caller that starts one with Popen, or runs one from a thread,
 # is covered by that). SIGKILL cannot be caught, by anyone: a process killed that way leaves its
-# containers, and `reap(prefix)` is how the next run, or a person, removes them.
+# containers, and the next process that starts one removes them (`reap_orphans()`: those whose owner pid is gone), or a person with `reap(prefix)`.
 _COUNTER = itertools.count(1)
 _GUARDED = False
 _GUARD_LOCK = threading.Lock()
@@ -326,6 +326,38 @@ def reap(prefix=None):
     return len(found)
 
 
+def _owner_pid(name):
+    """The pid in a container's name (`ghoti-oracle-<pid>-<reference>-<n>`), or None for a name of another shape."""
+    parts = name.split("-")
+    if len(parts) >= 4 and parts[0] == "ghoti" and parts[1] == "oracle" and parts[2].isdigit():
+        return int(parts[2])
+    return None
+
+
+def orphans(names, alive):
+    """The names among `names` whose owner process is gone (`alive(pid)` says whether one is running). A process that was killed with SIGKILL could not remove its containers; this is how
+    the next one does, so that nothing waits for a person to run `reap(prefix)`. Another live process's containers, and a name of another shape, are not touched."""
+    return [n for n in names if _owner_pid(n) is not None and _owner_pid(n) != os.getpid() and not alive(_owner_pid(n))]
+
+
+def _pid_alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def reap_orphans():
+    """Remove the containers of every process that is no longer running; returns how many."""
+    listed = _engine_quietly(["ps", "-a", "--filter", "name=^ghoti-oracle-", "--format", "{{.Names}}"])
+    found = orphans([l.strip() for l in listed.splitlines() if l.strip()], _pid_alive)
+    remove(found)
+    return len(found)
+
+
 def _on_signal(number, frame):
     # At once, not only at exit: the interpreter joins a driver's other threads before it runs its exit handlers, and those threads are waiting for containers.
     reap()
@@ -341,6 +373,7 @@ def guard():
         if _GUARDED:
             return
         _GUARDED = True
+    reap_orphans()
     atexit.register(reap)
     if threading.current_thread() is threading.main_thread():
         for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):

@@ -555,6 +555,19 @@ esac
         shutil.rmtree(store, ignore_errors=True)
 
 
+def check_orphans_are_the_dead_owners():
+    """reap_orphans() removes the containers of a process that is gone and no other: the dead owner's, not a live one's, not this process's, not a name of another shape."""
+    mine = os.getpid()
+    names = ["ghoti-oracle-4000000-html-2", "ghoti-oracle-%d-html-1" % mine, "ghoti-oracle-4000001-encoding-183", "other-container", "ghoti-oracle-x-html-1", "ghoti-oracle-123"]
+    got = oracle_env.orphans(names, lambda pid: pid == 4000001)
+    if got != ["ghoti-oracle-4000000-html-2"]:
+        fail("orphans() answered %r: only the container of the dead owner 4000000 is an orphan" % got)
+    if oracle_env.orphans(names, lambda pid: False) != ["ghoti-oracle-4000000-html-2", "ghoti-oracle-4000001-encoding-183"]:
+        fail("orphans() with every owner dead did not name the two of another process")
+    if not oracle_env._pid_alive(mine) or oracle_env._pid_alive(4000000):
+        fail("_pid_alive() does not tell this process from a pid that does not exist")
+
+
 def check_killed_driver_leaves_no_container():
     """A driver that is stopped removes the container it started, and a gate script that is stopped stops its driver.
 
@@ -703,6 +716,7 @@ def main():
     check_probe_driver_fires()
     check_encoding_pin(table)
     check_encoding_pin_fires()
+    check_orphans_are_the_dead_owners()
     if FAILURES:
         sys.stderr.write("\033[0;31m\n### The oracle pin table is wrong ###"
                          "\033[0m\n")

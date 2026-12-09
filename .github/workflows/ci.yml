@@ -135,6 +135,11 @@ jobs:
         with:
           path: markup
 
+      # ThreadSanitizer maps its shadow memory at fixed addresses and stops with "unable to disable ASLR" when the kernel's mmap randomness is wider than it can place
+      # (Ubuntu's vm.mmap_rnd_bits=32); lowering it is the documented fix and a runner lets a job do it. Not run on a runner yet: if the job meets that message, this line is the cure.
+      - name: Narrow the address randomization for ThreadSanitizer
+        run: sudo sysctl -w vm.mmap_rnd_bits=28
+
       - name: Install build dependencies
         run: |
           sudo apt-get update

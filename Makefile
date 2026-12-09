@@ -595,7 +595,7 @@ MARKUPLIBRARY := -Wl,--whole-archive $(APP_DIR)/$(STATIC_TARGET) -Wl,--no-whole-
 # this: --coverage links the gcov runtime, which exports mangle_path, and
 # check-symbols is right to reject that in a shipping build but it is not a
 # defect in an instrumented one.
-ALL_TEST_GATES := check-symbols check-aliasing check-allocators check-allocator-callees check-headers \
+ALL_TEST_GATES := check-symbols check-flag-stamp check-aliasing check-allocators check-allocator-callees check-headers \
 	check-fuzz-harnesses \
 	check-oracle-env \
 	check-html-tables check-xhtml-test-data check-foreign-tables \
@@ -919,7 +919,7 @@ $(foreach pair,$(TEST_PAIRS),$(eval $(call tsan-test-executable-rule,$(word 1,$(
 .PHONY: clean cloc docs docs-pdf examples help coverage fuzz fuzz-clean check-symbols check-aliasing check-allocators check-allocator-callees check-windows-cross check-headers check-oracle-env check-fuzz-harnesses check-fuzz-plant-anchors check-fuzz-seed-generators check-plant-anchors check-size-shifts
 .PHONY: conformance-all conformance-xml conformance-html-tokenizer conformance-html-tree conformance-html-encoding conformance-html-tree-asan conformance-html-serializer conformance-html-serializer-asan conformance-css-syntax conformance-css-values conformance-css-property conformance-css-variables conformance-css-mixins conformance-css-computed conformance-css-selectors conformance-css-cssom conformance-css-compat conformance-css-atrules conformance-css-counter-text conformance-css-conditions conformance-css-selector-queries check-conformance-vectors
 .PHONY: check-html-tables check-xhtml-test-data check-foreign-tables check-encoding-tables check-encoding-transcription check-html-quadratic check-html-quadratic-plants check-html-quadratic-instructions check-xml-fuzz-plants check-html-fuzz-plants check-css-fuzz-plants check-encoding-fuzz-plants check-tree-fuzz-plants check-encoding-unit-plants
-.PHONY: check-css-numbers check-css-libm check-css-tables check-css-package check-css-grammars check-css-depth check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-css-compute-plants check-css-html-ua-plants check-tree-stamp-plants check-css-length-audit check-css-length-plants check-css-pseudo-applies-to check-css-pseudo-applies-to check-css-color-cross check-css-presentation check-css-html-ua check-css-html-hints check-css-html-hints-plants check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-counter-styles check-css-registry-plants check-css-table-objects check-css-registry-controls check-css-grammar-plants check-cssom check-cssom-plants check-cssom-eval check-css-script-plants check-css-page-oracle
+.PHONY: check-flag-stamp check-css-numbers check-css-libm check-css-tables check-css-package check-css-grammars check-css-depth check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-css-compute-plants check-css-html-ua-plants check-tree-stamp-plants check-css-length-audit check-css-length-plants check-css-pseudo-applies-to check-css-pseudo-applies-to check-css-color-cross check-css-presentation check-css-html-ua check-css-html-hints check-css-html-hints-plants check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-counter-styles check-css-registry-plants check-css-table-objects check-css-registry-controls check-css-grammar-plants check-cssom check-cssom-plants check-cssom-eval check-css-script-plants check-css-page-oracle
 .PHONY: oracle-images oracle-version oracle-clean check-xml-oracle check-html-oracle check-css-oracle check-css-property-oracle check-css-style-oracle check-css-sheet-oracle check-css-cond-oracle check-css-rule-oracle check-css-ruleops-oracle check-css-cssom-oracle check-html-serialize-oracle check-html-sniff-oracle check-html-pipeline-oracle check-html-sanitizer-oracle check-encoding-oracle testHtmlSanitize
 # Release build commands
 .PHONY: all install test test-quiet test-valgrind test-valgrind-quiet test-watch uninstall watch
@@ -1279,6 +1279,9 @@ check-aliasing: ## Fail if the strict-aliasing warning is not actually armed
 		printf '\033[0;31mcheck-aliasing: CFLAGS resolves to -Wstrict-aliasing=%s, and only level 1 reports the planted store - 0, 2 and 3 are all silent on it. The level is wrong; the flags are not missing. Note that 3 is also what -Wall implies, so it means either an explicit override later on the command line or ALIASING flags that stopped being passed, and this cannot tell which.\033[0m\n' "$$level" >&2; \
 	fi; \
 	exit 1
+
+check-flag-stamp: ## Fail if a flag stamp is rewritten for a change of whitespace, or not rewritten for a change of flag
+	@PREFIX="$(PREFIX)" tools/check-flag-stamp.sh
 
 check-symbols: ## Fail if any exported symbol lacks the version namespace
 check-symbols: $(APP_DIR)/$(TARGET)
@@ -3339,6 +3342,9 @@ help: ## Display this help
 # override such as `make EXTRA_CFLAGS=-O2` changes no file's mtime and so was
 # invisible).
 #
+# The string is `$(strip ...)`ped: the flags come from `pkg-config --cflags` and `--libs`, whose output ends with a space on one host and not on another, and a stamp that
+# differed by that space rebuilt every object on the host that had not built the tree (the stamp compares bytes, and a flag is no different for the space after it).
+#
 # These rules sit at the end of the file for two reasons. A rule's target
 # expands when make reads the line, so a stamp rule above its own OBJ_DIR
 # definition has an empty target: not an error, just a rule that silently does
@@ -3348,20 +3354,20 @@ help: ## Display this help
 
 $(FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(CC) $(CXX) $(LIB_CFLAGS) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(INCLUDE)' > $@.new
+	@printf '%s\n' '$(strip $(CC) $(CXX) $(LIB_CFLAGS) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(INCLUDE))' > $@.new
 	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
 
 $(ASAN_FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(ASAN_CFLAGS) $(ASAN_CXXFLAGS) $(ASAN_LDFLAGS) $(INCLUDE)' > $@.new
+	@printf '%s\n' '$(strip $(ASAN_CFLAGS) $(ASAN_CXXFLAGS) $(ASAN_LDFLAGS) $(INCLUDE))' > $@.new
 	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
 
 $(TSAN_FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(TSAN_CFLAGS) $(TSAN_CXXFLAGS) $(TSAN_LDFLAGS) $(INCLUDE)' > $@.new
+	@printf '%s\n' '$(strip $(TSAN_CFLAGS) $(TSAN_CXXFLAGS) $(TSAN_LDFLAGS) $(INCLUDE))' > $@.new
 	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
 
 $(FUZZ_FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(FUZZ_SAN) $(FUZZ_LIB_FLAGS) $(FUZZ_BIN_FLAGS) $(INCLUDE)' > $@.new
+	@printf '%s\n' '$(strip $(FUZZ_SAN) $(FUZZ_LIB_FLAGS) $(FUZZ_BIN_FLAGS) $(INCLUDE))' > $@.new
 	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
