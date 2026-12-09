@@ -858,7 +858,7 @@ static bool holds_styles(build * b, const GMARK_CSS_Rule * rule, bool * oom) {
 static bool defines_name(const GMARK_CSS_String * n) {
   return css_ascii_ieq(n, "keyframes") || css_ascii_ieq(n, "-webkit-keyframes") || css_ascii_ieq(n, "property") || css_ascii_ieq(n, "function") || css_ascii_ieq(n, "mixin") ||
       css_ascii_ieq(n, "counter-style") || css_ascii_ieq(n, "layer") || css_ascii_ieq(n, "font-face") || css_ascii_ieq(n, "font-feature-values") || css_ascii_ieq(n, "font-palette-values") ||
-      css_ascii_ieq(n, "color-profile") || css_ascii_ieq(n, "page");
+      css_ascii_ieq(n, "color-profile") || css_ascii_ieq(n, "page") || css_ascii_ieq(n, "position-try") || css_ascii_ieq(n, "view-transition");
 }
 
 static bool names_group(const GMARK_CSS_String * n) {

@@ -202,11 +202,16 @@ GMARK_API const GMARK_CSS_Keyframes * gmark_css_atrule_set_keyframes(const GMARK
 /** @brief As gmark_css_atrule_set_keyframes(), and `*context` (if not NULL) is the context of the set the rules were found in: the tree scope that declared them, whose names the declarations in them refer to. */
 GMARK_API const GMARK_CSS_Keyframes * gmark_css_atrule_set_keyframes_in(const GMARK_CSS_Atrule_Set * set, const char * name, size_t length, uint32_t * context);
 
-/** @brief The applicable `@view-transition` (the last in cascade order). NULL: none. */
+/** @brief The applicable `@view-transition`: the last in cascade order of this set (origin, then layer, then place), "the last @view-transition rule in |document|" of css-view-transitions-2. NULL: none.
+ *   The rule is a descriptor block (`navigation`, `types`); one in a conditional group rule that does not hold was not collected. */
 GMARK_API const GMARK_CSS_Atrule * gmark_css_atrule_set_view_transition(const GMARK_CSS_Atrule_Set * set);
 
-/** @brief The `@position-try` of this dashed name (the last in the highest layer wins). NULL: none. */
+/** @brief The `@position-try` of this dashed name that a reference from this set's tree scope finds (the last in the highest layer wins; a set's own, else its parent's, as for `@keyframes`:
+ *   "they cascade (overriding each other) the same as @keyframes rules do", and a name that other constructs refer to is a tree-scoped name, CSS Shadow Module 1). NULL: none. */
 GMARK_API const GMARK_CSS_Atrule * gmark_css_atrule_set_position_try(const GMARK_CSS_Atrule_Set * set, const char * name, size_t length);
+
+/** @brief As gmark_css_atrule_set_position_try(), and `*context` (if not NULL) is the context of the set the rule was found in. */
+GMARK_API const GMARK_CSS_Atrule * gmark_css_atrule_set_position_try_in(const GMARK_CSS_Atrule_Set * set, const char * name, size_t length, uint32_t * context);
 
 /** @brief One `@page` rule that matches a page. */
 typedef struct {

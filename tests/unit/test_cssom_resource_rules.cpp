@@ -126,6 +126,30 @@ void expect_named(const GMARK_CSS_Atrule_Set * set, unsigned n, const std::strin
   EXPECT_EQ(profile(set), "url(\"" + std::to_string(n) + "\")");
 }
 
+/// The value of a descriptor or declaration of a rule ("-" for none).
+std::string value_of(const GMARK_CSS_Atrule * rule, const char * name) {
+  GMARK_CSS_Atrule_Descriptor d;
+  if (!rule || !gmark_css_atrule_descriptor_find(rule, name, std::strlen(name), &d)) {
+    return "-";
+  }
+  return std::string(d.text.data, d.text.length);
+}
+
+/// The `left` of the `@position-try` rule a reference from `set`'s tree scope finds under a name; `*context` is where it was found.
+std::string tried(const GMARK_CSS_Atrule_Set * set, const char * name, uint32_t * context = nullptr) {
+  return set ? value_of(gmark_css_atrule_set_position_try_in(set, name, std::strlen(name), context), "left") : "-";
+}
+
+/// The `navigation` of the applicable `@view-transition` rule.
+std::string navigation(const GMARK_CSS_Atrule_Set * set) {
+  return set ? value_of(gmark_css_atrule_set_view_transition(set), "navigation") : "-";
+}
+
+/// A rule of each of the two kinds, saying `n`.
+std::string anchored(unsigned n) {
+  return "@position-try --a { left: " + std::to_string(n) + "px } @view-transition { navigation: " + (n % 2 ? "auto" : "none") + " }";
+}
+
 GMARK_CSS_Page_Context page_of(const char * name = nullptr, bool first = false, GMARK_CSS_Page_Side side = GMARK_CSS_PAGE_SIDE_RIGHT) {
   GMARK_CSS_Page_Context p;
   std::memset(&p, 0, sizeof p);
@@ -310,6 +334,123 @@ TEST(CssomResourceRules, TreeScopes) {
   EXPECT_EQ(faces(w.rules(0), "g"), "");
 }
 
+// css-anchor-position-1: the `@position-try` rules "cascade (overriding each other) the same as @keyframes rules do"; css-view-transitions-2 resolves "the last @view-transition rule in |document|".
+// Both follow the order of every other name-defining rule: origin, then layer, then place.
+TEST(CssomResourceRules, PositionTryAndViewTransitionFollowOriginLayerAndPlace) {
+  Registered agent(anchored(1)), user("@layer z { " + anchored(2) + " }");
+  Dox w("@layer a, b; @layer b { " + anchored(3) + " } @layer a { " + anchored(5) + " }");
+  EXPECT_EQ(tried(w.rules(), "--a"), "3px");
+  EXPECT_EQ(navigation(w.rules()), "auto");
+  w.add(GMARK_CSS_ORIGIN_USER, user);
+  w.add(GMARK_CSS_ORIGIN_USER_AGENT, agent);
+  EXPECT_EQ(tried(w.rules(), "--a"), "3px") << "the author's rule beats a user's and a user agent's";
+  Dox bare("p {}");
+  bare.add(GMARK_CSS_ORIGIN_USER, user);
+  bare.add(GMARK_CSS_ORIGIN_USER_AGENT, agent);
+  EXPECT_EQ(tried(bare.rules(), "--a"), "2px");
+  EXPECT_EQ(navigation(bare.rules()), "none") << "a user rule beats a user agent's";
+  // a compiled sheet keeps an unlayered rule of either kind, not only one a `@layer` holds
+  Registered flat(anchored(4));
+  Dox compiled("p {}");
+  compiled.add(GMARK_CSS_ORIGIN_USER, flat);
+  EXPECT_EQ(tried(compiled.rules(), "--a"), "4px");
+  EXPECT_EQ(navigation(compiled.rules()), "none");
+  Dox later(anchored(7) + anchored(8) + "@layer l { " + anchored(9) + " }");
+  EXPECT_EQ(tried(later.rules(), "--a"), "8px") << "the unlayered rules beat a layer's, as a keyframes rule's would";
+  EXPECT_EQ(navigation(later.rules()), "none");
+  Dox plain(anchored(7) + anchored(8));
+  EXPECT_EQ(tried(plain.rules(), "--a"), "8px");
+  EXPECT_EQ(navigation(plain.rules()), "none");
+  // a name is case-sensitive, a dashed ident; another name is another option
+  Dox names("@position-try --a { left: 1px } @position-try --A { left: 2px } @position-try --b { left: 3px }");
+  EXPECT_EQ(tried(names.rules(), "--a"), "1px");
+  EXPECT_EQ(tried(names.rules(), "--A"), "2px");
+  EXPECT_EQ(tried(names.rules(), "--b"), "3px");
+  EXPECT_EQ(tried(names.rules(), "--c"), "-");
+  EXPECT_EQ(navigation(names.rules()), "-");
+}
+
+TEST(CssomResourceRules, PositionTryAndViewTransitionGroupRules) {
+  const struct {
+    const char * open;
+    bool read;
+  } cases[] = {{"@media screen", true}, {"@media print", false}, {"@supports (display: block)", true}, {"@supports (nothing: 1)", false}, {"@container (min-width: 99999px)", true},
+      {"@scope (#nothing)", true}, {"@starting-style", true}};
+  for (const auto & c : cases) {
+    SCOPED_TRACE(c.open);
+    const std::string css = std::string(c.open) + " { " + anchored(1) + " }";
+    Dox w(css);
+    Registered r(css);
+    Dox u("p {}");
+    u.add(GMARK_CSS_ORIGIN_USER_AGENT, r);
+    for (Dox * d : {&w, &u}) {
+      const GMARK_CSS_Atrule_Set * set = d->rules();
+      EXPECT_EQ(tried(set, "--a"), c.read ? "1px" : "-");
+      EXPECT_EQ(navigation(set), c.read ? "auto" : "-");
+    }
+  }
+  // the example of css-view-transitions-2: a rule that a media query does not constrain, and one it does, are two rules and the later is "the last"
+  Dox media("@view-transition { navigation: auto } @media (max-width: 600px) { @view-transition { navigation: none } }");
+  EXPECT_EQ(navigation(media.rules()), "auto");
+  cod::Cond narrow(400);
+  ASSERT_EQ(gmark_cssom_document_set_conditions(media.m->d(), narrow.c, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(navigation(media.rules()), "none");
+}
+
+TEST(CssomResourceRules, PositionTryAndViewTransitionFollowTheSheetsAndImports) {
+  Dox w("@position-try --a { left: 1px } @view-transition { navigation: auto }");
+  uint64_t before = 0, after = 0;
+  w.rules(0, &before);
+  GMARK_CSSOM_Sheet * sheet = w.m->sheet(w.m->el("#s"));
+  const char added[] = "@view-transition { navigation: none }";
+  ASSERT_EQ(gmark_cssom_sheet_insert_rule(sheet, added, sizeof added - 1, 2, nullptr, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(navigation(w.rules(0, &after)), "none");
+  EXPECT_NE(after, before);
+  ASSERT_EQ(gmark_cssom_sheet_set_disabled(sheet, true, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(w.rules(), nullptr);
+  gmark_cssom_sheet_release(sheet);
+  cod::Importer imp;
+  imp.table["a.css"] = anchored(1);
+  imp.table["b.css"] = anchored(2);
+  Cs m("<!DOCTYPE html><html><head><style>@layer top, low; @import url(a.css) layer(low); @import url(b.css) print;</style><style>@layer top { " + anchored(3) + " }</style></head><body></body></html>",
+      [&](GMARK_CSSOM_Config & c) { imp.install(c); });
+  const GMARK_CSS_Atrule_Set * set = nullptr;
+  ASSERT_EQ(gmark_cssom_document_resource_rules(m.d(), 0, &set, nullptr), GMARK_CSS_OK);
+  ASSERT_NE(set, nullptr);
+  EXPECT_EQ(tried(set, "--a"), "1px") << "`low` was declared after `top`, so it is the stronger layer";
+  EXPECT_EQ(navigation(set), "auto");
+}
+
+// `@position-try` names are tree-scoped and global, as a font's: a reference from a shadow tree finds its own tree's rule, then the ones above (web-platform-tests position-try-tree-scoped.html). A
+// shadow tree's `@view-transition` is no document's.
+TEST(CssomResourceRules, PositionTryTreeScopes) {
+  Dox w("@position-try --d { left: 100px } @position-try --both { left: 1px } @view-transition { navigation: auto }");
+  cod::Scope shadow(w.m->d(), w.m->handle("#t"), true);
+  cod::Constructed inner(*w.m->doc, "@position-try --s { left: 300px } @position-try --both { left: 2px } @view-transition { navigation: none }");
+  ASSERT_EQ(gmark_cssom_scope_adopted_insert(shadow.s, inner.s, 0, nullptr), GMARK_CSS_OK);
+  const uint32_t context = gmark_cssom_scope_context(shadow.s);
+  ASSERT_NE(context, 0u);
+  const GMARK_CSS_Atrule_Set * outer = w.rules(0);
+  const GMARK_CSS_Atrule_Set * nested = w.rules(context);
+  ASSERT_NE(outer, nullptr);
+  ASSERT_NE(nested, nullptr);
+  uint32_t found = 99;
+  EXPECT_EQ(tried(nested, "--s", &found), "300px");
+  EXPECT_EQ(found, context);
+  EXPECT_EQ(tried(nested, "--both", &found), "2px") << "the nearer tree hides the one above";
+  EXPECT_EQ(found, context);
+  EXPECT_EQ(tried(nested, "--d", &found), "100px") << "a name the shadow tree lacks is the document's";
+  EXPECT_EQ(found, 0u);
+  EXPECT_EQ(tried(outer, "--s"), "-") << "the document does not see a shadow tree's rule";
+  EXPECT_EQ(tried(outer, "--both"), "1px");
+  EXPECT_EQ(navigation(outer), "auto");
+  EXPECT_EQ(navigation(nested), "-") << "the shadow tree's rule is in no set: a view transition belongs to the document";
+  // a shadow tree with a `@view-transition` and nothing else has no set of its own: the document's is the nearest
+  ASSERT_EQ(gmark_cssom_sheet_replace_sync(inner.s, "@view-transition { navigation: none }", 37, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(w.rules(context), w.rules(0));
+  EXPECT_EQ(navigation(w.rules(0)), "auto");
+}
+
 TEST(CssomResourceRules, ThePageCascadeBySelectorLayerOriginAndImportance) {
   Registered agent("@page { margin-top: 1px; margin-left: 1px !important; margin-right: 1px; size: a4; bleed: 1pt !important; marks: crop }");
   Registered user("@layer u1, u2; @page { bleed: 2pt !important; marks: cross; margin-right: 2px !important; margin-bottom: 2px; margin-left: 2px !important }");
@@ -368,12 +509,12 @@ TEST(CssomResourceRules, TheMarginBoxesCascadeOnTheirOwn) {
 }
 
 TEST(CssomResourceRules, RunningOutOfMemoryIsAStatusAndLeaksNothing) {
-  Registered agent(named("1") + "@page { margin-top: 1px }");
+  Registered agent(named("1") + anchored(1) + "@page { margin-top: 1px }");
   bool finished = false;
   for (size_t n = 1; !finished && n < 20000; n += n < 300 ? 1 : 11) {
     FaultAllocator fa;
     {
-      Dox w(named("2") + "@media screen { @page :first { margin-top: 2px; @top-left { content: \"x\" } } }", &fa.alloc);
+      Dox w(named("2") + anchored(2) + "@media screen { @page :first { margin-top: 2px; @top-left { content: \"x\" } } }", &fa.alloc);
       w.add(GMARK_CSS_ORIGIN_USER_AGENT, agent);
       fa.arm(n);
       const GMARK_CSS_Atrule_Set * set = nullptr;
@@ -382,6 +523,8 @@ TEST(CssomResourceRules, RunningOutOfMemoryIsAStatusAndLeaksNothing) {
       fa.disarm();
       EXPECT_TRUE(st == GMARK_CSS_OK || st == GMARK_CSS_E_OOM) << n << " " << gmark_css_status_string(st);
       expect_named(w.rules(), 2, "1 2");
+      EXPECT_EQ(tried(w.rules(), "--a"), "2px");
+      EXPECT_EQ(navigation(w.rules()), "none");
     }
     EXPECT_TRUE(fa.live.empty()) << n;
     EXPECT_EQ(fa.bad_frees, 0u) << n;

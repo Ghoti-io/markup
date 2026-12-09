@@ -92,7 +92,7 @@ tree defines is not completed by the faces or the feature values of the document
 a counter style are references of the tree the rule is in and are resolved the same way. The tree scope whose names a computed value refers to is
 `gmark_css_computed_declaration_context(style, property)`: the context of the declaration that gave the value (`font-family`, `list-style-type`, `font-palette`, a `color()`'s profile), which an inherited
 value keeps, so that an element of a shadow tree that inherits `font-family` from the document's `body` finds the document's `@font-face` and one that an outer tree's `::part()` rule styles finds
-the outer tree's. `@position-try` names are not searched up the trees: the pinned drafts do not say they are tree-scoped.
+the outer tree's. A `@position-try` name is such a name as well: CSS Shadow Module 1 says that a name other constructs refer to "must be defined as a tree-scoped name", and css-anchor-position-1 says the rules "cascade (overriding each other) the same as @keyframes rules do" (the pinned web-platform-tests `position-try-tree-scoped.html` agrees: a shadow tree's `position-try-fallbacks` finds its own tree's rule, then the ones above, never a tree below). `gmark_css_atrule_set_position_try_in()` says the context it was found in. A `@view-transition` rule is the document's: css-view-transitions-2 resolves "the last `@view-transition` rule in |document|", so a set that is made for a shadow tree collects none, and the document's set gives the last in cascade order.
 
 ## Counter text
 

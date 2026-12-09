@@ -1035,6 +1035,8 @@ static bool can_hold_resource(const css_rule * r) {
     case GMARK_CSSOM_RULE_FONT_PALETTE_VALUES:
     case GMARK_CSSOM_RULE_COLOR_PROFILE:
     case GMARK_CSSOM_RULE_PAGE:
+    case GMARK_CSSOM_RULE_POSITION_TRY:
+    case GMARK_CSSOM_RULE_VIEW_TRANSITION:
       return true;
     default:
       return r->kind != GMARK_CSSOM_RULE_PROPERTY && can_hold_property(r);

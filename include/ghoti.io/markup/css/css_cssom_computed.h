@@ -555,7 +555,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_counter_style(GMARK_CSSOM_Docume
     uint64_t * version);
 
 /**
- * @brief The `@font-face`, `@font-feature-values`, `@font-palette-values`, `@color-profile` and `@page` rules of the document: what a font stack, a color pipeline and a paged layout look up.
+ * @brief The `@font-face`, `@font-feature-values`, `@font-palette-values`, `@color-profile`, `@page`, `@position-try` and `@view-transition` rules of the document: what a font stack, a color pipeline, a paged layout, anchor positioning and a cross-document view transition look up.
  *
  * `*set` is a frozen set (css_atrule_set.h) that is asked with its own functions: gmark_css_atrule_set_font_faces_in(), _feature_values_in(), _palette_values_in(), _color_profile_in(), and for
  * pages gmark_css_atrule_set_page_collect(), _page_candidates() and _page_descriptor(). It holds the rules of the sheets that take part (not disabled, media true for the conditions), of the sheets
@@ -568,7 +568,9 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_counter_style(GMARK_CSSOM_Docume
  *
  * **Base URLs.** GMARK_CSS_Atrule_Entry::base_url is that of the sheet a rule is from (gmark_cssom_sheet_base_url()), NULL for a registered sheet; a face's rule is GMARK_CSS_Font_Face::rule.
  *
- * `@position-try` and `@view-transition` rules are not looked up here or anywhere else in a document.
+ * `@position-try` names are tree-scoped like the font names (gmark_css_atrule_set_position_try_in(); css-anchor-position-1: the rules "cascade (overriding each other) the same as @keyframes rules do"); the context
+ * to ask with is that of the declaration of `position-try-fallbacks`. The `@view-transition` rule is the document's, like `@page`: ask with a `context` of 0; gmark_css_atrule_set_view_transition() is the last in
+ * cascade order, the one css-view-transitions-2 resolves ("the last @view-transition rule in |document|"), and its `navigation` and `types` descriptors are the caller's to read.
  *
  * **Lifetime.** `*set`, and everything it returns, is valid until a call of this function, after the sheets or the conditions changed, finds other rules; `*version` says so: it is the same while
  * the rules are the same. The computed style version does not see these rules.

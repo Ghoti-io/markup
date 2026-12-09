@@ -237,15 +237,18 @@ static bool collected_kind(GMARK_CSS_Atrule_Kind k) {
   }
 }
 
-/// The kinds a set of a document's resources holds. A page is the document's: the `@page` rules of a shadow tree's sheets style no page.
+/// The kinds a set of a document's resources holds. A page is the document's: the `@page` rules of a shadow tree's sheets style no page. Nor does a shadow tree's sheet opt the document
+/// into view transitions: "the last `@view-transition` rule in |document|" is read from the document's own tree scope. The name of a `@position-try` is a tree-scoped name like a font's.
 static bool resource_kind(const GMARK_CSS_Atrule_Set * s, GMARK_CSS_Atrule_Kind kind) {
   switch (kind) {
   case GMARK_CSS_ATRULE_FONT_FACE:
   case GMARK_CSS_ATRULE_FONT_FEATURE_VALUES:
   case GMARK_CSS_ATRULE_FONT_PALETTE_VALUES:
   case GMARK_CSS_ATRULE_COLOR_PROFILE:
+  case GMARK_CSS_ATRULE_POSITION_TRY:
     return true;
   case GMARK_CSS_ATRULE_PAGE:
+  case GMARK_CSS_ATRULE_VIEW_TRANSITION:
     return s->opt.context == 0;
   default:
     return false;
@@ -1481,12 +1484,24 @@ const GMARK_CSS_Atrule * gmark_css_atrule_set_view_transition(const GMARK_CSS_At
   return s && s->frozen && s->view_transition ? s->ents[s->view_transition - 1].rule : NULL;
 }
 
-const GMARK_CSS_Atrule * gmark_css_atrule_set_position_try(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length) {
-  if (!s || !s->frozen || !name) {
+const GMARK_CSS_Atrule * gmark_css_atrule_set_position_try_in(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length, uint32_t * context) {
+  if (!name) {
     return NULL;
   }
-  const long i = ref_last(s->tries, s->ntries, name, length, "", 0);
-  return i < 0 ? NULL : s->ents[s->tries[i].entry].rule;
+  GMARK_ATRULE_CHAIN(s, s) {
+    const long i = ref_last(s->tries, s->ntries, name, length, "", 0);
+    if (i >= 0) {
+      if (context) {
+        *context = s->opt.context;
+      }
+      return s->ents[s->tries[i].entry].rule;
+    }
+  }
+  return NULL;
+}
+
+const GMARK_CSS_Atrule * gmark_css_atrule_set_position_try(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length) {
+  return gmark_css_atrule_set_position_try_in(s, name, length, NULL);
 }
 
 static int match_cmp(const void * a, const void * b) {

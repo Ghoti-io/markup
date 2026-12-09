@@ -706,3 +706,11 @@ box-tree-range-operand-asks-for-the-pseudo	css_compute.c	  const css_cq_style_ps
 body-chain-never-taken	css_substitute.c	        bf->chain.taken = true;	        (void)part;	cssomfunction
 body-chain-not-broken-by-a-declaration	css_substitute.c	    bf->chain.open = false;   /* anything but	    (void)0;   /* anything but	cssomfunction
 snapshot-chain-begins-at-a-when-only	cssom_snapshot.c	    chain = r->kind == GMARK_CSSOM_RULE_WHEN || r->kind == GMARK_CSSOM_RULE_MEDIA || r->kind == GMARK_CSSOM_RULE_SUPPORTS || r->kind == GMARK_CSSOM_RULE_CONTAINER ||	    chain = r->kind == GMARK_CSSOM_RULE_WHEN ||	atproperty
+a-position-try-is-not-collected	css_atrule_set.c	  case GMARK_CSS_ATRULE_COLOR_PROFILE:\n  case GMARK_CSS_ATRULE_POSITION_TRY:\n    return true;	  case GMARK_CSS_ATRULE_COLOR_PROFILE:\n    return true;	resourcerules
+a-shadow-tree-opts-in-a-view-transition	css_atrule_set.c	  case GMARK_CSS_ATRULE_PAGE:\n  case GMARK_CSS_ATRULE_VIEW_TRANSITION:\n    return s->opt.context == 0;	  case GMARK_CSS_ATRULE_PAGE:\n    return s->opt.context == 0;\n  case GMARK_CSS_ATRULE_VIEW_TRANSITION:\n    return true;	resourcerules
+a-position-try-search-stops-at-the-first-tree-scope	css_atrule_set.c	      return s->ents[s->tries[i].entry].rule;\n    }\n  }\n  return NULL;	      return s->ents[s->tries[i].entry].rule;\n    }\n    return NULL;\n  }\n  return NULL;	resourcerules
+a-position-try-find-forgets-its-context	css_atrule_set.c	        *context = s->opt.context;\n      }\n      return s->ents[s->tries[i].entry].rule;	        *context = 0;\n      }\n      return s->ents[s->tries[i].entry].rule;	resourcerules
+a-live-sheet-forgets-its-position-try	cssom_snapshot.c	    case GMARK_CSSOM_RULE_POSITION_TRY:\n    case GMARK_CSSOM_RULE_VIEW_TRANSITION:\n      return true;	    case GMARK_CSSOM_RULE_VIEW_TRANSITION:\n      return true;	resourcerules
+a-live-sheet-forgets-its-view-transition	cssom_snapshot.c	    case GMARK_CSSOM_RULE_POSITION_TRY:\n    case GMARK_CSSOM_RULE_VIEW_TRANSITION:\n      return true;	    case GMARK_CSSOM_RULE_POSITION_TRY:\n      return true;	resourcerules
+a-compiled-sheet-forgets-its-position-try	css_sheet.c	 || css_ascii_ieq(n, "position-try")		resourcerules
+a-compiled-sheet-forgets-its-view-transition	css_sheet.c	 || css_ascii_ieq(n, "view-transition")		resourcerules
