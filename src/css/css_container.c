@@ -698,6 +698,29 @@ static bool unit_px_cb(void * user, GMARK_CSS_Unit unit, double * px, GMARK_CSS_
   return *status == GMARK_CSS_OK;
 }
 
+/// A tree-counting function in a feature value: the container element's siblings (Conditional 5, "Tree counting functions ... are evaluated against the container element"). A pseudo-element
+/// container has no answer here (the feature is unknown).
+static bool tree_count_cb(void * user, bool index, double * value, GMARK_CSS_Status * status, const char ** detail) {
+  css_cq_ctx * cq = user;
+  if (cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO) {
+    return false;
+  }
+  const GMARK_CSS_Element_Callback cb = index ? GMARK_CSS_ELEMENT_CB_SIBLING_INDEX : GMARK_CSS_ELEMENT_CB_SIBLING_COUNT;
+  if (!cq->iface || !gmark_css_element_has(cq->iface, cb)) {
+    *status = GMARK_CSS_E_UNSUPPORTED;
+    *detail = index ? "sibling_index" : "sibling_count";
+    return false;
+  }
+  size_t n = 0;
+  *status = index ? gmark_css_element_get_sibling_index(cq->iface, cq->container, &n, NULL) : gmark_css_element_get_sibling_count(cq->iface, cq->container, &n, NULL);
+  if (*status != GMARK_CSS_OK) {
+    *detail = index ? "sibling_index" : "sibling_count";
+    return false;
+  }
+  *value = (double)n;
+  return true;
+}
+
 /**
  * The feature `n` with the values that were left to the query container typed against it (MQV_DEFERRED): `*node` and `values` are the ones to evaluate. `*known` false: a substitution failed or
  * did not leave a value of the feature, and "the result of the container query is unknown" (Conditional 5). `values` is released by the caller whatever the status.
@@ -767,6 +790,7 @@ GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Medi
   view.cq_size = cq_size_cb;
   view.reads_flow = reads_flow_cb;
   view.unit_px = unit_px_cb;
+  view.tree_count = tree_count_cb;
   view.cq_user = cq;
   view.width = cq->size.width;
   view.height = cq->size.height;

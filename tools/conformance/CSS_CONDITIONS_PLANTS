@@ -90,3 +90,6 @@ only-a-when-begins-a-chain	css_sheet.c	if (css_chain_part(rule)) {\n    b->chain
 an-empty-head-of-a-chain-is-dropped	css_sheet.c	if (!chained && !b->else_next) {	if (!chained) {	sheetcond
 a-container-head-takes-its-chain	css_rule_index.c	bool taken = own && c->kind != SCK_CONTAINER;	bool taken = own;	container
 an-else-ignores-its-container	css_rule_index.c	    if (c->unless) {	    if (c->unless && 0) {	container
+media-feature-takes-every-substitution-function	css_media_parse.c	if (!valid || (!P->container && !only_env(P, v, n))) {	if (!valid) {	media
+media-env-is-not-substituted	css_media_eval.c	: media_feature(c, f->in, n, &status, &detail);	: css_mq_eval_feature(env, f->in, n, &status, &detail);	media
+media-env-runs-into-its-neighbours	css_media_eval.c	if (!env_put(out, "/**/", 4) || !env_put(out, value.data, value.length) || !env_put(out, "/**/", 4)) {	if (!env_put(out, value.data, value.length)) {	media

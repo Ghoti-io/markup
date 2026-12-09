@@ -186,6 +186,10 @@ typedef struct {
   /** The used `line-height` of `normal` of the initial font, in px, for `lh` and `rlh` in a feature value (the initial `line-height` is `normal`). Returns false if the caller cannot tell. NULL,
    *  or false: 1.2 `default_font_size` is assumed, as in GMARK_CSS_Environment::normal_line_height. An answer that is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the unit. */
   bool (*normal_line_height)(void * user, const GMARK_CSS_Font_Query * query, double * px);
+  /** The value of an environment variable, as CSS text, for an `env()` in a feature value (CSS Environment Variables 1, `env( <custom-ident> <integer>* , fallback )`), as
+   *  GMARK_CSS_Environment::env_variable: `name` and the `indices` of the call. Returns false for a name or index the environment does not have, and the call takes its fallback (with none, the
+   *  feature is unknown). The text is valid until the next call. NULL: every name is unknown. Appended after the fields above. */
+  bool (*env_variable)(void * user, const GMARK_CSS_String * name, const uint32_t * indices, size_t index_count, GMARK_CSS_String * out);
 } GMARK_CSS_Media_Environment;
 
 /**

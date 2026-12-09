@@ -1400,13 +1400,17 @@ static entry_t * find_entry(css_sub * sub, scope_t * sc, const char * name, size
   return NULL;
 }
 
-/// The value the parent has for a name (borrowed), for `inherit`, `inherit()` and a property that inherits. NULL: the guaranteed-invalid value.
-static const GMARK_CSS_Custom_Value * parent_value(css_sub * sub, const char * name, size_t len, long reg) {
-  const GMARK_CSS_Computed_Style * parent = sub->st->parent;
+/// The value `parent` has for a name (borrowed); NULL: the guaranteed-invalid value.
+static const GMARK_CSS_Custom_Value * value_of(css_sub * sub, const GMARK_CSS_Computed_Style * parent, const char * name, size_t len, long reg) {
   if (reg >= 0) {
     return parent && parent->regvals ? css_style_regval(parent, (size_t)reg) : sub->cc->regs[reg].initial;
   }
   return parent ? css_cmap_find(parent->custom, name, len) : NULL;
+}
+
+/// The value the parent has for a name (borrowed), for `inherit` and a property that inherits. NULL: the guaranteed-invalid value.
+static const GMARK_CSS_Custom_Value * parent_value(css_sub * sub, const char * name, size_t len, long reg) {
+  return value_of(sub, sub->st->parent, name, len, reg);
 }
 
 /// The value of a name that the element does not declare.
@@ -1491,7 +1495,10 @@ static int inherit_custom(css_sub * sub, size_t fi, int slot, const char * name,
   }
   size_t reg = 0;
   const bool reged = sub->cc->nregs && css_ctx_find_reg(sub->cc, name, len, &reg);
-  slot_set(sub, fi, slot, parent_value(sub, name, len, reged ? (long)reg : -1));
+  /* a style query's value is a declaration on the query container, whose parent is the container's own parent (the style computed here is a child of the container's) */
+  const css_query_parent * qp = sub->st->query_parent;
+  const GMARK_CSS_Computed_Style * parent = qp ? (qp->get ? qp->get(qp->user) : NULL) : sub->st->parent;
+  slot_set(sub, fi, slot, value_of(sub, parent, name, len, reged ? (long)reg : -1));
   return 0;
 }
 

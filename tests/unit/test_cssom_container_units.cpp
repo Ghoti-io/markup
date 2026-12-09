@@ -1154,12 +1154,13 @@ TEST(CssomContainerQueryUnits, AStyleQueryReadsTheContainersValueOfAPropertyThat
 }
 
 /// `@container` conditions and whether each holds for `#t`, a child of the size container `#c`, whose content box is 100px by 50px.
-void expect_conditions(const std::string & page_css, const std::vector<std::pair<std::string, bool>> & rows, const std::string & rule = "@container") {
+void expect_conditions(const std::string & page_css, const std::vector<std::pair<std::string, bool>> & rows, const std::string & rule = "@container",
+    const std::string & body = "<div id=c><div id=t>x</div></div>") {
   std::string css = page_css + "\n";
   for (size_t i = 0; i < rows.size(); i++) {
     css += rule + " " + rows[i].first + " { #t { --q" + std::to_string(i) + ": yes } }\n";
   }
-  Page p(html(css, "<div id=c><div id=t>x</div></div>"));
+  Page p(html(css, body));
   p.size("#c", 100, 50);
   for (size_t i = 0; i < rows.size(); i++) {
     EXPECT_EQ(p.of("#t", "--q" + std::to_string(i)), rows[i].second ? "yes" : "") << rule << " " << rows[i].first;
@@ -1214,23 +1215,78 @@ TEST(CssomContainerQueryVar, ASubstitutionThatLeavesNoValueOfTheFeatureIsUnknown
   expect_conditions(kVarPage, rows);
 }
 
-TEST(CssomContainerQueryVar, OnlyVarAndEnvInTheValueOfAFeatureAreRead) {
-  /* a substitution function that is not a value's, another substitution function, and one written wrongly: an unknown feature, which selects no container */
+/// kVarPage with #c inside #p, whose values differ from the container's, and attributes on the container.
+const char * kSubPage = "#p { --w: 100px; --n: 7px } #c { --n: 50px; --w: 7px } @function --f(--x <length>: 100px) returns <length> { result: var(--x) } "
+                        "@function --g() { result: inherit(--w) } @function --h() { result: var(--w) } @function --k(--x <length>) { result: var(--x) }";
+const char * kSubBody = "<div id=p><div id=c data-w=100 data-word=wide data-len=100px><div id=t>x</div></div></div>";
+
+TEST(CssomContainerQueryVar, EveryArbitrarySubstitutionFunctionInAFeatureIsTheContainers) {
+  /* Conditional 5: what a size feature's value substitutes is "based on the computed values of the query container", as in a declaration on it (Values 5 attr(), if(), inherit(); Mixins 1
+     custom functions): attr() reads the container's attributes, if() tests its values, inherit() reads its parent's, and a custom function is called from it */
+  expect_conditions(std::string("#c { container-type: size }") + kSubPage,
+      {
+          {"(width: attr(data-w px))", true},
+          {"(width: attr(data-len type(<length>)))", true},
+          {"(width: attr(data-missing px, 100px))", true},
+          {"(width: attr(data-word px, 1px))", false},
+          {"(width: if(style(--n: 50px): 100px; else: 1px))", true},
+          {"(width: if(style(--n: 7px): 100px; else: 1px))", false},
+          {"(width: inherit(--w))", true},                 /* #p's, not #c's own 7px */
+          {"(height: inherit(--n, 1px))", false},
+          {"(width: inherit(--missing, 100px))", true},
+          {"(width: --f())", true},
+          {"(width: --f(var(--n)))", false},
+          {"(width: --f(red))", true},                     /* Mixins 1: an argument its type refuses takes the default */
+          {"(height: --f(var(--n)))", true},
+          {"(width: --g())", false},                        /* inherit() in a function is the calling context's: the container's 7px */
+          {"(width: --h())", false},
+          {"(width: calc(--f() - attr(data-w px) + inherit(--w)))", true},
+          {"(var(--n) < width <= inherit(--w))", true},
+          {"(width: var(--missing, attr(data-w px)))", true},
+      },
+      "@container", kSubBody);
+}
+
+TEST(CssomContainerQueryVar, AFeatureWhoseSubstitutionLeavesNoValueIsUnknown) {
+  /* a substitution that leaves nothing the feature takes: unknown, so `or` a true feature is true */
   std::vector<std::pair<std::string, bool>> rows;
-  for (const char * condition : {"(var(--name): 100px)", "(width var(--op) 200px)", "(width: attr(data-w px, 100px))", "(width: if(else: 100px))", "(width: inherit(--w))",
-           "(width: --f())", "(width: var(--missing, attr(data-w px)))", "(width: var())", "(width: var(w))", "(--w)"}) {
+  for (const char * condition : {"(width: attr(data-missing px))", "(width: attr(data-word px))", "(width: if(style(--n: 1px): 100px))", "(width: inherit(--missing))", "(width: --nope())",
+           "(width: --k(red))", "(width: --k())"}) {
+    rows.push_back({condition, false});
+    rows.push_back({std::string("not ") + condition, false});
+    rows.push_back({std::string(condition) + " or (height: 50px)", true});
+  }
+  /* a substitution function that is not a value's, and one written wrongly: no container is selected */
+  for (const char * condition : {"(var(--name): 100px)", "(width var(--op) 200px)", "(width: var())", "(width: var(w))", "(width: attr())", "(width: inherit())", "(--w)"}) {
     rows.push_back({condition, false});
     rows.push_back({std::string("not ") + condition, false});
   }
-  expect_conditions(kVarPage, rows);
+  expect_conditions(std::string("#c { container-type: size; --op: <; --name: width }") + kSubPage, rows, "@container", kSubBody);
 }
 
-TEST(CssomContainerQueryVar, AMediaQueryHasNoSubstitution) {
+TEST(CssomContainerQueryVar, AnInheritInAStyleQueryIsTheContainersParentsValue) {
+  /* style() computes its value "with respect to the query container", as a declaration on it: inherit() there is the container's parent's value, and var() the container's own */
+  expect_conditions(std::string("#c { container-type: normal; --x: 7px; --y: 100px }") + kSubPage,
+      {
+          {"style(--x: inherit(--n))", true},
+          {"style(--x: inherit(--w))", false},
+          {"style(--y: inherit(--w))", true},
+          {"style(--x: var(--w))", true},
+          {"style(var(--y) = inherit(--w))", true},
+          {"style(inherit(--w) > var(--w))", true},
+          {"style(--y: inherit(--missing))", false},
+      },
+      "@container", kSubBody);
+}
+
+TEST(CssomContainerQueryVar, AMediaQuerySubstitutesOnlyEnv) {
   std::vector<std::pair<std::string, bool>> rows;
-  for (const char * condition : {"(min-width: var(--w))", "(min-width: var(--missing, 1px))", "(width >= var(--w, 1px))"}) {
+  for (const char * condition : {"(min-width: var(--w))", "(min-width: var(--missing, 1px))", "(width >= var(--w, 1px))", "(min-width: attr(data-w px, 1px))", "(min-width: inherit(--w, 1px))"}) {
     rows.push_back({condition, false});
     rows.push_back({std::string("not all and ") + condition, false}); /* unknown, not false */
   }
+  rows.push_back({"(min-width: env(no-such-variable, 1px))", true});
+  rows.push_back({"not all and (min-width: env(no-such-variable))", false});
   expect_conditions(std::string(":root { --w: 1px } ") + kVarPage, rows, "@media");
 }
 
@@ -1261,6 +1317,20 @@ TEST(CssomContainerQueryVar, AChangedCustomPropertyOfTheContainerChangesTheAnswe
   ASSERT_EQ(gmark_tree_element_set_attribute(p.el("#c"), nullptr, nullptr, "style", "--w: 20px", 9), GMARK_TREE_OK);
   p.sync();
   EXPECT_EQ(p.of("#t", "--a"), "yes");
+}
+
+TEST(CssomContainerQueryVar, AChangedAttributeOrParentOfTheContainerChangesTheAnswer) {
+  Page p(html("#c { container-type: size } @container (min-width: attr(data-w px)) { #t { --a: yes } } @container (min-width: inherit(--w)) { #t { --b: yes } }",
+      "<div id=p style=\"--w: 2000px\"><div id=c data-w=2000><div id=t>x</div></div></div>"));
+  p.size("#c", 1000, 600);
+  EXPECT_EQ(p.of("#t", "--a"), "");
+  EXPECT_EQ(p.of("#t", "--b"), "");
+  ASSERT_EQ(gmark_tree_element_set_attribute(p.el("#c"), nullptr, nullptr, "data-w", "20", 2), GMARK_TREE_OK);
+  p.sync();
+  EXPECT_EQ(p.of("#t", "--a"), "yes");
+  ASSERT_EQ(gmark_tree_element_set_attribute(p.el("#p"), nullptr, nullptr, "style", "--w: 20px", 9), GMARK_TREE_OK);
+  p.sync();
+  EXPECT_EQ(p.of("#t", "--b"), "yes");
 }
 
 TEST(CssomContainerQueryVar, EveryAllocationOfAReadWithASubstitutedFeatureIsFailedInTurn) {
@@ -1432,3 +1502,20 @@ TEST(CssomContainerQueryUnits, MediaQueriesKeepTheInitialValues) {
 }
 
 }  // namespace
+
+TEST(CssomContainerQueryVar, ATreeCountingFunctionInAFeatureCountsTheContainersSiblings) {
+  /* Conditional 5: "Tree counting functions ... are evaluated against the container element" (#c is the first of two children of body; the querying element #t is the only child of #c) */
+  expect_conditions("#c { container-type: size; --n: 50px } #x { container-type: size }",
+      {
+          {"(width = calc(100px * sibling-index()))", true},
+          {"(width = calc(50px * sibling-count()))", true},
+          {"(height = calc(50px * sibling-index()))", true},
+          {"(width = calc(100px * sibling-count()))", false},
+          {"(width = calc(var(--n) * sibling-count()))", true},
+          {"(width: calc(var(--n) * sibling-index()))", false},
+      },
+      "@container", "<div id=c><div id=t>x</div></div><div id=x></div>");
+  /* a media query has no element to count: unknown, and no failure */
+  expect_conditions("", {{"(width = calc(1280px * sibling-index()))", false}, {"not all and (width = calc(1280px * sibling-index()))", false}, {"(width = calc(1280px * sibling-index())), (color)", true}},
+      "@media");
+}

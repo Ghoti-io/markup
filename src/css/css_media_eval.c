@@ -237,6 +237,7 @@ typedef struct {
   const char * detail;
   GMARK_CSS_Status status;
   const mq_container_view * view;
+  bool no_answer; ///< A tree-counting function has no element to count (a media query) or no answer: the feature is unknown, and no failure.
 } unit_ctx;
 
 /// A relative unit in a feature value of a container query, that is not a container query length: the container's answer.
@@ -388,6 +389,24 @@ static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
   }
 }
 
+/// A tree-counting function of a calculation: the container's answer; a media query has no element, so it has none.
+static bool math_tree_count(void * user, bool index, double * value) {
+  unit_ctx * u = user;
+  GMARK_CSS_Status status = GMARK_CSS_OK;
+  const char * detail = NULL;
+  if (u->view && u->view->tree_count && u->view->tree_count(u->view->cq_user, index, value, &status, &detail)) {
+    return true;
+  }
+  if (status != GMARK_CSS_OK) {
+    u->status = status;
+    u->detail = detail;
+  }
+  else {
+    u->no_answer = true;
+  }
+  return false;
+}
+
 static bool math_unit_size(void * user, GMARK_CSS_Unit unit, double * canonical) {
   unit_ctx * u = user;
   if (gmark_css_unit_type(unit) != GMARK_CSS_UNIT_TYPE_LENGTH) {
@@ -432,6 +451,7 @@ static bool value_double(unit_ctx * u, const mq_value * v, int unit_family, doub
     GMARK_CSS_Math_Env me;
     memset(&me, 0, sizeof me);
     me.unit_size = math_unit_size;
+    me.tree_count = math_tree_count;
     me.user = u;
     double r;
     bool resolved = false;
@@ -441,7 +461,7 @@ static bool value_double(unit_ctx * u, const mq_value * v, int unit_family, doub
       return false;
     }
     if (!resolved) {
-      if (u->status == GMARK_CSS_OK) {
+      if (u->status == GMARK_CSS_OK && !u->no_answer) {
         u->status = GMARK_CSS_E_UNSUPPORTED;
         u->detail = "a unit of a calculation";
       }
@@ -453,7 +473,7 @@ static bool value_double(unit_ctx * u, const mq_value * v, int unit_family, doub
   }
   case MQV_RATIO:
   case MQV_IDENT:
-  case MQV_DEFERRED: /* substituted by the evaluation of a container condition before it gets here */
+  case MQV_DEFERRED: /* substituted before it gets here (media_feature(), css_cq_eval_size()) */
     return false;
   }
   return false;
@@ -695,7 +715,7 @@ static GMARK_CSS_Tristate eval_feature(const GMARK_CSS_Media_Environment * e, co
   if ((!view && !get_bit(e, row)) || fr->status != MQS_IMPLEMENTED) {
     return GMARK_CSS_TRI_UNKNOWN;
   }
-  unit_ctx u = {e, NULL, GMARK_CSS_OK, view};
+  unit_ctx u = {e, NULL, GMARK_CSS_OK, view, false};
   /* A keyword feature, or an mq-boolean. */
   if (fr->unit == MQU_KEYWORD) {
     if (n->form == MQFORM_BOOLEAN) {
@@ -793,6 +813,246 @@ GMARK_CSS_Tristate css_mq_eval_feature(const GMARK_CSS_Media_Environment * e, co
 GMARK_CSS_Tristate css_mq_eval_feature_view(const GMARK_CSS_Media_Environment * e, const mq_container_view * view, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n,
     GMARK_CSS_Status * status, const char ** detail) {
   return eval_feature(e, view, in, n, status, detail);
+}
+
+/* ---- env() in a media feature -------------------------------------------------- */
+
+/// Text being built.
+typedef struct {
+  const GMARK_Allocator * a;
+  char * data;
+  size_t len, cap;
+} env_text;
+
+static bool env_put(env_text * t, const char * s, size_t n) {
+  if (n > SIZE_MAX - t->len - 1) {
+    return false;
+  }
+  if (t->len + n + 1 > t->cap) {
+    size_t cap = t->cap ? t->cap : 64;
+    while (cap < t->len + n + 1) {
+      cap = cap > SIZE_MAX / 2 ? SIZE_MAX : cap * 2;
+    }
+    char * d = gmark_allocator_realloc(t->a, t->data, cap);
+    if (!d) {
+      return false;
+    }
+    t->data = d;
+    t->cap = cap;
+  }
+  if (n) {
+    memcpy(t->data + t->len, s, n);
+  }
+  t->len += n;
+  t->data[t->len] = '\0';
+  return true;
+}
+
+/// How deep an `env()` may be inside the arguments of another before the feature is unknown.
+#define ENV_MAX_DEPTH 32
+
+static GMARK_CSS_Status env_substitute(const GMARK_Allocator * a, const GMARK_CSS_Media_Environment * e, const char * text, size_t length, unsigned depth, env_text * out, bool * known);
+
+static bool is_env(const GMARK_CSS_Component_Value * v) {
+  return v->kind == GMARK_CSS_VALUE_FUNCTION && v->value.length == 3 && (v->value.data[0] | 0x20) == 'e' && (v->value.data[1] | 0x20) == 'n' && (v->value.data[2] | 0x20) == 'v';
+}
+
+/// The value of one `env()` call (`fn`, its spans in `text`) appended to `out`: the environment's value, else the fallback with its own `env()`s substituted. `*known` false: neither.
+static GMARK_CSS_Status env_call(const GMARK_Allocator * a, const GMARK_CSS_Media_Environment * e, const char * text, const GMARK_CSS_Component_Value * fn, unsigned depth, env_text * out,
+    bool * known) {
+  size_t comma = fn->child_count;
+  for (size_t i = 0; i < fn->child_count; i++) {
+    if (fn->children[i].kind == GMARK_CSS_VALUE_TOKEN && fn->children[i].type == GMARK_CSS_TOKEN_COMMA) {
+      comma = i;
+      break;
+    }
+  }
+  if (comma == 0) {
+    *known = false; /* no name */
+    return GMARK_CSS_OK;
+  }
+  /* the first argument, its own substitution done, read as <custom-ident> <integer [0,∞]>* (as a property's env() is) */
+  env_text first = {a, NULL, 0, 0};
+  GMARK_CSS_Status st = env_substitute(a, e, text + fn->children[0].span.offset, fn->children[comma - 1].span.end - fn->children[0].span.offset, depth + 1, &first, known);
+  bool found = false;
+  if (st == GMARK_CSS_OK && *known && e->env_variable) {
+    GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+    po.allocator = a;
+    po.count_errors_only = true;
+    GMARK_CSS_Tree * t = NULL;
+    st = gmark_css_parse_component_values(first.data ? first.data : "", first.len, &po, &t, NULL);
+    if (st == GMARK_CSS_OK) {
+      GMARK_CSS_String name = {NULL, 0};
+      uint32_t idx[16];
+      size_t nidx = 0;
+      bool ok = true;
+      for (size_t i = 0; i < t->value_count && ok; i++) {
+        const GMARK_CSS_Component_Value * v = &t->values[i];
+        if (v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_WHITESPACE) {
+          continue;
+        }
+        if (!name.data) {
+          ok = v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_IDENT;
+          name = v->value;
+        }
+        else {
+          ok = v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_NUMBER && (v->flags & GMARK_CSS_FLAG_INTEGER) && v->number >= 0 && v->number <= 4294967295.0 &&
+              nidx < sizeof idx / sizeof *idx;
+          if (ok) {
+            idx[nidx++] = (uint32_t)v->number;
+          }
+        }
+      }
+      GMARK_CSS_String value = {NULL, 0};
+      if (ok && name.data && e->env_variable(e->user, &name, idx, nidx, &value) && value.data) {
+        found = true;
+        /* the value is tokens of its own: a comment keeps it from running into what is around it once the text is read again */
+        if (!env_put(out, "/**/", 4) || !env_put(out, value.data, value.length) || !env_put(out, "/**/", 4)) {
+          st = GMARK_CSS_E_OOM;
+        }
+      }
+      gmark_css_tree_free(t);
+    }
+  }
+  gmark_allocator_free(a, first.data);
+  if (st != GMARK_CSS_OK || found) {
+    return st;
+  }
+  if (comma == fn->child_count) {
+    *known = false; /* the guaranteed-invalid value */
+    return GMARK_CSS_OK;
+  }
+  *known = true;
+  if (!env_put(out, "/**/", 4)) {
+    return GMARK_CSS_E_OOM;
+  }
+  if (comma + 1 < fn->child_count) {
+    const size_t from = fn->children[comma].span.end;
+    st = env_substitute(a, e, text + from, fn->children[fn->child_count - 1].span.end - from, depth + 1, out, known);
+  }
+  return st == GMARK_CSS_OK && !env_put(out, "/**/", 4) ? GMARK_CSS_E_OOM : st;
+}
+
+/// `text` with its `env()` calls replaced, appended to `out`. `*known` false: one has no value and no fallback, or they are nested deeper than ENV_MAX_DEPTH.
+static GMARK_CSS_Status env_substitute(const GMARK_Allocator * a, const GMARK_CSS_Media_Environment * e, const char * text, size_t length, unsigned depth, env_text * out, bool * known) {
+  *known = true;
+  if (depth > ENV_MAX_DEPTH) {
+    *known = false;
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+  po.allocator = a;
+  po.count_errors_only = true;
+  GMARK_CSS_Tree * t = NULL;
+  GMARK_CSS_Status st = gmark_css_parse_component_values(text, length, &po, &t, NULL);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  /* the outermost env() calls, in the order of the text: a walk that does not go into one */
+  typedef struct {
+    const GMARK_CSS_Component_Value * v;
+    size_t n, i;
+  } level;
+  size_t cap = 16, top = 0, at = 0;
+  level * stack = gmark_allocator_malloc(a, cap * sizeof *stack);
+  if (!stack) {
+    gmark_css_tree_free(t);
+    return GMARK_CSS_E_OOM;
+  }
+  stack[top++] = (level){t->values, t->value_count, 0};
+  while (top && st == GMARK_CSS_OK && *known) {
+    level * l = &stack[top - 1];
+    if (l->i == l->n) {
+      top--;
+      continue;
+    }
+    const GMARK_CSS_Component_Value * c = &l->v[l->i++];
+    if (is_env(c)) {
+      if (!env_put(out, text + at, c->span.offset - at)) {
+        st = GMARK_CSS_E_OOM;
+        break;
+      }
+      st = env_call(a, e, text, c, depth, out, known);
+      at = c->span.end;
+    }
+    else if (c->kind != GMARK_CSS_VALUE_TOKEN && c->child_count) {
+      if (top == cap) {
+        level * more = gmark_allocator_realloc(a, stack, cap * 2 * sizeof *stack);
+        if (!more) {
+          st = GMARK_CSS_E_OOM;
+          break;
+        }
+        stack = more;
+        cap *= 2;
+      }
+      stack[top++] = (level){c->children, c->child_count, 0};
+    }
+  }
+  if (st == GMARK_CSS_OK && *known && !env_put(out, text + at, length - at)) {
+    st = GMARK_CSS_E_OOM;
+  }
+  gmark_allocator_free(a, stack);
+  gmark_css_tree_free(t);
+  return st;
+}
+
+/// `text` (a deferred value of a media feature) with its `env()` calls replaced by the values the environment has, or their fallbacks, as new text (`*out`, freed with `allocator`). `*known`
+/// false: a call has neither, and the feature is unknown; `*out` is NULL then.
+static GMARK_CSS_Status substitute_env(const GMARK_Allocator * allocator, const GMARK_CSS_Media_Environment * env, const char * text, size_t length, char ** out, size_t * out_length,
+    bool * known) {
+  env_text t = {allocator, NULL, 0, 0};
+  const GMARK_CSS_Status st = env_substitute(allocator, env, text, length, 0, &t, known);
+  if (st != GMARK_CSS_OK || !*known) {
+    gmark_allocator_free(allocator, t.data);
+    *out = NULL;
+    *out_length = 0;
+    return st;
+  }
+  *out = t.data;
+  *out_length = t.len;
+  return GMARK_CSS_OK;
+}
+
+/// A media feature, its `env()`s substituted first (CSS Environment Variables 1); a value that is then not one of the feature's is unknown, as a property's is invalid.
+static GMARK_CSS_Tristate media_feature(const GMARK_CSS_Conditions * c, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status, const char ** detail) {
+  const bool d1 = n->v1 != MQ_NONE && in->values[n->v1].kind == MQV_DEFERRED;
+  const bool d2 = n->v2 != MQ_NONE && in->values[n->v2].kind == MQV_DEFERRED;
+  if (!d1 && !d2) {
+    return css_mq_eval_feature(&c->env, in, n, status, detail);
+  }
+  struct GMARK_CSS_Media_List_Internal values;
+  memset(&values, 0, sizeof values);
+  mq_node node = *n;
+  uint32_t * const slot[2] = {&node.v1, &node.v2};
+  bool known = true;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t i = 0; i < 2 && st == GMARK_CSS_OK && known; i++) {
+    if (*slot[i] == MQ_NONE) {
+      continue;
+    }
+    const mq_value * v = &in->values[*slot[i]];
+    if (v->kind != MQV_DEFERRED) {
+      st = css_mq_copy_value(&c->alloc, v, &values, slot[i]);
+      continue;
+    }
+    char * text = NULL;
+    size_t length = 0;
+    st = substitute_env(&c->alloc, &c->env, v->text, v->text_length, &text, &length, &known);
+    if (st == GMARK_CSS_OK && known) {
+      st = css_mq_read_value(&c->alloc, n->feature, text, length, &values, slot[i], &known);
+    }
+    gmark_allocator_free(&c->alloc, text);
+  }
+  GMARK_CSS_Tristate result = GMARK_CSS_TRI_UNKNOWN;
+  if (st != GMARK_CSS_OK) {
+    *status = st;
+    *detail = "a media feature";
+  }
+  else if (known) {
+    result = css_mq_eval_feature(&c->env, &values, &node, status, detail);
+  }
+  css_mq_values_free(&c->alloc, &values);
+  return result;
 }
 
 /* ---- the machine ------------------------------------------------------------ */
@@ -962,7 +1222,7 @@ GMARK_CSS_Status css_conditions_eval_query_cq(const GMARK_CSS_Conditions * c, GM
     }
     case MQN_FEATURE: {
       const char * detail = NULL;
-      ret = cq ? css_cq_eval_size(cq, f->in, n, &status, &detail) : css_mq_eval_feature(env, f->in, n, &status, &detail);
+      ret = cq ? css_cq_eval_size(cq, f->in, n, &status, &detail) : media_feature(c, f->in, n, &status, &detail);
       if (status != GMARK_CSS_OK) {
         call->detail = detail;
         call->where = n->span;

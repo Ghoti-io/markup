@@ -115,6 +115,10 @@ static const GMARK_CSS_Computed_Style * parent_style(css_cq_ctx * cq) {
 
 typedef enum { DECL_OK = 0, DECL_UNKNOWN, DECL_FALSE } decl_result;
 
+static const GMARK_CSS_Computed_Style * query_parent_cb(void * user) {
+  return parent_style(user);
+}
+
 /// Compute `name: value` as a declaration of the query container: a child of `parent` (the container, or its parent for a CSS-wide keyword). The block is returned for its items.
 static GMARK_CSS_Status compute_decl(css_cq_ctx * cq, const char * name, size_t nlen, const char * value, size_t vlen, const GMARK_CSS_Computed_Style * parent,
     GMARK_CSS_Declaration_Block ** block_out, GMARK_CSS_Computed_Style ** child_out, decl_result * dr) {
@@ -156,7 +160,8 @@ static GMARK_CSS_Status compute_decl(css_cq_ctx * cq, const char * name, size_t 
   memset(&cr, 0, sizeof cr);
   /* "computed with respect to the query container" (Conditional 5, "Style Container Features"): as a declaration of the container, in the mode of its document (`style(font-size: large)` is the
      size `large` is there), a `cq*` unit read from the container's own query container (its ancestors; for a pseudo-element, its element too) */
-  st = css_compute_query_style(ctx, block, parent, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, cq->style && cq->style->quirks, &child, &cr);
+  const css_query_parent qp = {query_parent_cb, cq};
+  st = css_compute_query_style(ctx, block, parent, &qp, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, cq->style && cq->style->quirks, &child, &cr);
   if (st == GMARK_CSS_E_INVALID || st == GMARK_CSS_E_UNSUPPORTED) {
     /* a `revert` (cascade-dependent), or a unit or callback the computation lacks (a `cqw`, an `ex` without a font): the query cannot be answered as true */
     gmark_css_block_free(block);

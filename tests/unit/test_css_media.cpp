@@ -1571,3 +1571,92 @@ TEST(CssMediaAsRead, ANulIsAReplacementCharacter) {
   ASSERT_EQ(p.status, GMARK_CSS_OK);
   EXPECT_EQ(query_text(p, 0, true), "screen and (a\xEF\xBF\xBD" "b)") << "the texts built from this are C strings";
 }
+
+/// An environment whose `env()` names are `size` (40px), `pair` (indices 0 and 1: 10px and 2000px), `inner` (`size`, as the text of an `env()`), `word` (portrait), `four` (a number) and
+/// `bad` (a value that is no length: `10px 20px`); any other name or index is unknown.
+static bool env_names(void *, const GMARK_CSS_String * name, const uint32_t * indices, size_t count, GMARK_CSS_String * out) {
+  const std::string n(name->data, name->length);
+  const char * v = nullptr;
+  if (n == "size" && count == 0) {
+    v = "40px";
+  }
+  else if (n == "pair" && count == 1) {
+    v = indices[0] == 0 ? "10px" : indices[0] == 1 ? "2000px" : nullptr;
+  }
+  else if (n == "inner" && count == 0) {
+    v = "size";
+  }
+  else if (n == "word" && count == 0) {
+    v = "portrait";
+  }
+  else if (n == "four" && count == 0) {
+    v = "4";
+  }
+  else if (n == "bad" && count == 0) {
+    v = "10px 20px";
+  }
+  if (!v) {
+    return false;
+  }
+  *out = {v, std::strlen(v)};
+  return true;
+}
+
+TEST(CssMedia, AnEnvInAFeatureValueIsTheEnvironmentsValueOrItsFallback) {
+  /* CSS Environment Variables 1: env() may be used "in several other places where CSS values are allowed", media queries the first the draft names; a media query has no element, so env()
+     is the only substitution function with a value here */
+  GMARK_CSS_Media_Environment e = sized(500, 300);
+  e.env_variable = env_names;
+  const std::vector<std::pair<std::string, GMARK_CSS_Tristate>> rows = {
+      {"(min-width: env(size))", GMARK_CSS_TRI_TRUE},
+      {"(max-width: env(size))", GMARK_CSS_TRI_FALSE},
+      {"(width > ENV(size))", GMARK_CSS_TRI_TRUE},
+      {"(env(pair 0) < width < env(pair 1))", GMARK_CSS_TRI_TRUE},
+      {"(min-width: calc(env(size) * 20))", GMARK_CSS_TRI_FALSE},
+      {"(min-width: calc(env(size) * 10))", GMARK_CSS_TRI_TRUE},
+      {"(orientation: env(word))", GMARK_CSS_TRI_FALSE},
+      {"(orientation: env(missing, landscape))", GMARK_CSS_TRI_TRUE},
+      {"(min-width: env(missing, 400px))", GMARK_CSS_TRI_TRUE},
+      {"(min-width: env(pair 7, env(size)))", GMARK_CSS_TRI_TRUE}, /* an env() in the fallback is substituted too */
+      {"(min-width: env(env(inner)))", GMARK_CSS_TRI_TRUE},         /* and one in the name */
+      {"(min-width: env(missing, env(missing, 600px)))", GMARK_CSS_TRI_FALSE},
+      {"(aspect-ratio: env(missing, 5) / 3)", GMARK_CSS_TRI_TRUE},
+      /* no value and no fallback, a value that is not one of the feature's, and tokens that stay apart: unknown */
+      {"(min-width: env(missing))", GMARK_CSS_TRI_UNKNOWN},
+      {"(min-width: env(size 0))", GMARK_CSS_TRI_UNKNOWN},
+      {"(min-width: env(bad))", GMARK_CSS_TRI_UNKNOWN},
+      {"(min-width: env(missing,))", GMARK_CSS_TRI_UNKNOWN},
+      {"(min-width: env(missing, 4)px)", GMARK_CSS_TRI_UNKNOWN}, /* a number and an ident, not a dimension */
+      {"(min-width: env(four)px)", GMARK_CSS_TRI_UNKNOWN},
+      {"(min-width: env(size)env(size))", GMARK_CSS_TRI_UNKNOWN},
+      {"(min-width: env(2))", GMARK_CSS_TRI_UNKNOWN},
+  };
+  for (const auto & r : rows) {
+    EXPECT_EQ(tri(r.first, e), r.second) << r.first;
+    EXPECT_EQ(tri("not all and " + r.first, e), r.second == GMARK_CSS_TRI_UNKNOWN ? GMARK_CSS_TRI_UNKNOWN : r.second == GMARK_CSS_TRI_TRUE ? GMARK_CSS_TRI_FALSE : GMARK_CSS_TRI_TRUE)
+        << r.first;
+  }
+  /* with no callback every name is unknown, and the fallback is taken */
+  EXPECT_EQ(tri("(min-width: env(size, 1px))"), GMARK_CSS_TRI_TRUE);
+  EXPECT_EQ(tri("(min-width: env(size))"), GMARK_CSS_TRI_UNKNOWN);
+  EXPECT_TRUE(matches("(min-width: env(size, 1px))"));
+}
+
+TEST(CssMedia, OnlyEnvIsSubstitutedInAMediaFeature) {
+  /* var(), attr(), if(), inherit() and a custom function need an element, and a media query has none: the feature is written wrongly, as it was before env() was substituted */
+  GMARK_CSS_Media_Environment e = sized(500, 300);
+  e.env_variable = env_names;
+  for (const char * q : {"(min-width: var(--w, 1px))", "(min-width: attr(data-w px, 1px))", "(min-width: if(else: 1px))", "(min-width: inherit(--w, 1px))", "(min-width: --f())",
+           "(min-width: env(missing, var(--w, 1px)))"}) {
+    Parsed p(q);
+    ASSERT_EQ(p.status, GMARK_CSS_OK) << q;
+    EXPECT_GE(gmark_css_media_result_diagnostic_count(&p.result), 1u) << q;
+    EXPECT_EQ(tri(q, e), GMARK_CSS_TRI_UNKNOWN) << q;
+  }
+  for (const char * q : {"(min-width: env(size))", "(min-width: env(missing, 1px))", "(min-width: env(missing, env(size)))"}) {
+    Parsed p(q);
+    ASSERT_EQ(p.status, GMARK_CSS_OK) << q;
+    EXPECT_EQ(gmark_css_media_result_diagnostic_count(&p.result), 0u) << q;
+    EXPECT_EQ(ser(q), q);
+  }
+}

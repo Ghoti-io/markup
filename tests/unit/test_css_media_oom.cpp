@@ -157,6 +157,47 @@ TEST(CssMediaOom, DefinitionsTheConditionsObjectAndAnEvaluationFailCleanly) {
   EXPECT_TRUE(answered);
 }
 
+static bool env_c(void *, const GMARK_CSS_String * name, const uint32_t *, size_t count, GMARK_CSS_String * out) {
+  if (count == 0 && name->length == 1 && name->data[0] == 'c') {
+    *out = {"300px", 5};
+    return true;
+  }
+  return false;
+}
+
+TEST(CssMediaOom, AnEnvInAFeatureFailsCleanlyAtEveryAllocation) {
+  bool answered = false;
+  for (size_t n = 1; n < 5000 && !answered; n++) {
+    FaultAllocator fa;
+    GMARK_CSS_Media_Environment env = gmark_css_media_environment_default(nullptr);
+    env.env_variable = env_c;
+    GMARK_CSS_Conditions * c = nullptr;
+    GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
+    co.allocator = &fa.alloc;
+    co.media = &env;
+    fa.arm(n);
+    GMARK_CSS_Status st = gmark_css_conditions_new(nullptr, &co, &c);
+    bool m = false;
+    if (st == GMARK_CSS_OK) {
+      const char * q = "(min-width: env(a, env(b, 10px))) and (max-width: calc(env(c) * 5)) and (env(c) < width < calc(env(env(nope, c), 1px) * 5))";
+      st = gmark_css_conditions_matches_media(c, q, std::strlen(q), nullptr, &m);
+    }
+    const bool failed = fa.failed;
+    fa.disarm();
+    if (st == GMARK_CSS_OK) {
+      EXPECT_FALSE(failed) << "at " << n << ": an allocation failed and the call did not say so";
+      EXPECT_TRUE(m);
+      answered = true;
+    } else {
+      EXPECT_EQ(st, GMARK_CSS_E_OOM) << "at " << n << ": " << gmark_css_status_string(st);
+    }
+    gmark_css_conditions_free(c);
+    EXPECT_TRUE(fa.live.empty()) << "at " << n << ": " << fa.live.size() << " blocks leaked";
+    EXPECT_EQ(fa.bad_frees, 0u);
+  }
+  EXPECT_TRUE(answered);
+}
+
 TEST(CssMediaOom, SupportsParsingAndEvaluationFailCleanly) {
   const char * q = "(display: grid) and ((foo: bar) or selector(:is(a, b)) or font-tech(variations)) and at-rule(@media) and env(x)";
   bool answered = false;

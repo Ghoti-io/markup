@@ -242,8 +242,8 @@ GMARK_API void gmark_css_condition_call_reset(GMARK_CSS_Condition_Call * call);
  */
 #define GMARK_CSS_CONTAINER_READ_SIZE 0x1u         ///< A size feature of an `@container` condition (`width`, `inline-size`, `aspect-ratio` ...), or of a `container()` condition of a function body.
 #define GMARK_CSS_CONTAINER_READ_SCROLL_STATE 0x2u ///< A `scroll-state()` feature.
-/** The container's computed style: a `style()` feature (with a CSS-wide keyword also its inheritance parent's), and a size feature whose answer depends on that style: one with a `var()` or an
- *  `env()` in a value, a logical one (`inline-size`, `block-size`: the writing mode), or a value in a unit of the container's own font, line height or writing mode (`em`, `lh`, `vi`, `cqi`, ...).
+/** The container's computed style: a `style()` feature (with a CSS-wide keyword also its inheritance parent's), and a size feature whose answer depends on that style: one with a substitution
+ *  function in a value (an `attr()` reads the container's attributes, so a change of one is a change of this kind; an `inherit()` reads the container's parent's style, a line of its own), a logical one (`inline-size`, `block-size`: the writing mode), or a value in a unit of the container's own font, line height or writing mode (`em`, `lh`, `vi`, `cqi`, ...).
  *  **A root-relative unit** in a condition (`rem`, `rex`, `rch`, `rcap`, `ric`, `rlh`, in a size feature or in what a `style()` computes) reads the root element's style: a line of its own whose
  *  `container` is the root element, whether or not that element is a query container, with this kind. */
 #define GMARK_CSS_CONTAINER_READ_STYLE 0x4u

@@ -608,7 +608,7 @@ containers-changed-moves-nothing	cssom_core.c	    document->core->container_epoc
 evicted-ancestor-is-no-container	cssom_computed.c	if (st == GMARK_CSS_OK && (cs->lossy || cs->nstyles + n > max_cached(core))) {	if (0) {	containerunits
 scroll-marker-group-queries-its-element	css_rule_index.c	const bool beside = first == GMARK_CSS_SEL_PE_SCROLL_MARKER_GROUP || 	const bool beside = 	containerunits
 scroll-pseudo-elements-of-the-root-skip-it	css_rule_index.c	return !beside || is_document_element(iface, element);	return !beside || (0 && is_document_element(iface, element));	containerunits
-style-query-value-without-its-element	css_container_style.c	parent, cq->container, cq->container_pseudo	parent, NULL, cq->container_pseudo	containerunits
+style-query-value-without-its-element	css_container_style.c	parent, &qp, cq->container, cq->container_pseudo	parent, &qp, NULL, cq->container_pseudo	containerunits
 container-with-no-content-box-guessed-as-the-viewport	css_container.c	          *status = GMARK_CSS_E_UNSUPPORTED;\n          answer = CSS_CQ_UNIT_FAILED;	          answer = CSS_CQ_UNIT_NO_CONTAINER;	containerunits
 document-answers-over-the-callers-container-size	css_compute_units.c	    if (env->container_size) {\n      /* the caller's answer	    if (env->container_size && !css_cq_resolver_get()) {\n      /* the caller's answer	containerunits
 document-report-keys-a-pseudo-element-apart	css_container_reads.c	ci->subj_active && !ci->merge_pseudo ?	ci->subj_active ?	containerunits
@@ -652,8 +652,9 @@ viewport-inline-axis-of-the-wrong-box	css_compute_units.c	const bool vertical = 
 style-range-operand-that-cannot-be-computed-is-false	css_container_style.c	*unknown = true;\n        st = GMARK_CSS_OK;	st = GMARK_CSS_OK;	containerunits
 style-range-operand-not-computed	css_substitute.c	status = range_value(sub, text, length, op, ok);	status = GMARK_CSS_OK;	containerunits
 style-query-var-reads-the-initial-value	css_substitute.c	e->creg->inherits || sub->st->query ? parent_value(sub, name, len, (long)reg) : e->initial	e->creg->inherits ? parent_value(sub, name, len, (long)reg) : e->initial	containerunits
-size-feature-var-is-not-deferred	css_media_parse.c	  if (P->container) {\n    bool deferred = false;	  if (0) {\n    bool deferred = false;	containerunits
-size-feature-takes-every-substitution-function	css_media_parse.c	if (!valid || !only_var_and_env(P, v, n)) {	if (!valid) {	containerunits
+size-feature-var-is-not-deferred	css_media_parse.c	  if (!P->substituted) {\n    bool deferred = false;	  if (0) {\n    bool deferred = false;	containerunits
+size-feature-takes-only-var-and-env	css_media_parse.c	if (!valid || (!P->container && !only_env(P, v, n))) {	if (!valid || !only_env(P, v, n)) {	containerunits
+inherit-in-a-query-reads-the-container	css_substitute.c	const GMARK_CSS_Computed_Style * parent = qp ? (qp->get ? qp->get(qp->user) : NULL) : sub->st->parent;	const GMARK_CSS_Computed_Style * parent = sub->st->parent;	containerunits
 failed-substitution-is-false	css_container.c	GMARK_CSS_Tristate result = GMARK_CSS_TRI_UNKNOWN;\n  const GMARK_CSS_Status st = substituted_feature	GMARK_CSS_Tristate result = GMARK_CSS_TRI_FALSE;\n  const GMARK_CSS_Status st = substituted_feature	containerunits
 size-feature-substituted-as-nobody	css_container_style.c	compute_decl(cq, name, nlen, text, length, cq->style,	compute_decl(cq, name, nlen, text, length, NULL,	containerunits
 substitution-carrier-takes-a-name-in-use	css_container_style.c	if (memcmp(text + i, name, n) == 0) {	if (0) {	containerunits
@@ -714,3 +715,4 @@ a-live-sheet-forgets-its-position-try	cssom_snapshot.c	    case GMARK_CSSOM_RULE
 a-live-sheet-forgets-its-view-transition	cssom_snapshot.c	    case GMARK_CSSOM_RULE_POSITION_TRY:\n    case GMARK_CSSOM_RULE_VIEW_TRANSITION:\n      return true;	    case GMARK_CSSOM_RULE_POSITION_TRY:\n      return true;	resourcerules
 a-compiled-sheet-forgets-its-position-try	css_sheet.c	 || css_ascii_ieq(n, "position-try")		resourcerules
 a-compiled-sheet-forgets-its-view-transition	css_sheet.c	 || css_ascii_ieq(n, "view-transition")		resourcerules
+tree-counting-in-a-feature-has-no-container	css_container.c	  view.tree_count = tree_count_cb;	  view.tree_count = NULL;	containerunits

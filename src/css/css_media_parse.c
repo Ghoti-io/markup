@@ -209,6 +209,7 @@ typedef struct {
   bool when;       ///< Parsing the <boolean-condition> of @when or @else: `media()` and `supports()` are the leaves.
   bool container;  ///< Parsing a <container-condition>: size features, `style()`, `scroll-state()` and `anchored()` are the leaves.
   uint8_t sub;     ///< Inside `style()`, `scroll-state()` or `anchored()`: MQ_SUB_*, so a parenthesized group is a feature of that function.
+  bool substituted; ///< The value is what a substitution left (css_mq_read_value()): a substitution function in it is not deferred again.
   bool nm_logical; ///< The last container feature name was `inline-size` or `block-size`.
   const void ** okset; ///< The child arrays already shown to be an <any-value> (open addressing, a power of two long): a nested block is checked once, not once for each block around it.
   size_t okcap, okused;
@@ -490,7 +491,8 @@ static val_result parse_ratio(parser * P, const GMARK_CSS_Component_Value * v, s
 }
 
 /// Whether every arbitrary substitution function in [v, v+n), however deep, is `var()` or `env()`. False also when memory ran out, which `P->status` then says.
-static bool only_var_and_env(parser * P, const GMARK_CSS_Component_Value * v, size_t n) {
+/// Whether the substitution functions of [v, v+n) are all `env()`: a media query has no element, so `env()` is the only one whose value it has (CSS Environment Variables 1).
+static bool only_env(parser * P, const GMARK_CSS_Component_Value * v, size_t n) {
   struct level {
     const GMARK_CSS_Component_Value * v;
     size_t n;
@@ -507,7 +509,7 @@ static bool only_var_and_env(parser * P, const GMARK_CSS_Component_Value * v, si
     const struct level l = stack[--top];
     for (size_t i = 0; i < l.n && only; i++) {
       const GMARK_CSS_Component_Value * c = &l.v[i];
-      if (c->kind == GMARK_CSS_VALUE_FUNCTION && css_is_substitution_name(&c->value) && !ieq(c->value.data, c->value.length, "var") && !ieq(c->value.data, c->value.length, "env")) {
+      if (c->kind == GMARK_CSS_VALUE_FUNCTION && css_is_substitution_name(&c->value) && !ieq(c->value.data, c->value.length, "env")) {
         only = false;
       }
       else if (c->child_count) {
@@ -532,9 +534,13 @@ static bool only_var_and_env(parser * P, const GMARK_CSS_Component_Value * v, si
 static char * serialize_trimmed(parser * P, const GMARK_CSS_Component_Value * v, size_t n, size_t * len);
 
 /**
- * A value of a size feature with a substitution function in it (Conditional 5: "relative length units ... and custom properties in container query conditions are based on the computed values of
- * the query container"; "if custom property substitution results in an invalid value for the size feature, the result is unknown"). It is kept as text and typed at evaluation. `*deferred` false:
- * there is no substitution function, and the value is read now. VAL_BAD: a function that is not written as its grammar says, or one that is not `var()` or `env()`.
+ * A value of a feature with a substitution function in it, kept as text and typed at evaluation. `*deferred` false: there is no substitution function, and the value is read now.
+ *
+ * In a size feature every arbitrary substitution function is substituted as in a declaration on the query container (Conditional 5: "relative length units ... and custom properties in container
+ * query conditions are based on the computed values of the query container"; "if custom property substitution results in an invalid value for the size feature, the result is unknown"): `var()`,
+ * `env()`, `attr()` (of the container), `if()`, `inherit()` (the container's parent's value) and a custom function (CSS Mixins 1). In a media feature only `env()` has a value (CSS Environment
+ * Variables 1: `env()` may be used "in several other places where CSS values are allowed", the media queries named first); any other substitution function leaves the feature unknown.
+ * VAL_BAD: a function that is not written as its grammar says, or, in a media query, one that is not `env()`.
  */
 static val_result parse_deferred(parser * P, const GMARK_CSS_Component_Value * v, size_t n, mq_value * val, bool * deferred) {
   *deferred = false;
@@ -554,7 +560,7 @@ static val_result parse_deferred(parser * P, const GMARK_CSS_Component_Value * v
     set_status(P, st, v[0].span);
     return VAL_BAD;
   }
-  if (!valid || !only_var_and_env(P, v, n)) {
+  if (!valid || (!P->container && !only_env(P, v, n))) {
     return VAL_BAD;
   }
   val->kind = MQV_DEFERRED;
@@ -575,7 +581,7 @@ static val_result parse_value(parser * P, int feature, const GMARK_CSS_Component
   mq_value * val = &P->in->values[vi];
   *out = vi;
   const GMARK_CSS_Component_Value * t = &v[0];
-  if (P->container) {
+  if (!P->substituted) {
     bool deferred = false;
     const val_result r = parse_deferred(P, v, n, val, &deferred);
     if (deferred || r != VAL_OK) {
@@ -731,6 +737,7 @@ GMARK_CSS_Status css_mq_read_value(const GMARK_Allocator * allocator, int featur
     P.in = values;
     P.alloc = *allocator;
     P.o = gmark_css_media_options_default();
+    P.substituted = true;
     *ok = parse_value(&P, feature, tree->values + s, e - s, out) == VAL_OK && P.status == GMARK_CSS_OK;
     st = P.status;
   }

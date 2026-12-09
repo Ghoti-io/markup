@@ -216,6 +216,9 @@ typedef struct {
   css_cq_unit_answer (*cq_size)(void * user, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name);
   /** One other relative unit in px, "evaluated based on the computed values of the query container" (Conditional 5); false: it cannot be had, `*status` says why. Given `cq_user`. */
   bool (*unit_px)(void * user, GMARK_CSS_Unit unit, double * px, GMARK_CSS_Status * status);
+  /** `sibling-index()` (`index`) or `sibling-count()`, "evaluated against the container element" (Conditional 5); false: it has no answer (`*status` OK, the feature is unknown) or it cannot be
+   *  had (`*status` says why). */
+  bool (*tree_count)(void * user, bool index, double * value, GMARK_CSS_Status * status, const char ** detail);
   void * cq_user;
 } mq_container_view;
 
