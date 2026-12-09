@@ -230,6 +230,37 @@ bool css_st_cq_available(css_state * st) {
   return true;
 }
 
+bool css_unit_reads_flow(GMARK_CSS_Unit unit) {
+  switch (unit) {
+  case GMARK_CSS_UNIT_VI: case GMARK_CSS_UNIT_SVI: case GMARK_CSS_UNIT_LVI: case GMARK_CSS_UNIT_DVI:
+  case GMARK_CSS_UNIT_VB: case GMARK_CSS_UNIT_SVB: case GMARK_CSS_UNIT_LVB: case GMARK_CSS_UNIT_DVB:
+  case GMARK_CSS_UNIT_CQI: case GMARK_CSS_UNIT_CQB:
+    return true;
+  default:
+    return false;
+  }
+}
+
+/// The element's writing mode, for a unit of its inline or block axis. The properties of a style are computed with the flow first, but a custom property is computed before any of them, so it
+/// is computed here if it is not there yet. A flow that is itself being computed (it reads the value that is asking) is a cycle, which compute_property() finds when it comes back.
+static bool css_st_flow_ready(css_state * st) {
+  static const int flow_props[] = {CSS_P_WRITING_MODE, CSS_P_DIRECTION, CSS_P_TEXT_ORIENTATION};
+  for (size_t i = 0; i < sizeof flow_props / sizeof *flow_props; i++) {
+    bool cycle = false;
+    if (!st->cc->pid[flow_props[i]]) {
+      continue;
+    }
+    const GMARK_CSS_Status status = css_st_ensure(st, st->cc->pid[flow_props[i]], &cycle);
+    if (status != GMARK_CSS_OK) {
+      if (st->status == GMARK_CSS_OK) {
+        css_st_fail(st, status, NULL, NULL);
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
 bool css_unit_is_root_relative(GMARK_CSS_Unit unit) {
   return unit == GMARK_CSS_UNIT_REM || unit == GMARK_CSS_UNIT_REX || unit == GMARK_CSS_UNIT_RCH || unit == GMARK_CSS_UNIT_RCAP || unit == GMARK_CSS_UNIT_RIC || unit == GMARK_CSS_UNIT_RLH;
 }
@@ -296,6 +327,10 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
   }
   /* the inline and block axes of `vi` and `vb` are the box's own (Values 4, "The Various Viewport-relative Units": "in the box's inline axis"; the summary table that names the root element's is
      informative, and the change list says the units were switched to the writing mode of the element); the flow is computed before every property that takes a length. min and max are of both axes */
+  const bool logical = css_unit_reads_flow(unit);
+  if (logical && !css_st_flow_ready(st)) {
+    return false;
+  }
   const bool vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
   const GMARK_CSS_Size * vp = NULL;
   int kind = 0; /* 0 inline, 1 block, 2 min, 3 max */
@@ -325,17 +360,21 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
     *den = 100.0;
     return true;
   }
-  /* container query lengths */
+  /* container query lengths. The axes asked for are physical: `cqi` and `cqb` are the element's own inline and block axes (both browsers; Conditional 5, "on the relevant axis (or axes) described
+     by the unit"), and the query container of an axis is the nearest ancestor that accepts size queries on it, whatever that ancestor calls it */
+  const GMARK_CSS_Container_Axis inline_axis = vertical ? GMARK_CSS_CONTAINER_HEIGHT : GMARK_CSS_CONTAINER_WIDTH;
+  const GMARK_CSS_Container_Axis block_axis = vertical ? GMARK_CSS_CONTAINER_WIDTH : GMARK_CSS_CONTAINER_HEIGHT;
   GMARK_CSS_Container_Axis axes[2];
   size_t naxes = 1;
   bool take_min = false, take_max = false;
   switch (unit) {
   case GMARK_CSS_UNIT_CQW: axes[0] = GMARK_CSS_CONTAINER_WIDTH; break;
   case GMARK_CSS_UNIT_CQH: axes[0] = GMARK_CSS_CONTAINER_HEIGHT; break;
-  case GMARK_CSS_UNIT_CQI: axes[0] = GMARK_CSS_CONTAINER_INLINE; break;
-  case GMARK_CSS_UNIT_CQB: axes[0] = GMARK_CSS_CONTAINER_BLOCK; break;
-  case GMARK_CSS_UNIT_CQMIN: axes[0] = GMARK_CSS_CONTAINER_INLINE; axes[1] = GMARK_CSS_CONTAINER_BLOCK; naxes = 2; take_min = true; break;
-  case GMARK_CSS_UNIT_CQMAX: axes[0] = GMARK_CSS_CONTAINER_INLINE; axes[1] = GMARK_CSS_CONTAINER_BLOCK; naxes = 2; take_max = true; break;
+  case GMARK_CSS_UNIT_CQI: axes[0] = inline_axis; break;
+  case GMARK_CSS_UNIT_CQB: axes[0] = block_axis; break;
+  /* the smaller and the larger of `cqi` and `cqb`, which are the two physical axes whichever way the element writes */
+  case GMARK_CSS_UNIT_CQMIN: axes[0] = GMARK_CSS_CONTAINER_WIDTH; axes[1] = GMARK_CSS_CONTAINER_HEIGHT; naxes = 2; take_min = true; break;
+  case GMARK_CSS_UNIT_CQMAX: axes[0] = GMARK_CSS_CONTAINER_WIDTH; axes[1] = GMARK_CSS_CONTAINER_HEIGHT; naxes = 2; take_max = true; break;
   default:
     css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, name ? name : "unit", "this unit is not a length that has a pixel size");
     return false;
@@ -369,9 +408,7 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
     }
     if (!found) {
       /* "If no eligible query container is available, then use the small viewport size for that axis" (Conditional 5, "Container Relative Lengths") */
-      const bool vertical_axis = axes[i] == GMARK_CSS_CONTAINER_HEIGHT ||
-          (axes[i] == GMARK_CSS_CONTAINER_INLINE && vertical) || (axes[i] == GMARK_CSS_CONTAINER_BLOCK && !vertical);
-      size = vertical_axis ? env->small_viewport.height : env->small_viewport.width;
+      size = axes[i] == GMARK_CSS_CONTAINER_HEIGHT ? env->small_viewport.height : env->small_viewport.width;
     }
     else if (!css_callback_length_ok(size)) {
       css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "container_size", "the container's size is not a finite, non-negative length");

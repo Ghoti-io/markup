@@ -57,7 +57,9 @@
  *
  * ## Container query lengths
  *
- * `cqw`, `cqh`, `cqi`, `cqb`, `cqmin` and `cqmax` in a style the document computes are answered in one of two ways, and the library has no size of its own in either.
+ * `cqw`, `cqh`, `cqi`, `cqb`, `cqmin` and `cqmax` in a style the document computes are answered in one of two ways, and the library has no size of its own in either. `cqi` and `cqb` are the inline
+ * and block axes of the element itself (GMARK_CSS_Container_Axis), so the container that answers them is the nearest one that accepts size queries on that physical axis, which may not be
+ * the one whose own inline axis it is.
  *
  * **The caller's `container_size` wins.** If the environment the document computes in has a GMARK_CSS_Environment::container_size callback (GMARK_CSSOM_Config::environment, or the environment of a
  * compute context the caller supplies), it answers every `cq*` unit and the document is not consulted: `found` true with the size of the query container of that element on that axis, `found`

@@ -119,6 +119,40 @@ struct Page : Cs {
   }
 };
 
+struct Line {
+  const void * element;
+  const void * container;
+  uint32_t kinds;
+  uint32_t assumed;
+};
+
+std::vector<Line> report(GMARK_CSSOM_Document * document) {
+  const GMARK_CSS_Condition_Call * call = nullptr;
+  EXPECT_EQ(gmark_cssom_document_container_reads(document, &call), GMARK_CSS_OK);
+  size_t n = 0;
+  EXPECT_EQ(gmark_css_condition_call_read_count(call, &n), GMARK_CSS_OK);
+  std::vector<Line> out;
+  for (size_t i = 0; i < n; i++) {
+    GMARK_CSS_Container_Read r;
+    std::memset(&r, 0, sizeof r);
+    r.size = sizeof r;
+    EXPECT_EQ(gmark_css_condition_call_read(call, i, &r), GMARK_CSS_OK);
+    EXPECT_EQ(r.pseudo, nullptr) << "the document reports a pseudo-element's reads as lines of its element";
+    out.push_back({r.element, r.container, r.kinds, r.assumed});
+  }
+  return out;
+}
+
+uint32_t kinds_of(const std::vector<Line> & lines, const void * element, const void * container) {
+  uint32_t kinds = 0;
+  for (const Line & l : lines) {
+    if (l.element == element && l.container == container) {
+      kinds |= l.kinds;
+    }
+  }
+  return kinds;
+}
+
 TEST(CssomContainerUnits, EachAxisHasTheNearestContainerThatAcceptsIt) {
   Page p(nested_page());
   p.size("#o", 800, 600);
@@ -127,12 +161,74 @@ TEST(CssomContainerUnits, EachAxisHasTheNearestContainerThatAcceptsIt) {
   EXPECT_EQ(p.six(), "4px 6px 4px 6px 4px 6px");
 }
 
-TEST(CssomContainerUnits, TheInlineAndBlockAxesAreThoseOfTheContainerThatAnswersThem) {
+/* `cqi` and `cqb` are the inline and block axes of the element that reads them, as in both browsers; each physical axis then has its own query container. */
+TEST(CssomContainerUnits, TheInlineAndBlockAxesAreTheElementsOwn) {
   Page p(nested_page(" #i, #o { writing-mode: vertical-rl } #t { writing-mode: horizontal-tb }"));
   p.size("#o", 800, 600);
   p.size("#i", 400, 300);
-  /* the inline axis of both containers is the vertical one: `#i` contains the height, so cqw comes from `#o`, cqh from `#i`, cqi (inline: vertical) from `#i`, cqb (block: horizontal) from `#o` */
-  EXPECT_EQ(p.six(), "8px 3px 3px 8px 3px 8px");
+  /* the containers write vertically, so `#i` (inline-size) contains the height only: cqw and, the element writing horizontally, cqi are the width and come from `#o`; cqh and cqb from `#i` */
+  EXPECT_EQ(p.six(), "8px 3px 8px 3px 3px 8px");
+  Page q(nested_page(" #t { writing-mode: vertical-lr }"));
+  q.size("#o", 800, 600);
+  q.size("#i", 400, 300);
+  /* the containers write horizontally: `#i` contains the width. The element's inline axis is the height (from `#o`), its block axis the width (from `#i`) */
+  EXPECT_EQ(q.six(), "4px 6px 6px 4px 4px 6px");
+}
+
+TEST(CssomContainerUnits, AContainerThatDoesNotAcceptTheElementsAxisIsPassedOver) {
+  Page p(html("#v { container-type: inline-size; writing-mode: vertical-rl } #u { writing-mode: horizontal-tb; width: 10cqh; height: 10cqi }", "<div id=v><div id=u></div></div>"));
+  p.size("#v", 60, 150);
+  EXPECT_EQ(p.of("#u", "width"), "15px") << "the container's inline axis is the height";
+  EXPECT_EQ(p.of("#u", "height"), "128px") << "the element's inline axis is the width, which no container accepts: the small viewport's";
+}
+
+TEST(CssomContainerUnits, APseudoElementReadsItsOwnAxes) {
+  Page p(html("#o { container-type: size } #t::before { content: 'x'; writing-mode: vertical-rl; width: 1cqi; height: 1cqb }", "<div id=o><div id=t></div></div>"));
+  p.size("#o", 800, 600);
+  EXPECT_EQ(p.of("#t", "width", "::before"), "6px");
+  EXPECT_EQ(p.of("#t", "height", "::before"), "8px");
+}
+
+/* A registered custom property is computed before the properties of the element, the writing mode among them: its units of the inline and block axes still know which way the element writes. */
+TEST(CssomContainerUnits, ARegisteredLengthReadsTheElementsAxes) {
+  Page p(html("@property --i { syntax: '<length>'; inherits: false; initial-value: 0px } @property --v { syntax: '<length>'; inherits: false; initial-value: 0px }"
+              "#o { container-type: size } #t { --i: 1cqi; --v: 1vi; writing-mode: vertical-rl }",
+             "<div id=o><div id=t></div></div>"));
+  p.size("#o", 800, 600);
+  EXPECT_EQ(p.of("#t", "--i"), "6px");
+  EXPECT_EQ(p.of("#t", "--v"), "8px");
+}
+
+/* So does a `style()` range of an `if()` in a custom property, which is computed there too. */
+TEST(CssomContainerUnits, AnIfOfACustomPropertyReadsTheElementsAxes) {
+  Page p(html("#o { container-type: size } #t { --q: if(style(1cqi < 7px): height; else: width); writing-mode: vertical-rl }", "<div id=o><div id=t></div></div>"));
+  p.size("#o", 800, 600);
+  EXPECT_EQ(p.of("#t", "--q"), "height");
+}
+
+/* A writing mode that reads the value that reads the writing mode is a cycle. */
+TEST(CssomContainerUnits, AWritingModeThatDependsOnItsOwnAxisIsACycle) {
+  Page p(html("@property --i { syntax: '<length>'; inherits: false; initial-value: 7px } #t { --i: 1cqi; writing-mode: var(--i) }", "<div id=t></div>"));
+  EXPECT_EQ(p.of("#t", "writing-mode"), "horizontal-tb");
+  EXPECT_EQ(p.of("#t", "--i"), "7px");
+}
+
+/* A unit in a feature value is read by the query container, so it is that container's axes. */
+TEST(CssomContainerUnits, AUnitInASizeFeatureReadsTheQueryContainersAxes) {
+  const std::string css =
+      "#o { container-type: size } #c { container: c / size; writing-mode: vertical-rl }"
+      "#t { writing-mode: horizontal-tb }"
+      "@container c (width > 1cqi) { #t { --i: over } }"   /* 1cqi on #c is 1% of the height of #o: 6px */
+      "@container c (width <= 1cqi) { #t { --i: under } }"
+      "@container c (width > 1cqb) { #t { --b: over } }"   /* 1% of the width: 8px */
+      "@container c (width <= 1cqb) { #t { --b: under } }";
+  Page p(html(css, "<div id=o><div id=c><div id=t></div></div></div>"));
+  p.size("#o", 800, 600);
+  p.size("#c", 7, 7);
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+  EXPECT_EQ(p.of("#t", "--i"), "over");
+  EXPECT_EQ(p.of("#t", "--b"), "under");
+  EXPECT_NE(kinds_of(report(p.d()), p.handle("#t"), p.handle("#c")) & GMARK_CSS_CONTAINER_READ_STYLE, 0u) << "which axis is which is the container's writing mode";
 }
 
 TEST(CssomContainerUnits, WithNoContainerAUnitIsOfTheSmallViewport) {
@@ -218,12 +314,12 @@ std::map<int, double> Override::by_axis;
 size_t Override::asked = 0;
 
 TEST(CssomContainerUnits, TheCallersContainerSizeWins) {
-  Override::by_axis = {{GMARK_CSS_CONTAINER_WIDTH, 1000}, {GMARK_CSS_CONTAINER_INLINE, 2000}};
+  Override::by_axis = {{GMARK_CSS_CONTAINER_WIDTH, 1000}};
   Override::asked = 0;
   Page p(nested_page(), true, &Override::install);
   p.size("#o", 800, 600);
   p.size("#i", 400, 300);
-  EXPECT_EQ(p.six(), "10px 8px 20px 8px 8px 20px") << "the height and the block axis got no container: the small viewport, not the document's containers";
+  EXPECT_EQ(p.six(), "10px 8px 10px 8px 8px 10px") << "the height and the block axis got no container: the small viewport, not the document's containers";
   EXPECT_GT(Override::asked, 0u);
   EXPECT_EQ(p.boxes.asked, 0u) << "the document has no size source of its own beside the caller's";
 }
@@ -398,40 +494,6 @@ TEST(CssomContainerUnits, AContainerConditionIsReadAgainToo) {
   p.size("#o", 600, 100);
   gmark_cssom_document_containers_changed(p.d());
   EXPECT_EQ(p.of("#t", "--wide"), "yes");
-}
-
-struct Line {
-  const void * element;
-  const void * container;
-  uint32_t kinds;
-  uint32_t assumed;
-};
-
-std::vector<Line> report(GMARK_CSSOM_Document * document) {
-  const GMARK_CSS_Condition_Call * call = nullptr;
-  EXPECT_EQ(gmark_cssom_document_container_reads(document, &call), GMARK_CSS_OK);
-  size_t n = 0;
-  EXPECT_EQ(gmark_css_condition_call_read_count(call, &n), GMARK_CSS_OK);
-  std::vector<Line> out;
-  for (size_t i = 0; i < n; i++) {
-    GMARK_CSS_Container_Read r;
-    std::memset(&r, 0, sizeof r);
-    r.size = sizeof r;
-    EXPECT_EQ(gmark_css_condition_call_read(call, i, &r), GMARK_CSS_OK);
-    EXPECT_EQ(r.pseudo, nullptr) << "the document reports a pseudo-element's reads as lines of its element";
-    out.push_back({r.element, r.container, r.kinds, r.assumed});
-  }
-  return out;
-}
-
-uint32_t kinds_of(const std::vector<Line> & lines, const void * element, const void * container) {
-  uint32_t kinds = 0;
-  for (const Line & l : lines) {
-    if (l.element == element && l.container == container) {
-      kinds |= l.kinds;
-    }
-  }
-  return kinds;
 }
 
 TEST(CssomContainerUnits, TheDocumentReportsWhoReadWhichContainer) {

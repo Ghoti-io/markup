@@ -202,7 +202,7 @@ struct Doc {
       auto sc = size_container.find(e);
       auto bx = boxes.find(e);
       if (sc != size_container.end() && sc->second && bx != boxes.end()) {
-        *px = (axis == GMARK_CSS_CONTAINER_WIDTH || axis == GMARK_CSS_CONTAINER_INLINE) ? bx->second.width : bx->second.height;
+        *px = axis == GMARK_CSS_CONTAINER_WIDTH ? bx->second.width : bx->second.height;
         return true;
       }
     }

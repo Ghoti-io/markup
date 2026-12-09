@@ -265,8 +265,7 @@ static bool cq_axis(unit_ctx * u, GMARK_CSS_Container_Axis axis, double * size) 
   case CSS_CQ_UNIT_NO_CONTAINER:
     break;
   }
-  const GMARK_CSS_Unit small = axis == GMARK_CSS_CONTAINER_WIDTH ? GMARK_CSS_UNIT_SVW : axis == GMARK_CSS_CONTAINER_HEIGHT ? GMARK_CSS_UNIT_SVH
-      : axis == GMARK_CSS_CONTAINER_INLINE ? GMARK_CSS_UNIT_SVI : GMARK_CSS_UNIT_SVB;
+  const GMARK_CSS_Unit small = axis == GMARK_CSS_CONTAINER_WIDTH ? GMARK_CSS_UNIT_SVW : GMARK_CSS_UNIT_SVH;
   double one = 0;
   if (!view_unit_px(u, small, &one)) {
     return false;
@@ -283,8 +282,13 @@ static bool cq_unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
   case GMARK_CSS_UNIT_CQH:
   case GMARK_CSS_UNIT_CQI:
   case GMARK_CSS_UNIT_CQB: {
-    const GMARK_CSS_Container_Axis axis = unit == GMARK_CSS_UNIT_CQW ? GMARK_CSS_CONTAINER_WIDTH : unit == GMARK_CSS_UNIT_CQH ? GMARK_CSS_CONTAINER_HEIGHT
-        : unit == GMARK_CSS_UNIT_CQI ? GMARK_CSS_CONTAINER_INLINE : GMARK_CSS_CONTAINER_BLOCK;
+    /* `cqi` and `cqb` are the axes of the element that reads the unit, which here is the query container: its relative units are computed on it */
+    bool horizontal = unit == GMARK_CSS_UNIT_CQW;
+    if (unit == GMARK_CSS_UNIT_CQI || unit == GMARK_CSS_UNIT_CQB) {
+      horizontal = (unit == GMARK_CSS_UNIT_CQI) == u->view->inline_horizontal;
+      u->view->reads_flow(u->view->cq_user);
+    }
+    const GMARK_CSS_Container_Axis axis = horizontal ? GMARK_CSS_CONTAINER_WIDTH : GMARK_CSS_CONTAINER_HEIGHT;
     if (!cq_axis(u, axis, &i)) {
       return false;
     }
@@ -292,7 +296,7 @@ static bool cq_unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
     return true;
   }
   default:
-    if (!cq_axis(u, GMARK_CSS_CONTAINER_INLINE, &i) || !cq_axis(u, GMARK_CSS_CONTAINER_BLOCK, &b)) {
+    if (!cq_axis(u, GMARK_CSS_CONTAINER_WIDTH, &i) || !cq_axis(u, GMARK_CSS_CONTAINER_HEIGHT, &b)) {
       return false;
     }
     *px = ((unit == GMARK_CSS_UNIT_CQMIN) == (i < b) ? i : b) / 100.0;

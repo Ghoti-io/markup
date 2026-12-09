@@ -534,8 +534,6 @@ TEST(CssCompute, ContainerLengthsComeFromTheCallbackAndFallBackToTheSmallViewpor
     }
     switch (axis) {
     case GMARK_CSS_CONTAINER_WIDTH: *px = 500; break;
-    case GMARK_CSS_CONTAINER_HEIGHT: *px = 300; break;
-    case GMARK_CSS_CONTAINER_INLINE: *px = 500; break;
     default: *px = 300; break;
     }
     *found = true;
@@ -548,6 +546,10 @@ TEST(CssCompute, ContainerLengthsComeFromTheCallbackAndFallBackToTheSmallViewpor
     {"", "width: 10cqb", "width", "30px"},
     {"", "width: 10cqmin", "width", "30px"},
     {"", "width: 10cqmax", "width", "50px"},
+    /* the inline and block axes are the element's own: the callback is asked the physical axis they are */
+    {"", "writing-mode: vertical-rl; width: 10cqi", "width", "30px"},
+    {"", "writing-mode: sideways-lr; width: 10cqb", "width", "50px"},
+    {"", "writing-mode: vertical-lr; width: 10cqmin", "width", "30px"},
   }, &env);
   cont.have = false;
   run_cases({

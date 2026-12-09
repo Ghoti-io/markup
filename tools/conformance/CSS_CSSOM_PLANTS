@@ -646,7 +646,7 @@ first-line-parent-loses-the-assumed-marks	css_compute.c	css_style_set_assumed(s,
 first-line-parent-not-passed-to-the-computation	cssom_computed.c	so.first_line_parent = first_line;	so.first_line_parent = NULL;	computedparents
 given-parent-style-ignored	cssom_computed.c	given->parent ? given->parent : natural	natural	computedparents
 container-condition-units-are-the-initial-values	css_media_eval.c	return cq ? cq_unit_px(u, unit, px) : view_unit_px(u, unit, px);	if (cq) return cq_unit_px(u, unit, px);	containerunits
-container-condition-unit-fallback-ignores-the-axis	css_media_eval.c	: axis == GMARK_CSS_CONTAINER_INLINE ? GMARK_CSS_UNIT_SVI : GMARK_CSS_UNIT_SVB;	: GMARK_CSS_UNIT_SVW;	containerunits
+container-condition-unit-fallback-ignores-the-axis	css_media_eval.c	const GMARK_CSS_Unit small = axis == GMARK_CSS_CONTAINER_WIDTH ? GMARK_CSS_UNIT_SVW : GMARK_CSS_UNIT_SVH;	const GMARK_CSS_Unit small = axis == GMARK_CSS_CONTAINER_WIDTH ? GMARK_CSS_UNIT_SVW : GMARK_CSS_UNIT_SVW;	containerunits
 container-condition-reads-the-roots-metrics	css_container.c	css_computed_unit_px(cq->style, unit, px, &cq->assumed)	css_computed_unit_px(cq->style, unit == GMARK_CSS_UNIT_EX ? GMARK_CSS_UNIT_REX : unit, px, &cq->assumed)	containerunits
 viewport-inline-axis-of-the-wrong-box	css_compute_units.c	const bool vertical = st->style->flow.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	const bool vertical = st->style->root.writing_mode != GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	containerunits
 style-range-operand-that-cannot-be-computed-is-false	css_container_style.c	*unknown = true;\n        st = GMARK_CSS_OK;	st = GMARK_CSS_OK;	containerunits
@@ -690,3 +690,7 @@ a-page-declaration-loses-its-specificity	css_atrule_set.c	keys.specificity = gma
 a-shadow-tree-styles-a-page	css_atrule_set.c	    return s->opt.context == 0;	    return true;	resourcerules
 a-rule-forgets-its-base-url	css_atrule_set.c	  e->base = s->base;\n	  e->base = NULL;\n	resourcerules
 a-compiled-sheet-forgets-its-font-faces	css_sheet.c	css_ascii_ieq(n, "font-face") || 		resourcerules
+cq-inline-axis-not-the-elements	css_compute_units.c	inline_axis = vertical ? GMARK_CSS_CONTAINER_HEIGHT : GMARK_CSS_CONTAINER_WIDTH;	inline_axis = GMARK_CSS_CONTAINER_WIDTH;	containerunits
+flow-not-computed-for-a-unit	css_compute_units.c	if (logical && !css_st_flow_ready(st)) {	if (0 && logical && !css_st_flow_ready(st)) {	containerunits
+size-feature-axis-not-the-containers	css_media_eval.c	horizontal = (unit == GMARK_CSS_UNIT_CQI) == u->view->inline_horizontal;	horizontal = unit == GMARK_CSS_UNIT_CQI;	containerunits
+size-feature-axis-not-reported	css_media_eval.c	u->view->reads_flow(u->view->cq_user);		containerunits

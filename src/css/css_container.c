@@ -638,6 +638,15 @@ static css_cq_unit_answer cq_size_cb(void * user, GMARK_CSS_Container_Axis axis,
   return css_cq_unit_size(cq->c, cq->call, cq->subject, cq->container, cq->container_pseudo != GMARK_CSS_CONTAINER_NO_PSEUDO, axis, px, status, name);
 }
 
+/// A feature value was read along the container's inline or block axis (`cqi`, `cqb`): its writing mode is part of the answer.
+static void reads_flow_cb(void * user) {
+  css_cq_ctx * cq = user;
+  if (cq->style) {
+    cq->assumed |= css_style_assumed(cq->style, cq->style->cc->pid[CSS_P_WRITING_MODE]);
+  }
+  (void)css_cq_note(cq->call, cq->subject, cq->container, (uint8_t)cq->container_pseudo, GMARK_CSS_CONTAINER_READ_STYLE);
+}
+
 /// Whether the size of a relative unit is a matter of the element's own computed style: its font and line height, or (`vi`, `vb`) its writing mode.
 static bool unit_reads_own_style(GMARK_CSS_Unit unit) {
   switch (unit) {
@@ -733,6 +742,7 @@ GMARK_CSS_Tristate css_cq_eval_size(css_cq_ctx * cq, const struct GMARK_CSS_Medi
   mq_container_view view;
   memset(&view, 0, sizeof view);
   view.cq_size = cq_size_cb;
+  view.reads_flow = reads_flow_cb;
   view.unit_px = unit_px_cb;
   view.cq_user = cq;
   view.width = cq->size.width;
@@ -1027,7 +1037,7 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
     answer = CSS_CQ_UNIT_FAILED;
   }
   else {
-    /* the nearest ancestor that accepts container size queries on the axis: a `size` container for any, an `inline-size` one for its inline axis */
+    /* the nearest ancestor that accepts container size queries on the (physical) axis: a `size` container for any, an `inline-size` one for the axis that is its inline axis */
     GMARK_CSS_Element_Handle cur = element;
     bool from = from_element;
     for (size_t guard = 0; guard < ((size_t)1 << 24); guard++) {
@@ -1045,9 +1055,7 @@ css_cq_unit_answer css_cq_unit_size(const GMARK_CSS_Conditions * c, GMARK_CSS_Co
       }
       css_cq_ctx cq;
       cq_init(&cq, c, call, a, ap, c->iface, subject);
-      const bool inline_axis = axis == GMARK_CSS_CONTAINER_INLINE || axis == GMARK_CSS_CONTAINER_BLOCK;
-      const bool want_inline = axis == GMARK_CSS_CONTAINER_INLINE;
-      const bool horizontal = inline_axis ? (want_inline == cq.inline_horizontal) : axis == GMARK_CSS_CONTAINER_WIDTH;
+      const bool horizontal = axis == GMARK_CSS_CONTAINER_WIDTH;
       const bool contained = (cq.types & GMARK_CSS_CONTAINER_TYPE_SIZE) || horizontal == cq.inline_horizontal;
       if (contained) {
         /* the length is this container's size if it has a box, and the element reads it either way: a box that appears changes the answer (an out of memory here is kept in the report, which

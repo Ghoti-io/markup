@@ -476,12 +476,17 @@ typedef struct {
   GMARK_CSS_Text_Orientation text_orientation; ///< The computed `text-orientation`, whatever the writing mode. In a vertical mode `upright` sets "0" (`ch`) and U+6C34 (`ic`) upright, `mixed` sets U+6C34 upright and "0" rotated, `sideways` rotates both; an upright glyph's advance is the vertical one.
 } GMARK_CSS_Font_Query;
 
-/** @brief The axis a container query length is asked for. */
+/**
+ * @brief The physical axis a container query length is asked for.
+ *
+ * `cqi` and `cqb` are the inline and block axes **of the element whose style reads the unit** (of the query container itself for a unit in a feature value of an `@container` condition, whose
+ * relative units are computed on that container), so the library turns them into one of these by that writing mode before it asks: `cqi` is the width in a horizontal writing mode and the height in a vertical
+ * or sideways one, `cqb` the other. `cqmin` and `cqmax` ask both. The query container of each axis is the nearest ancestor that accepts size queries on that physical axis, which for an
+ * `inline-size` container is its own inline axis.
+ */
 typedef enum {
-  GMARK_CSS_CONTAINER_WIDTH = 0, ///< `cqw`
-  GMARK_CSS_CONTAINER_HEIGHT,    ///< `cqh`
-  GMARK_CSS_CONTAINER_INLINE,    ///< `cqi`
-  GMARK_CSS_CONTAINER_BLOCK      ///< `cqb`
+  GMARK_CSS_CONTAINER_WIDTH = 0, ///< `cqw`, and `cqi` or `cqb` of an element whose writing mode makes it the width.
+  GMARK_CSS_CONTAINER_HEIGHT     ///< `cqh`, and `cqi` or `cqb` of an element whose writing mode makes it the height.
 } GMARK_CSS_Container_Axis;
 
 /** @brief The kind of test of an `if()` condition that only the caller can answer. */

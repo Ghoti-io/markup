@@ -447,6 +447,10 @@ bool css_st_unit_ratio(css_state * st, GMARK_CSS_Unit unit, double * num, double
 GMARK_CSS_Status css_computed_unit_px(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Unit unit, double * px, uint16_t * assumed);
 /// Whether a unit is of the root element's font or line height (`rem`, `rex`, `rch`, `rcap`, `ric`, `rlh`).
 bool css_unit_is_root_relative(GMARK_CSS_Unit unit);
+
+/// Whether the size of the unit depends on the element's writing mode: a unit of its inline or block axis (`vi`, `vb` and their forms, `cqi`, `cqb`). `vmin`, `cqmin` and the like are of both
+/// axes and depend on neither.
+bool css_unit_reads_flow(GMARK_CSS_Unit unit);
 /// Set the flag of this thread that says a root-relative unit was made into a length, and return what it was: what a `style()` query asks to know of the computations it makes.
 bool css_root_unit_swap(bool seen);
 /// css_sub_range_value() against a finished style, `element` its element and `of_pseudo` whether it is a pseudo-element's: an operand of a `style()` range, computed as the query container's.

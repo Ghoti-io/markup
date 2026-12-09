@@ -64,7 +64,7 @@ struct EnvSpec {
 GMARK_CSS_Status container_cb(void * user, GMARK_CSS_Element_Handle, GMARK_CSS_Container_Axis axis, double * px, bool * found) {
   const EnvSpec * e = static_cast<const EnvSpec *>(user);
   if (e->have_cq) {
-    *px = (axis == GMARK_CSS_CONTAINER_WIDTH || axis == GMARK_CSS_CONTAINER_INLINE) ? e->cq[0] : e->cq[1];
+    *px = axis == GMARK_CSS_CONTAINER_WIDTH ? e->cq[0] : e->cq[1];
     *found = true;
   }
   return GMARK_CSS_OK;

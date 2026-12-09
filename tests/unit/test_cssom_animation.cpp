@@ -270,6 +270,15 @@ TEST(CssomAnimation, AKeyframeThatNeedsACallbackNamesIt) {
   EXPECT_STREQ(f.callback, "container.size");
 }
 
+/* A keyframe's `cqi` is of the inline axis of the element it animates: a vertical element reads the height. */
+TEST(CssomAnimation, AKeyframesContainerUnitReadsTheElementsAxes) {
+  Clock clock;
+  clock.times["a"] = 2000.0;
+  Cs m(page("@keyframes a { from { width: 1cqi } to { width: 9cqi } } #t { writing-mode: vertical-rl; animation: a 4s linear paused }"),
+      [&](GMARK_CSSOM_Config & c) { clock.install(c); });
+  EXPECT_EQ(m.value("#t", "width"), "40px") << "no container: the small viewport's height, 800: half way from 8px to 72px";
+}
+
 /* The animation names of the style attribute are read like any other cascaded value: setting it starts the animation. */
 TEST(CssomAnimation, AnInlineAnimationNameStartsTheAnimation) {
   Clock clock;

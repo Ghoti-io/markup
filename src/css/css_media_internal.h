@@ -209,6 +209,8 @@ bool css_mq_grow(const GMARK_Allocator * a, void ** array, size_t * cap, size_t 
 typedef struct {
   double width, height;      ///< The content box in px.
   bool inline_horizontal;    ///< The container's inline axis is the horizontal one (a horizontal writing mode).
+  /** The value was read along the container's inline or block axis (`cqi`, `cqb`): the answer depends on its writing mode. */
+  void (*reads_flow)(void * user);
   /** The size of the query container of the container itself on an axis (a `cqw` in a feature value is relative to the container's own query container): CSS_CQ_UNIT_SIZE and `*px`;
    *  CSS_CQ_UNIT_NO_CONTAINER, the small viewport; CSS_CQ_UNIT_FAILED, the search could not be made, and `*status` and `*name` say why. */
   css_cq_unit_answer (*cq_size)(void * user, GMARK_CSS_Container_Axis axis, double * px, GMARK_CSS_Status * status, const char ** name);

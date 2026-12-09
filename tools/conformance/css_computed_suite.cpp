@@ -234,7 +234,7 @@ bool container_of(GMARK_CSS_Element_Handle element, GMARK_CSS_Container_Axis axi
     if (!inline_only && !both) {
       continue;
     }
-    const bool horizontal = axis == GMARK_CSS_CONTAINER_WIDTH || axis == GMARK_CSS_CONTAINER_INLINE;
+    const bool horizontal = axis == GMARK_CSS_CONTAINER_WIDTH;
     if (!horizontal && !both) {
       return false;
     }
