@@ -375,14 +375,6 @@ acc:100:column-rule-width:repeat( auto , D , hairline , D )	column-rule-width	re
 acc:100:column-rule:repeat( auto , rgb( from red r g b ) groove thick , dashed hairline , hairline color( srgb N N N / P ) inset )	column-rule	repeat(auto, rgb(from red r g b) groove thick, dashed hairline, hairline color(srgb 1 0 0 / 50%) inset) 	OK=repeat(auto, thick groove rgb(from red r g b), hairline dashed, hairline inset color(srgb 1 0 0 / 0.5))	NO
 acc:100:column-span:N	column-span	/* a b */4294967296	OK=2147483647	NO
 acc:100:column-span:auto	column-span	auto	OK=auto	NO
-acc:100:column-width:P	column-width	0%	OK=0%	NO
-acc:100:column-width:fit-content( D )	column-width	fit-content(0.001dvh)	OK=fit-content(0.001dvh)	NO
-acc:100:column-width:max-content	column-width	max-content	OK=max-content	NO
-acc:100:column-width:stretch	column-width	stretch	OK=stretch	NO
-acc:100:column-width:stretch( D )	column-width	stretch(0.001rlh)	OK=stretch(0.001rlh)	NO
-acc:100:columns:max-content / D	columns	max-content / 10lvi	OK=max-content / 10lvi	NO
-acc:100:columns:stretch	columns	stretch 	OK=stretch	NO
-acc:100:columns:stretch( P )	columns	stretch(0%) 	OK=stretch(0%)	NO
 acc:100:content:element( #H )	content	element(#zz)	OK=element(#zz)	NO
 acc:100:d:S	d	""	OK=""	NO
 acc:100:display:grid-lanes	display	grid-lanes	OK=grid-lanes	NO

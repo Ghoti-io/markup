@@ -250,7 +250,8 @@ TEST(CssRegistryConsolidation, NewValuesExtendTheBaseInSeriesOrder) {
   // css-sizing gives `auto | <box-size>`; css-anchor-position adds `<anchor-size()>`, and tools/css/consolidate.tsv the name content uses for `stretch`
   EXPECT_EQ(str(info(r, "width").grammar), "auto | <box-size> | -webkit-fill-available | <anchor-size()>");
   EXPECT_EQ(str(info(r, "max-block-size").grammar), "none | <box-size> | -webkit-fill-available | <anchor-size()>");
-  EXPECT_EQ(str(info(r, "column-width").grammar).find("-webkit-fill-available"), std::string::npos);
+  // the pin merges Sizing 4's `auto | <box-size>` into column-width; tools/css/consolidate.tsv gives it Multicol 2's own grammar, which both browsers take
+  EXPECT_EQ(str(info(r, "column-width").grammar), "auto | <length [0,∞]>");
   // css-display, then css-grid-3 and mathml-core append (series alphabetical: css-grid before mathml-core)
   const std::string display = str(info(r, "display").grammar);
   EXPECT_NE(display.find("<display-box> | <display-legacy> | grid-lanes | inline-grid-lanes | <display-outside> || [ <display-inside> | math ]"),

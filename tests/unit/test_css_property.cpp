@@ -279,6 +279,22 @@ TEST(CssProperty, ARangeTheServedDraftGivesAPropertyIsHeldWhereThePinLacksIt) {
   EXPECT_EQ(parse(r, "stroke-miterlimit", "1"), "valid:1");
 }
 
+TEST(CssProperty, ColumnWidthIsMulticolsLengthAndTakesNoPercentageOrSizingKeyword) {
+  // tools/css/consolidate.tsv replace-property-grammar: Multicol 2 "auto | <length [0,∞]>", "Percentages: N/A"; the pin's merged Sizing 4 `<box-size>` is not taken (both
+  // browsers refuse every value of it but a length, and the pinned column-width-invalid.html refuses 30%)
+  const GMARK_CSS_Registry * r = R();
+  EXPECT_EQ(parse(r, "column-width", "auto"), "valid:auto");
+  EXPECT_EQ(parse(r, "column-width", "10px"), "valid:10px");
+  EXPECT_EQ(parse(r, "column-width", "0"), "valid:0px");
+  EXPECT_EQ(parse(r, "column-width", "calc(1em + 2px)"), "valid:calc(1em + 2px)");
+  for (const char * v : {"30%", "0%", "-1px", "calc(10px + 5%)", "min-content", "max-content", "fit-content", "fit-content(10px)", "stretch", "stretch(10px)", "contain",
+       "calc-size(auto, size)", "-webkit-fill-available"}) {
+    EXPECT_EQ(parse(r, "column-width", v), "invalid") << v;
+  }
+  EXPECT_EQ(parse(r, "columns", "50% 2"), "invalid");
+  EXPECT_EQ(parse(r, "columns", "stretch"), "invalid");
+}
+
 TEST(CssProperty, FillAndStrokeTakeAColorAndAnImageWithAFallbackColorThoughThePinsPaintHasNone) {
   // tools/css/consolidate.tsv replace-property-grammar: Fill and Stroke 3 "fills can be a solid color (fill-color) and/or an image pattern (fill-image etc.)"; the pin's <paint> is
   // "none | <image> | <svg-paint>"
