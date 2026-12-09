@@ -1,0 +1,331 @@
+# Cases of the vendor-prefix record (tools/oracle/css_compat_record.py): a property and a value, tab separated; the property S is a style sheet or a rule (the value is its text).
+# The record is tools/conformance/css_compat_answers.jsonl; tools/css/check-compat.py holds this library to what the pinned Compatibility Standard defines and to what both browsers accept.
+font	-webkit-small-control
+font	-webkit-mini-control
+font	-webkit-control
+font	-apple-system-body
+font	-apple-system
+font-family	-apple-system
+font-family	BlinkMacSystemFont
+color	-webkit-link
+color	-webkit-activelink
+color	-webkit-focus-ring-color
+color	-webkit-text
+color	-webkit-control
+color	-apple-system-label
+background-color	-webkit-link
+color	-internal-light-dark(red, blue)
+display	-webkit-box
+display	-webkit-inline-box
+display	-webkit-flex
+display	-webkit-inline-flex
+position	-webkit-sticky
+text-align	-webkit-center
+text-align	-webkit-left
+text-align	-webkit-right
+text-align	-webkit-match-parent
+width	-webkit-fill-available
+width	-webkit-max-content
+width	-webkit-min-content
+width	-webkit-fit-content
+height	-webkit-fill-available
+unicode-bidi	-webkit-isolate
+unicode-bidi	-webkit-isolate-override
+unicode-bidi	-webkit-plaintext
+cursor	-webkit-zoom-in
+cursor	-webkit-zoom-out
+cursor	-webkit-grab
+cursor	-webkit-grabbing
+-webkit-line-clamp	3
+-webkit-box-orient	vertical
+-webkit-box-direction	reverse
+-webkit-box-lines	multiple
+-webkit-box-decoration-break	clone
+-webkit-text-size-adjust	100%
+-webkit-tap-highlight-color	red
+-webkit-font-smoothing	antialiased
+-webkit-user-drag	element
+-webkit-user-modify	read-write
+-webkit-text-security	disc
+-webkit-box-reflect	below
+-webkit-line-break	after-white-space
+-webkit-locale	auto
+-webkit-nbsp-mode	space
+-webkit-rtl-ordering	logical
+-webkit-ruby-position	before
+-webkit-margin-start	1px
+-webkit-margin-end	1px
+-webkit-margin-before	1px
+-webkit-margin-after	1px
+-webkit-padding-start	1px
+-webkit-border-before	1px solid
+-webkit-logical-width	1px
+-webkit-min-logical-width	1px
+-webkit-writing-mode	vertical-rl
+-webkit-column-count	2
+-webkit-columns	2
+-webkit-hyphens	auto
+-webkit-clip-path	circle(5px)
+-webkit-shape-outside	circle(5px)
+-webkit-print-color-adjust	exact
+-webkit-text-orientation	upright
+-webkit-perspective-origin-x	5px
+-webkit-transform-origin-x	5px
+-webkit-text-emphasis	dot
+-webkit-text-combine	horizontal
+-webkit-background-composite	border
+-webkit-border-horizontal-spacing	1px
+-webkit-border-image	none
+-webkit-mask-repeat-x	repeat
+-webkit-opacity	0.5
+-webkit-appearance	auto
+-webkit-appearance	-webkit-small-control
+appearance	-webkit-small-control
+appearance	searchfield
+appearance	textfield
+appearance	menulist-button
+appearance	push-button
+appearance	slider-horizontal
+appearance	checkbox
+appearance	square-button
+appearance	media-slider
+appearance	inner-spin-button
+-webkit-text-stroke	1px red
+-webkit-text-fill-color	red
+-webkit-text-stroke-width	1px
+-webkit-text-stroke-color	red
+touch-action	pinch-zoom
+touch-action	manipulation
+-webkit-mask-box-image	none
+-webkit-mask-box-image-source	none
+-webkit-text-decorations-in-effect	underline
+-webkit-text-decoration-skip	objects
+-webkit-text-emphasis-color	red
+-webkit-text-emphasis-style	dot
+-webkit-text-emphasis-position	over
+overflow	-webkit-paged-x
+overflow	-webkit-marquee
+overflow	overlay
+overflow-x	-webkit-paged-y
+-webkit-marquee	forwards
+word-break	break-word
+text-decoration	blink
+image-rendering	-webkit-optimize-contrast
+image-rendering	optimize-contrast
+image-rendering	-moz-crisp-edges
+image-rendering	crisp-edges
+user-select	-webkit-none
+-webkit-user-select	all
+list-style-type	-webkit-disc
+list-style-type	-apple-trad-chinese-informal
+list-style-type	-webkit-lower-roman
+scroll-behavior	smooth
+background-clip	-webkit-text
+-webkit-background-clip	text
+mask-composite	source-over
+-webkit-mask-composite	source-over
+-webkit-mask-composite	xor
+zoom	2
+zoom	reset
+zoom	normal
+-webkit-border-start	1px solid
+-webkit-border-start-width	1px
+-webkit-margin-collapse	collapse
+-webkit-margin-top-collapse	collapse
+-webkit-margin-bottom-collapse	collapse
+-webkit-box-flex-group	1
+-webkit-line-grid	none
+-webkit-line-snap	none
+-webkit-flow-into	a
+-webkit-region-fragment	auto
+-webkit-wrap-flow	auto
+-webkit-wrap-through	wrap
+-webkit-wrap-margin	1px
+-webkit-shape-margin	1px
+-webkit-shape-image-threshold	0.5
+-webkit-text-decoration-line	underline
+-webkit-text-decoration-style	solid
+-webkit-text-decoration-color	red
+-webkit-ruby-position	over
+-webkit-text-align-last	center
+-webkit-text-justify	auto
+-webkit-text-indent	1px
+-webkit-text-underline-position	under
+-webkit-font-feature-settings	"liga"
+-webkit-font-kerning	auto
+-webkit-font-variant-ligatures	none
+-webkit-font-size-delta	1px
+-webkit-initial-letter	2
+-webkit-hyphenate-character	"-"
+-webkit-hyphenate-limit-before	2
+-webkit-text-spacing	normal
+-webkit-backdrop-filter	blur(1px)
+backdrop-filter	blur(1px)
+-webkit-transition	all 1s
+-webkit-transition-property	all
+-webkit-transform	none
+-webkit-perspective	1px
+-webkit-perspective-origin	50% 50%
+-webkit-transform-origin	50% 50%
+-webkit-transform-style	flat
+-webkit-backface-visibility	hidden
+-webkit-animation-trigger	auto
+-webkit-order	1
+-webkit-columns	1 2px
+-webkit-column-gap	1px
+-webkit-column-rule	1px solid red
+-webkit-column-span	all
+-webkit-column-break-after	always
+-webkit-column-fill	auto
+-webkit-column-width	1px
+-webkit-align-items	center
+-webkit-justify-content	center
+-webkit-user-select	none
+-webkit-fill-available	1px
+-webkit-border-radius	1px
+-webkit-box-sizing	border-box
+-webkit-opacity	1
+-webkit-font-smoothing	none
+-webkit-overflow-scrolling	touch
+-webkit-touch-callout	none
+-webkit-text-fill-color	-webkit-link
+text-rendering	geometricPrecision
+S	@-webkit-keyframes k { from { color: red } to { color: blue } }
+S	@keyframes k { from { color: red } to { color: blue } }
+S	@media (-webkit-device-pixel-ratio: 2) { a { color: red } }
+S	@media (-webkit-min-device-pixel-ratio: 2) { a { color: red } }
+S	@media (-webkit-max-device-pixel-ratio: 2) { a { color: red } }
+S	@media (-webkit-device-pixel-ratio > 1) { a { color: red } }
+S	@media (-webkit-transform-3d) { a { color: red } }
+S	@media (-webkit-transform-3d: 1) { a { color: red } }
+S	@media (-webkit-animation) { a { color: red } }
+S	@media (-webkit-transition) { a { color: red } }
+S	@media (-webkit-transform-2d) { a { color: red } }
+S	@media (-moz-device-pixel-ratio: 2) { a { color: red } }
+S	@supports (-webkit-appearance: none) { a { color: red } }
+S	@supports (display: -webkit-box) { a { color: red } }
+S	@supports (-webkit-text-stroke: 1px red) { a { color: red } }
+S	@supports selector(::-webkit-input-placeholder) { a { color: red } }
+S	::-webkit-input-placeholder { color: red }
+S	::placeholder { color: red }
+S	input::-webkit-input-placeholder, a { color: red }
+S	input:-webkit-autofill { color: red }
+S	::-webkit-file-upload-button { color: red }
+background-image	-webkit-linear-gradient(red, blue)
+background-image	-webkit-linear-gradient(left, red, blue)
+background-image	-webkit-linear-gradient(top left, red, blue)
+background-image	-webkit-linear-gradient(45deg, red, blue)
+background-image	-webkit-radial-gradient(red, blue)
+background-image	-webkit-radial-gradient(circle, red, blue)
+background-image	-webkit-radial-gradient(center, circle cover, red, blue)
+background-image	-webkit-repeating-linear-gradient(red, blue 10px)
+background-image	-webkit-repeating-radial-gradient(red, blue 10px)
+background-image	-webkit-gradient(linear, left top, right top, from(red), to(blue))
+background-image	-moz-linear-gradient(red, blue)
+background-image	-webkit-image-set(url(a.png) 1x)
+background-image	-webkit-cross-fade(url(a.png), url(b.png), 50%)
+background-image	-webkit-canvas(x)
+background-image	-webkit-linear-gradient(to right, red, blue)
+background-image	-webkit-linear-gradient(red 0%, blue 100%)
+display	-webkit-grid
+display	-ms-flexbox
+touch-action	pan-x pinch-zoom
+touch-action	pan-x pan-y pinch-zoom
+touch-action	pan-up pinch-zoom
+touch-action	pinch-zoom manipulation
+-webkit-text-stroke	2px red
+-webkit-text-stroke	red
+-webkit-text-stroke	2px
+-webkit-text-stroke-width	thick
+-webkit-text-stroke-color	currentcolor
+-webkit-text-stroke-width	-1px
+-webkit-text-stroke-width	50%
+-webkit-text-size-adjust	auto
+-webkit-text-size-adjust	none
+text-size-adjust	100%
+-webkit-appearance	none
+-webkit-appearance	button
+-webkit-appearance	menulist
+-webkit-appearance	textfield
+-webkit-appearance	searchfield
+-webkit-appearance	checkbox
+-webkit-appearance	radio
+-webkit-appearance	push-button
+-webkit-appearance	square-button
+-webkit-appearance	listbox
+-webkit-appearance	meter
+-webkit-appearance	progress-bar
+-webkit-appearance	slider-horizontal
+-webkit-appearance	textarea
+-webkit-appearance	menulist-button
+appearance	button
+appearance	menulist
+appearance	radio
+appearance	listbox
+appearance	meter
+appearance	progress-bar
+appearance	textarea
+appearance	compat-auto
+appearance	auto
+appearance	none
+appearance	base
+appearance	base-select
+-webkit-animation	k 1s
+-webkit-animation-name	k
+-webkit-animation-duration	1s
+-webkit-animation-timing-function	ease
+-webkit-animation-iteration-count	infinite
+-webkit-animation-direction	reverse
+-webkit-animation-play-state	paused
+-webkit-animation-delay	1s
+-webkit-animation-fill-mode	both
+-webkit-background-origin	content-box
+-webkit-background-size	10px
+-webkit-border-bottom-left-radius	1px
+-webkit-border-bottom-right-radius	1px
+-webkit-border-top-left-radius	1px
+-webkit-border-top-right-radius	1px
+-webkit-box-shadow	1px 1px red
+-webkit-flex	1
+-webkit-flex-basis	1px
+-webkit-flex-direction	column
+-webkit-flex-flow	column wrap
+-webkit-flex-grow	1
+-webkit-flex-shrink	1
+-webkit-flex-wrap	wrap
+-webkit-filter	blur(1px)
+-webkit-mask	url(a.png)
+-webkit-mask-clip	text
+-webkit-mask-image	url(a.png)
+-webkit-mask-origin	content-box
+-webkit-mask-position	1px 1px
+-webkit-mask-repeat	no-repeat
+-webkit-mask-size	10px
+-webkit-perspective	10px
+-webkit-perspective-origin	1px 1px
+-webkit-transform	rotate(1deg)
+-webkit-transform-origin	1px 1px
+-webkit-transform-style	preserve-3d
+-webkit-transition-delay	1s
+-webkit-transition-duration	1s
+-webkit-transition-timing-function	ease
+-webkit-box-align	center
+-webkit-box-flex	1
+-webkit-box-ordinal-group	2
+-webkit-box-pack	center
+-webkit-align-content	center
+-webkit-align-self	center
+-webkit-shape-outside	circle(1px)
+-webkit-mask-box-image-outset	1px
+-webkit-mask-box-image-repeat	stretch
+-webkit-mask-box-image-slice	1
+-webkit-mask-box-image-width	1px
+-webkit-mask-position-x	1px
+-webkit-mask-attachment	scroll
+-webkit-mask-source-type	alpha
+-webkit-mask-type	alpha
+-webkit-column-rule-color	red
+-webkit-column-rule-style	solid
+-webkit-column-rule-width	1px
+-webkit-column-break-before	always
+-webkit-column-break-inside	avoid

@@ -67,7 +67,30 @@ static const css_fn_type TYPES[] = {
       "paint( <ident> [ , <declaration-value>? ]? )"},
   /* Images 4, 3 */
   {"gradient", GMARK_CSS_REF_TYPE,
-      "<linear-gradient()> | <repeating-linear-gradient()> | <radial-gradient()> | <repeating-radial-gradient()> | <conic-gradient()> | <repeating-conic-gradient()>"},
+      "<linear-gradient()> | <repeating-linear-gradient()> | <radial-gradient()> | <repeating-radial-gradient()> | <conic-gradient()> | <repeating-conic-gradient()> | <legacy-gradient()>"},
+  /* Compatibility Standard, "CSS Gradient Functions": each of the four prefixed gradients "must be treated as an alias of" the unprefixed one "as defined in [css3-images-20110217]",
+     whose syntax (5.1.1 and 5.2.1 of that draft) is the one below: the side or corner a linear gradient starts at, or an angle counted counterclockwise from east, and a radial
+     gradient's position, then a shape and a size or two lengths. It has no `to`, no `at`, no color interpolation method and no color hint. */
+  {"legacy-gradient()", GMARK_CSS_REF_TYPE,
+      "<-webkit-linear-gradient()> | <-webkit-repeating-linear-gradient()> | <-webkit-radial-gradient()> | <-webkit-repeating-radial-gradient()>"},
+  {"-webkit-linear-gradient()", GMARK_CSS_REF_TYPE,
+      "-webkit-linear-gradient( <legacy-linear-syntax> )"},
+  {"-webkit-repeating-linear-gradient()", GMARK_CSS_REF_TYPE,
+      "-webkit-repeating-linear-gradient( <legacy-linear-syntax> )"},
+  {"legacy-linear-syntax", GMARK_CSS_REF_TYPE,
+      "[ [ <legacy-side-or-corner> | <angle> | <zero> ] , ]? <legacy-color-stop>#{2,}"},
+  {"legacy-side-or-corner", GMARK_CSS_REF_TYPE,
+      "[ left | right ] || [ top | bottom ]"},
+  {"-webkit-radial-gradient()", GMARK_CSS_REF_TYPE,
+      "-webkit-radial-gradient( <legacy-radial-syntax> )"},
+  {"-webkit-repeating-radial-gradient()", GMARK_CSS_REF_TYPE,
+      "-webkit-repeating-radial-gradient( <legacy-radial-syntax> )"},
+  {"legacy-radial-syntax", GMARK_CSS_REF_TYPE,
+      "[ <position> , ]? [ [ [ circle | ellipse ] || <legacy-radial-size> | <length-percentage [0,∞]>{2} ] , ]? <legacy-color-stop>#{2,}"},
+  {"legacy-radial-size", GMARK_CSS_REF_TYPE,
+      "closest-side | closest-corner | farthest-side | farthest-corner | contain | cover"},
+  {"legacy-color-stop", GMARK_CSS_REF_TYPE,
+      "<color> <length-percentage>?"},
   {"linear-gradient()", GMARK_CSS_REF_TYPE,
       "linear-gradient( <linear-gradient-syntax> )"},
   {"repeating-linear-gradient()", GMARK_CSS_REF_TYPE,
@@ -243,6 +266,10 @@ static bool gradient_kind(const GMARK_CSS_String * name, GMARK_CSS_Gradient_Kind
   static const char REP[] = "repeating-";
   GMARK_CSS_String s = *name;
   *repeating = false;
+  if (s.length > 8 && css_fn_name_is(&(GMARK_CSS_String){s.data, 8}, "-webkit-")) {
+    s.data += 8;   /* the prefixed gradients are the same kinds (their configuration is the one of css3-images-20110217: GMARK_CSS_Gradient::legacy) */
+    s.length -= 8;
+  }
   if (s.length > sizeof REP - 1 && css_fn_name_is(&(GMARK_CSS_String){s.data, sizeof REP - 1}, REP)) {
     *repeating = true;
     s.data += sizeof REP - 1;
@@ -301,6 +328,7 @@ GMARK_CSS_Status gmark_css_gradient_from_value(const GMARK_CSS_Value * value, si
   g->allocator_ = *a;
   g->kind = kind;
   g->repeating = repeating;
+  g->legacy = value->text.length > 8 && css_fn_name_is(&(GMARK_CSS_String){value->text.data, 8}, "-webkit-");
   g->value = value;
   g->stops = stops;
   size_t n = 0, seg_index = 0;
@@ -330,7 +358,8 @@ GMARK_CSS_Status gmark_css_gradient_from_value(const GMARK_CSS_Value * value, si
         }
       }
     }
-    const bool config = seg_index == 0 && !color;
+    /* the first segment without a color is the configuration; a prefixed radial gradient has two (its position, then its shape and size), and no hint, so every segment before its first stop is one */
+    const bool config = !color && (seg_index == 0 || (g->legacy && kind == GMARK_CSS_GRADIENT_RADIAL && n == 0 && seg_index < 2));
     if (!config) {
       /* a stop is a color and up to two positions; a hint is one position; anything else in the segment is no stop */
       if (ncolor > 1 || other > 0 || (color ? false : np != 1)) {

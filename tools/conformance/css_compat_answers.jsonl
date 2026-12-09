@@ -1,0 +1,330 @@
+#{"cases": 329, "engines": {"chromium": {"browser": "156.0.8078.47", "engine": "chromium", "env": {"ua": ""}, "image": "chrome 156.0.8078.47, chromedriver 156.0.8078.47, firefox 158.0.1, geckodriver 0.37.1, ws 8.22.0, sha256 chrome=e6c94490f0b6b337225aeb2d2a5034858516b7017356980ba94f5176d8774a50 chromedriver=2a5024610c53f340a1aaa5d9a3e2a4fa448be7d71cca5238bd8c3c7f16181df4 firefox=dce45470139242cf294eb6ada3d192a9bb334696842b02b71ade448a139eb41a geckodriver=e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e, debian nodejs 20.19.2+dfsg-1+deb13u3; driver bc5155efc8ab78076a6f7e762c42a94a69412bdfd860b72156cec2b6f356d32f", "mounted_driver": {"cssom_driver.mjs": "d445661831a99112f23d59725e10ac318aeb77da507ce92d26cec3add878ec7f"}, "scheme": "light", "ua": ""}, "firefox": {"browser": "158.0.1", "engine": "firefox", "env": {"ua": ""}, "image": "chrome 156.0.8078.47, chromedriver 156.0.8078.47, firefox 158.0.1, geckodriver 0.37.1, ws 8.22.0, sha256 chrome=e6c94490f0b6b337225aeb2d2a5034858516b7017356980ba94f5176d8774a50 chromedriver=2a5024610c53f340a1aaa5d9a3e2a4fa448be7d71cca5238bd8c3c7f16181df4 firefox=dce45470139242cf294eb6ada3d192a9bb334696842b02b71ade448a139eb41a geckodriver=e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e, debian nodejs 20.19.2+dfsg-1+deb13u3; driver bc5155efc8ab78076a6f7e762c42a94a69412bdfd860b72156cec2b6f356d32f", "mounted_driver": {"cssom_driver.mjs": "d445661831a99112f23d59725e10ac318aeb77da507ce92d26cec3add878ec7f"}, "scheme": "light", "ua": ""}}}
+{"chromium": "a { font: -webkit-small-control; }", "firefox": "a { }", "property": "font", "value": "-webkit-small-control"}
+{"chromium": "a { font: -webkit-mini-control; }", "firefox": "a { }", "property": "font", "value": "-webkit-mini-control"}
+{"chromium": "a { font: -webkit-control; }", "firefox": "a { }", "property": "font", "value": "-webkit-control"}
+{"chromium": "a { }", "firefox": "a { }", "property": "font", "value": "-apple-system-body"}
+{"chromium": "a { }", "firefox": "a { }", "property": "font", "value": "-apple-system"}
+{"chromium": "a { font-family: -apple-system; }", "firefox": "a { font-family: -apple-system; }", "property": "font-family", "value": "-apple-system"}
+{"chromium": "a { font-family: BlinkMacSystemFont; }", "firefox": "a { font-family: BlinkMacSystemFont; }", "property": "font-family", "value": "BlinkMacSystemFont"}
+{"chromium": "a { color: -webkit-link; }", "firefox": "a { }", "property": "color", "value": "-webkit-link"}
+{"chromium": "a { color: -webkit-activelink; }", "firefox": "a { }", "property": "color", "value": "-webkit-activelink"}
+{"chromium": "a { }", "firefox": "a { }", "property": "color", "value": "-webkit-focus-ring-color"}
+{"chromium": "a { }", "firefox": "a { }", "property": "color", "value": "-webkit-text"}
+{"chromium": "a { }", "firefox": "a { }", "property": "color", "value": "-webkit-control"}
+{"chromium": "a { }", "firefox": "a { }", "property": "color", "value": "-apple-system-label"}
+{"chromium": "a { background-color: -webkit-link; }", "firefox": "a { }", "property": "background-color", "value": "-webkit-link"}
+{"chromium": "a { }", "firefox": "a { }", "property": "color", "value": "-internal-light-dark(red, blue)"}
+{"chromium": "a { display: -webkit-box; }", "firefox": "a { display: -webkit-box; }", "property": "display", "value": "-webkit-box"}
+{"chromium": "a { display: -webkit-inline-box; }", "firefox": "a { display: -webkit-inline-box; }", "property": "display", "value": "-webkit-inline-box"}
+{"chromium": "a { display: -webkit-flex; }", "firefox": "a { display: flex; }", "property": "display", "value": "-webkit-flex"}
+{"chromium": "a { display: -webkit-inline-flex; }", "firefox": "a { display: inline-flex; }", "property": "display", "value": "-webkit-inline-flex"}
+{"chromium": "a { }", "firefox": "a { }", "property": "position", "value": "-webkit-sticky"}
+{"chromium": "a { text-align: -webkit-center; }", "firefox": "a { text-align: -moz-center; }", "property": "text-align", "value": "-webkit-center"}
+{"chromium": "a { text-align: -webkit-left; }", "firefox": "a { text-align: -moz-left; }", "property": "text-align", "value": "-webkit-left"}
+{"chromium": "a { text-align: -webkit-right; }", "firefox": "a { text-align: -moz-right; }", "property": "text-align", "value": "-webkit-right"}
+{"chromium": "a { text-align: -webkit-match-parent; }", "firefox": "a { }", "property": "text-align", "value": "-webkit-match-parent"}
+{"chromium": "a { width: -webkit-fill-available; }", "firefox": "a { width: -webkit-fill-available; }", "property": "width", "value": "-webkit-fill-available"}
+{"chromium": "a { width: -webkit-max-content; }", "firefox": "a { }", "property": "width", "value": "-webkit-max-content"}
+{"chromium": "a { width: -webkit-min-content; }", "firefox": "a { }", "property": "width", "value": "-webkit-min-content"}
+{"chromium": "a { width: -webkit-fit-content; }", "firefox": "a { }", "property": "width", "value": "-webkit-fit-content"}
+{"chromium": "a { height: -webkit-fill-available; }", "firefox": "a { height: -webkit-fill-available; }", "property": "height", "value": "-webkit-fill-available"}
+{"chromium": "a { unicode-bidi: -webkit-isolate; }", "firefox": "a { }", "property": "unicode-bidi", "value": "-webkit-isolate"}
+{"chromium": "a { unicode-bidi: -webkit-isolate-override; }", "firefox": "a { }", "property": "unicode-bidi", "value": "-webkit-isolate-override"}
+{"chromium": "a { unicode-bidi: -webkit-plaintext; }", "firefox": "a { }", "property": "unicode-bidi", "value": "-webkit-plaintext"}
+{"chromium": "a { cursor: -webkit-zoom-in; }", "firefox": "a { }", "property": "cursor", "value": "-webkit-zoom-in"}
+{"chromium": "a { cursor: -webkit-zoom-out; }", "firefox": "a { }", "property": "cursor", "value": "-webkit-zoom-out"}
+{"chromium": "a { cursor: -webkit-grab; }", "firefox": "a { }", "property": "cursor", "value": "-webkit-grab"}
+{"chromium": "a { cursor: -webkit-grabbing; }", "firefox": "a { }", "property": "cursor", "value": "-webkit-grabbing"}
+{"chromium": "a { -webkit-line-clamp: 3; }", "firefox": "a { -webkit-line-clamp: 3; }", "property": "-webkit-line-clamp", "value": "3"}
+{"chromium": "a { -webkit-box-orient: vertical; }", "firefox": "a { -moz-box-orient: vertical; }", "property": "-webkit-box-orient", "value": "vertical"}
+{"chromium": "a { -webkit-box-direction: reverse; }", "firefox": "a { -moz-box-direction: reverse; }", "property": "-webkit-box-direction", "value": "reverse"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-box-lines", "value": "multiple"}
+{"chromium": "a { -webkit-box-decoration-break: clone; }", "firefox": "a { }", "property": "-webkit-box-decoration-break", "value": "clone"}
+{"chromium": "a { text-size-adjust: 100%; }", "firefox": "a { }", "property": "-webkit-text-size-adjust", "value": "100%"}
+{"chromium": "a { -webkit-tap-highlight-color: red; }", "firefox": "a { }", "property": "-webkit-tap-highlight-color", "value": "red"}
+{"chromium": "a { -webkit-font-smoothing: antialiased; }", "firefox": "a { }", "property": "-webkit-font-smoothing", "value": "antialiased"}
+{"chromium": "a { -webkit-user-drag: element; }", "firefox": "a { }", "property": "-webkit-user-drag", "value": "element"}
+{"chromium": "a { -webkit-user-modify: read-write; }", "firefox": "a { }", "property": "-webkit-user-modify", "value": "read-write"}
+{"chromium": "a { -webkit-text-security: disc; }", "firefox": "a { -webkit-text-security: disc; }", "property": "-webkit-text-security", "value": "disc"}
+{"chromium": "a { -webkit-box-reflect: below 0px; }", "firefox": "a { }", "property": "-webkit-box-reflect", "value": "below"}
+{"chromium": "a { -webkit-line-break: after-white-space; }", "firefox": "a { }", "property": "-webkit-line-break", "value": "after-white-space"}
+{"chromium": "a { -webkit-locale: auto; }", "firefox": "a { }", "property": "-webkit-locale", "value": "auto"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-nbsp-mode", "value": "space"}
+{"chromium": "a { -webkit-rtl-ordering: logical; }", "firefox": "a { }", "property": "-webkit-rtl-ordering", "value": "logical"}
+{"chromium": "a { -webkit-ruby-position: before; }", "firefox": "a { }", "property": "-webkit-ruby-position", "value": "before"}
+{"chromium": "a { margin-inline-start: 1px; }", "firefox": "a { }", "property": "-webkit-margin-start", "value": "1px"}
+{"chromium": "a { margin-inline-end: 1px; }", "firefox": "a { }", "property": "-webkit-margin-end", "value": "1px"}
+{"chromium": "a { margin-block-start: 1px; }", "firefox": "a { }", "property": "-webkit-margin-before", "value": "1px"}
+{"chromium": "a { margin-block-end: 1px; }", "firefox": "a { }", "property": "-webkit-margin-after", "value": "1px"}
+{"chromium": "a { padding-inline-start: 1px; }", "firefox": "a { }", "property": "-webkit-padding-start", "value": "1px"}
+{"chromium": "a { border-block-start: 1px solid; }", "firefox": "a { }", "property": "-webkit-border-before", "value": "1px solid"}
+{"chromium": "a { inline-size: 1px; }", "firefox": "a { }", "property": "-webkit-logical-width", "value": "1px"}
+{"chromium": "a { min-inline-size: 1px; }", "firefox": "a { }", "property": "-webkit-min-logical-width", "value": "1px"}
+{"chromium": "a { -webkit-writing-mode: vertical-rl; }", "firefox": "a { }", "property": "-webkit-writing-mode", "value": "vertical-rl"}
+{"chromium": "a { column-count: 2; }", "firefox": "a { }", "property": "-webkit-column-count", "value": "2"}
+{"chromium": "a { columns: 2; }", "firefox": "a { }", "property": "-webkit-columns", "value": "2"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-hyphens", "value": "auto"}
+{"chromium": "a { clip-path: circle(5px); }", "firefox": "a { clip-path: circle(5px); }", "property": "-webkit-clip-path", "value": "circle(5px)"}
+{"chromium": "a { shape-outside: circle(5px); }", "firefox": "a { }", "property": "-webkit-shape-outside", "value": "circle(5px)"}
+{"chromium": "a { print-color-adjust: exact; }", "firefox": "a { }", "property": "-webkit-print-color-adjust", "value": "exact"}
+{"chromium": "a { -webkit-text-orientation: upright; }", "firefox": "a { }", "property": "-webkit-text-orientation", "value": "upright"}
+{"chromium": "a { -webkit-perspective-origin-x: 5px; }", "firefox": "a { }", "property": "-webkit-perspective-origin-x", "value": "5px"}
+{"chromium": "a { -webkit-transform-origin-x: 5px; }", "firefox": "a { }", "property": "-webkit-transform-origin-x", "value": "5px"}
+{"chromium": "a { text-emphasis: dot; }", "firefox": "a { }", "property": "-webkit-text-emphasis", "value": "dot"}
+{"chromium": "a { -webkit-text-combine: horizontal; }", "firefox": "a { }", "property": "-webkit-text-combine", "value": "horizontal"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-background-composite", "value": "border"}
+{"chromium": "a { -webkit-border-horizontal-spacing: 1px; }", "firefox": "a { }", "property": "-webkit-border-horizontal-spacing", "value": "1px"}
+{"chromium": "a { -webkit-border-image: none; }", "firefox": "a { border-image: none; }", "property": "-webkit-border-image", "value": "none"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-mask-repeat-x", "value": "repeat"}
+{"chromium": "a { opacity: 0.5; }", "firefox": "a { }", "property": "-webkit-opacity", "value": "0.5"}
+{"chromium": "a { appearance: auto; }", "firefox": "a { appearance: auto; }", "property": "-webkit-appearance", "value": "auto"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-appearance", "value": "-webkit-small-control"}
+{"chromium": "a { }", "firefox": "a { }", "property": "appearance", "value": "-webkit-small-control"}
+{"chromium": "a { appearance: searchfield; }", "firefox": "a { appearance: searchfield; }", "property": "appearance", "value": "searchfield"}
+{"chromium": "a { appearance: textfield; }", "firefox": "a { appearance: textfield; }", "property": "appearance", "value": "textfield"}
+{"chromium": "a { appearance: menulist-button; }", "firefox": "a { appearance: menulist-button; }", "property": "appearance", "value": "menulist-button"}
+{"chromium": "a { }", "firefox": "a { }", "property": "appearance", "value": "push-button"}
+{"chromium": "a { }", "firefox": "a { }", "property": "appearance", "value": "slider-horizontal"}
+{"chromium": "a { appearance: checkbox; }", "firefox": "a { appearance: checkbox; }", "property": "appearance", "value": "checkbox"}
+{"chromium": "a { }", "firefox": "a { }", "property": "appearance", "value": "square-button"}
+{"chromium": "a { }", "firefox": "a { }", "property": "appearance", "value": "media-slider"}
+{"chromium": "a { }", "firefox": "a { }", "property": "appearance", "value": "inner-spin-button"}
+{"chromium": "a { -webkit-text-stroke: 1px red; }", "firefox": "a { -webkit-text-stroke: 1px red; }", "property": "-webkit-text-stroke", "value": "1px red"}
+{"chromium": "a { -webkit-text-fill-color: red; }", "firefox": "a { -webkit-text-fill-color: red; }", "property": "-webkit-text-fill-color", "value": "red"}
+{"chromium": "a { -webkit-text-stroke-width: 1px; }", "firefox": "a { -webkit-text-stroke-width: 1px; }", "property": "-webkit-text-stroke-width", "value": "1px"}
+{"chromium": "a { -webkit-text-stroke-color: red; }", "firefox": "a { -webkit-text-stroke-color: red; }", "property": "-webkit-text-stroke-color", "value": "red"}
+{"chromium": "a { touch-action: pinch-zoom; }", "firefox": "a { touch-action: pinch-zoom; }", "property": "touch-action", "value": "pinch-zoom"}
+{"chromium": "a { touch-action: manipulation; }", "firefox": "a { touch-action: manipulation; }", "property": "touch-action", "value": "manipulation"}
+{"chromium": "a { -webkit-mask-box-image-source: none; -webkit-mask-box-image-slice: initial; -webkit-mask-box-image-width: initial; -webkit-mask-box-image-outset: initial; -webkit-mask-box-image-repeat: initial; }", "firefox": "a { }", "property": "-webkit-mask-box-image", "value": "none"}
+{"chromium": "a { -webkit-mask-box-image-source: none; }", "firefox": "a { }", "property": "-webkit-mask-box-image-source", "value": "none"}
+{"chromium": "a { -webkit-text-decorations-in-effect: underline; }", "firefox": "a { }", "property": "-webkit-text-decorations-in-effect", "value": "underline"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-decoration-skip", "value": "objects"}
+{"chromium": "a { text-emphasis-color: red; }", "firefox": "a { }", "property": "-webkit-text-emphasis-color", "value": "red"}
+{"chromium": "a { text-emphasis-style: dot; }", "firefox": "a { }", "property": "-webkit-text-emphasis-style", "value": "dot"}
+{"chromium": "a { text-emphasis-position: over; }", "firefox": "a { }", "property": "-webkit-text-emphasis-position", "value": "over"}
+{"chromium": "a { }", "firefox": "a { }", "property": "overflow", "value": "-webkit-paged-x"}
+{"chromium": "a { }", "firefox": "a { }", "property": "overflow", "value": "-webkit-marquee"}
+{"chromium": "a { overflow: overlay; }", "firefox": "a { overflow: auto; }", "property": "overflow", "value": "overlay"}
+{"chromium": "a { }", "firefox": "a { }", "property": "overflow-x", "value": "-webkit-paged-y"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-marquee", "value": "forwards"}
+{"chromium": "a { word-break: break-word; }", "firefox": "a { word-break: break-word; }", "property": "word-break", "value": "break-word"}
+{"chromium": "a { text-decoration: blink; }", "firefox": "a { text-decoration: blink; }", "property": "text-decoration", "value": "blink"}
+{"chromium": "a { image-rendering: -webkit-optimize-contrast; }", "firefox": "a { }", "property": "image-rendering", "value": "-webkit-optimize-contrast"}
+{"chromium": "a { }", "firefox": "a { }", "property": "image-rendering", "value": "optimize-contrast"}
+{"chromium": "a { }", "firefox": "a { image-rendering: crisp-edges; }", "property": "image-rendering", "value": "-moz-crisp-edges"}
+{"chromium": "a { image-rendering: crisp-edges; }", "firefox": "a { image-rendering: crisp-edges; }", "property": "image-rendering", "value": "crisp-edges"}
+{"chromium": "a { }", "firefox": "a { }", "property": "user-select", "value": "-webkit-none"}
+{"chromium": "a { user-select: all; }", "firefox": "a { user-select: all; }", "property": "-webkit-user-select", "value": "all"}
+{"chromium": "a { list-style-type: -webkit-disc; }", "firefox": "a { list-style-type: -webkit-disc; }", "property": "list-style-type", "value": "-webkit-disc"}
+{"chromium": "a { list-style-type: -apple-trad-chinese-informal; }", "firefox": "a { list-style-type: -apple-trad-chinese-informal; }", "property": "list-style-type", "value": "-apple-trad-chinese-informal"}
+{"chromium": "a { list-style-type: -webkit-lower-roman; }", "firefox": "a { list-style-type: -webkit-lower-roman; }", "property": "list-style-type", "value": "-webkit-lower-roman"}
+{"chromium": "a { scroll-behavior: smooth; }", "firefox": "a { scroll-behavior: smooth; }", "property": "scroll-behavior", "value": "smooth"}
+{"chromium": "a { }", "firefox": "a { }", "property": "background-clip", "value": "-webkit-text"}
+{"chromium": "a { background-clip: text; }", "firefox": "a { background-clip: text; }", "property": "-webkit-background-clip", "value": "text"}
+{"chromium": "a { }", "firefox": "a { }", "property": "mask-composite", "value": "source-over"}
+{"chromium": "a { mask-composite: source-over; }", "firefox": "a { }", "property": "-webkit-mask-composite", "value": "source-over"}
+{"chromium": "a { mask-composite: xor; }", "firefox": "a { }", "property": "-webkit-mask-composite", "value": "xor"}
+{"chromium": "a { zoom: 2; }", "firefox": "a { zoom: 2; }", "property": "zoom", "value": "2"}
+{"chromium": "a { }", "firefox": "a { }", "property": "zoom", "value": "reset"}
+{"chromium": "a { zoom: normal; }", "firefox": "a { zoom: normal; }", "property": "zoom", "value": "normal"}
+{"chromium": "a { border-inline-start: 1px solid; }", "firefox": "a { }", "property": "-webkit-border-start", "value": "1px solid"}
+{"chromium": "a { border-inline-start-width: 1px; }", "firefox": "a { }", "property": "-webkit-border-start-width", "value": "1px"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-margin-collapse", "value": "collapse"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-margin-top-collapse", "value": "collapse"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-margin-bottom-collapse", "value": "collapse"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-box-flex-group", "value": "1"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-line-grid", "value": "none"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-line-snap", "value": "none"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-flow-into", "value": "a"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-region-fragment", "value": "auto"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-wrap-flow", "value": "auto"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-wrap-through", "value": "wrap"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-wrap-margin", "value": "1px"}
+{"chromium": "a { shape-margin: 1px; }", "firefox": "a { }", "property": "-webkit-shape-margin", "value": "1px"}
+{"chromium": "a { shape-image-threshold: 0.5; }", "firefox": "a { }", "property": "-webkit-shape-image-threshold", "value": "0.5"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-decoration-line", "value": "underline"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-decoration-style", "value": "solid"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-decoration-color", "value": "red"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-ruby-position", "value": "over"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-align-last", "value": "center"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-justify", "value": "auto"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-indent", "value": "1px"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-underline-position", "value": "under"}
+{"chromium": "a { font-feature-settings: \"liga\"; }", "firefox": "a { font-feature-settings: \"liga\"; }", "property": "-webkit-font-feature-settings", "value": "\"liga\""}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-font-kerning", "value": "auto"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-font-variant-ligatures", "value": "none"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-font-size-delta", "value": "1px"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-initial-letter", "value": "2"}
+{"chromium": "a { hyphenate-character: \"-\"; }", "firefox": "a { }", "property": "-webkit-hyphenate-character", "value": "\"-\""}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-hyphenate-limit-before", "value": "2"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-spacing", "value": "normal"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-backdrop-filter", "value": "blur(1px)"}
+{"chromium": "a { backdrop-filter: blur(1px); }", "firefox": "a { backdrop-filter: blur(1px); }", "property": "backdrop-filter", "value": "blur(1px)"}
+{"chromium": "a { transition: 1s; }", "firefox": "a { transition: 1s; }", "property": "-webkit-transition", "value": "all 1s"}
+{"chromium": "a { transition-property: all; }", "firefox": "a { transition-property: all; }", "property": "-webkit-transition-property", "value": "all"}
+{"chromium": "a { transform: none; }", "firefox": "a { transform: none; }", "property": "-webkit-transform", "value": "none"}
+{"chromium": "a { perspective: 1px; }", "firefox": "a { perspective: 1px; }", "property": "-webkit-perspective", "value": "1px"}
+{"chromium": "a { perspective-origin: 50% 50%; }", "firefox": "a { perspective-origin: 50% 50%; }", "property": "-webkit-perspective-origin", "value": "50% 50%"}
+{"chromium": "a { transform-origin: 50% 50%; }", "firefox": "a { transform-origin: 50% 50% 0px; }", "property": "-webkit-transform-origin", "value": "50% 50%"}
+{"chromium": "a { transform-style: flat; }", "firefox": "a { transform-style: flat; }", "property": "-webkit-transform-style", "value": "flat"}
+{"chromium": "a { backface-visibility: hidden; }", "firefox": "a { backface-visibility: hidden; }", "property": "-webkit-backface-visibility", "value": "hidden"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-animation-trigger", "value": "auto"}
+{"chromium": "a { order: 1; }", "firefox": "a { order: 1; }", "property": "-webkit-order", "value": "1"}
+{"chromium": "a { columns: 2px 1; }", "firefox": "a { }", "property": "-webkit-columns", "value": "1 2px"}
+{"chromium": "a { column-gap: 1px; }", "firefox": "a { }", "property": "-webkit-column-gap", "value": "1px"}
+{"chromium": "a { column-rule: 1px solid red; }", "firefox": "a { }", "property": "-webkit-column-rule", "value": "1px solid red"}
+{"chromium": "a { column-span: all; }", "firefox": "a { }", "property": "-webkit-column-span", "value": "all"}
+{"chromium": "a { break-after: column; }", "firefox": "a { }", "property": "-webkit-column-break-after", "value": "always"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-column-fill", "value": "auto"}
+{"chromium": "a { column-width: 1px; }", "firefox": "a { }", "property": "-webkit-column-width", "value": "1px"}
+{"chromium": "a { align-items: center; }", "firefox": "a { align-items: center; }", "property": "-webkit-align-items", "value": "center"}
+{"chromium": "a { justify-content: center; }", "firefox": "a { justify-content: center; }", "property": "-webkit-justify-content", "value": "center"}
+{"chromium": "a { user-select: none; }", "firefox": "a { user-select: none; }", "property": "-webkit-user-select", "value": "none"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-fill-available", "value": "1px"}
+{"chromium": "a { border-radius: 1px; }", "firefox": "a { border-radius: 1px; }", "property": "-webkit-border-radius", "value": "1px"}
+{"chromium": "a { box-sizing: border-box; }", "firefox": "a { box-sizing: border-box; }", "property": "-webkit-box-sizing", "value": "border-box"}
+{"chromium": "a { opacity: 1; }", "firefox": "a { }", "property": "-webkit-opacity", "value": "1"}
+{"chromium": "a { -webkit-font-smoothing: none; }", "firefox": "a { }", "property": "-webkit-font-smoothing", "value": "none"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-overflow-scrolling", "value": "touch"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-touch-callout", "value": "none"}
+{"chromium": "a { -webkit-text-fill-color: -webkit-link; }", "firefox": "a { }", "property": "-webkit-text-fill-color", "value": "-webkit-link"}
+{"chromium": "a { text-rendering: geometricprecision; }", "firefox": "a { text-rendering: geometricprecision; }", "property": "text-rendering", "value": "geometricPrecision"}
+{"chromium": "@-webkit-keyframes k { \n  0% { color: red; }\n  100% { color: blue; }\n}", "firefox": "@keyframes k {\n0% { color: red; }\n100% { color: blue; }\n}", "property": "S", "value": "@-webkit-keyframes k { from { color: red } to { color: blue } }"}
+{"chromium": "@keyframes k { \n  0% { color: red; }\n  100% { color: blue; }\n}", "firefox": "@keyframes k {\n0% { color: red; }\n100% { color: blue; }\n}", "property": "S", "value": "@keyframes k { from { color: red } to { color: blue } }"}
+{"chromium": "@media (-webkit-device-pixel-ratio: 2) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-device-pixel-ratio: 2) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-device-pixel-ratio: 2) { a { color: red } }"}
+{"chromium": "@media (-webkit-min-device-pixel-ratio: 2) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-min-device-pixel-ratio: 2) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-min-device-pixel-ratio: 2) { a { color: red } }"}
+{"chromium": "@media (-webkit-max-device-pixel-ratio: 2) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-max-device-pixel-ratio: 2) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-max-device-pixel-ratio: 2) { a { color: red } }"}
+{"chromium": "@media (-webkit-device-pixel-ratio > 1) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-device-pixel-ratio > 1) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-device-pixel-ratio > 1) { a { color: red } }"}
+{"chromium": "@media (-webkit-transform-3d) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-transform-3d) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-transform-3d) { a { color: red } }"}
+{"chromium": "@media (-webkit-transform-3d: 1) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-transform-3d: 1) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-transform-3d: 1) { a { color: red } }"}
+{"chromium": "@media (-webkit-animation) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-animation) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-animation) { a { color: red } }"}
+{"chromium": "@media (-webkit-transition) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-transition) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-transition) { a { color: red } }"}
+{"chromium": "@media (-webkit-transform-2d) {\n  a { color: red; }\n}", "firefox": "@media (-webkit-transform-2d) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-webkit-transform-2d) { a { color: red } }"}
+{"chromium": "@media (-moz-device-pixel-ratio: 2) {\n  a { color: red; }\n}", "firefox": "@media (-moz-device-pixel-ratio: 2) {\n  a { color: red; }\n}", "property": "S", "value": "@media (-moz-device-pixel-ratio: 2) { a { color: red } }"}
+{"chromium": "@supports (-webkit-appearance: none) {\n  a { color: red; }\n}", "firefox": "@supports (-webkit-appearance: none) {\n  a { color: red; }\n}", "property": "S", "value": "@supports (-webkit-appearance: none) { a { color: red } }"}
+{"chromium": "@supports (display: -webkit-box) {\n  a { color: red; }\n}", "firefox": "@supports (display: -webkit-box) {\n  a { color: red; }\n}", "property": "S", "value": "@supports (display: -webkit-box) { a { color: red } }"}
+{"chromium": "@supports (-webkit-text-stroke: 1px red) {\n  a { color: red; }\n}", "firefox": "@supports (-webkit-text-stroke: 1px red) {\n  a { color: red; }\n}", "property": "S", "value": "@supports (-webkit-text-stroke: 1px red) { a { color: red } }"}
+{"chromium": "@supports selector(::-webkit-input-placeholder) {\n  a { color: red; }\n}", "firefox": "@supports selector(::-webkit-input-placeholder) {\n  a { color: red; }\n}", "property": "S", "value": "@supports selector(::-webkit-input-placeholder) { a { color: red } }"}
+{"chromium": "::-webkit-input-placeholder { color: red; }", "firefox": "::-webkit-input-placeholder { color: red; }", "property": "S", "value": "::-webkit-input-placeholder { color: red }"}
+{"chromium": "::placeholder { color: red; }", "firefox": "::placeholder { color: red; }", "property": "S", "value": "::placeholder { color: red }"}
+{"chromium": "input::-webkit-input-placeholder, a { color: red; }", "firefox": "input::-webkit-input-placeholder, a { color: red; }", "property": "S", "value": "input::-webkit-input-placeholder, a { color: red }"}
+{"chromium": "input:-webkit-autofill { color: red; }", "firefox": "input:autofill { color: red; }", "property": "S", "value": "input:-webkit-autofill { color: red }"}
+{"chromium": "::-webkit-file-upload-button { color: red; }", "firefox": "::-webkit-file-upload-button { color: red; }", "property": "S", "value": "::-webkit-file-upload-button { color: red }"}
+{"chromium": "a { background-image: -webkit-linear-gradient(top, red, blue); }", "firefox": "a { background-image: -webkit-linear-gradient(red, blue); }", "property": "background-image", "value": "-webkit-linear-gradient(red, blue)"}
+{"chromium": "a { background-image: -webkit-linear-gradient(left, red, blue); }", "firefox": "a { background-image: -webkit-linear-gradient(left, red, blue); }", "property": "background-image", "value": "-webkit-linear-gradient(left, red, blue)"}
+{"chromium": "a { background-image: -webkit-linear-gradient(left top, red, blue); }", "firefox": "a { background-image: -webkit-linear-gradient(left top, red, blue); }", "property": "background-image", "value": "-webkit-linear-gradient(top left, red, blue)"}
+{"chromium": "a { background-image: -webkit-linear-gradient(45deg, red, blue); }", "firefox": "a { background-image: -webkit-linear-gradient(45deg, red, blue); }", "property": "background-image", "value": "-webkit-linear-gradient(45deg, red, blue)"}
+{"chromium": "a { background-image: -webkit-radial-gradient(center, red, blue); }", "firefox": "a { background-image: -webkit-radial-gradient(red, blue); }", "property": "background-image", "value": "-webkit-radial-gradient(red, blue)"}
+{"chromium": "a { background-image: -webkit-radial-gradient(center, circle cover, red, blue); }", "firefox": "a { background-image: -webkit-radial-gradient(circle, red, blue); }", "property": "background-image", "value": "-webkit-radial-gradient(circle, red, blue)"}
+{"chromium": "a { background-image: -webkit-radial-gradient(center center, circle cover, red, blue); }", "firefox": "a { background-image: -webkit-radial-gradient(circle, red, blue); }", "property": "background-image", "value": "-webkit-radial-gradient(center, circle cover, red, blue)"}
+{"chromium": "a { background-image: -webkit-repeating-linear-gradient(top, red, blue 10px); }", "firefox": "a { background-image: -webkit-repeating-linear-gradient(red, blue 10px); }", "property": "background-image", "value": "-webkit-repeating-linear-gradient(red, blue 10px)"}
+{"chromium": "a { background-image: -webkit-repeating-radial-gradient(center, red, blue 10px); }", "firefox": "a { background-image: -webkit-repeating-radial-gradient(red, blue 10px); }", "property": "background-image", "value": "-webkit-repeating-radial-gradient(red, blue 10px)"}
+{"chromium": "a { background-image: -webkit-gradient(linear, 0% 0%, 100% 0%, from(red), to(blue)); }", "firefox": "a { background-image: linear-gradient(to right, red 0%, blue 100%); }", "property": "background-image", "value": "-webkit-gradient(linear, left top, right top, from(red), to(blue))"}
+{"chromium": "a { }", "firefox": "a { background-image: -moz-linear-gradient(red, blue); }", "property": "background-image", "value": "-moz-linear-gradient(red, blue)"}
+{"chromium": "a { background-image: image-set(url(\"a.png\") 1x); }", "firefox": "a { background-image: image-set(url(\"a.png\") 1x); }", "property": "background-image", "value": "-webkit-image-set(url(a.png) 1x)"}
+{"chromium": "a { background-image: -webkit-cross-fade(url(\"a.png\"), url(\"b.png\"), 0.5); }", "firefox": "a { }", "property": "background-image", "value": "-webkit-cross-fade(url(a.png), url(b.png), 50%)"}
+{"chromium": "a { }", "firefox": "a { }", "property": "background-image", "value": "-webkit-canvas(x)"}
+{"chromium": "a { }", "firefox": "a { }", "property": "background-image", "value": "-webkit-linear-gradient(to right, red, blue)"}
+{"chromium": "a { background-image: -webkit-linear-gradient(top, red 0%, blue 100%); }", "firefox": "a { background-image: -webkit-linear-gradient(red 0%, blue 100%); }", "property": "background-image", "value": "-webkit-linear-gradient(red 0%, blue 100%)"}
+{"chromium": "a { }", "firefox": "a { }", "property": "display", "value": "-webkit-grid"}
+{"chromium": "a { }", "firefox": "a { }", "property": "display", "value": "-ms-flexbox"}
+{"chromium": "a { touch-action: pan-x pinch-zoom; }", "firefox": "a { touch-action: pan-x pinch-zoom; }", "property": "touch-action", "value": "pan-x pinch-zoom"}
+{"chromium": "a { touch-action: pan-x pan-y pinch-zoom; }", "firefox": "a { touch-action: pan-x pan-y pinch-zoom; }", "property": "touch-action", "value": "pan-x pan-y pinch-zoom"}
+{"chromium": "a { touch-action: pan-up pinch-zoom; }", "firefox": "a { }", "property": "touch-action", "value": "pan-up pinch-zoom"}
+{"chromium": "a { }", "firefox": "a { }", "property": "touch-action", "value": "pinch-zoom manipulation"}
+{"chromium": "a { -webkit-text-stroke: 2px red; }", "firefox": "a { -webkit-text-stroke: 2px red; }", "property": "-webkit-text-stroke", "value": "2px red"}
+{"chromium": "a { -webkit-text-stroke: red; }", "firefox": "a { -webkit-text-stroke: 0px red; }", "property": "-webkit-text-stroke", "value": "red"}
+{"chromium": "a { -webkit-text-stroke: 2px; }", "firefox": "a { -webkit-text-stroke: 2px currentcolor; }", "property": "-webkit-text-stroke", "value": "2px"}
+{"chromium": "a { -webkit-text-stroke-width: thick; }", "firefox": "a { -webkit-text-stroke-width: thick; }", "property": "-webkit-text-stroke-width", "value": "thick"}
+{"chromium": "a { -webkit-text-stroke-color: currentcolor; }", "firefox": "a { -webkit-text-stroke-color: currentcolor; }", "property": "-webkit-text-stroke-color", "value": "currentcolor"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-stroke-width", "value": "-1px"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-text-stroke-width", "value": "50%"}
+{"chromium": "a { text-size-adjust: auto; }", "firefox": "a { -moz-text-size-adjust: auto; }", "property": "-webkit-text-size-adjust", "value": "auto"}
+{"chromium": "a { text-size-adjust: none; }", "firefox": "a { -moz-text-size-adjust: none; }", "property": "-webkit-text-size-adjust", "value": "none"}
+{"chromium": "a { text-size-adjust: 100%; }", "firefox": "a { }", "property": "text-size-adjust", "value": "100%"}
+{"chromium": "a { appearance: none; }", "firefox": "a { appearance: none; }", "property": "-webkit-appearance", "value": "none"}
+{"chromium": "a { appearance: button; }", "firefox": "a { appearance: button; }", "property": "-webkit-appearance", "value": "button"}
+{"chromium": "a { appearance: menulist; }", "firefox": "a { appearance: menulist; }", "property": "-webkit-appearance", "value": "menulist"}
+{"chromium": "a { appearance: textfield; }", "firefox": "a { appearance: textfield; }", "property": "-webkit-appearance", "value": "textfield"}
+{"chromium": "a { appearance: searchfield; }", "firefox": "a { appearance: searchfield; }", "property": "-webkit-appearance", "value": "searchfield"}
+{"chromium": "a { appearance: checkbox; }", "firefox": "a { appearance: checkbox; }", "property": "-webkit-appearance", "value": "checkbox"}
+{"chromium": "a { appearance: radio; }", "firefox": "a { appearance: radio; }", "property": "-webkit-appearance", "value": "radio"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-appearance", "value": "push-button"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-appearance", "value": "square-button"}
+{"chromium": "a { appearance: listbox; }", "firefox": "a { appearance: listbox; }", "property": "-webkit-appearance", "value": "listbox"}
+{"chromium": "a { appearance: meter; }", "firefox": "a { appearance: meter; }", "property": "-webkit-appearance", "value": "meter"}
+{"chromium": "a { appearance: progress-bar; }", "firefox": "a { appearance: progress-bar; }", "property": "-webkit-appearance", "value": "progress-bar"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-appearance", "value": "slider-horizontal"}
+{"chromium": "a { appearance: textarea; }", "firefox": "a { appearance: textarea; }", "property": "-webkit-appearance", "value": "textarea"}
+{"chromium": "a { appearance: menulist-button; }", "firefox": "a { appearance: menulist-button; }", "property": "-webkit-appearance", "value": "menulist-button"}
+{"chromium": "a { appearance: button; }", "firefox": "a { appearance: button; }", "property": "appearance", "value": "button"}
+{"chromium": "a { appearance: menulist; }", "firefox": "a { appearance: menulist; }", "property": "appearance", "value": "menulist"}
+{"chromium": "a { appearance: radio; }", "firefox": "a { appearance: radio; }", "property": "appearance", "value": "radio"}
+{"chromium": "a { appearance: listbox; }", "firefox": "a { appearance: listbox; }", "property": "appearance", "value": "listbox"}
+{"chromium": "a { appearance: meter; }", "firefox": "a { appearance: meter; }", "property": "appearance", "value": "meter"}
+{"chromium": "a { appearance: progress-bar; }", "firefox": "a { appearance: progress-bar; }", "property": "appearance", "value": "progress-bar"}
+{"chromium": "a { appearance: textarea; }", "firefox": "a { appearance: textarea; }", "property": "appearance", "value": "textarea"}
+{"chromium": "a { }", "firefox": "a { }", "property": "appearance", "value": "compat-auto"}
+{"chromium": "a { appearance: auto; }", "firefox": "a { appearance: auto; }", "property": "appearance", "value": "auto"}
+{"chromium": "a { appearance: none; }", "firefox": "a { appearance: none; }", "property": "appearance", "value": "none"}
+{"chromium": "a { }", "firefox": "a { }", "property": "appearance", "value": "base"}
+{"chromium": "a { appearance: base-select; }", "firefox": "a { }", "property": "appearance", "value": "base-select"}
+{"chromium": "a { animation: 1s ease 0s 1 normal none running k; }", "firefox": "a { animation: 1s k; }", "property": "-webkit-animation", "value": "k 1s"}
+{"chromium": "a { animation-name: k; }", "firefox": "a { animation-name: k; }", "property": "-webkit-animation-name", "value": "k"}
+{"chromium": "a { animation-duration: 1s; }", "firefox": "a { animation-duration: 1s; }", "property": "-webkit-animation-duration", "value": "1s"}
+{"chromium": "a { animation-timing-function: ease; }", "firefox": "a { animation-timing-function: ease; }", "property": "-webkit-animation-timing-function", "value": "ease"}
+{"chromium": "a { animation-iteration-count: infinite; }", "firefox": "a { animation-iteration-count: infinite; }", "property": "-webkit-animation-iteration-count", "value": "infinite"}
+{"chromium": "a { animation-direction: reverse; }", "firefox": "a { animation-direction: reverse; }", "property": "-webkit-animation-direction", "value": "reverse"}
+{"chromium": "a { animation-play-state: paused; }", "firefox": "a { animation-play-state: paused; }", "property": "-webkit-animation-play-state", "value": "paused"}
+{"chromium": "a { animation-delay: 1s; }", "firefox": "a { animation-delay: 1s; }", "property": "-webkit-animation-delay", "value": "1s"}
+{"chromium": "a { animation-fill-mode: both; }", "firefox": "a { animation-fill-mode: both; }", "property": "-webkit-animation-fill-mode", "value": "both"}
+{"chromium": "a { background-origin: content-box; }", "firefox": "a { background-origin: content-box; }", "property": "-webkit-background-origin", "value": "content-box"}
+{"chromium": "a { background-size: 10px 10px; }", "firefox": "a { background-size: 10px auto; }", "property": "-webkit-background-size", "value": "10px"}
+{"chromium": "a { border-bottom-left-radius: 1px; }", "firefox": "a { border-bottom-left-radius: 1px; }", "property": "-webkit-border-bottom-left-radius", "value": "1px"}
+{"chromium": "a { border-bottom-right-radius: 1px; }", "firefox": "a { border-bottom-right-radius: 1px; }", "property": "-webkit-border-bottom-right-radius", "value": "1px"}
+{"chromium": "a { border-top-left-radius: 1px; }", "firefox": "a { border-top-left-radius: 1px; }", "property": "-webkit-border-top-left-radius", "value": "1px"}
+{"chromium": "a { border-top-right-radius: 1px; }", "firefox": "a { border-top-right-radius: 1px; }", "property": "-webkit-border-top-right-radius", "value": "1px"}
+{"chromium": "a { box-shadow: red 1px 1px; }", "firefox": "a { box-shadow: red 1px 1px; }", "property": "-webkit-box-shadow", "value": "1px 1px red"}
+{"chromium": "a { flex: 1 1 0%; }", "firefox": "a { flex: 1 1 0%; }", "property": "-webkit-flex", "value": "1"}
+{"chromium": "a { flex-basis: 1px; }", "firefox": "a { flex-basis: 1px; }", "property": "-webkit-flex-basis", "value": "1px"}
+{"chromium": "a { flex-direction: column; }", "firefox": "a { flex-direction: column; }", "property": "-webkit-flex-direction", "value": "column"}
+{"chromium": "a { flex-flow: column wrap; }", "firefox": "a { flex-flow: column wrap; }", "property": "-webkit-flex-flow", "value": "column wrap"}
+{"chromium": "a { flex-grow: 1; }", "firefox": "a { flex-grow: 1; }", "property": "-webkit-flex-grow", "value": "1"}
+{"chromium": "a { flex-shrink: 1; }", "firefox": "a { flex-shrink: 1; }", "property": "-webkit-flex-shrink", "value": "1"}
+{"chromium": "a { flex-wrap: wrap; }", "firefox": "a { flex-wrap: wrap; }", "property": "-webkit-flex-wrap", "value": "wrap"}
+{"chromium": "a { filter: blur(1px); }", "firefox": "a { filter: blur(1px); }", "property": "-webkit-filter", "value": "blur(1px)"}
+{"chromium": "a { mask: url(\"a.png\"); }", "firefox": "a { mask: url(\"a.png\"); }", "property": "-webkit-mask", "value": "url(a.png)"}
+{"chromium": "a { mask-clip: text; }", "firefox": "a { }", "property": "-webkit-mask-clip", "value": "text"}
+{"chromium": "a { mask-image: url(\"a.png\"); }", "firefox": "a { mask-image: url(\"a.png\"); }", "property": "-webkit-mask-image", "value": "url(a.png)"}
+{"chromium": "a { mask-origin: content-box; }", "firefox": "a { mask-origin: content-box; }", "property": "-webkit-mask-origin", "value": "content-box"}
+{"chromium": "a { mask-position: 1px 1px; }", "firefox": "a { mask-position: 1px 1px; }", "property": "-webkit-mask-position", "value": "1px 1px"}
+{"chromium": "a { mask-repeat: no-repeat; }", "firefox": "a { mask-repeat: no-repeat; }", "property": "-webkit-mask-repeat", "value": "no-repeat"}
+{"chromium": "a { mask-size: 10px auto; }", "firefox": "a { mask-size: 10px auto; }", "property": "-webkit-mask-size", "value": "10px"}
+{"chromium": "a { perspective: 10px; }", "firefox": "a { perspective: 10px; }", "property": "-webkit-perspective", "value": "10px"}
+{"chromium": "a { perspective-origin: 1px 1px; }", "firefox": "a { perspective-origin: 1px 1px; }", "property": "-webkit-perspective-origin", "value": "1px 1px"}
+{"chromium": "a { transform: rotate(1deg); }", "firefox": "a { transform: rotate(1deg); }", "property": "-webkit-transform", "value": "rotate(1deg)"}
+{"chromium": "a { transform-origin: 1px 1px; }", "firefox": "a { transform-origin: 1px 1px 0px; }", "property": "-webkit-transform-origin", "value": "1px 1px"}
+{"chromium": "a { transform-style: preserve-3d; }", "firefox": "a { transform-style: preserve-3d; }", "property": "-webkit-transform-style", "value": "preserve-3d"}
+{"chromium": "a { transition-delay: 1s; }", "firefox": "a { transition-delay: 1s; }", "property": "-webkit-transition-delay", "value": "1s"}
+{"chromium": "a { transition-duration: 1s; }", "firefox": "a { transition-duration: 1s; }", "property": "-webkit-transition-duration", "value": "1s"}
+{"chromium": "a { transition-timing-function: ease; }", "firefox": "a { transition-timing-function: ease; }", "property": "-webkit-transition-timing-function", "value": "ease"}
+{"chromium": "a { -webkit-box-align: center; }", "firefox": "a { -moz-box-align: center; }", "property": "-webkit-box-align", "value": "center"}
+{"chromium": "a { -webkit-box-flex: 1; }", "firefox": "a { -moz-box-flex: 1; }", "property": "-webkit-box-flex", "value": "1"}
+{"chromium": "a { -webkit-box-ordinal-group: 2; }", "firefox": "a { -moz-box-ordinal-group: 2; }", "property": "-webkit-box-ordinal-group", "value": "2"}
+{"chromium": "a { -webkit-box-pack: center; }", "firefox": "a { -moz-box-pack: center; }", "property": "-webkit-box-pack", "value": "center"}
+{"chromium": "a { align-content: center; }", "firefox": "a { align-content: center; }", "property": "-webkit-align-content", "value": "center"}
+{"chromium": "a { align-self: center; }", "firefox": "a { align-self: center; }", "property": "-webkit-align-self", "value": "center"}
+{"chromium": "a { shape-outside: circle(1px); }", "firefox": "a { }", "property": "-webkit-shape-outside", "value": "circle(1px)"}
+{"chromium": "a { -webkit-mask-box-image-outset: 1px; }", "firefox": "a { }", "property": "-webkit-mask-box-image-outset", "value": "1px"}
+{"chromium": "a { -webkit-mask-box-image-repeat: stretch; }", "firefox": "a { }", "property": "-webkit-mask-box-image-repeat", "value": "stretch"}
+{"chromium": "a { -webkit-mask-box-image-slice: 1; }", "firefox": "a { }", "property": "-webkit-mask-box-image-slice", "value": "1"}
+{"chromium": "a { -webkit-mask-box-image-width: 1px; }", "firefox": "a { }", "property": "-webkit-mask-box-image-width", "value": "1px"}
+{"chromium": "a { -webkit-mask-position-x: 1px; }", "firefox": "a { mask-position-x: 1px; }", "property": "-webkit-mask-position-x", "value": "1px"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-mask-attachment", "value": "scroll"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-mask-source-type", "value": "alpha"}
+{"chromium": "a { }", "firefox": "a { }", "property": "-webkit-mask-type", "value": "alpha"}
+{"chromium": "a { column-rule-color: red; }", "firefox": "a { }", "property": "-webkit-column-rule-color", "value": "red"}
+{"chromium": "a { column-rule-style: solid; }", "firefox": "a { }", "property": "-webkit-column-rule-style", "value": "solid"}
+{"chromium": "a { column-rule-width: 1px; }", "firefox": "a { }", "property": "-webkit-column-rule-width", "value": "1px"}
+{"chromium": "a { break-before: column; }", "firefox": "a { }", "property": "-webkit-column-break-before", "value": "always"}
+{"chromium": "a { break-inside: avoid; }", "firefox": "a { }", "property": "-webkit-column-break-inside", "value": "avoid"}

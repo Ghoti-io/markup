@@ -821,11 +821,11 @@ TEST(CssFunctionFamilyBoundary, TheFunctionsOfOtherModulesAreNoneAndUrlIsAnImage
   };
   for (const Row & r : std::vector<Row>{{"url", GMARK_CSS_FN_FAMILY_IMAGE}, {"src", GMARK_CSS_FN_FAMILY_IMAGE}, {"image", GMARK_CSS_FN_FAMILY_IMAGE},
            {"symbols", GMARK_CSS_FN_FAMILY_SUBSTITUTION}, {"counter", GMARK_CSS_FN_FAMILY_SUBSTITUTION}, {"calc", GMARK_CSS_FN_FAMILY_MATH},
-           {"rgb", GMARK_CSS_FN_FAMILY_COLOR}, {"linear-gradient", GMARK_CSS_FN_FAMILY_GRADIENT},
-           // other modules' functions: Filter Effects, Anchor Positioning, Motion Path, Grid, vendor prefixes
+           {"rgb", GMARK_CSS_FN_FAMILY_COLOR}, {"linear-gradient", GMARK_CSS_FN_FAMILY_GRADIENT}, {"-webkit-linear-gradient", GMARK_CSS_FN_FAMILY_GRADIENT},
+           // other modules' functions: Filter Effects, Anchor Positioning, Motion Path, Grid, vendor prefixes (the Compatibility Standard's gradients are gradients; any other prefixed name is not a function)
            {"blur", GMARK_CSS_FN_FAMILY_NONE}, {"drop-shadow", GMARK_CSS_FN_FAMILY_NONE}, {"anchor", GMARK_CSS_FN_FAMILY_NONE},
            {"anchor-size", GMARK_CSS_FN_FAMILY_NONE}, {"ray", GMARK_CSS_FN_FAMILY_NONE}, {"minmax", GMARK_CSS_FN_FAMILY_NONE},
-           {"repeat", GMARK_CSS_FN_FAMILY_NONE}, {"fit-content", GMARK_CSS_FN_FAMILY_NONE}, {"-webkit-linear-gradient", GMARK_CSS_FN_FAMILY_NONE},
+           {"repeat", GMARK_CSS_FN_FAMILY_NONE}, {"fit-content", GMARK_CSS_FN_FAMILY_NONE}, {"-webkit-box", GMARK_CSS_FN_FAMILY_NONE},
            {"wobble", GMARK_CSS_FN_FAMILY_NONE}, {"", GMARK_CSS_FN_FAMILY_NONE}}) {
     EXPECT_EQ(gmark_css_function_family(r.name, std::strlen(r.name)), r.family) << r.name;
   }
@@ -840,7 +840,7 @@ TEST(CssFunctionFamilyBoundary, TheFunctionsOfOtherModulesAreNoneAndUrlIsAnImage
     const std::string s = name;
     if (s.size() > 2 && s.compare(s.size() - 2, 2, "()") == 0) {
       const std::string base = s.substr(0, s.size() - 2);
-      if (base == "calc-sum" || base == "linear-easing-function") {
+      if (base == "calc-sum" || base == "linear-easing-function" || base == "legacy-gradient") {
         continue;
       }
       const GMARK_CSS_Function_Family f = gmark_css_function_family(base.data(), base.size());

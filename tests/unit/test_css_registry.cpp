@@ -450,6 +450,10 @@ TEST(CssRegistryTypes, GlobalAndScopedAndNative) {
   // CSS Layout API 1 adds layout(<ident>) to <display-inside> (consolidate.tsv, append-grammar); the pin lacks the specification
   ASSERT_TRUE(gmark_css_registry_find_type("display-inside", 14, 0, &t));
   EXPECT_NE(str(t.grammar).find("layout( <ident> )"), std::string::npos) << str(t.grammar);
+  // the Compatibility Standard makes the four prefixed gradients aliases of the unprefixed ones (consolidate.tsv, append-grammar); the pin lists the six unprefixed
+  ASSERT_TRUE(gmark_css_registry_find_type("gradient", 8, 0, &t));
+  EXPECT_NE(str(t.grammar).find("<legacy-gradient()>"), std::string::npos) << str(t.grammar);
+  EXPECT_NE(str(t.grammar).find("<conic-gradient()>"), std::string::npos) << "the pin's own alternatives stay";
   // the order the lookup relies on
   std::string prev;
   GMARK_CSS_Property_Id prev_scope = 0;

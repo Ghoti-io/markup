@@ -148,8 +148,8 @@ typedef enum {
  *
  * The families are a **closed list**: exactly the functions whose types this layer defines (gmark_css_function_type_at() lists them) plus the
  * math and color functions. A function of another module is NONE: the filter functions (`blur()` ...), `anchor()` and `anchor-size()`
- * (Anchor Positioning), `ray()` (Motion Path), `fit-content()`, `repeat()` and `minmax()` (Grid), and the prefixed gradients
- * (`-webkit-linear-gradient()`). `url()` and `src()` are the same family as `image()`: an image, with the kind told apart by
+ * (Anchor Positioning), `ray()` (Motion Path), `fit-content()`, `repeat()` and `minmax()` (Grid). The four prefixed gradients (`-webkit-linear-gradient()` and the rest) are
+ * GRADIENT: the Compatibility Standard makes them aliases of the unprefixed ones. `url()` and `src()` are the same family as `image()`: an image, with the kind told apart by
  * gmark_css_image_kind(). A caller must not read NONE as "not a function".
  */
 GMARK_API GMARK_CSS_Function_Family gmark_css_function_family(const char * name, size_t length);
@@ -304,6 +304,7 @@ typedef struct {
 typedef struct {
   GMARK_CSS_Gradient_Kind kind;         ///< Linear, radial or conic.
   bool repeating;                       ///< A `repeating-` form.
+  bool legacy;                          ///< A `-webkit-` form: an alias, "as defined in [css3-images-20110217]" (Compatibility Standard), of the unprefixed function, whose configuration is not Images 4's: a linear gradient names the side or corner it starts at (`top`, `left top`) or an angle counted counterclockwise from east (`0deg` points right, `90deg` up), a radial gradient has no `at` (its position comes first, then the shape and the size or two lengths) and neither has a color interpolation method. The stops are the same.
   GMARK_CSS_Gradient_Stop * stops;      ///< The stops and hints in order.
   size_t stop_count;                    ///< Their number (hints included).
   const GMARK_CSS_Value * value;        ///< The function value: borrowed, it must outlive the gradient (the value set that holds it is not freed first).

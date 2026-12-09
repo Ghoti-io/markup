@@ -1,0 +1,5 @@
+# The Compatibility Standard, as tools/css/fetch.sh puts it in third_party/css/compat/: the SHA-256 of its one source, compatibility.bs, in the whatwg/compat repository at the commit
+# in tools/css/COMPAT_COMMIT, the name it is kept under, and its path in the repository. A commit does not change, so a stranger fetches the same bytes on any day; the rendered
+# page at compat.spec.whatwg.org follows the newest commit and does not. Columns (two spaces between the first two, then one): hash, name, path. Raising the pin is a deliberate
+# edit of COMPAT_COMMIT and this file in one commit, with tools/css/check-compat.py and its ledger (tools/conformance/CSS_COMPAT_LEDGER) re-read against the new text.
+2d3cd1700b91e0c38fa62c374fa19dcd811bad674f7dd9f3ed4d76e32b9111ff  compatibility.bs  compatibility.bs

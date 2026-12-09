@@ -12,6 +12,7 @@ E	type	type	-	-	-	-	LOCAL_NAME	element	name	implemented	type selector (extra)	-	
 [attr]	type	attr	-	-	-	-	ATTRIBUTE	class	attr	implemented	attribute selector (extra)	-	-	extra
 ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extra)	-	-	extra
 &	class	none	-	-	-	-	-	nesting	nesting	implemented	the nesting selector	css-nesting.json	https://drafts.csswg.org/css-nesting-1/#selectordef-	pin
+:-webkit-autofill	class	none	alias=autofill	-	-	AUTOFILL	STATE	class	state	implemented	HTML Standard, "Selectors": a second name of :autofill ("The :autofill and :-webkit-autofill pseudo-classes must match input elements which have been autofilled"); serializes as :autofill (extra)	-	-	extra
 :active	class	none	ua	-	-	ACTIVE	STATE	class	state	implemented		selectors.json	https://drafts.csswg.org/selectors-4/#active-pseudo	pin
 :active-view-transition	class	none	-	-	-	ACTIVE_VIEW_TRANSITION	STATE	class	state	implemented		css-view-transitions.json	https://drafts.csswg.org/css-view-transitions-2/#active-view-transition-pseudo	pin
 :active-view-transition-type()	class	idents-comma	-	-	-	-	STATE	class	state	parse-only	the types of the running transition are not in the element interface	css-view-transitions.json	https://drafts.csswg.org/css-view-transitions-2/#active-view-transition-type-pseudo	pin

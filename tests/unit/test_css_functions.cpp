@@ -221,6 +221,28 @@ TEST(CssFunctionImage, TheKindsOfImage) {
       {"<image>", "image-set(url(a) type(\"x\") 2x)", "image-set(url(\"a\") 2x type(\"x\"))"}});
 }
 
+// Compatibility Standard, "CSS Gradient Functions": the four prefixed gradients are aliases of the unprefixed ones "as defined in [css3-images-20110217]". Their syntax is that
+// draft's: a side or corner, or an angle, a radial gradient's position first, and no `to`, no `at`, no interpolation method and no color hint.
+TEST(CssFunctionImage, PrefixedGradientsTakeTheSyntaxOfTheFirstImagesDraft) {
+  rows({{"<image>", "-webkit-linear-gradient(red, blue)", "-webkit-linear-gradient(red, blue)"},
+      {"<image>", "-webkit-linear-gradient(left, red, blue)", "-webkit-linear-gradient(left, red, blue)"},
+      {"<image>", "-webkit-linear-gradient(top left, red, blue)", "-webkit-linear-gradient(left top, red, blue)"},
+      {"<image>", "-webkit-linear-gradient(45deg, red 10%, blue 90%)", "-webkit-linear-gradient(45deg, red 10%, blue 90%)"},
+      {"<image>", "-webkit-linear-gradient(0, red, blue)", "-webkit-linear-gradient(0, red, blue)"},
+      {"<image>", "-webkit-repeating-linear-gradient(red, blue 10px)", "-webkit-repeating-linear-gradient(red, blue 10px)"},
+      {"<image>", "-webkit-radial-gradient(red, blue)", "-webkit-radial-gradient(red, blue)"},
+      {"<image>", "-webkit-radial-gradient(circle, red, blue)", "-webkit-radial-gradient(circle, red, blue)"},
+      {"<image>", "-webkit-radial-gradient(center, circle cover, red, blue)", "-webkit-radial-gradient(center, circle cover, red, blue)"},
+      {"<image>", "-webkit-radial-gradient(10px 20px, red, blue)", "-webkit-radial-gradient(10px 20px, red, blue)"},
+      {"<image>", "-webkit-repeating-radial-gradient(red, blue 10px)", "-webkit-repeating-radial-gradient(red, blue 10px)"},
+      {"<image>", "-WEBKIT-Linear-Gradient(red, blue)", "-webkit-linear-gradient(red, blue)"},
+      // the unprefixed syntax is not the prefixed one, and the reverse
+      {"<image>", "-webkit-linear-gradient(to right, red, blue)", "no match"}, {"<image>", "-webkit-radial-gradient(circle at center, red, blue)", "no match"},
+      {"<image>", "-webkit-linear-gradient(in srgb, red, blue)", "no match"}, {"<image>", "-webkit-linear-gradient(red, 20%, blue)", "no match"},
+      {"<image>", "-webkit-linear-gradient(red)", "no match"}, {"<image>", "-webkit-conic-gradient(red, blue)", "no match"},
+      {"<image>", "linear-gradient(left, red, blue)", "no match"}, {"<image>", "radial-gradient(center, circle cover, red, blue)", "no match"}});
+}
+
 TEST(CssFunctionImage, GradientsOfEveryKind) {
   rows({{"<image>", "linear-gradient(red, blue)", "linear-gradient(red, blue)"}, {"<image>", "linear-gradient(to right, red, blue)", "linear-gradient(to right, red, blue)"},
       {"<image>", "linear-gradient(45deg, red 10%, 20%, blue 30px 40px)", "linear-gradient(45deg, red 10%, 20%, blue 30px 40px)"},
@@ -321,6 +343,37 @@ TEST(CssFunctionGradient, StopsAndHintsInOrderWithTheirPositions) {
   One notg;
   run_into(notg, "<image>", "url(x)");
   EXPECT_EQ(grad_from(notg.m.root(), 0, &g), GMARK_CSS_E_INVALID);
+}
+
+// The prefixed gradient is read as the kind it is an alias of, with the stops of its own syntax, and says so (GMARK_CSS_Gradient::legacy).
+TEST(CssFunctionGradient, APrefixedGradientIsTheKindItIsAnAliasOfAndIsMarkedLegacy) {
+  struct C {
+    const char * in;
+    GMARK_CSS_Gradient_Kind kind;
+    bool repeating;
+    size_t stops;
+  };
+  for (const C & c : std::vector<C>{{"-webkit-linear-gradient(left top, red, blue 50%, green)", GMARK_CSS_GRADIENT_LINEAR, false, 3},
+           {"-webkit-repeating-linear-gradient(45deg, red, blue 10px)", GMARK_CSS_GRADIENT_LINEAR, true, 2},
+           {"-webkit-radial-gradient(center, circle cover, red, blue)", GMARK_CSS_GRADIENT_RADIAL, false, 2},
+           {"-webkit-repeating-radial-gradient(10px 20px, red, blue 10px)", GMARK_CSS_GRADIENT_RADIAL, true, 2}}) {
+    One o;
+    run_into(o, "<gradient>", c.in);
+    ASSERT_TRUE(o.m.matched) << c.in;
+    GMARK_CSS_Gradient * g = nullptr;
+    ASSERT_EQ(grad_from(o.m.root(), 0, &g), GMARK_CSS_OK) << c.in;
+    EXPECT_EQ(g->kind, c.kind) << c.in;
+    EXPECT_EQ(g->repeating, c.repeating) << c.in;
+    EXPECT_EQ(g->stop_count, c.stops) << c.in;
+    EXPECT_TRUE(g->legacy) << c.in;
+    gmark_css_gradient_free(g);
+  }
+  One o;
+  run_into(o, "<gradient>", "radial-gradient(circle, red, blue)");
+  GMARK_CSS_Gradient * g = nullptr;
+  ASSERT_EQ(grad_from(o.m.root(), 0, &g), GMARK_CSS_OK);
+  EXPECT_FALSE(g->legacy);
+  gmark_css_gradient_free(g);
 }
 
 TEST(CssFunctionGradient, TheNumberOfStopsIsBounded) {

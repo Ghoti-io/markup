@@ -568,7 +568,12 @@ change and any number of links may use it at once.
 
 `gmark_css_function_family()` is a closed list: the functions this layer defines types for,
 plus the math and color functions. The functions of other modules (the filter functions,
-`anchor()`, `ray()`, `minmax()`, the prefixed gradients) are NONE.
+`anchor()`, `ray()`, `minmax()`) are NONE. The four prefixed gradients (`-webkit-linear-gradient()`, `-webkit-repeating-linear-gradient()`, `-webkit-radial-gradient()`
+and `-webkit-repeating-radial-gradient()`) are GRADIENT: the Compatibility Standard makes each "an alias of" the unprefixed function "as defined in [css3-images-20110217]", so
+`<gradient>` has them, with the syntax of that draft (a side or corner, or an angle counted counterclockwise from east, for a linear one; a position, then a shape and a size
+or two lengths, for a radial one; no `to`, no `at`, no interpolation method, no color hint). `gmark_css_gradient_from_value()` reads them as the kind they are an alias of and sets
+`legacy`, so a caller that draws one knows its configuration is the old one; the stops are the same. They serialize as written, with a side and a corner in the order `left top`
+(both browsers write it so). The 2008 `-webkit-gradient()` is not accepted: the Compatibility Standard has its section for it commented out as a TODO.
 
 An easing function, matched and read:
 

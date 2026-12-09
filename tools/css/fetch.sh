@@ -56,6 +56,9 @@
 #   mathml-core/        MathML Core (w3c/mathml-core, its one source `spec.html`, 317 KB) that the display computation of MathML elements is read from, pinned by commit in
 #                       tools/css/MATHML_COMMIT and by SHA-256 in tools/css/MATHML_SHA256.
 #
+#   compat/            The Compatibility Standard (whatwg/compat, its one source `compatibility.bs`, 40 KB) that the `-webkit-` aliases, media features, gradient functions, keywords and
+#                       pseudo-elements this library accepts are read from, pinned by commit in tools/css/COMPAT_COMMIT and by SHA-256 in tools/css/COMPAT_SHA256.
+#
 # None is committed: all are reproducible from a pin and a URL. Each
 # checkout is verified to be exactly its commit, and a mismatch leaves
 # nothing behind. Raising a pin is a deliberate edit to its file, in a commit
@@ -449,6 +452,63 @@ else
 	fi
 	rm -rf "$mathml_dir"
 	mv "$mathml_dir.partial" "$mathml_dir"
+fi
+
+# ---- The Compatibility Standard: the source of the -webkit- names this library accepts -------------------------------------------------------------------------------
+# tools/css/COMPAT_COMMIT is a commit of whatwg/compat and tools/css/COMPAT_SHA256 lists the SHA-256 of its `compatibility.bs`, the name it is kept under in
+# third_party/css/compat/ and its path in the repository. A commit does not change. Nothing is kept unless HEAD is the pinned commit and the file hashes as pinned, and a
+# copy that is here is checked offline.
+compat_manifest="$root/tools/css/COMPAT_SHA256"
+want_compat=$(cat "$root/tools/css/COMPAT_COMMIT")
+compat_dir="$dest/compat"
+compat_verify() { # dir: every manifest file present and hashing as pinned, and nothing else in it
+	bad=0
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		if [ ! -f "$1/$file" ]; then
+			bad=1
+		elif [ "$(sha256sum "$1/$file" | cut -d' ' -f1)" != "$sum" ]; then
+			printf 'compat: %s does not hash as pinned (%s)\n' "$file" "$sum" >&2
+			bad=1
+		fi
+	done < "$compat_manifest"
+	for f in "$1"/*; do
+		[ -e "$f" ] || continue
+		awk -v n="$(basename "$f")" '$1 !~ /^#/ && $2 == n { found = 1 } END { exit !found }' "$compat_manifest" || { printf 'compat: %s is not in tools/css/COMPAT_SHA256\n' "$(basename "$f")" >&2; bad=1; }
+	done
+	return $bad
+}
+if [ -d "$compat_dir" ] && compat_verify "$compat_dir"; then
+	printf 'have    compat @ %s (tools/css/COMPAT_SHA256)\n' "$want_compat"
+else
+	printf 'fetch   compat (whatwg/compat, the source of tools/css/COMPAT_SHA256) @ %s\n' "$want_compat"
+	rm -rf "$compat_dir.src" "$compat_dir.partial"
+	mkdir -p "$compat_dir.src" "$compat_dir.partial"
+	git -C "$compat_dir.src" init --quiet
+	git -C "$compat_dir.src" remote add origin https://github.com/whatwg/compat.git
+	git -C "$compat_dir.src" sparse-checkout init --no-cone
+	# shellcheck disable=SC2046
+	git -C "$compat_dir.src" sparse-checkout set $(grep -v '^#' "$compat_manifest" | awk 'NF { print "/" $3 }')
+	git -C "$compat_dir.src" fetch --quiet --depth 1 --filter=blob:none origin "$want_compat"
+	git -C "$compat_dir.src" checkout --quiet --detach FETCH_HEAD
+	got=$(git -C "$compat_dir.src" rev-parse HEAD)
+	if [ "$got" != "$want_compat" ]; then
+		rm -rf "$compat_dir.src" "$compat_dir.partial"
+		printf 'compat: checked out %s, pinned %s. Nothing was kept.\n' "$got" "$want_compat" >&2
+		exit 1
+	fi
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		cp "$compat_dir.src/$path" "$compat_dir.partial/$file"
+	done < "$compat_manifest"
+	rm -rf "$compat_dir.src"
+	if ! compat_verify "$compat_dir.partial"; then
+		rm -rf "$compat_dir.partial"
+		printf 'compat: the source does not hash as pinned. Nothing was kept. Raising the pin is a deliberate edit of tools/css/COMPAT_COMMIT and COMPAT_SHA256.\n' >&2
+		exit 1
+	fi
+	rm -rf "$compat_dir"
+	mv "$compat_dir.partial" "$compat_dir"
 fi
 
 # ---- the @webref/css package, the second reading of the same data -------------------------------------------------

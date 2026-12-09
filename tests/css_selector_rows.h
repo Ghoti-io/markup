@@ -48,6 +48,7 @@ static const SelectorProbe selector_probes[] = {
   {"[attr]", "[a=\"b\" i]", "[a=\"b\" i]", 0, 1, 0},
   {"ns|", "|a", "|a", 0, 0, 1},
   {"&", "&", "&", 0, 1, 0},
+  {":-webkit-autofill", ":-webkit-autofill", ":autofill", 0, 1, 0},
   {":active", ":active", ":active", 0, 1, 0},
   {":active-view-transition", ":active-view-transition", ":active-view-transition", 0, 1, 0},
   {":active-view-transition-type()", ":active-view-transition-type(a, b)", ":active-view-transition-type(a, b)", 0, 1, 0},

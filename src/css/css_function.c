@@ -231,7 +231,7 @@ GMARK_CSS_Function_Family gmark_css_function_family(const char * name, size_t le
   const GMARK_CSS_String s = {name, length};
   static const char * const image[] = {"url", "src", "image", "image-set", "-webkit-image-set", "cross-fade", "element", "paint"};
   static const char * const gradient[] = {"linear-gradient", "repeating-linear-gradient", "radial-gradient", "repeating-radial-gradient",
-    "conic-gradient", "repeating-conic-gradient"};
+    "conic-gradient", "repeating-conic-gradient", "-webkit-linear-gradient", "-webkit-repeating-linear-gradient", "-webkit-radial-gradient", "-webkit-repeating-radial-gradient"};
   static const char * const transform[] = {"matrix", "translate", "translatex", "translatey", "translatez", "translate3d", "scale", "scalex",
     "scaley", "scalez", "scale3d", "rotate", "rotatex", "rotatey", "rotatez", "rotate3d", "skew", "skewx", "skewy", "matrix3d", "perspective"};
   static const char * const easing[] = {"linear", "cubic-bezier", "steps"};

@@ -102,6 +102,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 :read-only	class	none	-	-	-	READ_ONLY	STATE	class	state	implemented	
 :placeholder-shown	class	none	-	-	-	PLACEHOLDER_SHOWN	STATE	class	state	implemented	
 :autofill	class	none	-	-	-	AUTOFILL	STATE	class	state	implemented	
+:-webkit-autofill	class	none	alias=autofill	-	-	AUTOFILL	STATE	class	state	implemented	HTML Standard, "Selectors": a second name of :autofill ("The :autofill and :-webkit-autofill pseudo-classes must match input elements which have been autofilled"); serializes as :autofill (extra)
 :default	class	none	-	-	-	DEFAULT	STATE	class	state	implemented	
 :checked	class	none	-	-	-	CHECKED	STATE	class	state	implemented	
 :unchecked	class	none	-	-	-	UNCHECKED	STATE	class	state	implemented	

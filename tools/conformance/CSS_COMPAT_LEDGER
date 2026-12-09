@@ -1,0 +1,22 @@
+# The vendor-prefixed declarations that Chromium and Firefox both accept, that the library refuses, and that no pinned text defines. tools/css/check-compat.py reads this file.
+#
+# Five tab-separated columns:
+#  1 kind         outside (a declaration no pinned text defines) or standard (a refusal of a name the pinned Compatibility Standard defines: none may be had, and the gate fails on one)
+#  2 property     as in tools/conformance/css_compat_cases.tsv ("S" for a style sheet)
+#  3 value        as there
+#  4 absent-from  a token the gate looks for in every pinned text (third_party/css: the drafts, the Compatibility Standard, the HTML Standard, MathML Core, webref) and must not find, or
+#                 `grammar:<property>`: the value is in no pinned grammar of that property (webref)
+#  5 reason       why the library does not take it (the decision is also a row of notes/markup/DECISIONS.md in the workspace)
+#
+# A line is stale, and the gate fails, when the library accepts the declaration, when one browser does not accept it, when it is no case of the record, or when a pinned text defines it.
+# A declaration both browsers accept, the library refuses and no line lists is also a failure: the decision has to be written down.
+outside	text-align	-webkit-center	grammar:text-align	Both browsers take it (Firefox writes it -moz-center), but the pinned Text 3 and Text 4 grammars of text-align have no such keyword and the Compatibility Standard does not mention it; its behavior (centering a block child by its content, not by the line box) is defined by no pinned text, so the library would be inventing it.
+outside	text-align	-webkit-left	grammar:text-align	As -webkit-center: accepted by both browsers, defined by no pinned text; the keyword's behavior is the alignment of the block's children by their own box, which nothing pinned specifies.
+outside	text-align	-webkit-right	grammar:text-align	As -webkit-center: accepted by both browsers, defined by no pinned text; the keyword's behavior is the alignment of the block's children by their own box, which nothing pinned specifies.
+outside	-webkit-text-security	disc	-webkit-text-security	Both browsers take it (it masks the characters of a text field), but no pinned text, the Compatibility Standard included, names it; the pinned HTML Standard masks a password field by its own rule and gives CSS no property for it.
+outside	-webkit-clip-path	circle(5px)	-webkit-clip-path	Both browsers take it as an alias of clip-path, but the Compatibility Standard's table of property aliases does not list it and no other pinned text does; an alias is the Compatibility Standard's to define.
+outside	-webkit-border-image	none	-webkit-border-image	Both browsers take it, with a different parse from border-image's in the 2011 draft (its slice and repeat defaults); no pinned text defines the alias or that parse.
+outside	overflow	overlay	grammar:overflow	Both browsers take it (Firefox's computed value is auto); the pinned Overflow 3 grammar has no overlay and no pinned text defines it.
+outside	-webkit-font-feature-settings	"liga"	-webkit-font-feature-settings	Both browsers take it as an alias of font-feature-settings; the Compatibility Standard's table of property aliases does not list it and no other pinned text does.
+outside	-webkit-mask-position-x	1px	-webkit-mask-position-x	Both browsers take it; no pinned text, the Compatibility Standard included, names it.
+outside	background-image	-webkit-gradient(linear, left top, right top, from(red), to(blue))	<dfn export>-webkit-gradient(	Both browsers take the 2008 function; the Compatibility Standard has its section for it commented out as a TODO ("Uncomment if we ever add -webkit-gradient()"), so it defines the function nowhere. The four prefixed gradients of the 2011 draft, which it does define, are accepted.
