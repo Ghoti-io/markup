@@ -593,12 +593,13 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
   return GMARK_CSS_OK;
 }
 
-/// Whether the pseudo-element list is `::before` or `::after` (the single-colon spelling reads as the same simple selector).
+/// Whether the pseudo-element list ends in `::before` or `::after` (`::before`, `::details-content::after`; the single-colon spelling reads as the same simple selector).
 static bool is_before_after(const GMARK_CSS_Selector_List * pseudo) {
-  if (!pseudo || pseudo->count != 1 || pseudo->complex[0].compound_count != 1 || pseudo->complex[0].compounds[0].simple_count != 1) {
+  if (!pseudo || pseudo->count != 1 || pseudo->complex[0].compound_count != 1 || !pseudo->complex[0].compounds[0].simple_count) {
     return false;
   }
-  const GMARK_CSS_Simple * s = &pseudo->complex[0].compounds[0].simples[0];
+  const GMARK_CSS_Compound * c = &pseudo->complex[0].compounds[0];
+  const GMARK_CSS_Simple * s = &c->simples[c->simple_count - 1];
   if (s->kind != GMARK_CSS_SIMPLE_PSEUDO_ELEMENT) {
     return false;
   }

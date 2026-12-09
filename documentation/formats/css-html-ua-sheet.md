@@ -77,7 +77,14 @@ matched by `::details-content`, that takes every other child. A caller's tree ha
   is the caller's, as every container's is.
 * **The default summary** has no node, so its style is asked for: `gmark_cssom_document_html_default_summary_style()` gives the style (or that of its `::marker`) that the rules for
   `summary` and for `:host summary` make over the style of the `details`. No sheet of the document reaches it, as no document selector reaches into a user-agent shadow tree. Its text is
-  the caller's ("implementation-defined (and probably locale-specific)").
+  the caller's ("implementation-defined (and probably locale-specific)"). `gmark_cssom_document_html_default_summary_style_with_parents()` gives it with the parents of a caller's
+  layout (the box it inherits from, and the `::first-line` style of the `details` when it is on that line), as `gmark_cssom_document_computed_style_with_parents()` does for an element.
+* **The pseudo-elements of the content slot.** `::details-content` is an element-backed pseudo-element (CSS Pseudo-Elements 4), so any pseudo-element but `::part()` and `::slotted()` may
+  follow it, and `:lang()`, `:dir()` and the user action pseudo-classes, answered for the `details` (the slot's language and direction are its host's). `::details-content::before`,
+  `::after`, `::marker`, `::first-line` and the rest have computed styles that inherit from the slot's, with versions, after-change styles and transitions of their own; a `::before` or
+  `::after` of it is generated only while its `content` is neither `none` nor `normal`. As CSSOM says, getComputedStyle() takes one pseudo-element, so it answers a chain with an empty
+  declaration. A highlight of the content inherits through the slot's: `p::selection` in a `details` from `details::details-content::selection`, and that from `details::selection`.
+  Both browsers accept the same selectors. Chromium 156 shows the same inheritance. Firefox 158 has no highlight inheritance.
 * **The shadow tree's rules** are available as text (`GMARK_CSS_HTML_UA_DETAILS_SHADOW`), as the Standard writes them, with no `@namespace`; registering the kind is GMARK_CSS_E_INVALID.
 
 A layout builds the boxes of a `details` in the order of the shadow tree: the first `summary` child (or the default summary), then the `::details-content` box with every other child,

@@ -1057,12 +1057,13 @@ static GMARK_CSS_Status compute_one(css_core * core, css_cmps * cs, const GMARK_
 }
 
 /// Whether the pseudo-element is a highlight pseudo-element (CSS Pseudo-Elements 4, "Highlight Pseudo-elements"): `::selection`, `::target-text`, `::search-text`, `::spelling-error`,
-/// `::grammar-error` or `::highlight()`. The list is one pseudo-element and nothing else (parse_pseudo()).
+/// `::grammar-error` or `::highlight()`. The list is one pseudo-element, or a chain of them (parse_pseudo()) whose last is the highlight (`::details-content::selection`).
 static bool is_highlight_pseudo(const GMARK_CSS_Selector_List * pseudo) {
-  if (!pseudo || pseudo->count != 1 || pseudo->complex[0].compound_count != 1 || pseudo->complex[0].compounds[0].simple_count != 1) {
+  if (!pseudo || pseudo->count != 1 || pseudo->complex[0].compound_count != 1 || pseudo->complex[0].compounds[0].simple_count < 1) {
     return false;
   }
-  const GMARK_CSS_Simple * s = &pseudo->complex[0].compounds[0].simples[0];
+  const GMARK_CSS_Compound * c = &pseudo->complex[0].compounds[0];
+  const GMARK_CSS_Simple * s = &c->simples[c->simple_count - 1];
   static const char * const names[] = {"selection", "target-text", "search-text", "spelling-error", "grammar-error", "highlight"};
   if (s->kind != GMARK_CSS_SIMPLE_PSEUDO_ELEMENT) {
     return false;
@@ -1078,6 +1079,12 @@ static bool is_highlight_pseudo(const GMARK_CSS_Selector_List * pseudo) {
 static GMARK_CSS_Status parent_of(css_core * core, const void * element, const void ** parent);
 static GMARK_CSS_Status parse_pseudo(css_core * core, const char * text, size_t length, bool chains, GMARK_CSS_Selector_List ** list, bool * null_obj);
 static GMARK_CSS_Status style_of(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, GMARK_CSS_Computed_Style ** out);
+static GMARK_CSS_Status in_details_content(css_core * core, const void * element, const void * parent, bool * yes);
+static GMARK_CSS_Status details_content_selector(css_core * core, css_cmps * cs, const GMARK_CSS_Selector_List ** out);
+static GMARK_CSS_Status pseudo_style_of(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * of_element,
+    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Computed_Style ** out);
+static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, GMARK_CSS_Computed_Style ** out);
 
 /// What pseudo_key()'s buffer holds: the names of PSEUDO_CHAIN_MAX pseudo-elements and what joins them.
 #define PSEUDO_KEY_BYTES 128
@@ -1119,6 +1126,55 @@ static GMARK_CSS_Status chain_prefix(css_core * core, const GMARK_CSS_Selector_L
   return st;
 }
 
+/// The highlight `pseudo` (one pseudo-element) of the `::details-content` of `details`: `::details-content` followed by it, inheriting from `above`, the highlight of the `details`.
+static GMARK_CSS_Status slot_highlight(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * details, const GMARK_CSS_Selector_List * pseudo,
+    const GMARK_CSS_Computed_Style * above, GMARK_CSS_Computed_Style ** out) {
+  *out = NULL;
+  char * name = NULL;
+  size_t name_length = 0;
+  GMARK_CSS_Status st = gmark_css_selector_serialize_buffer(pseudo, &core->alloc, &name, &name_length);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  static const char slot[] = "::details-content";
+  char * text = gmark_allocator_malloc(&core->alloc, sizeof slot - 1 + name_length + 1);
+  GMARK_CSS_Selector_List * chain = NULL;
+  const GMARK_CSS_Selector_List * content = NULL;
+  GMARK_CSS_Computed_Style * es = NULL;
+  GMARK_CSS_Computed_Style * originating = NULL;
+  bool none = false;
+  if (!text) {
+    st = GMARK_CSS_E_OOM;
+  }
+  else {
+    memcpy(text, slot, sizeof slot - 1);
+    memcpy(text + sizeof slot - 1, name, name_length);
+    text[sizeof slot - 1 + name_length] = '\0';
+    st = parse_pseudo(core, text, sizeof slot - 1 + name_length, true, &chain, &none);
+    if (st == GMARK_CSS_OK && (none || !chain)) {
+      st = GMARK_CSS_E_INTERNAL;
+    }
+  }
+  if (st == GMARK_CSS_OK) {
+    st = details_content_selector(core, cs, &content);
+  }
+  if (st == GMARK_CSS_OK) {
+    st = style_of(core, cs, index, details, &es);
+  }
+  if (st == GMARK_CSS_OK) {
+    st = pseudo_style_of(core, cs, index, details, es, content, &originating);
+  }
+  if (st == GMARK_CSS_OK) {
+    st = compute_one_hl(core, cs, index, details, originating, chain, true, above, out);
+  }
+  gmark_css_computed_free(originating);
+  gmark_css_computed_free(es);
+  gmark_css_selector_list_free(chain);
+  gmark_allocator_free(&core->alloc, text);
+  gmark_css_selector_buffer_free(&core->alloc, name);
+  return st;
+}
+
 /// The style of a pseudo-element of an element. A pseudo-element of a pseudo-element (`::before::marker`) is made from the style of the one it is on, which is its originating element
 /// and its inheritance parent (css_style.h), and that one in the same way from the element's. A highlight pseudo-element inherits from the same pseudo-element of the parent element (css_style.h, GMARK_CSS_Style_Options::highlight), which
 /// inherits from its parent's: the styles are made from the root element down, each from the one above, and only the last is kept. The chain is not cached (a style of an element is, and a
@@ -1144,7 +1200,27 @@ static GMARK_CSS_Status pseudo_style_of(css_core * core, css_cmps * cs, const GM
       core->kf_probe = probe;
       core->before_change = before;
     }
-    if (st == GMARK_CSS_OK) {
+    if (st == GMARK_CSS_OK && is_highlight_pseudo(pseudo)) {
+      /* a highlight at the end of a chain (`::details-content::selection`, the only chain the selector grammar ends with one): CSS Pseudo-Elements 4, "Highlight Inheritance": it
+         inherits from the same highlight "of its originating element's parent element", and the element that backs `::details-content` (the content slot of the shadow tree) has
+         the `details` for its parent; its other properties are those of the chain's beginning, as for any pseudo-element */
+      GMARK_CSS_Selector_List * last = NULL;
+      GMARK_CSS_Computed_Style * above = NULL;
+      bool none = false;
+      st = parse_pseudo(core, text + length, strlen(text + length), false, &last, &none);
+      if (st == GMARK_CSS_OK && (none || !last)) {
+        st = GMARK_CSS_E_INTERNAL;
+      }
+      if (st == GMARK_CSS_OK) {
+        st = pseudo_style_of(core, cs, index, element, of_element, last, &above);
+      }
+      if (st == GMARK_CSS_OK) {
+        st = compute_one_hl(core, cs, index, element, originating, pseudo, true, above, out);
+      }
+      gmark_css_computed_free(above);
+      gmark_css_selector_list_free(last);
+    }
+    else if (st == GMARK_CSS_OK) {
       st = compute_one(core, cs, index, element, originating, pseudo, out);
     }
     gmark_css_computed_free(originating);
@@ -1183,6 +1259,20 @@ static GMARK_CSS_Status pseudo_style_of(css_core * core, css_cmps * cs, const GM
   GMARK_CSS_Computed_Style * above = NULL;   /* the highlight of the element above the one to compute */
   for (size_t i = n; st == GMARK_CSS_OK && i-- > 0;) {
     GMARK_CSS_Computed_Style * made = NULL;
+    if (i + 1 < n) {
+      /* content of a `details` is in the content slot, whose highlight is between the details' and its own (the slot is its parent in the flat tree) */
+      bool content = false;
+      st = in_details_content(core, chain[i], chain[i + 1], &content);
+      if (st == GMARK_CSS_OK && content) {
+        st = slot_highlight(core, cs, index, chain[i + 1], pseudo, above, &made);
+        gmark_css_computed_free(above);
+        above = st == GMARK_CSS_OK ? made : NULL;
+        made = NULL;
+      }
+      if (st != GMARK_CSS_OK) {
+        break;
+      }
+    }
     if (i == 0) {
       st = compute_one_hl(core, cs, index, element, of_element, pseudo, true, above, &made);
     }
@@ -2347,6 +2437,11 @@ static GMARK_CSS_Status default_summary_block(css_core * core, bool open, GMARK_
 
 GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Document * document, const void * details, const char * pseudo, size_t pseudo_length,
     GMARK_CSS_Computed_Style ** out) {
+  return gmark_cssom_document_html_default_summary_style_with_parents(document, details, pseudo, pseudo_length, NULL, NULL, out);
+}
+
+GMARK_CSS_Status gmark_cssom_document_html_default_summary_style_with_parents(GMARK_CSSOM_Document * document, const void * details, const char * pseudo, size_t pseudo_length,
+    const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out) {
   css_core * core = NULL;
   css_cmps * cs = NULL;
   GMARK_CSS_Selector_List * list = NULL;
@@ -2381,6 +2476,9 @@ GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Doc
     st = gmark_css_element_get_attribute(iface, (GMARK_CSS_Element_Handle)details, NULL, &name, &value, &open, NULL);
   }
   core->in_callback--;
+  if (st == GMARK_CSS_OK && ((parent && parent->cc != cs->ctx) || (first_line_parent && first_line_parent->cc != cs->ctx))) {
+    st = GMARK_CSS_E_INVALID;   /* a style of another compute context */
+  }
   GMARK_CSS_Computed_Style * host = NULL;
   GMARK_CSS_Computed_Style * summary = NULL;
   GMARK_CSS_Computed_Style * style = NULL;
@@ -2388,22 +2486,38 @@ GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Doc
     st = read_cached_style(core, cs, details, NULL, NULL, &host);
   }
   if (st == GMARK_CSS_OK && host) {
+    /* `parent` stands for what the box inherits from in the caller's layout: the `details` for the summary, the summary for its marker; on a first formatted line, the inherited
+       properties are `first_line_parent`'s (css_computed_first_line_parent(), as gmark_cssom_document_computed_style_with_parents() has it) */
+    GMARK_CSS_Computed_Style * from = NULL;
     GMARK_CSS_Declaration_Block * block = NULL;
     st = default_summary_block(core, open, &block);
+    GMARK_CSS_Compute_Result res;
+    memset(&res, 0, sizeof res);
+    const GMARK_CSS_Computed_Style * above = !marker && parent ? parent : host;
+    if (st == GMARK_CSS_OK && !marker && first_line_parent) {
+      st = css_computed_first_line_parent(above, first_line_parent, &from);
+      above = from;
+    }
     if (st == GMARK_CSS_OK) {
-      GMARK_CSS_Compute_Result res;
-      memset(&res, 0, sizeof res);
       core->in_callback++;
       core->counters.computed_computes++;
-      st = gmark_css_compute_style(cs->ctx, block, host, NULL, host->quirks, &summary, &res);
+      st = gmark_css_compute_style(cs->ctx, block, above, NULL, host->quirks, &summary, &res);
       if (st == GMARK_CSS_OK && marker) {
-        st = gmark_css_compute_style(cs->ctx, NULL, summary, NULL, host->quirks, &style, &res);
+        const GMARK_CSS_Computed_Style * of_marker = parent ? parent : summary;
+        if (first_line_parent) {
+          st = css_computed_first_line_parent(of_marker, first_line_parent, &from);
+          of_marker = from;
+        }
+        if (st == GMARK_CSS_OK) {
+          st = gmark_css_compute_style(cs->ctx, NULL, of_marker, NULL, host->quirks, &style, &res);
+        }
       }
       core->in_callback--;
       if (st != GMARK_CSS_OK) {
         css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
       }
     }
+    gmark_css_computed_free(from);
     gmark_css_block_free(block);
   }
   gmark_css_computed_free(host);
@@ -2947,8 +3061,12 @@ static GMARK_CSS_Status pseudo_not_generated(GMARK_CSSOM_Transition_Tracker * tr
     size_t pseudo_length, bool * not_generated);
 static bool style_is_not_rendered(css_core * core, const GMARK_CSS_Computed_Style * style);
 
-/// pseudo_not_generated() of a chain: nothing is on a pseudo-element that is not itself generated and rendered, and a `::marker` is on one that is a list item.
-static GMARK_CSS_Status chain_not_generated(GMARK_CSSOM_Transition_Tracker * tracker, css_core * core, const void * element, const GMARK_CSS_Selector_List * chain, bool * not_generated) {
+static bool content_not_generated(css_core * core, const GMARK_CSS_Computed_Style * after);
+
+/// pseudo_not_generated() of a chain: nothing is on a pseudo-element that is not itself generated and rendered, a `::marker` is on one that is a list item, and a `::before` or `::after` at
+/// the end of one (`::details-content::before`) is generated as one on an element is, by its own `content` (`after`, the chain's after-change style).
+static GMARK_CSS_Status chain_not_generated(GMARK_CSSOM_Transition_Tracker * tracker, css_core * core, const void * element, const GMARK_CSS_Selector_List * chain,
+    const GMARK_CSS_Computed_Style * after, bool * not_generated) {
   char * text = NULL;
   size_t length = 0;
   GMARK_CSS_Selector_List * prefix = NULL;
@@ -2967,6 +3085,9 @@ static GMARK_CSS_Status chain_not_generated(GMARK_CSSOM_Transition_Tracker * tra
     const GMARK_CSS_Simple * last = &chain->complex[0].compounds[0].simples[chain_links(chain) - 1];
     if (last->name.length == 6 && memcmp(last->name.data, "marker", 6) == 0) {
       *not_generated = !display_is_list_item(core, originating);
+    }
+    else if ((last->name.length == 6 && memcmp(last->name.data, "before", 6) == 0) || (last->name.length == 5 && memcmp(last->name.data, "after", 5) == 0)) {
+      *not_generated = content_not_generated(core, after);
     }
   }
   gmark_css_computed_free(originating);
@@ -2989,7 +3110,7 @@ static GMARK_CSS_Status pseudo_not_generated(GMARK_CSSOM_Transition_Tracker * tr
     return ps;
   }
   if (chain_links(list) > 1) {
-    ps = chain_not_generated(tracker, core, element, list, not_generated);
+    ps = chain_not_generated(tracker, core, element, list, after, not_generated);
     gmark_css_selector_list_free(list);
     return ps;
   }
@@ -3011,15 +3132,18 @@ static GMARK_CSS_Status pseudo_not_generated(GMARK_CSSOM_Transition_Tracker * tr
     gmark_css_computed_free(owner);
     return st;
   }
-  if (!before && !trailing) {
-    return GMARK_CSS_OK;
-  }
-  const GMARK_CSS_Property_Id content = gmark_css_registry_find_property(core->registry, "content", 7);
-  const GMARK_CSS_Value * root = content ? gmark_css_computed_root(after, content) : NULL;
-  if (root && root->kind == GMARK_CSS_VAL_KEYWORD) {
-    *not_generated = (root->text.length == 4 && memcmp(root->text.data, "none", 4) == 0) || (root->text.length == 6 && memcmp(root->text.data, "normal", 6) == 0);
+  if (before || trailing) {
+    *not_generated = content_not_generated(core, after);
   }
   return GMARK_CSS_OK;
+}
+
+/// Whether a `::before` or `::after` whose style is `after` is not generated: its `content` computes to `none` or `normal`.
+static bool content_not_generated(css_core * core, const GMARK_CSS_Computed_Style * after) {
+  const GMARK_CSS_Property_Id content = gmark_css_registry_find_property(core->registry, "content", 7);
+  const GMARK_CSS_Value * root = after && content ? gmark_css_computed_root(after, content) : NULL;
+  return root && root->kind == GMARK_CSS_VAL_KEYWORD &&
+      ((root->text.length == 4 && memcmp(root->text.data, "none", 4) == 0) || (root->text.length == 6 && memcmp(root->text.data, "normal", 6) == 0));
 }
 
 /// Whether the entry has a running transition of `display`.

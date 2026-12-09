@@ -6,7 +6,7 @@
 #               lang, dir, levels, state, idents-comma, part-idents, name-or-star, pt-name, enum:<a,b,...>
 #  4 flags      ua (a user action pseudo-class), tree (a pseudo-class that asks the tree: never after ::part()), legacy (a pseudo-element the
 #               single-colon spelling of which is still valid), webkit (the row stands for every ::-webkit-<ident> that no other row names), alias=<canonical name>, page (a page selector); "-" for none
-#  5 pclass     the pseudo-classes that may follow this pseudo-element: none, user, nontree, or names (user,disabled); "-" for a pseudo-class
+#  5 pclass     the pseudo-classes that may follow this pseudo-element: none, user, nontree, or names (user,disabled; a functional one with its parentheses, lang()); "-" for a pseudo-class
 #  6 follow     the pseudo-elements that may follow this one, by name without colons; *shadow is every one but ::part() and ::slotted(); "-" none
 #  7 state      the GMARK_CSS_STATE_* bits (without the prefix) a match of it asks the caller for, comma separated, or "-"
 #  8 cb         the element callbacks (GMARK_CSS_ELEMENT_CB_* without the prefix) a match asks for, comma separated, or "-"
@@ -153,7 +153,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 ::cue()	element	compound-list	-	user	-	-	-	element	pseudo	implemented	
 ::cue-region	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::cue-region()	element	compound-list	-	user	-	-	-	element	pseudo	implemented	
-::details-content	element	none	-	user	-	-	-	element	pseudo	implemented	
+::details-content	element	none	-	user,lang(),dir()	*shadow	-	-	element	pseudo	implemented	element-backed (css-pseudo-4): any pseudo-element but ::part() and ::slotted() may follow, as the pinned CSS-supports-details-content-pseudo-parsing.html and both browsers have it; :lang() and :dir() are the slot's, which are its host's
 ::field-component	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::field-content	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::field-separator	element	none	-	user	-	-	-	element	pseudo	implemented	

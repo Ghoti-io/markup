@@ -287,7 +287,7 @@ def finish(rows, pin):
         r["pclass_kind"] = {"none": "PCLASS_NONE", "user": "PCLASS_USER", "nontree": "PCLASS_NONTREE"}[kinds[0]] if kinds else "PCLASS_NONE"
         r["pclass_extra"] = extra
         for e in extra:
-            if ("class", e, False, 1) not in by:
+            if (("class", e[:-2], True, 1) if e.endswith("()") else ("class", e, False, 1)) not in by:
                 raise SystemExit("gen-selector-tables: %s: pclass names %s, which is not a pseudo-class" % (r["name"], e))
     assert len(pes) <= 64, "more than 64 pseudo-elements: widen the follow mask"
     return rows
@@ -381,7 +381,7 @@ typedef struct {
     out.append("static const sel_row sel_rows[GMARK_CSS_SEL_ROW_COUNT] = {\n")
     for r in rows:
         flags = " | ".join(FLAGS[f] for f in r["flags"]) or "0"
-        extra = [("GMARK_CSS_SEL_PC_" + re.sub(r"[^A-Za-z0-9]", "_", e).upper()) for e in r["pclass_extra"]]
+        extra = [("GMARK_CSS_SEL_PC_" + (re.sub(r"[^A-Za-z0-9]", "_", e[:-2]).upper() + "_FN" if e.endswith("()") else re.sub(r"[^A-Za-z0-9]", "_", e).upper())) for e in r["pclass_extra"]]
         extra += ["0xffff"] * (3 - len(extra))
         if len(r["pclass_extra"]) > 3:
             raise SystemExit("gen-selector-tables: %s has more than three extra pseudo-classes" % r["name"])

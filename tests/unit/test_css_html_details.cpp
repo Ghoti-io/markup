@@ -79,6 +79,20 @@ std::string style_value(const GMARK_CSS_Computed_Style * s, const char * propert
   return out;
 }
 
+/// The computed value of a custom property of a style, as its text; "<absent>" for the guaranteed-invalid value.
+std::string custom_value(const GMARK_CSS_Computed_Style * s, const char * name) {
+  const GMARK_CSS_Custom_Value * v = nullptr;
+  if (!gmark_css_computed_custom_find(s, name, std::strlen(name), &v) || !v) {
+    return "<absent>";
+  }
+  char * text = nullptr;
+  size_t n = 0;
+  EXPECT_EQ(gmark_css_custom_value_text(v, nullptr, &text, &n), GMARK_CSS_OK);
+  const std::string out(text ? text : "", text ? n : 0);
+  gmark_css_serialize_buffer_free(nullptr, text);
+  return out;
+}
+
 TEST(CssHtmlDetails, TheDetailsItsFirstSummaryAndTheOthersAreWhatTheStandardsRulesSay) {
   Page m(kPage);
   EXPECT_EQ(m.value("#a", "display"), "block");
@@ -325,9 +339,198 @@ TEST(CssHtmlDetails, TheParentOfTheSlotInAStyleQueryIsTheDetails) {
   EXPECT_EQ(m.value("#a2", "--other-as-details"), "");
 }
 
+/* ---- pseudo-elements of ::details-content ------------------------------------------------------------------------------------------------------------- */
+
+/// The computed style of a pseudo-element or chain that getComputedStyle() does not take: a longhand of it, "<none>" with no style.
+std::string chain_value(Page & m, const char * selector, const char * pseudo, const char * property) {
+  GMARK_CSS_Computed_Style * s = nullptr;
+  EXPECT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle(selector), pseudo, std::strlen(pseudo), &s), GMARK_CSS_OK) << pseudo;
+  if (!s) {
+    return "<none>";
+  }
+  const std::string out = std::strncmp(property, "--", 2) == 0 ? custom_value(s, property) : style_value(s, property);
+  gmark_css_computed_free(s);
+  return out;
+}
+
+const char * kChains =
+    "<!DOCTYPE html><html><head><style>#a{color:blue;font-size:20px}#a::details-content{font-size:30px;--k:slot;display:list-item}"
+    "#a::details-content::before{content:'b';color:rgb(1, 2, 3)}#a::details-content::after{content:'a'}#a::details-content::marker{color:rgb(4, 5, 6)}"
+    "#a::details-content:lang(fr)::before{padding-left:1px}#a::details-content:dir(rtl)::after{padding-left:2px}"
+    "#a::details-content::first-line{color:rgb(7, 8, 9)}#b::details-content::before{content:'b'}"
+    "#c::selection{color:rgb(1, 1, 1)}#c::details-content::selection{color:rgb(2, 2, 2)}#d::selection{color:rgb(3, 3, 3)}"
+    "#e::details-content{color:rgb(4, 4, 4)}#e::details-content::selection{background-color:rgb(5, 5, 5)}</style></head><body>"
+    "<details id=a open lang=fr dir=rtl><summary>s</summary><p id=a1>x</p></details><details id=b open><p>x</p></details>"
+    "<details id=c open><summary id=c2>s</summary><p id=c1>x</p></details><details id=d open><summary>s</summary><p id=d1>x</p></details>"
+    "<details id=e open><summary>s</summary><p id=e1>x</p></details></body></html>";
+
+/* CSS Pseudo-Elements 4: ::details-content is an element-backed pseudo-element, and "all pseudo-elements ... are syntactically allowed" after one but ::part() and ::slotted(); its
+   ::before, ::after and ::marker are those of the slot, which they inherit from. What both pinned browsers do: CSS.supports() takes these chains and :lang() and :dir() on the slot, and
+   refuses ::part(), ::slotted(), a structural pseudo-class and :has() (the pinned CSS-supports-details-content-pseudo-parsing.html has the same); the ::before and ::after of the slot
+   inherit its font-size and custom properties, and its ::marker shows when it is a list item. */
+TEST(CssHtmlDetails, ThePseudoElementsOfTheContentSlotHaveStylesThatInheritFromIt) {
+  for (const char * ok : {"details::details-content::before", "details::details-content::after", "details::details-content::marker", "details::details-content::first-line",
+                          "details::details-content::first-letter", "details::details-content::selection", "details::details-content::placeholder", "details::details-content::before::marker",
+                          "details::details-content:hover", "details::details-content:lang(en)", "details::details-content:dir(ltr)"}) {
+    GMARK_CSS_Selector_List * list = nullptr;
+    ASSERT_EQ(gmark_css_selector_parse(ok, std::strlen(ok), nullptr, &list, nullptr), GMARK_CSS_OK) << ok;
+    EXPECT_NE(list, nullptr) << ok << " is valid";
+    gmark_css_selector_list_free(list);
+  }
+  for (const char * bad : {"details::details-content::part(x)", "details::details-content::slotted(*)", "details::details-content:first-child", "details::details-content:nth-of-type(1)",
+                           "details::details-content:has(p)"}) {
+    GMARK_CSS_Selector_List * list = nullptr;
+    ASSERT_EQ(gmark_css_selector_parse(bad, std::strlen(bad), nullptr, &list, nullptr), GMARK_CSS_OK) << bad;
+    EXPECT_EQ(list, nullptr) << bad << " is not valid";
+    gmark_css_selector_list_free(list);
+  }
+  Page m(kChains);
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::before", "color"), "rgb(1, 2, 3)");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::before", "font-size"), "30px") << "the slot's, which it inherits from";
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::before", "--k"), "slot");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::before", "content"), "\"b\"");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::before", "padding-left"), "1px") << ":lang() after the slot is its host's language";
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::after", "color"), "rgb(0, 0, 255)") << "the slot's, which is the details'";
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::after", "font-size"), "30px");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::after", "padding-left"), "2px") << ":dir() after the slot is its host's direction";
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::marker", "color"), "rgb(4, 5, 6)");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::marker", "font-size"), "30px");
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::first-line", "color"), "rgb(7, 8, 9)");
+  EXPECT_EQ(chain_value(m, "#b", "::details-content::before", "content"), "\"b\"") << "on a details with no summary too";
+  EXPECT_EQ(chain_value(m, "#b", "::details-content::after", "content"), "none");
+  EXPECT_EQ(chain_value(m, "#a", "::before", "content"), "none") << "the details' own ::before is another pseudo-element";
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::part(x)", "color"), "<none>");
+  /* CSSOM's getComputedStyle() takes one <pseudo-element-selector>: a chain is an empty declaration in both browsers */
+  for (const char * pseudo : {"::details-content::before", "::details-content::marker"}) {
+    Decl d = m.computed("#a", pseudo);
+    ASSERT_NE(d.d, nullptr) << pseudo;
+    bool empty = false;
+    EXPECT_EQ(gmark_cssom_computed_is_empty(d.d, &empty), GMARK_CSS_OK);
+    EXPECT_TRUE(empty) << pseudo;
+  }
+}
+
+TEST(CssHtmlDetails, APseudoElementOfTheContentSlotHasAVersionOfItsOwnAndAnAfterChangeStyle) {
+  Page m(kChains);
+  uint64_t chain = 0, slot = 0, before = 0;
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#a"), "::details-content::before", 25, &chain), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#a"), "::details-content", 17, &slot), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#a"), "::before", 8, &before), GMARK_CSS_OK);
+  EXPECT_NE(chain, 0u);
+  EXPECT_NE(chain, slot);
+  EXPECT_NE(chain, before);
+  set_attr(m.el("#a"), "lang", "en");
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  uint64_t moved = 0;
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#a"), "::details-content::before", 25, &moved), GMARK_CSS_OK);
+  EXPECT_NE(moved, chain) << "its padding went with the language";
+  EXPECT_EQ(chain_value(m, "#a", "::details-content::before", "padding-left"), "0px");
+  GMARK_CSS_Computed_Style * after = nullptr;
+  ASSERT_EQ(gmark_cssom_document_after_change_style(m.d(), m.handle("#a"), "::details-content::before", 25, &after), GMARK_CSS_OK);
+  ASSERT_NE(after, nullptr);
+  EXPECT_EQ(style_value(after, "font-size"), "30px");
+  gmark_css_computed_free(after);
+}
+
+/* CSS Pseudo-Elements 4, "Highlight Inheritance": a highlight inherits from the same highlight of the parent in the flat tree, and the content of a details is in its content slot, so it
+   inherits from `details::details-content::selection`, which inherits from `details::selection`. Chromium 156 answers each value here; Firefox 158 has no highlight inheritance (every
+   ::selection without its own rule is `rgb(0, 0, 0)`). */
+TEST(CssHtmlDetails, AHighlightOfTheContentInheritsThroughTheContentSlot) {
+  Page m(kChains);
+  EXPECT_EQ(m.pseudo("#c1", "::selection", "color"), "rgb(2, 2, 2)") << "through the slot's";
+  EXPECT_EQ(m.pseudo("#c2", "::selection", "color"), "rgb(1, 1, 1)") << "the first summary is not in the slot";
+  EXPECT_EQ(m.pseudo("#d1", "::selection", "color"), "rgb(3, 3, 3)") << "the slot's inherits from the details'";
+  EXPECT_EQ(m.pseudo("#e1", "::selection", "background-color"), "rgb(5, 5, 5)");
+  EXPECT_EQ(m.pseudo("#e1", "::selection", "color"), "rgb(4, 4, 4)") << "a highlight's color with no rule is the originating element's";
+  EXPECT_EQ(m.pseudo("#c", "::selection", "color"), "rgb(1, 1, 1)");
+  EXPECT_EQ(chain_value(m, "#c", "::details-content::selection", "color"), "rgb(2, 2, 2)");
+  EXPECT_EQ(chain_value(m, "#d", "::details-content::selection", "color"), "rgb(3, 3, 3)");
+  GMARK_CSS_Computed_Style * s = reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1);
+  GMARK_CSS_Computed_Style * parent = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#c"), nullptr, 0, &parent), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_cssom_document_computed_style_with_parents(m.d(), m.handle("#c"), "::details-content::selection", 28, parent, nullptr, &s), GMARK_CSS_E_INVALID)
+      << "a highlight inherits down a chain of its own";
+  EXPECT_EQ(s, reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1));
+  gmark_css_computed_free(parent);
+}
+
+/* The default summary with the parents of a caller's layout, as gmark_cssom_document_computed_style_with_parents() gives an element: `parent` for the details (for the summary) or the
+   summary (for its marker), and the first line's inherited properties. */
+TEST(CssHtmlDetails, TheDefaultSummaryTakesTheParentsOfTheCallersLayout) {
+  Page m("<!DOCTYPE html><html><head><style>#a{color:blue;font-size:20px;--k:a}#p{color:green;font-size:12px;--k:p;direction:rtl}"
+         "#l::first-line{color:rgb(7, 8, 9);font-size:40px}</style></head><body><details id=a></details><p id=p>p</p><p id=l>l</p></body></html>");
+  GMARK_CSS_Computed_Style * parent = nullptr;
+  GMARK_CSS_Computed_Style * line = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#p"), nullptr, 0, &parent), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#l"), "::first-line", 12, &line), GMARK_CSS_OK);
+  ASSERT_NE(line, nullptr);
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_html_default_summary_style_with_parents(m.d(), m.handle("#a"), nullptr, 0, parent, nullptr, &s), GMARK_CSS_OK);
+  ASSERT_NE(s, nullptr);
+  EXPECT_EQ(style_value(s, "color"), "rgb(0, 128, 0)");
+  EXPECT_EQ(style_value(s, "font-size"), "12px");
+  EXPECT_EQ(custom_value(s, "--k"), "p");
+  EXPECT_EQ(style_value(s, "display"), "list-item") << "its own cascade, whatever the parent";
+  EXPECT_EQ(style_value(s, "list-style-type"), "disclosure-closed") << "the details' open state, not the parent's";
+  GMARK_CSS_Computed_Style * marker = nullptr;
+  ASSERT_EQ(gmark_cssom_document_html_default_summary_style_with_parents(m.d(), m.handle("#a"), "::marker", 8, s, nullptr, &marker), GMARK_CSS_OK);
+  ASSERT_NE(marker, nullptr);
+  EXPECT_EQ(style_value(marker, "color"), "rgb(0, 128, 0)") << "from the summary given";
+  gmark_css_computed_free(marker);
+  marker = nullptr;
+  gmark_css_computed_free(s);
+  s = nullptr;
+  /* on the first line: the line's inherited properties, the details' custom properties and direction */
+  ASSERT_EQ(gmark_cssom_document_html_default_summary_style_with_parents(m.d(), m.handle("#a"), nullptr, 0, nullptr, line, &s), GMARK_CSS_OK);
+  ASSERT_NE(s, nullptr);
+  EXPECT_EQ(style_value(s, "color"), "rgb(7, 8, 9)");
+  EXPECT_EQ(style_value(s, "font-size"), "40px");
+  EXPECT_EQ(custom_value(s, "--k"), "a");
+  ASSERT_EQ(gmark_cssom_document_html_default_summary_style_with_parents(m.d(), m.handle("#a"), "::marker", 8, nullptr, line, &marker), GMARK_CSS_OK);
+  ASSERT_NE(marker, nullptr);
+  EXPECT_EQ(style_value(marker, "color"), "rgb(7, 8, 9)");
+  EXPECT_EQ(custom_value(marker, "--k"), "a");
+  gmark_css_computed_free(marker);
+  marker = nullptr;
+  gmark_css_computed_free(s);
+  s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_html_default_summary_style_with_parents(m.d(), m.handle("#a"), nullptr, 0, parent, line, &s), GMARK_CSS_OK);
+  ASSERT_NE(s, nullptr);
+  EXPECT_EQ(style_value(s, "color"), "rgb(7, 8, 9)");
+  EXPECT_EQ(custom_value(s, "--k"), "p");
+  EXPECT_EQ(style_value(s, "direction"), "rtl") << "direction is never the line's";
+  gmark_css_computed_free(s);
+  s = nullptr;
+  /* both NULL: gmark_cssom_document_html_default_summary_style() */
+  GMARK_CSS_Computed_Style * plain = nullptr;
+  ASSERT_EQ(gmark_cssom_document_html_default_summary_style_with_parents(m.d(), m.handle("#a"), nullptr, 0, nullptr, nullptr, &s), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_html_default_summary_style(m.d(), m.handle("#a"), nullptr, 0, &plain), GMARK_CSS_OK);
+  ASSERT_NE(s, nullptr);
+  ASSERT_NE(plain, nullptr);
+  EXPECT_EQ(style_value(s, "color"), "rgb(0, 0, 255)");
+  unsigned char h1[GMARK_CSS_COMPUTED_HASH_LENGTH], h2[GMARK_CSS_COMPUTED_HASH_LENGTH];
+  ASSERT_EQ(gmark_css_computed_hash(s, h1), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_computed_hash(plain, h2), GMARK_CSS_OK);
+  EXPECT_EQ(std::memcmp(h1, h2, sizeof h1), 0);
+  gmark_css_computed_free(s);
+  gmark_css_computed_free(plain);
+  /* a style of another compute context */
+  Page other("<!DOCTYPE html><html><body><p id=p>p</p></body></html>");
+  GMARK_CSS_Computed_Style * foreign = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(other.d(), other.handle("#p"), nullptr, 0, &foreign), GMARK_CSS_OK);
+  s = reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1);
+  EXPECT_EQ(gmark_cssom_document_html_default_summary_style_with_parents(m.d(), m.handle("#a"), nullptr, 0, foreign, nullptr, &s), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_html_default_summary_style_with_parents(m.d(), m.handle("#a"), "::marker", 8, nullptr, foreign, &s), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(s, reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1)) << "written only on success";
+  gmark_css_computed_free(foreign);
+  gmark_css_computed_free(parent);
+  gmark_css_computed_free(line);
+}
+
 /* Every allocation of the default summary's style and of the style of content under the slot is failed in turn, with the context of the document made: E_OOM, nothing written, no leak. */
 TEST(CssHtmlDetails, AFailedAllocationIsOomAndLeavesNothingBehind) {
-  for (const bool summary : {true, false}) {
+  for (const int what : {0, 1, 2, 3}) {
+    const bool summary = what == 0;
     size_t failures = 0;
     for (size_t n = 1;; n++) {
       FaultAllocator fa;
@@ -337,11 +540,14 @@ TEST(CssHtmlDetails, AFailedAllocationIsOomAndLeavesNothingBehind) {
         GMARK_CSS_Computed_Style * warm = nullptr;
         ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#b"), nullptr, 0, &warm), GMARK_CSS_OK);
         gmark_css_computed_free(warm);
-        const void * h = m.handle(summary ? "#a" : "#a1");
+        const void * h = m.handle(summary || what == 2 ? "#a" : "#a1");
         GMARK_CSS_Computed_Style * out = nullptr;
         fa.arm(n);
-        const GMARK_CSS_Status st = summary ? gmark_cssom_document_html_default_summary_style(m.d(), h, "::marker", 8, &out)
-                                            : gmark_cssom_document_computed_style(m.d(), h, nullptr, 0, &out);
+        /* the summary's marker; content under the slot; a chain on the slot; a highlight of content, which is made through the slot's */
+        const GMARK_CSS_Status st = summary     ? gmark_cssom_document_html_default_summary_style(m.d(), h, "::marker", 8, &out)
+                                    : what == 1 ? gmark_cssom_document_computed_style(m.d(), h, nullptr, 0, &out)
+                                    : what == 2 ? gmark_cssom_document_computed_style(m.d(), h, "::details-content::marker", 25, &out)
+                                                : gmark_cssom_document_computed_style(m.d(), h, "::selection", 11, &out);
         fa.disarm();
         fired = fa.failed;
         if (st != GMARK_CSS_OK) {
@@ -351,7 +557,7 @@ TEST(CssHtmlDetails, AFailedAllocationIsOomAndLeavesNothingBehind) {
         }
         else {
           ASSERT_NE(out, nullptr);
-          EXPECT_EQ(style_value(out, "color"), summary ? "rgb(0, 0, 255)" : "rgb(255, 0, 0)") << "allocation " << n;
+          EXPECT_EQ(style_value(out, "color"), summary ? "rgb(0, 0, 255)" : what == 3 ? "currentcolor" : "rgb(255, 0, 0)") << "allocation " << n << " " << what;
         }
         gmark_css_computed_free(out);
       }
@@ -362,7 +568,7 @@ TEST(CssHtmlDetails, AFailedAllocationIsOomAndLeavesNothingBehind) {
       }
       ASSERT_LT(n, 20000u);
     }
-    EXPECT_GT(failures, 3u) << summary;
+    EXPECT_GT(failures, 3u) << what;
   }
 }
 

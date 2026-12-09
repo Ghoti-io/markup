@@ -86,7 +86,7 @@ extern "C" {
  * The shadow tree of `details` (HTML, "The details and summary elements") is not in a caller's tree. Its effects reach a consumer three ways. The standard sheet styles `details`, its first
  * `summary` (a list item with a disclosure marker) and, from the Standard's prose, the `::details-content` pseudo-element: `display: block`, and `content-visibility: hidden` while there is no
  * `open` attribute. A child of an HTML `details` other than that first `summary` inherits from `::details-content` (gmark_cssom_document_computed_style() and `getComputedStyle()` do it,
- * whether or not the sheet is registered), and the pseudo-element is a query container of those children (css_container.h). A `details` with no `summary` child shows a default summary: gmark_cssom_document_html_default_summary_style() gives its style.
+ * whether or not the sheet is registered), and the pseudo-element is a query container of those children (css_container.h). A `details` with no `summary` child shows a default summary: gmark_cssom_document_html_default_summary_style() gives its style, and gmark_cssom_document_html_default_summary_style_with_parents() gives it with the parents of a caller's layout.
  *
  * The caller decides what the conditions are (the document's mode, its encoding): the library has no document-mode state to read here, and a second source of the same fact would be one
  * that can disagree. A kind that cannot be registered is still available as text (gmark_css_html_ua_sheet_text()) and as a compiled sheet (gmark_css_html_ua_sheet_new()); the
@@ -193,6 +193,29 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_register_html_ua_sheet(GMARK_CSS
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_document_html_default_summary_style(GMARK_CSSOM_Document * document, const void * details, const char * pseudo, size_t pseudo_length,
     GMARK_CSS_Computed_Style ** out);
+
+/**
+ * @brief gmark_cssom_document_html_default_summary_style() with the parents of the caller's layout: the default summary of a `details` as gmark_cssom_document_computed_style_with_parents()
+ * gives an element's style.
+ *
+ * The default summary inherits from the `details` (through the shadow tree's first slot, which has `display: contents`), and its `::marker` from it. A consumer whose layout puts the
+ * summary somewhere that style is not what it inherits from passes the style it does inherit from: `parent` stands for the `details` when the summary is asked for and for the summary
+ * when its `::marker` is. The default summary is the first box in the `details`, so it is on the first formatted line of the `details` when one applies: `first_line_parent` is then the
+ * style of that line (`Ln` of gmark_cssom_document_computed_style_with_parents()), whose inherited properties but `writing-mode`, `direction` and `text-orientation` it takes, as
+ * a child on the line takes them. The cascade is the default summary's own, whatever the parents: the Standard's rules for a bare `summary` and the shadow tree's.
+ *
+ * The result is not cached and has no version of its own, as for gmark_cssom_document_computed_style_with_parents(): it is a function of the state that
+ * gmark_cssom_document_computed_style_document_version() counts, the `details`, the pseudo-element and the values of the given styles.
+ *
+ * @param document As for gmark_cssom_document_html_default_summary_style(). @param details The same. @param pseudo The same. @param pseudo_length The same.
+ * @param parent A style made by the document's compute context, or NULL for the `details` (the summary's own, for `::marker`). Not kept; the caller still owns it.
+ * @param first_line_parent The same, or NULL where no `::first-line` applies.
+ * @param out As for gmark_cssom_document_html_default_summary_style(). With both parents NULL the call is that function.
+ * @return As gmark_cssom_document_html_default_summary_style(). GMARK_CSS_E_INVALID also: a style of another compute context, which a style read before the document's `@property` or
+ *   `@function` rules changed is (read it again).
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_html_default_summary_style_with_parents(GMARK_CSSOM_Document * document, const void * details, const char * pseudo, size_t pseudo_length,
+    const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out);
 
 #ifdef __cplusplus
 }

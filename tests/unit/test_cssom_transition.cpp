@@ -206,6 +206,34 @@ TEST(CssomTransition, ANestedPseudoElementIsCancelledWithWhatItIsOn) {
   }
 }
 
+/* The ::before of a details' ::details-content (an element-backed pseudo-element, CSS Pseudo-Elements 4) transitions on its own, and like a ::before on an element it is generated only while its
+   `content` is neither `none` nor `normal`: a transition on it ends when it is not. */
+TEST(CssomTransition, APseudoElementOfTheContentSlotTransitionsAndIsCancelledWhenNotGenerated) {
+  const char * css = "#t::details-content::before { content: 'a'; color: rgb(0, 0, 0); transition: color 1s linear } #t.on::details-content::before { color: rgb(100, 100, 100) }"
+                     "#t.gone::details-content::before { content: none }";
+  for (const bool cancel : {false, true}) {
+    Tr t(page(css, "<details id=t open><p>x</p></details>"));
+    t.at(0);
+    t.flush("#t", "::details-content::before");
+    t.set_class("#t", "on");
+    t.flush("#t", "::details-content::before");
+    t.at(500);
+    ASSERT_EQ(nested_color(t, "::details-content::before"), "rgb(50, 50, 50)");
+    EXPECT_EQ(nested_color(t, "::before"), "canvastext") << "the details' own ::before is not it";
+    EXPECT_EQ(nested_color(t, "::details-content"), "canvastext");
+    if (cancel) {
+      t.set_class("#t", "on gone");
+      t.flush("#t", "::details-content::before");
+      t.set_class("#t", "on");
+      EXPECT_EQ(nested_color(t, "::details-content::before"), "rgb(100, 100, 100)") << "cancelled while it had no content";
+    }
+    else {
+      t.at(750);
+      EXPECT_EQ(nested_color(t, "::details-content::before"), "rgb(75, 75, 75)");
+    }
+  }
+}
+
 TEST(CssomTransition, ANestedPseudoElementHasItsStartingStyle) {
   Tr t(page("#t::before { content: 'a'; display: list-item; color: rgb(0, 0, 200) } #t::before::marker { color: rgb(0, 0, 0); transition: color 1s linear }"
             "@starting-style { #t::before::marker { color: rgb(100, 100, 100) } }"));

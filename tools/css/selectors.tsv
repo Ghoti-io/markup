@@ -130,7 +130,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 ::cue()	element	compound-list	-	user	-	-	-	element	pseudo	implemented		webvtt.json	https://w3c.github.io/webvtt/#selectordef-cue-selector	pin
 ::cue-region	element	none	-	user	-	-	-	element	pseudo	implemented		webvtt.json	https://w3c.github.io/webvtt/#selectordef-cue-region	pin
 ::cue-region()	element	compound-list	-	user	-	-	-	element	pseudo	implemented		webvtt.json	https://w3c.github.io/webvtt/#selectordef-cue-region-selector	pin
-::details-content	element	none	-	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-details-content	pin
+::details-content	element	none	-	user,lang(),dir()	*shadow	-	-	element	pseudo	implemented	element-backed (css-pseudo-4): any pseudo-element but ::part() and ::slotted() may follow, as the pinned CSS-supports-details-content-pseudo-parsing.html and both browsers have it; :lang() and :dir() are the slot's, which are its host's	css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-details-content	pin
 ::field-component	element	none	-	user	-	-	-	element	pseudo	implemented		css-forms.json	https://drafts.csswg.org/css-forms-1/#selectordef-field-component	pin
 ::field-content	element	none	-	user	-	-	-	element	pseudo	implemented		css-forms.json	https://drafts.csswg.org/css-forms-1/#selectordef-field-content	pin
 ::field-separator	element	none	-	user	-	-	-	element	pseudo	implemented		css-forms.json	https://drafts.csswg.org/css-forms-1/#selectordef-field-separator	pin
