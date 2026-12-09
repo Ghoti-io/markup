@@ -76,7 +76,8 @@ TEST(CssAssumed, EveryUnitHasAName) {
   }
   EXPECT_EQ(gmark_css_assumed_metric_name(0), nullptr);
   EXPECT_EQ(gmark_css_assumed_metric_name(EX | CH), nullptr);
-  EXPECT_EQ(gmark_css_assumed_metric_name(1u << 10), nullptr);
+  EXPECT_STREQ(gmark_css_assumed_metric_name(GMARK_CSS_ASSUMED_MATH), "math") << "font-size: math without the font's MATH constants";
+  EXPECT_EQ(gmark_css_assumed_metric_name(1u << 11), nullptr);
   EXPECT_EQ(gmark_css_computed_assumed(nullptr, 1), 0u);
   EXPECT_EQ(gmark_css_computed_custom_assumed(nullptr, "--a", 3), 0u);
   EXPECT_EQ(gmark_css_computed_assumed_any(nullptr), 0u);

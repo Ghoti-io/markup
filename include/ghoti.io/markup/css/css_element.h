@@ -531,6 +531,21 @@ typedef struct {
 } GMARK_CSS_Font_Query;
 
 /**
+ * @struct GMARK_CSS_Math_Constants
+ * @brief The two constants of a font's OpenType MATH table that `font-size: math` reads (MathML Core, "The math-depth property" and "Layout constants (MathConstants)").
+ *
+ * The answer of GMARK_CSS_Environment::math_constants. The library zeroes it before the call.
+ */
+typedef struct {
+  /** The font has an OpenType MATH table. False: every level of `math-depth` scales the font size by 0.71 and the fields below are not read. */
+  bool has_math_table;
+  /** `MATH.MathConstants.scriptPercentScaleDown`, the percentage as the table holds it (80 for 80%); 0 when it is null or not available, which MathML Core makes 0.71. */
+  int32_t script_percent_scale_down;
+  /** `MATH.MathConstants.scriptScriptPercentScaleDown`, as the table holds it; 0 when it is null or not available, which MathML Core makes 0.5041. */
+  int32_t script_script_percent_scale_down;
+} GMARK_CSS_Math_Constants;
+
+/**
  * @brief The physical axis a container query length is asked for.
  *
  * `cqi` and `cqb` are the inline and block axes **of the element whose style reads the unit** (of the query container itself for a unit in a feature value of an `@container` condition, whose
@@ -685,6 +700,13 @@ typedef struct {
    *  once for each element and declaration that computes a system font. A CSSOM document keeps the styles it computed: call gmark_cssom_document_environment_changed() when the answer
    *  changes. Appended after the fields above. */
   bool (*system_font)(void * user, GMARK_CSS_System_Font font, GMARK_CSS_System_Font_Description * out);
+  /** The constants of the OpenType MATH table of the first available font of `query`, for `font-size: math` (MathML Core: "If the inherited first available font has an OpenType
+   *  MATH table"). The query is the font the element inherits: its parent's (at the root the initial font: no `family`, which is the caller's default, and `default_font_size`). Fill `out` (zeroed by the
+   *  library) and return true. It is asked only where the scale depends on the font: between the inherited and the computed `math-depth`, one of them is 1, or the inherited one is 0
+   *  or less and the computed one 2 or more. NULL, or false: the font is taken to have no MATH table, so each level scales by 0.71 (which is also what a table without either constant
+   *  gives), and the computed `font-size` is marked GMARK_CSS_ASSUMED_MATH (css_computed.h), as the values made from it are. A negative constant is GMARK_CSS_E_UNSUPPORTED naming
+   *  the callback. A CSSOM document keeps the styles it computed: call gmark_cssom_document_environment_changed() when the answer changes. Appended after the fields above. */
+  bool (*math_constants)(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Math_Constants * out);
 } GMARK_CSS_Environment;
 
 /** The size of GMARK_CSS_Environment through its `resolve_url` field, which is the one a caller who sets that field has. */

@@ -473,6 +473,8 @@ GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * sty
     const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed);
 /// The environment's font query for this element (its computed font properties so far), or the root's.
 void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q);
+/// The font the element inherits, as a query: its parent's (noting what that rests on), or at the root the initial font (no family, the default size). `element` is the element.
+void css_st_inherited_font_query(css_state * st, GMARK_CSS_Font_Query * q);
 
 /// The inherited value of a property (the parent's set retained; the initial value when there is no parent).
 GMARK_CSS_Status css_st_inherit(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out);

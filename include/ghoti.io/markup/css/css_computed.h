@@ -484,8 +484,10 @@ GMARK_API bool gmark_css_computed_custom_find(const GMARK_CSS_Computed_Style * s
  *
  * The units `ex`, `ch`, `cap`, `ic` and `lh`, and their root forms, need numbers only a font has. When the environment's `font_metric` or
  * `normal_line_height` callback (css_element.h) is absent or declines, what CSS Values 4 says to assume (and, where it states no number, the figure
- * the callback's documentation gives) is used, and the value that comes of it carries the bit of the unit that was written. A caller that must not lay out
- * from a guess refuses a property whose mask is not 0, and names the unit with gmark_css_assumed_metric_name().
+ * the callback's documentation gives) is used, and the value that comes of it carries the bit of the unit that was written. `font-size: math` is the same: where
+ * the scale between two levels of `math-depth` depends on the constants of the font's MATH table and the `math_constants` callback is absent or declines, the size is
+ * made as for a font with no MATH table and carries GMARK_CSS_ASSUMED_MATH. A caller that must not lay out from a guess refuses a property whose mask is not 0, and names
+ * the unit with gmark_css_assumed_metric_name().
  *
  * The mark follows the value, not the declaration:
  * - a length, a number or a calculation made from a marked length (`calc()`, an `em` of a guessed `font-size`, a percentage or a `line-height` number of it, `currentcolor` of a marked `color`);
@@ -519,10 +521,13 @@ typedef enum {
   GMARK_CSS_ASSUMED_RCH = 1 << 6,  ///< `rch`.
   GMARK_CSS_ASSUMED_RCAP = 1 << 7, ///< `rcap`.
   GMARK_CSS_ASSUMED_RIC = 1 << 8,  ///< `ric`.
-  GMARK_CSS_ASSUMED_RLH = 1 << 9   ///< `rlh` of a `normal` line height of the root.
+  GMARK_CSS_ASSUMED_RLH = 1 << 9,  ///< `rlh` of a `normal` line height of the root.
+  /** The scale of `font-size: math` between two levels of `math-depth` that depends on the font's OpenType MATH table, which nothing gave (GMARK_CSS_Environment::math_constants):
+   *  the font size was made as for a font without one. */
+  GMARK_CSS_ASSUMED_MATH = 1 << 10
 } GMARK_CSS_Assumed_Metric;
 
-/** @brief The unit of one bit of GMARK_CSS_Assumed_Metric (`"ex"`, `"rlh"`); NULL for 0, for more than one bit and for a bit that is none. */
+/** @brief The unit of one bit of GMARK_CSS_Assumed_Metric (`"ex"`, `"rlh"`; `"math"` for GMARK_CSS_ASSUMED_MATH, the keyword of `font-size` it is behind); NULL for 0, for more than one bit and for a bit that is none. */
 GMARK_API const char * gmark_css_assumed_metric_name(uint32_t bit);
 
 /**

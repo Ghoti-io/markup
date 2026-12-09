@@ -3,3 +3,4 @@ compute	test_css_compute.cpp
 ua	test_css_html_ua.cpp
 fixes	test_css_compute_fixes.cpp
 box	test_cssom_computed.cpp
+fontmath	test_css_font_size_math.cpp

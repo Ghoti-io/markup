@@ -69,11 +69,12 @@ double css_st_parent_font_px(css_state * st) {
 
 /// Whether the property being computed is a font-affecting property. Values 4, 6.1.1 (served 2026-10-30): "Properties that affect the font size or font metrics of an
 /// element are font-affecting properties. When used in the value of any font-affecting property on the element they refer to, the font-relative lengths resolve
-/// against the computed metrics of the parent element". The text lists none; the font-size and the font-* properties (font-weight, font-style, font-width,
-/// font-size-adjust, font-palette, the font-variant-* ones, font-feature-settings, font-variation-settings ...) are the ones that name the font.
+/// against the computed metrics of the parent element". Its note names them: "Most properties defined in [[css-fonts-4]] are font-affecting properties, as is
+/// 'math-style' and 'math-depth'"; the font-size and the font-* properties (font-weight, font-style, font-width, font-size-adjust, font-palette, the font-variant-* ones,
+/// font-feature-settings, font-variation-settings ...) are the ones that name the font. `math-depth` decides `font-size: math`, so an `em` in it read on the element would be a cycle.
 static bool font_affecting(const css_state * st) {
   const GMARK_CSS_Compute_Context * cc = st->cc;
-  if (st->current == cc->pid[CSS_P_FONT_SIZE]) {
+  if (st->current == cc->pid[CSS_P_FONT_SIZE] || st->current == cc->pid[CSS_P_MATH_DEPTH] || st->current == cc->pid[CSS_P_MATH_STYLE]) {
     return true;
   }
   const css_pmeta * m = st->current ? &cc->meta[st->current - 1] : NULL;
@@ -123,6 +124,21 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
   }
   st->assumed |= (uint16_t)(font_size_assumed(st, st->style) | css_style_font_assumed(st->style));
   css_st_font_query_of(st->style, font_px_of(st, st->style), q);
+  q->element = st->element;
+}
+
+void css_st_inherited_font_query(css_state * st, GMARK_CSS_Font_Query * q) {
+  if (st->parent) {
+    st->assumed |= css_style_font_assumed(st->parent);
+    css_st_font_query_of(st->parent, css_st_parent_font_px(st), q);
+  }
+  else {
+    /* the root inherits the initial font: no family (the caller's default), the default size, and the initial weight, width, style and flow */
+    memset(q, 0, sizeof *q);
+    q->size_px = st->env->default_font_size;
+    q->weight = 400.0;
+    q->width_percent = 100.0;
+  }
   q->element = st->element;
 }
 

@@ -2248,7 +2248,7 @@ check-css-html-hints-plants: $(APP_DIR)/$(STATIC_TARGET)
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/html-standard,tools/css/fetch.sh); \
 	PREFIX="$(PREFIX)" DEP_PCS="$(DEP_PCS)" ARCHIVE="$(APP_DIR)/$(STATIC_TARGET)" python3 tools/css/plant-html-hints.py
 
-check-css-compute-plants: ## Plant a defect in the computed value of a border, outline or rule width, of the font-size keywords or of display and unicode-bidi and show the tests that must see it fail
+check-css-compute-plants: ## Plant a defect in the computed value of a border, outline or rule width, of the font-size keywords, of font-size: math or of display and unicode-bidi and show the tests that must see it fail
 check-css-compute-plants: $(APP_DIR)/$(STATIC_TARGET)
 	@$(REQUIRE_PYTHON3); \
 	PREFIX="$(PREFIX)" DEP_PCS="$(DEP_PCS)" ARCHIVE="$(APP_DIR)/$(STATIC_TARGET)" python3 tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS

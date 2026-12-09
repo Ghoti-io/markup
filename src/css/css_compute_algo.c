@@ -30,6 +30,7 @@
  * keeps them alive, so a value that is mostly the specified one costs the nodes that differ.
  */
 
+#include <float.h>
 #include <string.h>
 
 #include <ghoti.io/math/math.h>
@@ -243,6 +244,76 @@ static const unsigned char size_table[2][SIZE_TABLE_LAST - SIZE_TABLE_FIRST + 1]
    {9, 9, 10, 13, 16, 20, 26, 40}, {9, 9, 11, 14, 17, 21, 28, 42}, {9, 10, 12, 15, 17, 23, 30, 45}, {9, 10, 13, 16, 18, 24, 32, 48}},
 };
 
+/// The integer of a computed `math-depth` (0 for a value that is none, which the initial value is not).
+static double math_depth_of(const GMARK_CSS_Value * v) {
+  return v && (v->kind == GMARK_CSS_VAL_INTEGER || v->kind == GMARK_CSS_VAL_NUMBER) ? v->number : 0.0;
+}
+
+/*
+ * `font-size: math`. MathML Core, "The math-depth property" (pinned): "If the specified value of font-size is math then the computed value of font-size is obtained by multiplying the
+ * inherited value of font-size by a nonzero scale factor calculated by the following procedure": A is the inherited math-depth and B the computed one, C is 0.71 and S 1.0; if A = B,
+ * S; if B < A the two are swapped and the factor inverted; E = B - A; "If the inherited first available font has an OpenType MATH table", S is multiplied by scriptScriptPercentScaleDown
+ * (E less 2) where A <= 0 and B >= 2, else by scriptScriptPercentScaleDown / scriptPercentScaleDown (E less 1) where A = 1, else by scriptPercentScaleDown (E less 1) where B = 1; then
+ * S times C to the E. The two constants are 0.71 and 0.5041 when the table has them null or not at all ("Layout constants (MathConstants)"), which is C and C squared: a table
+ * without them scales as a font without a table, so the font is asked (GMARK_CSS_Environment::math_constants) only where one of the three branches applies, and where nothing answers
+ * the size is that of a font without a table and is marked as assumed. `math-depth` is computed before `font-size` (tools/css/compute_order.tsv).
+ */
+static GMARK_CSS_Status font_size_math(css_state * st, double parent, GMARK_CSS_Value_Set ** out) {
+  const GMARK_CSS_Property_Id depth = st->cc->pid[CSS_P_MATH_DEPTH];
+  double a = depth ? math_depth_of(css_st_parent_root(st, depth)) : 0.0;
+  double b = depth ? math_depth_of(css_st_root(st, depth)) : 0.0;
+  if (a == b) {
+    return emit_dimension(st, parent, GMARK_CSS_UNIT_PX, out);
+  }
+  const bool invert = b < a;
+  if (invert) {
+    const double t = a;
+    a = b;
+    b = t;
+  }
+  double e = b - a;
+  double scale = 1.0;
+  if ((a <= 0.0 && b >= 2.0) || a == 1.0 || b == 1.0) {
+    GMARK_CSS_Math_Constants mc;
+    memset(&mc, 0, sizeof mc);
+    bool answered = false;
+    if (st->env->math_constants) {
+      GMARK_CSS_Font_Query q;
+      css_st_inherited_font_query(st, &q);
+      answered = st->env->math_constants(st->env->user, &q, &mc);
+    }
+    if (!answered) {
+      st->assumed |= GMARK_CSS_ASSUMED_MATH;
+    }
+    else if (mc.has_math_table) {
+      if (mc.script_percent_scale_down < 0 || mc.script_script_percent_scale_down < 0) {
+        return css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "math_constants", "the math_constants callback gave a negative scale-down percentage");
+      }
+      const double script = mc.script_percent_scale_down ? mc.script_percent_scale_down / 100.0 : 0.71;
+      const double script_script = mc.script_script_percent_scale_down ? mc.script_script_percent_scale_down / 100.0 : 0.5041;
+      if (a <= 0.0 && b >= 2.0) {
+        scale *= script_script;
+        e -= 2.0;
+      }
+      else if (a == 1.0) {
+        scale *= script_script / script;
+        e -= 1.0;
+      }
+      else {
+        scale *= script;
+        e -= 1.0;
+      }
+    }
+  }
+  scale *= gmath_pow(0.71, e);
+  /* the levels are 32-bit integers, so the factor can leave the range of a double: a size that overflows is the largest one, and one that underflows is 0 */
+  double px = parent == 0.0 ? 0.0 : invert ? parent / scale : parent * scale;
+  if (!(px <= DBL_MAX)) {
+    px = DBL_MAX;
+  }
+  return emit_dimension(st, px, GMARK_CSS_UNIT_PX, out);
+}
+
 static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   /* the factor of each size is a ratio, so that the size is the default font size times it rounded once */
   static const struct { const char * word; double num, den; } table[] = {
@@ -275,9 +346,11 @@ static GMARK_CSS_Status algo_font_size(css_state * st, GMARK_CSS_Property_Id id,
       else if (kw(v, "smaller")) {
         px = css_exact_mul_div(parent, 5.0, 6.0);
       }
+      else if (kw(v, "math")) {
+        return font_size_math(st, parent, out);
+      }
       else {
-        return css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, "font-size: math",
-            "the scaling rules of font-size: math need the math-depth of the element and the metrics of a math font");
+        return css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, NULL, "a font-size keyword this library does not know");
       }
     }
   }
@@ -1265,24 +1338,33 @@ static GMARK_CSS_Status algo_overlay(css_state * st, const GMARK_CSS_Value_Set *
   return GMARK_CSS_OK;
 }
 
+/// MathML Core, "The math-depth property": `auto-add` is the inherited value plus one where the inherited `math-style` is `compact`, `add(<integer>)` the inherited value plus the integer,
+/// an integer itself. A calculation (`calc(3 * 4 - 5)`, in `add()` too) is its integer first (Values 4, rounded to the nearest).
 static GMARK_CSS_Status algo_math_depth(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  const double parent = math_depth_of(css_st_parent_root(st, id));
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
-  const GMARK_CSS_Value * pv = css_st_parent_root(st, id);
-  const double parent = pv && (pv->kind == GMARK_CSS_VAL_INTEGER || pv->kind == GMARK_CSS_VAL_NUMBER) ? pv->number : 0.0;
   if (kw(v, "auto-add")) {
     const GMARK_CSS_Value * ps = st->cc->pid[CSS_P_MATH_STYLE] ? css_st_parent_root(st, st->cc->pid[CSS_P_MATH_STYLE]) : NULL;
     return emit_number(st, kw(ps, "compact") ? parent + 1.0 : parent, true, out);
   }
-  if (v && v->kind == GMARK_CSS_VAL_FUNCTION && v->child_count >= 1) {
-    const GMARK_CSS_Value * arg = &v->children[0];
-    if (is_number(arg)) {
-      return emit_number(st, parent + arg->number, true, out);
-    }
+  GMARK_CSS_Value_Set * bt = NULL;
+  const GMARK_CSS_Status s = bytype(st, id, src, &bt);
+  if (s != GMARK_CSS_OK) {
+    return s;
   }
-  if (is_number(v)) {
-    return emit_number(st, v->number, true, out);
+  v = gmark_css_value_set_root(bt);
+  GMARK_CSS_Status r;
+  if (v && v->kind == GMARK_CSS_VAL_FUNCTION && v->child_count == 1 && is_number(&v->children[0])) {
+    r = emit_number(st, parent + v->children[0].number, true, out);
   }
-  return css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, NULL, "a math-depth that is not auto-add, add() or an integer");
+  else if (is_number(v)) {
+    r = emit_number(st, v->number, true, out);
+  }
+  else {
+    r = css_st_fail(st, GMARK_CSS_E_UNSUPPORTED, NULL, "a math-depth that is not auto-add, add() or an integer");
+  }
+  gmark_css_value_set_free(bt);
+  return r;
 }
 
 static GMARK_CSS_Status algo_text_align(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {

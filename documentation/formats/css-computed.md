@@ -196,7 +196,7 @@ container query, is in the mode the style was computed in.
 
 What a style depends on that no document says is the `GMARK_CSS_Environment`: the viewport sizes (small, large and dynamic), what `medium` is, the
 device pixel ratio, the color scheme, the language, the base URL, and optional callbacks for what only a font engine, a layout engine or a color
-engine knows (font metrics, the `normal` line height, container query lengths, colors that need conversion).
+engine knows (font metrics, the `normal` line height, the constants of a math font, container query lengths, colors that need conversion).
 Nothing reads the process, the clock or the network. A computation that needs a callback the environment lacks and the specification gives no substitute for (a container query length,
 `sibling-index()` without an element interface) fails with `GMARK_CSS_E_UNSUPPORTED` naming what was needed and returns **no** style, never part of one. Font metrics have substitutes (below).
 Another exception is a color only the caller can resolve (a system color, `device-cmyk()`, a color in a custom space): it
@@ -261,6 +261,15 @@ size from 9 to 16 pixels, which are not the factors, and the factors outside tha
 and so on for each whole number from 9 to 16 (`<font size>` is these keywords). Quirks mode has a table of its own, equal to the standards one at 16; the mode is that of the style
 computation (`GMARK_CSS_Style_Options::quirks`, or the `quirks` argument of `gmark_css_compute_style()` and `gmark_css_compute_element()`). At a size that is not a whole number from 9 to 16 the factors apply, as in both browsers above 16; below 9 they apply too (Firefox does
 this, and Chromium keeps `xx-small` and `x-small` at 6 pixels or more). `larger` and `smaller` are `6/5` and `5/6` of the parent's size.
+
+**`font-size: math`.** MathML Core gives the computed value: the inherited size times a factor between the inherited `math-depth` (A) and the element's computed one (B), 0.71 for each
+level, except that where the inherited font has an OpenType MATH table the first one or two levels next to 0 and 1 take the table's `scriptPercentScaleDown` and
+`scriptScriptPercentScaleDown` (from A <= 0 to B >= 2, the second for the first two levels; from 1, their ratio for the first level; to 1, the first). The constants come from the environment's
+`math_constants` callback (`GMARK_CSS_Math_Constants`), asked of the inherited font and only in those cases. A table that has a constant null or not at all gives 0.71 and 0.5041, which is the
+same as a font without a table; so without the callback (or when it declines) the size is that of a font without one, and it is marked `GMARK_CSS_ASSUMED_MATH` (named `math`) where a table
+could have changed it. Going up (B < A) divides by the factor. `math-depth` is computed first: `auto-add` adds one where the inherited `math-style` is `compact`, `add()` adds its integer, and a
+calculation in either is rounded to its integer; `math-depth` and `math-style` are font-affecting properties (CSS Values 4), so an `em` in them is the parent's. The levels are 32-bit integers, so a
+size that the factor carries out of the range of a double is the largest double, or 0.
 
 **Not done: a second default size for `monospace`.** Both browsers keep a user preference of its own for the generic family `monospace` (13px in Chromium 156 and 12px in Firefox 158 on
 the system they were read on) and scale a size that was inherited or given by a keyword when the family is that generic alone, so `pre` and `code` are smaller than the text around them. No

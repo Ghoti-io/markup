@@ -82,6 +82,7 @@ const char * gmark_css_assumed_metric_name(uint32_t bit) {
   case GMARK_CSS_ASSUMED_RCAP: return "rcap";
   case GMARK_CSS_ASSUMED_RIC: return "ric";
   case GMARK_CSS_ASSUMED_RLH: return "rlh";
+  case GMARK_CSS_ASSUMED_MATH: return "math";
   default: return NULL;
   }
 }
