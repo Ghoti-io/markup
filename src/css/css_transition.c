@@ -2114,6 +2114,8 @@ GMARK_CSS_Status gmark_css_transition_set_animation_at(const GMARK_CSS_Compute_C
   out->end_time_ms = t->delay + duration;
   out->start_value = (GMARK_CSS_String){t->start, t->ls};
   out->end_value = (GMARK_CSS_String){t->end, t->le};
+  out->start_assumed = t->start_assumed;
+  out->end_assumed = t->end_assumed;
   const double local = out->current_time_ms;
   if (t->m && t->replaced) {
     /* the timing is the effect's that script gave the transition (or no effect's), and so are the phase and the progress at the Animation's current time and playback rate */

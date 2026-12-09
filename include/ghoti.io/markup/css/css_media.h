@@ -175,8 +175,9 @@ typedef struct {
   void * user;                       ///< Passed to the callbacks.
   /** A metric of the initial font, in px, for `ex`, `ch`, `cap`, `ic` and their `r` forms in a feature value. Returns false if the font has none, or the caller cannot tell. NULL, or
    *  false: what CSS Values 4 says to assume is used, as in GMARK_CSS_Environment::font_metric (`ex` and `ch` 0.5em, `ic` 1em, `cap` the ascent, else 0.8em), em being
-   *  `default_font_size`, which is also the query's size. A condition is no part of a computed style, so no mark says an assumption decided it
-   *  (gmark_css_computed_assumed() is of values): a caller that must know records what its callback declines, and without one every such length is assumed. An answer that is not a finite,
+   *  `default_font_size`, which is also the query's size. A condition is no part of a computed style, so the call it was evaluated with says
+   *  that an assumption decided it (GMARK_CSS_Condition_Call::media_assumed; for the rules of a rule index gmark_css_rule_index_media_assumed()). The ascent used for `cap` is not
+   *  an assumption, as for a computed value (GMARK_CSS_METRIC_ASCENT). An answer that is not a finite,
    *  non-negative length is GMARK_CSS_E_UNSUPPORTED naming the unit. */
   bool (*font_metric)(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px);
   /** The value of a feature the caller defines (a vendor or experimental feature the table does not list: `(-moz-foo)`): `name` is lower case. Returns
@@ -184,7 +185,7 @@ typedef struct {
    *  unknown. */
   GMARK_CSS_Tristate (*extension_feature)(void * user, const GMARK_CSS_String * name, const GMARK_CSS_String * value);
   /** The used `line-height` of `normal` of the initial font, in px, for `lh` and `rlh` in a feature value (the initial `line-height` is `normal`). Returns false if the caller cannot tell. NULL,
-   *  or false: 1.2 `default_font_size` is assumed, as in GMARK_CSS_Environment::normal_line_height. An answer that is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the unit. */
+   *  or false: 1.2 `default_font_size` is assumed, as in GMARK_CSS_Environment::normal_line_height, and the call says so (GMARK_CSS_Condition_Call::media_assumed). An answer that is not a finite, non-negative length is GMARK_CSS_E_UNSUPPORTED naming the unit. */
   bool (*normal_line_height)(void * user, const GMARK_CSS_Font_Query * query, double * px);
   /** The value of an environment variable, as CSS text, for an `env()` in a feature value (CSS Environment Variables 1, `env( <custom-ident> <integer>* , fallback )`), as
    *  GMARK_CSS_Environment::env_variable: `name` and the `indices` of the call. Returns false for a name or index the environment does not have, and the call takes its fallback (with none, the

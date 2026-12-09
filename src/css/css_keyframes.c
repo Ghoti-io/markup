@@ -130,6 +130,7 @@ GMARK_CSS_Status gmark_css_keyframes_from_atrule(const GMARK_CSS_Atrule * rule, 
     for (size_t d = 0; d < b->nds; d++) {
       const atrule_desc * ds = &b->ds[d];
       GMARK_CSS_Keyframe_Property p;
+      memset(&p, 0, sizeof p);
       p.property = ds->prop;
       p.name.data = ds->name;
       p.name.length = ds->name_len;
@@ -186,6 +187,7 @@ GMARK_CSS_Status gmark_css_keyframes_from_atrule(const GMARK_CSS_Atrule * rule, 
       for (size_t d = 0; d < b->nds; d++) {
         const atrule_desc * ds = &b->ds[d];
         GMARK_CSS_Keyframe_Property p;
+        memset(&p, 0, sizeof p);
         p.property = ds->prop;
         p.name.data = ds->name;
         p.name.length = ds->name_len;

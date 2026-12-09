@@ -194,7 +194,7 @@ GMARK_CSS_Tristate css_supports_eval_leaf(const GMARK_CSS_Conditions * c, const 
 
 /// One media feature node against an environment. A failure is in *status (and *detail), the answer is then meaningless.
 GMARK_CSS_Tristate css_mq_eval_feature(const GMARK_CSS_Media_Environment * e, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status,
-    const char ** detail);
+    const char ** detail, uint32_t * assumed);
 
 /// Evaluate the query node `qnode` of `list`; the call's memo must have been prepared with css_conditions_prepare_call().
 GMARK_CSS_Status css_conditions_eval_query(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const struct GMARK_CSS_Media_List_Internal * list, uint32_t qnode,

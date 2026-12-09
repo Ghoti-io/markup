@@ -150,6 +150,7 @@ typedef struct {
   size_t name_length;
   char * value;                                  ///< The computed value serialized (owned).
   size_t value_length;
+  uint32_t assumed;                              ///< The assumed font metrics behind the value (GMARK_CSS_Assumed_Metric, css_computed.h), which the text does not show: 0 when it rests on none.
 } GMARK_CSS_Computed_Keyframe_Property;
 
 /** @brief One keyframe of the keyframes of a CSS animation as KeyframeEffect.getKeyframes() has them (CSS Animations 2, "Processing Keyframes"). */

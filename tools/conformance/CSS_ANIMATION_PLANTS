@@ -292,3 +292,8 @@ oom-progress-frame-events-room-is-not-reserved	css_animations.c	  if (rs != GMAR
 oom-progress-measure-room-is-not-checked	css_animations.c	    void * bigger = gmark_allocator_realloc(&s->alloc, s->meas, want * sizeof *s->meas);\n    if (!bigger) {\n      return GMARK_CSS_E_OOM;\n    }	    void * bigger = gmark_allocator_realloc(&s->alloc, s->meas, want * sizeof *s->meas);	animcss
 oom-progress-tracker-ignores-a-failed-measure	cssom_computed.c	    const GMARK_CSS_Status st = gmark_anim_css_set_measure(e->anims);\n    gmark_anim_css_set_host(e->anims, NULL, NULL);\n    if (st != GMARK_CSS_OK) {\n      return st;\n    }	    (void)gmark_anim_css_set_measure(e->anims);\n    gmark_anim_css_set_host(e->anims, NULL, NULL);	animprogress
 matrix-2d-angle-360-not-exact	css_anim_transform.c	  if (turns == gmath_floor(turns) && gmath_fabs(turns) < 1e9) {	  if (0 && turns == gmath_floor(turns) && gmath_fabs(turns) < 1e9) {	animinterp
+commit-styles-drops-the-marks	script.c	      item->assumed = custom ? gmark_css_computed_custom_assumed(style, name, nl) : gmark_css_computed_assumed(style, id);	      item->assumed = 0;	animeffect
+computed-keyframe-drops-the-marks	css_anim_sample.c	    out->assumed = v.assumed;	    out->assumed = 0;	animeffect
+transition-keyframe-drops-the-marks	effect.c	    p.assumed = i ? info.end_assumed : info.start_assumed;	    p.assumed = 0;	animeffect
+copied-keyframe-drops-the-marks	effect.c	      p.assumed = f->props[j].assumed;	      p.assumed = 0;	animeffect
+copied-keyframe-samples-unmarked	css_anim_sample.c	    css_block_mark_assumed_since(b, mark, (uint16_t)p->assumed);	    (void)mark;	animeffect

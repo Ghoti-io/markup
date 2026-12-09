@@ -461,7 +461,10 @@ typedef enum {
   GMARK_CSS_METRIC_CH,     ///< The advance of "0" (`ch`, `rch`).
   GMARK_CSS_METRIC_CAP,    ///< The cap height (`cap`, `rcap`).
   GMARK_CSS_METRIC_IC,     ///< The advance of U+6C34 (`ic`, `ric`).
-  GMARK_CSS_METRIC_ASCENT  ///< The ascent: asked for `cap` and `rcap` only when the font has no cap height.
+  /** The ascent: asked for `cap` and `rcap` only when the font has no cap height (the callback declined GMARK_CSS_METRIC_CAP). An answer is not marked as assumed (GMARK_CSS_ASSUMED_CAP):
+   *  CSS Values 4 defines `cap` as it for such a font ("In the cases where it is impossible or impractical to determine the cap-height, the font's ascent must be used"), so it is the font's
+   *  own value and not an approximation the library chose. Only the 0.8em used when this is declined too is marked. */
+  GMARK_CSS_METRIC_ASCENT
 } GMARK_CSS_Font_Metric;
 
 /** @brief The values of `writing-mode`. */

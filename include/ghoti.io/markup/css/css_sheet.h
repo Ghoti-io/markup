@@ -422,6 +422,11 @@ GMARK_API bool gmark_css_rule_index_has_starting_style(const GMARK_CSS_Rule_Inde
  * pseudo-element that a style sets anything on, so a consumer that visits pseudo-elements (the transition tracker: a pseudo-element can only transition or animate when a rule gives it
  * `transition-*` or `animation-*`) can skip them. Valid once the index is frozen. NULL is false. */
 GMARK_API bool gmark_css_rule_index_has_pseudo_element_rules(const GMARK_CSS_Rule_Index * index);
+
+/** @brief The font metrics that the media conditions of the index's sheets (`@media`, the media of `@import`, `media()` of `@when`) were answered from without the media environment's
+ * callbacks (GMARK_CSS_Assumed_Metric, css_computed.h; GMARK_CSS_Condition_Call::media_assumed of the call the index evaluates them with): which rules apply may rest on a guess when it is not 0.
+ * The conditions are evaluated as the sheets are added, so this is complete once the index is frozen. NULL is 0. */
+GMARK_API uint32_t gmark_css_rule_index_media_assumed(const GMARK_CSS_Rule_Index * index);
 GMARK_API size_t gmark_css_rule_index_sheet_count(const GMARK_CSS_Rule_Index * index);
 
 /** @brief What collecting may be told. A zeroed struct is the default. */

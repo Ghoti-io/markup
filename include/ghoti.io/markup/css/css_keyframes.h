@@ -47,6 +47,9 @@ typedef struct {
   GMARK_CSS_String text;                 ///< The value as canonical text.
   const GMARK_CSS_Value_Set * set;       ///< The typed value (NULL for a custom property).
   GMARK_CSS_Property_Id shorthand;       ///< Nonzero for a longhand pending on a shorthand (a keyframe edited through the object model): `text` and `set` are the shorthand's value.
+  /** The assumed font metrics behind `text` (GMARK_CSS_Assumed_Metric, css_computed.h): nonzero only for a value that is itself a computed value made from one (a keyframe of a script effect copied
+   *  from the computed keyframes of a CSS animation or transition), which the value sampled from it then carries. 0 for text as written. */
+  uint32_t assumed;
 } GMARK_CSS_Keyframe_Property;
 
 /**

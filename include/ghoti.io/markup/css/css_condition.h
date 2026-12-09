@@ -220,6 +220,11 @@ typedef struct {
   const char * detail;       ///< After GMARK_CSS_E_UNSUPPORTED: a static sentence naming what is missing (the unit, the callback).
   GMARK_CSS_Span where;      ///< After a failure: the span of the node it was reached at.
   struct GMARK_CSS_Condition_Call_Internal * internal; ///< Private.
+  /** The font metrics a media feature's value was answered from without the media environment's callbacks, over all evaluations of the call (GMARK_CSS_Assumed_Metric, css_computed.h): a
+   *  `(min-width: 40ex)` with no `font_metric`, or one that declined, adds GMARK_CSS_ASSUMED_EX; an `lh` with no `normal_line_height`, GMARK_CSS_ASSUMED_LH. A memoized custom media added its bits
+   *  when it was evaluated. A caller that must not decide on a guess reads it after matchMedia() or an evaluation; 0 when none was assumed. gmark_css_condition_call_reset() keeps it, as it keeps the counters; set it to 0 to start again. Container conditions report theirs per element
+   *  (GMARK_CSS_Container_Read::assumed). */
+  uint32_t media_assumed;
 } GMARK_CSS_Condition_Call;
 
 /** @brief Zero a call. */

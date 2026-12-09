@@ -87,6 +87,8 @@ typedef struct {
   GMARK_Anim_Computed_Timing computed;  ///< `effect.getComputedTiming()`.
   GMARK_CSS_String start_value;         ///< A transition's offset 0 value (serialized computed value); empty for an animation.
   GMARK_CSS_String end_value;           ///< A transition's offset 1 value.
+  uint32_t start_assumed;               ///< The assumed font metrics behind `start_value` (GMARK_CSS_Assumed_Metric, css_computed.h), which the text does not show: 0 when it rests on none.
+  uint32_t end_assumed;                 ///< Those behind `end_value`.
   GMARK_Anim_Timeline_Kind timeline_kind;   ///< `animation.timeline`: the document timeline (a transition always, a CSS animation unless `animation-timeline` says otherwise), a progress-based timeline (`timeline`), or none.
   const GMARK_Anim_Timeline * timeline;     ///< On a progress-based timeline: the timeline as it was last measured, the object `animation.timeline` is (its address is its identity). NULL otherwise. Valid until the animation is updated or the world freed.
   GMARK_Anim_Range_Offset range_start;      ///< `rangeStart` on a progress-based timeline.
@@ -214,6 +216,11 @@ GMARK_API const void * gmark_anim_style_values_element(const GMARK_Anim_Style_Va
 
 /** @brief Declaration `index`: a longhand's name (a custom property's name) and its value, serialized. Valid until the list is freed. @return false past the end. */
 GMARK_API bool gmark_anim_style_values_at(const GMARK_Anim_Style_Values * list, size_t index, GMARK_CSS_String * name, GMARK_CSS_String * value);
+
+/** @brief The assumed font metrics behind the value of declaration `index` (GMARK_CSS_Assumed_Metric, css_computed.h; gmark_css_computed_assumed() of the computed value it serializes): the text
+ *  is a computed value, `10px` whether the `ex` it came from was the font's or the 0.5em CSS Values 4 says to assume, so a caller that must not write a guess into the inline style reads this.
+ *  0 when it rests on none, and past the end. */
+GMARK_API uint32_t gmark_anim_style_values_assumed(const GMARK_Anim_Style_Values * list, size_t index);
 
 /** @brief Release the declarations; NULL is ignored. */
 GMARK_API void gmark_anim_style_values_free(GMARK_Anim_Style_Values * list);

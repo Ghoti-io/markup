@@ -46,6 +46,7 @@ typedef struct {
   size_t input_length;
   char * value;                         ///< The value: as it was read, then (after the parse) serialized.
   size_t value_length;
+  uint32_t assumed;                     ///< The assumed font metrics behind a computed value (GMARK_CSS_Assumed_Metric): of a CSS animation's or transition's keyframes, and of their copy; 0 for script's text.
 } kprop;
 
 typedef struct {
@@ -183,6 +184,13 @@ bool gmark_anim_keyframes_property_at(const GMARK_Anim_Keyframes * k, size_t ind
     *value = (GMARK_CSS_String){p->value, p->value_length};
   }
   return true;
+}
+
+uint32_t gmark_anim_keyframes_property_assumed(const GMARK_Anim_Keyframes * k, size_t index, size_t property) {
+  if (!k || index >= k->n || property >= k->frames[index].nprops) {
+    return 0;
+  }
+  return k->frames[index].props[property].assumed;
 }
 
 /* ---- property names --------------------------------------------------------------------------------------------------------------------------- */
@@ -1392,6 +1400,7 @@ static GMARK_Anim_Keyframes * kf_clone(GMARK_Anim_World * w, const GMARK_Anim_Ke
       p.input_length = f->props[j].input_length;
       p.value = dup_bytes(&w->alloc, f->props[j].value, f->props[j].value_length);
       p.value_length = f->props[j].value_length;
+      p.assumed = f->props[j].assumed;
       if (!p.name || !p.idl || !p.input || !p.value || !kframe_add_prop(&w->alloc, c, &p)) {
         kprop_free(&w->alloc, &p);
         st = GMARK_ANIM_OOM;
@@ -1441,6 +1450,7 @@ static GMARK_Anim_Status transition_keyframes(GMARK_Anim_Effect * e, GMARK_Anim_
     p.name_length = info.name.length;
     p.value = dup_bytes(&w->alloc, value.data ? value.data : "", value.length);
     p.value_length = value.length;
+    p.assumed = i ? info.end_assumed : info.start_assumed;
     p.input = dup_bytes(&w->alloc, "", 0);
     if (!f->easing_text || !p.name || !p.value || !p.input) {
       st = GMARK_ANIM_OOM;
@@ -1513,6 +1523,7 @@ static GMARK_Anim_Status animation_keyframes(GMARK_Anim_Effect * e, GMARK_Anim_K
       p.name_length = ck->properties[j].name_length;
       p.value = dup_bytes(&w->alloc, ck->properties[j].value, ck->properties[j].value_length);
       p.value_length = ck->properties[j].value_length;
+      p.assumed = ck->properties[j].assumed;
       p.input = dup_bytes(&w->alloc, "", 0);
       if (!p.name || !p.value || !p.input) {
         st = GMARK_ANIM_OOM;
@@ -1735,6 +1746,7 @@ static GMARK_Anim_Status sampler_build(GMARK_Anim_Effect * e) {
       p->name = (GMARK_CSS_String){f->props[j].name, f->props[j].name_length};
       p->text = (GMARK_CSS_String){f->props[j].value, f->props[j].value_length};
       p->set = NULL;
+      p->assumed = f->props[j].assumed;
     }
     e->seasings[u] = f->easing;
     e->scomposites[u] = f->composite == GMARK_ANIM_KF_COMPOSITE_AUTO ? (signed char)-1 : (signed char)(f->composite - GMARK_ANIM_KF_COMPOSITE_REPLACE);

@@ -27,6 +27,7 @@
  */
 
 #include <ghoti.io/markup/css/css_condition.h>
+#include <ghoti.io/markup/css/css_computed.h>
 #include <ghoti.io/markup/css/css_math.h>
 #include <ghoti.io/markup/css/css_media.h>
 #include <ghoti.io/markup/css/css_value.h>
@@ -238,6 +239,7 @@ typedef struct {
   GMARK_CSS_Status status;
   const mq_container_view * view;
   bool no_answer; ///< A tree-counting function has no element to count (a media query) or no answer: the feature is unknown, and no failure.
+  uint32_t * assumed; ///< Where the font metrics a media query's value was answered from without the environment's callbacks are added (GMARK_CSS_Assumed_Metric), or NULL.
 } unit_ctx;
 
 /// A relative unit in a feature value of a container query, that is not a container query length: the container's answer.
@@ -343,6 +345,9 @@ static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
       *px = v;
       return true;
     }
+    if (u->assumed) {
+      *u->assumed |= unit == GMARK_CSS_UNIT_LH ? GMARK_CSS_ASSUMED_LH : GMARK_CSS_ASSUMED_RLH;
+    }
     *px = CSS_ASSUMED_NORMAL_LINE_EM * e->default_font_size;
     return true;
   }
@@ -357,10 +362,20 @@ static bool unit_px(unit_ctx * u, GMARK_CSS_Unit unit, double * px) {
     GMARK_CSS_Font_Query q;
     initial_font_query(e, &q);
     /* The callback answers in px at the query's size, which is one em. */
-    if (!css_font_metric_value(e->font_metric, e->user, &q, m, px, NULL)) {
+    bool assumed = false;
+    if (!css_font_metric_value(e->font_metric, e->user, &q, m, px, &assumed)) {
       u->status = GMARK_CSS_E_UNSUPPORTED;
       u->detail = gmark_css_unit_name(unit);
       return false;
+    }
+    if (assumed && u->assumed) {
+      const bool root = unit == GMARK_CSS_UNIT_REX || unit == GMARK_CSS_UNIT_RCH || unit == GMARK_CSS_UNIT_RCAP || unit == GMARK_CSS_UNIT_RIC;
+      switch (m) {
+      case GMARK_CSS_METRIC_EX: *u->assumed |= root ? GMARK_CSS_ASSUMED_REX : GMARK_CSS_ASSUMED_EX; break;
+      case GMARK_CSS_METRIC_CH: *u->assumed |= root ? GMARK_CSS_ASSUMED_RCH : GMARK_CSS_ASSUMED_CH; break;
+      case GMARK_CSS_METRIC_CAP: case GMARK_CSS_METRIC_ASCENT: *u->assumed |= root ? GMARK_CSS_ASSUMED_RCAP : GMARK_CSS_ASSUMED_CAP; break;
+      case GMARK_CSS_METRIC_IC: *u->assumed |= root ? GMARK_CSS_ASSUMED_RIC : GMARK_CSS_ASSUMED_IC; break;
+      }
     }
     return true;
   }
@@ -709,13 +724,13 @@ static GMARK_CSS_Tristate tri_of(bool b) {
 }
 
 static GMARK_CSS_Tristate eval_feature(const GMARK_CSS_Media_Environment * e, const mq_container_view * view, const struct GMARK_CSS_Media_List_Internal * in,
-    const mq_node * n, GMARK_CSS_Status * status, const char ** detail) {
+    const mq_node * n, GMARK_CSS_Status * status, const char ** detail, uint32_t * assumed) {
   int row = n->feature;
   const css_mq_feature_row * fr = &css_mq_feature_rows[row];
   if ((!view && !get_bit(e, row)) || fr->status != MQS_IMPLEMENTED) {
     return GMARK_CSS_TRI_UNKNOWN;
   }
-  unit_ctx u = {e, NULL, GMARK_CSS_OK, view, false};
+  unit_ctx u = {e, NULL, GMARK_CSS_OK, view, false, assumed};
   /* A keyword feature, or an mq-boolean. */
   if (fr->unit == MQU_KEYWORD) {
     if (n->form == MQFORM_BOOLEAN) {
@@ -806,13 +821,13 @@ static GMARK_CSS_Tristate eval_feature(const GMARK_CSS_Media_Environment * e, co
 }
 
 GMARK_CSS_Tristate css_mq_eval_feature(const GMARK_CSS_Media_Environment * e, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status,
-    const char ** detail) {
-  return eval_feature(e, NULL, in, n, status, detail);
+    const char ** detail, uint32_t * assumed) {
+  return eval_feature(e, NULL, in, n, status, detail, assumed);
 }
 
 GMARK_CSS_Tristate css_mq_eval_feature_view(const GMARK_CSS_Media_Environment * e, const mq_container_view * view, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n,
     GMARK_CSS_Status * status, const char ** detail) {
-  return eval_feature(e, view, in, n, status, detail);
+  return eval_feature(e, view, in, n, status, detail, NULL);
 }
 
 /* ---- env() in a media feature -------------------------------------------------- */
@@ -1014,11 +1029,12 @@ static GMARK_CSS_Status substitute_env(const GMARK_Allocator * allocator, const 
 }
 
 /// A media feature, its `env()`s substituted first (CSS Environment Variables 1); a value that is then not one of the feature's is unknown, as a property's is invalid.
-static GMARK_CSS_Tristate media_feature(const GMARK_CSS_Conditions * c, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status, const char ** detail) {
+static GMARK_CSS_Tristate media_feature(const GMARK_CSS_Conditions * c, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status, const char ** detail,
+    uint32_t * assumed) {
   const bool d1 = n->v1 != MQ_NONE && in->values[n->v1].kind == MQV_DEFERRED;
   const bool d2 = n->v2 != MQ_NONE && in->values[n->v2].kind == MQV_DEFERRED;
   if (!d1 && !d2) {
-    return css_mq_eval_feature(&c->env, in, n, status, detail);
+    return css_mq_eval_feature(&c->env, in, n, status, detail, assumed);
   }
   struct GMARK_CSS_Media_List_Internal values;
   memset(&values, 0, sizeof values);
@@ -1049,7 +1065,7 @@ static GMARK_CSS_Tristate media_feature(const GMARK_CSS_Conditions * c, const st
     *detail = "a media feature";
   }
   else if (known) {
-    result = css_mq_eval_feature(&c->env, &values, &node, status, detail);
+    result = css_mq_eval_feature(&c->env, &values, &node, status, detail, assumed);
   }
   css_mq_values_free(&c->alloc, &values);
   return result;
@@ -1222,7 +1238,7 @@ GMARK_CSS_Status css_conditions_eval_query_cq(const GMARK_CSS_Conditions * c, GM
     }
     case MQN_FEATURE: {
       const char * detail = NULL;
-      ret = cq ? css_cq_eval_size(cq, f->in, n, &status, &detail) : media_feature(c, f->in, n, &status, &detail);
+      ret = cq ? css_cq_eval_size(cq, f->in, n, &status, &detail) : media_feature(c, f->in, n, &status, &detail, &call->media_assumed);
       if (status != GMARK_CSS_OK) {
         call->detail = detail;
         call->where = n->span;

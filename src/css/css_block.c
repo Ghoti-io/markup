@@ -593,6 +593,12 @@ void css_block_mark_last_assumed(GMARK_CSS_Declaration_Block * block, uint16_t a
   }
 }
 
+void css_block_mark_assumed_since(GMARK_CSS_Declaration_Block * block, size_t mark, uint16_t assumed) {
+  for (size_t i = mark; assumed && block && i < block->count; i++) {
+    block->items[i].assumed |= assumed;
+  }
+}
+
 uint16_t css_block_item_assumed(const GMARK_CSS_Declaration_Block * block, size_t index) {
   if (!block || index >= block->live) {
     return 0;

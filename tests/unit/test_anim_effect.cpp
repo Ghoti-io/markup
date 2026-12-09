@@ -2827,3 +2827,100 @@ TEST(AnimEffectRangesOom, SamplingKeyframesAttachedToRangesIsWholeOrNothing) {
   EXPECT_TRUE(fa.live.empty()) << "a block is left";
   EXPECT_EQ(fa.bad_frees, 0u);
 }
+
+namespace {
+
+/// The marks of a keyframes list: one number per property of each keyframe, `|` between keyframes.
+std::string frame_marks(GMARK_Anim_Keyframes * k) {
+  std::string out;
+  for (size_t i = 0; i < gmark_anim_keyframes_count(k); i++) {
+    GMARK_Anim_Keyframe_Info f{};
+    EXPECT_TRUE(gmark_anim_keyframes_at(k, i, &f));
+    out += i ? " |" : "";
+    for (size_t j = 0; j < f.property_count; j++) {
+      out += " " + std::to_string(gmark_anim_keyframes_property_assumed(k, i, j));
+    }
+  }
+  return out;
+}
+
+/// The effect of the first animation of an element, as the binding makes it.
+GMARK_Anim_Effect * first_effect(Ew & w, const char * selector) {
+  GMARK_Anim_List * l = nullptr;
+  EXPECT_EQ(gmark_anim_world_get_animations(w.world, w.h(selector), nullptr, 0, false, &l), GMARK_ANIM_OK);
+  GMARK_Anim_Info info{};
+  EXPECT_TRUE(gmark_anim_list_at(l, 0, &info));
+  gmark_anim_list_free(l);
+  GMARK_Anim_Animation * an = nullptr;
+  EXPECT_EQ(gmark_anim_world_control(w.world, info.kind, info.id, &an), GMARK_ANIM_OK);
+  GMARK_Anim_Effect * e = nullptr;
+  EXPECT_EQ(gmark_anim_world_effect_of(w.world, an, &e), GMARK_ANIM_OK);
+  return e;
+}
+
+}  // namespace
+
+/* A value the library hands back as text, computed from a font metric it had to assume (no font callback here: `ex` is 0.5em), says so beside the text: the keyframes of a transition and of a CSS animation
+   (getKeyframes()), an effect copied from them, whose sampled value keeps the mark, and commitStyles(). Script's own text carries none. */
+TEST(AnimEffectCssView, ValuesComputedFromAnAssumedMetricCarryTheirMarks) {
+  Ew w("<style>#t { left: 0px; position: relative; transition: left 100s linear } #t.go { left: 10ex } @keyframes k { from { width: 2ex } to { width: 100px } } #k { animation: k 100s linear }"
+       "</style><div id=t></div><div id=k></div><div id=c></div>");
+  w.at(0);
+  w.flush("#t");
+  w.flush("#k");
+  ASSERT_EQ(gmark_tree_element_set_attribute(w.m.el("#t"), nullptr, nullptr, "class", "go", 2), GMARK_TREE_OK);
+  w.flush("#t");
+  GMARK_Anim_Keyframes * k = nullptr;
+  ASSERT_EQ(gmark_anim_effect_get_keyframes(first_effect(w, "#t"), &k), GMARK_ANIM_OK);
+  EXPECT_EQ(frames_text(k), "0.000000/0 linear left=0px | 1.000000/1 linear left=80px");
+  EXPECT_EQ(frame_marks(k), " 0 | " + std::to_string(GMARK_CSS_ASSUMED_EX));
+  gmark_anim_keyframes_free(k);
+  GMARK_Anim_Effect * ke = first_effect(w, "#k");
+  ASSERT_EQ(gmark_anim_effect_get_keyframes(ke, &k), GMARK_ANIM_OK);
+  EXPECT_EQ(frames_text(k), "0.000000/0 linear width=16px | 1.000000/1 linear width=100px");
+  EXPECT_EQ(frame_marks(k), " " + std::to_string(GMARK_CSS_ASSUMED_EX) + " | 0");
+  EXPECT_EQ(gmark_anim_keyframes_property_assumed(k, 0, 1), 0u) << "past the end";
+  EXPECT_EQ(gmark_anim_keyframes_property_assumed(k, 2, 0), 0u);
+  EXPECT_EQ(gmark_anim_keyframes_property_assumed(nullptr, 0, 0), 0u);
+  gmark_anim_keyframes_free(k);
+  /* a copy keeps the marks, and the value sampled from it on another element is marked */
+  GMARK_Anim_Effect * copy = nullptr;
+  ASSERT_EQ(gmark_anim_world_effect_copy(w.world, ke, &copy), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_effect_get_keyframes(copy, &k), GMARK_ANIM_OK);
+  EXPECT_EQ(frame_marks(k), " " + std::to_string(GMARK_CSS_ASSUMED_EX) + " | 0");
+  gmark_anim_keyframes_free(k);
+  ASSERT_EQ(gmark_anim_effect_set_target(copy, w.h("#c")), GMARK_ANIM_OK);
+  GMARK_Anim_Animation * an = nullptr;
+  uint64_t id = 0;
+  ASSERT_EQ(gmark_anim_world_animation_new(w.world, copy, GMARK_ANIM_TIMELINE_DOCUMENT, &id, &an), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_play(an, {true, 0}), GMARK_ANIM_OK);
+  w.frame();
+  w.at(25000);
+  EXPECT_EQ(w.v("#c", "width"), "37px");
+  const GMARK_CSS_Property_Id width = gmark_css_registry_find_property(R(), "width", 5);
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(w.m.doc->d, w.h("#c"), nullptr, 0, &s), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_css_computed_assumed(s, width), (uint32_t)GMARK_CSS_ASSUMED_EX);
+  gmark_css_computed_free(s);
+  /* commitStyles() */
+  GMARK_Anim_Style_Values * v = nullptr;
+  ASSERT_EQ(gmark_anim_world_commit_styles(w.world, an, &v), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_style_values_count(v), 1u);
+  GMARK_CSS_String n, val;
+  ASSERT_TRUE(gmark_anim_style_values_at(v, 0, &n, &val));
+  EXPECT_EQ(std::string(val.data, val.length), "37px");
+  EXPECT_EQ(gmark_anim_style_values_assumed(v, 0), (uint32_t)GMARK_CSS_ASSUMED_EX);
+  EXPECT_EQ(gmark_anim_style_values_assumed(v, 1), 0u);
+  EXPECT_EQ(gmark_anim_style_values_assumed(nullptr, 0), 0u);
+  gmark_anim_style_values_free(v);
+  /* script's own text is taken as written */
+  Arg a;
+  a.list("width", {"2ex", "100px"});
+  ASSERT_EQ(gmark_anim_effect_set_keyframes(copy, a.get()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_effect_get_keyframes(copy, &k), GMARK_ANIM_OK);
+  EXPECT_EQ(frame_marks(k), " 0 | 0");
+  gmark_anim_keyframes_free(k);
+  ASSERT_EQ(gmark_anim_world_commit_styles(w.world, an, &v), GMARK_ANIM_OK);
+  EXPECT_EQ(gmark_anim_style_values_assumed(v, 0), (uint32_t)GMARK_CSS_ASSUMED_EX) << "the value computed from 2ex on the element is marked there";
+  gmark_anim_style_values_free(v);
+}

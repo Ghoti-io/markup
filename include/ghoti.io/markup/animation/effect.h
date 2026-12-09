@@ -217,6 +217,16 @@ GMARK_API bool gmark_anim_keyframes_at(const GMARK_Anim_Keyframes * keyframes, s
  */
 GMARK_API bool gmark_anim_keyframes_property_at(const GMARK_Anim_Keyframes * keyframes, size_t index, size_t property, GMARK_CSS_String * name, GMARK_CSS_String * idl_name, GMARK_CSS_String * value);
 
+/**
+ * @brief The assumed font metrics behind the value of property `property` of keyframe `index` (GMARK_CSS_Assumed_Metric, css_computed.h), which its text does not show: of a computed value, in the
+ * keyframes of a CSS animation or transition (`getKeyframes()` has the values computed on the target, `10px` whether the `ex` it came from was the font's or assumed) and in a copy of them (an effect
+ * copied from such an effect (gmark_anim_world_effect_copy(), `new KeyframeEffect(source)`), whose sampled values keep the marks). 0 for text a script gave (it is taken as written: the values
+ * sampled from it are computed, and marked, on the style), past the end of either, and when the value rests on none.
+ *
+ * `setKeyframes()` takes text and carries no marks in: a binding that reads `getKeyframes()` of a CSS animation and hands the values back loses them, as script does.
+ */
+GMARK_API uint32_t gmark_anim_keyframes_property_assumed(const GMARK_Anim_Keyframes * keyframes, size_t index, size_t property);
+
 /** @brief Release a list; NULL is ignored. */
 GMARK_API void gmark_anim_keyframes_free(GMARK_Anim_Keyframes * keyframes);
 

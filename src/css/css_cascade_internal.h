@@ -214,6 +214,8 @@ bool css_block_item_tainted(const GMARK_CSS_Declaration_Block * block, size_t in
 
 /// The same for the assumed metrics a sampled value was made from (GMARK_CSS_Assumed_Metric): added to the most recently added declaration, read of the index-th live one, copied by a clone.
 void css_block_mark_last_assumed(GMARK_CSS_Declaration_Block * block, uint16_t assumed);
+/// css_block_mark_last_assumed() for every item from index `mark` (css_block_mark()) on: the longhands one declaration added.
+void css_block_mark_assumed_since(GMARK_CSS_Declaration_Block * block, size_t mark, uint16_t assumed);
 uint16_t css_block_item_assumed(const GMARK_CSS_Declaration_Block * block, size_t index);
 
 #define CASCADE_NONE UINT32_MAX

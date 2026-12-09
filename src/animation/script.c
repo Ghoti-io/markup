@@ -717,6 +717,7 @@ typedef struct {
   size_t name_length;
   char * value;
   size_t value_length;
+  uint32_t assumed;   ///< GMARK_CSS_Assumed_Metric bits behind the value.
 } style_value;
 
 struct GMARK_Anim_Style_Values {
@@ -745,6 +746,10 @@ bool gmark_anim_style_values_at(const GMARK_Anim_Style_Values * list, size_t ind
     *value = (GMARK_CSS_String){list->items[index].value, list->items[index].value_length};
   }
   return true;
+}
+
+uint32_t gmark_anim_style_values_assumed(const GMARK_Anim_Style_Values * list, size_t index) {
+  return list && index < list->n ? list->items[index].assumed : 0;
 }
 
 void gmark_anim_style_values_free(GMARK_Anim_Style_Values * list) {
@@ -948,6 +953,7 @@ GMARK_Anim_Status gmark_anim_world_commit_styles(GMARK_Anim_World * w, const GMA
       item->name_length = nl;
       item->value = text;
       item->value_length = tl;
+      item->assumed = custom ? gmark_css_computed_custom_assumed(style, name, nl) : gmark_css_computed_assumed(style, id);
       if (!item->name) {
         gmark_allocator_free(&w->alloc, text);
         item->value = NULL;

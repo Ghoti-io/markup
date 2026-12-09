@@ -500,15 +500,19 @@ GMARK_API bool gmark_css_computed_custom_find(const GMARK_CSS_Computed_Style * s
  * number it came to would be the same with any metric.
  *
  * What no **style** marks is whether a rule applies at all. A `@container` condition answered with such a length says so in the dependency report of the call, not on the style: the `assumed` of
- * the element's line for that container (css_condition.h, GMARK_CSS_Container_Read), for a caller that turned the report on. A `@media` condition (and `if(media(...))`, `import` conditions and
- * `matchMedia()`) is answered from the environment of the media query, and only the callbacks of that environment know a metric was asked: a caller that must refuse there answers every one of
- * its callbacks, or checks that they were never declined. The sizes behind the container units are the caller's own (`container_size`), and text a script gives an
- * animation (setKeyframes()) is taken as written.
+ * the element's line for that container (css_condition.h, GMARK_CSS_Container_Read), for a caller that turned the report on. A media condition is answered from the environment of
+ * the media query, and the call it was evaluated with says which metrics were assumed (GMARK_CSS_Condition_Call::media_assumed): `matchMedia()` and an evaluation of the caller's, and for the
+ * `@media`, `@import` and `@when` rules of a rule index gmark_css_rule_index_media_assumed() (a document's: gmark_cssom_document_index()). An `if(media(...))` is the caller's `condition`
+ * callback, which answers from a call of its own. The sizes behind the container units are the caller's own (`container_size`).
+ *
+ * Text that leaves the library beside a computed value carries its marks beside it: commitStyles() (gmark_anim_style_values_assumed()) and the keyframes of a CSS animation or transition from
+ * getKeyframes() (gmark_anim_keyframes_property_assumed(), kept when an effect is copied from them). Text a script gives an animation (setKeyframes(), the keyframes argument) is taken as written:
+ * it carries no mark in, and the values computed from it on the element are marked there as any other.
  */
 typedef enum {
   GMARK_CSS_ASSUMED_EX = 1 << 0,   ///< `ex`.
   GMARK_CSS_ASSUMED_CH = 1 << 1,   ///< `ch`.
-  GMARK_CSS_ASSUMED_CAP = 1 << 2,  ///< `cap`: neither the cap height nor the ascent was given.
+  GMARK_CSS_ASSUMED_CAP = 1 << 2,  ///< `cap`: neither the cap height nor the ascent was given (an ascent is the value CSS Values 4 defines without a cap height: GMARK_CSS_METRIC_ASCENT).
   GMARK_CSS_ASSUMED_IC = 1 << 3,   ///< `ic`.
   GMARK_CSS_ASSUMED_LH = 1 << 4,   ///< `lh` of a `normal` line height.
   GMARK_CSS_ASSUMED_REX = 1 << 5,  ///< `rex`.

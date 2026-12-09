@@ -1021,6 +1021,10 @@ size_t gmark_css_rule_index_sheet_count(const GMARK_CSS_Rule_Index * x) {
   return x ? x->npl : 0;
 }
 
+uint32_t gmark_css_rule_index_media_assumed(const GMARK_CSS_Rule_Index * x) {
+  return x ? x->call.media_assumed : 0;
+}
+
 /* ---- collecting ------------------------------------------------------------------------------------------------- */
 
 typedef struct {

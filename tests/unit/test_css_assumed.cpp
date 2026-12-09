@@ -340,3 +340,45 @@ TEST(CssAssumed, AMediaQueryAsksForItsNormalLineHeight) {
 }
 
 }  // namespace
+
+TEST(CssAssumed, TheCallSaysWhichMetricsAMediaQueryAssumed) {
+  /* a media query is answered from the initial font: what its callbacks do not answer is assumed, and the call it was evaluated with says which (GMARK_CSS_Condition_Call::media_assumed) */
+  GMARK_CSS_Media_Environment e = gmark_css_media_environment_default(nullptr);
+  const auto marks = [&](const char * query) {
+    GMARK_CSS_Conditions_Options o = gmark_css_conditions_options_default();
+    o.media = &e;
+    GMARK_CSS_Conditions * c = nullptr;
+    EXPECT_EQ(gmark_css_conditions_new(nullptr, &o, &c), GMARK_CSS_OK);
+    GMARK_CSS_Condition_Call call;
+    gmark_css_condition_call_init(&call);
+    bool m = false;
+    EXPECT_EQ(gmark_css_conditions_matches_media(c, query, std::strlen(query), &call, &m), GMARK_CSS_OK) << query;
+    const uint32_t bits = call.media_assumed;
+    gmark_css_condition_call_free(&call);
+    gmark_css_conditions_free(c);
+    return bits;
+  };
+  EXPECT_EQ(marks("(min-width: 10px), (min-width: 1em), (min-width: 1rem), (min-width: 1vw)"), 0u);
+  EXPECT_EQ(marks("(min-width: 10ex)"), EX);
+  EXPECT_EQ(marks("(max-width: 10ex)"), EX) << "whether it held or not";
+  EXPECT_EQ(marks("(min-width: calc(1ch + 1rch)) and (min-width: 1ic) and (min-width: 1ric)"), CH | RCH | IC | RIC);
+  EXPECT_EQ(marks("(min-width: 1cap) and (min-width: 1rcap)"), CAP | RCAP);
+  EXPECT_EQ(marks("(min-width: 1lh) and (min-width: 1rlh)"), LH | RLH);
+  EXPECT_EQ(marks("print and (min-width: 10ex)"), 0u) << "a false media type: the feature is not evaluated";
+  EXPECT_EQ(marks("(min-width: env(nope, 10ex))"), EX);
+  /* a callback that answers: nothing; an ascent for a cap height is CSS Values 4's own value */
+  e.font_metric = [](void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric m, double * px) {
+    *px = 7;
+    return m != GMARK_CSS_METRIC_CAP;
+  };
+  e.normal_line_height = [](void *, const GMARK_CSS_Font_Query *, double * px) {
+    *px = 20;
+    return true;
+  };
+  EXPECT_EQ(marks("(min-width: 10ex) and (min-width: 1cap) and (min-width: 1rcap) and (min-width: 1lh) and (min-width: 1rlh) and (min-width: 1ic)"), 0u);
+  e.font_metric = [](void *, const GMARK_CSS_Font_Query *, GMARK_CSS_Font_Metric m, double * px) {
+    *px = 7;
+    return m == GMARK_CSS_METRIC_EX;
+  };
+  EXPECT_EQ(marks("(min-width: 10ex) and (min-width: 1cap) and (min-width: 1ch)"), CAP | CH);
+}

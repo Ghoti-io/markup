@@ -623,7 +623,7 @@ imported-sheets-at-rules-not-read	cssom_snapshot.c	st = read_levels(rd, r->impor
 context-made-over-a-longhand-with-no-grammar	css_compute.c	if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status != GMARK_CSS_E_GRAMMAR) {	if (st == GMARK_CSS_OK && state == GMARK_CSS_GRAMMAR_FAILED && grammar.status == GMARK_CSS_E_GRAMMAR) {	registrylimits
 match-limit-of-an-initial-value-swallowed	css_compute.c	return st == GMARK_CSS_E_UNSUPPORTED ? GMARK_CSS_OK : st;	return st == GMARK_CSS_E_OOM ? st : GMARK_CSS_OK;	registrylimits
 upright-not-told-to-the-metric	css_compute.c	  q->text_orientation = style->flow.text_orientation;\n		fontassumed
-media-metric-callback-not-asked	css_media_eval.c	css_font_metric_value(e->font_metric, e->user, &q, m, px, NULL)	css_font_metric_value(NULL, e->user, &q, m, px, NULL)	mediaassumed
+media-metric-callback-not-asked	css_media_eval.c	css_font_metric_value(e->font_metric, e->user, &q, m, px, &assumed)	css_font_metric_value(NULL, e->user, &q, m, px, &assumed)	mediaassumed
 assumed-metric-not-marked	css_compute_units.c	    st->assumed |= css_assumed_bit(metric, root);	    (void)css_assumed_bit(metric, root);	assumed
 assumed-mark-not-inherited	css_compute.c	    st->assumed |= css_style_assumed(st->parent, id);\n    *out = gmark_css_value_set_retain	    *out = gmark_css_value_set_retain	assumed
 assumed-mark-of-the-root-font-size-lost	css_compute.c	s->root.size_assumed = css_style_assumed(s, cc->pid[CSS_P_FONT_SIZE]);	s->root.size_assumed = 0;	assumed
@@ -716,3 +716,5 @@ a-live-sheet-forgets-its-view-transition	cssom_snapshot.c	    case GMARK_CSSOM_R
 a-compiled-sheet-forgets-its-position-try	css_sheet.c	 || css_ascii_ieq(n, "position-try")		resourcerules
 a-compiled-sheet-forgets-its-view-transition	css_sheet.c	 || css_ascii_ieq(n, "view-transition")		resourcerules
 tree-counting-in-a-feature-has-no-container	css_container.c	  view.tree_count = tree_count_cb;	  view.tree_count = NULL;	containerunits
+media-assumed-metric-not-on-the-call	css_media_eval.c	      case GMARK_CSS_METRIC_EX: *u->assumed |= root ? GMARK_CSS_ASSUMED_REX : GMARK_CSS_ASSUMED_EX; break;	      case GMARK_CSS_METRIC_EX: break;	assumed
+media-assumed-line-height-not-on-the-call	css_media_eval.c	      *u->assumed |= unit == GMARK_CSS_UNIT_LH ? GMARK_CSS_ASSUMED_LH : GMARK_CSS_ASSUMED_RLH;	      (void)unit;	assumed

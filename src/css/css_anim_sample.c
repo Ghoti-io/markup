@@ -736,6 +736,7 @@ static GMARK_CSS_Status frame_style(sampler * s, entry * e, size_t f, const GMAR
       st = add_declaration(s, b, p->name.data, p->name.length, p->text.data, p->text.length, &outcome);
     }
     css_block_set_context_since(b, mark, e->kf_context);   /* the declarations of a keyframe refer to the names of the tree scope of the `@keyframes` rule */
+    css_block_mark_assumed_since(b, mark, (uint16_t)p->assumed);   /* a computed value copied into script's keyframes keeps what it rested on */
   }
   if (st == GMARK_CSS_OK) {
     st = compute_block(s, b, &e->frame[f]);
@@ -1839,6 +1840,7 @@ static GMARK_CSS_Status probe_property(sampler * s, const GMARK_Allocator * al, 
     out->name_length = nl;
     out->value = dup_text(al, v.text, v.length);
     out->value_length = v.length;
+    out->assumed = v.assumed;
     if (!out->name || !out->value) {
       gmark_allocator_free(al, out->name);
       gmark_allocator_free(al, out->value);

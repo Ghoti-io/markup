@@ -620,3 +620,21 @@ TEST(CssSheetConditions, TheDumpRecordsTheNodesTheirChainsAndTheLayerOccurrences
   EXPECT_NE(d.find("event layer a cond=1\n"), std::string::npos) << d;
   EXPECT_NE(d.find(" cond=1\n"), std::string::npos);
 }
+
+TEST(CssSheetConditions, TheIndexSaysWhichMetricsItsMediaConditionsAssumed) {
+  /* a media condition is no part of a computed style: the index says that an assumed font metric decided which rules apply (css_computed.h, GMARK_CSS_Assumed_Metric) */
+  const auto marks = [](const std::string & css) {
+    Conds cd;
+    Index ix(cd.c);
+    Compiled c(css);
+    EXPECT_EQ(ix.add(c), GMARK_CSS_OK) << css;
+    EXPECT_EQ(ix.freeze(), GMARK_CSS_OK) << css;
+    return gmark_css_rule_index_media_assumed(ix.x);
+  };
+  EXPECT_EQ(marks("@media (min-width: 10px) { p { color: red } }"), 0u);
+  EXPECT_EQ(marks("@media (min-width: 10ex) { p { color: red } }"), (uint32_t)GMARK_CSS_ASSUMED_EX);
+  EXPECT_EQ(marks("@import url(x.css) (min-width: 2rch); @media (max-width: 1lh) { p { color: red } }"), (uint32_t)(GMARK_CSS_ASSUMED_LH | GMARK_CSS_ASSUMED_RCH));
+  EXPECT_EQ(marks("@when media(min-width: 1cap) { p { color: red } }"), (uint32_t)GMARK_CSS_ASSUMED_CAP);
+  EXPECT_EQ(marks("@media print { @media (min-width: 10ex) { p { color: red } } }"), 0u) << "a condition inside a false one is not evaluated";
+  EXPECT_EQ(gmark_css_rule_index_media_assumed(nullptr), 0u);
+}

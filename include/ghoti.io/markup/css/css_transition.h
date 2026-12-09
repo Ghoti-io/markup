@@ -339,6 +339,8 @@ typedef struct {
   bool replaced;
   bool has_effect;                          ///< With `replaced`: the Animation has an associated effect (false: script set it to null, and the timing above is that of no effect).
   GMARK_Anim_Effect_Timing effect_timing;   ///< With `replaced` and `has_effect`: the effect's timing (its easing is the effect's, valid while the effect is).
+  uint32_t start_assumed;                   ///< The assumed font metrics behind `start_value` (GMARK_CSS_Assumed_Metric, css_computed.h), which the text does not show: 0 when it rests on none.
+  uint32_t end_assumed;                     ///< Those behind `end_value`.
 } GMARK_CSS_Transition_Animation;
 
 /**

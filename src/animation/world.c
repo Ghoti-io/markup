@@ -312,6 +312,8 @@ static GMARK_Anim_Status collect(GMARK_Anim_World * world, const void * element,
       r->info.easing = ta.easing;
       r->info.start_value = ta.start_value;
       r->info.end_value = ta.end_value;
+      r->info.start_assumed = ta.start_assumed;
+      r->info.end_assumed = ta.end_assumed;
       r->info.play_state = ta.adopted ? ta.animation.play_state : (ta.pending || ta.current_time_ms < r->info.computed.end_time ? GMARK_ANIM_PLAY_RUNNING : GMARK_ANIM_PLAY_FINISHED);
       r->generation = ta.generation;
       r->seq = v.element_seq;
