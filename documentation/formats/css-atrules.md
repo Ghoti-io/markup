@@ -51,7 +51,7 @@ Each `_from_atrule()` reads the canonical text of the descriptors and returns an
    `GMARK_CSS_E_UNSUPPORTED`, never a guess. `@layer` statements and blocks order the rules; the walk uses no recursion.
 2. `gmark_css_atrule_set_freeze()` assigns the layer ranks, types every rule, resolves the counter style chains and merges the feature values.
 3. The finds. Everything they return belongs to the set. The last rule of a name in the highest layer wins: keyframes, counter styles, `@position-try`, palettes (by name and family),
-   color profiles; `gmark_css_atrule_set_view_transition()` gives the last `@view-transition`. `gmark_css_atrule_set_font_faces()` gives the defined faces of a family key in cascade
+   color profiles; `gmark_css_atrule_set_view_transition()` gives the last `@view-transition`. Its `types` descriptor is `none | <view-transition-type>+`, where a type is "any <custom-ident> other than none, and not starting with the string "-ua-"" (compared as written, so `-UA-x` is a type), and a value of another form is dropped with the declaration. `gmark_css_atrule_set_font_faces()` gives the defined faces of a family key in cascade
    order. `gmark_css_atrule_set_feature_values()` gives the merge of every `@font-feature-values` rule for a family (a later name replaces an earlier one, per type; names sorted).
    `gmark_css_atrule_set_page_collect()` gives the `@page` rules that match a page in the order of the page cascade: origin, then layer rank, then specificity, then place.
 

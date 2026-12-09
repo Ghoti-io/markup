@@ -38,3 +38,6 @@ counter-chinese-keeps-no-zero	css_counter_text.c	      if (zero && c->family == 
 counter-ethiopic-keeps-the-one	css_counter_text.c	    if (group && !(group == 1 && (i == count - 1 || odd))) {	    if (group) {	countertext
 counter-disclosure-ignores-direction	css_counter_text.c	  const bool rtl = gmark_css_flow_used_direction(flow) == GMARK_CSS_DIRECTION_RTL;	  const bool rtl = false;	countertext
 counter-failed-attempt-is-left	css_counter_text.c	  w->out->length = w->start;\n  w->out->image_count = w->start_image;	  w->out->image_count = w->start_image;	countertext
+view-transition-type-allows-none	css_grammar_match.c	!is_css_wide(&v->value) && !fold_equal(v->value.data, v->value.length, "none", 4) && !(v->value.length >= 4 && memcmp(v->value.data, "-ua-", 4) == 0);	!is_css_wide(&v->value) && !(v->value.length >= 4 && memcmp(v->value.data, "-ua-", 4) == 0);	atrule
+view-transition-type-allows-the-ua-prefix	css_grammar_match.c	!fold_equal(v->value.data, v->value.length, "none", 4) && !(v->value.length >= 4 && memcmp(v->value.data, "-ua-", 4) == 0);	!fold_equal(v->value.data, v->value.length, "none", 4);	atrule
+view-transition-type-ua-prefix-any-case	css_grammar_match.c	memcmp(v->value.data, "-ua-", 4) == 0);	fold_equal(v->value.data, 4, "-ua-", 4));	atrule

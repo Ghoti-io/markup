@@ -1669,6 +1669,9 @@ static int native_one(M * m, const gnode * g, uint32_t pos) {
     /* Lists 3 (served 2026-10-31): "A <counter-name> name cannot match the keyword none"; Transitions 1: "The <custom-ident> production in <single-transition-property> also
        excludes the keyword none"; Animations 1: "The <custom-ident> additionally excludes the none keyword."; View Transitions 2: "none is an invalid <custom-ident> for view-transition-class" */
     return tok(v, GMARK_CSS_TOKEN_IDENT) && !is_css_wide(&v->value) && !fold_equal(v->value.data, v->value.length, "none", 4);
+  case NT_VT_TYPE_IDENT:
+    /* View Transitions 2, <view-transition-type>: "any <custom-ident> other than none, and not starting with the string "-ua-"" (the string is compared as written: Chromium 156 gives `-UA-x` as a type) */
+    return tok(v, GMARK_CSS_TOKEN_IDENT) && !is_css_wide(&v->value) && !fold_equal(v->value.data, v->value.length, "none", 4) && !(v->value.length >= 4 && memcmp(v->value.data, "-ua-", 4) == 0);
   case NT_PATH_DATA:
     /* Shapes 1 (served 2026-10-31), path(): "A path data string that does not conform to the grammar and parsing rules of SVG 1.1, or that does conform but defines an
        empty path, is invalid and causes the entire path() to be invalid." */
@@ -3062,6 +3065,7 @@ static bool terminal_value(builder * B, uint32_t node, uint32_t pos, uint32_t en
   case NT_CONTAINER_IDENT:
   case NT_WILLCHANGE_IDENT:
   case NT_IDENT_NOT_NONE:
+  case NT_VT_TYPE_IDENT:
   case NT_FAMILY_IDENT:
   case NT_VOICE_IDENT:
   case NT_COLOR_SCHEME_IDENT:

@@ -147,6 +147,22 @@ TEST(CssAtrule, DescriptorsDropped) {
   EXPECT_NE(d.reference, nullptr);
 }
 
+// View Transitions 2: `types` is `none | <view-transition-type>+`, "any <custom-ident> other than none, and not starting with the string "-ua-"". Chromium 156 keeps the types of the valid
+// ones and drops the declaration of the others (`-UA-x` is a type: the string is compared as written).
+TEST(CssAtrule, ViewTransitionTypesExcludeNoneAndTheUaPrefix) {
+  const struct { const char * value; const char * kept; } rows[] = {
+    {"a", "a"}, {"a b", "a b"}, {"A a", "A a"}, {"none", "none"}, {"NONE", "none"}, {"--x", "--x"}, {"navigation", "navigation"}, {"-UA-x", "-UA-x"}, {"-ua", "-ua"}, {"x-ua-y", "x-ua-y"},
+    {"none a", "-"}, {"a none", "-"}, {"a NONE", "-"}, {"-ua-x", "-"}, {"a -ua-x", "-"}, {"-ua-", "-"}, {"inherit", "-"}, {"a initial", "-"}, {"default", "-"}, {"a, b", "-"}, {"\"a\"", "-"},
+  };
+  for (const auto & r : rows) {
+    SCOPED_TRACE(r.value);
+    Parsed p(std::string("@view-transition { navigation: auto; types: ") + r.value + " }");
+    ASSERT_NE(p.a, nullptr);
+    EXPECT_EQ(p.desc("types"), r.kept);
+    EXPECT_EQ(p.desc("navigation"), "auto") << "the other descriptor stands";
+  }
+}
+
 // A later descriptor of one name replaces an earlier one.
 TEST(CssAtrule, LaterDescriptorWins) {
   Parsed p("@font-face { font-family: A; src: url(a); font-display: swap; font-display: block }");
