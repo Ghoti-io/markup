@@ -1,0 +1,6 @@
+# The seeds of tools/css/check-length-slack.py: one a line. The bounds of length_audit_bounds.tsv are set from the worst of every class over these (rule in that script).
+length-audit-1
+s2
+s3
+s4
+s5
