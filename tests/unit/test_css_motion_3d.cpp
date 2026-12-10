@@ -193,7 +193,8 @@ TEST(CssGrouping, EachGroupingPropertyValueIsABitAndFlattensPreserve3d) {
     EXPECT_EQ(g.grouping(), 0u) << decl;
     EXPECT_TRUE(g.preserve()) << decl;
   }
-  EXPECT_EQ(Grouped("opacity: 0.5; filter: blur(1px); isolation: isolate").grouping(), GMARK_CSS_GROUPING_OPACITY | GMARK_CSS_GROUPING_FILTER | GMARK_CSS_GROUPING_ISOLATION);
+  EXPECT_EQ(Grouped("opacity: 0.5; filter: blur(1px); isolation: isolate").grouping(),
+      static_cast<unsigned>(GMARK_CSS_GROUPING_OPACITY | GMARK_CSS_GROUPING_FILTER | GMARK_CSS_GROUPING_ISOLATION));
   EXPECT_FALSE(Grouped("transform-style: flat").preserve()) << "the used value of flat is flat";
   EXPECT_FALSE(Grouped("").preserve());
   EXPECT_EQ(gmark_css_computed_grouping(nullptr, false), 0u);

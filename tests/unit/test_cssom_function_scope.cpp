@@ -543,7 +543,6 @@ TEST(CssomSiblingFunctionScope, AContainerQueryWithoutTheSiblingCallbackFailsNam
     GMARK_CSSOM_Computed_Failure f;
     std::memset(&f, 0, sizeof f);
     ASSERT_EQ(gmark_cssom_computed_failure(w.doc->d, &f), GMARK_CSS_OK);
-    ASSERT_NE(f.callback, nullptr);
     EXPECT_STREQ(f.callback, count ? "sibling_count" : "sibling_index");
   }
 }

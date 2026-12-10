@@ -297,7 +297,6 @@ TEST(CssFontSizeMath, ANegativeConstantFailsTheComputationNamingTheCallback) {
   GMARK_CSS_Environment e = with(f);
   Pair p("font-size: 20px", "font-size: math; math-depth: 1", &e);
   EXPECT_EQ(p.child.status, GMARK_CSS_E_UNSUPPORTED);
-  ASSERT_NE(p.child.result.name, nullptr);
   EXPECT_STREQ(p.child.result.name, "math_constants");
   EXPECT_EQ(p.child.s, nullptr);
 }
