@@ -110,8 +110,8 @@ const char * const kShorthands[] = {
     " content: attr(x)  'b'  var(--y)",
     "--a: 1; --b: 2; --a: 3; box-shadow: 1px 2px 0 red, inset 0 0 1px blue; text-shadow: 1px 1px",
     /* anchor functions: the fallback is an operand of the leaf, in the arena of the tree it is part of */
-    "max-width: anchor-size(width, 28%); max-height: calc(28% + anchor-size(height, calc(1px + 1em))); left: anchor(--a right, 3px); top: calc(8.5% + anchor(top, min(1px, 2px))); "
-    "width: anchor-size(--b width, 0); margin-left: anchor-size(2px)",
+    ("max-width: anchor-size(width, 28%); max-height: calc(28% + anchor-size(height, calc(1px + 1em))); left: anchor(--a right, 3px); top: calc(8.5% + anchor(top, min(1px, 2px))); "
+    "width: anchor-size(--b width, 0); margin-left: anchor-size(2px)"),
 };
 
 TEST(CssComputeOom, ABlockOfShorthandsBuiltAndWrittenSweptOverEveryAllocation) {

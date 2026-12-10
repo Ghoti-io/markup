@@ -92,7 +92,7 @@ const char * const kTexts[] = {"", "t", "hello world", " ", "caf\xC3\xA9", "x\ny
     "\xF0\x9F\x98\x80", "\xC2\x85", "\xE2\x80\xA8", "&amp;", "\xEF\xBF\xBD", "l1\r\nl2", "  lead", "trail  ", "a\tb\nc"};
 const char * const kTextsAscii[] = {"", "t", "hello world", " ", "x\ny", "<&>\"'", "]]>", "a\rb", "\t", "&amp;",
     "l1\r\nl2", "  lead", "trail  ", "a\tb\nc"};
-const char * const kTextsWild[] = {"", "t", "\x01", "a\x1f" "b", "\xEF\xBF\xBE", "\xEF\xBF\xBF", "ok", "\x0b", "x\xC2\x80y"};
+const char * const kTextsWild[] = {"", "t", "\x01", ("a\x1f" "b"), "\xEF\xBF\xBE", "\xEF\xBF\xBF", "ok", "\x0b", "x\xC2\x80y"};
 const char * const kComments[] = {"", " c ", "text", "a-b", "x y z", "\xC3\xA9", "-->x"};
 const char * const kCommentsAscii[] = {"", " c ", "text", "a-b", "x y z", "9", "ab cd"};
 const char * const kCommentsWild[] = {"a--b", "-", "a-", "x\ry", "--", "ok", "\x01"};
