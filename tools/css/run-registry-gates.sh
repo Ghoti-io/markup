@@ -264,10 +264,11 @@ depth_controls() {
 	expect floor-left-low "FLOOR IS LOW" $gen "$rep" "$led" --check --floor "$scratch/low-floor"
 	printf '%s\n' 'x' > "$scratch/bad-floor"
 	expect floor-unreadable "FLOOR" $gen "$rep" "$led" --check --floor "$scratch/bad-floor"
-	# a property that is 0 in the measurement but 1 in the ledger is a regression
-	awk -F'\t' 'BEGIN { OFS = "\t" } /^#/ { print; next } !done && $1 == "property" && $3 == 0 && $7 != "" && $7 !~ /^alias/ { $3 = 1; done = 1 } { print }' "$led" > "$scratch/regress"
-	cmp -s "$led" "$scratch/regress" && { echo "control regression: no property that fails to parse to claim" >&2; exit 1; }
-	expect parses-regression "REGRESSION" $gen "$rep" "$scratch/regress" --check
+	# a property that is 0 in the measurement but 1 in the ledger is a regression: the measurement is edited so that one property stops
+	# parsing (every property of the ledger parses, so a ledger row claiming one that does not is no longer there to edit)
+	awk -F'\t' 'BEGIN { OFS = "\t" } !done && $1 == "P" && $3 == "ok" && $5 == 1 { $5 = 0; done = 1 } { print }' "$rep" > "$scratch/regress-report"
+	cmp -s "$rep" "$scratch/regress-report" && { echo "control regression: the report has no property that parses to edit down" >&2; exit 1; }
+	expect parses-regression "REGRESSION" $gen "$scratch/regress-report" "$led" --check
 	awk -F'\t' '/^#/ { print; next } !done && $1 == "property" { done = 1; next } { print }' "$led" > "$scratch/new"
 	expect property-absent-from-ledger "NEW" $gen "$rep" "$scratch/new" --check
 	{ cat "$led"; printf 'property\tnosuch-property\t1\t1\t0\t0\t\n'; } > "$scratch/stale"
@@ -275,8 +276,10 @@ depth_controls() {
 	awk -F'\t' 'BEGIN { OFS = "\t" } /^#/ { print; next } !done && $1 == "property" && $3 == 1 { $3 = 0; done = 1 } { print }' "$led" > "$scratch/lag"
 	expect ledger-out-of-date "OUT OF DATE" $gen "$rep" "$scratch/lag" --check
 	# the columns the layers above fill in cannot go from 1 to 0
-	awk -F'\t' 'BEGIN { OFS = "\t" } /^#/ { print; next } !done && $1 == "property" && $5 == 0 { $5 = 1; done = 1 } { print }' "$led" > "$scratch/baseline"
-	expect computes-regression "REGRESSION" $gen "$rep" "$led" --check --baseline "$scratch/baseline"
+	# (every property computes now, so the ledger is the one edited down against itself as the baseline, not a baseline edited up)
+	awk -F'\t' 'BEGIN { OFS = "\t" } /^#/ { print; next } !done && $1 == "property" && $5 == 1 { $5 = 0; done = 1 } { print }' "$led" > "$scratch/computes-down"
+	cmp -s "$led" "$scratch/computes-down" && { echo "control computes-regression: no property that computes to edit down" >&2; exit 1; }
+	expect computes-regression "REGRESSION" $gen "$rep" "$scratch/computes-down" --check --baseline "$led"
 	# a regression is excused only by tools/css/DEPTH_REGRESSIONS, and an excuse for a row that is 1 is stale
 	awk -F'\t' 'BEGIN { OFS = "\t" } /^#/ { print; next } !done && $1 == "property" && $6 == 1 { $6 = 0; done = 1; print "# " $2 > "/dev/stderr" } { print }' "$led" > "$scratch/wpt-down" 2> "$scratch/wpt-name"
 	wpt_name=$(sed 's/^# //' "$scratch/wpt-name" | head -1)
