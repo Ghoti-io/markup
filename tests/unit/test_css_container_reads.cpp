@@ -1077,7 +1077,7 @@ void incremental(Doc & inc, Lines & stored, const Mut & m, Tally & tally, bool n
       const bool parent = (!p.empty() || fp != 0) && changed[parent_key];
       bool read = false;
       uint32_t trigger = 0;
-      bool far = false;
+      bool distant = false;
       for (const rd::Line & l : stored) {
         if (std::get<0>(l) != e || std::get<1>(l) != p) {
           continue;
@@ -1089,7 +1089,7 @@ void incremental(Doc & inc, Lines & stored, const Mut & m, Tally & tally, bool n
         }
         else {
           trigger |= kinds & (dirty[c] | (changed[{c, ""}] ? READ_STYLE : 0u));
-          far = far || ((kinds & READ_STYLE) && changed[{c, ""}] && c != (p.empty() ? fp : e));
+          distant = distant || ((kinds & READ_STYLE) && changed[{c, ""}] && c != (p.empty() ? fp : e));
         }
       }
       read = trigger != 0;
@@ -1107,7 +1107,7 @@ void incremental(Doc & inc, Lines & stored, const Mut & m, Tally & tally, bool n
           tally.triggered[bit] += (trigger & bit) != 0;
         }
       }
-      if (far && no_wide_keyword && !direct && !parent) {
+      if (distant && no_wide_keyword && !direct && !parent) {
         tally.far_style++;
         tally.far_style_needed += differs;
       }
