@@ -91,11 +91,12 @@ REGISTERED_ROUNDED = {"fold-percent", "fold-length"}
 FLOOR_REGISTERED_OK = 30
 FLOOR_CONTROL_OK = 2
 
-# The properties that take at least one probe, and for each probe (as written, not through var() and inherit) how many properties take it.
+# The properties that take at least one probe, and for each probe (as written, not through var() and inherit) how many properties take it. calc-size was 10 until column-width
+# took Multicol 2's grammar (`auto | <length [0,inf]>`), which has none of Sizing 4's <box-size> and so no calc-size().
 FLOOR_PROPERTIES = 288
 FLOOR_PROBES = {
     "sum-px": 200, "sum-em": 200, "sum-rem": 200, "min": 200, "max": 200, "clamp": 200, "product": 200, "nested": 200,
-    "anchor-size": 34, "calc-size": 10, "length": 74,
+    "anchor-size": 34, "calc-size": 9, "length": 74,
 }
 FLOOR_FORMS = 108  # (probe, function form) pairs taken by some property
 
