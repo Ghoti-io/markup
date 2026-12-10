@@ -375,7 +375,7 @@ property	column-rule-style	1	1	1	1
 property	column-rule-visibility-items	1	1	1	0	
 property	column-rule-width	1	1	1	1	
 property	column-span	1	1	1	1	
-property	column-width	1	1	1	0	
+property	column-width	1	1	1	1	
 property	column-wrap	1	1	1	0	
 property	columns	1	1	1	1	
 property	contain	1	1	1	1	
