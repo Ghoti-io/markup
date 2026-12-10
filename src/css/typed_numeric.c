@@ -1051,7 +1051,9 @@ GMARK_CSS_Status gmark_typed_numeric_to_sum(const GMARK_Typed_Value * self, cons
     for (size_t i = 1; good && i < nresult; i++) {
       GMARK_Typed_Type t, sum;
       good = type_of(result[i], &t) && type_add(&acc, &t, &sum);
-      acc = sum;
+      if (good) {
+        acc = sum;
+      }
     }
     if (!good) {
       free_array(&self->alloc, result, nresult);
