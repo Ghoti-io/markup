@@ -2417,6 +2417,24 @@ static GMARK_XML_Status xhtml_raw_text(
         "script and style content with <, &, ]]> or a carriage return is read "
         "differently by an HTML parser and an XML parser");
   }
+  if (w->xml11) {
+    /* XML 1.1 reads U+0085 and U+2028 as line ends and takes its restricted
+       characters only as references: written raw, the text would not read back
+       as itself, and no reference can stand for them here */
+    size_t i = 0;
+    while (i < len) {
+      uint32_t cp = 0;
+      bool valid = false;
+      const size_t used = guni_utf8_decode(data + i, len - i, &cp, &valid);
+      if (!valid || !used) return fail(w, GMARK_XML_E_UTF8, "invalid UTF-8");
+      if (cp == 0x85 || cp == 0x2028 || xml11_restricted(cp)) {
+        return refuse_x(w, n,
+            "script and style content with a character XML 1.1 reads only as a "
+            "line end or a reference cannot be written as raw text");
+      }
+      i += used;
+    }
+  }
   return put_text(w, data, len, false);
 }
 

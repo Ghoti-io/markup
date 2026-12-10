@@ -409,6 +409,31 @@ TEST(XhtmlWriter, ScriptAndStyleTextHtmlAndXmlWouldReadDifferentlyIsRefused) {
   EXPECT_EQ(write_x(s.doc).bytes, "<svg xmlns=\"" SVG "\"><script>a &lt; b</script></svg>");
 }
 
+// XML 1.1 reads U+0085 and U+2028 as a line feed, and takes a restricted character only as a reference, so in a document of that version script and style text that
+// holds one cannot be written raw (no reference reaches raw text in HTML) and is refused; elsewhere it is a reference. The XML writer fuzzer found the first: café
+// followed by U+0085 in a script was written raw and read back as café and a line feed.
+TEST(XhtmlWriter, ScriptTextXml11WouldReadAsALineEndIsRefused) {
+  for (const char * bad : {"caf\xc3\xa9\xc2\x85", "a\xe2\x80\xa8" "b", "a\x7f" "b"}) {
+    for (const char * name : {"script", "style"}) {
+      Build b;
+      gmark_tree_document_set_xml_declaration(b.doc, "1.1", GMARK_TREE_STANDALONE_UNSPECIFIED);
+      Node * html = html_root(b);
+      b.text(b.el(html, name), bad);
+      const Out out = write_x(b.doc);
+      EXPECT_EQ(out.status, GMARK_XML_E_XHTML) << name << " " << bad;
+      EXPECT_EQ(out.r.path, std::string("/html/") + name + "/text()");
+      EXPECT_EQ(out.bytes, "");
+    }
+  }
+  Build b;
+  gmark_tree_document_set_xml_declaration(b.doc, "1.1", GMARK_TREE_STANDALONE_UNSPECIFIED);
+  Node * html = html_root(b);
+  b.text(b.el(html, "p"), "caf\xc3\xa9\xc2\x85");
+  const Out out = write_x(b.doc);
+  EXPECT_EQ(out.status, GMARK_XML_OK);
+  EXPECT_NE(out.bytes.find("caf\xc3\xa9&#x85;</p>"), std::string::npos) << out.bytes;
+}
+
 TEST(XhtmlWriter, ARawTextElementUnderAnEncodingThatLacksACharacterIsRefusedNotReferenced) {
   Build b;
   Node * html = html_root(b);
