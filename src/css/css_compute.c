@@ -1006,6 +1006,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
         }
         grp->kind = (GMARK_CSS_Logical_Kind)lm0.kind;
         grp->members[k] = member;
+        grp->described[k] = lm0;
         if (!lm0.logical) {
           grp->physical[lm0.slot] = member;
         }
@@ -1036,10 +1037,7 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
       continue;
     }
     for (size_t k = 0; k < grp->nmembers; k++) {
-      GMARK_CSS_Property_Info mi;
-      css_lmember lm;
-      gmark_css_registry_property_info(registry, grp->members[k], &mi);
-      css_logical_describe(grp->name, mi.name, mi.name_length, &lm);
+      const css_lmember lm = grp->described[k];
       css_pmeta * m = &cc->meta[grp->members[k] - 1];
       m->group = (int32_t)g;
       m->member_kind = lm.logical;
@@ -1432,6 +1430,19 @@ static GMARK_CSS_Status sets_equal(const GMARK_CSS_Compute_Context * cc, const G
 
 static GMARK_CSS_Property_Id physical_member_of_slot(const css_state * st, const css_group * g, size_t slot);
 
+/// What the name of `id`, a member of the group `g`, says: read once when the context was made (css_group.described), so computing a member does not parse the names
+/// of its group's members again.
+static css_lmember member_described(const css_group * g, GMARK_CSS_Property_Id id) {
+  for (size_t k = 0; k < g->nmembers; k++) {
+    if (g->members[k] == id) {
+      return g->described[k];
+    }
+  }
+  css_lmember none;
+  memset(&none, 0, sizeof none);
+  return none;
+}
+
 /// The initial value of a property in the style `st` is reading: `initial_value()`, except for a member of a position-axis group (`background-position-inline`), whose slot has the
 /// physical member's initial value when nothing is declared in it, said in the member's own words, as compute_group() makes it.
 static GMARK_CSS_Status initial_in_context(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out) {
@@ -1440,10 +1451,7 @@ static GMARK_CSS_Status initial_in_context(css_state * st, GMARK_CSS_Property_Id
     return initial_value(st, id, out);
   }
   const css_group * g = &st->cc->groups[m->group];
-  css_lmember ml;
-  GMARK_CSS_Property_Info info;
-  gmark_css_registry_property_info(st->cc->registry, id, &info);
-  css_logical_describe(g->name, info.name, info.name_length, &ml);
+  const css_lmember ml = member_described(g, id);
   const GMARK_CSS_Property_Id physical = physical_member_of_slot(st, g, css_logical_slot_of(&ml, &st->style->flow));
   if (!physical || physical == id) {
     return initial_value(st, id, out);
@@ -1453,10 +1461,7 @@ static GMARK_CSS_Status initial_in_context(css_state * st, GMARK_CSS_Property_Id
   if (status != GMARK_CSS_OK) {
     return status;
   }
-  css_lmember dl;
-  GMARK_CSS_Property_Info di;
-  gmark_css_registry_property_info(st->cc->registry, physical, &di);
-  css_logical_describe(g->name, di.name, di.name_length, &dl);
+  const css_lmember dl = member_described(g, physical);
   GMARK_CSS_Value_Set * mapped = NULL;
   if (set && dl.logical != ml.logical) {
     status = css_algo_axis_remap(st, set, dl.logical != 0, dl.desc == 0, ml.logical != 0, ml.desc == 0, &mapped);
@@ -2245,10 +2250,7 @@ static void set_entry(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_
 /// `background-position-inline`), 0 if there is none.
 static GMARK_CSS_Property_Id physical_member_of_slot(const css_state * st, const css_group * g, size_t slot) {
   for (size_t k = 0; k < g->nmembers; k++) {
-    GMARK_CSS_Property_Info mi;
-    css_lmember ml;
-    gmark_css_registry_property_info(st->cc->registry, g->members[k], &mi);
-    css_logical_describe(g->name, mi.name, mi.name_length, &ml);
+    const css_lmember ml = g->described[k];
     if (!ml.logical && css_logical_slot_of(&ml, &st->style->flow) == slot) {
       return g->members[k];
     }
@@ -2261,20 +2263,14 @@ static GMARK_CSS_Status compute_group(css_state * st, GMARK_CSS_Property_Id id) 
   const css_pmeta * m = &st->cc->meta[id - 1];
   const css_group * g = &st->cc->groups[m->group];
   /* the slot of this member, and the winner among the members of that slot */
-  css_lmember lm;
-  GMARK_CSS_Property_Info info;
-  gmark_css_registry_property_info(st->cc->registry, id, &info);
-  css_logical_describe(g->name, info.name, info.name_length, &lm);
+  const css_lmember lm = member_described(g, id);
   const size_t slot = css_logical_slot_of(&lm, &st->style->flow);
   GMARK_CSS_Property_Id winner = 0;
   uint32_t win_eff = 0;
   bool win_all = false;
   for (size_t k = 0; k < g->nmembers; k++) {
     const GMARK_CSS_Property_Id member = g->members[k];
-    GMARK_CSS_Property_Info mi;
-    css_lmember ml;
-    gmark_css_registry_property_info(st->cc->registry, member, &mi);
-    css_logical_describe(g->name, mi.name, mi.name_length, &ml);
+    const css_lmember ml = g->described[k];
     if (css_logical_slot_of(&ml, &st->style->flow) != slot) {
       continue;
     }
@@ -2306,16 +2302,10 @@ static GMARK_CSS_Status compute_group(css_state * st, GMARK_CSS_Property_Id id) 
   if (status != GMARK_CSS_OK) {
     return status;
   }
-  css_lmember dl;
-  GMARK_CSS_Property_Info di;
-  gmark_css_registry_property_info(st->cc->registry, deciding, &di);
-  css_logical_describe(g->name, di.name, di.name_length, &dl);
+  const css_lmember dl = member_described(g, deciding);
   for (size_t k = 0; k < g->nmembers; k++) {
     const GMARK_CSS_Property_Id member = g->members[k];
-    GMARK_CSS_Property_Info mi;
-    css_lmember ml;
-    gmark_css_registry_property_info(st->cc->registry, member, &mi);
-    css_logical_describe(g->name, mi.name, mi.name_length, &ml);
+    const css_lmember ml = g->described[k];
     if (css_logical_slot_of(&ml, &st->style->flow) == slot && !st->done[member - 1]) {
       if (member != deciding) {
         const GMARK_CSS_Status cs = context_store(st, member, gmark_css_computed_declaration_context(st->style, deciding));

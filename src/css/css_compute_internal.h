@@ -166,6 +166,7 @@ typedef struct {
   size_t nmembers;
   GMARK_CSS_Property_Id members[8];
   GMARK_CSS_Property_Id physical[4];  ///< The physical member of each slot.
+  css_lmember described[8];           ///< What the name of each member says (css_logical_describe()), read once when the context is made.
 } css_group;
 
 struct GMARK_CSS_Compute_Context {
