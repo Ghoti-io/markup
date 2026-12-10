@@ -124,7 +124,11 @@ TEST_F(CssContainerFuzzSeeds, EverySeedHoldsEveryProperty) {
   }
   const double seconds = test_cpu::seconds() - start;
   RecordProperty("replay_seconds", std::to_string(seconds));
-  EXPECT_LT(seconds, 120.0) << files.size() << " seeds took " << seconds << " s";
+  // A known slow host (an emulator, Valgrind, a sanitizer) multiplies the bound, as the other seed replays do: under Valgrind the replay takes 90 to 155 s of the
+  // processor, which a fixed 120 s failed now and then.
+  const char * slow_env = std::getenv("GMARK_TEST_SLOWDOWN");
+  const double slow = slow_env && std::atof(slow_env) >= 1.0 && std::atof(slow_env) <= 1000.0 ? std::atof(slow_env) : 1.0;
+  EXPECT_LT(seconds, 60.0 * slow) << files.size() << " seeds took " << seconds << " s";
 }
 
 } // namespace
