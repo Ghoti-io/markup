@@ -1130,6 +1130,7 @@ TEST(CssSheetStyle, TheMarkerAsksItsParentStyleWhetherItIsAListItem) {
     const GMARK_CSS_Value * v = s ? gmark_css_computed_root(s, find(R(), "content")) : nullptr;
     /* a keyword says itself; anything else is the declared string, kept */
     const std::string out = !v ? std::string() : v->kind == GMARK_CSS_VAL_KEYWORD ? std::string(v->text.data, v->text.length) : std::string("kept");
+    gmark_css_selector_list_free(list);
     if (keep) {
       *keep = s;
     }
