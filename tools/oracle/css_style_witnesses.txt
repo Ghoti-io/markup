@@ -148,8 +148,9 @@ ser:A|B=C:d:attr : d = bogus	attribute-4	a25	d	light	OK="bogus"	OK=none
 ser:A|B=C:d:attr : d = m0 N l10 N	attribute-4	a20	d	light	OK="M0 0 L10 10"	OK=path("M 0 0 L 10 10")
 ser:A|B=C:d:attr : d = none	attribute-4	a23	d	light	OK="none"	OK=none
 ser:A|B=C:d:attr : d = path( S )	attribute-4	a24	d	light	OK="path('M0 0')"	OK=none
-ser:A|B=C:font-size:(empty)	fixture-inheritance	keywords	font-size	light	OK=19.2px	OK=18px
-ser:A|B=C:line-height:style : line-height : D	tree-72	e6	line-height	light	OK=38.4px	OK=36px
+ser:A|B=C:font-size:attr : font-size = smaller	tree-23	e10	font-size	light	OK=16.666667px	OK=16.6667px
+ser:A|B=C:font-size:style : font-size : calc( D + D )	tree-82	e4	font-size	light	OK=23.333333px	OK=23.3333px
+ser:A|B=C:font-size:style : font-size : smaller	tree-19	e8	font-size	light	OK=13.333333px	OK=13.3333px
 ser:A|B=C:line-height:style : line-height : N	tree-14	e9	line-height	light	OK=1.5	OK=39px
 ser:A|B=C:line-height:style : line-height : inherit	tree-63	e7	line-height	light	OK=1.5	OK=24px
 ser:A|B=C:stroke-miterlimit:attr : stroke-miterlimit = N	attribute-14	a12	stroke-miterlimit	light	OK=4	OK=0.5
@@ -240,7 +241,6 @@ support:chromium+firefox:flow-from	probe	probe	flow-from	light	OK=none	NO
 support:chromium+firefox:flow-into	probe	probe	flow-into	light	OK=none	NO
 support:chromium+firefox:footnote-display	probe	probe	footnote-display	light	OK=block	NO
 support:chromium+firefox:footnote-policy	probe	probe	footnote-policy	light	OK=auto	NO
-support:chromium+firefox:glyph-orientation-vertical	probe	probe	glyph-orientation-vertical	light	OK=auto	NO
 support:chromium+firefox:hanging-punctuation	probe	probe	hanging-punctuation	light	OK=none	NO
 support:chromium+firefox:hyphenate-limit-last	probe	probe	hyphenate-limit-last	light	OK=none	NO
 support:chromium+firefox:hyphenate-limit-lines	probe	probe	hyphenate-limit-lines	light	OK=no-limit	NO
@@ -317,6 +317,7 @@ support:chromium+firefox:text-emphasis-skip	probe	probe	text-emphasis-skip	light
 support:chromium+firefox:text-group-align	probe	probe	text-group-align	light	OK=none	NO
 support:chromium+firefox:voice-balance	probe	probe	voice-balance	light	OK=0	NO
 support:chromium+firefox:voice-duration	probe	probe	voice-duration	light	OK=auto	NO
+support:chromium+firefox:voice-family	probe	probe	voice-family	light	OK=neutral	NO
 support:chromium+firefox:voice-pitch	probe	probe	voice-pitch	light	OK=medium	NO
 support:chromium+firefox:voice-range	probe	probe	voice-range	light	OK=medium	NO
 support:chromium+firefox:voice-rate	probe	probe	voice-rate	light	OK=normal	NO
