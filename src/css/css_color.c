@@ -1426,6 +1426,11 @@ static inline double rnd(double x) {
 }
 
 void css_color_hsl_to_srgb(double h, double s, double l, double rgb[3]) {
+  /* The saturation and the lightness are not clamped to 0 up to 100% (Color 4), so they are held at the limit the writer keeps a
+     number in, as the whiteness and blackness of hwb() are: an infinite lightness gives infinity minus infinity, which is NaN. */
+  const double limit = 3.4028234663852886e38;
+  s = s > limit ? limit : (s < -limit ? -limit : s);
+  l = l > limit ? limit : (l < -limit ? -limit : l);
   h = normalize_hue(h);
   s = rnd(s / 100.0);
   l = rnd(l / 100.0);
@@ -1434,7 +1439,17 @@ void css_color_hsl_to_srgb(double h, double s, double l, double rgb[3]) {
   for (int i = 0; i < 3; i++) {
     const double k = css_math_fmod_exact(rnd(N[i] + rnd(h / 30.0)), 12.0);
     const double t = max2(-1.0, min2(min2(rnd(k - 3.0), rnd(9.0 - k)), 1.0));
-    rgb[i] = rnd(rnd(l - rnd(a * t)) * 255.0);
+    double v;
+    if (l >= 0.0 && l <= 1.0) {
+      v = rnd(l - rnd(a * t));
+    }
+    else {
+      /* l - s * min(l, 1 - l) * t without the cancellation of two large terms: outside 0 to 1 the lightness is the larger term,
+         and l - s * (1 - l) * t is l * (1 + s * t) - s * t, exactly 1 when s * t is -1 however large l is */
+      const double st = rnd(s * t);
+      v = l < 0.0 ? rnd(l * rnd(1.0 - st)) : rnd(rnd(l * rnd(1.0 + st)) - st);
+    }
+    rgb[i] = rnd(v * 255.0);
   }
 }
 

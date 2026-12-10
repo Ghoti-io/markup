@@ -236,4 +236,12 @@ TEST(CssColorMix, TheWorkOfANestedMixIsLinearAndTheDepthIsNotTheStacks) {
   EXPECT_GE(work[2], work[1] * 3 / 2);
 }
 
+/* hsl() mixed in sRGB is converted with its lightness unclamped (Color 4): at 1e300 and 100% saturation the red channel is exactly 1 (l + (1 - l)), which the
+   subtraction of two terms of 1e298 lost to 0 before; the other two channels are far past 1, as the unclamped lightness makes them. */
+TEST(CssColorMix, AnHslLightnessFarPastOneKeepsTheChannelThatIsExactlyOne) {
+  const std::string got = bg("color-mix(in srgb, hsl(0 100% 1e300) 50%, black)");
+  EXPECT_EQ(got.rfind("color(srgb 0.5 ", 0), 0u) << got;
+  EXPECT_EQ(got.find("nan"), std::string::npos) << got;
+}
+
 } // namespace

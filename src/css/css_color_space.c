@@ -190,10 +190,20 @@ static void from_polar(const double in[3], double out[3]) {
 
 /* ---- HSL and HWB (through sRGB) ------------------------------------------------------------------------------ */
 
-/* Color 4, "HSL to sRGB": hue in degrees, saturation and lightness as numbers 0 to 100 here (the channel's reference range), converted to fractions. */
+/* A percentage past the range of a number is a number the writer clamps (3.4028234663852886e38, css_serialize.c), and a color that is written and read again has to be
+   the color it was: the whiteness and the blackness are not clamped to 0 up to 100% (Color 4), so an infinite one is held at the limit before they are divided;
+   so are the saturation and the lightness of hsl(). */
+#define HWB_LIMIT 3.4028234663852886e38
+static double hwb_limit(double v) {
+  return v > HWB_LIMIT ? HWB_LIMIT : (v < -HWB_LIMIT ? -HWB_LIMIT : v);
+}
+
+/* Color 4, "HSL to sRGB": hue in degrees, saturation and lightness as numbers 0 to 100 here (the channel's reference range), converted to fractions.
+   Outside 0 to 1 the lightness is the larger term, and l - s * min(l, 1 - l) * t is computed as l * (1 - s * t) or l * (1 + s * t) - s * t, so that two large
+   terms do not cancel (exactly 1 when s * t is -1 however large l is); css_color_hsl_to_srgb() is the same rule. */
 static void hsl_to_srgb(const double in[3], double out[3]) {
   const double h = norm_hue(in[0]);
-  const double s = in[1] / 100.0, l = in[2] / 100.0;
+  const double s = hwb_limit(in[1]) / 100.0, l = hwb_limit(in[2]) / 100.0;
   const double a = s * (l < 1.0 - l ? l : 1.0 - l);
   for (int k = 0; k < 3; k++) {
     const double n = k == 0 ? 0.0 : (k == 1 ? 8.0 : 4.0);
@@ -202,7 +212,13 @@ static void hsl_to_srgb(const double in[3], double out[3]) {
     double t = m1 < m2 ? m1 : m2;
     t = t < 1.0 ? t : 1.0;
     t = t > -1.0 ? t : -1.0;
-    out[k] = l - a * t;
+    if (l >= 0.0 && l <= 1.0) {
+      out[k] = l - a * t;
+    }
+    else {
+      const double st = s * t;
+      out[k] = l < 0.0 ? l * (1.0 - st) : l * (1.0 + st) - st;
+    }
   }
 }
 
@@ -238,13 +254,6 @@ static void srgb_to_hsl(const double in[3], double out[3]) {
   out[0] = norm_hue(hue);
   out[1] = sat * 100.0;
   out[2] = light * 100.0;
-}
-
-/* A percentage past the range of a number is a number the writer clamps (3.4028234663852886e38, css_serialize.c), and a color that is written and read again has to be
-   the color it was: the whiteness and the blackness are not clamped to 0 up to 100% (Color 4), so an infinite one is held at the limit before they are divided. */
-#define HWB_LIMIT 3.4028234663852886e38
-static double hwb_limit(double v) {
-  return v > HWB_LIMIT ? HWB_LIMIT : (v < -HWB_LIMIT ? -HWB_LIMIT : v);
 }
 
 static void hwb_to_srgb(const double in[3], double out[3]) {

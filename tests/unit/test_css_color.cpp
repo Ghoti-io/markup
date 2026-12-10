@@ -248,6 +248,15 @@ TEST(CssColorHsl, HuesAreNormalizedAndSaturationBelowZeroIsZero) {
       {"hsl(120 30 50)", "rgb(89, 166, 89)"}, {"hsl(120 30% 50)", "rgb(89, 166, 89)"}});
 }
 
+/* The lightness of hsl() is not clamped (Color 4), so one past the range of a double (2e350) is held at the limit the writer keeps a number in, as an infinite
+   whiteness is, and a large one is computed without the cancellation of two large terms: each is white, as calc(infinity) is. Before, 2e350 came out as NaN in the
+   green channel (written as rgb(255, 0, 255)) and 1e300 at 100% saturation lost its red channel to the cancellation (rgb(0, 255, 255)). */
+TEST(CssColorHsl, ALightnessPastAnyRangeIsWhiteOrBlack) {
+  check({{"hsl(120 50% 2e350)", "rgb(255, 255, 255)"}, {"hsl(calc(60 * 2) 50% 2e350/ calc(0.5))", "rgba(255, 255, 255, 0.5)"}, {"hsl(0 0% 2e350)", "rgb(255, 255, 255)"},
+      {"hsl(0 100% 1e300)", "rgb(255, 255, 255)"}, {"hsl(120 50% calc(infinity))", "rgb(255, 255, 255)"}, {"hsl(0 100% -2e350)", "rgb(0, 0, 0)"},
+      {"hsl(0 50% -1e300)", "rgb(0, 0, 0)"}, {"hsl(90 2e350 50%)", "rgb(128, 255, 0)"}});
+}
+
 TEST(CssColorHsl, TheLegacySyntaxNeedsPercentagesAndTheModernOneKeepsNoneInHsl) {
   check({{"hsl(120, 30, 50)", "invalid"}, {"hsl(120, 30%, 50)", "invalid"}, {"hsl(120, none, 50%)", "invalid"}, {"hsl(none 100% 50%)", "hsl(none 100% 50%)"},
       {"hsl(120 none 50)", "hsl(120 none 50%)"}, {"hsl(120 30 none / 0.5)", "hsl(120 30% none / 0.5)"}, {"hsl(none none none / none)", "hsl(none none none / none)"},
