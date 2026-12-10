@@ -322,3 +322,5 @@ support:chromium+firefox:nav-up	nav-up	initial	OK=initial	NO
 support:chromium+firefox:voice-pitch	voice-pitch	initial	OK=initial	NO
 support:chromium+firefox:voice-range	voice-range	initial	OK=initial	NO
 support:chromium+firefox:voice-volume	voice-volume	initial	OK=initial	NO
+support:chromium+firefox:glyph-orientation-vertical	glyph-orientation-vertical	initial	OK=initial	NO
+support:chromium+firefox:voice-family	voice-family	initial	OK=initial	NO
