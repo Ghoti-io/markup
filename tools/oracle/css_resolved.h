@@ -223,8 +223,9 @@ inline std::string current_color_text(const GMARK_CSS_Registry * registry, const
   if (!color || color == target) {
     return std::string();
   }
+  /* the used value of `color`, not its computed one: that is `currentcolor` itself when the declaration said so (Color 4), and the color it stands for is the inherited one */
   const GMARK_CSS_Value_Set * set = nullptr;
-  if (gmark_css_computed_get(style, color, &set, nullptr) != GMARK_CSS_OK) {
+  if (gmark_css_computed_used_color(style, &set) != GMARK_CSS_OK || !set) {
     return std::string();
   }
   const GMARK_CSS_Value * root = gmark_css_value_set_root(set);
@@ -313,7 +314,15 @@ inline GMARK_CSS_Status read(const GMARK_CSS_Registry * registry, const GMARK_CS
       return st;
     }
     const GMARK_CSS_Value * root = gmark_css_value_set_root(set);
-    std::string text = resolved(std::string(t.name, t.name_length), root, serialize(root), current_color_text(registry, style, target));
+    const std::string name(t.name, t.name_length);
+    if (name == "color" && serialize(root) == "currentcolor") {
+      /* `color: currentcolor` computes to the keyword (Color 4), and the resolved value of `color` is its used value, the inherited color */
+      const GMARK_CSS_Value_Set * used = nullptr;
+      if (gmark_css_computed_used_color(style, &used) == GMARK_CSS_OK && used) {
+        root = gmark_css_value_set_root(used);
+      }
+    }
+    std::string text = resolved(name, root, serialize(root), current_color_text(registry, style, target));
     if (!canonical_off()) {
       /* CSSOM writes a resolved value in the shortest form its property's serialization rules give (`scale: 1`, `rotate: 0deg`), which is what the library does for a specified one */
       GMARK_CSS_Property_Value pv;

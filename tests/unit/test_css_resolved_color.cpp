@@ -83,3 +83,13 @@ TEST(CssResolvedColor, CurrentcolorAloneAndInAnImageIsTheElementsColor) {
 TEST(CssResolvedColor, TheColorPropertyItself) {
   EXPECT_EQ(resolved_of("color: rgb(0, 255, 0)", "color: color-mix(in srgb, currentcolor, blue)", "color"), "color(srgb 0 0.5 0.5)");
 }
+
+// `color: currentcolor` computes to the keyword (Color 4, "The currentcolor keyword computes to itself"), and its resolved value is the used one, the inherited
+// color; a `currentcolor` in another property of that element is that color too, not the keyword again.
+TEST(CssResolvedColor, AColorThatIsCurrentcolorResolvesToTheInheritedColor) {
+  const std::string parent = "color: rgb(128, 0, 128)";
+  EXPECT_EQ(resolved_of(parent, "color: currentcolor", "color"), "rgb(128, 0, 128)");
+  EXPECT_EQ(resolved_of(parent, "color: currentcolor; background-color: currentcolor", "background-color"), "rgb(128, 0, 128)");
+  EXPECT_EQ(resolved_of(parent, "color: currentcolor; border-top-color: color-mix(in srgb, currentcolor 50%, rgb(0, 128, 0))", "border-top-color"),
+      "color(srgb 0.25098 0.25098 0.25098)");
+}
