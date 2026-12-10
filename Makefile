@@ -2618,15 +2618,15 @@ conformance-css-values: $(CONFORMANCE_LIB)
 # tools/css/UNEXTRACTED, the properties the pin does not have are CSS_PROPERTY_ABSENT, and the depth ledger's wpt column is regenerated
 # from the scored set. The scoring half is in check-conformance-vectors; this target adds the controls (the gate made to fail on
 # purpose, and the library built with a rule undone: tools/conformance/CSS_PROPERTY_PLANTS).
-CSS_PROPERTY_FLOOR := CSS_PROPERTY_MIN_SCORED=9301 CSS_PROPERTY_MAX_DEFECTS=0
+CSS_PROPERTY_FLOOR := CSS_PROPERTY_MIN_SCORED=9799 CSS_PROPERTY_MAX_DEFECTS=0
 
 # The computed-value gate: the `test_computed_value` calls of the pinned web-platform-tests pages, asked of this library in the document each page builds (tools/css/extract-wpt-
 # computed-pages.py) with the page's rules that need no selector matching, as the browsers resolve a computed value (tools/oracle/css_resolved.h). Every scored case passes or is
 # listed (tools/conformance/CSS_COMPUTED_EXCEPTIONS with a sentence of the served text, CSS_COMPUTED_DEFECTS with an owner under a ceiling that only goes down), every page that is not
 # scored is listed (UNSCORED_COMPUTED), and the gate is made to fail (--controls). tools/conformance/run-css-computed.sh --regenerate writes the lists.
-CSS_COMPUTED_FLOOR := CSS_COMPUTED_MIN_SCORED=4532 CSS_COMPUTED_MAX_DEFECTS=0
-CSS_CONDITIONS_FLOOR := CSS_CONDITIONS_MIN_SCORED=240
-CSS_CSSOM_FLOOR := CSS_CSSOM_MIN_SCORED=417 CSS_CSSOM_MIN_PAGES=97 CSS_CSSOM_MAX_DEFECTS=0 CSS_CSSOM_MIN_FRACTION=5455 \
+CSS_COMPUTED_FLOOR := CSS_COMPUTED_MIN_SCORED=4758 CSS_COMPUTED_MAX_DEFECTS=0
+CSS_CONDITIONS_FLOOR := CSS_CONDITIONS_MIN_SCORED=258
+CSS_CSSOM_FLOOR := CSS_CSSOM_MIN_SCORED=417 CSS_CSSOM_MIN_PAGES=97 CSS_CSSOM_MAX_DEFECTS=0 CSS_CSSOM_MIN_FRACTION=5458 \
 	CSS_CSSOM_SCRIPT_MIN_SCORED=21887 CSS_CSSOM_SCRIPT_MIN_PAGES=1206 CSS_CSSOM_SCRIPT_MAX_DEFECTS=0 CSS_CSSOM_SCRIPT_MAX_LAYOUT=878 CSS_CSSOM_SCRIPT_MAX_TIMELINE=0 CSS_CSSOM_SCRIPT_MAX_UA=1
 # css-values/attr-container-style-query.html#0 passes since the value of a style() query is computed with an element, so attr() in it reads one: the user-agent-sheet ceiling goes DOWN from 2 to 1.
 # What moved with the inheritance of a details' content from ::details-content: css-shadow/slotted-user-agent-part-invalidation.html#0 passes, so the user-agent-sheet ceiling goes DOWN from 3 to 2.
