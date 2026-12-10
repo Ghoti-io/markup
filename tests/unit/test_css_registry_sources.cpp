@@ -70,7 +70,7 @@ std::vector<Pinned> read_pin() {
     }
     GTEXT_JSON_Error err;
     memset(&err, 0, sizeof(err));
-    GTEXT_JSON_Value * root = gtext_json_parse_file(entry.path().c_str(), nullptr, &err);
+    GTEXT_JSON_Value * root = gtext_json_parse_file(entry.path().string().c_str(), nullptr, &err);
     EXPECT_NE(root, nullptr) << entry.path();
     if (!root) {
       continue;

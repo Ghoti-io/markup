@@ -55,8 +55,8 @@ using rd::reads_anything;
 
 namespace {
 
-constexpr uint32_t SIZE = GMARK_CSS_CONTAINER_READ_SIZE, SCROLL = GMARK_CSS_CONTAINER_READ_SCROLL_STATE, STYLE = GMARK_CSS_CONTAINER_READ_STYLE, UNIT = GMARK_CSS_CONTAINER_READ_UNIT,
-                  ANCHORED = GMARK_CSS_CONTAINER_READ_ANCHORED, UNNAMED = GMARK_CSS_CONTAINER_READ_UNNAMED;
+constexpr uint32_t READ_SIZE = GMARK_CSS_CONTAINER_READ_SIZE, READ_SCROLL = GMARK_CSS_CONTAINER_READ_SCROLL_STATE, READ_STYLE = GMARK_CSS_CONTAINER_READ_STYLE, READ_UNIT = GMARK_CSS_CONTAINER_READ_UNIT,
+                  READ_ANCHORED = GMARK_CSS_CONTAINER_READ_ANCHORED, READ_UNNAMED = GMARK_CSS_CONTAINER_READ_UNNAMED;
 
 /// A container `c` (a `size` container with a box) that holds the leaf `l`.
 struct Basic {
@@ -82,23 +82,23 @@ struct Basic {
 TEST(CssContainerReads, EachKindOfReadIsKeptApartFromTheOthers) {
   // The triggers differ: a size change makes size features and units stale, a scroll change the scroll-state, a style change the style queries (the plan's "kept apart by the kind of read").
   Basic size("@container (min-width: 100px) { #l { color: green } }");
-  EXPECT_EQ(kinds_of(size.d.lines(), size.l, size.c), SIZE) << lines_text(size.d.lines());
+  EXPECT_EQ(kinds_of(size.d.lines(), size.l, size.c), READ_SIZE) << lines_text(size.d.lines());
   Basic scroll("@container scroll-state(stuck: top) { #l { color: green } }", "container-type: scroll-state");
   scroll.d.scroll[scroll.c] = {};
   scroll.d.build();
   ASSERT_EQ(scroll.d.compute_all(), GMARK_CSS_OK);
-  EXPECT_EQ(kinds_of(scroll.d.lines(), scroll.l, scroll.c), SCROLL) << lines_text(scroll.d.lines());
+  EXPECT_EQ(kinds_of(scroll.d.lines(), scroll.l, scroll.c), READ_SCROLL) << lines_text(scroll.d.lines());
   Basic style("@container style(--v: 1) { #l { color: green } }");
-  EXPECT_EQ(kinds_of(style.d.lines(), style.l, style.c), STYLE) << lines_text(style.d.lines());
+  EXPECT_EQ(kinds_of(style.d.lines(), style.l, style.c), READ_STYLE) << lines_text(style.d.lines());
   Basic unit("#l { width: 10cqw }");
-  EXPECT_EQ(kinds_of(unit.d.lines(), unit.l, unit.c), UNIT) << lines_text(unit.d.lines());
+  EXPECT_EQ(kinds_of(unit.d.lines(), unit.l, unit.c), READ_UNIT) << lines_text(unit.d.lines());
   EXPECT_EQ(unit.d.get(unit.l, "width"), "30px");
   Basic both("@container (min-width: 1px) and style(--v: 1) { #l { color: green } }");
-  EXPECT_EQ(kinds_of(both.d.lines(), both.l, both.c), SIZE | STYLE) << "a condition of two kinds reads its container in both ways";
+  EXPECT_EQ(kinds_of(both.d.lines(), both.l, both.c), READ_SIZE | READ_STYLE) << "a condition of two kinds reads its container in both ways";
   Basic anchored("@container anchored(fallback: none) { #l { color: green } }", "container-type: anchored");
-  EXPECT_EQ(kinds_of(anchored.d.lines(), anchored.l, anchored.c), ANCHORED) << lines_text(anchored.d.lines());
+  EXPECT_EQ(kinds_of(anchored.d.lines(), anchored.l, anchored.c), READ_ANCHORED) << lines_text(anchored.d.lines());
   Basic joined("@container (min-width: 1px) { #l { color: green } } #l { width: 1cqw }");
-  EXPECT_EQ(kinds_of(joined.d.lines(), joined.l, joined.c), SIZE | UNIT) << "one line for the element and the container, the kinds joined";
+  EXPECT_EQ(kinds_of(joined.d.lines(), joined.l, joined.c), READ_SIZE | READ_UNIT) << "one line for the element and the container, the kinds joined";
   EXPECT_EQ(joined.d.lines().size(), 1u);
 }
 
@@ -106,18 +106,18 @@ TEST(CssContainerReads, AConditionThatFailedIsADependencyToo) {
   // The report is made at the read of the container, not at the match: `(min-width: 400px)` on a 300px container is false, and it depends on the size exactly as a true one does.
   Basic b("@container (min-width: 400px) { #l { color: green } }");
   EXPECT_NE(b.d.get(b.l, "color"), "rgb(0, 128, 0)");
-  EXPECT_EQ(kinds_of(b.d.lines(), b.l, b.c), SIZE) << lines_text(b.d.lines());
+  EXPECT_EQ(kinds_of(b.d.lines(), b.l, b.c), READ_SIZE) << lines_text(b.d.lines());
   Basic t("@container (min-width: 100px) { #l { color: green } }");
   EXPECT_EQ(t.d.get(t.l, "color"), "rgb(0, 128, 0)");
-  EXPECT_EQ(kinds_of(t.d.lines(), t.l, t.c), SIZE);
+  EXPECT_EQ(kinds_of(t.d.lines(), t.l, t.c), READ_SIZE);
   Basic st("@container style(--v: 2) { #l { color: green } }");
-  EXPECT_EQ(kinds_of(st.d.lines(), st.l, st.c), STYLE) << "a style() that is false is a read of the container's style";
+  EXPECT_EQ(kinds_of(st.d.lines(), st.l, st.c), READ_STYLE) << "a style() that is false is a read of the container's style";
   Basic unknown_box("@container (min-width: 400px) { #l { color: green } }");
   unknown_box.d.boxes.clear();
   unknown_box.d.free_styles();
   gmark_css_condition_call_reset(&unknown_box.d.call);
   ASSERT_EQ(unknown_box.d.compute_all(), GMARK_CSS_OK);
-  EXPECT_EQ(kinds_of(unknown_box.d.lines(), unknown_box.l, unknown_box.c), SIZE) << "a container with no principal box answers unknown, and its size is still what the element reads";
+  EXPECT_EQ(kinds_of(unknown_box.d.lines(), unknown_box.l, unknown_box.c), READ_SIZE) << "a container with no principal box answers unknown, and its size is still what the element reads";
 }
 
 TEST(CssContainerReads, AnElementAnsweredFromTheMemoReadsTheContainerToo) {
@@ -134,7 +134,7 @@ TEST(CssContainerReads, AnElementAnsweredFromTheMemoReadsTheContainerToo) {
   d.build();
   ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
   for (int l : leaves) {
-    EXPECT_EQ(kinds_of(d.lines(), l, c), SIZE) << "leaf " << l << "\n" << lines_text(d.lines());
+    EXPECT_EQ(kinds_of(d.lines(), l, c), READ_SIZE) << "leaf " << l << "\n" << lines_text(d.lines());
   }
   EXPECT_GT(d.call.container_hits + d.call.container_evaluations, 0u);
   EXPECT_EQ(d.call.container_evaluations, 1u) << "the first leaf evaluates the condition; the rest are answered from the memo";
@@ -200,8 +200,8 @@ TEST(CssContainerReads, TheContainerIsNamedNotOnlyTheFact) {
   d.sheets = {{"@container (min-width: 1px) { #l { color: green } } @container a (min-height: 1px) { #l { background-color: blue } }"}};
   d.build();
   ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
-  EXPECT_EQ(kinds_of(d.lines(), l, inner), SIZE);
-  EXPECT_EQ(kinds_of(d.lines(), l, outer), SIZE) << "the named query passes over the unnamed inner container\n" << lines_text(d.lines());
+  EXPECT_EQ(kinds_of(d.lines(), l, inner), READ_SIZE);
+  EXPECT_EQ(kinds_of(d.lines(), l, outer), READ_SIZE) << "the named query passes over the unnamed inner container\n" << lines_text(d.lines());
   EXPECT_EQ(d.lines().size(), 2u) << lines_text(d.lines());
 }
 
@@ -217,8 +217,8 @@ TEST(CssContainerReads, ANestedConditionReadsTheContainerOfEachLevelAndAListEach
   d.sheets = {{"@container b (min-width: 1px) { @container a (min-width: 1px) { #l { color: green } } } @container a (min-width: 9000px), b (min-height: 9000px) { #l { margin-top: 1px } }"}};
   d.build();
   ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
-  EXPECT_EQ(kinds_of(d.lines(), l, inner), SIZE);
-  EXPECT_EQ(kinds_of(d.lines(), l, outer), SIZE);
+  EXPECT_EQ(kinds_of(d.lines(), l, inner), READ_SIZE);
+  EXPECT_EQ(kinds_of(d.lines(), l, outer), READ_SIZE);
   EXPECT_EQ(d.get(l, "color"), "rgb(0, 128, 0)");
   EXPECT_NE(d.get(l, "margin-top"), "1px") << "both conditions of the list are false, and each is a read of its own container";
 }
@@ -230,7 +230,7 @@ TEST(CssContainerReads, AUnitIsAReadWhereItResolvesToALength) {
   Basic b("#l { width: 10cqw; height: 10cqh; margin-left: calc(5cqi + 1px); padding-left: 1cqmin; padding-top: 1cqmax }");
   EXPECT_EQ(b.d.get(b.l, "width"), "30px");
   EXPECT_EQ(b.d.get(b.l, "height"), "20px");
-  EXPECT_EQ(kinds_of(b.d.lines(), b.l, b.c), UNIT);
+  EXPECT_EQ(kinds_of(b.d.lines(), b.l, b.c), READ_UNIT);
   EXPECT_EQ(b.d.lines().size(), 1u) << lines_text(b.d.lines());
 }
 
@@ -253,10 +253,10 @@ TEST(CssContainerReads, ARegisteredLengthPropertyReadsWhereItIsComputedAndAnUnre
   EXPECT_EQ(d.get_custom(b, "--ilen"), "30px") << "inherited as a computed length";
   EXPECT_EQ(d.get(u, "margin-left"), "30px");
   EXPECT_EQ(d.get_custom(r, "--len"), "10px");
-  EXPECT_EQ(kinds_of(d.lines(), a, c), UNIT) << "a registered <length> computes the unit where it is declared";
+  EXPECT_EQ(kinds_of(d.lines(), a, c), READ_UNIT) << "a registered <length> computes the unit where it is declared";
   EXPECT_FALSE(reads_anything(d.lines(), b)) << "an element that inherits a computed length reads nothing\n" << lines_text(d.lines());
-  EXPECT_EQ(kinds_of(d.lines(), u, c), UNIT) << "the element that substitutes an unregistered property reads";
-  EXPECT_EQ(kinds_of(d.lines(), r, c), UNIT);
+  EXPECT_EQ(kinds_of(d.lines(), u, c), READ_UNIT) << "the element that substitutes an unregistered property reads";
+  EXPECT_EQ(kinds_of(d.lines(), r, c), READ_UNIT);
   Doc e;
   e.properties.clear();
   const int ec = e.add(0, "div", "c");
@@ -290,7 +290,7 @@ TEST(CssContainerReads, AUnitWithNoContainerFallsBackToTheSmallViewportAndReadsN
   ASSERT_EQ(e.compute_all(), GMARK_CSS_OK);
   EXPECT_EQ(e.get(m, "width"), "30px");
   EXPECT_EQ(e.get(m, "height"), "80px");
-  EXPECT_EQ(kinds_of(e.lines(), m, c), UNIT) << "the inline axis is read, the block axis is not a read of any container";
+  EXPECT_EQ(kinds_of(e.lines(), m, c), READ_UNIT) << "the inline axis is read, the block axis is not a read of any container";
 }
 
 TEST(CssContainerReads, ASizeFeatureThatHasACqUnitReadsTheContainersOwnQueryContainerToo) {
@@ -310,8 +310,8 @@ TEST(CssContainerReads, ASizeFeatureThatHasACqUnitReadsTheContainersOwnQueryCont
   d.build();
   ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
   for (int l : leaves) {
-    EXPECT_EQ(kinds_of(d.lines(), l, b), SIZE) << lines_text(d.lines());
-    EXPECT_EQ(kinds_of(d.lines(), l, a), UNIT) << "leaf " << l << " reads the outer container through the unit of the feature\n" << lines_text(d.lines());
+    EXPECT_EQ(kinds_of(d.lines(), l, b), READ_SIZE) << lines_text(d.lines());
+    EXPECT_EQ(kinds_of(d.lines(), l, a), READ_UNIT) << "leaf " << l << " reads the outer container through the unit of the feature\n" << lines_text(d.lines());
   }
   EXPECT_EQ(d.get(leaves[0], "color"), "rgb(255, 0, 0)") << "400 is less than 500";
 }
@@ -331,8 +331,8 @@ TEST(CssContainerReads, AStyleQueryWithAWideKeywordReadsTheContainersParentToo) 
   d.build();
   ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
   for (int l : leaves) {
-    EXPECT_EQ(kinds_of(d.lines(), l, c), STYLE);
-    EXPECT_EQ(kinds_of(d.lines(), l, p), STYLE) << "leaf " << l << "\n" << lines_text(d.lines());
+    EXPECT_EQ(kinds_of(d.lines(), l, c), READ_STYLE);
+    EXPECT_EQ(kinds_of(d.lines(), l, p), READ_STYLE) << "leaf " << l << "\n" << lines_text(d.lines());
   }
   Doc e;
   const int ep = e.add(0, "div", "p");
@@ -342,7 +342,7 @@ TEST(CssContainerReads, AStyleQueryWithAWideKeywordReadsTheContainersParentToo) 
   e.sheets = {{"@container style(--v: 1) { #l { margin-left: 1px } }"}};
   e.build();
   ASSERT_EQ(e.compute_all(), GMARK_CSS_OK);
-  EXPECT_EQ(kinds_of(e.lines(), el, ec), STYLE);
+  EXPECT_EQ(kinds_of(e.lines(), el, ec), READ_STYLE);
   EXPECT_EQ(kinds_of(e.lines(), el, ep), 0u) << "without a CSS-wide keyword the parent is not read\n" << lines_text(e.lines());
 }
 
@@ -363,9 +363,9 @@ TEST(CssContainerReads, APseudoElementIsReportedOnItsElementOncePerPseudoElement
   d.build();
   ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
   const Lines l = d.lines();
-  EXPECT_EQ(kinds_of(l, c, c, "::before"), SIZE) << "the container of ::before is its originating element\n" << lines_text(l);
-  EXPECT_EQ(kinds_of(l, c, o, "::after"), SIZE) << "an inline-size container does not accept a height feature: the outer size container is the one read\n" << lines_text(l);
-  EXPECT_EQ(kinds_of(l, c, o, ""), SIZE) << "an element is never its own container, and its own rule reads the outer one";
+  EXPECT_EQ(kinds_of(l, c, c, "::before"), READ_SIZE) << "the container of ::before is its originating element\n" << lines_text(l);
+  EXPECT_EQ(kinds_of(l, c, o, "::after"), READ_SIZE) << "an inline-size container does not accept a height feature: the outer size container is the one read\n" << lines_text(l);
+  EXPECT_EQ(kinds_of(l, c, o, ""), READ_SIZE) << "an element is never its own container, and its own rule reads the outer one";
   EXPECT_EQ(kinds_of(l, c, c, ""), 0u);
   EXPECT_EQ(kinds_of(l, c, o, "::before"), 0u);
 }
@@ -388,7 +388,7 @@ TEST(CssContainerReads, TheContainerOfAnElementIsFoundUpTheFlatTree) {
     d.sheets = {{"@container (min-width: 1px) { #i { color: green } }"}};
     d.build();
     ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
-    EXPECT_EQ(kinds_of(d.lines(), light, flat ? box : h), SIZE) << "flat=" << flat << "\n" << lines_text(d.lines());
+    EXPECT_EQ(kinds_of(d.lines(), light, flat ? box : h), READ_SIZE) << "flat=" << flat << "\n" << lines_text(d.lines());
     EXPECT_EQ(kinds_of(d.lines(), light, flat ? h : box), 0u);
   }
 }
@@ -409,7 +409,7 @@ TEST(CssContainerReads, ASlottedRuleOfAShadowTreeFindsItsContainerUpTheFlatTree)
   d.build();
   ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
   EXPECT_EQ(d.get(light, "color"), "rgb(0, 128, 0)");
-  EXPECT_EQ(kinds_of(d.lines(), light, box), SIZE) << lines_text(d.lines());
+  EXPECT_EQ(kinds_of(d.lines(), light, box), READ_SIZE) << lines_text(d.lines());
   EXPECT_EQ(kinds_of(d.lines(), light, h), 0u);
 }
 
@@ -431,19 +431,19 @@ TEST(CssContainerReads, AContainerLengthCallbackThatIsNotTheLibrarysAnswerIsRepo
     EXPECT_EQ(d.get(l, "width"), "30px") << static_cast<int>(mode);
     const Lines lines = d.lines();
     if (mode == Units::Custom) {
-      EXPECT_EQ(kinds_of(lines, l, -1), UNIT | UNNAMED) << lines_text(lines);
+      EXPECT_EQ(kinds_of(lines, l, -1), READ_UNIT | READ_UNNAMED) << lines_text(lines);
       EXPECT_EQ(kinds_of(lines, l, c), 0u);
       // every kind that was asked of any container reaches it, whatever the container
       size_t seen = 0;
       auto count = [](void * u, const GMARK_CSS_Container_Read *) { ++*static_cast<size_t *>(u); return true; };
-      ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(99), GMARK_CSS_CONTAINER_NO_PSEUDO, UNIT, count, &seen), GMARK_CSS_OK);
+      ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(99), GMARK_CSS_CONTAINER_NO_PSEUDO, READ_UNIT, count, &seen), GMARK_CSS_OK);
       EXPECT_EQ(seen, 1u);
       seen = 0;
-      ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(99), GMARK_CSS_CONTAINER_NO_PSEUDO, SIZE | SCROLL, count, &seen), GMARK_CSS_OK);
+      ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(99), GMARK_CSS_CONTAINER_NO_PSEUDO, READ_SIZE | READ_SCROLL, count, &seen), GMARK_CSS_OK);
       EXPECT_EQ(seen, 0u) << "the unnamed read is of the kinds it names";
     }
     else {
-      EXPECT_EQ(kinds_of(lines, l, c), UNIT) << "mode " << static_cast<int>(mode) << "\n" << lines_text(lines);
+      EXPECT_EQ(kinds_of(lines, l, c), READ_UNIT) << "mode " << static_cast<int>(mode) << "\n" << lines_text(lines);
       EXPECT_EQ(kinds_of(lines, l, -1), 0u);
     }
   }
@@ -464,12 +464,12 @@ TEST(CssContainerReads, AContainerConditionOfAFunctionBodyIsReadByTheElementTheF
     ASSERT_EQ(d.compute_all(), GMARK_CSS_OK) << d.last_detail;
     const Lines lines = d.lines();
     if (mode == Units::Custom) {
-      EXPECT_EQ(kinds_of(lines, l, -1) & UNNAMED, UNNAMED) << lines_text(lines);
-      EXPECT_EQ(kinds_of(lines, l, -1) & (SIZE | SCROLL | STYLE | ANCHORED), SIZE | SCROLL | STYLE | ANCHORED) << "a condition callback of the caller may have read any kind";
+      EXPECT_EQ(kinds_of(lines, l, -1) & READ_UNNAMED, READ_UNNAMED) << lines_text(lines);
+      EXPECT_EQ(kinds_of(lines, l, -1) & (READ_SIZE | READ_SCROLL | READ_STYLE | READ_ANCHORED), READ_SIZE | READ_SCROLL | READ_STYLE | READ_ANCHORED) << "a condition callback of the caller may have read any kind";
     }
     else {
       EXPECT_EQ(d.get(l, "margin-left"), "2px") << static_cast<int>(mode);
-      EXPECT_EQ(kinds_of(lines, l, c), SIZE) << "mode " << static_cast<int>(mode) << "\n" << lines_text(lines);
+      EXPECT_EQ(kinds_of(lines, l, c), READ_SIZE) << "mode " << static_cast<int>(mode) << "\n" << lines_text(lines);
     }
   }
 }
@@ -487,7 +487,7 @@ TEST(CssContainerReads, ANamedStyleContainerFarAboveTheReaderIsReadByIt) {
   d.pseudos.clear();
   d.build();
   ASSERT_EQ(d.compute_all(), GMARK_CSS_OK) << d.last_detail;
-  EXPECT_EQ(kinds_of(d.lines(), l, c), STYLE) << lines_text(d.lines());
+  EXPECT_EQ(kinds_of(d.lines(), l, c), READ_STYLE) << lines_text(d.lines());
   EXPECT_EQ(kinds_of(d.lines(), l, mid), 0u);
   EXPECT_EQ(d.get_custom(c, "--w"), "1");
   EXPECT_EQ(d.get_custom(mid, "--w"), "-") << "--w does not inherit";
@@ -574,17 +574,17 @@ TEST(CssContainerReads, TheReadersOfAContainerAreFoundByContainerAndKind) {
     return out;
   };
   using V = std::vector<std::pair<int, uint32_t>>;
-  EXPECT_EQ(readers(b, SIZE), (V{{x, SIZE | UNIT}})) << "x reads b's size by the feature (and its unit: the line holds the kinds joined)";
-  EXPECT_EQ(readers(b, STYLE), (V{{y, UNIT | STYLE}}));
-  EXPECT_EQ(readers(b, UNIT), (V{{x, SIZE | UNIT}, {y, UNIT | STYLE}}));
-  EXPECT_EQ(readers(b, SCROLL), V{}) << "nothing reads b's scroll-state";
-  EXPECT_EQ(readers(a, SIZE | UNIT | STYLE), (V{})) << "b is the container of both";
-  EXPECT_EQ(readers(b, SIZE | STYLE | UNIT).size(), 2u);
+  EXPECT_EQ(readers(b, READ_SIZE), (V{{x, READ_SIZE | READ_UNIT}})) << "x reads b's size by the feature (and its unit: the line holds the kinds joined)";
+  EXPECT_EQ(readers(b, READ_STYLE), (V{{y, READ_UNIT | READ_STYLE}}));
+  EXPECT_EQ(readers(b, READ_UNIT), (V{{x, READ_SIZE | READ_UNIT}, {y, READ_UNIT | READ_STYLE}}));
+  EXPECT_EQ(readers(b, READ_SCROLL), V{}) << "nothing reads b's scroll-state";
+  EXPECT_EQ(readers(a, READ_SIZE | READ_UNIT | READ_STYLE), (V{})) << "b is the container of both";
+  EXPECT_EQ(readers(b, READ_SIZE | READ_STYLE | READ_UNIT).size(), 2u);
   size_t seen = 0;
   auto stop = [](void * u, const GMARK_CSS_Container_Read *) { ++*static_cast<size_t *>(u); return false; };
-  ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(b), GMARK_CSS_CONTAINER_NO_PSEUDO, SIZE | STYLE | UNIT, stop, &seen), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(b), GMARK_CSS_CONTAINER_NO_PSEUDO, READ_SIZE | READ_STYLE | READ_UNIT, stop, &seen), GMARK_CSS_OK);
   EXPECT_EQ(seen, 1u) << "the visit ends when the callback says so";
-  EXPECT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(b), GMARK_CSS_CONTAINER_NO_PSEUDO, SIZE, nullptr, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_condition_call_visit_readers(&d.call, Doc::H(b), GMARK_CSS_CONTAINER_NO_PSEUDO, READ_SIZE, nullptr, nullptr), GMARK_CSS_E_INVALID);
 }
 
 TEST(CssContainerReads, TheSetIsTheSameForAnyOrderOfComputationAndAnyThread) {
@@ -1051,16 +1051,16 @@ void incremental(Doc & inc, Lines & stored, const Mut & m, Tally & tally, bool n
   std::map<int, uint32_t> dirty;
   uint32_t any = 0;
   for (const auto & r : m.resized) {
-    dirty[r.first] |= SIZE | UNIT;
-    any |= SIZE | UNIT;
+    dirty[r.first] |= READ_SIZE | READ_UNIT;
+    any |= READ_SIZE | READ_UNIT;
   }
   for (const auto & r : m.scrolled) {
-    dirty[r.first] |= SCROLL;
-    any |= SCROLL;
+    dirty[r.first] |= READ_SCROLL;
+    any |= READ_SCROLL;
   }
   for (const auto & r : m.refallen) {
-    dirty[r.first] |= ANCHORED;
-    any |= ANCHORED;
+    dirty[r.first] |= READ_ANCHORED;
+    any |= READ_ANCHORED;
   }
   gmark_css_condition_call_reset(&inc.call);
   std::map<Key, bool> changed;
@@ -1085,11 +1085,11 @@ void incremental(Doc & inc, Lines & stored, const Mut & m, Tally & tally, bool n
         const int c = std::get<2>(l);
         const uint32_t kinds = std::get<3>(l);
         if (c < 0) {
-          trigger |= (kinds & (any | STYLE)) ? UNNAMED : 0u;  // the library could not say which container: any change may be one it read
+          trigger |= (kinds & (any | READ_STYLE)) ? READ_UNNAMED : 0u;  // the library could not say which container: any change may be one it read
         }
         else {
-          trigger |= kinds & (dirty[c] | (changed[{c, ""}] ? STYLE : 0u));
-          far = far || ((kinds & STYLE) && changed[{c, ""}] && c != (p.empty() ? fp : e));
+          trigger |= kinds & (dirty[c] | (changed[{c, ""}] ? READ_STYLE : 0u));
+          far = far || ((kinds & READ_STYLE) && changed[{c, ""}] && c != (p.empty() ? fp : e));
         }
       }
       read = trigger != 0;
@@ -1103,7 +1103,7 @@ void incremental(Doc & inc, Lines & stored, const Mut & m, Tally & tally, bool n
       tally.by_read += !direct && !parent;
       const bool differs = hash_of(inc.styles[key]) != before[key];
       if (!direct && !parent) {
-        for (const uint32_t bit : {SIZE, SCROLL, STYLE, UNIT, ANCHORED, UNNAMED}) {
+        for (const uint32_t bit : {READ_SIZE, READ_SCROLL, READ_STYLE, READ_UNIT, READ_ANCHORED, READ_UNNAMED}) {
           tally.triggered[bit] += (trigger & bit) != 0;
         }
       }
@@ -1112,14 +1112,14 @@ void incremental(Doc & inc, Lines & stored, const Mut & m, Tally & tally, bool n
         tally.far_style_needed += differs;
       }
       if (differs && !direct && !parent) {
-        for (const uint32_t bit : {SIZE, SCROLL, STYLE, UNIT, ANCHORED, UNNAMED}) {
+        for (const uint32_t bit : {READ_SIZE, READ_SCROLL, READ_STYLE, READ_UNIT, READ_ANCHORED, READ_UNNAMED}) {
           tally.needed[bit] += (trigger & bit) != 0;
         }
       }
       changed[key] = differs;
       tally.hashes_changed += differs;
       if (differs) {
-        any |= STYLE;
+        any |= READ_STYLE;
       }
     }
   }
@@ -1157,7 +1157,7 @@ void differential(Units mode, uint32_t first_seed, uint32_t seeds, int rounds, T
       incremental(inc, stored, m, tally, sp.sheet.find("inherit") == std::string::npos);
       tally.rounds++;
       for (const rd::Line & l : stored) {
-        tally.condition_lines += (std::get<3>(l) & (UNNAMED | SIZE)) == (UNNAMED | SIZE);
+        tally.condition_lines += (std::get<3>(l) & (READ_UNNAMED | READ_SIZE)) == (READ_UNNAMED | READ_SIZE);
       }
       ASSERT_EQ(inc.styles.size(), full.styles.size());
       for (const auto & s : full.styles) {
@@ -1190,15 +1190,15 @@ TEST(CssContainerReads, RecomputingOnlyTheReportedElementsGivesTheStylesOfRecomp
     if (mode == Units::Helper) {
       EXPECT_GT(t.far_style_needed, 0u) << "no element that is not a child of the container changed its style only because of a style() read of it (in documents with no CSS-wide keyword in a style(); recomputed on one: " << t.far_style << ")";
     }
-    for (const uint32_t bit : {SIZE, SCROLL, STYLE, UNIT, ANCHORED}) {
-      if (mode == Units::Custom && (bit == UNIT || bit == SIZE || bit == SCROLL || bit == ANCHORED || bit == STYLE)) {
+    for (const uint32_t bit : {READ_SIZE, READ_SCROLL, READ_STYLE, READ_UNIT, READ_ANCHORED}) {
+      if (mode == Units::Custom && (bit == READ_UNIT || bit == READ_SIZE || bit == READ_SCROLL || bit == READ_ANCHORED || bit == READ_STYLE)) {
         continue;  // the caller's own callbacks answer the units and the function bodies; the sheets' rules are still the library's, so the kinds of those are seen in the other modes
       }
       EXPECT_GT(t.needed[bit], 0u) << "mode " << static_cast<int>(mode) << " (recomputed on that read: " << t.triggered[bit] << "): no style changed only because of a read of kind " << rd::kinds_text(bit) << ": the differential cannot see that kind";
     }
     if (mode == Units::Custom) {
       EXPECT_GT(t.condition_lines, 0u) << "no element was left to the caller's own condition callback";
-      EXPECT_GT(t.needed[UNNAMED], 0u) << "no style changed only because of a read the library could not name";
+      EXPECT_GT(t.needed[READ_UNNAMED], 0u) << "no style changed only because of a read the library could not name";
     }
     EXPECT_GT(t.skipped, t.recomputed / 4) << "mode " << static_cast<int>(mode) << ": the report should leave elements alone";
   }
@@ -1254,16 +1254,16 @@ TEST(CssContainerReads, TheContentOfADetailsReadsTheDetailsContentPseudoElementA
     EXPECT_EQ(p.d.get(e, "width"), "20px") << e;
     EXPECT_EQ(kinds_of(p.d.lines(), e, p.details), 0u) << lines_text(p.d.lines());
   }
-  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details + rd::SLOT), SIZE | STYLE | UNIT) << lines_text(p.d.lines());
-  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.details + rd::SLOT), SIZE | UNIT) << lines_text(p.d.lines());
-  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.w), STYLE) << "the style query of an element reads its parent, which inherits the pseudo-element's property";
+  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details + rd::SLOT), READ_SIZE | READ_STYLE | READ_UNIT) << lines_text(p.d.lines());
+  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.details + rd::SLOT), READ_SIZE | READ_UNIT) << lines_text(p.d.lines());
+  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.w), READ_STYLE) << "the style query of an element reads its parent, which inherits the pseudo-element's property";
   EXPECT_EQ(p.d.get_custom(p.g, "--outer"), "yes") << "a name the pseudo-element does not have is looked for above its element";
-  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.outer), SIZE);
+  EXPECT_EQ(kinds_of(p.d.lines(), p.g, p.outer), READ_SIZE);
   EXPECT_EQ(p.d.get_custom(p.s, "--size"), "-") << "the summary is not in the content";
   EXPECT_EQ(p.d.get_custom(p.s, "--style"), "-");
   EXPECT_EQ(p.d.get(p.s, "width"), "40px");
   EXPECT_EQ(kinds_of(p.d.lines(), p.s, p.details + rd::SLOT), 0u) << lines_text(p.d.lines());
-  EXPECT_EQ(kinds_of(p.d.lines(), p.s, p.details), STYLE);
+  EXPECT_EQ(kinds_of(p.d.lines(), p.s, p.details), READ_STYLE);
 }
 
 TEST(CssContainerReads, TheReadersOfAPseudoElementContainerAreVisitedApartFromTheElements) {
@@ -1278,17 +1278,17 @@ TEST(CssContainerReads, TheReadersOfAPseudoElementContainerAreVisitedApartFromTh
     EXPECT_EQ(gmark_css_condition_call_visit_readers(&p.d.call, Doc::H(element), pseudo, kinds, cb, &out), GMARK_CSS_OK);
     return out;
   };
-  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_DETAILS_CONTENT, SIZE | UNIT), (std::set<int>{p.c, p.g}));
-  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_NO_PSEUDO, SIZE | UNIT), (std::set<int>{}));
-  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_NO_PSEUDO, STYLE), (std::set<int>{p.s}));
+  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_DETAILS_CONTENT, READ_SIZE | READ_UNIT), (std::set<int>{p.c, p.g}));
+  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_NO_PSEUDO, READ_SIZE | READ_UNIT), (std::set<int>{}));
+  EXPECT_EQ(readers(p.details, GMARK_CSS_CONTAINER_NO_PSEUDO, READ_STYLE), (std::set<int>{p.s}));
 }
 
 TEST(CssContainerReads, AnAxisThePseudoElementDoesNotContainIsLookedForFromItsElementUp) {
   DetailsPage p("details::details-content { container-type: inline-size } p { width: 10cqw; height: 10cqh }", "container-type: size");
   EXPECT_EQ(p.d.get(p.c, "width"), "20px");
   EXPECT_EQ(p.d.get(p.c, "height"), "5px") << "the details itself is the pseudo-element's parent, and the size container of the block axis";
-  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details + rd::SLOT), UNIT) << lines_text(p.d.lines());
-  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details), UNIT) << lines_text(p.d.lines());
+  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details + rd::SLOT), READ_UNIT) << lines_text(p.d.lines());
+  EXPECT_EQ(kinds_of(p.d.lines(), p.c, p.details), READ_UNIT) << lines_text(p.d.lines());
 }
 
 TEST(CssContainerReads, ADetailsWithAShadowTreeOfTheCallersHasNoPseudoElementContainer) {
