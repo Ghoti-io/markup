@@ -360,7 +360,9 @@ static GMARK_CSS_Status use_color_leaf(rctx * r, css_vb * vb, const GMARK_CSS_Va
       css_color_ctx cx;
       memset(&cx, 0, sizeof cx);
       cx.alloc = &r->in->core->alloc;
-      cx.scheme = GMARK_CSS_SCHEME_LIGHT;
+      /* the element's color scheme and its environment's system colors, as the computed value of a mix without currentcolor has them */
+      css_state state;
+      css_computed_color_environment(r->style, r->in->element, r->in->pseudo != NULL, &state, &cx);
       cx.has_current = true;
       cx.current = r->cur;
       cx.current_anywhere = true;

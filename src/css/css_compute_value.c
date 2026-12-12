@@ -331,6 +331,13 @@ static bool color_resolve_cb(void * user, const GMARK_CSS_Color * c, double rgba
   return resolve_for(st, c, css_st_used_scheme(st), rgba);
 }
 
+void css_st_color_environment(css_state * st, css_color_ctx * cx) {
+  cx->scheme = css_st_used_scheme(st);
+  cx->resolve = color_resolve_cb;
+  cx->system_palette = env_system_palette(st->env);
+  cx->user = st;
+}
+
 /// The used value of the element's `color` (the parent's while `color` itself is computed: "the resolved inherited value"), for `currentcolor`.
 static GMARK_CSS_Status current_color(css_state * st, css_color_ctx * base, bool * have) {
   *have = false;

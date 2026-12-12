@@ -1579,6 +1579,11 @@ GMARK_CSS_Status css_computed_value_of(const GMARK_CSS_Computed_Style * style, G
   return result_done(result, GMARK_CSS_OK);
 }
 
+void css_computed_color_environment(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, css_state * state, css_color_ctx * cx) {
+  state_of_finished(state, style, element, of_pseudo, NULL);
+  css_st_color_environment(state, cx);
+}
+
 GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, uint32_t decl_context, uint32_t element_context,
     const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed) {
   css_state st;

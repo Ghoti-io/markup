@@ -869,6 +869,27 @@ TEST(CssomComputed, ARuleShorthandIsWrittenFromAlignedListsOfItsLonghands) {
   EXPECT_EQ(m.value("#b", "column-rule"), "");
 }
 
+// Color 5 and Color Adjustment 1: a mix that holds `currentcolor` is finished when it is read, in the element's own color scheme, as one without it is when the style is computed.
+TEST(CssomComputed, AMixHoldingCurrentcolorIsFinishedInTheElementsColorScheme) {
+  Cs m("<!DOCTYPE html><html><head><style>"
+       "div{color:rgb(255,0,0)} .dark{color-scheme:dark}"
+       "#a,#c{background-color:color-mix(in srgb, currentcolor, Canvas)}"
+       "#b,#d{background-color:color-mix(in srgb, rgb(255,0,0), Canvas)}"
+       "</style></head><body><div id=a class=dark></div><div id=b class=dark></div><div id=c></div><div id=d></div></body></html>");
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.system_color_palette = true;
+  GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
+  co.elements = gmark_css_markup_interface(m.page->adapter);
+  GMARK_CSS_Compute_Context * ctx = nullptr;
+  ASSERT_EQ(gmark_css_compute_context_new(R(), &env, &co, &ctx, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_set_compute_context(m.d(), ctx), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#a", "background-color"), m.value("#b", "background-color"));
+  EXPECT_EQ(m.value("#c", "background-color"), m.value("#d", "background-color"));
+  EXPECT_NE(m.value("#a", "background-color"), m.value("#c", "background-color")) << "the two schemes have two canvases";
+  EXPECT_EQ(gmark_cssom_document_set_compute_context(m.d(), nullptr), GMARK_CSS_OK);
+  gmark_css_compute_context_free(ctx);
+}
+
 // The computed `background-position` shorthand is written from the style when it is asked for, and from the style of the state the declaration was last read for: a change is seen.
 TEST(CssomComputed, ABackgroundPositionReadAfterAChangeIsTheNewOne) {
   Cs m("<!DOCTYPE html><html><body><div id=a style=\"background-position: 5px 9px\"></div></body></html>");

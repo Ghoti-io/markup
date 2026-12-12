@@ -44,6 +44,7 @@
 
 #include "css_anim_internal.h"
 #include "css_cmap.h"
+#include "css_color_compute.h"
 #include "css_compute_tables.h"
 #include "css_creg.h"
 #include "css_html_hints_internal.h"
@@ -421,6 +422,8 @@ const GMARK_CSS_Value_Set * css_st_get(css_state * st, GMARK_CSS_Property_Id id)
 
 /// The color scheme the element uses (CSS Color Adjust 1, 2.3 "To determine the used color scheme"): its computed `color-scheme` and the environment's preference.
 GMARK_CSS_Color_Scheme css_st_used_scheme(css_state * st);
+/// What `st`'s element and environment say to the computing of a color (css_color_compute()): the used color scheme, the system colors and their palette. `cx->user` becomes `st`.
+void css_st_color_environment(css_state * st, css_color_ctx * cx);
 /// A computed value that is one keyword (css_compute_algo.c).
 GMARK_CSS_Status css_algo_emit_keyword(css_state * st, const char * word, GMARK_CSS_Value_Set ** out);
 
@@ -474,6 +477,8 @@ bool css_root_unit_swap(bool seen);
 /// from that nothing measured.
 GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, uint32_t decl_context, uint32_t element_context,
     const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed);
+/// css_st_color_environment() against a finished style, for a color of a resolved value: `state` is the caller's room for what `cx` refers to, and lasts as long as `cx` is used.
+void css_computed_color_environment(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, css_state * state, css_color_ctx * cx);
 /// The computed value of one declared value of `property`, made against a finished style (`element` its element, `of_pseudo` whether it is a pseudo-element's): what getComputedStyle() needs
 /// when a resolved value is text to be read again (`0px` for the width of a border that is not drawn). Only that value is computed; the others are read from the style, and nothing is written to it.
 GMARK_CSS_Status css_computed_value_of(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, GMARK_CSS_Property_Id property, const GMARK_CSS_Value_Set * src,
