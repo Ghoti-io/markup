@@ -1037,6 +1037,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/cssom_object.c \
 	src/css/cssom_parse.c \
 	src/css/cssom_resolved.c \
+	src/css/cssom_svg_shape.c \
 	src/css/cssom_rule.c \
 	src/css/cssom_rule_kinds.c \
 	src/css/cssom_insert.c \

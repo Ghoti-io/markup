@@ -69,7 +69,10 @@
 #include <ghoti.io/markup/css/css_counter_style.h>
 #include <ghoti.io/markup/macros.h>
 
+#include <float.h>
 #include <string.h>
+
+#include <ghoti.io/math/decimal.h>
 
 #include "css_grammar_internal.h"
 #include "css_math_internal.h"
@@ -761,7 +764,7 @@ static bool is_css_wide(const GMARK_CSS_String * s) {
 /* The path data of SVG 1.1 (8.3.9): a moveto first, then commands whose arguments come in whole groups (a command letter is followed by one group, or more, of
    its arguments; `Z` takes none), numbers as `[+-]? (digits [. digits?]? | . digits) ([eE] [+-]? digits)?` separated by white space and at most one comma, the two
    flags of an arc each one `0` or `1` with no separator needed after them. An empty path is not a path. */
-static bool path_is_space(char c) {
+bool css_svg_is_space(char c) {
   return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f';
 }
 
@@ -803,17 +806,27 @@ static bool path_number(const char ** pp, const char * end) {
   return true;
 }
 
+bool css_svg_number(const char ** pp, const char * end, double * out) {
+  const char * const at = *pp;
+  if (!path_number(pp, end)) {
+    return false;
+  }
+  size_t used = 0;
+  unsigned flags = 0;
+  return gmath_decimal_parse(at, (size_t)(*pp - at), out, &used, &flags) == GMATH_OK && used == (size_t)(*pp - at) && *out >= -DBL_MAX && *out <= DBL_MAX;
+}
+
 /* White space, then at most one comma and white space: whether a comma was there. */
-static bool path_separator(const char ** pp, const char * end) {
+bool css_svg_separator(const char ** pp, const char * end) {
   const char * p = *pp;
-  while (p < end && path_is_space(*p)) {
+  while (p < end && css_svg_is_space(*p)) {
     p++;
   }
   bool comma = false;
   if (p < end && *p == ',') {
     comma = true;
     p++;
-    while (p < end && path_is_space(*p)) {
+    while (p < end && css_svg_is_space(*p)) {
       p++;
     }
   }
@@ -825,16 +838,21 @@ static bool path_is_letter(char c) {
   return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
-static bool svg_path_data_valid(const char * s, size_t n) {
+/* How far the data is path data: the end of the last complete group of arguments (or closepath) before the first fault, which is how far SVG 2 renders a path ("up to
+   (but not including) the path command containing the first syntax error", an implicit command being a command). `*valid`: there is no fault and the path is not empty. */
+static size_t path_scan(const char * s, size_t n, bool * valid) {
   const char * p = s;
   const char * const end = s + n;
+  const char * good = s;
   bool first = true;
+  *valid = false;
   while (true) {
-    while (p < end && path_is_space(*p)) {
+    while (p < end && css_svg_is_space(*p)) {
       p++;
     }
     if (p == end) {
-      return !first;
+      *valid = !first;
+      return (size_t)(good - s);
     }
     const char c = *p++;
     unsigned want;
@@ -845,41 +863,43 @@ static bool svg_path_data_valid(const char * s, size_t n) {
     case 'S': case 's': case 'Q': case 'q': want = 4; break;
     case 'A': case 'a': want = 7; break;
     case 'Z': case 'z': want = 0; break;
-    default: return false;
+    default: return (size_t)(good - s);
     }
     if (first && c != 'M' && c != 'm') {
-      return false;
+      return 0;
     }
     first = false;
     if (want == 0) {
+      good = p;
       continue;
     }
     const bool arc = c == 'A' || c == 'a';
     while (true) {
       for (unsigned k = 0; k < want; k++) {
         if (k > 0) {
-          (void)path_separator(&p, end);
+          (void)css_svg_separator(&p, end);
         }
         else {
-          while (p < end && path_is_space(*p)) {
+          while (p < end && css_svg_is_space(*p)) {
             p++;
           }
         }
         if (arc && (k == 3 || k == 4)) {
           if (p == end || (*p != '0' && *p != '1')) {
-            return false;
+            return (size_t)(good - s);
           }
           p++;
         }
         else if (p == end || !path_number(&p, end)) {
-          return false;
+          return (size_t)(good - s);
         }
       }
+      good = p;
       const char * q = p;
-      const bool comma = path_separator(&q, end);
+      const bool comma = css_svg_separator(&q, end);
       if (q == end || path_is_letter(*q)) {
         if (comma) {
-          return false;
+          return (size_t)(good - s);
         }
         p = q;
         break;
@@ -887,6 +907,17 @@ static bool svg_path_data_valid(const char * s, size_t n) {
       p = q;
     }
   }
+}
+
+size_t css_svg_path_prefix(const char * s, size_t n) {
+  bool valid = false;
+  return path_scan(s, n, &valid);
+}
+
+static bool svg_path_data_valid(const char * s, size_t n) {
+  bool valid = false;
+  (void)path_scan(s, n, &valid);
+  return valid;
 }
 
 /* Values 4, 4.5.3: "A <url-modifier> is either an <ident> or a functional notation"; Values 5, 4.1.1 defines the request modifiers with their arguments:

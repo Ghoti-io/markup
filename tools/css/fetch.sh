@@ -47,7 +47,7 @@
 #                       in tools/css/DRAFTS_COMMIT, each pinned by SHA-256 in tools/css/DRAFTS_SHA256. A commit does not move; the rendered pages at drafts.csswg.org do.
 #                       A file already fetched is checked offline.
 #
-#   svg2/               The pages of SVG 2 (Candidate Recommendation of 2018-10-04: styling, types, coords) that the presentation attributes are read from, by the dated
+#   svg2/               The pages of SVG 2 (Candidate Recommendation of 2018-10-04: styling, types, coords, shapes, paths, geometry) that the presentation attributes and the shapes of a url() are read from, by the dated
 #                       address in tools/css/SVG2_URL and each pinned by SHA-256 in tools/css/SVG2_SHA256.
 #
 #   html-standard/      The HTML Standard (whatwg/html, its one `source` file, 8 MB) that tools/css/gen-html-ua-sheet.py reads the Rendering section's CSS from, pinned by commit in

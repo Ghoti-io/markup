@@ -507,6 +507,17 @@ GMARK_INTERNAL_API size_t gmark_css_encode_cp(uint32_t cp, char * out);
 /// double. Not NUL-terminated; returns the length.
 GMARK_INTERNAL_API size_t css_cssom_number(double v, bool integer, char * out);
 
+/// @name The pieces of SVG path data and number lists (css_grammar_match.c)
+/// @{
+GMARK_INTERNAL_API bool css_svg_is_space(char c);
+/// White space, then at most one comma and white space: whether a comma was there.
+GMARK_INTERNAL_API bool css_svg_separator(const char ** pp, const char * end);
+/// A number at *pp, which is moved past it; false when there is none or it is not finite.
+GMARK_INTERNAL_API bool css_svg_number(const char ** pp, const char * end, double * out);
+/// The length of the longest beginning of the data that is path data, up to its last complete command: all of it, less trailing white space, when it has no fault.
+GMARK_INTERNAL_API size_t css_svg_path_prefix(const char * s, size_t n);
+/// @}
+
 /// Copy a NUL-terminated name into a fixed buffer, cut to fit and always terminated (no printf: src/css does not format through the host).
 static inline void css_copy_name(char * dst, size_t cap, const char * src) {
   size_t i = 0;

@@ -37,6 +37,7 @@
 #include <ghoti.io/markup/css/css_cssom_media.h>
 #include <ghoti.io/markup/css/css_cssom_rule.h>
 #include <ghoti.io/markup/css/css_cssom_sheet.h>
+#include <ghoti.io/markup/css/css_svg_shape.h>
 #include <ghoti.io/markup/css/css_cssom_util.h>
 
 #endif // GHOTI_IO_GMARK_CSS_CSS_CSSOM_H

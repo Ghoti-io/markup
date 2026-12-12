@@ -1096,6 +1096,23 @@ cssText: ""
 setProperty: NoModificationAllowedError
 ```
 
+## The shape a url() refers to
+
+`offset-path: url(#p)` computes to the `url()` as written; what a layout moves a box along is the geometry of the element it names. `gmark_cssom_document_svg_shape()`
+(`css/css_svg_shape.h`) takes the element whose style holds the url, the url's string and the size of the reference viewport, and answers with the element the fragment names (in the
+element's own tree), whether it is a shape element, and its **equivalent path** (SVG 2, "Basic Shapes") as path data: `d` up to the first error in it for a `path`; moves, lines and
+clockwise arcs made from the computed geometry properties for `rect`, `circle` and `ellipse`; and from the attributes for `line`, `polyline` and `polygon`. A url that names no shape
+answers `M 0 0`, as Motion Path 1 has it ("this behaves as path("m 0 0")").
+
+- **Coordinates.** The path is in the shape element's user space, which for `offset-path` is the `<coord-box>`'s: its top left corner is the origin and a unit is a CSS px before
+  `zoom`, as for the data of `path()`. No transform applies to it, neither the element's `transform`, its ancestors', nor a `viewBox` (Chromium 156 and Firefox 158 agree).
+- **Percentages** are of the viewport given, which is the coordinate box (CSS Motion Path 1: "The <coord-box> defines the viewport and user coordinate system for the shape element").
+  Chromium 156 answers 0 for them and Firefox 158 resolves them against the `svg` element's viewport.
+- **Shapes that are not rendered** (`display: none`, in `defs`) have a path like any other, as the text says of a shape element. Both browsers answer `path("m 0 0")` for a shape under
+  `display: none`, and a path for one in `defs`.
+- **Cost.** Each call walks the tree to find the id; nothing is cached. The answer holds for as long as
+  `gmark_cssom_document_computed_style_document_version()` stands, for the same arguments.
+
 ## Utilities
 
 `gmark_cssom_escape()` is `CSS.escape()`: CSSOM's "serialize an identifier" of well-formed UTF-8 (or WTF-8, where a lone surrogate is one code point). The empty text is the empty text, a NUL is U+FFFD, and the result always reads back as the text. A character from U+0080 up is written as it is only where it is a non-ASCII ident code point of CSS Syntax; otherwise it is escaped, which is what the served text says and what the browsers do not do for every such character.
