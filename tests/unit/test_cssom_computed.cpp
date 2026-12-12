@@ -869,6 +869,17 @@ TEST(CssomComputed, ARuleShorthandIsWrittenFromAlignedListsOfItsLonghands) {
   EXPECT_EQ(m.value("#b", "column-rule"), "");
 }
 
+// The computed `background-position` shorthand is written from the style when it is asked for, and from the style of the state the declaration was last read for: a change is seen.
+TEST(CssomComputed, ABackgroundPositionReadAfterAChangeIsTheNewOne) {
+  Cs m("<!DOCTYPE html><html><body><div id=a style=\"background-position: 5px 9px\"></div></body></html>");
+  Decl a = m.computed("#a");
+  EXPECT_EQ(get(a.d, "background-position"), "5px 9px");
+  set_attr(m.el("#a"), "style", "background-position: 1px 2px");
+  EXPECT_EQ(get(a.d, "background-position"), "1px 2px");
+  set_attr(m.el("#a"), "style", "");
+  EXPECT_EQ(get(a.d, "background-position"), "0% 0%");
+}
+
 /* Color 5: contrast-color(currentcolor) is the keyword until it is used; the inner element inherits the function and resolves it against its own color (the Color page
  * contrast-color-currentcolor-inherited.html: black outer gives white, and a white inner that inherits it gives black). */
 TEST(CssomComputed, AnInheritedContrastColorOfCurrentcolorIsResolvedAgainstTheInheritingElement) {

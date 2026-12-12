@@ -474,6 +474,10 @@ bool css_root_unit_swap(bool seen);
 /// from that nothing measured.
 GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, uint32_t decl_context, uint32_t element_context,
     const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed);
+/// The computed value of one declared value of `property`, made against a finished style (`element` its element, `of_pseudo` whether it is a pseudo-element's): what getComputedStyle() needs
+/// when a resolved value is text to be read again (`0px` for the width of a border that is not drawn). Only that value is computed; the others are read from the style, and nothing is written to it.
+GMARK_CSS_Status css_computed_value_of(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, GMARK_CSS_Property_Id property, const GMARK_CSS_Value_Set * src,
+    GMARK_CSS_Value_Set ** out, GMARK_CSS_Compute_Result * result);
 /// The environment's font query for this element (its computed font properties so far), or the root's.
 void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q);
 /// The font the element inherits, as a query: its parent's (noting what that rests on), or at the root the initial font (no family, the default size). `element` is the element.

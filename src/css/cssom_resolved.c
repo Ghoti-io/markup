@@ -69,18 +69,11 @@ size_t css_resolved_row_count(void) {
 
 /* ---- helpers -------------------------------------------------------------------------------------------------------------------------------------- */
 
-typedef struct {
-  GMARK_CSS_Property_Id id;
-  const char * name;
-  size_t length;
-  const GMARK_CSS_Value_Set * set;
-} entry;
-
 /// The order of the declarations: lexicographic, the names of vendor-prefixed properties (they begin with `-`) after the others, as both browsers list them (the probe of the stage:
 /// the served text says "lexicographical order" and does not say where a hyphen sorts).
-static int entry_cmp(const void * a, const void * b) {
-  const entry * x = a;
-  const entry * y = b;
+static int longhand_cmp(const void * a, const void * b) {
+  const css_longhand * x = a;
+  const css_longhand * y = b;
   const bool xd = x->length && x->name[0] == '-', yd = y->length && y->name[0] == '-';
   if (xd != yd) {
     return xd ? 1 : -1;
@@ -91,6 +84,46 @@ static int entry_cmp(const void * a, const void * b) {
     return c;
   }
   return x->length < y->length ? -1 : x->length > y->length ? 1 : 0;
+}
+
+/// The longhands in the order of the declarations, made at the first resolved read of a document and kept: the registry does not change.
+static GMARK_CSS_Status longhands_ready(css_core * core, css_cmps * cs) {
+  if (cs->longhands) {
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_Registry * reg = core->registry;
+  const size_t nprops = gmark_css_registry_property_count(reg);
+  css_longhand * list = gmark_allocator_calloc(&core->alloc, nprops + 1, sizeof *list);
+  if (!list) {
+    return GMARK_CSS_E_OOM;
+  }
+  size_t n = 0;
+  for (size_t i = 0; i < nprops; i++) {
+    const GMARK_CSS_Property_Id id = (GMARK_CSS_Property_Id)(i + 1);
+    GMARK_CSS_Property_Info info;
+    if (!gmark_css_registry_property_info(reg, id, &info) || (info.flags & (GMARK_CSS_PROP_SHORTHAND | GMARK_CSS_PROP_ALIAS | GMARK_CSS_PROP_CUSTOM))) {
+      continue;
+    }
+    list[n].id = id;
+    list[n].name = info.name;
+    list[n].length = info.name_length;
+    list[n].category = (uint8_t)css_resolved_lookup(info.name, info.name_length);
+    n++;
+  }
+  /* lexicographic, the vendor-prefixed names last: the registry's order is that unless the caller registered some */
+  qsort(list, n, sizeof *list, longhand_cmp);
+  cs->longhands = list;
+  cs->nlonghands = n;
+  return GMARK_CSS_OK;
+}
+
+void css_resolved_forget_longhands(css_core * core, css_cmps * cs) {
+  for (size_t i = 0; i < cs->nlonghands; i++) {
+    gmark_css_value_set_free(cs->longhands[i].zero);
+  }
+  gmark_allocator_free(&core->alloc, cs->longhands);
+  cs->longhands = NULL;
+  cs->nlonghands = 0;
 }
 
 /// The computed value of a property written as text; NULL on failure. Free with gmark_css_serialize_buffer_free().
@@ -141,6 +174,7 @@ typedef struct {
   bool positioned;         ///< `position` is not `static`.
   bool grid_container;     ///< `display` makes a grid container box (`grid`, `inline-grid`, their two-keyword forms, and the grid lanes containers `grid-lanes` and `inline-grid-lanes`).
   const GMARK_CSS_Value_Set * color_set;   ///< The used value of `color` (gmark_css_computed_used_color()).
+  css_longhand * longhand;         ///< The longhand being resolved.
   bool have_current;               ///< `cur` and `cur_text` are the used value of the element's `color`.
   bool current_tried;
   css_cc_value cur;
@@ -193,8 +227,8 @@ static GMARK_CSS_Status rctx_init(rctx * r, const css_resolve_in * in, const GMA
   return GMARK_CSS_OK;
 }
 
-/// Read `text` as a declaration of the property and compute it, so that a color-mix() or a relative color that held a color now computes with it in its place. `*out` is the computed
-/// set (owned), or NULL when the text is not a value of the property (the computed value then stands).
+/// Read `text` as a value of the property and compute that one value against the element's style, so that it is computed as a declared one is: in the element's units and
+/// environment (no other property is computed again). `*out` is the computed set (owned), or NULL when the text is not a value of the property (the computed value then stands).
 static GMARK_CSS_Status recompute_text(rctx * r, const GMARK_CSS_Property_Info * info, const char * text, size_t length, GMARK_CSS_Value_Set ** out) {
   css_core * core = r->in->core;
   *out = NULL;
@@ -205,33 +239,15 @@ static GMARK_CSS_Status recompute_text(rctx * r, const GMARK_CSS_Property_Info *
     gmark_css_property_value_free(&pv);
     return st;
   }
-  GMARK_CSS_Declaration_Block * tmp = NULL;
-  GMARK_CSS_Declaration_Options bo = gmark_css_declaration_options_default();
-  bo.allocator = &core->alloc;
-  st = gmark_css_block_new(core->registry, &bo, &tmp);
-  if (st == GMARK_CSS_OK) {
-    st = gmark_css_block_add(tmp, &pv, false, NULL);
+  GMARK_CSS_Compute_Result res;
+  memset(&res, 0, sizeof res);
+  const css_cq_resolver * const was = css_computed_cq_begin(core);
+  st = css_computed_value_of(r->style, r->in->element, r->in->pseudo != NULL, info->id, pv.set, out, &res);
+  css_cq_resolver_set(was);
+  if (st != GMARK_CSS_OK) {
+    css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
   }
   gmark_css_property_value_free(&pv);
-  GMARK_CSS_Computed_Style * made = NULL;
-  if (st == GMARK_CSS_OK) {
-    GMARK_CSS_Compute_Result res;
-    memset(&res, 0, sizeof res);
-    const css_cq_resolver * const was = css_computed_cq_begin(core);
-    st = gmark_css_compute_style(r->in->cs->ctx, tmp, NULL, r->in->element, core->has_match ? core->match.quirks : core->config.quirks, &made, &res);
-    css_cq_resolver_set(was);
-    if (st != GMARK_CSS_OK) {
-      css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
-    }
-  }
-  gmark_css_block_free(tmp);
-  if (st == GMARK_CSS_OK) {
-    const GMARK_CSS_Value_Set * set = NULL;
-    if (gmark_css_computed_value(made, info->id, &set) == GMARK_CSS_OK && set) {
-      *out = gmark_css_value_set_retain(set);
-    }
-  }
-  gmark_css_computed_free(made);
   return st;
 }
 
@@ -562,6 +578,26 @@ static GMARK_CSS_Status use_colors(rctx * r, const GMARK_CSS_Value_Set * set, bo
   return GMARK_CSS_OK;
 }
 
+/// The computed value of `0px` for a longhand: an absolute length computes to itself (Values 4) whatever the element, so it is parsed once for the document and not computed.
+static GMARK_CSS_Status zero_px(rctx * r, const GMARK_CSS_Property_Info * info, GMARK_CSS_Value_Set ** out) {
+  *out = NULL;
+  css_longhand * l = r->longhand;
+  if (!l->zero) {
+    GMARK_CSS_Property_Value pv;
+    memset(&pv, 0, sizeof pv);
+    const GMARK_CSS_Status st = gmark_css_parse_property_text(r->in->core->registry, info->name, info->name_length, "0px", 3, NULL, &pv);
+    if (st == GMARK_CSS_OK && pv.outcome == GMARK_CSS_PROP_RESULT_VALID && pv.set) {
+      l->zero = gmark_css_value_set_retain(pv.set);
+    }
+    gmark_css_property_value_free(&pv);
+    if (!l->zero) {
+      return st;
+    }
+  }
+  *out = gmark_css_value_set_retain(l->zero);
+  return GMARK_CSS_OK;
+}
+
 /// Whether a computed length is the length zero (a calculation that is not a number yet is not).
 static bool zero_length(const GMARK_CSS_Value * v) {
   if (v->flags & GMARK_CSS_VFLAG_MATH) {
@@ -815,7 +851,7 @@ static GMARK_CSS_Status min_size_auto(rctx * r, const GMARK_CSS_Property_Info * 
     }
     zero = !item;
   }
-  return zero ? recompute_text(r, info, "0px", 3, out) : GMARK_CSS_OK;
+  return zero ? zero_px(r, info, out) : GMARK_CSS_OK;
 }
 
 /// "If the border-style corresponding to a given border-width is none or hidden, then the used width is 0" (Backgrounds 3, 4.3), and "the resolved value for the border-width properties is
@@ -843,7 +879,7 @@ static GMARK_CSS_Status border_width(rctx * r, const GMARK_CSS_Property_Info * i
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  return hidden ? recompute_text(r, info, "0px", 3, out) : GMARK_CSS_OK;
+  return hidden ? zero_px(r, info, out) : GMARK_CSS_OK;
 }
 
 /// `caret-color` and `outline-color`: the used value of `auto` is the current color, as both browsers answer (the probe of the stage; the served text leaves it to the user agent).
@@ -969,13 +1005,14 @@ GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_C
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  const size_t nprops = gmark_css_registry_property_count(reg);
-  entry * list = gmark_allocator_malloc(&core->alloc, (nprops + 1) * sizeof *list);
-  const size_t norigins = nprops + 2;
+  st = longhands_ready(core, in->cs);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  const size_t norigins = gmark_css_registry_property_count(reg) + 2;
   uint8_t * origins = gmark_allocator_calloc(&core->alloc, norigins, 1);
   GMARK_CSS_Declaration_Block * block = NULL;
-  size_t n = 0;
-  if (!list || !origins) {
+  if (!origins) {
     st = GMARK_CSS_E_OOM;
   }
   else {
@@ -985,54 +1022,34 @@ GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_C
     bo.max_output_bytes = core->config.max_output_bytes;
     st = gmark_css_block_new(reg, &bo, &block);
   }
-  if (st == GMARK_CSS_OK) {
-    /* the supported longhands: those that have a computed value, in the registry's order, which is lexicographic unless the caller registered some (they come after) */
-    size_t cursor = 0;
-    GMARK_CSS_Property_Id id;
-    const GMARK_CSS_Value_Set * set;
-    bool sorted = true;
-    while (gmark_css_computed_next(style, &cursor, &id, &set)) {
-      GMARK_CSS_Property_Info info;
-      if (!gmark_css_registry_property_info(reg, id, &info) || (info.flags & (GMARK_CSS_PROP_SHORTHAND | GMARK_CSS_PROP_ALIAS | GMARK_CSS_PROP_CUSTOM)) || !set) {
-        continue;
-      }
-      if (n >= nprops + 1) {
-        break;
-      }
-      list[n].id = id;
-      list[n].name = info.name;
-      list[n].length = info.name_length;
-      list[n].set = set;
-      if (n > 0 && entry_cmp(&list[n - 1], &list[n]) > 0) {
-        sorted = false;
-      }
-      n++;
+  /* the supported longhands: those that have a computed value */
+  for (size_t i = 0; st == GMARK_CSS_OK && i < in->cs->nlonghands; i++) {
+    css_longhand * l = &in->cs->longhands[i];
+    if (l->id > style->n || !css_style_visible(style, l->id - 1u) || !style->vals[l->id - 1u]) {
+      continue;
     }
-    if (!sorted) {
-      qsort(list, n, sizeof *list, entry_cmp);
-    }
-  }
-  for (size_t i = 0; st == GMARK_CSS_OK && i < n; i++) {
+    const GMARK_CSS_Value_Set * computed = style->vals[l->id - 1u];
     GMARK_CSS_Property_Info info;
-    gmark_css_registry_property_info(reg, list[i].id, &info);
+    gmark_css_registry_property_info(reg, l->id, &info);
     GMARK_CSS_Value_Set * owned = NULL;
     GMARK_CSSOM_Origin origin = GMARK_CSSOM_ORIGIN_COMPUTED;
-    st = resolve_one(&r, &info, list[i].set, css_resolved_lookup(info.name, info.name_length), &owned, &origin);
+    r.longhand = l;
+    st = resolve_one(&r, &info, computed, (css_resolved_category)l->category, &owned, &origin);
     if (st != GMARK_CSS_OK) {
       break;
     }
-    if (origin == GMARK_CSSOM_ORIGIN_COMPUTED && gmark_css_computed_animation_untimed(style, list[i].id)) {
+    if (origin == GMARK_CSSOM_ORIGIN_COMPUTED && gmark_css_computed_animation_untimed(style, l->id)) {
       origin = GMARK_CSSOM_ORIGIN_ABSENT_TIMELINE;   /* an animation targets it and the caller gave no time: the underlying value stands */
     }
     GMARK_CSS_Property_Value pv;
     memset(&pv, 0, sizeof pv);
     pv.outcome = GMARK_CSS_PROP_RESULT_VALID;
-    pv.property = pv.named = list[i].id;
-    pv.set = owned ? owned : (GMARK_CSS_Value_Set *)(uintptr_t)list[i].set;
+    pv.property = pv.named = l->id;
+    pv.set = owned ? owned : (GMARK_CSS_Value_Set *)(uintptr_t)computed;
     st = gmark_css_block_add(block, &pv, false, NULL);
     gmark_css_value_set_free(owned);   /* the block took its own count */
-    if (st == GMARK_CSS_OK && list[i].id < norigins) {
-      origins[list[i].id] = (uint8_t)origin;
+    if (st == GMARK_CSS_OK && l->id < norigins) {
+      origins[l->id] = (uint8_t)origin;
     }
   }
   /* the custom properties whose computed value is not the guaranteed-invalid value, in the order of their names */
@@ -1078,7 +1095,6 @@ GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_C
     }
   }
   rctx_free(&r);
-  gmark_allocator_free(&core->alloc, list);
   if (st != GMARK_CSS_OK) {
     gmark_css_block_free(block);
     gmark_allocator_free(&core->alloc, origins);

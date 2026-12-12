@@ -1542,6 +1542,43 @@ GMARK_CSS_Status gmark_css_computed_is_initial_status(const GMARK_CSS_Computed_S
   return status;
 }
 
+/// The state of one more value computed against a finished style: the style is read, never written, and every property of it is done.
+static void state_of_finished(css_state * st, const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, GMARK_CSS_Compute_Result * result) {
+  const GMARK_CSS_Compute_Context * cc = style->cc;
+  state_init(st, cc, result);
+  st->style = (GMARK_CSS_Computed_Style *)style;
+  st->done = cc->all_done;
+  st->read_only = true;
+  st->element = element;
+  st->iface = cc->has_iface ? &cc->iface : NULL;
+  st->quirks = style->quirks;
+  st->pseudo = of_pseudo;
+  st->of_pseudo = of_pseudo;
+}
+
+GMARK_CSS_Status css_computed_value_of(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, GMARK_CSS_Property_Id property, const GMARK_CSS_Value_Set * src,
+    GMARK_CSS_Value_Set ** out, GMARK_CSS_Compute_Result * result) {
+  *out = NULL;
+  result_clear(result);
+  if (property == 0 || property > style->cc->nprops || !src) {
+    return result_done(result, GMARK_CSS_E_INVALID);
+  }
+  css_state st;
+  state_of_finished(&st, style, element, of_pseudo, result);
+  st.current = property;
+  const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, of_pseudo});
+  GMARK_CSS_Value_Set * made = NULL;
+  const GMARK_CSS_Status status = compute_value(&st, property, src, true, &made);
+  css_cq_subject_set(was);
+  css_sub_free(st.sub);
+  if (status != GMARK_CSS_OK) {
+    gmark_css_value_set_free(made);
+    return result_done(result, st.status != GMARK_CSS_OK ? st.status : status);
+  }
+  *out = made;
+  return result_done(result, GMARK_CSS_OK);
+}
+
 GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, uint32_t decl_context, uint32_t element_context,
     const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed) {
   css_state st;

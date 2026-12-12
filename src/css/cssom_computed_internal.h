@@ -108,7 +108,8 @@ typedef struct css_comp {
   char * untimed_custom;              ///< The custom properties an animation targets and was not sampled for lack of a time, each NUL-terminated, the list ended by an empty name; NULL when none.
   uint8_t * origins;                  ///< GMARK_CSSOM_Origin by property id (`norigins` entries).
   size_t norigins;
-  char * position;                    ///< The computed `background-position` as the computed layer writes it (two offsets from the top left), made with the declarations; NULL where there is none (the declarations are the longhands').
+  GMARK_CSS_Computed_Style * position_style;   ///< The style the declarations were made from (one count), until `position` has been asked for; NULL after, and for empty declarations.
+  char * position;                    ///< The computed `background-position` as the computed layer writes it (two offsets from the top left), made from `position_style` at the first read that asks for it; NULL where there is none (the declarations are the longhands').
   size_t position_length;
   struct GMARK_CSSOM_Decl * rec_prev, * rec_next;   ///< The declarations of one element.
   struct GMARK_CSSOM_Decl * all_prev, * all_next;   ///< Every computed declaration of the document.
@@ -128,8 +129,19 @@ typedef struct css_pass {
   size_t cursor;                      ///< Where the last lookup found its element: the next is usually the one above.
 } css_pass;
 
+/// One longhand of the registry as the resolved declarations list it, in their order (cssom_resolved.c). The registry is immutable, so the list is made once for a document.
+typedef struct {
+  GMARK_CSS_Property_Id id;
+  uint8_t category;                   ///< css_resolved_category.
+  const char * name;                  ///< The registry's.
+  size_t length;
+  GMARK_CSS_Value_Set * zero;         ///< The computed value of `0px` for this property, once a read has needed it (one count); NULL until then.
+} css_longhand;
+
 /// The document's session for `getComputedStyle()`.
 typedef struct css_cmps {
+  css_longhand * longhands;           ///< Every longhand in the order of the declarations (`nlonghands` entries); NULL until the first resolved read.
+  size_t nlonghands;
   GMARK_CSS_Compute_Context * own;    ///< The context the document made for itself (with the registrations of `core->props` at the time).
   bool own_exported;                  ///< gmark_cssom_document_container_interface() handed `own` out: a conditions object may hold it, so a replacement keeps it (`retired`) until the document goes.
   struct css_retired * retired;       ///< Contexts replaced after they were handed out, with the sets they borrow, oldest first.
@@ -172,8 +184,9 @@ typedef struct css_retired {
 /// The session, made on first use; NULL on memory.
 css_cmps * css_cmps_get(css_core * core);
 
-/// The computed `background-position` of a computed declaration, as the computed layer writes it (valid until the declaration is refreshed); false where the declaration has none.
-bool css_computed_position_text(const struct GMARK_CSSOM_Decl * decl, const char ** text, size_t * length);
+/// The computed `background-position` of a computed declaration, as the computed layer writes it (valid until the declaration is refreshed); `*text` is NULL where the declaration has none.
+/// It is written at the first call, since writing it parses and few reads ask for it. GMARK_CSS_E_OOM and the statuses of writing a shorthand.
+GMARK_CSS_Status css_computed_position_text(struct GMARK_CSSOM_Decl * decl, const char ** text, size_t * length);
 
 /// The first read or a later one found the pair moved: make the declarations again. A no-op for a declaration whose state is current.
 GMARK_CSS_Status css_computed_refresh(struct GMARK_CSSOM_Decl * decl);
@@ -278,6 +291,9 @@ GMARK_CSS_Status css_computed_in_display_none(const css_resolve_in * in, bool * 
 
 /// The style of the parent of the element a block is made for (the originating element, for a pseudo-element): `*out` has one count of the caller's, and is NULL at the root.
 GMARK_CSS_Status css_computed_parent_style(const css_resolve_in * in, GMARK_CSS_Computed_Style ** out);
+
+/// The list of longhands css_resolved_build() keeps in the session, freed with it.
+void css_resolved_forget_longhands(css_core * core, css_cmps * cs);
 
 /// Make the block of the resolved values of a style: every supported longhand in lexicographic order, then the custom properties. `*origins` is an array indexed by property id.
 GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_Computed_Style * style, GMARK_CSS_Declaration_Block ** block, uint8_t ** origins, size_t * norigins,

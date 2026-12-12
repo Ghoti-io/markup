@@ -326,6 +326,7 @@ void css_computed_forget(GMARK_CSSOM_Decl * d) {
   gmark_allocator_free(&core->alloc, c->origins);
   gmark_allocator_free(&core->alloc, c->untimed_custom);
   gmark_allocator_free(&core->alloc, c->position);
+  gmark_css_computed_free(c->position_style);
   gmark_allocator_free(&core->alloc, c);
   d->comp = NULL;
 }
@@ -466,6 +467,7 @@ void css_computed_free(css_core * core) {
     return;
   }
   css_computed_teardown(core);
+  css_resolved_forget_longhands(core, cs);
   if (cs->call_init) {
     gmark_css_condition_call_free(&cs->call);
     gmark_css_condition_call_free(&cs->unit_call);
@@ -1753,8 +1755,6 @@ static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
   uint8_t * origins = NULL;
   size_t norigins = 0;
   char * untimed_custom = NULL;
-  char * position = NULL;
-  size_t position_length = 0;
   bool empty = c->null_obj;
   core->in_callback++;   /* a mutation attempted from a callback of the caller's tree or layout is refused */
   if (!empty) {
@@ -1803,9 +1803,6 @@ static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
         css_resolve_in in = {core, cs, c->element, c->pseudo, index, c->pseudo ? of_element : NULL};
         st = css_resolved_build(&in, style, &block, &origins, &norigins, &untimed_custom);
       }
-      if (st == GMARK_CSS_OK) {
-        st = position_text(core, style, &position, &position_length);
-      }
       if (c->pseudo) {
         gmark_css_computed_free(of_element);
       }
@@ -1818,20 +1815,20 @@ static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
     gmark_css_block_free(block);
     gmark_allocator_free(&core->alloc, origins);
     gmark_allocator_free(&core->alloc, untimed_custom);
-    gmark_allocator_free(&core->alloc, position);
     return st;
   }
   gmark_allocator_free(&core->alloc, c->untimed_custom);
   c->untimed_custom = untimed_custom;
   gmark_allocator_free(&core->alloc, c->position);
-  c->position = position;
-  c->position_length = position_length;
+  c->position = NULL;
+  c->position_length = 0;
+  gmark_css_computed_free(c->position_style);
+  c->position_style = style;   /* one count: released when `background-position` is written, or with the declarations */
   gmark_css_block_free(d->block);
   d->block = block;
   gmark_allocator_free(&core->alloc, c->origins);
   c->origins = origins;
   c->norigins = norigins;
-  gmark_css_computed_free(style);   /* the declarations hold counted values, not the style */
   c->valid = true;
   c->empty = empty;
   c->gen = core->generation;
@@ -4260,11 +4257,22 @@ GMARK_CSS_Status gmark_cssom_document_resource_rules(GMARK_CSSOM_Document * docu
   return css_index_resources(css_document_core(document), context, set, version);
 }
 
-bool css_computed_position_text(const GMARK_CSSOM_Decl * d, const char ** text, size_t * length) {
-  if (!d || !d->comp || !d->comp->position) {
-    return false;
+GMARK_CSS_Status css_computed_position_text(GMARK_CSSOM_Decl * d, const char ** text, size_t * length) {
+  *text = NULL;
+  *length = 0;
+  css_comp * c = d->comp;
+  if (!c) {
+    return GMARK_CSS_OK;
   }
-  *text = d->comp->position;
-  *length = d->comp->position_length;
-  return true;
+  if (c->position_style) {
+    const GMARK_CSS_Status st = position_text(d->obj.core, c->position_style, &c->position, &c->position_length);
+    if (st != GMARK_CSS_OK) {
+      return st;   /* the style is kept: the next read tries again */
+    }
+    gmark_css_computed_free(c->position_style);
+    c->position_style = NULL;
+  }
+  *text = c->position;
+  *length = c->position_length;
+  return GMARK_CSS_OK;
 }
