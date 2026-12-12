@@ -701,7 +701,7 @@ static const struct { int slot; const char * name; } well_known[] = {
   {CSS_P_COLOR, "color"}, {CSS_P_MATH_DEPTH, "math-depth"}, {CSS_P_MATH_STYLE, "math-style"}, {CSS_P_TEXT_ALIGN_ALL, "text-align-all"},
   {CSS_P_ALL, "all"}, {CSS_P_UNICODE_BIDI, "unicode-bidi"}, {CSS_P_COLOR_SCHEME, "color-scheme"}, {CSS_P_CUSTOM, "--*"}, {CSS_P_ANIMATION_NAME, "animation-name"},
   {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"}, {CSS_P_BOX_ORIENT, "-webkit-box-orient"}, {CSS_P_CONTINUE, "continue"},
-  {CSS_P_LIST_STYLE_POSITION, "list-style-position"}, {CSS_P_ZOOM, "zoom"},
+  {CSS_P_LIST_STYLE_POSITION, "list-style-position"}, {CSS_P_ZOOM, "zoom"}, {CSS_P_RUBY_POSITION, "ruby-position"},
 };
 
 /// The property of a name, 0 if there is none.
@@ -1354,6 +1354,7 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   s->item_container = parent->item_container;
   s->inlinifies_children = parent->inlinifies_children;
   s->box_writing_mode = parent->box_writing_mode;
+  s->annotations_vertical = parent->annotations_vertical;
   s->legacy_clamp = parent->legacy_clamp;
   s->content_initial_none = parent->content_initial_none;
   s->animation_context = parent->animation_context;
@@ -2415,6 +2416,42 @@ static GMARK_CSS_Status record_parent_initial(css_state * st, GMARK_CSS_Property
   return GMARK_CSS_OK;
 }
 
+/* CSS Ruby 1, "ruby-position", `inter-character`: "This forces the computed value of 'writing-mode' of the ruby annotation children of this ruby annotation container to be
+   vertical-rl." Called when `writing-mode` has just been computed on a child of a box that asks for it, before anything maps a logical property by it. Whether the child is an
+   annotation is its computed `display`, which a float or a position blockifies; so those are computed here, ahead of their place in the order. `display` asks for the writing
+   mode only to say whether a `flow` box is a `flow-root`, which a `ruby-text` cannot say, so what it computes with the value not yet forced stands. */
+static GMARK_CSS_Status force_annotation_writing_mode(css_state * st) {
+  const GMARK_CSS_Compute_Context * cc = st->cc;
+  const GMARK_CSS_Property_Id writing_mode = cc->pid[CSS_P_WRITING_MODE], display = cc->pid[CSS_P_DISPLAY];
+  if (!display || st->busy[display - 1]) {
+    return GMARK_CSS_OK;   /* what reads the writing mode on the way to `display` reads the value not yet forced */
+  }
+  static const int reads[] = {CSS_P_POSITION, CSS_P_FLOAT, CSS_P_BOX_ORIENT, CSS_P_CONTINUE, CSS_P_DISPLAY};
+  for (size_t k = 0; k < sizeof reads / sizeof *reads; k++) {
+    bool cycle = false;
+    if (cc->pid[reads[k]]) {
+      const GMARK_CSS_Status status = css_st_ensure(st, cc->pid[reads[k]], &cycle);
+      if (status != GMARK_CSS_OK) {
+        return status;
+      }
+    }
+  }
+  if (!css_val_is_keyword(gmark_css_value_set_root(st->style->vals[display - 1]), "ruby-text")) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Value_Set * vertical = NULL;
+  const GMARK_CSS_Status status = css_algo_emit_keyword(st, "vertical-rl", &vertical);
+  if (status != GMARK_CSS_OK) {
+    return status;
+  }
+  st->assumed = css_style_assumed(st->style, writing_mode);
+  set_entry(st, writing_mode, vertical);
+  /* its children are in a vertical box; a ruby it holds is vertical, where `inter-character` is `over` */
+  st->style->box_writing_mode = GMARK_CSS_WRITING_MODE_VERTICAL_RL;
+  st->style->annotations_vertical = false;
+  return st->status;
+}
+
 /// Compute a property (once), with what the others need to be able to be computed after it: the root's font when it is the font size or the line height, the flow
 /// when it completes it. A property whose value reaches itself through a custom property (a registered `<length>` in `em` read by `font-size`) is found by `busy`.
 static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id id) {
@@ -2442,6 +2479,12 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
     return status;
   }
   const GMARK_CSS_Compute_Context * cc = st->cc;
+  if (id == cc->pid[CSS_P_WRITING_MODE] && st->parent && st->parent->annotations_vertical) {
+    status = force_annotation_writing_mode(st);
+    if (status != GMARK_CSS_OK) {
+      return status;
+    }
+  }
   if (cc->meta[id - 1].parent_initial) {
     status = record_parent_initial(st, id);
     if (status != GMARK_CSS_OK) {

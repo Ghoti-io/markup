@@ -134,7 +134,7 @@ enum {
   CSS_P_WRITING_MODE = 0, CSS_P_DIRECTION, CSS_P_TEXT_ORIENTATION, CSS_P_FONT_FAMILY, CSS_P_FONT_STYLE, CSS_P_FONT_WEIGHT,
   CSS_P_FONT_WIDTH, CSS_P_FONT_SIZE, CSS_P_FONT_SIZE_ADJUST, CSS_P_LINE_HEIGHT, CSS_P_FLOAT, CSS_P_POSITION, CSS_P_DISPLAY,
   CSS_P_COLOR, CSS_P_MATH_DEPTH, CSS_P_MATH_STYLE, CSS_P_TEXT_ALIGN_ALL, CSS_P_ALL, CSS_P_UNICODE_BIDI, CSS_P_COLOR_SCHEME, CSS_P_CUSTOM, CSS_P_OVERFLOW_X, CSS_P_OVERFLOW_Y,
-  CSS_P_ANIMATION_NAME, CSS_P_CONTENT, CSS_P_BOX_ORIENT, CSS_P_CONTINUE, CSS_P_LIST_STYLE_POSITION, CSS_P_ZOOM,
+  CSS_P_ANIMATION_NAME, CSS_P_CONTENT, CSS_P_BOX_ORIENT, CSS_P_CONTINUE, CSS_P_LIST_STYLE_POSITION, CSS_P_ZOOM, CSS_P_RUBY_POSITION,
   CSS_P_COUNT
 };
 
@@ -266,6 +266,7 @@ struct GMARK_CSS_Computed_Style {
   bool item_container;                 ///< The children of the element are items of a flex or grid container: it is one, or it is `display: contents` and so are its parent's (Display 3: it has no box, its children are its container's items).
   bool inlinifies_children;            ///< The boxes of the element's children are in a ruby box (Ruby 1, box fixup) or a run-in box, or in an inline box that is itself in one (Display 3, 2.7), or the element is `display: contents` and so are its parent's: algo_display() inlinifies a child's `display`.
   uint8_t box_writing_mode;            ///< The `writing-mode` of the box the element's children are directly in: its own, or its parent's box's for `display: contents`. A child whose `writing-mode` differs has a `flow-root` inner display type (Writing Modes 4, 3.2).
+  bool annotations_vertical;           ///< A `ruby-text` child is an inter-character annotation, whose computed `writing-mode` is `vertical-rl` (CSS Ruby 1, "ruby-position"): the element's box has `ruby-position: inter-character` and the ruby container of that child is horizontal. A `display: contents` element passes on its parent's.
   bool legacy_clamp;                   ///< `display` was specified `-webkit-box` or `-webkit-inline-box`, the box is vertical (`-webkit-box-orient`) and `continue` is not `normal`, so the computed `display` is `flow-root` or `inline-block` and no longer says what it was (algo_display()).
   struct css_cmap * custom;           ///< The unregistered custom properties (css_cmap.h): the parent's map with this element's declarations set, shared with it where nothing is declared.
   struct css_regvals * regvals;       ///< The registered ones (shared with the parent's style, or the context's, until this one declares one): a value for each of the context's `nregs`, NULL for the guaranteed-invalid value. NULL when the context has none.

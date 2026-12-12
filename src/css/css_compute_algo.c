@@ -922,7 +922,7 @@ static void set_box_writing_mode(css_state * st, uint8_t mode) {
    Inlinification: an in-flow box directly contained by a ruby box (Ruby 1, "Anonymous Ruby Box Generation": "Any in-flow boxes directly contained by a ruby container, ruby base
    container, ruby annotation container, ruby base box, or ruby annotation box are inlinified"), by a run-in box (Display 3, run-in layout), or by an inline box that was itself inlinified
    ("it recursively inlinifies all of its in-flow children"). A `display: contents` element has no box, so what it holds is held by its parent's box. */
-static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+static GMARK_CSS_Status display_type(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Compute_Context * cc = st->cc;
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
   const char * words[3] = {NULL, NULL, NULL};
@@ -1173,6 +1173,42 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     css_v_list(root, kids, n, GMARK_CSS_SEP_SPACE);
   }
   return ab_close(&a, root, NULL, NULL, out);
+}
+
+/* Ruby 1, "ruby-position": whether a `ruby-text` child of the element, whose computed `display` this is, is an inter-character annotation. The annotation's container is the
+   element when it is a `ruby-text-container`, and otherwise an anonymous box in it (or in an anonymous ruby in it), which inherits the element's `ruby-position`. "If the writing
+   mode of the enclosing ruby container is vertical, this value has the same effect as over": that is the writing mode of the box above a `ruby-text-container`, and otherwise the
+   element's own, which is what an anonymous ruby container in it inherits. */
+static GMARK_CSS_Status annotations_turn(css_state * st, const GMARK_CSS_Value * display, bool * turn) {
+  const GMARK_CSS_Property_Id position = st->cc->pid[CSS_P_RUBY_POSITION];
+  const char * words[3] = {NULL, NULL, NULL};
+  size_t n = 0;
+  *turn = false;
+  if (!position || !display_words(display, words, &n)) {
+    return GMARK_CSS_OK;
+  }
+  if (n == 1 && strcmp(words[0], "contents") == 0) {
+    *turn = st->parent && st->parent->annotations_vertical;   /* no box: its children are in its parent's */
+    return GMARK_CSS_OK;
+  }
+  bool cycle = false;
+  const GMARK_CSS_Status status = css_st_ensure(st, position, &cycle);
+  if (status != GMARK_CSS_OK || cycle || !kw(css_st_root(st, position), "inter-character")) {
+    return status;
+  }
+  const bool container = n == 1 && strcmp(words[0], "ruby-text-container") == 0 && st->parent;
+  *turn = (container ? st->parent->box_writing_mode : st->style->box_writing_mode) == GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
+  return GMARK_CSS_OK;
+}
+
+static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  GMARK_CSS_Status status = display_type(st, src, out);
+  if (status == GMARK_CSS_OK && !st->read_only) {
+    bool turn = false;
+    status = annotations_turn(st, gmark_css_value_set_root(*out), &turn);
+    st->style->annotations_vertical = turn;
+  }
+  return status;
 }
 
 /* Ruby 1, "Bidi Reordering": "Bidi isolation is forced on all internal ruby boxes and the ruby container: the normal and embed values of unicode-bidi compute to isolate, and bidi-override

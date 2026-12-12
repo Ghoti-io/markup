@@ -467,6 +467,15 @@ inlinify the `display` of elements inside an inline `svg`, which have no CSS box
   only when blockification has made them blocks. Replaced elements, form controls and SVG elements are not excepted. Chromium 156 and Firefox 158 compute `inline` to `inline-block`
   as here (SVG and replaced elements included) and leave `block` and the other `flow` types as they are.
 
+- **Inter-character annotations** (CSS Ruby 1, "ruby-position"): the **computed** `writing-mode` of a ruby annotation box, an element or pseudo-element whose computed `display` is
+  `ruby-text`, is `vertical-rl` when its annotation container has `ruby-position: inter-character` and the ruby container is `horizontal-tb`. No declaration changes it, what the annotation
+  holds inherits it, and the annotation's logical properties are mapped by it. The annotation container is the parent box when that is a `ruby-text-container`; otherwise it is anonymous and
+  has the parent box's `ruby-position`, so a `ruby-position` on the annotation itself or on a `display: contents` element between them has no part. The ruby container's writing mode is that of
+  the box above a `ruby-text-container`, and of the parent box otherwise. In a vertical or sideways ruby container the value is `over` and nothing is forced. A floated or positioned
+  `ruby-text` is blockified, is no annotation box and is not forced. The annotation container's own `writing-mode` is not changed, and neither is that of an element directly in it, whose text
+  an anonymous annotation box wraps. That anonymous box has no computed style: a layout gives it `vertical-rl` itself. In a vertical or sideways writing mode `ruby-position` stays
+  `inter-character` (its computed value), and a layout uses `over`. Chromium 156 and Firefox 158 do not take the value.
+
 ## How a value is computed
 
 Every property of the pin has a **class** (`gmark_css_compute_class()`), taken from the sentence the pin gives for its computed value and held by a
@@ -528,7 +537,7 @@ cascade and are refused as inputs. A value that holds `var()`, `env()`, `attr()`
 block is in ascending priority and the importance of a declaration is not looked at, so the last declaration of a property wins whatever it says.
 
 Properties are computed in a fixed order (`writing-mode`, `direction`, `text-orientation`, the font properties, `font-size`, `line-height`, the border
-styles, `position`, `float`, `display`, then the rest), and a property reads only what is above it or the parent's style. A computed value is an
+styles, `position`, `float`, `ruby-position`, `display`, then the rest), and a property reads only what is above it or the parent's style. The one that runs ahead of the order is the `writing-mode` of an inter-character annotation, which computes `position`, `float` and `display` first. A computed value is an
 immutable, reference-counted `GMARK_CSS_Value_Set`: a style holds one pointer for every property of the registry, what it inherits is the very set
 of the parent, so a long chain of inheritance shares what it inherits and a value outlives the style that made it while anyone retains it.
 

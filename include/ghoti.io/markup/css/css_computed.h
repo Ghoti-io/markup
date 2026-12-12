@@ -45,8 +45,9 @@
  *    callback when a value needs one that is not there. A registered custom property (css_registry.h, css_at_property.h) is computed by the rules of its syntax. The importance of a declaration (`!important`) is the cascade's and is
  *    not looked at: the block is in ascending priority, and the last declaration of a property is the one that counts.
  * 2. The order of computation is fixed (`tools/css/compute_order.tsv`): `writing-mode`, `direction`, `text-orientation`, the font properties,
- *    `font-size`, `line-height`, the border styles, `position`, `float` (none under an absolutely positioned box), `display`, and then every other property. A property reads only what is
- *    above it, or the parent's style.
+ *    `font-size`, `line-height`, the border styles, `position`, `float` (none under an absolutely positioned box), `ruby-position`, `display`, and then every other property. A property reads only what is
+ *    above it, or the parent's style. A `ruby-text` in a horizontal ruby with `ruby-position: inter-character` has the computed `writing-mode` `vertical-rl` whatever is
+ *    declared (CSS Ruby 1), which computes its `display` ahead of the order.
  * 3. A logical property is mapped to its physical slot by the element's own computed flow (css_logical.h): of the declarations of a group that
  *    map to one slot, the last in the block wins ("cascaded together as one"), and every member of the group that maps to the slot has its value.
  *    Inheritance of a flow-relative property is from the property of the same name on the parent.

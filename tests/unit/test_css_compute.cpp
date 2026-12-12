@@ -843,6 +843,87 @@ TEST(CssCompute, ABoxWhoseWritingModeIsNotItsParentBoxsHasAFlowRootForItsFlow) {
   EXPECT_EQ(of_chain({"writing-mode: vertical-rl; display: contents"}), "block");
 }
 
+// CSS Ruby 1, "ruby-position", `inter-character`: "This forces the computed value of 'writing-mode' of the ruby annotation children of this ruby annotation container to be
+// vertical-rl", and in a vertical ruby container the value is `over`. Chromium 156 and Firefox 158 do not take the value.
+TEST(CssCompute, AnInterCharacterAnnotationIsVerticalRl) {
+  const std::string root = "display: block", ruby = "display: ruby; ruby-position: inter-character", rt = "display: ruby-text", rtc = "display: ruby-text-container";
+  const auto mode = [](const std::vector<std::string> & chain) { return of_chain(chain, "writing-mode"); };
+  // the annotation, what inherits from it, and the boxes in it
+  EXPECT_EQ(mode({root, ruby, rt}), "vertical-rl");
+  EXPECT_EQ(mode({root, ruby, rt, "padding-left: 1px"}), "vertical-rl");
+  EXPECT_EQ(of_chain({root, ruby, rt}), "ruby-text");
+  EXPECT_EQ(of_chain({root, ruby, rt, "display: inline"}), "inline") << "the writing mode of the annotation box is not a change";
+  EXPECT_EQ(of_chain({root, ruby, rt, "writing-mode: horizontal-tb"}), "inline-block");
+  EXPECT_EQ(of_chain({root, ruby, rt, "display: block"}), "inline-block") << "inlinified, and in no other writing mode";
+  EXPECT_EQ(of_chain({root, ruby, rt, "margin-inline-start: 3px"}, "margin-top"), "3px") << "what the annotation holds is in its flow";
+  EXPECT_EQ(of_chain({root, ruby, rt + "; margin-inline-start: 3px"}, "margin-top"), "3px") << "a logical property of the annotation is mapped by vertical-rl";
+  EXPECT_EQ(of_chain({root, ruby, rt + "; margin-block-start: 4px"}, "margin-right"), "4px");
+  EXPECT_EQ(of_chain({root, ruby, rt + "; margin-inline-start: 3px"}, "margin-left"), "0px");
+  // a computed value that is forced: no declaration changes it
+  for (const char * declared : {"writing-mode: horizontal-tb", "writing-mode: vertical-lr", "writing-mode: initial", "writing-mode: inherit", "writing-mode: unset",
+           "writing-mode: var(--none, sideways-lr)", "writing-mode: horizontal-tb !important", "all: initial; display: ruby-text", "ruby-position: over"}) {
+    EXPECT_EQ(mode({root, ruby, rt + "; " + declared}), "vertical-rl") << declared;
+  }
+  // the `display` that makes it an annotation, however it was come by
+  EXPECT_EQ(mode({root, ruby, "--d: ruby-text; display: var(--d)"}), "vertical-rl");
+  EXPECT_EQ(mode({root, ruby, rtc, rt}), "vertical-rl");
+  EXPECT_EQ(mode({root, ruby + "; display: ruby-text", "display: inherit"}), "vertical-rl") << "a ruby-text in a ruby-text is in an anonymous ruby of its own";
+  EXPECT_EQ(mode({root, ruby, rt + "; position: relative"}), "vertical-rl");
+  // blockified, it is no annotation box
+  EXPECT_EQ(mode({root, ruby, rt + "; float: left"}), "horizontal-tb");
+  EXPECT_EQ(mode({root, ruby, rt + "; position: absolute"}), "horizontal-tb");
+  EXPECT_EQ(mode({root, ruby, rt + "; position: fixed"}), "horizontal-tb");
+  EXPECT_EQ(of_chain({root, ruby, rt + "; float: left"}), "block");
+  EXPECT_EQ(mode({ruby + "; display: ruby-text"}), "horizontal-tb") << "the root element";
+  EXPECT_EQ(mode({root, "display: flex; ruby-position: inter-character", rt}), "horizontal-tb");
+  // nothing else in the ruby is
+  for (const char * other : {"display: inline", "display: ruby-base", "display: ruby-base-container", "display: ruby-text-container", "display: ruby", "display: none",
+           "display: contents"}) {
+    EXPECT_EQ(mode({root, ruby, other}), "horizontal-tb") << other;
+  }
+  EXPECT_EQ(mode({root, ruby, rtc, "display: inline"}), "horizontal-tb") << "an anonymous annotation's element inherits from the container";
+  // `ruby-position` is the annotation container's: of the element that is one, and otherwise of the box the anonymous one is in
+  EXPECT_EQ(mode({root, "display: ruby", rt + "; ruby-position: inter-character"}), "horizontal-tb");
+  EXPECT_EQ(mode({root, "display: ruby", rtc + "; ruby-position: inter-character", rt}), "vertical-rl");
+  EXPECT_EQ(mode({root, ruby, rtc + "; ruby-position: over", rt}), "horizontal-tb");
+  EXPECT_EQ(mode({root, "display: ruby; ruby-position: alternate", rt}), "horizontal-tb");
+  EXPECT_EQ(mode({root, "display: ruby; ruby-position: under", rt}), "horizontal-tb");
+  EXPECT_EQ(mode({"ruby-position: inter-character", "display: ruby", rt}), "vertical-rl") << "inherited";
+  EXPECT_EQ(mode({root, "display: block; ruby-position: inter-character", rt}), "vertical-rl") << "an annotation with no ruby container element";
+  EXPECT_EQ(mode({root, ruby, "display: inline", rt}), "vertical-rl") << "in an inline box in the ruby";
+  // `display: contents` has no box, so its `ruby-position` is not the anonymous container's
+  EXPECT_EQ(mode({root, ruby, "display: contents", rt}), "vertical-rl");
+  EXPECT_EQ(mode({root, ruby, "display: contents; ruby-position: over", "display: contents", rt}), "vertical-rl");
+  EXPECT_EQ(mode({root, "display: ruby", "display: contents; ruby-position: inter-character", rt}), "horizontal-tb");
+  // "If the writing mode of the enclosing ruby container is vertical": every mode but horizontal-tb, and the ruby container's, not the annotation container's
+  for (const char * vertical : {"vertical-rl", "vertical-lr", "sideways-rl", "sideways-lr"}) {
+    const std::string turned = std::string("; writing-mode: ") + vertical;
+    EXPECT_EQ(mode({root, ruby + turned, rt}), vertical) << vertical;
+    EXPECT_EQ(mode({root, ruby + turned, rtc + "; writing-mode: horizontal-tb", rt}), "horizontal-tb") << vertical;
+    EXPECT_EQ(mode({root, ruby, rtc + turned, rt}), "vertical-rl") << vertical;
+    EXPECT_EQ(mode({root, ruby + turned, "display: contents; writing-mode: horizontal-tb", rt}), "horizontal-tb") << "inherited from the contents element, not forced";
+    EXPECT_EQ(mode({root, ruby, "display: contents" + turned, rt}), "vertical-rl") << vertical;
+  }
+  // a ruby inside an inter-character annotation is in a vertical line, where the value is `over`
+  EXPECT_EQ(mode({root, ruby, rt, rt + "; writing-mode: horizontal-tb"}), "horizontal-tb");
+  EXPECT_EQ(mode({root, ruby, rt, "display: ruby", rt + "; writing-mode: sideways-rl"}), "sideways-rl");
+}
+
+// The writing mode is forced before a logical property is mapped by it.
+TEST(CssCompute, AnInterCharacterAnnotationsFlowIsTheForcedOne) {
+  Context ctx(R());
+  Block parent(R(), "display: ruby; ruby-position: inter-character"),
+      child(R(), "display: ruby-text; --a: margin-top; margin-inline-start: 5px; padding-inline-start: if(style(--a: margin-top): 6px; else: 1px)");
+  Style p, c;
+  p.compute(ctx, &parent);
+  c.compute(ctx, &child, &p);
+  ASSERT_EQ(c.status, GMARK_CSS_OK) << c.result.name << ": " << (c.result.detail ? c.result.detail : "");
+  EXPECT_EQ(c.value("writing-mode"), "vertical-rl");
+  EXPECT_EQ(c.value("margin-top"), "5px");
+  EXPECT_EQ(c.value("padding-top"), "6px");
+  EXPECT_EQ(gmark_css_computed_flow(c.s).writing_mode, GMARK_CSS_WRITING_MODE_VERTICAL_RL);
+}
+
 TEST(CssCompute, TheParentBoxOfAWritingModeIsTheNearestAncestorWithOne) {
   // `display: contents` has no box: its writing mode is inherited by what it holds and is not what that is compared with
   EXPECT_EQ(of_chain({"", "display: contents; writing-mode: vertical-rl", "display: inline"}), "inline-block");

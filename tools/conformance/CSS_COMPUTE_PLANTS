@@ -1,4 +1,4 @@
-# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords, of `font-size: math` and `math-depth`, of `-webkit-fill-available` and of box type transformations (those of a changed writing mode included) and bidi isolation, each seen to fail. Columns (tab separated): name, file under src/css/,
+# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords, of `font-size: math` and `math-depth`, of `-webkit-fill-available` and of box type transformations (those of a changed writing mode included), the writing mode of an inter-character annotation and bidi isolation, each seen to fail. Columns (tab separated): name, file under src/css/,
 # the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_COMPUTE_PROGRAMS that must fail.
 rule-width-inside-repeat-skipped	css_compute_algo.c	if (in->kind == GMARK_CSS_VAL_LIST || is_repeat_function(in)) {	if (in->kind == GMARK_CSS_VAL_LIST) {	compute
 rule-width-zeroed	css_compute_algo.c	css_v_dimension(out, c->snap ? snap_border(st, px) : px, GMARK_CSS_UNIT_PX);	css_v_dimension(out, c->snap ? 0.0 : px, GMARK_CSS_UNIT_PX);	compute
@@ -27,6 +27,13 @@ a-changed-writing-mode-keeps-a-block-flow	css_compute_algo.c	if (turned && speci
 a-changed-writing-mode-adjusts-a-blockified-inline-block	css_compute_algo.c	  const bool specified_flow = inner == 0;\n	  const bool specified_flow = inner == 0 || (inner == 1 && blockify);\n	compute
 contents-is-taken-for-the-parent-box	css_compute_algo.c	      set_box_writing_mode(st, st->parent->box_writing_mode);		compute,box
 a-blockified-ruby-text-keeps-a-block-flow	css_compute_algo.c	turned && flows ? "flow-root" : "block"	"block"	compute
+inter-character-is-not-forced	css_compute.c	if (id == cc->pid[CSS_P_WRITING_MODE] && st->parent && st->parent->annotations_vertical) {	if (false) {	compute
+inter-character-forces-every-child	css_compute.c	if (!css_val_is_keyword(gmark_css_value_set_root(st->style->vals[display - 1]), "ruby-text")) {	if (false) {	compute
+inter-character-annotation-turns-its-own	css_compute.c	  st->style->annotations_vertical = false;\n		compute
+inter-character-annotation-box-stays-horizontal	css_compute.c	  st->style->box_writing_mode = GMARK_CSS_WRITING_MODE_VERTICAL_RL;\n		compute
+inter-character-in-a-vertical-ruby	css_compute_algo.c	== GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;	< 16;	compute
+inter-character-asks-the-annotation-containers-mode	css_compute_algo.c	(container ? st->parent->box_writing_mode : st->style->box_writing_mode)	st->style->box_writing_mode	compute
+inter-character-is-lost-through-contents	css_compute_algo.c	*turn = st->parent && st->parent->annotations_vertical;   /* no box: its children are in its parent's */	*turn = false;	compute
 math-stays-math-off-mathml	css_compute_algo.c	if (inner == 6 && math_is_flow(st)) {	if (inner == 6 && st->of_pseudo) {	box
 math-is-flow-on-mathml-too	css_compute_algo.c	  return !found || !ns_is(&ns, MATHML_NS);	  return true;	box
 math-on-a-pseudo-element-of-mathml-stays	css_compute_algo.c	static bool math_is_flow(css_state * st) {\n  if (st->of_pseudo) {	static bool math_is_flow(css_state * st) {\n  if (false) {	box
