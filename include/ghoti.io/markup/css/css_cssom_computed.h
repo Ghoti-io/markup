@@ -95,6 +95,7 @@
 #include <ghoti.io/markup/macros.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -231,20 +232,24 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Docum
 GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
     const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out);
 
+/** @brief No entry of `position-try-fallbacks`: the base style (gmark_cssom_document_position_option_style()), or no option recorded (gmark_cssom_document_set_position_option()). */
+#define GMARK_CSS_POSITION_OPTION_NONE SIZE_MAX
+
 /**
  * @brief The computed style of an element or pseudo-element with one option of its `position-try-fallbacks` applied (Anchor Positioning 1, "Applying Position Fallback"): what a layout lays the
  * positioned box out with while it chooses among the options.
  *
  * The option is the `index`th of the computed value of `position-try-fallbacks` of gmark_cssom_document_computed_style() (gmark_css_computed_position_option_count() says how many there are;
- * the box's *base style* is that function's result, which is the first entry of the position options list and is not one of these). A `@position-try` name is looked up in the tree scope of
+ * the box's *base style* is that function's result while no option is recorded, which is the first entry of the position options list and is not one of these). A `@position-try` name is looked up in the tree scope of
  * the declaration of `position-try-fallbacks`; try tactics and `position-area` are applied as GMARK_CSS_Position_Option says. Everything else is the element's as for that function: its parents,
  * its animations and transitions (they win over the option), and the size queries it reads are reported like any other.
  *
- * The result is not cached and does not replace the element's style: getComputedStyle() and the transitions see the base style. The accepted properties are not inherited, so a descendant needs
+ * The result is not cached and does not replace the element's style: getComputedStyle() and the transitions see the option recorded with gmark_cssom_document_set_position_option(), and the
+ * base style while there is none. An option recorded for the element takes no part here. The accepted properties are not inherited, so a descendant needs
  * this style as its parent only where it says `inherit` (gmark_cssom_document_computed_style_with_parents()).
  *
  * @param document The document. @param element The element. @param pseudo The pseudo-element or chain, or NULL (not a highlight pseudo-element). @param pseudo_length Its length.
- * @param index Which entry, from 0.
+ * @param index Which entry, from 0, or GMARK_CSS_POSITION_OPTION_NONE for the base style.
  * @param containing_flow The flow of the box's containing block, or NULL for `horizontal-tb`, `ltr`: the directions of `flip-block`, `flip-inline` and `flip-start`.
  * @param out Receives a style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when the entry is no option (a name with no `@position-try` rule has "no effect"),
  *   or when gmark_cssom_document_computed_style() would give NULL. Not NULL; written only on success.
@@ -252,6 +257,43 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMAR
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_document_position_option_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, size_t index,
     const GMARK_CSS_Flow * containing_flow, GMARK_CSS_Computed_Style ** out);
+
+/**
+ * @brief Record the position option a layout settled on for a positioned box, or take it back: from here on the element's computed style is the one with that option applied, in the position
+ * fallback origin (Anchor Positioning 1, "Applying Position Fallback": the option affects computed values and can trigger transitions).
+ *
+ * That is the style of gmark_cssom_document_computed_style() and getComputedStyle(), the one descendants inherit from, the after-change style the transitions are made of
+ * (gmark_cssom_transition_tracker_flush()) and the styles of the animations' underlying values. The option is remembered as the entry of `position-try-fallbacks` it is now, and is applied
+ * while the entry at `index` still says the same, its `@position-try` rule exists and the box is absolutely positioned: a change of the rule's declarations or of the base style shows in the
+ * next read, and no other entry is ever applied in its place.
+ *
+ * **When to call it.** The specification records the *last successful position option* "at the time that ResizeObserver events are determined and delivered": call it there, not while a layout
+ * is choosing (gmark_cssom_document_position_option_style() is for that and changes nothing). A call that records what is recorded already changes nothing. A call that changes it is a change
+ * of the document's styles, as gmark_cssom_document_containers_changed() is. The record stays until it is replaced or taken back, or the element is released.
+ *
+ * @param document The document. @param element The element. @param pseudo The pseudo-element or chain, or NULL (not a highlight pseudo-element). @param pseudo_length Its length.
+ * @param index Which entry, from 0, or GMARK_CSS_POSITION_OPTION_NONE to take the record back.
+ * @param containing_flow The flow of the box's containing block, or NULL for `horizontal-tb`, `ltr`.
+ * @return GMARK_CSS_OK (also for an element with no box of its own, one that is not rendered or has `display: none` or `contents`: it keeps no record); GMARK_CSS_E_INVALID: an index that is not below the count, a highlight pseudo-element, or a call made
+ *   from a callback of a read of the document; GMARK_CSS_E_UNSUPPORTED, GMARK_CSS_E_OOM and the statuses of the tree's callbacks.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_set_position_option(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, size_t index,
+    const GMARK_CSS_Flow * containing_flow);
+
+/**
+ * @brief The position option recorded for an element or pseudo-element, and whether there has been a *fallback-sensitive change* since it was recorded.
+ *
+ * "At the time that ResizeObserver events are determined and delivered" a box with a last successful option has it removed "if any fallback-sensitive changes have occurred" (Anchor
+ * Positioning 1, "Recording the last successful position option"), and determines its fallback styles again. `*changed` says whether one has, of those a style shows: the base style's value of
+ * 'position', of a longhand of 'position-try' or of an accepted '@position-try' property (compared without animations and transitions), a '@position-try' rule it names, or the box being gone.
+ * A change of the containing block is the caller's to see.
+ *
+ * @param document The document. @param element The element. @param pseudo The pseudo-element or chain, or NULL. @param pseudo_length Its length.
+ * @param index Receives the recorded entry, or GMARK_CSS_POSITION_OPTION_NONE. Not NULL.
+ * @param changed Receives the answer (false with no record), or NULL to leave it out, which makes the call read no style.
+ * @return As gmark_cssom_document_computed_style().
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_position_option(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, size_t * index, bool * changed);
 
 /**
  * @brief A number that is different whenever anything a computed style is made from may have moved, and the same while nothing has: the cache's own state (the document's generation, the tree's version, the

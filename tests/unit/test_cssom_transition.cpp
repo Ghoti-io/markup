@@ -99,6 +99,72 @@ std::string page(const std::string & css, const std::string & body = "<div id=t>
 
 const char * kBox = "#t { width: 100px; transition: width 1s linear } #t.on { width: 200px }";
 
+/* Anchor Positioning 1, "Applying Position Fallback": the styles of the option a layout settles on "affect computed values (and can trigger transitions/etc)" */
+TEST(CssomTransition, RecordingAPositionOptionStartsTransitions) {
+  Tr t(page("#t { position: absolute; top: 0px; transition: top 1s linear; position-try-fallbacks: --r } @position-try --r { top: 100px }"));
+  t.flush("#t");
+  ASSERT_EQ(gmark_cssom_document_set_position_option(t.m.d(), t.m.handle("#t"), nullptr, 0, 0, nullptr), GMARK_CSS_OK);
+  t.flush("#t");
+  t.at(500);
+  EXPECT_EQ(t.width("#t", nullptr, "top"), "50px");
+  t.at(2000);
+  t.flush("#t");
+  EXPECT_EQ(t.width("#t", nullptr, "top"), "100px");
+  ASSERT_EQ(gmark_cssom_document_set_position_option(t.m.d(), t.m.handle("#t"), nullptr, 0, GMARK_CSS_POSITION_OPTION_NONE, nullptr), GMARK_CSS_OK);
+  t.flush("#t");
+  t.at(2500);
+  EXPECT_EQ(t.width("#t", nullptr, "top"), "50px");
+}
+
+/* a callback that releases the element while its option is being recorded leaves nothing recorded for the address */
+TEST(CssomTransition, NothingIsRecordedForAnElementReleasedWhileItIsBeingRecorded) {
+  static Tr * self = nullptr;
+  static const void * target = nullptr;
+  Tr t(page("#t { position: absolute; position-try-fallbacks: flip-block }"), true, nullptr, false, [](GMARK_CSSOM_Config & c) {
+    static GMARK_CSSOM_Layout_Interface iface;
+    iface = *c.layout;
+    iface.transitions = [](void *, const void *, const GMARK_CSS_Selector_List *, const GMARK_CSS_Transition_Set ** set, double * ms) {
+      *set = nullptr;
+      *ms = 0;
+      if (self) {
+        gmark_cssom_document_element_released(self->m.d(), target);
+      }
+      return GMARK_CSS_OK;
+    };
+    c.layout = &iface;
+  });
+  target = t.m.handle("#t");
+  self = &t;
+  ASSERT_EQ(gmark_cssom_document_set_position_option(t.m.d(), target, nullptr, 0, 0, nullptr), GMARK_CSS_OK);
+  self = nullptr;
+  size_t index = 0;
+  ASSERT_EQ(gmark_cssom_document_position_option(t.m.d(), target, nullptr, 0, &index, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(index, GMARK_CSS_POSITION_OPTION_NONE);
+}
+
+/* a callback of a read sees the styles being made of what was recorded when the read began */
+TEST(CssomTransition, APositionOptionIsNotRecordedFromInsideARead) {
+  static Tr * self = nullptr;
+  static GMARK_CSS_Status seen = GMARK_CSS_OK;
+  Tr t(page("#t { position: absolute; position-try-fallbacks: flip-block }"), true, nullptr, false, [](GMARK_CSSOM_Config & c) {
+    static GMARK_CSSOM_Layout_Interface iface;
+    iface = *c.layout;
+    iface.transitions = [](void *, const void * element, const GMARK_CSS_Selector_List *, const GMARK_CSS_Transition_Set ** set, double * ms) {
+      *set = nullptr;
+      *ms = 0;
+      if (self) {
+        seen = gmark_cssom_document_set_position_option(self->m.d(), element, nullptr, 0, 0, nullptr);
+      }
+      return GMARK_CSS_OK;
+    };
+    c.layout = &iface;
+  });
+  self = &t;
+  t.width("#t", nullptr, "top");
+  self = nullptr;
+  EXPECT_EQ(seen, GMARK_CSS_E_INVALID);
+}
+
 /* "When a style change event occurs, implementations must start transitions based on the computed values that changed in that event": the change of class is the change, the flush is the
    event, and the read after it shows the current value at the time the caller gives. */
 /* Positioned Layout 4, "overlay": "overlay/auto is interpolated as a discrete step where values of p such that 0 < p < 1 map to overlay/auto"; the transition holds an element

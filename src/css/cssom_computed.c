@@ -169,8 +169,48 @@ static void vers_free_all(css_core * core, css_rec * r) {
   }
 }
 
+static void choice_free(css_core * core, css_choice * c) {
+  if (c) {
+    gmark_allocator_free(&core->alloc, c->key);
+    gmark_allocator_free(&core->alloc, c->entry);
+    gmark_allocator_free(&core->alloc, c->base);
+    gmark_allocator_free(&core->alloc, c);
+  }
+}
+
+static void choices_free_all(css_core * core, css_rec * r) {
+  while (r->choices) {
+    css_choice * c = r->choices;
+    r->choices = c->next;
+    choice_free(core, c);
+  }
+}
+
+/// Drop every recorded position option.
+static void choices_forget(css_core * core, css_cmps * cs) {
+  for (size_t i = 0; i < cs->nbuckets; i++) {
+    css_rec * r = cs->buckets[i];
+    while (r) {
+      css_rec * next = r->hnext;
+      if (r->choices) {
+        choices_free_all(core, r);
+        if (!r->style && !r->decls && !r->vers && !r->spine_at) {
+          css_rec ** pp = &cs->buckets[i];
+          while (*pp != r) {
+            pp = &(*pp)->hnext;
+          }
+          *pp = r->hnext;
+          cs->nrecs--;
+          gmark_allocator_free(&core->alloc, r);
+        }
+      }
+      r = next;
+    }
+  }
+}
+
 static void rec_maybe_free(css_core * core, css_cmps * cs, css_rec * r) {
-  if (!r->style && !r->decls && !r->vers && !r->spine_at) {
+  if (!r->style && !r->decls && !r->vers && !r->spine_at && !r->choices) {
     rec_unlink_free(core, cs, r);
   }
 }
@@ -386,12 +426,14 @@ void css_computed_forget(GMARK_CSSOM_Decl * d) {
 
 static void release_now(css_core * core, css_cmps * cs, const void * element) {
   cs->epoch++;   /* what was found about the elements below it is not said of another element made at its address */
+  cs->releases++;
   spine_truncate(core, cs, 0);
   css_rec * r = rec_find(cs, element);
   if (!r) {
     return;
   }
   vers_free_all(core, r);
+  choices_free_all(core, r);
   cs->lossy = cs->lossy || r->style != NULL;
   rec_drop_style(core, cs, r);
   while (r->decls) {
@@ -439,6 +481,7 @@ static void flush_released(css_core * core, css_cmps * cs) {
     /* an element could not be written down: which records to drop is not known, so all of them go (every declaration is frozen, as at the release of the document) */
     cs->released_lost = false;
     cs->nreleased = 0;
+    choices_forget(core, cs);   /* one of them may be of the element that could not be written down, and another made at its address */
     css_computed_teardown(core);
     return;
   }
@@ -526,6 +569,7 @@ void css_computed_free(css_core * core) {
     return;
   }
   css_computed_teardown(core);
+  choices_forget(core, cs);
   css_resolved_forget_longhands(core, cs);
   if (cs->call_init) {
     gmark_css_condition_call_free(&cs->call);
@@ -1016,9 +1060,229 @@ const css_cq_resolver * css_computed_cq_begin(css_core * core) {
 }
 
 /// compute_one_hl() with `parent` already the style the element inherits from, and `first_line` what it inherits from where it is on a first formatted line, or NULL.
+/// What a caller of compute_from() gives for "no position option, whatever is recorded".
+static const GMARK_CSS_Position_Option NO_POSITION_OPTION;
+
+/// One entry of `position-try-fallbacks` of a base style made into the option the style computation takes.
+typedef struct {
+  GMARK_CSS_Position_Option option;
+  css_position_entry entry;
+  const GMARK_CSS_Atrule * rule;
+  bool none;                       ///< The entry has no effect: a name with no `@position-try` rule.
+} css_resolved_option;
+
+static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, const GMARK_CSS_Computed_Style * first_line,
+    const GMARK_CSS_Position_Option * option, GMARK_CSS_Computed_Style ** out);
+
+static void option_release(css_core * core, css_resolved_option * r) {
+  if (r->entry.position_area) {
+    GMARK_CSS_Serialize_Options so;
+    memset(&so, 0, sizeof so);
+    so.allocator = &core->alloc;
+    gmark_css_serialize_buffer_free(&so, r->entry.position_area);
+  }
+  gmark_css_atrule_free(r->rule);
+  memset(r, 0, sizeof *r);
+}
+
+/// The `at`th entry of `base`'s `position-try-fallbacks`: GMARK_CSS_E_INVALID when there are not that many. Release with option_release(), whatever the status.
+static GMARK_CSS_Status option_resolve(css_core * core, css_cmps * cs, const GMARK_CSS_Computed_Style * base, size_t at, const GMARK_CSS_Flow * containing, css_resolved_option * r) {
+  memset(r, 0, sizeof *r);
+  GMARK_CSS_Status st = css_position_entry_read(base, at, &core->alloc, &r->entry);
+  if (st == GMARK_CSS_OK && r->entry.name.length) {
+    const GMARK_CSS_Property_Id fallbacks = gmark_css_registry_find_property(gmark_css_compute_context_registry(cs->ctx), "position-try-fallbacks", 22);
+    const GMARK_CSS_Atrule_Set * set = NULL;
+    st = css_index_resources(core, gmark_css_computed_declaration_context(base, fallbacks), &set, NULL);
+    if (st == GMARK_CSS_OK) {
+      r->rule = gmark_css_atrule_retain(gmark_css_atrule_set_position_try_in(set, r->entry.name.data, r->entry.name.length, &r->option.rule_context));
+      r->none = !r->rule;   /* "Otherwise, this value has no effect." */
+    }
+  }
+  r->option.rule = r->rule;
+  r->option.tactics = r->entry.tactic_count ? r->entry.tactics : NULL;
+  r->option.tactic_count = r->entry.tactic_count;
+  r->option.position_area = r->entry.position_area;
+  r->option.position_area_length = r->entry.position_area_length;
+  if (containing) {
+    r->option.containing_flow = *containing;
+  }
+  return st;
+}
+
+/// Whether the style's own `display` makes a box (an element with `display: none` or `contents` has none to choose an option for).
+static bool makes_box(css_cmps * cs, const GMARK_CSS_Computed_Style * style) {
+  const GMARK_CSS_Property_Id display = gmark_css_registry_find_property(gmark_css_compute_context_registry(cs->ctx), "display", 7);
+  const GMARK_CSS_Value * v = gmark_css_computed_root(style, display);
+  return v && !css_val_is_keyword(v, "none") && !css_val_is_keyword(v, "contents");
+}
+
+/// Text made of pieces, for comparing what a style said with what it says.
+typedef struct {
+  char * data;
+  size_t n, cap;
+  bool oom;
+} css_said;
+
+static void said_add(css_core * core, css_said * s, const char * text, size_t length) {
+  if (s->oom) {
+    return;
+  }
+  if (s->n + length + 1 > s->cap) {
+    const size_t cap = (s->n + length + 1) * 2;
+    char * bigger = gmark_allocator_realloc(&core->alloc, s->data, cap);
+    if (!bigger) {
+      s->oom = true;
+      return;
+    }
+    s->data = bigger;
+    s->cap = cap;
+  }
+  if (length) {
+    memcpy(s->data + s->n, text, length);
+  }
+  s->n += length;
+  s->data[s->n] = '\0';
+}
+
+/// The entry of `position-try-fallbacks` as one line of text.
+static void said_entry(css_core * core, css_said * s, const css_position_entry * e) {
+  said_add(core, s, e->name.data, e->name.length);
+  for (size_t t = 0; t < e->tactic_count; t++) {
+    const char digit[2] = {' ', (char)('0' + e->tactics[t])};
+    said_add(core, s, digit, 2);
+  }
+  said_add(core, s, "|", 1);
+  said_add(core, s, e->position_area, e->position_area_length);
+}
+
+/// What the base style says of everything whose change is a "fallback-sensitive change" of it (Anchor Positioning 1, "Maintaining and Clearing Fallback Choices"): 'position', the longhands of
+/// 'position-try', the accepted '@position-try' properties and the '@position-try' rules it names. The containing block is the caller's to watch.
+static GMARK_CSS_Status said_base(css_core * core, css_cmps * cs, const GMARK_CSS_Computed_Style * base, css_said * s) {
+  static const char * const names[] = {"position", "position-try-fallbacks", "position-try-order", "position-anchor", "position-area", "top", "right", "bottom", "left", "margin-top",
+    "margin-right", "margin-bottom", "margin-left", "width", "height", "min-width", "min-height", "max-width", "max-height", "align-self", "justify-self"};
+  const GMARK_CSS_Registry * registry = gmark_css_compute_context_registry(cs->ctx);
+  GMARK_CSS_Serialize_Options so;
+  memset(&so, 0, sizeof so);
+  so.allocator = &core->alloc;
+  so.numbers = GMARK_CSS_NUMBERS_CSSOM;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t i = 0; st == GMARK_CSS_OK && i < sizeof names / sizeof *names; i++) {
+    const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(registry, names[i], strlen(names[i]));
+    const GMARK_CSS_Value * root = id ? gmark_css_computed_root(base, id) : NULL;
+    if (root) {
+      char * text = NULL;
+      size_t length = 0;
+      st = gmark_css_serialize_value_buffer(root, &so, &text, &length);
+      if (st == GMARK_CSS_OK) {
+        said_add(core, s, text, length);
+      }
+      gmark_css_serialize_buffer_free(&so, text);
+    }
+    said_add(core, s, ";", 1);
+  }
+  const size_t count = gmark_css_computed_position_option_count(base);
+  for (size_t i = 0; st == GMARK_CSS_OK && i < count; i++) {
+    css_resolved_option r;
+    st = option_resolve(core, cs, base, i, NULL, &r);
+    if (st == GMARK_CSS_OK && r.rule) {
+      char * text = NULL;
+      size_t length = 0;
+      st = gmark_css_atrule_serialize_buffer(r.rule, &core->alloc, &text, &length);
+      if (st == GMARK_CSS_OK) {
+        said_add(core, s, text, length);
+      }
+      gmark_css_atrule_buffer_free(&core->alloc, text);
+    }
+    said_add(core, s, ";", 1);
+    option_release(core, &r);
+  }
+  return st == GMARK_CSS_OK && s->oom ? GMARK_CSS_E_OOM : st;
+}
+
+/// Where the link to the choice recorded under `key` is in the record; the link holds NULL when there is none.
+static css_choice ** choice_link(css_rec * r, const char * key, size_t key_length) {
+  css_choice ** at = &r->choices;
+  while (*at && !((*at)->key_length == key_length && (!key_length || memcmp((*at)->key, key, key_length) == 0))) {
+    at = &(*at)->next;
+  }
+  return at;
+}
+
+/// The position option recorded for the element or pseudo-element, or NULL.
+static GMARK_CSS_Status choice_find(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * pseudo, const css_choice ** out) {
+  *out = NULL;
+  css_rec * r = rec_find(cs, element);
+  if (!r || !r->choices) {
+    return GMARK_CSS_OK;
+  }
+  char * key = NULL;
+  size_t key_length = 0;
+  if (pseudo) {
+    const GMARK_CSS_Status st = effect_key(pseudo, &core->alloc, &key, &key_length);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+  }
+  *out = *choice_link(r, key, key_length);
+  gmark_allocator_free(&core->alloc, key);
+  return GMARK_CSS_OK;
+}
+
+/// The style with the recorded option applied over the base style made from the same: the base itself where the option is one no more (the box is not absolutely positioned, or the entry at its
+/// place says something else).
+static GMARK_CSS_Status compute_chosen(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Computed_Style * first_line, const css_choice * choice, GMARK_CSS_Computed_Style ** out) {
+  GMARK_CSS_Computed_Style * base = NULL;
+  GMARK_CSS_Status st = compute_from(core, cs, index, element, parent, pseudo, false, NULL, first_line, &NO_POSITION_OPTION, &base);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  const GMARK_CSS_Property_Id position = gmark_css_registry_find_property(gmark_css_compute_context_registry(cs->ctx), "position", 8);
+  const GMARK_CSS_Value * at = gmark_css_computed_root(base, position);
+  bool applies = at && (css_val_is_keyword(at, "absolute") || css_val_is_keyword(at, "fixed")) && choice->index < gmark_css_computed_position_option_count(base);
+  css_resolved_option r;
+  memset(&r, 0, sizeof r);
+  if (applies) {
+    st = option_resolve(core, cs, base, choice->index, &choice->containing, &r);
+    css_said said = {NULL, 0, 0, false};
+    if (st == GMARK_CSS_OK) {
+      said_entry(core, &said, &r.entry);
+      st = said.oom ? GMARK_CSS_E_OOM : GMARK_CSS_OK;
+    }
+    applies = st == GMARK_CSS_OK && !r.none && said.n == choice->entry_length && memcmp(said.data, choice->entry, said.n) == 0;
+    gmark_allocator_free(&core->alloc, said.data);
+  }
+  if (st == GMARK_CSS_OK && applies) {
+    st = compute_from(core, cs, index, element, parent, pseudo, false, NULL, first_line, &r.option, out);
+    gmark_css_computed_free(base);
+  }
+  else if (st == GMARK_CSS_OK) {
+    *out = base;
+  }
+  else {
+    gmark_css_computed_free(base);
+  }
+  option_release(core, &r);
+  return st;
+}
+
 static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
     const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, const GMARK_CSS_Computed_Style * first_line,
     const GMARK_CSS_Position_Option * option, GMARK_CSS_Computed_Style ** out) {
+  if (option == &NO_POSITION_OPTION) {
+    option = NULL;
+  }
+  else if (!option && !highlight) {
+    const css_choice * chosen = NULL;
+    const GMARK_CSS_Status found = choice_find(core, cs, element, pseudo, &chosen);
+    if (found != GMARK_CSS_OK) {
+      return found;
+    }
+    if (chosen) {
+      return compute_chosen(core, cs, index, element, parent, pseudo, first_line, chosen, out);
+    }
+  }
   GMARK_CSS_Style_Options so = gmark_css_style_options_default();
   so.position_option = option;
   so.quirks = core->config.quirks;
@@ -2597,7 +2861,8 @@ static void read_end(css_core * core) {
 typedef struct {
   const GMARK_CSS_Computed_Style * parent;       ///< What the style is made from, or NULL for what the document would take.
   const GMARK_CSS_Computed_Style * first_line;   ///< What it inherits from on a first formatted line, or NULL.
-  const GMARK_CSS_Position_Option * option;      ///< The position option applied (gmark_cssom_document_position_option_style()), or NULL.
+  const GMARK_CSS_Position_Option * option;      ///< The position option applied (gmark_cssom_document_position_option_style()), NO_POSITION_OPTION, or NULL for the recorded one.
+  bool undeclared;                               ///< Without animations and transitions: the computed base style.
 } css_given_parents;
 
 /// The style of the element (`list` NULL) or pseudo-element made with the parents a caller gave. `of_element` is the element's own style. Neither the result nor anything on the way to it that
@@ -2628,7 +2893,12 @@ static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const
     natural = gmark_css_computed_retain((GMARK_CSS_Computed_Style *)(uintptr_t)of_element);
   }
   if (st == GMARK_CSS_OK) {
+    const bool animations = core->no_animations, transitions = core->no_transitions;
+    core->no_animations = animations || given->undeclared;
+    core->no_transitions = transitions || given->undeclared;
     st = compute_from(core, cs, index, element, given->parent ? given->parent : natural, list, false, NULL, given->first_line, given->option, out);
+    core->no_animations = animations;
+    core->no_transitions = transitions;
   }
   gmark_css_computed_free(natural);
   return st;
@@ -2754,7 +3024,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Do
   }
   GMARK_CSS_Computed_Style * style = NULL;
   if (st == GMARK_CSS_OK && !none) {
-    const css_given_parents given = {parent, first_line_parent, NULL};
+    const css_given_parents given = {parent, first_line_parent, NULL, false};
     core->computing++;
     st = read_cached_style(core, cs, element, list, &given, &style);
     read_end(core);
@@ -2763,6 +3033,16 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Do
   if (st == GMARK_CSS_OK) {
     *out = style;
   }
+  return st;
+}
+
+/// The style of the element or pseudo-element (`list`) with the position option `option`, made from the cached styles above it and not kept.
+static GMARK_CSS_Status style_with_option(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Position_Option * option, bool undeclared,
+    GMARK_CSS_Computed_Style ** out) {
+  const css_given_parents given = {NULL, NULL, option, undeclared};
+  core->computing++;
+  const GMARK_CSS_Status st = read_cached_style(core, cs, element, list, &given, out);
+  read_end(core);
   return st;
 }
 
@@ -2781,57 +3061,153 @@ GMARK_CSS_Status gmark_cssom_document_position_option_style(GMARK_CSSOM_Document
   }
   /* the base style: its `position-try-fallbacks` says what the option is, and the tree its names are of */
   GMARK_CSS_Computed_Style * base = NULL;
-  if (st == GMARK_CSS_OK && !none) {
-    core->computing++;
-    st = read_cached_style(core, cs, element, list, NULL, &base);
-    read_end(core);
-  }
-  css_position_entry entry;
-  memset(&entry, 0, sizeof entry);
-  const GMARK_CSS_Atrule * rule = NULL;
-  uint32_t rule_context = 0;
-  bool no_option = !base;
-  if (st == GMARK_CSS_OK && base) {
-    st = css_position_entry_read(base, index, &core->alloc, &entry);
-  }
-  if (st == GMARK_CSS_OK && base && entry.name.length) {
-    const GMARK_CSS_Property_Id fallbacks = gmark_css_registry_find_property(gmark_css_compute_context_registry(cs->ctx), "position-try-fallbacks", 22);
-    const GMARK_CSS_Atrule_Set * set = NULL;
-    st = gmark_cssom_document_resource_rules(document, gmark_css_computed_declaration_context(base, fallbacks), &set, NULL);
-    if (st == GMARK_CSS_OK) {
-      rule = gmark_css_atrule_retain(gmark_css_atrule_set_position_try_in(set, entry.name.data, entry.name.length, &rule_context));
-      no_option = !rule;   /* "Otherwise, this value has no effect." */
-    }
-  }
   GMARK_CSS_Computed_Style * style = NULL;
-  if (st == GMARK_CSS_OK && !no_option) {
-    GMARK_CSS_Position_Option option;
-    memset(&option, 0, sizeof option);
-    option.rule = rule;
-    option.rule_context = rule_context;
-    option.tactics = entry.tactic_count ? entry.tactics : NULL;
-    option.tactic_count = entry.tactic_count;
-    option.position_area = entry.position_area;
-    option.position_area_length = entry.position_area_length;
-    if (containing_flow) {
-      option.containing_flow = *containing_flow;
+  if (st == GMARK_CSS_OK && !none) {
+    st = style_with_option(core, cs, element, list, &NO_POSITION_OPTION, false, &base);
+  }
+  if (st == GMARK_CSS_OK && base && index == GMARK_CSS_POSITION_OPTION_NONE) {
+    style = base;
+    base = NULL;
+  }
+  else if (st == GMARK_CSS_OK && base) {
+    css_resolved_option r;
+    st = option_resolve(core, cs, base, index, containing_flow, &r);
+    if (st == GMARK_CSS_OK && !r.none) {
+      st = style_with_option(core, cs, element, list, &r.option, false, &style);
     }
-    const css_given_parents given = {NULL, NULL, &option};
-    core->computing++;
-    st = read_cached_style(core, cs, element, list, &given, &style);
-    read_end(core);
+    option_release(core, &r);
   }
-  if (entry.position_area) {
-    GMARK_CSS_Serialize_Options so;
-    memset(&so, 0, sizeof so);
-    so.allocator = &core->alloc;
-    gmark_css_serialize_buffer_free(&so, entry.position_area);
-  }
-  gmark_css_atrule_free(rule);
   gmark_css_computed_free(base);
   gmark_css_selector_list_free(list);
   if (st == GMARK_CSS_OK) {
     *out = style;
+  }
+  return st;
+}
+
+GMARK_CSS_Status gmark_cssom_document_set_position_option(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, size_t index,
+    const GMARK_CSS_Flow * containing_flow) {
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, true, element, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (is_highlight_pseudo(list) || core->computing > 0) {
+    st = GMARK_CSS_E_INVALID;   /* a callback of a read: the read's styles are made of what was recorded when it began */
+  }
+  char * key = NULL;
+  size_t key_length = 0;
+  if (st == GMARK_CSS_OK && !none && list) {
+    st = effect_key(list, &core->alloc, &key, &key_length);
+  }
+  css_choice * made = NULL;
+  /* a callback of the reads below may release the element: nothing is then recorded for its address */
+  const uint64_t releases = st == GMARK_CSS_OK ? cs->releases : 0;
+  if (st == GMARK_CSS_OK && !none && index != GMARK_CSS_POSITION_OPTION_NONE) {
+    GMARK_CSS_Computed_Style * base = NULL;
+    st = style_with_option(core, cs, element, list, &NO_POSITION_OPTION, true, &base);
+    if (st == GMARK_CSS_OK && base && makes_box(cs, base)) {
+      made = gmark_allocator_calloc(&core->alloc, 1, sizeof *made);
+      st = made ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
+      css_resolved_option r;
+      memset(&r, 0, sizeof r);
+      if (st == GMARK_CSS_OK) {
+        st = option_resolve(core, cs, base, index, containing_flow, &r);
+      }
+      css_said entry = {NULL, 0, 0, false}, said = {NULL, 0, 0, false};
+      if (st == GMARK_CSS_OK) {
+        said_entry(core, &entry, &r.entry);
+        st = entry.oom ? GMARK_CSS_E_OOM : said_base(core, cs, base, &said);
+      }
+      if (made) {
+        made->index = index;
+        made->containing = r.option.containing_flow;
+        made->entry = entry.data;
+        made->entry_length = entry.n;
+        made->base = said.data;
+        made->base_length = said.n;
+      }
+      option_release(core, &r);
+    }
+    gmark_css_computed_free(base);
+  }
+  if (st == GMARK_CSS_OK && !none && cs->releases == releases) {
+    /* an element with no box (`made` NULL) has no option */
+    css_rec * r = made ? rec_get(core, cs, element) : rec_find(cs, element);
+    if (made && !r) {
+      st = GMARK_CSS_E_OOM;
+    }
+    else if (r) {
+      css_choice ** at = choice_link(r, key, key_length);
+      css_choice * old = *at;
+      const bool moved = !old != !made || (old && (old->index != made->index || old->entry_length != made->entry_length || memcmp(old->entry, made->entry, made->entry_length) != 0 ||
+          old->containing.writing_mode != made->containing.writing_mode || old->containing.direction != made->containing.direction ||
+          old->containing.text_orientation != made->containing.text_orientation));
+      if (made) {
+        made->key = key;
+        made->key_length = key_length;
+        made->next = old ? old->next : NULL;
+        key = NULL;
+        *at = made;
+        made = NULL;
+      }
+      else if (old) {
+        *at = old->next;
+      }
+      choice_free(core, old);
+      rec_maybe_free(core, cs, r);
+      if (moved) {
+        gmark_cssom_document_containers_changed(document);   /* a fact of the layout that kept styles were made from */
+      }
+    }
+  }
+  choice_free(core, made);
+  gmark_allocator_free(&core->alloc, key);
+  gmark_css_selector_list_free(list);
+  return st;
+}
+
+GMARK_CSS_Status gmark_cssom_document_position_option(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, size_t * index, bool * changed) {
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, true, index, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  const css_choice * chosen = NULL;
+  if (!none) {
+    st = choice_find(core, cs, element, list, &chosen);
+  }
+  size_t recorded = chosen ? chosen->index : GMARK_CSS_POSITION_OPTION_NONE;
+  bool moved = false;
+  if (st == GMARK_CSS_OK && chosen && changed) {
+    GMARK_CSS_Computed_Style * base = NULL;
+    st = style_with_option(core, cs, element, list, &NO_POSITION_OPTION, true, &base);
+    moved = !base || !makes_box(cs, base);   /* it "no longer generates a box" */
+    if (st == GMARK_CSS_OK && !moved) {
+      /* the callbacks of the read may have released the element, and its record with it */
+      const css_choice * now = NULL;
+      st = choice_find(core, cs, element, list, &now);
+      css_said said = {NULL, 0, 0, false};
+      if (st == GMARK_CSS_OK && now) {
+        st = said_base(core, cs, base, &said);
+        moved = st == GMARK_CSS_OK && (said.n != now->base_length || memcmp(said.data, now->base, said.n) != 0);
+      }
+      gmark_allocator_free(&core->alloc, said.data);
+    }
+    gmark_css_computed_free(base);
+  }
+  gmark_css_selector_list_free(list);
+  if (st == GMARK_CSS_OK) {
+    *index = recorded;
+    if (changed) {
+      *changed = moved;
+    }
   }
   return st;
 }

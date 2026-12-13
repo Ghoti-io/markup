@@ -92,6 +92,20 @@ typedef struct css_hl {
 
 /// One element's record: its cached style and the computed declarations of it.
 typedef struct css_rec css_rec;
+
+/// The position option a layout settled on for an element or one of its pseudo-elements (gmark_cssom_document_set_position_option()). It is state of the document and not of the cache: it goes
+/// when the caller takes it back or releases the element.
+typedef struct css_choice {
+  struct css_choice * next;
+  char * key;                                   ///< The pseudo-element as the value versions name it, NULL for the element.
+  size_t key_length;
+  size_t index;                                 ///< Which entry of `position-try-fallbacks`.
+  GMARK_CSS_Flow containing;                    ///< The flow of the containing block.
+  char * entry;                                 ///< What the entry said when it was recorded: the option is applied while the entry at `index` still says it.
+  size_t entry_length;
+  char * base;                                  ///< What the base style said of the fallback-sensitive values when it was recorded.
+  size_t base_length;
+} css_choice;
 struct css_rec {
   const void * element;
   GMARK_CSS_Computed_Style * style;   ///< The cached style (one count), or NULL.
@@ -100,6 +114,7 @@ struct css_rec {
   css_rec * fprev, * fnext;           ///< The records that hold a style, the one cached first at the head.
   bool in_fifo;
   struct GMARK_CSSOM_Decl * decls;    ///< The computed declarations of this element, linked through their `comp`.
+  css_choice * choices;               ///< The position options recorded for the element and its pseudo-elements; they outlive the cached style.
   struct css_ver * vers;              ///< The value versions of the element and its pseudo-elements (gmark_cssom_document_computed_style_version()); they outlive the cached style.
   css_hl * highlights;                ///< The highlight pseudo-element styles kept with `style` (or with the element's place in the spine).
   size_t spine_at;                    ///< One more than the element's place in css_cmps::spine; 0 when it is not in it.
@@ -183,6 +198,7 @@ typedef struct css_cmps {
   struct GMARK_CSSOM_Decl * all_head;
   const void ** released;             ///< Elements released from a callback of a read, whose records go when the outermost read ends.
   size_t nreleased, released_cap;
+  uint64_t releases;                  ///< How many elements have been released (css_computed_element_released()).
   bool released_lost;                 ///< One of them could not be written down: the whole computed state goes when the read ends.
   GMARK_CSSOM_Computed_Failure failure;
   uint64_t vseq;                      ///< The last version handed out, by either kind: every new version is one more, so none is made twice (a reused element handle starts from nothing and still differs).

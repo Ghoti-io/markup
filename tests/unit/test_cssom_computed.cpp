@@ -2534,3 +2534,242 @@ TEST(CssomPositionOption, EveryAllocationCanFail) {
   }
   EXPECT_TRUE(fa.live.empty());
 }
+
+/* ---- the recorded position option (css-anchor-position-1, "Recording the last successful position option") ------------------------------------------------------------------- */
+
+namespace {
+
+void record(const Positioned & p, size_t index, const char * selector = "#a", const char * pseudo = nullptr, GMARK_CSS_Status want = GMARK_CSS_OK) {
+  EXPECT_EQ(gmark_cssom_document_set_position_option(p.m.d(), p.m.handle(selector), pseudo, pseudo ? std::strlen(pseudo) : 0, index, nullptr), want) << index;
+}
+
+/// The recorded entry, and whether there was a fallback-sensitive change.
+std::pair<size_t, bool> recorded(const Positioned & p, const char * selector = "#a", const char * pseudo = nullptr) {
+  size_t index = 77;
+  bool changed = true;
+  EXPECT_EQ(gmark_cssom_document_position_option(p.m.d(), p.m.handle(selector), pseudo, pseudo ? std::strlen(pseudo) : 0, &index, &changed), GMARK_CSS_OK);
+  return {index, changed};
+}
+
+uint64_t document_version(const Positioned & p) {
+  uint64_t v = 0;
+  EXPECT_EQ(gmark_cssom_document_computed_style_document_version(p.m.d(), &v), GMARK_CSS_OK);
+  return v;
+}
+
+const std::pair<size_t, bool> NOTHING{GMARK_CSS_POSITION_OPTION_NONE, false};
+
+} // namespace
+
+TEST(CssomPositionRecord, TheRecordedOptionIsTheComputedStyle) {
+  const Positioned p("top: 1px; left: 3px; position-try-fallbacks: --r, flip-block", "@position-try --r { top: 10px } #c { top: inherit }", [](GMARK_CSSOM_Config & c) { c.computed_trust_tree_changed = true; });
+  gmark_cssom_document_tree_changed(p.m.d());
+  EXPECT_EQ(of(p.base().get(), "top"), "1px");
+  EXPECT_EQ(recorded(p), NOTHING);
+  Decl live = p.m.computed("#a");
+  const uint64_t before = document_version(p);
+  record(p, 0);
+  EXPECT_GT(document_version(p), before);
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, false));
+  EXPECT_EQ(of(p.base().get(), "top"), "10px");
+  EXPECT_EQ(get(live.d, "top"), "10px") << "getComputedStyle(), through the object made before";
+  EXPECT_EQ(of(p.base("#c").get(), "top"), "10px") << "a descendant inherits from the style with the option";
+  const uint64_t same = document_version(p);
+  record(p, 0);
+  EXPECT_EQ(document_version(p), same) << "what is recorded already changes nothing";
+  record(p, 1);
+  EXPECT_EQ(of(p.base().get(), "bottom"), "1px");
+  EXPECT_EQ(of(p.base().get(), "top"), "auto");
+  EXPECT_EQ(of(p.base("#c").get(), "top"), "auto");
+  record(p, GMARK_CSS_POSITION_OPTION_NONE);
+  EXPECT_EQ(recorded(p), NOTHING);
+  EXPECT_EQ(of(p.base().get(), "top"), "1px");
+  EXPECT_EQ(of(p.base("#c").get(), "top"), "1px");
+}
+
+/* a candidate is made from the base style whatever is recorded, and GMARK_CSS_POSITION_OPTION_NONE asks for the base style itself */
+TEST(CssomPositionRecord, TheCandidatesAreMadeFromTheBaseStyle) {
+  const Positioned p("top: 1px; position-try-fallbacks: flip-block, --r", "@position-try --r { left: 7px }");
+  record(p, 0);
+  EXPECT_EQ(of(p.base().get(), "bottom"), "1px");
+  EXPECT_EQ(of(p.option(GMARK_CSS_POSITION_OPTION_NONE).get(), "top"), "1px");
+  EXPECT_EQ(of(p.option(GMARK_CSS_POSITION_OPTION_NONE).get(), "bottom"), "auto");
+  EXPECT_EQ(of(p.option(0).get(), "bottom"), "1px") << "not flipped a second time";
+  EXPECT_EQ(of(p.option(1).get(), "top"), "1px") << "the recorded option has no part in another";
+  EXPECT_EQ(of(p.option(1).get(), "left"), "7px");
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, false)) << "asking changes nothing";
+}
+
+TEST(CssomPositionRecord, APseudoElementHasItsOwnRecord) {
+  const Positioned p("top: 1px; position-try-fallbacks: flip-block", "#a::before{content:'b'; position:absolute; left: 3px; position-try-fallbacks: flip-inline}");
+  record(p, 0, "#a", "::before");
+  EXPECT_EQ(of(p.base().get(), "top"), "1px");
+  EXPECT_EQ(recorded(p), NOTHING);
+  EXPECT_EQ(recorded(p, "#a", "::before"), std::make_pair((size_t)0, false));
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(p.m.d(), p.m.handle("#a"), "::before", 8, &s), GMARK_CSS_OK);
+  EXPECT_EQ(of(s, "right"), "3px");
+  EXPECT_EQ(of(s, "left"), "auto");
+  gmark_css_computed_free(s);
+  record(p, 0);
+  record(p, GMARK_CSS_POSITION_OPTION_NONE, "#a", "::before");
+  EXPECT_EQ(of(p.base().get(), "bottom"), "1px");
+  EXPECT_EQ(recorded(p, "#a", "::before"), NOTHING);
+}
+
+TEST(CssomPositionRecord, TheRecordOutlivesTheStyleCacheAndGoesWithTheElement) {
+  const Positioned p("top: 1px; position-try-fallbacks: flip-block", "#c { color: red }", [](GMARK_CSSOM_Config & c) { c.max_cached_styles = 1; });
+  record(p, 0);
+  EXPECT_EQ(of(p.base("#c").get(), "color"), "rgb(255, 0, 0)");
+  EXPECT_EQ(of(p.base("body").get(), "top"), "auto");
+  EXPECT_EQ(of(p.base().get(), "bottom"), "1px");
+  gmark_cssom_document_element_released(p.m.d(), p.m.handle("#a"));
+  EXPECT_EQ(recorded(p), NOTHING);
+  EXPECT_EQ(of(p.base().get(), "top"), "1px");
+}
+
+/* "Some changes to a box have a particularly direct effect on determining position fallback styles": they are reported, and the option never stands for another one in the meantime */
+TEST(CssomPositionRecord, FallbackSensitiveChangesAreReportedAndNoOtherOptionIsApplied) {
+  const Positioned p("top: 1px; margin-left: 2px; position-try-fallbacks: flip-block",
+      "#a.color { color: red } #a.margin { margin-left: 9px } #a.order { position-try-order: most-width } #a.list { position-try-fallbacks: flip-inline } #a.more { position-try-fallbacks: flip-block, flip-inline }"
+      " #a.static { position: static } #a.animated { animation: k 10s } @keyframes k { from { margin-left: 30px } to { margin-left: 30px } }");
+  GMARK_Tree_Node * a = p.m.el("#a");
+  const auto with = [&](const char * cls) { set_attr(a, "class", cls); };
+  record(p, 0);
+  with("color");
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, false)) << "color is no accepted property";
+  with("animated");
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, false)) << "only the computed base style counts";
+  for (const char * cls : {"margin", "order", "more"}) {
+    with(cls);
+    EXPECT_EQ(recorded(p), std::make_pair((size_t)0, true)) << cls;
+    EXPECT_EQ(of(p.base().get(), "bottom"), "1px") << cls << ": the entry still says flip-block";
+  }
+  with("list");
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, true));
+  EXPECT_EQ(of(p.base().get(), "top"), "1px") << "the entry at 0 says flip-inline now, which was not chosen";
+  EXPECT_EQ(of(p.base().get(), "margin-left"), "2px");
+  with("static");
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, true));
+  EXPECT_EQ(of(p.base().get(), "top"), "1px") << "a box that is not absolutely positioned has no options";
+  with("");
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, false));
+  EXPECT_EQ(of(p.base().get(), "bottom"), "1px");
+  /* recorded again after a change, the change is the new state */
+  with("margin");
+  record(p, 0);
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, false));
+  set_attr(a, "style", "display: none");
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, true)) << "it generates no box";
+}
+
+/* "only changes to the computed base style are considered, i.e. the computed value ignoring any declarations originating from the Transitions or Animations cascade origins" */
+TEST(CssomPositionRecord, AnAnimationOfAnAcceptedPropertyIsNoChange) {
+  Layout layout;
+  layout.timeline = true;
+  const Positioned p("margin-left: 2px; position-try-fallbacks: flip-block", "#a.animated { animation: k 1000s linear -500s } @keyframes k { from { margin-left: 30px } to { margin-left: 30px } }",
+      [&](GMARK_CSSOM_Config & c) { layout.install(c); });
+  record(p, 0);
+  set_attr(p.m.el("#a"), "class", "animated");
+  EXPECT_EQ(of(p.base().get(), "margin-left"), "30px");
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, false));
+}
+
+TEST(CssomPositionRecord, ARuleThatIsChangedOrRemovedIsSeen) {
+  const Positioned p("top: 1px; position-try-fallbacks: --r", "@position-try --r { top: 10px }");
+  record(p, 0);
+  EXPECT_EQ(of(p.base().get(), "top"), "10px");
+  GMARK_CSSOM_Sheet * sh = p.m.sheet(p.m.el("style"));
+  ASSERT_NE(sh, nullptr);
+  EXPECT_EQ(insert_rule(sh, "@position-try --r { top: 30px }", 2).st, GMARK_CSS_OK);
+  EXPECT_EQ(of(p.base().get(), "top"), "30px") << "the rule of that name as it is";
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, true));
+  EXPECT_EQ(delete_rule(sh, 2), GMARK_CSS_OK);
+  EXPECT_EQ(delete_rule(sh, 1), GMARK_CSS_OK);
+  EXPECT_EQ(of(p.base().get(), "top"), "1px") << "a name with no rule has no effect";
+  EXPECT_EQ(recorded(p), std::make_pair((size_t)0, true));
+  gmark_cssom_sheet_release(sh);
+}
+
+TEST(CssomPositionRecord, WhatCannotBeRecorded) {
+  const Positioned p("top: 1px; position-try-fallbacks: flip-block", "#c { display: none; position: absolute; position-try-fallbacks: flip-block }");
+  record(p, 1, "#a", nullptr, GMARK_CSS_E_INVALID);
+  record(p, 0, "#a", "::selection", GMARK_CSS_E_INVALID);
+  record(p, 0, "body", nullptr, GMARK_CSS_E_INVALID);
+  record(p, 0, "#a", ":hover");
+  record(p, 0, "#c");
+  EXPECT_EQ(recorded(p), NOTHING);
+  EXPECT_EQ(recorded(p, "#c"), NOTHING);
+  EXPECT_EQ(of(p.base().get(), "top"), "1px");
+  EXPECT_EQ(gmark_cssom_document_set_position_option(nullptr, p.m.handle("#a"), nullptr, 0, 0, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_set_position_option(p.m.d(), nullptr, nullptr, 0, 0, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_position_option(p.m.d(), p.m.handle("#a"), nullptr, 0, nullptr, nullptr), GMARK_CSS_E_INVALID);
+  size_t index = 0;
+  EXPECT_EQ(gmark_cssom_document_position_option(p.m.d(), p.m.handle("#a"), nullptr, 0, &index, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(index, GMARK_CSS_POSITION_OPTION_NONE);
+}
+
+/* recording is linear in the depth of the box, as a read is: a box far down costs its chain once, and the box itself twice (the base style and the one with the option) */
+TEST(CssomPositionRecord, ADeepBoxCostsItsChainOnce) {
+  std::string open, close;
+  for (int i = 0; i < 400; i++) {
+    open += "<div>";
+    close += "</div>";
+  }
+  Cs m("<!DOCTYPE html><html><head><style>#a{position:absolute; top: 1px; position-try-fallbacks: flip-block}</style></head><body>" + open + "<div id=a></div>" + close + "</body></html>");
+  const void * a = m.handle("#a");
+  ASSERT_EQ(gmark_cssom_document_set_position_option(m.d(), a, nullptr, 0, 0, nullptr), GMARK_CSS_OK);
+  const uint64_t before = m.dc().computed_computes;
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), a, nullptr, 0, &s), GMARK_CSS_OK);
+  EXPECT_EQ(of(s, "bottom"), "1px");
+  gmark_css_computed_free(s);
+  EXPECT_LE(m.dc().computed_computes - before, 406u);
+}
+
+TEST(CssomPositionRecord, EveryAllocationCanFail) {
+  FaultAllocator fa;
+  {
+    Cs m("<!DOCTYPE html><html><head><style>#a{position:absolute; position-anchor:--t; top: 1px; position-try-fallbacks: --r flip-start, left span-top}"
+         "#a::before{content:'b'; position:absolute; left: 2px; position-try-fallbacks: flip-inline}@position-try --r { left: anchor(--u 10%, 1em) }</style></head><body><div id=a>x</div></body></html>",
+        nullptr, &fa.alloc);
+    const void * h = m.handle("#a");
+    GMARK_CSS_Computed_Style * warm = nullptr;
+    ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), h, nullptr, 0, &warm), GMARK_CSS_OK);
+    gmark_css_computed_free(warm);
+    for (const char * pseudo : {(const char *)nullptr, "::before"}) {
+      const size_t pl = pseudo ? std::strlen(pseudo) : 0;
+      for (int step = 0; step < 3; step++) {
+        size_t failures = 0;
+        for (size_t n = 1; n < 100000; n++) {
+          GMARK_CSS_Computed_Style * s = nullptr;
+          size_t index = 0;
+          bool changed = false;
+          fa.arm(n);
+          const GMARK_CSS_Status st = step == 0 ? gmark_cssom_document_set_position_option(m.d(), h, pseudo, pl, 0, nullptr)
+                                    : step == 1 ? gmark_cssom_document_computed_style(m.d(), h, pseudo, pl, &s)
+                                                : gmark_cssom_document_position_option(m.d(), h, pseudo, pl, &index, &changed);
+          fa.disarm();
+          gmark_css_computed_free(s);
+          if (st != GMARK_CSS_OK) {
+            EXPECT_EQ(st, GMARK_CSS_E_OOM) << step << " " << n;
+            failures++;
+          }
+          if (!fa.failed) {
+            EXPECT_EQ(st, GMARK_CSS_OK);
+            EXPECT_EQ(changed, false);
+            break;
+          }
+          if (step == 1) {
+            gmark_cssom_document_containers_changed(m.d());   /* a style kept would hide the next failure */
+          }
+        }
+        EXPECT_GT(failures, step == 1 ? 10u : 3u) << step << " " << (pseudo ? pseudo : "element");
+        if (step == 1) {
+          gmark_cssom_document_containers_changed(m.d());
+        }
+      }
+    }
+  }
+  EXPECT_TRUE(fa.live.empty());
+}

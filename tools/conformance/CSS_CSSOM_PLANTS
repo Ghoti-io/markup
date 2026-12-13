@@ -736,3 +736,11 @@ position-option-tactics-are-not-composed	css_position_try.c	out->sides[s] = step
 position-option-base-has-the-animations	css_style.c	  base.animation = NULL;\n	  \n	computed
 position-option-anchor-size-keeps-its-axis	css_position_try.c	for (size_t k = 0; m->t->swap && k < 3; k++) {	for (size_t k = 0; 0 && m->t->swap && k < 3; k++) {	computed
 position-option-alignment-is-not-turned	css_position_try.c	    const bool turned = turns(m, &m->t->containing);\n	    const bool turned = false;\n	computed
+position-record-is-not-applied	cssom_computed.c	    if (chosen) {\n      return compute_chosen(	    if (0 && chosen) {\n      return compute_chosen(	computed
+position-record-applies-another-entry	cssom_computed.c	applies = st == GMARK_CSS_OK && !r.none && said.n == choice->entry_length	applies = st == GMARK_CSS_OK && !r.none; (void)said.n; if (0) applies = said.n == choice->entry_length	computed
+position-record-applies-to-a-static-box	cssom_computed.c	bool applies = at && (css_val_is_keyword(at, "absolute") || css_val_is_keyword(at, "fixed")) && 	bool applies = at && 	computed
+position-record-repeated-is-a-change	cssom_computed.c	      if (moved) {\n        gmark_cssom_document_containers_changed	      if (moved || 1) {\n        gmark_cssom_document_containers_changed	computed
+position-record-change-is-no-change	cssom_computed.c	      if (moved) {\n        gmark_cssom_document_containers_changed	      if (0 && moved) {\n        gmark_cssom_document_containers_changed	computed
+position-record-ignores-the-rules	cssom_computed.c	        said_add(core, s, text, length);\n      }\n      gmark_css_atrule_buffer_free	      }\n      gmark_css_atrule_buffer_free	computed
+position-record-base-has-the-animations	cssom_computed.c	    core->no_animations = animations || given->undeclared;	    core->no_animations = animations;	computed
+position-record-of-a-box-that-is-not-made	cssom_computed.c	    if (st == GMARK_CSS_OK && base && makes_box(cs, base)) {	    if (st == GMARK_CSS_OK && base) {	computed
