@@ -204,6 +204,7 @@ static void node_release(GMARK_Tree_Document * doc, node_t * node) {
    before it is released, so the parent's "first extended child" always names
    something that still exists. */
 void markup_free_subtree(GMARK_Tree_Document * doc, node_t * top) {
+  doc->depth_node = NULL;   /* a node made later may have the address of one freed here */
   node_t * cur = top;
   for (;;) {
     node_t * c;
@@ -1882,6 +1883,7 @@ static void unlink_child(node_t * node) {
   node->parent = NULL;
   node->prev = NULL;
   node->next = NULL;
+  parent->doc->depth_node = NULL;
 }
 
 /* Put a node, which is on no list, into `parent` before `reference`, or at the
@@ -1890,6 +1892,10 @@ static void link_before(node_t * parent, node_t * node, node_t * reference) {
   parent->doc->generation++;
   parent->children_stamp = markup_stamp_next(parent->doc);
   node->parent = parent;
+  /* what is below a node being linked changes depth with it */
+  if (node == parent->doc->depth_node || markup_ext_first(node)) {
+    parent->doc->depth_node = NULL;
+  }
   if (reference) {
     node->prev = reference->prev;
     node->next = reference;
@@ -1967,10 +1973,18 @@ static bool is_inclusive_ancestor(const node_t * ancestor, const node_t * node) 
 }
 
 static size_t depth_of(const node_t * node) {
+  GMARK_Tree_Document * doc = node->doc;
+  const node_t * const asked = node;
   size_t depth = 0;
-  for (; node->parent; node = node->parent) {
+  for (; node->parent && node != doc->depth_node; node = node->parent) {
+    doc->depth_steps++;
     depth++;
   }
+  if (node == doc->depth_node) {
+    depth += doc->depth_value;
+  }
+  doc->depth_node = asked;
+  doc->depth_value = depth;
   return depth;
 }
 
@@ -2234,6 +2248,7 @@ void markup_set_content_unchecked(node_t * element, node_t * fragment) {
   detached_remove(element->doc, fragment);
   fragment->flags = (uint8_t)(fragment->flags | MARKUP_F_CONTENT);
   element->doc->generation++;
+  element->doc->depth_node = NULL;
   fragment->parent = element;
   markup_element_of(element)->content = fragment;
 }
@@ -2392,6 +2407,7 @@ void markup_move_children_unchecked(node_t * from, node_t * to) {
   }
   /* Both lists change, and so does the tree (the builder moves the children of a node that is in it). */
   from->doc->generation++;
+  from->doc->depth_node = NULL;
   from->children_stamp = markup_stamp_next(from->doc);
   to->children_stamp = markup_stamp_next(to->doc);
   for (node_t * c = first; c; c = c->next) {

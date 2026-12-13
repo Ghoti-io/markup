@@ -310,6 +310,11 @@ struct GMARK_Tree_Document {
   /// gives the node the new value, so no stamp is issued twice by one document. It is separate from `generation`, which a node's creation
   /// must not move (a detached node is not part of the tree).
   uint64_t stamp_clock;
+  /* the depth of one node, the last parent an insertion was checked against the depth limit for: appending down a chain asks next for that node's child, one step away. NULL after any
+     change that may have moved it (see markup_depth_forget()) */
+  const struct GMARK_Tree_Node * depth_node;
+  size_t depth_value;
+  uint64_t depth_steps;          ///< Parents climbed to find depths: what the tests bound.
   char * encoding;
   GMARK_Tree_Encoding_Source encoding_source;
   char * xml_version;
