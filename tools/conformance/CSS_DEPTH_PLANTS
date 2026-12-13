@@ -34,3 +34,12 @@ height_forgotten_at_one_node	tree/tree_document.c	  for (; node && node->height;
 svg_tree_listed_every_time	css/cssom_svg_shape.c	      svg_keep(core, s, passed[i], tree);	      (void)passed[i];	svg
 svg_ids_of_the_tree_before	css/cssom_svg_shape.c	  if (s->tree != tree || s->epoch != core->tree_epoch) {	  if (s->epoch != core->tree_epoch) {	svg
 subtree_passed_again_for_each	animation/world.c	    inside_keep(s, y, is);	    (void)y;	anim_world
+flush_chain_made_again_for_each	css/cssom_computed.c	    above = pass_node_find(p, e);\n    if (above) {	    above = 0;\n    if (above) {	transition
+flush_parent_not_made_again	css/cssom_computed.c	    st = pass_refresh(t, p, depth - 1);	    (void)depth;	anim_world
+flush_every_parent_made_again	css/cssom_computed.c	  if (!p->nodes[index].stale) {	  if (!p->nodes[index].element) {	transition
+flush_starting_style_of_the_whole_chain	css/cssom_computed.c	    if (held) {\n      *out = NULL;	    if (held && kind != TRACKER_STARTING) {\n      *out = NULL;	transition
+flush_details_slot_asked_for_each	css/cssom_computed.c	  if (found && tracker->pass->nodes[found - 1].slot_hidden >= 0) {	  if (found && tracker->pass->nodes[found - 1].slot_hidden >= 2) {	transition
+tracker_entries_walked	css/cssom_computed.c	    at = (at + 1) & (t->nslots - 1);\n    counters->transition_entry_steps++;\n  }	    at = (at + 1) & (t->nslots - 1);\n    counters->transition_entry_steps++;\n  }\n  counters->transition_entry_steps += t->count;	transition
+tracker_forget_moves_the_rest	css/cssom_computed.c	  if (tracker->dead * 2 > tracker->count) {	  if (tracker->dead) {	transition
+tracker_head_left_dead	css/cssom_computed.c	      tracker->slots[at] = next;   /* the element's entries that are left, should the next one fail */	      (void)at;	transition
+tracker_index_not_rebuilt	css/cssom_computed.c	  t->dead = 0;\n  entry_reindex(t);	  t->dead = 0;	transition

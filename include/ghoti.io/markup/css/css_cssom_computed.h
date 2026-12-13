@@ -327,6 +327,25 @@ GMARK_API void gmark_cssom_transition_tracker_set_frame_pending(GMARK_CSSOM_Tran
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Transition_Tracker * tracker, const void * element, const char * pseudo, size_t pseudo_length);
 
+/** @brief One element or pseudo-element of gmark_cssom_transition_tracker_flush_many(). */
+typedef struct {
+  const void * element;   ///< The tree's own handle.
+  const char * pseudo;    ///< The pseudo-element, or NULL for the element alone.
+  size_t pseudo_length;   ///< Its length.
+} GMARK_CSSOM_Flush_Target;
+
+/**
+ * @brief One style change event for many elements and pseudo-elements.
+ *
+ * What gmark_cssom_transition_tracker_flush() does for one, for each of `targets` in order, as one event: an element that is above several targets, or is a target twice, is brought up to date
+ * once, and each style is made from its parent's. The cost is then that of the elements and pseudo-elements in question, where a call for each costs the depth of each; give the targets in tree
+ * order (any order is right, and one that goes to and fro between deep branches costs the steps between them). A caller that flushes a subtree, or every element of a document, uses this.
+ *
+ * @param targets `count` of them; NULL with a count of 0.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (no target is flushed); or the first failure, with the targets before it flushed: the call may be made again with the same targets.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_transition_tracker_flush_many(GMARK_CSSOM_Transition_Tracker * tracker, const GMARK_CSSOM_Flush_Target * targets, size_t count);
+
 /**
  * @brief Whether a flush of a pseudo-element can do anything: false for `::before`, `::after` and `::marker` of an element when no rule of the document has a pseudo-element in its subject (so
  * nothing sets `transition-*` or `animation-*` on one), the tracker holds nothing for the element's pseudo-elements, and (for `::marker`) the element is not a list item. Then

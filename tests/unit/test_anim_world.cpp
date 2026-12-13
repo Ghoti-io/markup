@@ -1567,4 +1567,25 @@ TEST(AnimWorldCost, TheAnimationsOfADeepSubtreeAreFoundByPassingEachElementOnce)
   EXPECT_LE(work[1], work[0] * 6);
 }
 
+/* An animation that begins on a parent in an event is in what the child inherits in the same event: the child's own transition starts to the animation's first value, though the parent's style was
+   made before its animation was. */
+TEST(AnimWorldCost, AnAnimationBegunByAParentsEventIsInheritedByTheChildsInTheSameOne) {
+  const char * html = "<!DOCTYPE html><style>@keyframes c { from { color: rgb(0, 0, 50) } to { color: rgb(0, 0, 250) } } .c { animation: c 2s linear } div { color: rgb(0, 0, 0) } "
+                      "#c { color: inherit; transition: color 1s linear }</style><div id=p><div id=c></div></div>";
+  for (const bool many : {false, true}) {
+    Wd w(html);
+    w.at(0);
+    w.flush("#c");
+    w.set_class("#p", "c");
+    if (many) {
+      const GMARK_CSSOM_Flush_Target target = {w.m.handle("#c"), nullptr, 0};
+      ASSERT_EQ(gmark_cssom_transition_tracker_flush_many(w.tracker, &target, 1), GMARK_CSS_OK);
+    }
+    else {
+      w.flush("#c");
+    }
+    EXPECT_EQ(w.running("#c"), 1u) << "the child's inherited color changed in the event";
+  }
+}
+
 }  // namespace

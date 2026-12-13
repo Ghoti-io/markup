@@ -1557,6 +1557,12 @@ static GMARK_CSS_Status inheritance_style(css_core * core, css_cmps * cs, const 
   return st;
 }
 
+/* how an after-change style is made (after_change_style_from()) */
+#define AC_STARTING 1u      ///< The element's `@starting-style` rules apply.
+#define AC_TRANSITIONS 2u   ///< With the running transitions.
+#define AC_IN_PASS 4u       ///< One computation of a flush: the pass goes on.
+#define AC_ANCESTOR 8u      ///< The style is made for what inherits from it: whether the element is rendered is not asked.
+
 /* ---- the chain of a computation ---------------------------------------------------------------------------------------------------------------------- */
 
 /// A chain this unit allocated, and the one it stands in for.
@@ -1990,7 +1996,7 @@ GMARK_CSS_Status css_computed_in_display_none(const css_resolve_in * in, bool * 
 /* ---- the first steps ---------------------------------------------------------------------------------------------------------------------------------- */
 
 /// "elt is connected, part of the flat tree, and its shadow-including root has a browsing context ... being rendered".
-static GMARK_CSS_Status is_rendered(css_core * core, const css_comp * c, bool * ok) {
+static GMARK_CSS_Status is_rendered(css_core * core, const css_comp * c, const void * chain_top, bool * ok) {
   *ok = true;
   /* what the cache knows of the chain holds while the tree is as it was when the cache was filled */
   const css_cmps * cs = core->cs;
@@ -2005,8 +2011,8 @@ static GMARK_CSS_Status is_rendered(css_core * core, const css_comp * c, bool * 
   }
   else if (core->has_match && core->match.root_given) {
     /* no hook: the document element is the one the caller named, and an element is connected when the top of its chain is it (a loose element is its own top) */
-    const void * top = c->element;
-    for (size_t steps = 0; steps < MAX_CHAIN; steps++) {
+    const void * top = chain_top ? chain_top : c->element;   /* a caller that holds the chain knows its top */
+    for (size_t steps = 0; !chain_top && steps < MAX_CHAIN; steps++) {
       const css_rec * r = known ? rec_find(cs, top) : NULL;
       if (r && r->epoch == cs->epoch && r->connected) {
         top = core->match.root;
@@ -2095,7 +2101,7 @@ static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
   core->in_callback++;   /* a mutation attempted from a callback of the caller's tree or layout is refused */
   if (!empty) {
     bool ok = true;
-    st = is_rendered(core, c, &ok);
+    st = is_rendered(core, c, NULL, &ok);
     empty = st == GMARK_CSS_OK && !ok;
   }
   core->in_callback--;
@@ -2387,21 +2393,22 @@ GMARK_CSS_Status gmark_cssom_computed_style(GMARK_CSSOM_Document * document, con
   return GMARK_CSS_OK;
 }
 
-static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool starting, bool transitions,
-    GMARK_CSS_Keyframes_Probe * probe, css_pass * held, bool parent_made, GMARK_CSS_Computed_Style ** out);
+static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, unsigned how,
+    GMARK_CSS_Keyframes_Probe * probe, css_pass * held, size_t compute, GMARK_CSS_Computed_Style ** out);
 
 /// The after-change style of an element or pseudo-element, or its starting style (`starting`: the rules under `@starting-style` take part in the cascade of that one style, and only of it: it
 /// "inherits from the parent's after-change style just like [the] after-change style does").
 static GMARK_CSS_Status after_change_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool starting, bool transitions,
     GMARK_CSS_Keyframes_Probe * probe, GMARK_CSS_Computed_Style ** out) {
-  return after_change_style_from(document, element, pseudo, pseudo_length, starting, transitions, probe, NULL, false, out);
+  return after_change_style_from(document, element, pseudo, pseudo_length, (starting ? AC_STARTING : 0u) | (transitions ? AC_TRANSITIONS : 0u), probe, NULL, 0, out);
 }
 
 /// after_change_style() with the chain held by the caller (`held`, of `element` and its ancestors; NULL: one is made here). The styles of the pass are made into it, and its container queries and
-/// units read them. With `parent_made` the ancestors' styles are there already and only the element's is made: they are the styles the whole chain would make again, which the caller knows
-/// because nothing they are made from has changed since (the tracker flush says when).
-static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool starting, bool transitions,
-    GMARK_CSS_Keyframes_Probe * probe, css_pass * held, bool parent_made, GMARK_CSS_Computed_Style ** out) {
+/// units read them. Of a held chain the styles of the first `compute` elements are made, from the last of them down to the element's, and those above are taken as they are: they are the styles the
+/// whole chain would make again, which the caller knows because nothing they are made from has changed since (the tracker's flush says when). 0: none is made, and `pseudo` alone is.
+static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, unsigned how,
+    GMARK_CSS_Keyframes_Probe * probe, css_pass * held, size_t compute, GMARK_CSS_Computed_Style ** out) {
+  const bool starting = (how & AC_STARTING) != 0, transitions = (how & AC_TRANSITIONS) != 0;
   if (!document || !element || !out || (!pseudo && pseudo_length)) {
     return GMARK_CSS_E_INVALID;
   }
@@ -2421,14 +2428,14 @@ static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document,
     return st;
   }
   /* an element that is not rendered (not in the document, say) has no after-change style, as it has no computed style to read: "being rendered" is the one test of getComputedStyle() */
-  {
+  if (!(how & AC_ANCESTOR)) {
     css_comp probe;
     memset(&probe, 0, sizeof probe);
     probe.element = element;
     probe.pseudo = list;
     bool rendered = true;
     core->in_callback++;
-    st = is_rendered(core, &probe, &rendered);
+    st = is_rendered(core, &probe, held && held->n ? held->element[held->n - 1] : NULL, &rendered);
     core->in_callback--;
     if (st != GMARK_CSS_OK || !rendered) {
       gmark_css_selector_list_free(list);
@@ -2453,18 +2460,21 @@ static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document,
     core->no_transitions = !transitions;
     /* nothing a read made, no style and no answer of a query, is this pass's; and `false` leaves the pair invalid, so that what the pass learns (the answers of the container queries it asked, one
        that could not be answered with its status, the match context) is not a read's either: the next read starts from nothing, as it does after the tree changes */
-    sync_pair(core, cs, false, tree, time);
+    /* (the computations of one flush are one pass: the first starts from nothing and the rest go on from it, unless a read came between) */
+    if (!(how & AC_IN_PASS) || cs->pair_valid) {
+      sync_pair(core, cs, false, tree, time);
+    }
     st = ensure_match(core, cs);
     if (st == GMARK_CSS_OK && !held) {
       st = chain_walk(core, element, &own);
       held = &own.pass;
-      parent_made = false;
+      compute = own.pass.n;
     }
     css_pass * const outer = cs->pass;
     if (st == GMARK_CSS_OK) {
       cs->pass = held;
     }
-    for (size_t i = st != GMARK_CSS_OK ? 0 : parent_made ? 1 : held->n; st == GMARK_CSS_OK && i-- > 0;) {
+    for (size_t i = st != GMARK_CSS_OK ? 0 : compute; st == GMARK_CSS_OK && i-- > 0;) {
       gmark_css_computed_free(held->style[i]);
       gmark_css_computed_free(held->content[i]);
       held->style[i] = held->content[i] = NULL;
@@ -2475,7 +2485,7 @@ static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document,
       core->starting_apply = false;
     }
     if (st == GMARK_CSS_OK) {
-      current = gmark_css_computed_retain(held->style[0]);
+      current = held->style[0] ? gmark_css_computed_retain(held->style[0]) : NULL;
     }
     if (st == GMARK_CSS_OK && list) {
       GMARK_CSS_Computed_Style * of_pseudo = NULL;
@@ -2520,7 +2530,7 @@ GMARK_CSS_Status css_document_after_change_all(GMARK_CSSOM_Document * document, 
   GMARK_CSS_Computed_Style * style = NULL;
   if (st == GMARK_CSS_OK) {
     /* one pass makes the style of the element and of each above it */
-    st = after_change_style_from(document, element, NULL, 0, false, false, NULL, &chain.pass, false, &style);
+    st = after_change_style_from(document, element, NULL, 0, 0u, NULL, &chain.pass, chain.pass.n, &style);
   }
   if (st == GMARK_CSS_OK) {
     *all = style != NULL;
@@ -2632,7 +2642,7 @@ static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const 
     probe.pseudo = (GMARK_CSS_Selector_List *)(uintptr_t)list;
     bool rendered = true;
     core->in_callback++;
-    const GMARK_CSS_Status st = is_rendered(core, &probe, &rendered);
+    const GMARK_CSS_Status st = is_rendered(core, &probe, NULL, &rendered);
     core->in_callback--;
     if (st != GMARK_CSS_OK) {
       return st;
@@ -3017,6 +3027,18 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
   return st;
 }
 
+/// Which style of an element or pseudo-element an event of the tracker asks for (tracker_style()).
+typedef enum {
+  TRACKER_NOW,      ///< The after-change style.
+  TRACKER_STARTING, ///< With `@starting-style`.
+  TRACKER_DECLARED, ///< Without the animations.
+} tracker_style_kind;
+
+static GMARK_CSS_Status tracker_style(GMARK_CSSOM_Transition_Tracker * t, const void * element, const char * pseudo, size_t pseudo_length, tracker_style_kind kind,
+    GMARK_CSS_Computed_Style ** out);
+struct flush_pass;
+static size_t pass_node_find(const struct flush_pass * p, const void * element);
+
 /* ---- the transition tracker ----------------------------------------------------------------------------------------------------------------------- */
 
 typedef struct {
@@ -3029,7 +3051,35 @@ typedef struct {
   char * display;                    ///< `TransitionEvent.pseudoElement`: the pseudo-element's name with its two colons as first flushed, "" for the element.
   size_t display_length;
   uint64_t element_seq;              ///< The order the tracker first saw the entry's element in (the entries of one element share it).
+  size_t next;                       ///< The element's next entry, its index + 1; 0 for the last.
 } tracker_entry;
+
+/// What one flush knows of an element it has brought up to date.
+typedef struct {
+  const void * element;
+  size_t parent;                     ///< The node above, its index + 1; 0 at the root.
+  size_t depth;                      ///< 0 at the root.
+  GMARK_CSS_Computed_Style * style;  ///< The after-change style, or NULL: not rendered.
+  GMARK_CSS_Computed_Style * content;///< Its `::details-content`, where something under it asked for that.
+  GMARK_CSS_Flow flow;               ///< Of the style (the originating element's, for a pseudo-element's key).
+  bool hidden;                       ///< Not rendered, and nothing below it is.
+  bool stale;                        ///< The element's event changed what styles are made from: the style is made again before something is made from it.
+  signed char slot_hidden;           ///< Whether its `::details-content` is not rendered; -1 before it is asked.
+} flush_node;
+
+/// The state of one flush: the elements it has brought up to date, and the chain it is in.
+typedef struct flush_pass {
+  flush_node * nodes;
+  size_t n, cap;
+  size_t * slots;                    ///< By element: the node's index + 1.
+  size_t nslots;
+  /* the chain the pass is in, the deepest element first, at the end of arrays of `size` (so that a chain above any of its elements is a tail of them): `depth` of them are used */
+  const void ** element;
+  GMARK_CSS_Computed_Style ** style; ///< Borrowed from the nodes.
+  GMARK_CSS_Computed_Style ** content;
+  size_t * node;
+  size_t size, depth;
+} flush_pass;
 
 struct GMARK_CSSOM_Transition_Tracker {
   GMARK_CSSOM_Document * document;
@@ -3043,7 +3093,95 @@ struct GMARK_CSSOM_Transition_Tracker {
   double time_ms;
   bool frame_pending;                ///< The next frame is one at which the transitions are not ready (gmark_cssom_transition_tracker_set_frame_pending()).
   uint64_t version;
+  size_t * slots;                    ///< By element: its first entry's index + 1 (open addressing; a slot of a forgotten element points at a dead entry).
+  size_t nslots, used;               ///< `used` slots are not empty.
+  size_t dead;                       ///< Entries of `entries` that were forgotten and are still there (their element is NULL), so that forgetting one moves no other.
+  flush_pass * pass;                 ///< The flush in progress, or NULL.
 };
+
+/* ---- the entries by element -------------------------------------------------------------------------------------------------------------------- */
+
+/// The slot of `element`: the one that leads to its entries, else the empty one where that would go.
+static size_t entry_slot(const GMARK_CSSOM_Transition_Tracker * t, const void * element) {
+  GMARK_CSSOM_Counters * const counters = &css_document_core(t->document)->counters;
+  size_t at = hash_element(element) & (t->nslots - 1);
+  counters->transition_entry_steps++;
+  while (t->slots[at] && t->entries[t->slots[at] - 1].element != element) {
+    at = (at + 1) & (t->nslots - 1);
+    counters->transition_entry_steps++;
+  }
+  return at;
+}
+
+/// The index + 1 of the first entry of `element`; 0 when it has none. The rest follow by `next`.
+static size_t entry_first(const GMARK_CSSOM_Transition_Tracker * t, const void * element) {
+  return t->nslots ? t->slots[entry_slot(t, element)] : 0;
+}
+
+/// Put entry `i` into the index, after the other entries of its element.
+static void entry_link(GMARK_CSSOM_Transition_Tracker * t, size_t i) {
+  t->entries[i].next = 0;
+  const size_t at = entry_slot(t, t->entries[i].element);
+  if (!t->slots[at]) {
+    t->slots[at] = i + 1;
+    t->used++;
+    return;
+  }
+  size_t j = t->slots[at] - 1;
+  while (t->entries[j].next) {
+    j = t->entries[j].next - 1;
+  }
+  t->entries[j].next = i + 1;
+}
+
+static void entry_reindex(GMARK_CSSOM_Transition_Tracker * t) {
+  if (!t->nslots) {
+    return;
+  }
+  memset(t->slots, 0, t->nslots * sizeof *t->slots);
+  t->used = 0;
+  for (size_t i = 0; i < t->count; i++) {
+    if (t->entries[i].element) {
+      entry_link(t, i);
+    }
+  }
+}
+
+/// Take the dead entries out, keeping the order of the rest: what every walk over `entries` does first. It costs the entries, at most once between a forgetting and a walk.
+static void entry_compact(GMARK_CSSOM_Transition_Tracker * t) {
+  if (!t->dead) {
+    return;
+  }
+  size_t j = 0;
+  for (size_t i = 0; i < t->count; i++) {
+    if (t->entries[i].element) {
+      t->entries[j++] = t->entries[i];
+    }
+  }
+  t->count = j;
+  t->dead = 0;
+  entry_reindex(t);
+}
+
+/// Room in the index for one more element.
+static bool entry_index_reserve(GMARK_CSSOM_Transition_Tracker * t) {
+  if ((t->used + 1) * 2 <= t->nslots) {
+    return true;
+  }
+  size_t n = 16;
+  while (n < (t->count - t->dead + 1) * 4) {
+    n *= 2;
+  }
+  size_t * slots = gmark_allocator_calloc(&t->alloc, n, sizeof *slots);
+  if (!slots) {
+    return false;
+  }
+  gmark_allocator_free(&t->alloc, t->slots);
+  t->slots = slots;
+  t->nslots = n;
+  entry_reindex(t);
+  return true;
+}
 
 GMARK_CSS_Status gmark_cssom_transition_tracker_new(GMARK_CSSOM_Document * document, const GMARK_Allocator * allocator, GMARK_CSSOM_Transition_Tracker ** out) {
   if (!document || !out) {
@@ -3090,6 +3228,7 @@ void gmark_cssom_transition_tracker_free(GMARK_CSSOM_Transition_Tracker * tracke
   GMARK_Allocator a = tracker->alloc;
   gmark_allocator_free(&a, tracker->retired);
   gmark_allocator_free(&a, tracker->entries);
+  gmark_allocator_free(&a, tracker->slots);
   gmark_allocator_free(&a, tracker);
 }
 
@@ -3117,9 +3256,10 @@ uint64_t gmark_cssom_transition_tracker_version(const GMARK_CSSOM_Transition_Tra
 }
 
 static tracker_entry * entry_find(GMARK_CSSOM_Transition_Tracker * t, const void * element, const char * key, size_t key_length) {
-  for (size_t i = 0; i < t->count; i++) {
-    tracker_entry * e = &t->entries[i];
-    if (e->element == element && e->key_length == key_length && (key_length == 0 || memcmp(e->key, key, key_length) == 0)) {
+  for (size_t i = entry_first(t, element); i; i = t->entries[i - 1].next) {
+    tracker_entry * e = &t->entries[i - 1];
+    css_document_core(t->document)->counters.transition_entry_steps++;
+    if (e->key_length == key_length && (key_length == 0 || memcmp(e->key, key, key_length) == 0)) {
       return e;
     }
   }
@@ -3149,6 +3289,12 @@ static GMARK_CSS_Status entry_get(GMARK_CSSOM_Transition_Tracker * t, const void
     *out = e;
     return GMARK_CSS_OK;
   }
+  if (t->count == t->cap && t->dead >= t->cap / 4) {
+    entry_compact(t);
+  }
+  if (!entry_index_reserve(t)) {
+    return GMARK_CSS_E_OOM;
+  }
   if (t->count == t->cap) {
     const size_t cap = t->cap ? t->cap * 2 : 8;
     tracker_entry * bigger = gmark_allocator_realloc(&t->alloc, t->entries, cap * sizeof *bigger);
@@ -3170,13 +3316,8 @@ static GMARK_CSS_Status entry_get(GMARK_CSSOM_Transition_Tracker * t, const void
   }
   fresh.key[key_length] = '\0';
   fresh.key_length = key_length;
-  fresh.element_seq = 0;
-  for (size_t i = 0; i < t->count; i++) {
-    if (t->entries[i].element == element) {
-      fresh.element_seq = t->entries[i].element_seq;
-      break;
-    }
-  }
+  const size_t first = entry_first(t, element);
+  fresh.element_seq = first ? t->entries[first - 1].element_seq : 0;
   if (!fresh.element_seq) {
     fresh.element_seq = ++t->seq;
   }
@@ -3192,6 +3333,7 @@ static GMARK_CSS_Status entry_get(GMARK_CSSOM_Transition_Tracker * t, const void
     return st;
   }
   t->entries[t->count] = fresh;
+  entry_link(t, t->count);
   *out = &t->entries[t->count++];
   return GMARK_CSS_OK;
 }
@@ -3241,10 +3383,8 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_forget(GMARK_CSSOM_Transition_Tr
   }
   /* "If an element is no longer in the document, implementations must cancel any running transitions on it": the cancellations are the element's events, which the next frame reports. */
   size_t room = 0;
-  for (size_t i = 0; i < tracker->count; i++) {
-    if (tracker->entries[i].element == element) {
-      room++;
-    }
+  for (size_t i = entry_first(tracker, element); i; i = tracker->entries[i - 1].next) {
+    room += tracker->entries[i - 1].element == element;
   }
   if (tracker->nretired + room > tracker->capretired) {
     size_t cap = tracker->capretired ? tracker->capretired : 4;
@@ -3261,23 +3401,28 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_forget(GMARK_CSSOM_Transition_Tr
   /* each entry is forgotten whole (cancelled, then moved or released, which cannot fail now that the room is reserved), so a failure of a later one leaves the earlier ones forgotten and the tracker consistent */
   size_t n = 0;
   GMARK_CSS_Status st = GMARK_CSS_OK;
-  for (size_t i = 0; i < tracker->count && st == GMARK_CSS_OK;) {
-    if (tracker->entries[i].element != element) {
-      i++;
-      continue;
-    }
-    st = gmark_css_transition_set_cancel_all(tracker->entries[i].set, tracker->time_ms);
+  const size_t at = room ? entry_slot(tracker, element) : 0;
+  for (size_t i = room ? tracker->slots[at] : 0; i && st == GMARK_CSS_OK;) {
+    tracker_entry * e = &tracker->entries[i - 1];
+    const size_t next = e->next;
+    st = gmark_css_transition_set_cancel_all(e->set, tracker->time_ms);
     if (st == GMARK_CSS_OK) {
-      st = gmark_anim_css_set_cancel_all(tracker->entries[i].anims, tracker->time_ms);
+      st = gmark_anim_css_set_cancel_all(e->anims, tracker->time_ms);
     }
     if (st != GMARK_CSS_OK) {
       break;
     }
-    note_ids(tracker, &tracker->entries[i]);
-    (void)retire_or_release(tracker, &tracker->entries[i]);   /* the room is reserved */
-    memmove(&tracker->entries[i], &tracker->entries[i + 1], (tracker->count - i - 1) * sizeof *tracker->entries);
-    tracker->count--;
+    note_ids(tracker, e);
+    (void)retire_or_release(tracker, e);   /* the room is reserved; the entry is left zeroed, which is dead */
+    if (next) {
+      tracker->slots[at] = next;   /* the element's entries that are left, should the next one fail */
+    }
+    tracker->dead++;
     n++;
+    i = next;
+  }
+  if (tracker->dead * 2 > tracker->count) {
+    entry_compact(tracker);
   }
   if (n) {
     tracker->version++;
@@ -3394,9 +3539,17 @@ static GMARK_CSS_Status under_unrendered_slot(GMARK_CSSOM_Transition_Tracker * t
   if (st != GMARK_CSS_OK || !content) {
     return st;
   }
+  const size_t found = tracker->pass ? pass_node_find(tracker->pass, parent) : 0;
+  if (found && tracker->pass->nodes[found - 1].slot_hidden >= 0) {
+    *yes = tracker->pass->nodes[found - 1].slot_hidden != 0;
+    return GMARK_CSS_OK;
+  }
   GMARK_CSS_Computed_Style * slot = NULL;
-  st = gmark_cssom_document_after_change_style(tracker->document, parent, "::details-content", 17, &slot);
+  st = tracker_style(tracker, parent, "::details-content", 17, TRACKER_NOW, &slot);
   *yes = st == GMARK_CSS_OK && slot && style_is_not_rendered(core, slot);
+  if (st == GMARK_CSS_OK && found) {
+    tracker->pass->nodes[found - 1].slot_hidden = *yes;
+  }
   gmark_css_computed_free(slot);
   return st;
 }
@@ -3432,7 +3585,7 @@ static GMARK_CSS_Status chain_not_generated(GMARK_CSSOM_Transition_Tracker * tra
   GMARK_CSS_Computed_Style * originating = NULL;
   GMARK_CSS_Status st = chain_prefix(core, chain, &text, &length, &prefix);
   if (st == GMARK_CSS_OK) {
-    st = gmark_cssom_document_after_change_style(tracker->document, element, text, length, &originating);
+    st = tracker_style(tracker, element, text, length, TRACKER_NOW, &originating);
   }
   if (st == GMARK_CSS_OK) {
     *not_generated = !originating || style_is_not_rendered(core, originating);
@@ -3484,7 +3637,7 @@ static GMARK_CSS_Status pseudo_not_generated(GMARK_CSSOM_Transition_Tracker * tr
   const bool marker = n == 6 && ascii_ieq(pseudo + at, "marker", 6);
   if (marker) {
     GMARK_CSS_Computed_Style * owner = NULL;
-    const GMARK_CSS_Status st = gmark_cssom_document_after_change_style(tracker->document, element, NULL, 0, &owner);
+    const GMARK_CSS_Status st = tracker_style(tracker, element, NULL, 0, TRACKER_NOW, &owner);
     if (st == GMARK_CSS_OK) {
       *not_generated = owner && !display_is_list_item(core, owner);
     }
@@ -3520,11 +3673,11 @@ static bool entry_transitions_display(GMARK_CSSOM_Transition_Tracker * t, css_co
 
 /// An element (key NULL) or one pseudo-element, with the pseudo-elements on it, that is not being rendered: its running transitions are cancelled, its completed ones removed, and it has no before-change style for the next event.
 static GMARK_CSS_Status tracker_unrender(GMARK_CSSOM_Transition_Tracker * t, const void * element, const char * key, size_t key_length) {
-  for (size_t i = 0; i < t->count; i++) {
-    tracker_entry * e = &t->entries[i];
+  for (size_t i = entry_first(t, element); i; i = t->entries[i - 1].next) {
+    tracker_entry * e = &t->entries[i - 1];
     const bool itself = key && e->key_length == key_length && (key_length == 0 || memcmp(e->key, key, key_length) == 0);
     const bool on_it = key && key_length && e->key_length > key_length + 2 && memcmp(e->key, key, key_length) == 0 && memcmp(e->key + key_length, "::", 2) == 0;
-    if (e->element != element || (key && !itself && !on_it)) {
+    if (key && !itself && !on_it) {
       continue;
     }
     const uint64_t was = gmark_css_transition_set_version(e->set), was_anims = gmark_anim_css_set_version(e->anims);
@@ -3621,7 +3774,7 @@ static GMARK_CSS_Status tracker_step(GMARK_CSSOM_Transition_Tracker * t, const v
     const GMARK_CSS_Rule_Index * index = NULL;
     st = css_index_current(core, &index);
     if (st == GMARK_CSS_OK && gmark_css_rule_index_has_starting_style(index)) {
-      st = gmark_cssom_document_starting_style(t->document, element, pseudo_length ? pseudo : NULL, pseudo_length, &starting);
+      st = tracker_style(t, element, pseudo, pseudo_length, TRACKER_STARTING, &starting);
       before = starting;
     }
     if (st != GMARK_CSS_OK) {
@@ -3704,8 +3857,8 @@ bool gmark_cssom_transition_tracker_pseudo_possible(GMARK_CSSOM_Transition_Track
   if (css_index_current(core, &index) != GMARK_CSS_OK || !index || gmark_css_rule_index_has_pseudo_element_rules(index)) {
     return true;
   }
-  for (size_t i = 0; i < tracker->count; i++) {
-    if (tracker->entries[i].element == element && tracker->entries[i].key_length) {
+  for (size_t i = entry_first(tracker, element); i; i = tracker->entries[i - 1].next) {
+    if (tracker->entries[i - 1].key_length) {
       return true;   /* it has been flushed before (a rule that is gone since): its running transitions and its before-change style are to be ended or kept */
     }
   }
@@ -3714,116 +3867,359 @@ bool gmark_cssom_transition_tracker_pseudo_possible(GMARK_CSSOM_Transition_Track
   }
   /* `::marker` of a list item is generated whatever the rules say: its before-change style is what a rule inserted later transitions from */
   GMARK_CSS_Computed_Style * owner = NULL;
-  const GMARK_CSS_Status st = gmark_cssom_document_after_change_style(tracker->document, element, NULL, 0, &owner);
+  const GMARK_CSS_Status st = tracker_style(tracker, element, NULL, 0, TRACKER_NOW, &owner);
   const bool item = st != GMARK_CSS_OK || (owner && display_is_list_item(core, owner));
   gmark_css_computed_free(owner);
   return item;
 }
 
-GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Transition_Tracker * tracker, const void * element, const char * pseudo, size_t pseudo_length) {
-  if (!tracker || !element || (!pseudo && pseudo_length)) {
-    return GMARK_CSS_E_INVALID;
+/// Room in the pass's chain for `depth` elements.
+static bool pass_chain_reserve(GMARK_CSSOM_Transition_Tracker * t, flush_pass * p, size_t depth) {
+  if (depth <= p->size) {
+    return true;
   }
-  css_core * core = css_document_core(tracker->document);
-  if (!core->config.element_interface) {
-    return GMARK_CSS_E_UNSUPPORTED;
+  size_t size = p->size ? p->size * 2 : 16;
+  while (size < depth) {
+    size *= 2;
   }
-  /* the chain from the root, each element's after-change style made from its parent's */
-  const void ** chain = NULL;
-  size_t n = 0, cap = 0;
+  const void ** element = gmark_allocator_calloc(&t->alloc, size, sizeof *element);
+  GMARK_CSS_Computed_Style ** style = gmark_allocator_calloc(&t->alloc, size, sizeof *style);
+  GMARK_CSS_Computed_Style ** content = gmark_allocator_calloc(&t->alloc, size, sizeof *content);
+  size_t * node = gmark_allocator_calloc(&t->alloc, size, sizeof *node);
+  if (!element || !style || !content || !node) {
+    gmark_allocator_free(&t->alloc, (void *)element);
+    gmark_allocator_free(&t->alloc, style);
+    gmark_allocator_free(&t->alloc, content);
+    gmark_allocator_free(&t->alloc, node);
+    return false;
+  }
+  if (p->depth) {
+    const size_t from = p->size - p->depth, to = size - p->depth;
+    memcpy((void *)(element + to), p->element + from, p->depth * sizeof *element);
+    memcpy(style + to, p->style + from, p->depth * sizeof *style);
+    memcpy(content + to, p->content + from, p->depth * sizeof *content);
+    memcpy(node + to, p->node + from, p->depth * sizeof *node);
+  }
+  gmark_allocator_free(&t->alloc, (void *)p->element);
+  gmark_allocator_free(&t->alloc, p->style);
+  gmark_allocator_free(&t->alloc, p->content);
+  gmark_allocator_free(&t->alloc, p->node);
+  p->element = element;
+  p->style = style;
+  p->content = content;
+  p->node = node;
+  p->size = size;
+  return true;
+}
+
+/// The index + 1 of the pass's node of `element`; 0 when the pass has not met it.
+static size_t pass_node_find(const flush_pass * p, const void * element) {
+  if (!p->nslots) {
+    return 0;
+  }
+  for (size_t at = hash_element(element) & (p->nslots - 1); p->slots[at]; at = (at + 1) & (p->nslots - 1)) {
+    if (p->nodes[p->slots[at] - 1].element == element) {
+      return p->slots[at];
+    }
+  }
+  return 0;
+}
+
+static void pass_node_slot(flush_pass * p, size_t i) {
+  size_t at = hash_element(p->nodes[i].element) & (p->nslots - 1);
+  while (p->slots[at]) {
+    at = (at + 1) & (p->nslots - 1);
+  }
+  p->slots[at] = i + 1;
+}
+
+/// A new node for `element` below the node `parent` (index + 1; 0: it is a root).
+static GMARK_CSS_Status pass_node_add(GMARK_CSSOM_Transition_Tracker * t, flush_pass * p, const void * element, size_t parent, size_t * index) {
+  if (p->n == p->cap) {
+    const size_t cap = p->cap ? p->cap * 2 : 16;
+    flush_node * nodes = gmark_allocator_realloc(&t->alloc, p->nodes, cap * sizeof *nodes);
+    if (!nodes) {
+      return GMARK_CSS_E_OOM;
+    }
+    p->nodes = nodes;
+    p->cap = cap;
+  }
+  if ((p->n + 1) * 2 > p->nslots) {
+    const size_t n = p->nslots ? p->nslots * 2 : 32;
+    size_t * slots = gmark_allocator_calloc(&t->alloc, n, sizeof *slots);
+    if (!slots) {
+      return GMARK_CSS_E_OOM;
+    }
+    gmark_allocator_free(&t->alloc, p->slots);
+    p->slots = slots;
+    p->nslots = n;
+    for (size_t i = 0; i < p->n; i++) {
+      pass_node_slot(p, i);
+    }
+  }
+  flush_node * node = &p->nodes[p->n];
+  memset(node, 0, sizeof *node);
+  node->element = element;
+  node->parent = parent;
+  node->depth = parent ? p->nodes[parent - 1].depth + 1 : 0;
+  node->slot_hidden = -1;
+  node->flow = (GMARK_CSS_Flow){GMARK_CSS_WRITING_MODE_HORIZONTAL_TB, GMARK_CSS_DIRECTION_LTR, GMARK_CSS_TEXT_ORIENTATION_MIXED};
+  pass_node_slot(p, p->n);
+  *index = p->n++;
+  return GMARK_CSS_OK;
+}
+
+/// Make the pass's chain the one that ends at node `index`. What it shares with the chain it was stays.
+static GMARK_CSS_Status pass_chain_to(GMARK_CSSOM_Transition_Tracker * t, flush_pass * p, size_t index) {
+  const size_t depth = p->nodes[index].depth;
+  if (!pass_chain_reserve(t, p, depth + 1)) {
+    return GMARK_CSS_E_OOM;
+  }
+  for (size_t i = index, k = depth;; i = p->nodes[i].parent - 1, k--) {
+    const size_t at = p->size - 1 - k;
+    if (k < p->depth && p->node[at] == i) {
+      break;
+    }
+    p->element[at] = p->nodes[i].element;
+    p->style[at] = p->nodes[i].style;
+    p->content[at] = p->nodes[i].content;
+    p->node[at] = i;
+    if (!p->nodes[i].parent) {
+      break;
+    }
+  }
+  p->depth = depth + 1;
+  return GMARK_CSS_OK;
+}
+
+/// The chain of the pass from its element at `depth` up, as a computation reads one.
+static css_pass pass_from(const flush_pass * p, size_t depth) {
+  const size_t at = p->size - 1 - depth;
+  const css_pass sub = {p->element + at, p->style + at, p->content + at, depth + 1, 0};
+  return sub;
+}
+
+/// A computation makes the `::details-content` of an element of the chain where something under it asks: the element's node takes it.
+static void pass_keep_content(flush_pass * p, size_t depth) {
+  for (size_t k = depth ? depth - 1 : 0; k <= depth; k++) {
+    const size_t at = p->size - 1 - k;
+    if (p->content[at] && !p->nodes[p->node[at]].content) {
+      p->nodes[p->node[at]].content = p->content[at];
+    }
+  }
+}
+
+/// Make the style of the chain's element at `depth`, from its parent's.
+static GMARK_CSS_Status pass_compute(GMARK_CSSOM_Transition_Tracker * t, flush_pass * p, size_t depth, unsigned how) {
+  const size_t at = p->size - 1 - depth, index = p->node[at];
+  gmark_css_computed_free(p->nodes[index].style);
+  gmark_css_computed_free(p->nodes[index].content);
+  p->nodes[index].style = p->nodes[index].content = NULL;
+  p->style[at] = p->content[at] = NULL;
+  css_pass sub = pass_from(p, depth);
+  GMARK_CSS_Computed_Style * made = NULL;
+  const GMARK_CSS_Status st = after_change_style_from(t->document, p->nodes[index].element, NULL, 0, how | AC_IN_PASS, NULL, &sub, 1, &made);
+  gmark_css_computed_free(made);
+  p->nodes[index].style = p->style[at];
+  p->nodes[index].content = p->content[at];
+  pass_keep_content(p, depth);
+  return st;
+}
+
+/// Make the style of the chain's element at `depth` again where its own event has changed what it is made from (an animation it began is in its style and inherited from it). Only the element's:
+/// those above are as they were, and it is made once, as it has no more events in the pass.
+static GMARK_CSS_Status pass_refresh(GMARK_CSSOM_Transition_Tracker * t, flush_pass * p, size_t depth) {
+  const size_t index = p->node[p->size - 1 - depth];
+  if (!p->nodes[index].stale) {
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_Status st = pass_compute(t, p, depth, AC_ANCESTOR);
+  p->nodes[index].stale = false;
+  css_core * core = css_document_core(t->document);
+  if (core->cs && core->cs->call_init) {
+    css_cq_call_forget_memo(&core->cs->call);   /* what a container query found may be of the style that was */
+    css_cq_call_forget_memo(&core->cs->unit_call);
+  }
+  return st;
+}
+
+/// The after-change (TRACKER_NOW), starting or declared style of an element or pseudo-element, for the events of the tracker: from the chain the flush in progress holds, where the element is in it.
+static GMARK_CSS_Status tracker_style(GMARK_CSSOM_Transition_Tracker * t, const void * element, const char * pseudo, size_t pseudo_length, tracker_style_kind kind,
+    GMARK_CSS_Computed_Style ** out) {
+  flush_pass * const p = t->pass;
+  css_core * core = css_document_core(t->document);
+  const size_t found = p ? pass_node_find(p, element) : 0;
+  if (found) {
+    const size_t depth = p->nodes[found - 1].depth;
+    bool held = depth < p->depth && p->node[p->size - 1 - depth] == found - 1 && p->nodes[found - 1].style;
+    /* the declared style is made from parents without animations. Theirs as they are serve, save where the parent is rendered only by an animation of a `display` it declares `none` or not, which
+       an `inherit` of the element would take */
+    if (held && kind == TRACKER_DECLARED && depth) {
+      const GMARK_CSS_Computed_Style * parent = p->style[p->size - depth];
+      held = parent && !style_is_not_rendered(core, parent);
+    }
+    if (held) {
+      *out = NULL;
+      GMARK_CSS_Status st = pass_refresh(t, p, depth);
+      if (st != GMARK_CSS_OK) {
+        return st;
+      }
+      if (kind == TRACKER_NOW && !pseudo_length) {
+        *out = p->nodes[found - 1].style ? gmark_css_computed_retain(p->nodes[found - 1].style) : NULL;
+        return GMARK_CSS_OK;
+      }
+      css_pass sub = pass_from(p, depth);
+      const unsigned how = AC_IN_PASS | (kind == TRACKER_STARTING ? AC_STARTING : 0u);
+      if (pseudo_length) {
+        /* the element's style is made: the pseudo-element's alone is */
+        core->no_animations = kind == TRACKER_DECLARED;
+        st = after_change_style_from(t->document, element, pseudo, pseudo_length, how, NULL, &sub, 0, out);
+        core->no_animations = false;
+        pass_keep_content(p, depth);
+        return st;
+      }
+      /* another style of the element from the same parents, leaving the pass's */
+      GMARK_CSS_Computed_Style * const style = sub.style[0];
+      GMARK_CSS_Computed_Style * const content = sub.content[0];
+      sub.style[0] = sub.content[0] = NULL;
+      core->no_animations = kind == TRACKER_DECLARED;
+      st = after_change_style_from(t->document, element, NULL, 0, how, NULL, &sub, 1, out);
+      core->no_animations = false;
+      gmark_css_computed_free(sub.style[0]);
+      gmark_css_computed_free(sub.content[0]);
+      sub.style[0] = style;
+      sub.content[0] = content;
+      pass_keep_content(p, depth);
+      return st;
+    }
+  }
+  switch (kind) {
+    case TRACKER_STARTING:
+      return gmark_cssom_document_starting_style(t->document, element, pseudo_length ? pseudo : NULL, pseudo_length, out);
+    case TRACKER_DECLARED:
+      return css_document_declared_style(t->document, element, pseudo_length ? pseudo : NULL, pseudo_length, out);
+    default:
+      return gmark_cssom_document_after_change_style(t->document, element, pseudo_length ? pseudo : NULL, pseudo_length, out);
+  }
+}
+
+/// The style change event of one element of the pass, its parent's done: node `index`, at which the pass's chain ends.
+static GMARK_CSS_Status flush_node_event(GMARK_CSSOM_Transition_Tracker * t, css_core * core, size_t index) {
+  flush_pass * const p = t->pass;
+  const void * const element = p->nodes[index].element;
+  const size_t depth = p->nodes[index].depth, parent = p->nodes[index].parent;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  bool hidden = false;   /* an element with `display: none` has no box, and neither has anything below it */
+  if (parent) {
+    st = pass_refresh(t, p, depth - 1);
+    hidden = p->nodes[parent - 1].hidden;
+  }
+  const uint64_t version = t->version;
+  if (st == GMARK_CSS_OK && !hidden && parent) {
+    st = under_unrendered_slot(t, core, element, p->nodes[parent - 1].element, &hidden);
+  }
+  GMARK_CSS_Computed_Style * after = NULL;
+  if (st == GMARK_CSS_OK && !hidden) {
+    st = pass_compute(t, p, depth, 0u);
+    after = st == GMARK_CSS_OK && p->nodes[index].style ? gmark_css_computed_retain(p->nodes[index].style) : NULL;
+  }
+  if (st == GMARK_CSS_OK && after) {
+    p->nodes[index].flow = gmark_css_computed_flow(after);
+    st = tracker_step(t, element, "", 0, "", 0, after);
+    /* an after-change style with `display: none` is not rendered unless a transition of `display` (`allow-discrete`, Transitions 2) is holding the element: "Transitions and animations should not
+       occur on display:none elements" (the pinned `display-none-no-animations.html`), but the element that fades out and then goes away is being rendered while it does */
+    bool unrendered = st == GMARK_CSS_OK && style_is_not_rendered(core, after) && !entry_transitions_display(t, core, element, "", 0);
+    if (unrendered) {
+      /* the `display: none` may be the value of an animation of `display` at the moment (CSS Display 4: `display` animates from or to `none` and the element is rendered for the animation, which the page
+         display-none-to-display-block-dont-cancel holds): only a `none` of the cascade is "not being rendered" */
+      GMARK_CSS_Computed_Style * declared = NULL;
+      st = tracker_style(t, element, NULL, 0, TRACKER_DECLARED, &declared);
+      unrendered = st == GMARK_CSS_OK && (!declared || style_is_not_rendered(core, declared));
+      gmark_css_computed_free(declared);
+    }
+    if (st == GMARK_CSS_OK && unrendered) {
+      hidden = true;
+      st = tracker_unrender(t, element, NULL, 0);
+    }
+  }
+  else if (st == GMARK_CSS_OK) {
+    /* an element that is not rendered: "Transitions and animations should not occur on display:none elements" (the pinned `display-none-no-animations.html`), and "implementations must also
+       cancel any running transitions on elements that are no longer being rendered and remove transitions on them from the set of completed transitions" (Transitions 2); with no
+       before-change style, since it has none when it is rendered again */
+    hidden = true;
+    st = tracker_unrender(t, element, NULL, 0);
+  }
+  gmark_css_computed_free(after);
+  p->nodes[index].hidden = hidden;
+  /* (an element the event gave an animation has a time for it from now on, and the version says so) */
+  p->nodes[index].stale = p->nodes[index].style && t->version != version;
+  return st;
+}
+
+/// Bring `element` and what is above it up to date, as far as the pass has not, and then the pseudo-element.
+static GMARK_CSS_Status flush_target(GMARK_CSSOM_Transition_Tracker * tracker, css_core * core, const void * element, const char * pseudo, size_t pseudo_length) {
+  flush_pass * const p = tracker->pass;
+  /* up to the first element the pass has met: what is above it is done */
+  const void ** path = NULL;
+  size_t n = 0, cap = 0, above = 0;
   GMARK_CSS_Status st = GMARK_CSS_OK;
   core->in_callback++;
   for (const void * e = element; e && st == GMARK_CSS_OK;) {
+    above = pass_node_find(p, e);
+    if (above) {
+      break;
+    }
     if (n == cap) {
       const size_t grown = cap ? cap * 2 : 16;
-      const void ** bigger = gmark_allocator_realloc(&tracker->alloc, (void *)chain, grown * sizeof *chain);
+      const void ** bigger = gmark_allocator_realloc(&tracker->alloc, (void *)path, grown * sizeof *path);
       if (!bigger) {
         st = GMARK_CSS_E_OOM;
         break;
       }
-      chain = bigger;
+      path = bigger;
       cap = grown;
     }
     if (n >= MAX_CHAIN) {
       st = GMARK_CSS_E_LIMIT_ELEMENTS;
       break;
     }
-    chain[n++] = e;
+    path[n++] = e;
     const void * up = NULL;
     st = parent_of(core, e, &up);
     e = up;
   }
   core->in_callback--;
-  GMARK_CSS_Flow element_flow = {GMARK_CSS_WRITING_MODE_HORIZONTAL_TB, GMARK_CSS_DIRECTION_LTR, GMARK_CSS_TEXT_ORIENTATION_MIXED};   /* the originating element's, for a pseudo-element's key */
-  bool hidden = false;   /* an element with `display: none` has no box, and neither has anything below it */
-  /* the after-change styles of the chain, which the container queries of the ones below read */
-  GMARK_CSS_Computed_Style ** made = NULL;
-  GMARK_CSS_Computed_Style ** contents = NULL;
-  if (st == GMARK_CSS_OK) {
-    made = gmark_allocator_calloc(&tracker->alloc, n ? n : 1, sizeof *made);
-    contents = gmark_allocator_calloc(&tracker->alloc, n ? n : 1, sizeof *contents);
-    st = made && contents ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
+  if (st == GMARK_CSS_OK && above && p->nodes[above - 1].depth + n >= MAX_CHAIN) {
+    st = GMARK_CSS_E_LIMIT_ELEMENTS;
   }
-  GMARK_CSS_Computed_Style * above = NULL;   /* the after-change style of the element above the one being made, and the state of the tracker it was made in */
-  uint64_t above_version = 0;
-  size_t above_count = 0;
-  for (size_t i = n; st == GMARK_CSS_OK && i-- > 0;) {
-    /* each element's own after-change style: the chain above it is computed again, which keeps this call free of any cache the shown styles use. The step of the element above may have changed what
-       the styles are made from (an animation it began is sampled in its style and inherited from it, and an element the tracker had not seen has a time only from its entry on): the version and the
-       number of entries of the tracker say so, and when neither moved the style that was made for it is the style the chain would make again, which is not made again. */
-    GMARK_CSS_Computed_Style * after = NULL;
-    const bool reuse = above && above_version == tracker->version && above_count == tracker->count;
-    above_version = tracker->version;
-    above_count = tracker->count;
-    if (!hidden && i + 1 < n) {
-      st = under_unrendered_slot(tracker, core, chain[i], chain[i + 1], &hidden);
+  if (st == GMARK_CSS_OK && above) {
+    st = pass_chain_to(tracker, p, above - 1);
+  }
+  else {
+    p->depth = 0;
+  }
+  while (st == GMARK_CSS_OK && n > 0) {
+    size_t index = 0;
+    st = pass_node_add(tracker, p, path[--n], above, &index);
+    if (st == GMARK_CSS_OK) {
+      st = pass_chain_to(tracker, p, index);
     }
     if (st == GMARK_CSS_OK) {
-      css_pass pass = {chain + i, made + i, contents + i, n - i, 0};
-      st = hidden ? GMARK_CSS_OK : after_change_style_from(tracker->document, chain[i], NULL, 0, false, false, NULL, &pass, reuse, &after);
+      above = index + 1;
+      st = flush_node_event(tracker, core, index);
     }
-    if (st == GMARK_CSS_OK && after && i == 0) {
-      element_flow = gmark_css_computed_flow(after);
-    }
-    if (st == GMARK_CSS_OK && after) {
-      st = tracker_step(tracker, chain[i], "", 0, "", 0, after);
-      /* an after-change style with `display: none` is not rendered unless a transition of `display` (`allow-discrete`, Transitions 2) is holding the element: "Transitions and animations should not
-         occur on display:none elements" (the pinned `display-none-no-animations.html`), but the element that fades out and then goes away is being rendered while it does */
-      bool unrendered = st == GMARK_CSS_OK && style_is_not_rendered(core, after) && !entry_transitions_display(tracker, core, chain[i], "", 0);
-      if (unrendered) {
-        /* the `display: none` may be the value of an animation of `display` at the moment (CSS Display 4: `display` animates from or to `none` and the element is rendered for the animation, which the page
-           display-none-to-display-block-dont-cancel holds): only a `none` of the cascade is "not being rendered" */
-        GMARK_CSS_Computed_Style * declared = NULL;
-        st = css_document_declared_style(tracker->document, chain[i], NULL, 0, &declared);
-        unrendered = st == GMARK_CSS_OK && (!declared || style_is_not_rendered(core, declared));
-        gmark_css_computed_free(declared);
-      }
-      if (st == GMARK_CSS_OK && unrendered) {
-        hidden = true;
-        st = tracker_unrender(tracker, chain[i], NULL, 0);
-      }
-    }
-    else if (st == GMARK_CSS_OK) {
-      /* an element that is not rendered: "Transitions and animations should not occur on display:none elements" (the pinned `display-none-no-animations.html`), and "implementations must also
-         cancel any running transitions on elements that are no longer being rendered and remove transitions on them from the set of completed transitions" (Transitions 2); with no
-         before-change style, since it has none when it is rendered again */
-      hidden = true;
-      st = tracker_unrender(tracker, chain[i], NULL, 0);
-    }
-    gmark_css_computed_free(above);
-    above = after;
   }
-  gmark_css_computed_free(above);
-  for (size_t i = 0; i < n; i++) {
-    gmark_css_computed_free(made ? made[i] : NULL);
-    gmark_css_computed_free(contents ? contents[i] : NULL);
+  gmark_allocator_free(&tracker->alloc, (void *)path);
+  /* the originating element's flow and whether it has a box, for the pseudo-element */
+  GMARK_CSS_Flow element_flow = {GMARK_CSS_WRITING_MODE_HORIZONTAL_TB, GMARK_CSS_DIRECTION_LTR, GMARK_CSS_TEXT_ORIENTATION_MIXED};
+  bool hidden = false;
+  if (st == GMARK_CSS_OK) {
+    element_flow = p->nodes[above - 1].flow;
+    hidden = p->nodes[above - 1].hidden;
   }
-  gmark_allocator_free(&tracker->alloc, made);
-  gmark_allocator_free(&tracker->alloc, contents);
-  gmark_allocator_free(&tracker->alloc, (void *)chain);
   if (st == GMARK_CSS_OK && pseudo && pseudo_length && gmark_cssom_transition_tracker_pseudo_possible(tracker, element, pseudo, pseudo_length)) {
     GMARK_CSS_Computed_Style * after = NULL;
-    st = hidden ? GMARK_CSS_OK : gmark_cssom_document_after_change_style(tracker->document, element, pseudo, pseudo_length, &after);
+    st = hidden ? GMARK_CSS_OK : tracker_style(tracker, element, pseudo, pseudo_length, TRACKER_NOW, &after);
     bool none = st == GMARK_CSS_OK && after && style_is_not_rendered(core, after);
     if (st == GMARK_CSS_OK && after && !none) {
       st = pseudo_not_generated(tracker, core, element, after, pseudo, pseudo_length, &none);
@@ -3861,6 +4257,63 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Transition_Tra
     gmark_css_computed_free(after);
   }
   return st;
+}
+
+GMARK_CSS_Status gmark_cssom_transition_tracker_flush_many(GMARK_CSSOM_Transition_Tracker * tracker, const GMARK_CSSOM_Flush_Target * targets, size_t count) {
+  if (!tracker || (!targets && count)) {
+    return GMARK_CSS_E_INVALID;
+  }
+  for (size_t i = 0; i < count; i++) {
+    if (!targets[i].element || (!targets[i].pseudo && targets[i].pseudo_length)) {
+      return GMARK_CSS_E_INVALID;
+    }
+  }
+  css_core * core = css_document_core(tracker->document);
+  if (!core->config.element_interface) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
+  if (!count) {
+    return GMARK_CSS_OK;
+  }
+  css_cmps * cs = css_cmps_get(core);
+  if (!cs) {
+    return GMARK_CSS_E_OOM;
+  }
+  flush_pass pass;
+  memset(&pass, 0, sizeof pass);
+  flush_pass * const outer = tracker->pass;
+  tracker->pass = &pass;
+  /* nothing a read made is this pass's: it starts from nothing, and what it learns of the tree and the rules serves all of it */
+  bool hook = false;
+  const uint64_t tree = css_core_tree_version(core, &hook);
+  bool cacheable = hook;
+  const uint64_t time = timeline_version(core, &cacheable);
+  core->computing++;
+  core->in_callback++;
+  sync_pair(core, cs, false, tree, time);
+  core->in_callback--;
+  read_end(core);
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t i = 0; st == GMARK_CSS_OK && i < count; i++) {
+    st = flush_target(tracker, core, targets[i].element, targets[i].pseudo, targets[i].pseudo_length);
+  }
+  tracker->pass = outer;
+  for (size_t i = 0; i < pass.n; i++) {
+    gmark_css_computed_free(pass.nodes[i].style);
+    gmark_css_computed_free(pass.nodes[i].content);
+  }
+  gmark_allocator_free(&tracker->alloc, pass.nodes);
+  gmark_allocator_free(&tracker->alloc, pass.slots);
+  gmark_allocator_free(&tracker->alloc, (void *)pass.element);
+  gmark_allocator_free(&tracker->alloc, pass.style);
+  gmark_allocator_free(&tracker->alloc, pass.content);
+  gmark_allocator_free(&tracker->alloc, pass.node);
+  return st;
+}
+
+GMARK_CSS_Status gmark_cssom_transition_tracker_flush(GMARK_CSSOM_Transition_Tracker * tracker, const void * element, const char * pseudo, size_t pseudo_length) {
+  const GMARK_CSSOM_Flush_Target target = {element, pseudo, pseudo_length};
+  return gmark_cssom_transition_tracker_flush_many(tracker, &target, 1);
 }
 
 /* ---- the events of the tracker ------------------------------------------------------------------------------------------------------------------- */
@@ -3955,6 +4408,7 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_events(GMARK_CSSOM_Transition_Tr
   *out = NULL;
   /* the entries that have something to report, in the composite order of their owners: by element (the order the tracker first saw it in: a flush brings an element's ancestors in before it), then
      the pseudo-element's place; the order of the elements is not the tree order of the document, which the library does not see, and a caller that needs it sorts the events by element */
+  entry_compact(tracker);
   const size_t total = tracker->count + tracker->nretired;
   const tracker_entry ** order = gmark_allocator_calloc(&tracker->alloc, total ? total : 1, sizeof *order);
   if (!order) {
@@ -4077,12 +4531,16 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_events(GMARK_CSSOM_Transition_Tr
 
 /* ---- the animations of the tracker --------------------------------------------------------------------------------------------------------------- */
 
-size_t css_tracker_entry_count(const GMARK_CSSOM_Transition_Tracker * tracker) {
-  return tracker ? tracker->count : 0;
+size_t css_tracker_entry_count(GMARK_CSSOM_Transition_Tracker * tracker) {
+  if (!tracker) {
+    return 0;
+  }
+  entry_compact(tracker);
+  return tracker->count;
 }
 
 bool css_tracker_entry_at(const GMARK_CSSOM_Transition_Tracker * tracker, size_t index, css_tracker_entry_view * out) {
-  if (!tracker || !out || index >= tracker->count) {
+  if (!tracker || !out || index >= tracker->count || !tracker->entries[index].element) {
     return false;
   }
   const tracker_entry * e = &tracker->entries[index];
@@ -4094,6 +4552,14 @@ bool css_tracker_entry_at(const GMARK_CSSOM_Transition_Tracker * tracker, size_t
   out->transitions = e->set;
   out->animations = e->anims;
   return true;
+}
+
+size_t css_tracker_element_first(const GMARK_CSSOM_Transition_Tracker * tracker, const void * element) {
+  return tracker ? entry_first(tracker, element) : 0;
+}
+
+size_t css_tracker_element_next(const GMARK_CSSOM_Transition_Tracker * tracker, size_t at) {
+  return tracker && at && at <= tracker->count ? tracker->entries[at - 1].next : 0;
 }
 
 double css_tracker_time(const GMARK_CSSOM_Transition_Tracker * tracker) {
@@ -4119,6 +4585,7 @@ GMARK_Anim_Status css_tracker_update_animation_timing(GMARK_CSSOM_Transition_Tra
   if (!tracker) {
     return GMARK_ANIM_INVALID;
   }
+  entry_compact(tracker);
   for (size_t i = 0; i < tracker->count; i++) {
     tracker_entry * e = &tracker->entries[i];
     for (size_t k = 0; k < gmark_anim_css_set_count(e->anims); k++) {
@@ -4135,6 +4602,7 @@ GMARK_CSS_Status css_tracker_bind_animation(GMARK_CSSOM_Transition_Tracker * tra
   if (!tracker) {
     return GMARK_CSS_E_INVALID;
   }
+  entry_compact(tracker);
   for (size_t i = 0; i < tracker->count; i++) {
     tracker_entry * e = &tracker->entries[i];
     for (size_t k = 0; k < gmark_anim_css_set_count(e->anims); k++) {
@@ -4158,6 +4626,7 @@ GMARK_CSS_Status css_tracker_bind_transition(GMARK_CSSOM_Transition_Tracker * tr
   if (!tracker) {
     return GMARK_CSS_E_INVALID;
   }
+  entry_compact(tracker);
   for (size_t i = 0; i < tracker->count; i++) {
     tracker_entry * e = &tracker->entries[i];
     GMARK_CSS_Transition_Info info;
@@ -4181,6 +4650,7 @@ GMARK_CSS_Status css_tracker_replace(GMARK_CSSOM_Transition_Tracker * tracker, b
   if (!tracker) {
     return GMARK_CSS_E_INVALID;
   }
+  entry_compact(tracker);
   for (size_t i = 0; i < tracker->count; i++) {
     tracker_entry * e = &tracker->entries[i];
     const GMARK_Anim_Status st = transition ? gmark_css_transition_set_replace(e->set, id) : gmark_anim_css_set_replace(e->anims, id, has_effect);
@@ -4193,12 +4663,18 @@ GMARK_CSS_Status css_tracker_replace(GMARK_CSSOM_Transition_Tracker * tracker, b
 }
 
 void css_tracker_detach_transition(GMARK_CSSOM_Transition_Tracker * tracker, uint64_t id) {
+  if (tracker) {
+    entry_compact(tracker);
+  }
   for (size_t i = 0; tracker && i < tracker->count; i++) {
     gmark_css_transition_set_detach(tracker->entries[i].set, id, tracker->time_ms);
   }
 }
 
 void css_tracker_detach_animation(GMARK_CSSOM_Transition_Tracker * tracker, uint64_t id) {
+  if (tracker) {
+    entry_compact(tracker);
+  }
   for (size_t i = 0; tracker && i < tracker->count; i++) {
     gmark_anim_css_set_detach(tracker->entries[i].anims, id);
   }
@@ -4217,6 +4693,7 @@ static bool css_tracker_progress(GMARK_CSSOM_Transition_Tracker * tracker, const
 
 /// Measure the timelines of every animation of the tracker that is on a progress-based one (the half of the frame that can fail): the measures wait in the sets for the frame, or for gmark_cssom_transition_tracker_update_timelines().
 static GMARK_CSS_Status tracker_measure_all(GMARK_CSSOM_Transition_Tracker * t) {
+  entry_compact(t);
   for (size_t i = 0; i < t->count; i++) {
     tracker_entry * e = &t->entries[i];
     if (!gmark_anim_css_set_progress_count(e->anims)) {
@@ -4242,6 +4719,7 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_update_timelines(GMARK_CSSOM_Tra
     return st;
   }
   size_t applied = 0;
+  entry_compact(tracker);   /* a measure may have forgotten */
   for (size_t i = 0; i < tracker->count; i++) {
     applied += gmark_anim_css_set_apply_timelines(tracker->entries[i].anims);
   }
@@ -4252,6 +4730,9 @@ GMARK_CSS_Status gmark_cssom_transition_tracker_update_timelines(GMARK_CSSOM_Tra
 }
 
 GMARK_Anim_Animation * css_tracker_peek_animation(GMARK_CSSOM_Transition_Tracker * tracker, uint64_t id) {
+  if (tracker) {
+    entry_compact(tracker);
+  }
   for (size_t i = 0; tracker && i < tracker->count; i++) {
     GMARK_Anim_Animation * a = gmark_anim_css_set_peek(tracker->entries[i].anims, id);
     if (a) {
@@ -4262,6 +4743,9 @@ GMARK_Anim_Animation * css_tracker_peek_animation(GMARK_CSSOM_Transition_Tracker
 }
 
 bool css_tracker_adopt_animation(GMARK_CSSOM_Transition_Tracker * tracker, uint64_t id) {
+  if (tracker) {
+    entry_compact(tracker);
+  }
   for (size_t i = 0; tracker && i < tracker->count; i++) {
     if (gmark_anim_css_set_adopt(tracker->entries[i].anims, id)) {
       return true;
@@ -4283,6 +4767,7 @@ GMARK_CSS_Status css_tracker_animation_events(GMARK_CSSOM_Transition_Tracker * t
     }
   }
   /* the entries that have something to report, in the order of the transitions' events: by element (the order the tracker first saw it in), then the pseudo-element's place */
+  entry_compact(tracker);
   const size_t total = tracker->count + tracker->nretired;
   const tracker_entry ** order = gmark_allocator_calloc(&tracker->alloc, total ? total : 1, sizeof *order);
   if (!order) {

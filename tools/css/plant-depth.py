@@ -15,7 +15,7 @@
 # License for more details.
 #
 # You should have received a copy of the GNU Lesser General Public License
-"""Plant a defect in what keeps the work of a deep tree linear (the adapter's walk answers and its order of two elements, the computed layer's kept chain and per-element notes, the scoping roots, what `:host-context()` found, the tree's depth and heights, the ids a shape is referred to by, the targets of a subtree's animations) and show the tests that must see it fail.
+"""Plant a defect in what keeps the work of a deep tree linear (the adapter's walk answers and its order of two elements, the computed layer's kept chain and per-element notes, the scoping roots, what `:host-context()` found, the tree's depth and heights, the ids a shape is referred to by, the targets of a subtree's animations, the flush of many targets and the tracker's entries by element) and show the tests that must see it fail.
 
     PREFIX=... DEP_PCS=... ARCHIVE=... tools/css/plant-depth.py [name ...]
 
@@ -37,7 +37,8 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 PROGRAMS = {"walks": "test_css_markup_walks.cpp", "computed": "test_cssom_computed_depth.cpp", "tree": "test_tree_depth_memo.cpp",
             "sheet": "test_css_sheet.cpp",
             "version": "test_cssom_computed_version.cpp", "cmap": "test_css_custom_map.cpp",
-            "svg": "test_cssom_svg_shape.cpp", "anim_world": "test_anim_world.cpp"}
+            "svg": "test_cssom_svg_shape.cpp", "anim_world": "test_anim_world.cpp",
+            "transition": "test_cssom_transition.cpp"}
 
 
 LIMIT = 120

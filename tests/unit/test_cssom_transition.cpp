@@ -28,6 +28,7 @@
 
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -1053,6 +1054,16 @@ TEST(CssomStartingStyle, TheStartingStyleInheritsFromTheParentsAfterChangeStyle)
   EXPECT_EQ(u.width("#t", nullptr, "color"), "rgb(200, 0, 0)");
   u.at(1000);
   EXPECT_EQ(u.width("#t", nullptr, "color"), "rgb(0, 0, 100)") << "the end value is the one inherited from the parent's after-change style";
+  /* and so through the call that asks for a starting style, which makes the ancestors' styles itself */
+  GMARK_CSS_Computed_Style * starting = nullptr;
+  ASSERT_EQ(gmark_cssom_document_starting_style(t.m.doc->d, t.m.handle("#t"), nullptr, 0, &starting), GMARK_CSS_OK);
+  ASSERT_NE(starting, nullptr);
+  char * text = nullptr;
+  size_t n = 0;
+  ASSERT_EQ(gmark_css_serialize_value_buffer(gmark_css_computed_root(starting, gmark_css_registry_find_property(R(), "color", 5)), nullptr, &text, &n), GMARK_CSS_OK);
+  EXPECT_EQ(std::string(text, n), "rgb(0, 0, 100)");
+  gmark_css_serialize_buffer_free(nullptr, text);
+  gmark_css_computed_free(starting);
 }
 
 /* The second style is made only where a rule can change it: a document with no `@starting-style` rule has none (and the answer to every test above that has one is the proof that it is asked). */
@@ -1172,6 +1183,324 @@ TEST(CssomTransition, AnInlineDeclarationKeepsTheNumbersItWasGivenForTheStyleItI
   GMARK_Tree_Attribute attr;
   ASSERT_TRUE(gmark_tree_element_get_attribute(e, nullptr, "style", &attr));
   EXPECT_NE(std::string(attr.value, attr.value_length).find("cubic-bezier(0, 1.833333, 1, 1.833333)"), std::string::npos) << "and so is the attribute";
+}
+
+/* A page of nested and sibling elements with everything an event deals with: inherited transitions, a starting style, an animation, `display: none`, generated pseudo-elements, a list item, a
+   `details`. */
+const char * kMany =
+    "div { transition: color 1s linear, width 1s linear, display 1s allow-discrete } .a { color: rgb(200, 0, 0); width: 40px } .b { width: 80px } .gone { display: none } "
+    "@keyframes k { from { opacity: 0 } to { opacity: 1 } } .an { animation: k 2s linear } @starting-style { .st { width: 1px } } .st { width: 9px } "
+    ".p::before { content: 'x'; color: rgb(0, 0, 0); transition: color 1s linear } .a.p::before { color: rgb(0, 90, 0) } li { color: rgb(1, 2, 3); transition: color 1s } .a li { color: rgb(90, 2, 3) } "
+    "details::details-content { display: block } details.shut::details-content { display: none } "
+    "@keyframes c { from { color: rgb(0, 0, 50) } to { color: rgb(0, 0, 250) } } .c { animation: c 2s linear }";
+
+const char * kManyBody =
+    "<div id=e0><div id=e1><div id=e2><div id=e3><div id=e4></div></div><div id=e5></div></div><ul id=e6><li id=e7></li></ul></div>"
+    "<details open id=e8><summary id=e9></summary><div id=e10><div id=e11></div></div></details><div id=e12></div></div>";
+const int kManyCount = 13;
+
+std::string id_of(int i) {
+  return "#e" + std::to_string(i);
+}
+
+/// The events of one frame as text.
+std::string events_of(Tr & t) {
+  GMARK_CSSOM_Transition_Events * ev = nullptr;
+  EXPECT_EQ(gmark_cssom_transition_tracker_events(t.tracker, &ev), GMARK_CSS_OK);
+  std::string out;
+  for (size_t i = 0; i < gmark_cssom_transition_events_count(ev); i++) {
+    GMARK_CSSOM_Transition_Event e{};
+    EXPECT_TRUE(gmark_cssom_transition_events_at(ev, i, &e));
+    int who = -1;
+    for (int k = 0; k < kManyCount; k++) {
+      who = e.element == t.m.handle(id_of(k).c_str()) ? k : who;
+    }
+    char line[64];
+    std::snprintf(line, sizeof line, "%d %d@%.3f/%.0f ", who, static_cast<int>(e.event.type), e.event.elapsed_time, e.event.scheduled_time_ms);
+    out += line + std::string(e.event.property_name.data, e.event.property_name.length) + std::string(e.pseudo_element.data ? e.pseudo_element.data : "", e.pseudo_element.length) + ";";
+  }
+  gmark_cssom_transition_events_free(ev);
+  return out;
+}
+
+std::string shown(Tr & t) {
+  std::string out;
+  for (int i = 0; i < kManyCount; i++) {
+    const std::string id = id_of(i);
+    for (const char * property : {"color", "width", "opacity", "display"}) {
+      out += t.width(id.c_str(), nullptr, property) + " ";
+    }
+    out += t.width(id.c_str(), "::before", "color") + ";";
+  }
+  return out;
+}
+
+/* One event for many is what an event for each is: the same transitions start, run, end and are cancelled, and the same values show, through any sequence of changes. */
+TEST(CssomTransitionMany, TheFlushOfManyIsTheFlushOfEach) {
+  const char * classes[] = {"", "a", "b", "a b", "gone", "an", "a an", "st", "p", "a p", "b p", "shut", "c", "c p"};
+  uint64_t seed = 12345;
+  const auto random = [&seed](uint64_t n) {
+    seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+    return (seed >> 33) % n;
+  };
+  size_t transitions = 0;
+  for (int round = 0; round < 40; round++) {
+    Tr each(page(kMany, kManyBody)), many(page(kMany, kManyBody));
+    double now = 0;
+    for (int step = 0; step < 12 && !::testing::Test::HasFailure(); step++) {
+      for (int change = static_cast<int>(random(4)); change > 0; change--) {
+        const int who = static_cast<int>(random(kManyCount));
+        const std::string value = classes[random(sizeof classes / sizeof *classes)];
+        each.set_class(id_of(who).c_str(), value);
+        many.set_class(id_of(who).c_str(), value);
+      }
+      now += static_cast<double>(random(5)) * 150;
+      each.at(now);
+      many.at(now);
+      std::vector<GMARK_CSSOM_Flush_Target> targets;
+      for (int i = 0; i < kManyCount; i++) {
+        if (random(4)) {
+          const char * pseudo = random(3) ? nullptr : "::before";
+          const size_t length = pseudo ? std::strlen(pseudo) : 0;
+          targets.push_back({many.m.handle(id_of(i).c_str()), pseudo, length});
+          ASSERT_EQ(gmark_cssom_transition_tracker_flush(each.tracker, each.m.handle(id_of(i).c_str()), pseudo, length), GMARK_CSS_OK);
+        }
+      }
+      ASSERT_EQ(gmark_cssom_transition_tracker_flush_many(many.tracker, targets.data(), targets.size()), GMARK_CSS_OK);
+      const std::string e = events_of(each);
+      transitions += e.empty() ? 0 : 1;
+      EXPECT_EQ(events_of(many), e) << "round " << round << " step " << step;
+      EXPECT_EQ(shown(many), shown(each)) << "round " << round << " step " << step;
+    }
+  }
+  EXPECT_GT(transitions, 100u) << "the steps do start and end things";
+}
+
+/* The order of the targets changes nothing that is shown. */
+TEST(CssomTransitionMany, TheOrderOfTheTargetsDoesNotChangeWhatShows) {
+  Tr each(page(kMany, kManyBody)), many(page(kMany, kManyBody));
+  for (double now : {0.0, 0.0, 500.0}) {
+    each.at(now);
+    many.at(now);
+    std::vector<GMARK_CSSOM_Flush_Target> targets;
+    for (int i : {11, 4, 7, 12, 5, 0, 10, 3, 9, 1, 8, 2, 6, 4}) {
+      targets.push_back({many.m.handle(id_of(i).c_str()), nullptr, 0});
+    }
+    for (int i = 0; i < kManyCount; i++) {
+      each.flush(id_of(i).c_str());
+    }
+    ASSERT_EQ(gmark_cssom_transition_tracker_flush_many(many.tracker, targets.data(), targets.size()), GMARK_CSS_OK);
+    EXPECT_EQ(shown(many), shown(each)) << now;
+    for (Tr * t : {&each, &many}) {
+      t->set_class("#e0", now < 1 ? "a" : "b");
+      t->set_class("#e3", "b st");
+    }
+  }
+}
+
+/// A chain of `depth` divs, the deepest `#leaf`.
+std::string deep(const std::string & css, size_t depth) {
+  std::string body = "<div id=top>";
+  for (size_t i = 2; i < depth; i++) {
+    body += "<div>";
+  }
+  return page(css, body + "<div id=leaf>");
+}
+
+/* One call costs the elements it is given, and each call for a deep element its depth: the styles are made once from the parent's (again where the element's own event began an animation, which
+   is inherited from it), and what the tracker holds of an element is found without reading what it holds of others. */
+TEST(CssomTransitionMany, AFlushCostsTheElementsItBringsUpToDate) {
+  for (const char * css : {"div { color: red }", ".nothing div { color: red }", "@keyframes k { to { opacity: 0 } } div { animation: k 9s }", "@starting-style { div { width: 1px } } div { transition: width 1s }",
+           "div div { display: inline }"}) {
+    uint64_t computes[2], steps[2], forgetting[2];
+    const size_t depths[2] = {60, 240};
+    for (int k = 0; k < 2; k++) {
+      Tr t(deep(css, depths[k]));
+      std::vector<GMARK_CSSOM_Flush_Target> targets;
+      std::vector<GMARK_Tree_Node *> divs = t.m.page->all("div");
+      ASSERT_EQ(divs.size(), depths[k]);
+      for (GMARK_Tree_Node * e : divs) {
+        targets.push_back({gmark_css_markup_handle(e), nullptr, 0});
+      }
+      t.at(0);
+      uint64_t c = t.m.dc().computed_computes, s = t.m.dc().transition_entry_steps;
+      ASSERT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, targets.data(), targets.size()), GMARK_CSS_OK);
+      computes[k] = t.m.dc().computed_computes - c;
+      steps[k] = t.m.dc().transition_entry_steps - s;
+      /* one for the leaf alone, after: every style of its chain once */
+      c = t.m.dc().computed_computes;
+      t.flush("#leaf");
+      EXPECT_LE(t.m.dc().computed_computes - c, 2 * depths[k] + 2) << css;
+      s = t.m.dc().transition_entry_steps;
+      for (size_t i = divs.size(); i-- > 0;) {
+        size_t gone = 0;
+        ASSERT_EQ(gmark_cssom_transition_tracker_forget(t.tracker, gmark_css_markup_handle(divs[i]), &gone), GMARK_CSS_OK);
+        ASSERT_EQ(gone, 1u);
+      }
+      forgetting[k] = t.m.dc().transition_entry_steps - s;
+    }
+    {
+      Tr t(deep(css, 240));
+      t.at(0);
+      const uint64_t c = t.m.dc().computed_computes;
+      t.flush("#leaf");
+      EXPECT_LE(t.m.dc().computed_computes - c, 3 * 240u) << "a first event for a deep element alone: " << css;
+    }
+    EXPECT_LE(computes[1], 3 * 240u) << css;
+    EXPECT_LE(steps[1], 40 * 240u) << css;
+    EXPECT_LE(steps[1], 6 * steps[0]) << css;
+    EXPECT_LE(forgetting[1], 6 * 240u) << css;
+  }
+}
+
+/* The elements in a `details` ask whether its content slot is rendered: once for them all. */
+TEST(CssomTransitionMany, TheContentSlotOfADetailsIsAskedOnce) {
+  std::string body = "<div><div><div><div><details open><summary></summary>";
+  for (int i = 0; i < 60; i++) {
+    body += "<p></p>";
+  }
+  Tr t(page("p { color: red }", body));
+  std::vector<GMARK_CSSOM_Flush_Target> targets;
+  for (GMARK_Tree_Node * e : t.m.page->all("p")) {
+    targets.push_back({gmark_css_markup_handle(e), nullptr, 0});
+  }
+  t.at(0);
+  const uint64_t c = t.m.dc().computed_computes;
+  ASSERT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, targets.data(), targets.size()), GMARK_CSS_OK);
+  EXPECT_LE(t.m.dc().computed_computes - c, 80u);
+}
+
+/* What is forgotten and met again, among many: the index keeps to the entries there are. */
+TEST(CssomTransitionMany, ForgottenElementsAreMetAgainAmongTheRest) {
+  std::string body;
+  for (int i = 0; i < 80; i++) {
+    body += "<div id=d" + std::to_string(i) + " class=p></div>";
+  }
+  Tr t(page("div { width: 10px; transition: width 1s linear } div.on { width: 30px } .p::before { content: 'x'; color: red }", body));
+  const auto handle = [&t](int i) { return t.m.handle(("#d" + std::to_string(i)).c_str()); };
+  const auto flush_all = [&]() {
+    std::vector<GMARK_CSSOM_Flush_Target> targets;
+    for (int i = 0; i < 80; i++) {
+      targets.push_back({handle(i), nullptr, 0});
+      targets.push_back({handle(i), "::before", 8});
+    }
+    ASSERT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, targets.data(), targets.size()), GMARK_CSS_OK);
+  };
+  t.at(0);
+  flush_all();
+  uint64_t seed = 7;
+  for (int round = 0; round < 30; round++) {
+    bool forgotten[80] = {false};
+    for (int k = 0; k < 40; k++) {
+      seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+      const int i = static_cast<int>((seed >> 33) % 80);
+      size_t gone = 99;
+      ASSERT_EQ(gmark_cssom_transition_tracker_forget(t.tracker, handle(i), &gone), GMARK_CSS_OK);
+      /* the element and its pseudo-element, once */
+      ASSERT_EQ(gone, forgotten[i] ? 0u : 2u) << round << " " << i;
+      forgotten[i] = true;
+    }
+    flush_all();
+  }
+  for (int i = 0; i < 80; i++) {
+    size_t gone = 0;
+    ASSERT_EQ(gmark_cssom_transition_tracker_forget(t.tracker, handle(i), &gone), GMARK_CSS_OK);
+    ASSERT_EQ(gone, 2u) << i;
+  }
+}
+
+/* Forgetting an element with several entries, failing part of the way, and going on: the rest are still found. */
+TEST(CssomTransitionOom, AForgettingThatFailsBetweenTwoEntriesLeavesTheRest) {
+  size_t between = 0;
+  for (size_t n = 1; n < 1000; n++) {
+    FaultAllocator fa;
+    bool done = false;
+    {
+      Tr t(page("div, div::before, div::after { content: 'x'; width: 1px; transition: width 1s } div.on, div.on::before, div.on::after { width: 9px }"), true, &fa.alloc);
+      const auto flush_all = [&t]() {
+        const void * e = t.m.handle("#t");
+        const GMARK_CSSOM_Flush_Target targets[3] = {{e, nullptr, 0}, {e, "::before", 8}, {e, "::after", 7}};
+        ASSERT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, targets, 3), GMARK_CSS_OK);
+      };
+      t.at(0);
+      flush_all();
+      t.set_class("#t", "on");
+      flush_all();
+      t.at(100);
+      (void)events_of(t);
+      size_t gone = 0;
+      fa.arm(n);
+      const GMARK_CSS_Status st = gmark_cssom_transition_tracker_forget(t.tracker, t.m.handle("#t"), &gone);
+      fa.disarm();
+      if (!fa.failed) {
+        done = true;
+      }
+      else if (st != GMARK_CSS_OK) {
+        between += gone > 0 && gone < 3;
+        size_t rest = 0;
+        EXPECT_EQ(gmark_cssom_transition_tracker_forget(t.tracker, t.m.handle("#t"), &rest), GMARK_CSS_OK) << n;
+        EXPECT_EQ(gone + rest, 3u) << n;
+      }
+    }
+    EXPECT_EQ(fa.live.size(), 0u) << n;
+    if (done || ::testing::Test::HasFailure()) {
+      break;
+    }
+  }
+  EXPECT_GT(between, 0u) << "some failure came after the first entry was forgotten";
+}
+
+TEST(CssomTransitionMany, TheArguments) {
+  Tr t(page(kBox));
+  const GMARK_CSSOM_Flush_Target good = {t.m.handle("#t"), nullptr, 0};
+  const GMARK_CSSOM_Flush_Target no_element[2] = {good, {nullptr, nullptr, 0}};
+  const GMARK_CSSOM_Flush_Target no_pseudo = {good.element, nullptr, 3};
+  EXPECT_EQ(gmark_cssom_transition_tracker_flush_many(nullptr, &good, 1), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, nullptr, 1), GMARK_CSS_E_INVALID);
+  const uint64_t c = t.m.dc().computed_computes;
+  EXPECT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, no_element, 2), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, &no_pseudo, 1), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(t.m.dc().computed_computes, c) << "no target is flushed";
+  EXPECT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, nullptr, 0), GMARK_CSS_OK);
+}
+
+TEST(CssomTransitionOom, AllocationFailuresAllThroughAFlushOfManyAreClean) {
+  size_t failures = 0;
+  /* a flush of several elements makes many thousands of allocations: every one of the first, and then a spread of the rest */
+  for (size_t n = 1; n < 10000000; n += 1 + (n > 200 ? n / 40 : 0)) {
+    FaultAllocator fa;
+    bool done = false;
+    {
+      Tr t(page(kMany, kManyBody), true, &fa.alloc);
+      std::vector<GMARK_CSSOM_Flush_Target> targets;
+      for (int i : {4, 7, 11}) {
+        targets.push_back({t.m.handle(id_of(i).c_str()), nullptr, 0});
+        targets.push_back({t.m.handle(id_of(i).c_str()), "::before", 8});
+      }
+      for (const char * id : {"#e2", "#e3", "#e10"}) {
+        t.set_class(id, "p an st");
+      }
+      t.at(0);
+      fa.arm(n);
+      const GMARK_CSS_Status st = gmark_cssom_transition_tracker_flush_many(t.tracker, targets.data(), targets.size());
+      fa.disarm();
+      if (!fa.failed) {
+        EXPECT_EQ(st, GMARK_CSS_OK) << n;
+        done = true;
+      }
+      else {
+        failures++;
+        EXPECT_TRUE(st == GMARK_CSS_OK || st == GMARK_CSS_E_OOM) << n << ": " << st;
+        EXPECT_EQ(gmark_cssom_transition_tracker_flush_many(t.tracker, targets.data(), targets.size()), GMARK_CSS_OK) << n;
+      }
+    }
+    EXPECT_EQ(fa.live.size(), 0u) << n << ": a block is left";
+    EXPECT_EQ(fa.bad_frees, 0u) << n;
+    if (done || ::testing::Test::HasFailure()) {
+      break;
+    }
+  }
+  EXPECT_GT(failures, 100u);
 }
 
 } // namespace

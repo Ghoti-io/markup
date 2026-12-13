@@ -254,7 +254,10 @@ typedef struct {
   const struct GMARK_Anim_Css_Set * animations;
 } css_tracker_entry_view;
 
-size_t css_tracker_entry_count(const struct GMARK_CSSOM_Transition_Tracker * tracker);
+size_t css_tracker_entry_count(struct GMARK_CSSOM_Transition_Tracker * tracker);
+/** The entries of one element, for css_tracker_entry_at(): the index + 1 of the first (0: none) and of the one after `at`. */
+size_t css_tracker_element_first(const struct GMARK_CSSOM_Transition_Tracker * tracker, const void * element);
+size_t css_tracker_element_next(const struct GMARK_CSSOM_Transition_Tracker * tracker, size_t at);
 bool css_tracker_entry_at(const struct GMARK_CSSOM_Transition_Tracker * tracker, size_t index, css_tracker_entry_view * out);
 /// The tracker's time.
 double css_tracker_time(const struct GMARK_CSSOM_Transition_Tracker * tracker);

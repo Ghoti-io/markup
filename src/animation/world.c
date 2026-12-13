@@ -297,7 +297,11 @@ static GMARK_Anim_Status collect(GMARK_Anim_World * world, const void * element,
   size_t cap = 0, n = 0;
   rec_t * recs = NULL;
   GMARK_Anim_Status result = GMARK_ANIM_OK;
-  for (size_t ei = 0; ei < entries && result == GMARK_ANIM_OK; ei++) {
+  /* the animations of one element alone are those of its own entries */
+  const bool alone = element && !subtree;
+  for (size_t at = alone ? css_tracker_element_first(world->tracker, element) : entries ? 1 : 0; at && at <= entries && result == GMARK_ANIM_OK;
+       at = alone ? css_tracker_element_next(world->tracker, at) : at + 1) {
+    const size_t ei = at - 1;
     css_tracker_entry_view v;
     if (!css_tracker_entry_at(world->tracker, ei, &v)) {
       continue;
