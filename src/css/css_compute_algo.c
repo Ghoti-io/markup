@@ -1414,7 +1414,8 @@ static GMARK_CSS_Status algo_zoom(css_state * st, GMARK_CSS_Property_Id id, cons
 }
 
 /* Positioned Layout 4 (served 2026-10-30), overlay: "none | auto"; the computed value is "as specified", but `auto` is the state of the top layer: an element that is not in it
-   has `none`. Both pinned browsers write none for an element that is not in the top layer (recorded case overlay.1). */
+   has `none`. Both pinned browsers write none for an element that is not in the top layer (recorded case overlay.1). The `* { overlay: none !important }` of the sheet of the CSS modules
+   says so of a document that has the sheet; this says it of one that does not. A transition's value is taken as it is (css_anim_sample.c): it holds `auto` on the way out. */
 static GMARK_CSS_Status algo_overlay(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
   if (kw(v, "auto")) {

@@ -83,3 +83,5 @@ tracker-unrender-cancels-the-transitions-before-it-has-the-animations-arrays	css
 
 start-instant-has-no-jump	css_transition.c	    p = t->p_start;	    p = t->p_before;	transition
 delay-phase-ignores-the-before-flag	css_transition.c	      t.p_before = gmark_css_easing_output(easing, 0.0, true);	      t.p_before = gmark_css_easing_output(easing, 0.0, false);	transition
+overlay-flips-at-the-middle	css_anim_sample.c	    return is_word(a, "auto") ? 0.0 : 1.0;	    return p;	cssomtransition
+overlay-of-a-transition-is-computed-again	css_anim_sample.c	          css_block_mark_last_computed(out_block);   /* a transition holds	          /* a transition holds	cssomtransition

@@ -98,3 +98,8 @@ css-view-transitions-2.bs	The <dfn>global view transition user agent style sheet
 css-view-transitions-2.bs	a [=user-agent origin=] style sheet containing the following rules:	sheet	the global view transition style sheet
 css-view-transitions-2.bs	This UA style sheet does several things:	not-a-rule	the explanatory summary of the sheet
 css-view-transitions-2.bs	ordered after the [=global view transition user agent style sheet=]	not-a-rule	the dynamic view transition style sheet, which is made while a transition runs
+css-position-4.bs	following rules in a UA-level style sheet	sheet	the box of ::backdrop
+css-position-4.bs	following rule in their UA stylesheet	sheet	overlay is the user agent's alone (the rule it adds for an element in the top layer is not a sheet's: the element interface says which elements have it)
+css-overflow-5.bs	recommended for the default UA stylesheet	sheet	size containment of ::scroll-marker-group (recommended)
+css-overflow-5.bs	by inserting this in the UA stylesheet	open-issue	whether paged media are `continue: paginate` on the root
+css-overflow-5.bs	needs to specify that ''::scroll-button()''s	open-issue	the button styles of scroll buttons

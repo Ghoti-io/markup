@@ -62,3 +62,5 @@ anchor-fallback-ignored-when-unresolvable	css_math.c	          else if (!n->kid_
 anchor-value-fallback-ignored-when-unresolvable	css_math.c	        if (a.fallback_value) {\n          value = a.fallback_value;\n          continue;\n        }		compute
 anchor-side-percentage-needs-a-basis	css_math.c	    mb->saw_percent = saw;\n    parts.side = GMARK_CSS_ANCHOR_SIDE_PERCENTAGE;	    parts.side = GMARK_CSS_ANCHOR_SIDE_PERCENTAGE;	compute
 position-option-env-keeps-its-direction	css_substitute.c	        name.data = flipped;\n        name.length = strlen(flipped);\n		compute
+top-layer-element-has-no-rule-of-its-own	css_style.c	    st = add_top_layer_rule(b, iface, element);\n	    (void)add_top_layer_rule;\n	compute
+top-layer-rule-is-not-over-the-sheet	css_style.c	  keys.element_attached = true;\n  keys.context = element_tree_context(b->options, iface, element);	  keys.context = element_tree_context(b->options, iface, element);	compute

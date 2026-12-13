@@ -21,7 +21,7 @@ quirk-blank-last-cell-child-keeps-its-margin	css_html_ua.c	if (first || (cell &&
 quirk-white-space-is-content	css_html_ua.c	(content & (GMARK_CSS_CHILD_ELEMENT | GMARK_CSS_CHILD_TEXT_NONSPACE))	(content & (GMARK_CSS_CHILD_ELEMENT | GMARK_CSS_CHILD_TEXT))	prose
 white-space-sibling-is-substantial	css_markup.c	      if (!class_space(d[i])) {\n        return true;	      if (d[i]) {\n        return true;	prose
 prose-rule-loses-to-the-sheets	css_style.c	keys.specificity = gmark_css_specificity_make(0, class_count, type_count);	keys.specificity = gmark_css_specificity_make(0, 0, 0 * (class_count + type_count));	prose
-prose-rule-in-the-author-origin	css_style.c	keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;	keys.origin = GMARK_CSS_ORIGIN_AUTHOR;	prose
+prose-rule-in-the-author-origin	css_style.c	keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;\n  keys.specificity	keys.origin = GMARK_CSS_ORIGIN_AUTHOR;\n  keys.specificity	prose
 ua-sheet-not-recognised	css_rule_index.c	x->html_ua |= 1u << (sheet->html_ua - 1u);	x->html_ua |= 0u;	prose
 the-slot-style-is-not-kept	cssom_computed.c	r->content = gmark_css_computed_retain(*out);	(void)r;	details
 the-parent-of-the-slot-is-not-the-details	css_container_style.c	pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;\n  }	pseudo = content ? GMARK_CSS_CONTAINER_DETAILS_CONTENT : GMARK_CSS_CONTAINER_NO_PSEUDO;\n  }\n  else {\n    return NULL;\n  }	details

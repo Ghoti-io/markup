@@ -155,6 +155,40 @@ TEST(CssCompute, OverlayAutoIsKeptOnlyInTheTopLayer) {
   }
 }
 
+/* Positioned Layout 4, "add an element to the top layer": the element gets a user-agent !important `overlay: auto`, over the sheet's `* { overlay: none !important }` and whatever the
+   author writes; an element the table does not answer for has neither. */
+TEST(CssCompute, AnElementInTheTopLayerHasOverlayAutoByAUserAgentRuleOfItsOwn) {
+  Doc d;
+  d.parent = {0, 0, 1};
+  d.inherit_from = {0, 0, 1};
+  d.blocks = {nullptr, nullptr, nullptr};
+  GMARK_CSS_Element_Interface t = table_for(d, true);
+  t.top_layer = [](void *, GMARK_CSS_Element_Handle e) { return E(e) == 2; };
+  GMARK_CSS_Compute_Options o = gmark_css_compute_options_default();
+  o.elements = &t;
+  Context ctx(R(), nullptr, &o);
+  ASSERT_EQ(ctx.status, GMARK_CSS_OK);
+  const std::string ua = "overlay: none !important", author = "overlay: none !important";
+  GMARK_CSS_Style_Entry entries[2];
+  std::memset(entries, 0, sizeof entries);
+  entries[0].keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;
+  entries[0].text.data = ua.data();
+  entries[0].text.length = ua.size();
+  entries[1].keys.origin = GMARK_CSS_ORIGIN_AUTHOR;
+  entries[1].text.data = author.data();
+  entries[1].text.length = author.size();
+  GMARK_CSS_Style_Options options = gmark_css_style_options_default();
+  options.sources = 0;
+  for (int element : {1, 2}) {
+    Style out;
+    ASSERT_EQ(gmark_css_style_compute(ctx.c, H(element), nullptr, entries, 2, &options, &out.s, &out.result), GMARK_CSS_OK);
+    EXPECT_EQ(out.value("overlay"), element == 2 ? "auto" : "none") << element;
+    Style sheetless;
+    ASSERT_EQ(gmark_css_style_compute(ctx.c, H(element), nullptr, nullptr, 0, &options, &sheetless.s, &sheetless.result), GMARK_CSS_OK);
+    EXPECT_EQ(sheetless.value("overlay"), element == 2 ? "auto" : "none") << element;
+  }
+}
+
 TEST(CssCompute, AnElementInheritsFromItsInheritanceParentNotItsTreeParent) {
   // 1 is the root, 2 a child of it with a font-size of its own, 3 a `<use>` clone: its tree parent is 2 and its inheritance parent is 1
   Doc d;

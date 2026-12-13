@@ -144,6 +144,8 @@ it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` 
 | MathML Core, appendix "User Agent Stylesheet" | the whole sheet: `font-size: math` and `display: block math` on every MathML element and `writing-mode: horizontal-tb !important`; the `math` root's font, `direction`, `display` (`inline math`, `block math` for `display="block"`) and `math-style`; `none` for all but the first child of `maction` and `semantics`; the border and background of `merror`; `visibility: hidden` for `mphantom`; `text-transform: math-auto` for `mi`; `mtable`, `mtr` and `mtd` as tables, with `mtd`'s alignment and padding; and the `math-depth`, `math-style` and `math-shift` of the children of fractions, radicals and scripts, with `font-size: inherit` for accents | the appendix, with the files of `user-agent-stylesheet/` that it includes |
 | CSS Paged Media 3 | an `@page` rule with a margin rule for each of the sixteen page-margin boxes, giving it the `text-align` and `vertical-align` of the draft's Table 2 (`@top-left-corner { text-align: right; vertical-align: middle; }` and so on) | "user agents must behave as though the values in the following table were established by rules in the UA default style sheet"; written from the table |
 | CSS Ruby 1, Appendix A.1 | the ruby elements as ruby boxes (below) | informative; "a UA that supports ruby layout should provide these by default" |
+| CSS Positioned Layout 4 | `::backdrop { position: fixed; inset: 0 }` and `* { overlay: none !important }` | "User agents should contain", "User agents must have" |
+| CSS Overflow 5 | `::scroll-marker-group { contain: size !important }` | "recommended" |
 
 The MathML rules are MathML Core's appendix "User Agent Stylesheet", from the pin (`tools/css/MATHML_SHA256` names `spec.html` and the fourteen style sheets of `user-agent-stylesheet/` that it includes, at one commit). The appendix is a default namespace rule and thirteen includes; the generator puts each file in the place of its include and, because this sheet has prefixes for three namespaces and so no default one, writes the namespace out: `math|` before each type or universal selector at the top level of a selector and `math|*` before a compound with neither (`semantics > :not(:first-child)` is `math|semantics > math|*:not(:first-child)`; inside `:not()` the default namespace does not apply, so nothing is added there). Every include of the page is classified: the thirteen of the appendix are the sheet, `ms-legacy.css` is the page's example of rules an author can add for the `lquote` and `rquote` attributes of legacy documents and is not here, and the includes of `examples/`, `webidl/` and `tables/` are markup, IDL and data. An include that is not pinned or not classified, a pin that nothing includes, and a rule the prefixing was not written for (a namespace already, an at-rule, a nested block) are refused, each with a control. `font-size: math` is computed (\ref format_css_computed "css-computed.md"), so the sizes of scripts and fractions follow from `math-depth`.
 
@@ -167,9 +169,9 @@ a sample for authors and is not in the sheet. The `display`, inlinification and 
 Firefox 158 gives these values (and makes a zh-TW `rt` inside an `rtc` smaller again, which the draft does not); Chromium 156 has the font size of `rt` alone.
 
 **The inventory.** Every line of the pinned drafts that speaks of a user-agent style sheet is claimed by one row of `tools/css/modules_ua_inventory.tsv` with a disposition, and
-`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 98 lines in 90
-rows: 9 rows are the rules above (one written from a table, whose head must name the box and the properties and whose rows must be the sixteen boxes in order); 14 are informative appendices and samples (CSS Color, Forms, Lists, Tables, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
-(`list-item` counters, `::details-content`, `slot`); 4 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 50 state no rule (definitions,
+`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 104 lines in 96
+rows: 12 rows are the rules above (one written from a table, whose head must name the box and the properties and whose rows must be the sixteen boxes in order); 14 are informative appendices and samples (CSS Color, Forms, Lists, Tables, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
+(`list-item` counters, `::details-content`, `slot`); 6 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 51 state no rule (definitions,
 examples, changelogs); 2 are the predefined counter styles, which the library has as data; and what is not in the sheet for another reason is:
 
 * **CSS Text Decoration 4**, `ins, del { text-decoration-skip: none }`: the section says it is a rough draft that the working group has not vetted and has an open issue on whether `none`
@@ -178,8 +180,12 @@ examples, changelogs); 2 are the predefined counter styles, which the library ha
 * **CSS Paged Media 3**, a default page margin "that includes any non-printable area": that area is the printing device's, which the library does not know. The page context and the margin boxes are cascaded by `gmark_css_atrule_set_page_candidates()` from `gmark_cssom_document_resource_rules()`, which hold this sheet's `@page` rule as a rule of the user-agent origin.
 * **CSS Forms 1** (`appearance: base`): the appendix is marked non-normative.
 
-The pinned drafts state no user-agent rule for `::placeholder`. The rules for `::backdrop` and `::file-selector-button` are in the HTML sheet. Modules whose drafts are not pinned (CSS
-Positioned Layout and Fullscreen among them) are not read.
+The pinned drafts state no user-agent rule for `::placeholder`. The rules for `::file-selector-button` are in the HTML sheet, as are those for the `::backdrop` of a popover and of a
+dialog; CSS Positioned Layout 4's puts the box of every `::backdrop` in place. Modules whose drafts are not pinned (Fullscreen among them) are not read.
+
+**The top layer.** CSS Positioned Layout 4 adds one more rule when an element enters the top layer: a user-agent `!important` `overlay: auto` for that element. No selector names
+those elements, so it is in no sheet: the style computation makes it for each element the `top_layer` callback of the element interface answers true for, whether or not a sheet is
+registered. A transition of `overlay` holds `auto` for as long as it runs (`overlay: auto` for 0 < p < 1), after the element has stopped answering.
 
 ## What the library does not take
 

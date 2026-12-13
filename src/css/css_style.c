@@ -696,6 +696,35 @@ static GMARK_CSS_Status add_ua_prose(void * user, const char * property, const c
   return st == GMARK_CSS_OK ? st : fail_cascade(b, st, &cr);
 }
 
+/** The user-agent `!important` declaration `overlay: auto` of an element in the top layer: attached to the element, so that it is over the `* { overlay: none !important }` of the sheet. */
+static GMARK_CSS_Status add_top_layer_rule(build * b, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
+  bool in_top_layer = false;
+  GMARK_CSS_Status st = gmark_css_element_get_top_layer(iface, element, &in_top_layer, NULL);
+  if (st != GMARK_CSS_OK) {
+    return fail(b, st, "top_layer", 9, NULL);
+  }
+  if (!in_top_layer || !b->cc->pid[CSS_P_OVERLAY]) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Cascade_Entry keys;
+  memset(&keys, 0, sizeof keys);
+  keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;
+  keys.important = true;
+  keys.element_attached = true;
+  keys.context = element_tree_context(b->options, iface, element);
+  keys.names_context = keys.context;
+  keys.declaration = b->ordinal++;
+  GMARK_CSS_Property_Options po;
+  memset(&po, 0, sizeof po);
+  po.allocator = &b->cc->alloc;
+  GMARK_CSS_Property_Outcome outcome = GMARK_CSS_PROP_RESULT_UNKNOWN;
+  GMARK_CSS_Cascade_Result cr;
+  memset(&cr, 0, sizeof cr);
+  b->work++;
+  st = gmark_css_candidates_add_text(b->set, &keys, "overlay", 7, "auto", 4, &po, &outcome, &cr);
+  return st == GMARK_CSS_OK ? st : fail_cascade(b, st, &cr);
+}
+
 /// The declarations of a position option, in the position fallback origin: the `@position-try` rule's, or the one `position-area`.
 static GMARK_CSS_Status add_position_option(build * b, const GMARK_CSS_Position_Option * option) {
   GMARK_CSS_Cascade_Entry keys;
@@ -806,6 +835,11 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
       keys.names_context = element_tree_context(options, iface, element);
       st = add_list(b, &keys, value.data, value.length, options->style_attribute_offset, GMARK_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE, 0);
     }
+  }
+  /* Positioned Layout 4, "add an element to the top layer": "At the UA !important cascade origin, add a rule targeting el containing an overlay: auto declaration." No selector says which
+     elements have one, so it is not in a sheet: the element interface does */
+  if (st == GMARK_CSS_OK && !options->pseudo && element && iface && gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_TOP_LAYER)) {
+    st = add_top_layer_rule(b, iface, element);
   }
   if (st == GMARK_CSS_OK && options->position_option) {
     st = add_position_option(b, options->position_option);

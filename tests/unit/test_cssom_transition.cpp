@@ -44,14 +44,17 @@ struct Tr {
   GMARK_CSSOM_Transition_Tracker * tracker = nullptr;
   const GMARK_Allocator * alloc_;
   Cs m;
-  explicit Tr(const std::string & html, bool hooks = true, const GMARK_Allocator * alloc = nullptr, bool version = true)
-      : alloc_(alloc), m(html, [this, hooks, version](GMARK_CSSOM_Config & c) {
+  explicit Tr(const std::string & html, bool hooks = true, const GMARK_Allocator * alloc = nullptr, bool version = true, const std::function<void(GMARK_CSSOM_Config &)> & tweak = nullptr)
+      : alloc_(alloc), m(html, [this, hooks, version, &tweak](GMARK_CSSOM_Config & c) {
           iface.size = sizeof iface;
           iface.user = this;
           iface.transitions = &Tr::sets;
           iface.transition_version = version ? &Tr::ver : nullptr;   /* the document copies the interface when it is made: a hook cleared afterwards is still called */
           if (hooks) {
             c.layout = &iface;
+          }
+          if (tweak) {
+            tweak(c);
           }
         }, alloc) {
     EXPECT_EQ(gmark_cssom_transition_tracker_new(m.doc->d, alloc_, &tracker), GMARK_CSS_OK);
@@ -98,6 +101,31 @@ const char * kBox = "#t { width: 100px; transition: width 1s linear } #t.on { wi
 
 /* "When a style change event occurs, implementations must start transitions based on the computed values that changed in that event": the change of class is the change, the flush is the
    event, and the read after it shows the current value at the time the caller gives. */
+/* Positioned Layout 4, "overlay": "overlay/auto is interpolated as a discrete step where values of p such that 0 < p < 1 map to overlay/auto"; the transition holds an element
+   in the top layer after it has been asked to leave. */
+const void * g_top_layer_element = nullptr;
+
+TEST(CssomTransition, ATransitionOfOverlayHoldsAutoAfterTheElementLeavesTheTopLayer) {
+  static GMARK_CSS_Element_Interface table;
+  Tr t(page("#t { transition: overlay 1s linear allow-discrete }"), true, nullptr, true, [](GMARK_CSSOM_Config & c) {
+    table = *c.element_interface;
+    table.top_layer = [](void *, GMARK_CSS_Element_Handle e) { return static_cast<const void *>(e) == g_top_layer_element; };
+    c.element_interface = &table;
+  });
+  g_top_layer_element = t.m.handle("#t");
+  t.flush("#t");
+  EXPECT_EQ(t.width("#t", nullptr, "overlay"), "auto");
+  g_top_layer_element = nullptr;
+  gmark_cssom_document_tree_changed(t.m.d());
+  t.flush("#t");
+  for (const double ms : {10.0, 250.0, 750.0, 990.0}) {
+    t.at(ms);
+    EXPECT_EQ(t.width("#t", nullptr, "overlay"), "auto") << ms;
+  }
+  t.at(1001);
+  EXPECT_EQ(t.width("#t", nullptr, "overlay"), "none");
+}
+
 TEST(CssomTransition, AClassChangeStartsATransitionAtTheNextEventAndTheReadShowsItsCurrentValue) {
   Tr t(page(kBox));
   t.at(0);

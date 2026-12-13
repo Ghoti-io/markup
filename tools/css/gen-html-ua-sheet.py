@@ -93,6 +93,7 @@ DISPOSITIONS = ("sheet", "sheet-table", "informative", "not-a-rule", "unstated",
 # A line of a draft that speaks of a user agent's style sheet: the denominator of the inventory.
 UA_SHEET_LINE = re.compile(
     r"(?i)(\b(UA|user[- ]agent|browser)(['\u2019]s)?[- ]+(default[- ]+)?(style[- ]?sheet|style rule|style[- ]sheet additions))"
+    r"|\b(UA|user[- ]agent)-level[- ]+style[- ]?sheet"
     r"|\bdefault[- ]+(UA[- ]+|user[- ]agent[- ]+)?(style[- ]?sheet|style rules?\b)"
     r"|\bdefault-style\b"
     r"|\b(UA|user[- ]agent)[- ](origin|level)\b[^.]*\brule"

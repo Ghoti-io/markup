@@ -1087,20 +1087,26 @@ static char concatenation_separator(const sampler * s, const key * k) {
   return 0;
 }
 
-static bool is_none(const GMARK_CSS_Value * v) {
-  return v->kind == GMARK_CSS_VAL_KEYWORD && v->text.length == 4 && memcmp(v->text.data, "none", 4) == 0;
+static bool is_word(const GMARK_CSS_Value * v, const char * word) {
+  const size_t n = strlen(word);
+  return v->kind == GMARK_CSS_VAL_KEYWORD && v->text.length == n && memcmp(v->text.data, word, n) == 0;
 }
 
-/// CSS Display 4, "Animating and interpolating display": `display` is discrete, except that between `none` and any other value the other one is used for all of 0 < p < 1 (an element that is
-/// animated into or out of the rendering is rendered for the whole animation, and not only for the half of it that the discrete flip gives the other value). The progress to blend at: 1 or 0
-/// where that rule says the second or the first, else `p`.
-static double display_progress(const GMARK_CSS_Registry * reg, const key * k, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p) {
+/// The two discrete properties whose flip is not at the half: CSS Display 4, "Animating and interpolating display", has the value that is not `none` for all of 0 < p < 1 between `none` and
+/// any other (an element that is animated into or out of the rendering is rendered for the whole animation); Positioned Layout 4, "overlay", has `overlay/auto` for all of 0 < p < 1 (the
+/// element is in the top layer for the whole animation). The progress to blend at: 1 or 0 where one of these says the second or the first, else `p`.
+static double held_progress(const GMARK_CSS_Registry * reg, const key * k, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p) {
   GMARK_CSS_Property_Info pi;
-  if (op != CSS_BLEND_LERP || !(p > 0.0 && p < 1.0) || is_none(a) == is_none(b) || !k->id || !gmark_css_registry_property_info(reg, k->id, &pi) || pi.name_length != 7 ||
-      memcmp(pi.name, "display", 7) != 0) {
+  if (op != CSS_BLEND_LERP || !(p > 0.0 && p < 1.0) || !k->id || !gmark_css_registry_property_info(reg, k->id, &pi) || pi.name_length != 7) {
     return p;
   }
-  return is_none(a) ? 1.0 : 0.0;
+  if (memcmp(pi.name, "display", 7) == 0 && is_word(a, "none") != is_word(b, "none")) {
+    return is_word(a, "none") ? 1.0 : 0.0;
+  }
+  if (memcmp(pi.name, "overlay", 7) == 0 && is_word(a, "auto") != is_word(b, "auto")) {
+    return is_word(a, "auto") ? 0.0 : 1.0;
+  }
+  return p;
 }
 
 /// Whether the key's animation type is "repeatable list": its lists of different lengths are repeated to a common length (css_anim_list.c).
@@ -1187,7 +1193,7 @@ static GMARK_CSS_Status combine_values(sampler * s, const key * k, css_blend_op 
       st = gmark_css_serialize_value_buffer(rb, &so, &tb, &nb);
     }
     if (st == GMARK_CSS_OK) {
-      const bool none_a = is_none(ra), none_b = is_none(rb);
+      const bool none_a = is_word(ra, "none"), none_b = is_word(rb, "none");
       if (none_a || none_b) {
         st = val_of_text(s, k, none_a ? tb : ta, none_a ? nb : na, out);
       }
@@ -1224,7 +1230,7 @@ static GMARK_CSS_Status combine_values(sampler * s, const key * k, css_blend_op 
   }
   if (ra && rb && !calc_size) {
     bool unused = false;
-    st = font_palette(s->reg, k) ? css_interp_palette(&s->al, op, ra, rb, p, &text, &n, &unused) : repeatable_list(s->reg, k) ? css_interp_repeatable(&s->al, op, ra, rb, p, current_color(s), &text, &n, &unused) : track_list(s->reg, k) ? css_interp_tracks(&s->al, op, ra, rb, p, current_color(s), &text, &n, &unused) : (pair_computed(s->reg, k) ? css_interp_pair : css_interp_text)(&s->al, op, ra, rb, display_progress(s->reg, k, op, ra, rb, p), current_color(s), &text, &n, NULL);
+    st = font_palette(s->reg, k) ? css_interp_palette(&s->al, op, ra, rb, p, &text, &n, &unused) : repeatable_list(s->reg, k) ? css_interp_repeatable(&s->al, op, ra, rb, p, current_color(s), &text, &n, &unused) : track_list(s->reg, k) ? css_interp_tracks(&s->al, op, ra, rb, p, current_color(s), &text, &n, &unused) : (pair_computed(s->reg, k) ? css_interp_pair : css_interp_text)(&s->al, op, ra, rb, held_progress(s->reg, k, op, ra, rb, p), current_color(s), &text, &n, NULL);
     if (st != GMARK_CSS_OK) {
       return st;
     }
@@ -2475,7 +2481,7 @@ GMARK_CSS_Status css_blend_key_text(const GMARK_CSS_Compute_Context * cc, const 
       st = font_palette(s.reg, &k) ? css_interp_palette(&s.al, CSS_BLEND_LERP, ra, rb, p, text, length, discrete)
          : repeatable_list(s.reg, &k) ? css_interp_repeatable(&s.al, CSS_BLEND_LERP, ra, rb, p, current_color(&s), text, length, discrete)
                                       : track_list(s.reg, &k) ? css_interp_tracks(&s.al, CSS_BLEND_LERP, ra, rb, p, current_color(&s), text, length, discrete)
-                                      : (pair_computed(s.reg, &k) ? css_interp_pair : css_interp_text)(&s.al, CSS_BLEND_LERP, ra, rb, display_progress(s.reg, &k, CSS_BLEND_LERP, ra, rb, p), current_color(&s), text, length, discrete);
+                                      : (pair_computed(s.reg, &k) ? css_interp_pair : css_interp_text)(&s.al, CSS_BLEND_LERP, ra, rb, held_progress(s.reg, &k, CSS_BLEND_LERP, ra, rb, p), current_color(&s), text, length, discrete);
     }
     else if (!(ra && rb)) {
       /* a text that is no typed value of the property (the guaranteed-invalid value, a value that does not parse): discrete */
@@ -2605,6 +2611,9 @@ GMARK_CSS_Status css_transition_sample(const GMARK_CSS_Compute_Context * cc, con
       st = add_declaration(&s, out_block, pi.name, pi.name_length, text, len, &outcome);
       if (st == GMARK_CSS_OK && (outcome == GMARK_CSS_PROP_RESULT_VALID || outcome == GMARK_CSS_PROP_RESULT_PENDING || outcome == GMARK_CSS_PROP_RESULT_WIDE)) {
         css_block_mark_last_assumed(out_block, assumed);
+        if (!custom && t.property == s.cc->pid[CSS_P_OVERLAY]) {
+          css_block_mark_last_computed(out_block);   /* a transition holds `overlay: auto` after the element has left the top layer (Positioned Layout 4, "overlay") */
+        }
       }
       if (st == GMARK_CSS_OK && custom && (outcome == GMARK_CSS_PROP_RESULT_VALID || outcome == GMARK_CSS_PROP_RESULT_PENDING) && gmark_css_transition_current_tainted(tr->set, i, tr->time_ms)) {
         /* a transition from or to an attr()-tainted value: the current value is made from it, so it is tainted as a whole (a url made of it is invalid at computed-value time) */
