@@ -37,6 +37,8 @@ ancestor-memo-hit-overwrites-above	css_match.c	      stop = p; // its answer is 
 fuzz-ancestor-memo-hit-overwrites-above	css_match.c	      stop = p; // its answer is kept, and what is above it is not this climb's to say	      /* the climb goes on past it */	match-seeds
 sheet-bucket-reads-one-class	css_rule_index.c	    const size_t nc = ctx->iface.class_count(ctx->iface.user, w->element);	    const size_t nc = ctx->iface.class_count(ctx->iface.user, w->element) > 1 ? 1 : ctx->iface.class_count(ctx->iface.user, w->element);	sheet
 sheet-scope-distance-is-zero	css_rule_index.c	      *dist = (uint32_t)h;	      *dist = 0;	sheet
+sheet-scope-distance-is-zero	css_rule_index.c	    *dist = (uint32_t)steps;	    *dist = 0;	sheet
+sheet-scope-distance-is-zero	css_rule_index.c	        *dist = (uint32_t)(below + steps);	        *dist = 0;	sheet
 sheet-importance-is-dropped	css_rule_index.c	      k.important = d->important;	      k.important = false;	sheet
 sheet-layer-is-dropped	css_rule_index.c	      k.layer = r->layer < pl->lmap_n ? pl->lmap[r->layer] : 0;	      k.layer = 0;	sheet
 sheet-least-specific-complex-is-kept	css_rule_index.c	    return -c; // the most specific first	    return c;	sheet

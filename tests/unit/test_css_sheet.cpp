@@ -1568,6 +1568,32 @@ TEST(CssSheetShadow, AScopeWhoseRootIsTheHostScopesTheShadowTree) {
   EXPECT_EQ(win(pg, ix, h, "color"), "-") << "a class selector is not the host's";
 }
 
+TEST(CssSheetShadow, OneSheetPlacedTwiceHasTheRootsOfEachPlaceForOneMatchContext) {
+  /* what a context remembers of where the roots are for an element is told apart by the placement, not by the sheet or by where an index happens to lie */
+  Compiled sheet("@scope { p { color: red } }");
+  ASSERT_EQ(sheet.st, GMARK_CSS_OK);
+  Page pg;
+  const int one = pg.t.add(0, "div", "one");
+  const int two = pg.t.add(0, "div", "two");
+  const int p1 = pg.t.add(one, "p", "");
+  const int p2 = pg.t.add(two, "p", "");
+  pg.open();
+  Index a, b, both;
+  ASSERT_EQ(a.add(sheet, GMARK_CSS_ORIGIN_AUTHOR, 0, 0, synth::Tree::H(one)), GMARK_CSS_OK);
+  ASSERT_EQ(b.add(sheet, GMARK_CSS_ORIGIN_AUTHOR, 0, 0, synth::Tree::H(two)), GMARK_CSS_OK);
+  ASSERT_EQ(both.add(sheet, GMARK_CSS_ORIGIN_AUTHOR, 0, 0, synth::Tree::H(one)), GMARK_CSS_OK);
+  ASSERT_EQ(both.add(sheet, GMARK_CSS_ORIGIN_AUTHOR, 0, 0, synth::Tree::H(two)), GMARK_CSS_OK);
+  ASSERT_EQ(a.freeze(), GMARK_CSS_OK);
+  ASSERT_EQ(b.freeze(), GMARK_CSS_OK);
+  ASSERT_EQ(both.freeze(), GMARK_CSS_OK);
+  EXPECT_EQ(win(pg, a, p1, "color"), "red");
+  EXPECT_EQ(win(pg, a, p2, "color"), "-");
+  EXPECT_EQ(win(pg, b, p1, "color"), "-") << "the root of the other index is not this one's";
+  EXPECT_EQ(win(pg, b, p2, "color"), "red");
+  EXPECT_EQ(win(pg, both, p1, "color"), "red");
+  EXPECT_EQ(win(pg, both, p2, "color"), "red") << "the second placement is asked about its own root";
+}
+
 TEST(CssSheetShadow, AScopeOfTheHostIsNotAScopeOfTheTreeAboveIt) {
   /* a root is the host and no element beyond it: a selector of the shadow tree matches nothing outside */
   Compiled inner("@scope (div) { .a { color: red } }");

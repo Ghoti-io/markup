@@ -31,6 +31,8 @@
 
 #include <string.h>
 
+#include <ghoti.io/cutil/atomic.h>
+
 #include "css_fndef.h"
 #include "css_import_layer.h"
 #include "css_private_internal.h"
@@ -1051,6 +1053,9 @@ static GMARK_CSS_Status read_scope_boundaries(build * b, const GMARK_CSS_Compone
   return GMARK_CSS_OK;
 }
 
+/// Serials of scopes. Zero is a valid initial value of an atomic.
+static GCU_Atomic_Size scope_counter;
+
 /// Keep a scope's lists and make the scope.
 static GMARK_CSS_Status make_scope(build * b, GMARK_CSS_Selector_List * start, GMARK_CSS_Selector_List * end, const css_nest * outer_nest, const sheet_scope * parent,
     GMARK_CSS_Span span, sheet_scope ** out) {
@@ -1071,6 +1076,7 @@ static GMARK_CSS_Status make_scope(build * b, GMARK_CSS_Selector_List * start, G
   sc->outer_nest = outer_nest;
   sc->parent = parent;
   sc->depth = parent ? parent->depth + 1 : 1;
+  sc->serial = (uint32_t)gcu_atomic_size_fetch_add(&scope_counter, 1);
   *out = sc;
   return GMARK_CSS_OK;
 }

@@ -80,6 +80,7 @@ typedef struct sheet_scope {
   const css_nest * outer_nest;           ///< What `&` stands for in `start`: the enclosing rule's selector.
   const struct sheet_scope * parent;     ///< The enclosing `@scope`, or NULL.
   size_t depth;                          ///< 1 for the outermost.
+  uint32_t serial;                       ///< Tells the scopes of one sheet apart in a match memo.
 } sheet_scope;
 
 /// The kind of a condition node of a sheet.

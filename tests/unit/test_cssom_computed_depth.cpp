@@ -103,6 +103,14 @@ TEST(CssomComputedDepth, EveryElementOfADeepTreeCostsTheSameAsOneOfAShallowTree)
   }
 }
 
+TEST(CssomComputedDepth, AScopeRuleCostsTheSameForEveryElementOfADeepTree) {
+  const char * const sheet = "@scope (.a) to (.b){div{color:red}} @scope (body){> div{color:red} div div{top:0}} @scope (div){div:not(div){top:0}} ::selection{color:blue}";
+  const Work a = read_all(100, 0, nullptr, sheet);
+  const Work b = read_all(400, 0, nullptr, sheet);
+  EXPECT_LE(b.ups, a.ups * 5);
+  EXPECT_LE(b.ups, 400u * 60);
+}
+
 TEST(CssomComputedDepth, TheAnswersAreThoseOfAnUnboundedCache) {
   const std::string html = "<!DOCTYPE html><style>#top{color:red} div div div{color:green} .h{display:none} ::selection{color:inherit} .s::selection{color:blue}</style>"
                            "<body><div id=top><div><div class=s><div><details open><summary>s</summary><div><div class=h><div id=in>x</div></div></div></details>"
@@ -129,6 +137,51 @@ TEST(CssomComputedDepth, TheAnswersAreThoseOfAnUnboundedCache) {
     }
     else {
       EXPECT_EQ(got, want) << bound;
+    }
+  }
+}
+
+/* The roots of most `@scope` rules are found once for the elements of a tree. A limit written `:scope > x` makes each ancestor be tried in turn instead, so adding one that matches nothing
+ * asks the same questions the long way. */
+TEST(CssomComputedDepth, TheShortWayThroughAScopeAnswersAsTheRootByRootWay) {
+  /* a start, a limit and a rule; the margin each sets tells them apart */
+  const char * const rules[][3] = {{".a", ".b", "div"}, {".c", "", "> div"}, {".d", ".c", "div"}, {".a", ".a .d", ".c"}, {".c", ".d, .b", ".a"}, {".a", ":scope .b", "div"},
+      {"", ".c", ".d"}, {".a", "", "div .c"}, {".c", ".b", "div > .a"}, {".d", ":scope .a", ".b div"}, {".a", ".d", ".c .b"}, {".b", "", ".a + div"}, {".a", ".b", ":scope.a div"},
+      {".a", ":scope .b", "div .c"}, {".a", ":scope .c", "div div"}};
+  uint32_t state = 5;
+  const auto next = [&state](uint32_t n) {
+    state = state * 1103515245u + 12345u;
+    return (state >> 16) % n;
+  };
+  for (int tree = 0; tree < 12; tree++) {
+    std::string body = "<body>";
+    std::vector<int> open;
+    for (int i = 0; i < 80; i++) {
+      while (!open.empty() && next(4) == 0) {
+        body += "</div>";
+        open.pop_back();
+      }
+      static const char * const classes[] = {"a", "b", "c", "d", "a b", "a c", "", "", ""};
+      body += std::string("<div class='") + classes[next(9)] + "'>";
+      open.push_back(i);
+    }
+    for (const auto & rule : rules) {
+      std::vector<std::string> answers[2];
+      for (int f = 0; f < 2; f++) {
+        const std::string start = rule[0][0] ? std::string("(") + rule[0] + ")" : "";
+        std::string limit = rule[1];
+        if (f) {
+          limit += std::string(limit.empty() ? "" : ", ") + ":scope > nothing";
+        }
+        Cs m("<!DOCTYPE html><style>@scope " + start + (limit.empty() ? "" : " to (" + limit + ")") + " {" + rule[2] + "{margin-left:1px}}</style>" + body);
+        for (GMARK_Tree_Node * e : m.page->all("div")) {
+          GMARK_CSSOM_Decl * decl = nullptr;
+          ASSERT_EQ(gmark_cssom_computed_style(m.doc->d, gmark_css_markup_handle(e), nullptr, 0, &decl), GMARK_CSS_OK);
+          Decl held(decl);
+          answers[f].push_back(get(held.d, "margin-left"));
+        }
+      }
+      EXPECT_EQ(answers[0], answers[1]) << "tree " << tree << ": " << rule[0] << " to " << rule[1] << " { " << rule[2] << " }";
     }
   }
 }

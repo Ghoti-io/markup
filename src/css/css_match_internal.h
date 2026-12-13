@@ -53,7 +53,9 @@ enum {
   MK_H,       ///< :has(): some descendant of the element is a G of the step.
   MK_L,       ///< :has(): some later sibling of the element is a G of the step.
   MK_NTH,     ///< The positions of the element among its siblings (`a` from the start, `b` from the end).
-  MK_NTHF     ///< The same among the siblings that match a selector list, or are of a type.
+  MK_NTHF,    ///< The same among the siblings that match a selector list, or are of a type.
+  MK_SCOPE,   ///< The nearest scoping root of an `@scope` for the element: val 1 none, 2 the one `a` steps up. The list is the placement of the sheet, the step the scope.
+  MK_SCOPE_AT ///< The same root itself, its handle's low 32 bits in `a` and the rest in `b`.
 };
 
 /// One entry of the memo.

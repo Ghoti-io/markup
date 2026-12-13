@@ -30,6 +30,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <ghoti.io/cutil/atomic.h>
+
 #include "css_cq_unit.h"
 #include "css_container_internal.h"
 #include "css_container_reads.h"
@@ -87,7 +89,11 @@ typedef struct {
   const sheet_scope * scope0; ///< The `@scope` an `@import ... scope()` wraps the sheet in (NULL: none): a record with no scope of its own is in it.
   size_t live;                ///< Records of the sheet whose chain is not false.
   bool hint;                  ///< The HTML Standard's rules that apply as presentational hints (gmark_css_rule_index_add_html_presentational_hints()).
+  size_t uid;                 ///< Process-unique: what a match context remembers for a placement is not taken for another's, made where a freed one was.
 } placed;
+
+/// Serials of placements. Zero is a valid initial value of an atomic.
+static GCU_Atomic_Size placement_counter;
 
 /// Bits of a placement's per-node truth.
 #define TV_OK 0x1u        ///< The node and every node it is inside hold (a container node holds here: the element decides later).
@@ -598,6 +604,7 @@ static GMARK_CSS_Status place(GMARK_CSS_Rule_Index * x, GMARK_CSS_Sheet * sheet,
   if (!p) {
     return ires(res, GMARK_CSS_E_OOM, NULL, NULL);
   }
+  p->uid = gcu_atomic_size_fetch_add(&placement_counter, 1) + 1;
   p->sheet = sheet;
   p->origin = origin;
   p->g = g;
@@ -1069,6 +1076,19 @@ static El parent_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
   return ctx->iface.parent(ctx->iface.user, e);
 }
 
+/// The shadow host above the top of the shadow tree `e` is in, or NULL.
+static El host_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
+  return CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST) ? ctx->iface.containing_host(ctx->iface.user, e) : NULL;
+}
+
+/// Whether `r` is the root of an `@scope` that names none: "If no <scope-start> is specified, the scoping root is the parent element of the owner node of the stylesheet ... (If no such
+/// element exists and the containing node tree is a shadow tree, then the scoping root is the shadow host.)" (CSS Cascade 6, "Scoping Roots"): a sheet of a shadow tree with no element
+/// above its owner (a `<style>` that is a child of the shadow root, a constructed sheet the shadow root adopts) is scoped to the host.
+static bool implicit_starts(struct GMARK_CSS_Selector_Match_Context * ctx, const placed * pl, El r) {
+  return pl->implicit_root ? r == pl->implicit_root
+                           : pl->g->shadow && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE) && ctx->iface.shadow_scope(ctx->iface.user, r) == pl->g->scope;
+}
+
 static size_t rm_hash(const placed * pl, const sheet_scope * sc, const void * r) {
   uint64_t h = (uint64_t)(uintptr_t)sc * 0x9e3779b97f4a7c15ull ^ (uint64_t)(uintptr_t)r * 0xc2b2ae3d27d4eb4full ^ (uint64_t)(uintptr_t)pl * 0xff51afd7ed558ccdull;
   h ^= h >> 29;
@@ -1141,11 +1161,7 @@ static bool valid_root_compute(walk * w, const placed * pl, const sheet_scope * 
   bool started = false;
   const sheet_scope * outer_sc = sc->parent ? sc->parent : (sc != pl->scope0 ? pl->scope0 : NULL); /* the outermost @scope of an imported sheet is inside the import's scope */
   if (!sc->start) {
-    /* "If no <scope-start> is specified, the scoping root is the parent element of the owner node of the stylesheet ... (If no such element exists and the containing node tree is a shadow tree,
-       then the scoping root is the shadow host.)" (CSS Cascade 6, "Scoping Roots"): a sheet of a shadow tree with no element above its owner (a `<style>` that is a child of the shadow root, a
-       constructed sheet the shadow root adopts) is scoped to the host */
-    started = pl->implicit_root ? r == pl->implicit_root
-                                : pl->g->shadow && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE) && ctx->iface.shadow_scope(ctx->iface.user, r) == pl->g->scope;
+    started = implicit_starts(ctx, pl, r);
   }
   else if (!outer_sc) {
     ctx->scope = w->orig_scope;
@@ -1192,6 +1208,176 @@ static bool valid_root_compute(walk * w, const placed * pl, const sheet_scope * 
   return true;
 }
 
+/// Whether the selector is `:scope x` or `:scope > x` (or with `&`, which stands for the scoping root in a scope), as every relative selector of an `@scope` is written: what the leftmost
+/// compound asks is that the root be an ancestor, or the parent, and `x` does not mention it.
+static bool follows_the_root(const GMARK_CSS_Complex * cx, const css_nest * nest) {
+  if (cx->compound_count != 2 || cx->compounds[0].simple_count != 1) {
+    return false;
+  }
+  const GMARK_CSS_Simple * first = &cx->compounds[0].simples[0];
+  const bool root = (first->kind == GMARK_CSS_SIMPLE_NESTING && (!nest || !nest->list)) ||
+      (first->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && first->pseudo == GMARK_CSS_SEL_PC_SCOPE);
+  const GMARK_CSS_Combinator c = cx->compounds[1].combinator;
+  if (!root || (c != GMARK_CSS_COMBINATOR_DESCENDANT && c != GMARK_CSS_COMBINATOR_CHILD)) {
+    return false;
+  }
+  for (size_t i = 0; i < cx->compounds[1].simple_count; i++) {
+    const GMARK_CSS_Simple * s = &cx->compounds[1].simples[i];
+    if (s->kind == GMARK_CSS_SIMPLE_NESTING || (s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && s->pseudo == GMARK_CSS_SEL_PC_SCOPE)) {
+      return false;
+    }
+    for (size_t k = 0; s->list && k < s->list->count; k++) {
+      if (s->list->complex[k].anchor_dependent) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/// How the limits of an `@scope` bear on finding the nearest root of an element once for the elements of a tree.
+typedef enum {
+  SCOPE_PER_ROOT,   ///< Not at all: the answer depends on which root is asked about, or the scope is inside another.
+  SCOPE_LIMIT_ALL,  ///< The limits (if any) do not mention `:scope`: an element matching one has no root at or above it.
+  SCOPE_LIMIT_BELOW ///< Every limit is `:scope x`, which a relative one like `to (x)` is: an element matching `x` has no root above it, and may itself be one.
+} scope_sharing;
+
+/// Whether where the roots of an `@scope` are for an element says nothing about the one rule or root asked about, so that the answer for an element is the answer for it from any
+/// element below (scope_root_steps()).
+static scope_sharing roots_are_shared(const placed * pl, const sheet_scope * sc) {
+  if (sc->parent || (pl->scope0 && sc != pl->scope0)) {
+    return SCOPE_PER_ROOT; /* inside another @scope, or inside the import's scope */
+  }
+  size_t all = 0, below = 0;
+  for (size_t i = 0; sc->end && i < sc->end->count; i++) {
+    const GMARK_CSS_Complex * cx = &sc->end->complex[i];
+    if (!cx->anchor_dependent) {
+      all++;
+    }
+    else if (follows_the_root(cx, NULL) && cx->compounds[1].combinator == GMARK_CSS_COMBINATOR_DESCENDANT) {
+      below++;
+    }
+    else {
+      return SCOPE_PER_ROOT;
+    }
+  }
+  return !below ? SCOPE_LIMIT_ALL : !all ? SCOPE_LIMIT_BELOW : SCOPE_PER_ROOT;
+}
+
+/// Whether the element matches a limit of a scope whose roots are shared. A limit that is `:scope x` is read with the parent for the root, which is an ancestor as any root above is.
+static bool limit_matches(walk * w, const sheet_scope * sc, scope_sharing how, El x) {
+  struct GMARK_CSS_Selector_Match_Context * ctx = w->ctx;
+  if (!sc->end) {
+    return false;
+  }
+  El scope = NULL;
+  if (how == SCOPE_LIMIT_BELOW) {
+    scope = parent_of(ctx, x);
+    if (!scope) {
+      scope = host_of(ctx, x);
+    }
+    if (!scope) {
+      return false; /* below no root */
+    }
+  }
+  ctx->scope = scope;
+  ctx->nest = NULL;
+  return css_match_any(ctx, sc->end, x);
+}
+
+/// The nearest scoping root of `sc` for `from` (in `*root`) and the number of steps up to it, and false when there is none. The answer is that of the parent, one step further, unless the
+/// element itself is a limit or a root, so it is kept for each element on the way (in the match context, over elements): the elements of a tree cost one step each, not one climb each.
+/// Called where roots_are_shared().
+static bool scope_root_steps(walk * w, const placed * pl, const sheet_scope * sc, scope_sharing how, El from, bool crossed, El * root, size_t * steps) {
+  struct GMARK_CSS_Selector_Match_Context * ctx = w->ctx;
+  El * climbed = NULL;
+  size_t n = 0, cap = 0, above = 0, host_at = SIZE_MAX;
+  bool found = false, kept = false, ok = true;
+  El at = NULL;
+  if (crossed) {
+    host_at = 0;
+  }
+  for (El x = from; x;) {
+    css_memo_ent m;
+    /* a host reached from inside its shadow tree is not climbed past, and from outside it is: its answer is neither read nor kept here */
+    if (!crossed && css_memo_get(ctx, pl->uid, MK_SCOPE, sc->serial, x, w->orig_scope, &m)) {
+      found = m.val == 2;
+      above = m.a;
+      if (found) {
+        css_memo_ent where;
+        if (!css_memo_get(ctx, pl->uid, MK_SCOPE_AT, sc->serial, x, w->orig_scope, &where)) {
+          ok = css_match_fail(ctx, GMARK_CSS_E_INTERNAL); /* kept before the steps */
+          break;
+        }
+        at = (El)(uintptr_t)(((uint64_t)where.b << 32) | where.a);
+      }
+      kept = true;
+      break;
+    }
+    if (n == cap) {
+      const size_t grown = cap ? cap * 2 : 32;
+      El * bigger = gmark_allocator_realloc(&ctx->alloc, (void *)climbed, grown * sizeof *bigger);
+      if (!bigger) {
+        css_match_fail(ctx, GMARK_CSS_E_OOM);
+        ok = false;
+        break;
+      }
+      climbed = bigger;
+      cap = grown;
+    }
+    climbed[n++] = x;
+    if (!css_match_work(ctx)) {
+      ok = false;
+      break;
+    }
+    if (how == SCOPE_LIMIT_ALL && limit_matches(w, sc, how, x)) {
+      break;
+    }
+    ctx->scope = w->orig_scope;
+    ctx->nest = sc->outer_nest;
+    bool starts = false;
+    if (sc->start) {
+      starts = ctx->status == GMARK_CSS_OK && css_match_any(ctx, sc->start, x);
+    }
+    else {
+      starts = implicit_starts(ctx, pl, x);
+    }
+    if (ctx->status != GMARK_CSS_OK) {
+      ok = false;
+      break;
+    }
+    if (starts) {
+      found = true;
+      at = x;
+      break;
+    }
+    if (how == SCOPE_LIMIT_BELOW && limit_matches(w, sc, how, x)) {
+      break;
+    }
+    El up = crossed ? NULL : parent_of(ctx, x);
+    if (!up && !crossed) {
+      up = host_of(ctx, x);
+      crossed = up != NULL;
+      host_at = crossed ? n : SIZE_MAX;
+    }
+    x = up;
+  }
+  ok = ok && ctx->status == GMARK_CSS_OK;
+  /* the steps from the highest element climbed to its root, then one more for each below */
+  const size_t from_top = kept ? above + 1 : 0;
+  for (size_t i = n; ok && i-- > 0;) {
+    /* never the entry that makes the memo too large: without it the climb is made again, and the answer is the same */
+    if (i != host_at && ctx->used < ctx->opt.max_memo_entries / 2) {
+      ok = (!found || css_memo_put(ctx, pl->uid, MK_SCOPE_AT, sc->serial, climbed[i], w->orig_scope, 1, (uint32_t)(uintptr_t)at, (uint32_t)((uint64_t)(uintptr_t)at >> 32))) &&
+          css_memo_put(ctx, pl->uid, MK_SCOPE, sc->serial, climbed[i], w->orig_scope, found ? 2 : 1, (uint32_t)(from_top + (n - 1 - i)), 0);
+    }
+  }
+  gmark_allocator_free(&ctx->alloc, (void *)climbed);
+  *root = at;
+  *steps = n ? from_top + (n - 1) : above;
+  return ok && found;
+}
+
 /// Match a record against the element, in or out of an `@scope`. `slot` and `host` are for `::slotted()` and `::part()`.
 static bool record_matches(walk * w, const placed * pl, const sheet_record * r, El slot, El host, uint32_t * dist, bool * scoped) {
   struct GMARK_CSS_Selector_Match_Context * ctx = w->ctx;
@@ -1220,6 +1406,82 @@ static bool record_matches(walk * w, const placed * pl, const sheet_record * r, 
     css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_PARENT);
     return false;
   }
+  /* Where the root the rule is matched with changes nothing but which elements are in the scope, it is matched once and the roots are found once for the elements of a tree. */
+  const bool independent = !cx->anchor_dependent; /* neither `:scope` nor `&`: a rule of an import's scope, say */
+  const bool follows = cx->anchor_dependent && follows_the_root(cx, r->nest);
+  const scope_sharing how = roots_are_shared(pl, sc);
+  if (how != SCOPE_PER_ROOT && (independent || follows)) {
+    El up = parent_of(ctx, w->element);
+    bool hosted = false; /* `up` is the host of the shadow tree, above its top: a root, and nothing beyond it is */
+    if (!up) {
+      up = host_of(ctx, w->element);
+      hosted = up != NULL;
+    }
+    if ((follows || implied) && !up) {
+      return false; /* the root is above the element */
+    }
+    /* any ancestor serves as the root to match with: the parent is one */
+    ctx->scope = follows ? up : w->orig_scope;
+    ctx->nest = r->nest;
+    ctx->implied_cx = implied ? cx : NULL;
+    const bool m = css_match_complex_full(ctx, r->list, cx, w->element, w->request, slot, host);
+    ctx->implied_cx = NULL;
+    if (!m || ctx->status != GMARK_CSS_OK) {
+      return false;
+    }
+    size_t steps = 0;
+    El root = NULL;
+    if (!follows && !implied) {
+      if (!scope_root_steps(w, pl, sc, how, w->element, false, &root, &steps)) {
+        return false;
+      }
+    }
+    else {
+      /* a root above the element: a limit that matches the element leaves none for it */
+      if (limit_matches(w, sc, how, w->element) || ctx->status != GMARK_CSS_OK || !scope_root_steps(w, pl, sc, how, up, hosted, &root, &steps) ||
+          (follows && cx->compounds[1].combinator == GMARK_CSS_COMBINATOR_CHILD && steps != 0)) {
+        return false;
+      }
+      steps++;
+    }
+    *dist = (uint32_t)steps;
+    return true;
+  }
+  if (how != SCOPE_PER_ROOT) {
+    /* the selector reads the root: it is tried with each root there is, nearest first, and not with each ancestor */
+    El above_tree = host_of(ctx, w->element);
+    El from = w->element;
+    bool hosted = false;
+    size_t below = 0; /* the steps from the element to `from` */
+    while (from) {
+      size_t steps = 0;
+      El root = NULL;
+      if (!css_match_work(ctx) || !scope_root_steps(w, pl, sc, how, from, hosted, &root, &steps)) {
+        return false;
+      }
+      ctx->scope = root;
+      ctx->nest = r->nest;
+      const bool m = css_match_complex_full(ctx, r->list, cx, w->element, w->request, slot, host);
+      if (ctx->status != GMARK_CSS_OK) {
+        return false;
+      }
+      if (m) {
+        *dist = (uint32_t)(below + steps);
+        return true;
+      }
+      /* a root that is itself a limit ends the search: it lies between the element and every root above it */
+      if (root == above_tree || (how == SCOPE_LIMIT_BELOW && limit_matches(w, sc, how, root)) || ctx->status != GMARK_CSS_OK) {
+        return false;
+      }
+      from = parent_of(ctx, root);
+      if (!from) {
+        from = above_tree;
+        hosted = from != NULL;
+      }
+      below += steps + 1;
+    }
+    return false;
+  }
   size_t h = 0;
   bool crossed = false;
   El root = w->element;
@@ -1228,8 +1490,8 @@ static bool record_matches(walk * w, const placed * pl, const sheet_record * r, 
        is the shadow host" and `@scope (:host)` is a scope whose root is that element (CSS Cascade 6, "Scoping Roots"), which is one step above the top of the tree the rule's own is in; a
        selector of a tree matches no element of the one above it, so the climb ends there */
     El up = crossed ? NULL : parent_of(ctx, root);
-    if (!up && !crossed && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {
-      up = ctx->iface.containing_host(ctx->iface.user, root);
+    if (!up && !crossed) {
+      up = host_of(ctx, root);
       crossed = up != NULL;
     }
     const El candidate = root;
