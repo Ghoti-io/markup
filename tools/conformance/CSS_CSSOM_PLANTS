@@ -153,7 +153,7 @@ markup-reading-the-generation-advances-it	../tree/tree_document.c	  return doc ?
 markup-removing-an-absent-attribute-advances-the-generation	../tree/tree_document.c	    return false;\n  }\n  GMARK_Tree_Document * doc = element->doc;\n  markup_atom_release(doc, e->attrs[i].ns);	    element->doc->generation++;\n    return false;\n  }\n  GMARK_Tree_Document * doc = element->doc;\n  markup_atom_release(doc, e->attrs[i].ns);	markupgen
 markup-same-mode-advances-the-generation	../tree/tree_document.c	    if (doc->mode != mode) {	    if (1) {	markupgen
 markup-mode-change-does-not-advance-the-generation	../tree/tree_document.c	    if (doc->mode != mode) {\n      doc->generation++;\n    }	    if (doc->mode != mode) {\n    }	markupgen
-markup-template-content-asked-again-advances-the-generation	../tree/tree_document.c	    e->content = frag;\n    element->doc->generation++;\n  }	    e->content = frag;\n  }\n  element->doc->generation++;	markupgen
+markup-template-content-asked-again-advances-the-generation	../tree/tree_document.c	    e->content = frag;\n    element->doc->generation++;\n    height_forget(element);\n  }	    e->content = frag;\n    height_forget(element);\n  }\n  element->doc->generation++;	markupgen
 markup-doctype-edit-does-not-advance-the-generation	../tree/tree_dtd_edit.c	  node->doc->generation++;\n		markupgen
 canonical-check-trusts-every-rule	cssom_snapshot.c	      r->canon = same ? CANON_YES : CANON_NO;\n	      r->canon = CANON_YES;\n	snapshot
 canonical-check-is-not-remembered	cssom_snapshot.c	      r->canon = same ? CANON_YES : CANON_NO;\n	      r->canon = CANON_UNKNOWN;\n	snapshot

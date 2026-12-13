@@ -32,6 +32,7 @@
 
 #include <float.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <ghoti.io/math/basic.h>
@@ -464,6 +465,259 @@ static GMARK_CSS_Status element_by_id(const GMARK_CSS_Element_Interface * iface,
   return GMARK_CSS_OK;
 }
 
+/* ---- the ids of a tree, kept while it is as it was ---------------------------------------------------------------- */
+
+/* A reference is looked for in the tree of the element that makes it. Walking that tree for each would cost the elements of the tree times the references, so the ids are listed once for each tree,
+   in order of id and then of the tree, and each element the search for a tree passed keeps the answer. What is kept goes when the caller's tree version moves; a document whose tree changes are not
+   told keeps nothing. */
+
+typedef struct svg_id {
+  char * id;
+  size_t length;
+  size_t order; ///< The element's place in the tree.
+  GMARK_CSS_Element_Handle element;
+} svg_id;
+
+typedef struct svg_tree {
+  struct svg_tree * next;
+  svg_id * ids;
+  size_t n;
+} svg_tree;
+
+typedef struct {
+  GMARK_CSS_Element_Handle element;
+  const svg_tree * tree;
+} svg_at;
+
+struct css_svg_ids {
+  uint64_t tree, epoch;  ///< The versions of the tree it was made from.
+  svg_tree * trees;
+  svg_at * at;           ///< Open addressing over the element.
+  size_t cap, used;
+};
+
+static void svg_ids_empty(css_core * core, struct css_svg_ids * s) {
+  while (s->trees) {
+    svg_tree * next = s->trees->next;
+    for (size_t i = 0; i < s->trees->n; i++) {
+      gmark_allocator_free(&core->alloc, s->trees->ids[i].id);
+    }
+    gmark_allocator_free(&core->alloc, s->trees->ids);
+    gmark_allocator_free(&core->alloc, s->trees);
+    s->trees = next;
+  }
+  if (s->at) {
+    memset(s->at, 0, s->cap * sizeof *s->at);
+  }
+  s->used = 0;
+}
+
+void css_svg_ids_free(css_core * core) {
+  if (core->svg_ids) {
+    svg_ids_empty(core, core->svg_ids);
+    gmark_allocator_free(&core->alloc, core->svg_ids->at);
+    gmark_allocator_free(&core->alloc, core->svg_ids);
+    core->svg_ids = NULL;
+  }
+}
+
+static size_t svg_slot(const svg_at * at, size_t cap, GMARK_CSS_Element_Handle element) {
+  uint64_t h = (uint64_t)(uintptr_t)element;
+  h ^= h >> 33;
+  h *= 0xff51afd7ed558ccdULL;
+  h ^= h >> 33;
+  size_t i = (size_t)h & (cap - 1);
+  while (at[i].element && at[i].element != element) {
+    i = (i + 1) & (cap - 1);
+  }
+  return i;
+}
+
+/* Without room the answer is not kept, which costs time and changes nothing. */
+static void svg_keep(css_core * core, struct css_svg_ids * s, GMARK_CSS_Element_Handle element, const svg_tree * tree) {
+  if ((s->used + 1) * 2 > s->cap) {
+    const size_t cap = s->cap ? s->cap * 2 : 64;
+    svg_at * fresh = cap <= SIZE_MAX / sizeof *fresh ? gmark_allocator_calloc(&core->alloc, cap, sizeof *fresh) : NULL;
+    if (!fresh) {
+      return;
+    }
+    for (size_t i = 0; i < s->cap; i++) {
+      if (s->at[i].element) {
+        fresh[svg_slot(fresh, cap, s->at[i].element)] = s->at[i];
+      }
+    }
+    gmark_allocator_free(&core->alloc, s->at);
+    s->at = fresh;
+    s->cap = cap;
+  }
+  const size_t i = svg_slot(s->at, s->cap, element);
+  s->used += !s->at[i].element;
+  s->at[i].element = element;
+  s->at[i].tree = tree;
+}
+
+static int svg_id_order(const void * a, const void * b) {
+  const svg_id * x = a, * y = b;
+  const size_t m = x->length < y->length ? x->length : y->length;
+  const int c = m ? memcmp(x->id, y->id, m) : 0;
+  if (c) {
+    return c;
+  }
+  if (x->length != y->length) {
+    return x->length < y->length ? -1 : 1;
+  }
+  return x->order < y->order ? -1 : x->order > y->order;
+}
+
+/// List the ids of the tree whose first root is `top`.
+static GMARK_CSS_Status svg_list(css_core * core, const GMARK_CSS_Element_Interface * iface, struct css_svg_ids * s, GMARK_CSS_Element_Handle top, const svg_tree ** out) {
+  svg_tree * tree = gmark_allocator_calloc(&core->alloc, 1, sizeof *tree);
+  if (!tree) {
+    return GMARK_CSS_E_OOM;
+  }
+  tree->next = s->trees;
+  s->trees = tree;
+  size_t cap = 0, order = 0;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  GMARK_CSS_Element_Handle cur = top, next = NULL;
+  while (cur && st == GMARK_CSS_OK) {
+    core->counters.svg_reference_steps++;
+    GMARK_CSS_String has = {NULL, 0};
+    bool found = false;
+    st = gmark_css_element_get_id(iface, cur, &has, &found, NULL);
+    if (st == GMARK_CSS_OK && found && has.length) {
+      if (tree->n == cap) {
+        const size_t grown = cap ? cap * 2 : 16;
+        svg_id * bigger = gmark_allocator_realloc(&core->alloc, tree->ids, grown * sizeof *bigger);
+        if (!bigger) {
+          return GMARK_CSS_E_OOM;
+        }
+        tree->ids = bigger;
+        cap = grown;
+      }
+      svg_id * e = &tree->ids[tree->n];
+      e->id = gmark_allocator_malloc(&core->alloc, has.length);
+      if (!e->id) {
+        return GMARK_CSS_E_OOM;
+      }
+      memcpy(e->id, has.data, has.length);
+      e->length = has.length;
+      e->order = order;
+      e->element = cur;
+      tree->n++;
+    }
+    order++;
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_element_get_first_child(iface, cur, &next, NULL);
+    }
+    while (st == GMARK_CSS_OK && !next && cur) {
+      st = gmark_css_element_get_next_sibling(iface, cur, &next, NULL);
+      if (st == GMARK_CSS_OK && !next) {
+        st = gmark_css_element_get_parent(iface, cur, &cur, NULL);
+      }
+    }
+    cur = next;
+  }
+  if (st == GMARK_CSS_OK && tree->n) {
+    qsort(tree->ids, tree->n, sizeof *tree->ids, svg_id_order);
+  }
+  *out = tree;
+  return st;
+}
+
+/// element_by_id() from the list of the tree's ids.
+static GMARK_CSS_Status listed_by_id(css_core * core, const GMARK_CSS_Element_Interface * iface, struct css_svg_ids * s, GMARK_CSS_Element_Handle from, const char * id, size_t length,
+    GMARK_CSS_Element_Handle * out) {
+  GMARK_CSS_Element_Handle * passed = NULL;
+  size_t n = 0, cap = 0;
+  const svg_tree * tree = NULL;
+  GMARK_CSS_Element_Handle cur = from, next = NULL;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  /* up, then back along the top: to an element whose tree is known, or to the first of the tree's roots */
+  step_fn back = gmark_css_element_get_parent;
+  while (st == GMARK_CSS_OK) {
+    if (s->cap) {
+      tree = s->at[svg_slot(s->at, s->cap, cur)].tree;
+      if (tree) {
+        break;
+      }
+    }
+    if (n == cap) {
+      const size_t grown = cap ? cap * 2 : 16;
+      GMARK_CSS_Element_Handle * bigger = gmark_allocator_realloc(&core->alloc, (void *)passed, grown * sizeof *bigger);
+      if (!bigger) {
+        st = GMARK_CSS_E_OOM;
+        break;
+      }
+      passed = bigger;
+      cap = grown;
+    }
+    passed[n++] = cur;
+    core->counters.svg_reference_steps++;
+    st = back(iface, cur, &next, NULL);
+    if (st == GMARK_CSS_OK && !next && back == gmark_css_element_get_parent) {
+      back = gmark_css_element_get_previous_sibling;
+      st = back(iface, cur, &next, NULL);
+    }
+    if (st != GMARK_CSS_OK || !next) {
+      break;
+    }
+    cur = next;
+  }
+  if (st == GMARK_CSS_OK && !tree) {
+    st = svg_list(core, iface, s, cur, &tree);
+  }
+  if (st == GMARK_CSS_OK) {
+    for (size_t i = 0; i < n; i++) {
+      svg_keep(core, s, passed[i], tree);
+    }
+    size_t low = 0, high = tree->n;
+    const svg_id wanted = {(char *)id, length, 0, NULL};
+    while (low < high) {
+      const size_t mid = low + (high - low) / 2;
+      if (svg_id_order(&tree->ids[mid], &wanted) < 0) {
+        low = mid + 1;
+      }
+      else {
+        high = mid;
+      }
+    }
+    if (low < tree->n && tree->ids[low].length == length && memcmp(tree->ids[low].id, id, length) == 0) {
+      *out = tree->ids[low].element;
+    }
+  }
+  gmark_allocator_free(&core->alloc, (void *)passed);
+  return st;
+}
+
+/// The first element in tree order of `from`'s tree whose id is `id`, from what is kept of the tree when its changes are told, and by walking it when they are not.
+static GMARK_CSS_Status referenced(css_core * core, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle from, const char * id, size_t length, GMARK_CSS_Element_Handle * out) {
+  *out = NULL;
+  bool hook = false;
+  const uint64_t tree = css_core_tree_version(core, &hook);
+  if (!(hook || core->tree_epoch > 0 || core->config.computed_trust_tree_changed)) {
+    return element_by_id(iface, from, id, length, out);
+  }
+  struct css_svg_ids * s = core->svg_ids;
+  if (!s) {
+    s = gmark_allocator_calloc(&core->alloc, 1, sizeof *s);
+    if (!s) {
+      return GMARK_CSS_E_OOM;
+    }
+    core->svg_ids = s;
+  }
+  if (s->tree != tree || s->epoch != core->tree_epoch) {
+    svg_ids_empty(core, s);
+    s->tree = tree;
+    s->epoch = core->tree_epoch;
+  }
+  const GMARK_CSS_Status st = listed_by_id(core, iface, s, from, id, length, out);
+  if (st != GMARK_CSS_OK) {
+    svg_ids_empty(core, s); /* a list half made is not kept */
+  }
+  return st;
+}
+
 typedef enum { SHAPE_NONE, SHAPE_PATH, SHAPE_RECT, SHAPE_CIRCLE, SHAPE_ELLIPSE, SHAPE_LINE, SHAPE_POLYLINE, SHAPE_POLYGON } shape_kind;
 
 static GMARK_CSS_Status kind_of(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, shape_kind * out) {
@@ -510,7 +764,7 @@ GMARK_CSS_Status gmark_cssom_document_svg_shape(GMARK_CSSOM_Document * document,
   }
   const size_t id_length = url_length ? fragment(url, url_length, id) : 0;
   if (id_length) {
-    c.status = element_by_id(c.iface, element, id, id_length, &target);
+    c.status = referenced(core, c.iface, element, id, id_length, &target);
   }
   gmark_allocator_free(&core->alloc, id);
   if (c.status == GMARK_CSS_OK && target) {

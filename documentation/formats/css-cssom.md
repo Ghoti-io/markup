@@ -1104,6 +1104,8 @@ element's own tree), whether it is a shape element, and its **equivalent path** 
 clockwise arcs made from the computed geometry properties for `rect`, `circle` and `ellipse`; and from the attributes for `line`, `polyline` and `polygon`. A url that names no shape
 answers `M 0 0`, as Motion Path 1 has it ("this behaves as path("m 0 0")").
 
+- **Cost.** The `id`s of a tree are listed at the first reference into it and kept until the tree changes (a document that is not told of changes of the tree keeps nothing and walks the
+  tree for each), so a reference from each of many elements costs the tree once.
 - **Coordinates.** The path is in the shape element's user space, which for `offset-path` is the `<coord-box>`'s: its top left corner is the origin and a unit is a CSS px before
   `zoom`, as for the data of `path()`. No transform applies to it, neither the element's `transform`, its ancestors', nor a `viewBox` (Chromium 156 and Firefox 158 agree).
 - **Percentages** are of the viewport given, which is the coordinate box (CSS Motion Path 1: "The <coord-box> defines the viewport and user coordinate system for the shape element").

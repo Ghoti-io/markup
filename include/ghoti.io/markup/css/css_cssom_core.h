@@ -358,6 +358,7 @@ typedef struct {
   size_t property_diagnostics;      ///< Rules and descriptors of those sheets that were ignored or replaced, as css_at_property.h reports them (as of the last index build).
   size_t property_unapplied;        ///< Of `property_registrations`, the ones not applied because GMARK_CSSOM_Config::compute_context (or gmark_cssom_document_set_compute_context()) supplies the context: the caller's keeps its own registrations.
   uint64_t computed_version_digests;///< Custom property values and nodes of their maps digested by gmark_cssom_document_computed_style_version(): each once, however many styles inherit it.
+  uint64_t svg_reference_steps;     ///< Elements gmark_cssom_document_svg_shape() walked to find what a url() refers to: to the top of a tree, and through a tree to list its ids.
 } GMARK_CSSOM_Counters;
 
 /**

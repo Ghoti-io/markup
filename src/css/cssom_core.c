@@ -245,6 +245,7 @@ void css_core_release(css_core * core) {
   css_index_teardown(core);
   gmark_css_conditions_free(core->conditions);
   GMARK_Allocator a = core->alloc;
+  css_svg_ids_free(core);
   gmark_allocator_free(&a, core->observers);
   gmark_allocator_free(&a, core->queue);
   gmark_allocator_free(&a, core->regs);

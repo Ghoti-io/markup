@@ -1836,6 +1836,13 @@ GMARK_Tree_Node * gmark_tree_element_template_content(
   return e ? e->content : NULL;
 }
 
+/* What is below `node` changed: its height and those above it are not known any more. */
+static void height_forget(node_t * node) {
+  for (; node && node->height; node = node->parent) {
+    node->height = 0;
+  }
+}
+
 GMARK_Tree_Status gmark_tree_element_ensure_template_content(
     GMARK_Tree_Node * element, GMARK_Tree_Node ** out) {
   markup_element * e = (markup_element *)as_element(element);
@@ -1853,6 +1860,7 @@ GMARK_Tree_Status gmark_tree_element_ensure_template_content(
     frag->parent = element;
     e->content = frag;
     element->doc->generation++;
+    height_forget(element);
   }
   if (out) {
     *out = e->content;
@@ -1884,6 +1892,7 @@ static void unlink_child(node_t * node) {
   node->prev = NULL;
   node->next = NULL;
   parent->doc->depth_node = NULL;
+  height_forget(parent);
 }
 
 /* Put a node, which is on no list, into `parent` before `reference`, or at the
@@ -1892,6 +1901,7 @@ static void link_before(node_t * parent, node_t * node, node_t * reference) {
   parent->doc->generation++;
   parent->children_stamp = markup_stamp_next(parent->doc);
   node->parent = parent;
+  height_forget(parent);
   /* what is below a node being linked changes depth with it */
   if (node == parent->doc->depth_node || markup_ext_first(node)) {
     parent->doc->depth_node = NULL;
@@ -1988,32 +1998,43 @@ static size_t depth_of(const node_t * node) {
   return depth;
 }
 
-/* How many levels there are below `node`, template contents counted. */
-static size_t height_of(const node_t * node) {
-  size_t best = 0;
-  size_t depth = 0;
-  const node_t * cur = node;
+/* How many levels there are below `node`, template contents counted. Each node keeps its own once it has been asked for, so a subtree moved again costs what changed in it: the nodes with no
+   height are worked out from their children, each after those. */
+static size_t height_of(node_t * node) {
+  if (node->height) {
+    return node->height - 1;
+  }
+  node_t * cur = node;
   for (;;) {
-    const node_t * c = markup_ext_first(cur);
-    if (c) {
-      cur = c;
-      depth++;
-      if (depth > best) {
-        best = depth;
+    for (;;) {   /* down to a node all of whose children are known */
+      node_t * c = markup_ext_first(cur);
+      while (c && c->height) {
+        c = markup_ext_next(c);
       }
-      continue;
+      if (!c) {
+        break;
+      }
+      cur = c;
     }
     for (;;) {
+      uint32_t best = 0;
+      for (const node_t * c = markup_ext_first(cur); c; c = markup_ext_next(c)) {
+        best = c->height > best ? c->height : best;
+      }
+      cur->height = best < UINT32_MAX ? best + 1 : best;
+      cur->doc->height_steps++;
       if (cur == node) {
         return best;
       }
-      const node_t * n = markup_ext_next(cur);
+      node_t * n = markup_ext_next(cur);
+      while (n && n->height) {
+        n = markup_ext_next(n);
+      }
       if (n) {
         cur = n;
         break;
       }
       cur = cur->parent;
-      depth--;
     }
   }
 }
@@ -2251,6 +2272,7 @@ void markup_set_content_unchecked(node_t * element, node_t * fragment) {
   element->doc->depth_node = NULL;
   fragment->parent = element;
   markup_element_of(element)->content = fragment;
+  height_forget(element);
 }
 
 void markup_discard_detached(GMARK_Tree_Document * doc, node_t * node) {
@@ -2410,6 +2432,8 @@ void markup_move_children_unchecked(node_t * from, node_t * to) {
   from->doc->depth_node = NULL;
   from->children_stamp = markup_stamp_next(from->doc);
   to->children_stamp = markup_stamp_next(to->doc);
+  height_forget(from);
+  height_forget(to);
   for (node_t * c = first; c; c = c->next) {
     c->parent = to;
   }

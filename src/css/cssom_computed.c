@@ -2505,6 +2505,34 @@ static GMARK_CSS_Status after_change_style_from(GMARK_CSSOM_Document * document,
   return GMARK_CSS_OK;
 }
 
+GMARK_CSS_Status css_document_after_change_all(GMARK_CSSOM_Document * document, const void * element, bool (*test)(void * user, const GMARK_CSS_Computed_Style * style), void * user,
+    bool * all) {
+  *all = false;
+  css_core * core = css_document_core(document);
+  if (!core->config.element_interface) {
+    return GMARK_CSS_E_UNSUPPORTED;
+  }
+  css_chain chain;
+  memset(&chain, 0, sizeof chain);
+  core->in_callback++;
+  GMARK_CSS_Status st = chain_walk(core, element, &chain);
+  core->in_callback--;
+  GMARK_CSS_Computed_Style * style = NULL;
+  if (st == GMARK_CSS_OK) {
+    /* one pass makes the style of the element and of each above it */
+    st = after_change_style_from(document, element, NULL, 0, false, false, NULL, &chain.pass, false, &style);
+  }
+  if (st == GMARK_CSS_OK) {
+    *all = style != NULL;
+    for (size_t i = 0; *all && i < chain.pass.n; i++) {
+      *all = chain.pass.style[i] && test(user, chain.pass.style[i]);
+    }
+  }
+  gmark_css_computed_free(style);
+  chain_free(core, &chain);
+  return st;
+}
+
 GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
     GMARK_CSS_Computed_Style ** out) {
   return after_change_style(document, element, pseudo, pseudo_length, false, false, NULL, out);

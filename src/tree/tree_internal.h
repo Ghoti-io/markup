@@ -115,6 +115,9 @@ struct GMARK_Tree_Node {
   uint32_t reference_source_id;
   size_t raw_offset;
   uint8_t has_raw_offset;
+  /// One more than the levels of nodes below this one, template contents counted, or 0 when not known. Where it is known it is known of every node below, so a change forgets it up the
+  /// parents only as far as it was (tree_document.c).
+  uint32_t height;
   struct GMARK_Tree_Document * doc;
   struct GMARK_Tree_Node * parent;
   struct GMARK_Tree_Node * first_child;
@@ -315,6 +318,7 @@ struct GMARK_Tree_Document {
   const struct GMARK_Tree_Node * depth_node;
   size_t depth_value;
   uint64_t depth_steps;          ///< Parents climbed to find depths: what the tests bound.
+  uint64_t height_steps;         ///< Nodes whose height was worked out: what the tests bound.
   char * encoding;
   GMARK_Tree_Encoding_Source encoding_source;
   char * xml_version;

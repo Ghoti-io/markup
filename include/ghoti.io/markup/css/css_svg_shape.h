@@ -62,8 +62,9 @@ typedef struct {
  * of that viewport, whose size is `viewport_width` by `viewport_height`: pass the size of the coordinate box in the same units, that is, without zoom. Widths, `x` and `rx` are of the
  * width, heights, `y` and `ry` of the height, and `r` of the diagonal over the square root of two (SVG 2, "Units").
  *
- * The answer is a function of the state that gmark_cssom_document_computed_style_document_version() counts, the arguments and the tree. The element is found by a walk of the tree, which costs
- * the size of the tree; nothing is cached.
+ * The answer is a function of the state that gmark_cssom_document_computed_style_document_version() counts, the arguments and the tree. **What it costs.** Where the document is told of changes of
+ * the tree (a `tree_version` callback, gmark_cssom_document_tree_changed(), or GMARK_CSSOM_Config::computed_trust_tree_changed), the `id`s of a tree are listed at the first reference into it and
+ * kept until the tree changes, so that many references cost the tree once. Where it is not told, each reference walks the tree.
  *
  * @param document The document. @param element The element whose style holds the url() (the tree's own handle). @param url The string of the url(). @param url_length Its length.
  * @param viewport_width The width of the reference viewport, a finite number not below 0. @param viewport_height Its height, likewise.

@@ -28,6 +28,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -464,6 +465,56 @@ TEST(CssMarkupWalks, TheWorkOfManyRadioGroupsAndDirAutoParentsIsLinear) {
     EXPECT_FALSE(ad.rtl(n));
   }
   EXPECT_LE(css_markup_walk_steps(ad.a), 8u * (doc.elements.size() + parents.size() * 12));
+}
+
+/* The place of each element in a preorder walk, which is what the order of two elements must say. */
+void preorder(const Node * n, std::vector<const Node *> & out) {
+  if (is_el(n)) {
+    out.push_back(n);
+  }
+  for (const Node * c = gmark_tree_node_first_child(n); c; c = gmark_tree_node_next_sibling(c)) {
+    preorder(c, out);
+  }
+}
+
+TEST(CssMarkupWalks, TheOrderOfTwoElementsIsThatOfTheWalkAndCostsTheLogarithmOfTheDepth) {
+  Doc doc;
+  std::vector<Node *> made = {doc.body};
+  Node * trunk = doc.body;
+  for (int i = 0; i < 3000; i++) {
+    Node * n = doc.make("div");
+    Node * under = i % 3 ? trunk : made[doc.next(static_cast<uint32_t>(made.size()))];
+    ASSERT_EQ(gmark_tree_append_child(under, n), GMARK_TREE_OK);
+    trunk = i % 3 ? n : trunk;
+    made.push_back(n);
+  }
+  Adapter ad(doc);
+  for (int round = 0; round < 3; round++) {
+    std::vector<const Node *> walked;
+    preorder(doc.body, walked);
+    std::map<const Node *, size_t> place;
+    for (size_t i = 0; i < walked.size(); i++) {
+      place[walked[i]] = i;
+    }
+    const uint64_t before = css_markup_walk_steps(ad.a);
+    for (int k = 0; k < 4000; k++) {
+      const Node * a = walked[doc.next(static_cast<uint32_t>(walked.size()))];
+      const Node * b = k % 7 ? walked[doc.next(static_cast<uint32_t>(walked.size()))] : a;
+      const int want = place[a] < place[b] ? -1 : place[a] > place[b] ? 1 : 0;
+      ASSERT_EQ(ad.i->compare_order(ad.i->user, gmark_css_markup_handle(a), gmark_css_markup_handle(b)), want) << round << " " << k;
+    }
+    /* 2000 levels: each node's lineage and place once, then a logarithm for each question */
+    EXPECT_LE(css_markup_walk_steps(ad.a) - before, 4u * walked.size() + 4000u * 80) << round;
+    /* moved about: what was kept goes */
+    for (int k = 0; k < 40; k++) {
+      Node * x = made[1 + doc.next(static_cast<uint32_t>(made.size() - 1))];
+      Node * to = made[doc.next(static_cast<uint32_t>(made.size()))];
+      (void)gmark_tree_append_child(to, x); /* refused when `to` is inside `x` */
+    }
+  }
+  /* an element of no tree has no order with one of this one */
+  Node * loose = doc.make("div");
+  EXPECT_EQ(ad.i->compare_order(ad.i->user, gmark_css_markup_handle(loose), gmark_css_markup_handle(doc.body)), 0);
 }
 
 /* Without the memory to keep what a walk found, the answers are the same. */

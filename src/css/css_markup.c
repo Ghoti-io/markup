@@ -50,6 +50,9 @@ enum {
   W_LEGEND,     ///< The first `legend` child of this `fieldset` (a Node *).
   W_DEFAULT,    ///< The first submit button this `form` owns (a Node *).
   W_RADIOS,     ///< The checked radio names this `form` (or the document) owns are all in the set.
+  W_DEPTH,      ///< The node's parents, counted.
+  W_JUMP,       ///< An ancestor further up than the parent (a Node *), so that a search up costs the logarithm of the depth.
+  W_PLACE,      ///< The siblings before the node, counted.
   W_KINDS
 };
 
@@ -457,54 +460,123 @@ static size_t cb_sibling_index(void * user, GMARK_CSS_Element_Handle h) {
   return index;
 }
 
+/* The document order of two nodes: their depths and skip pointers (Myers's: as far as the two skips above did together, when those were equal) are made from the parents', so lifting one to
+   another costs the logarithm of the depth, and the places among siblings are counted once. Without room to keep an answer it is worked out again, up one parent at a time. */
+
+static uintptr_t depth_of(struct GMARK_CSS_Markup_Adapter * a, Node * n) {
+  uintptr_t v = 0;
+  if (walk_get(a, n, W_DEPTH, &v)) {
+    return v;
+  }
+  for (Node * p = gmark_tree_node_parent(n); p; p = gmark_tree_node_parent(p)) {
+    a->steps++;
+    v++;
+  }
+  return v;
+}
+
+static Node * jump_of(struct GMARK_CSS_Markup_Adapter * a, Node * n) {
+  uintptr_t v = 0;
+  return walk_get(a, n, W_JUMP, &v) ? (Node *)v : gmark_tree_node_parent(n);
+}
+
+/// Keep the depth and the skip pointer of `n` and of each node above it that has none.
+static void lineage(struct GMARK_CSS_Markup_Adapter * a, Node * n) {
+  uintptr_t v = 0;
+  size_t count = 0;
+  for (Node * p = n; p && !walk_get(a, p, W_JUMP, &v); p = gmark_tree_node_parent(p)) {
+    count++;
+  }
+  Node ** path = count ? gmark_allocator_malloc(&a->alloc, count * sizeof *path) : NULL;
+  if (!path) {
+    return;
+  }
+  Node * p = n;
+  for (size_t i = 0; i < count; i++, p = gmark_tree_node_parent(p)) {
+    path[i] = p;
+  }
+  for (size_t i = count; i-- > 0;) {
+    Node * node = path[i];
+    Node * up = gmark_tree_node_parent(node);
+    a->steps++;
+    if (!up) {
+      walk_put(a, node, W_DEPTH, 0);
+      walk_put(a, node, W_JUMP, (uintptr_t)node);
+      continue;
+    }
+    uintptr_t depth = 0;
+    if (!walk_get(a, up, W_DEPTH, &depth) || !walk_get(a, up, W_JUMP, &v)) {
+      break;
+    }
+    Node * once = (Node *)v;
+    Node * twice = once ? jump_of(a, once) : NULL;
+    const bool far = twice && depth - depth_of(a, once) == depth_of(a, once) - depth_of(a, twice);
+    walk_put(a, node, W_DEPTH, depth + 1);
+    walk_put(a, node, W_JUMP, (uintptr_t)(far ? twice : up));
+  }
+  gmark_allocator_free(&a->alloc, (void *)path);
+}
+
+/// How many siblings come before `n`.
+static uintptr_t place_of(struct GMARK_CSS_Markup_Adapter * a, Node * n) {
+  uintptr_t v = 0;
+  Node * from = n;
+  while (!walk_get(a, from, W_PLACE, &v) && gmark_tree_node_previous_sibling(from)) {
+    a->steps++;
+    from = gmark_tree_node_previous_sibling(from);
+  }
+  if (!walk_get(a, from, W_PLACE, &v)) {
+    v = 0;
+  }
+  walk_put(a, from, W_PLACE, v);
+  while (from != n) {
+    from = gmark_tree_node_next_sibling(from);
+    walk_put(a, from, W_PLACE, ++v);
+  }
+  return v;
+}
+
 /// The document order of two elements of one tree: -1 when `ha` comes first, 1 when `hb` does, 0 for one element or two that are not in one tree. The deeper one is lifted to the depth of the other (an ancestor
-/// comes before what is inside it), then both are lifted to a common parent, and the two siblings under it are told apart by walking from the first.
+/// comes before what is inside it), then both are lifted to a common parent, and the places of the two siblings under it tell them apart.
 static int cb_compare_order(void * user, GMARK_CSS_Element_Handle ha, GMARK_CSS_Element_Handle hb) {
-  (void)user;
+  struct GMARK_CSS_Markup_Adapter * a = user;
   if (ha == hb) {
     return 0;
   }
-  size_t da = 0, db = 0;
-  for (Node * n = ha; n; n = gmark_tree_node_parent(n)) {
-    da++;
+  caches_fresh(a);
+  lineage(a, ha);
+  lineage(a, hb);
+  Node * x = ha, * y = hb;
+  const uintptr_t dx = depth_of(a, x), dy = depth_of(a, y);
+  Node ** deeper = dx > dy ? &x : &y;
+  const uintptr_t level = dx > dy ? dy : dx;
+  for (uintptr_t d = dx > dy ? dx : dy; d > level; d = depth_of(a, *deeper)) {
+    a->steps++;
+    Node * far = jump_of(a, *deeper);
+    *deeper = far && far != *deeper && depth_of(a, far) >= level ? far : gmark_tree_node_parent(*deeper);
   }
-  for (Node * n = hb; n; n = gmark_tree_node_parent(n)) {
-    db++;
+  if (x == y) {
+    return dx > dy ? 1 : -1;   /* one is an ancestor of the other */
   }
-  Node * a = ha, * b = hb;
-  while (da > db) {
-    a = gmark_tree_node_parent(a);
-    da--;
-    if (a == b) {
-      return 1;   /* `hb` is an ancestor of `ha` */
+  while (gmark_tree_node_parent(x) != gmark_tree_node_parent(y)) {
+    a->steps++;
+    Node * fx = jump_of(a, x), * fy = jump_of(a, y);
+    if (fx && fy && fx != fy && depth_of(a, fx) == depth_of(a, fy)) {
+      x = fx;
+      y = fy;
+    }
+    else {
+      x = gmark_tree_node_parent(x);
+      y = gmark_tree_node_parent(y);
+      if (!x || !y) {
+        return 0;
+      }
     }
   }
-  while (db > da) {
-    b = gmark_tree_node_parent(b);
-    db--;
-    if (a == b) {
-      return -1;
-    }
+  if (!gmark_tree_node_parent(x)) {
+    return 0;   /* two trees that do not meet have no order */
   }
-  while (gmark_tree_node_parent(a) != gmark_tree_node_parent(b)) {
-    a = gmark_tree_node_parent(a);
-    b = gmark_tree_node_parent(b);
-    if (!a || !b) {
-      return 0;
-    }
-  }
-  for (Node * n = gmark_tree_node_next_sibling(a); n; n = gmark_tree_node_next_sibling(n)) {
-    if (n == b) {
-      return -1;
-    }
-  }
-  /* `a` follows `b` among their siblings, or the two are in trees that do not meet (no order: 0) */
-  for (Node * n = gmark_tree_node_next_sibling(b); n; n = gmark_tree_node_next_sibling(n)) {
-    if (n == a) {
-      return 1;
-    }
-  }
-  return 0;
+  return place_of(a, x) < place_of(a, y) ? -1 : 1;
 }
 
 /// How many element children the parent has, the element itself included: counted once for each parent in a run of questions about its children. A node with no parent is alone.

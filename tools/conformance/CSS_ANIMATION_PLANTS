@@ -68,7 +68,7 @@ anim-events-sort-is-not-stable	events.c	  return a->resolved && a->scheduled_ms 
 anim-events-unresolved-sorts-last	events.c	  if (a->resolved != b->resolved) {\n    return a->resolved;	  if (a->resolved != b->resolved) {\n    return !a->resolved;	animworld
 anim-world-transitions-after-animations	world.c	    return a->info.kind > b->info.kind;	    return a->info.kind < b->info.kind;	animworld
 anim-world-tree-order-is-the-order-first-seen	world.c	    if (c->iface && gmark_css_element_compare_order(c->iface, a->info.element, b->info.element, &cmp, &er) == GMARK_CSS_OK && cmp != 0) {	    if (0 && c->iface && gmark_css_element_compare_order(c->iface, a->info.element, b->info.element, &cmp, &er) == GMARK_CSS_OK && cmp != 0) {	animworld
-anim-world-subtree-has-no-descendants	world.c	      const bool below = subtree && want_length == 0 && iface && v.element != element && inside(iface, v.element, element);	      const bool below = false;	animworld
+anim-world-subtree-has-no-descendants	world.c	      const bool below = subtree && want_length == 0 && iface && v.element != element && inside(&within, v.element);	      const bool below = false;	animworld
 anim-world-irrelevant-animations-are-listed	world.c	      if (relevant_only && !ai.relevant) {	      if (0 && relevant_only && !ai.relevant) {	animworld
 anim-world-frame-takes-the-transitions-again	world.c	  if (!world->stash) {	  if (1) {	animworld
 anim-world-transition-events-are-not-sorted-with-the-animations	world.c	  gmark_anim_events_sort(all);	  (void)gmark_anim_events_sort;	animworld

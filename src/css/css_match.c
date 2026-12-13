@@ -515,6 +515,31 @@ static bool eval_pseudo_element_class(struct GMARK_CSS_Selector_Match_Context * 
   return (st & r->state) != 0;
 }
 
+/// Whether the element or an element above it in the flat tree matches the list (`:host-context()`). The answer is kept for every element asked on the way, so hosts in the shadow trees of hosts
+/// cost their number and not its square.
+static bool some_flat_ancestor_matches(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, El e) {
+  bool found = false;
+  El x = e;
+  for (; x; x = css_flat_parent(ctx, x)) {
+    css_memo_ent m;
+    if (css_memo_get(ctx, list->uid, MK_CONTEXT, 0, x, ctx->scope, &m)) {
+      found = m.val == 2;
+      break;
+    }
+    found = css_match_any(ctx, list, x);
+    if (found || ctx->status != GMARK_CSS_OK || !css_match_work(ctx)) {
+      break;
+    }
+  }
+  const El stop = x;
+  for (El y = e; y && ctx->status == GMARK_CSS_OK && ctx->used < ctx->opt.max_memo_entries / 2; y = css_flat_parent(ctx, y)) {
+    if (!css_memo_put(ctx, list->uid, MK_CONTEXT, 0, y, ctx->scope, found ? 2 : 1, 0, 0) || y == stop) {
+      break;
+    }
+  }
+  return found;
+}
+
 static bool eval_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * s, El e) {
   const sel_row * r = css_sel_row_of(s);
   if (r->status == SELS_PARSE_ONLY && (s->pseudo == GMARK_CSS_SEL_PC_CURRENT_FN || s->pseudo == GMARK_CSS_SEL_PC_ACTIVE_VIEW_TRANSITION_TYPE_FN)) {
@@ -600,13 +625,11 @@ static bool eval_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, con
     }
     const bool saved = ctx->host_arg;
     ctx->host_arg = true;
-    bool found = false;
-    for (El x = e; x && !found; x = css_flat_parent(ctx, x)) {
-      found = css_match_any(ctx, s->list, x);
-      if (!found && (ctx->status != GMARK_CSS_OK || !css_match_work(ctx))) {
-        break;
-      }
-    }
+    /* the argument is matched against each element as the tree it is in sees it, whichever tree's sheet asks: what is kept about it serves them all */
+    const void * const asking = ctx->tree_scope;
+    ctx->tree_scope = NULL;
+    const bool found = some_flat_ancestor_matches(ctx, s->list, e);
+    ctx->tree_scope = asking;
     ctx->host_arg = saved;
     return found;
   }

@@ -180,22 +180,83 @@ static void rec_sort(const sort_ctx * c, rec_t * a, rec_t * tmp, size_t n) {
   }
 }
 
-/// Whether `element` is `root` or inside it, by the parents the element interface gives.
-static bool inside(const GMARK_CSS_Element_Interface * iface, const void * element, const void * root) {
-  const void * e = element;
-  for (size_t guard = 0; e && guard < 1000000; guard++) {
-    if (e == root) {
-      return true;
-    }
-    const void * up = NULL;
-    GMARK_CSS_Element_Result er;
-    memset(&er, 0, sizeof er);
-    if (gmark_css_element_get_parent(iface, e, &up, &er) != GMARK_CSS_OK) {
-      return false;
-    }
-    e = up;
+/* Whether elements are inside one root: each answer is kept for the elements it passed, so the targets of a subtree cost the elements above them once each and not their depth each. Without room an
+   answer is not kept. */
+typedef struct {
+  const void * element;
+  bool inside;
+} inside_at;
+
+typedef struct {
+  const GMARK_CSS_Element_Interface * iface;
+  const GMARK_Allocator * alloc;
+  const void * root;
+  inside_at * at;           ///< Open addressing over the element.
+  size_t cap, used;
+} inside_set;
+
+static size_t inside_slot(const inside_at * at, size_t cap, const void * element) {
+  uint64_t h = (uint64_t)(uintptr_t)element;
+  h ^= h >> 33;
+  h *= 0xff51afd7ed558ccdULL;
+  h ^= h >> 33;
+  size_t i = (size_t)h & (cap - 1);
+  while (at[i].element && at[i].element != element) {
+    i = (i + 1) & (cap - 1);
   }
-  return false;
+  return i;
+}
+
+static void inside_keep(inside_set * s, const void * element, bool is) {
+  if ((s->used + 1) * 2 > s->cap) {
+    const size_t cap = s->cap ? s->cap * 2 : 64;
+    inside_at * fresh = cap <= SIZE_MAX / sizeof *fresh ? gmark_allocator_calloc(s->alloc, cap, sizeof *fresh) : NULL;
+    if (!fresh) {
+      return;
+    }
+    for (size_t i = 0; i < s->cap; i++) {
+      if (s->at[i].element) {
+        fresh[inside_slot(fresh, cap, s->at[i].element)] = s->at[i];
+      }
+    }
+    gmark_allocator_free(s->alloc, s->at);
+    s->at = fresh;
+    s->cap = cap;
+  }
+  const size_t i = inside_slot(s->at, s->cap, element);
+  s->used += !s->at[i].element;
+  s->at[i] = (inside_at){element, is};
+}
+
+static const void * parent_element(const GMARK_CSS_Element_Interface * iface, const void * e) {
+  const void * up = NULL;
+  GMARK_CSS_Element_Result er;
+  memset(&er, 0, sizeof er);
+  return gmark_css_element_get_parent(iface, e, &up, &er) == GMARK_CSS_OK ? up : NULL;
+}
+
+/// Whether `element` is the set's root or inside it, by the parents the element interface gives.
+static bool inside(inside_set * s, const void * element) {
+  const void * e = element;
+  bool is = false;
+  for (size_t guard = 0; e && guard < 1000000; guard++, e = parent_element(s->iface, e)) {
+    if (e == s->root) {
+      is = true;
+      break;
+    }
+    if (s->cap) {
+      const inside_at * known = &s->at[inside_slot(s->at, s->cap, e)];
+      if (known->element) {
+        is = known->inside;
+        break;
+      }
+    }
+  }
+  const void * const stop = e;
+  for (const void * y = element; y && y != stop; y = parent_element(s->iface, y)) {
+    inside_keep(s, y, is);
+  }
+  return is;
 }
 
 /// The name of a pseudo-element as an event has it: with two colons.
@@ -231,6 +292,7 @@ static GMARK_Anim_Status collect(GMARK_Anim_World * world, const void * element,
   if (cs != GMARK_CSS_OK) {
     return cs == GMARK_CSS_E_OOM ? GMARK_ANIM_OOM : GMARK_ANIM_INVALID;
   }
+  inside_set within = {iface, &world->alloc, element, NULL, 0, 0};
   const size_t entries = css_tracker_entry_count(world->tracker);
   size_t cap = 0, n = 0;
   rec_t * recs = NULL;
@@ -242,7 +304,7 @@ static GMARK_Anim_Status collect(GMARK_Anim_World * world, const void * element,
     }
     if (element) {
       const bool same_target = v.element == element && v.pseudo_length == want_length && (want_length == 0 || memcmp(v.pseudo, want, want_length) == 0);
-      const bool below = subtree && want_length == 0 && iface && v.element != element && inside(iface, v.element, element);
+      const bool below = subtree && want_length == 0 && iface && v.element != element && inside(&within, v.element);
       const bool own_pseudo = subtree && want_length == 0 && v.element == element;
       if (!same_target && !below && !own_pseudo) {
         continue;
@@ -372,7 +434,7 @@ static GMARK_Anim_Status collect(GMARK_Anim_World * world, const void * element,
     }
     if (element) {
       const bool same_target = info.element == element && info.pseudo_element.length == want_length && (want_length == 0 || memcmp(info.pseudo_element.data, want, want_length) == 0);
-      const bool below = subtree && want_length == 0 && iface && info.element != element && inside(iface, info.element, element);
+      const bool below = subtree && want_length == 0 && iface && info.element != element && inside(&within, info.element);
       const bool own_pseudo = subtree && want_length == 0 && info.element == element;
       if (!same_target && !below && !own_pseudo) {
         continue;
@@ -392,6 +454,7 @@ static GMARK_Anim_Status collect(GMARK_Anim_World * world, const void * element,
     memset(r, 0, sizeof *r);
     r->info = info;
   }
+  gmark_allocator_free(&world->alloc, within.at);
   rec_t * tmp = result == GMARK_ANIM_OK && n > 1 ? gmark_allocator_malloc(&world->alloc, n * sizeof *tmp) : NULL;
   if (result == GMARK_ANIM_OK && n > 1 && !tmp) {
     result = GMARK_ANIM_OOM;

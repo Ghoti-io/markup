@@ -152,4 +152,66 @@ TEST(TreeDepthLimit, AChainIsBuiltWithOneClimbedParentForEachNode) {
   EXPECT_LE(doc.d->depth_steps, 3u * 20000);
 }
 
+TEST(TreeDepthLimit, AMovedSubtreesHeightIsWorkedOutOnceAndAgainOnlyWhereItChanged) {
+  Doc doc(64);
+  Node * root = gmark_tree_document_root(doc.d);
+  Node * top = doc.make(), * one = doc.make(), * two = doc.make(), * moved = doc.make();
+  ASSERT_EQ(gmark_tree_append_child(root, top), GMARK_TREE_OK);
+  ASSERT_EQ(gmark_tree_append_child(top, one), GMARK_TREE_OK);
+  ASSERT_EQ(gmark_tree_append_child(top, two), GMARK_TREE_OK);
+  Node * leaf = nullptr;
+  for (int i = 0; i < 1000; i++) { /* 3001 nodes, four levels */
+    Node * a = doc.make(), * b = doc.make(), * c = doc.make();
+    ASSERT_EQ(gmark_tree_append_child(b, c), GMARK_TREE_OK);
+    ASSERT_EQ(gmark_tree_append_child(a, b), GMARK_TREE_OK);
+    ASSERT_EQ(gmark_tree_append_child(moved, a), GMARK_TREE_OK);
+    leaf = c;
+  }
+  ASSERT_EQ(gmark_tree_append_child(one, moved), GMARK_TREE_OK);
+  const uint64_t before = doc.d->height_steps;
+  for (int i = 0; i < 200; i++) {
+    ASSERT_EQ(gmark_tree_append_child(i % 2 ? one : two, moved), GMARK_TREE_OK);
+  }
+  EXPECT_EQ(doc.d->height_steps - before, 0u) << "its height was worked out at the first move";
+  /* 60 more levels below one leaf: the subtree does not fit any more, and the limit says so */
+  ASSERT_EQ(gmark_tree_remove(moved), GMARK_TREE_OK);
+  Node * deep = leaf;
+  for (int i = 0; i < 60; i++) {
+    Node * n = doc.make();
+    ASSERT_EQ(gmark_tree_append_child(deep, n), GMARK_TREE_OK);
+    deep = n;
+  }
+  const uint64_t again = doc.d->height_steps;
+  EXPECT_EQ(gmark_tree_append_child(one, moved), GMARK_TREE_E_LIMIT) << "moved at depth 3 with 63 levels below";
+  EXPECT_LE(doc.d->height_steps - again, 70u) << "only what changed and what is above it";
+  ASSERT_EQ(gmark_tree_remove(deep), GMARK_TREE_OK);
+  EXPECT_EQ(gmark_tree_append_child(one, moved), GMARK_TREE_E_LIMIT) << "one level less is still too many";
+  Node * branch = gmark_tree_node_parent(gmark_tree_node_parent(leaf)); /* the child of `moved` above the chain */
+  ASSERT_EQ(gmark_tree_remove(branch), GMARK_TREE_OK);
+  EXPECT_EQ(gmark_tree_append_child(one, moved), GMARK_TREE_OK) << "the deep chain went with the branch it was in";
+}
+
+TEST(TreeDepthLimit, WhatGoesIntoATemplatesContentsCountsInTheHeightAlreadyWorkedOut) {
+  Doc doc(8);
+  Node * root = gmark_tree_document_root(doc.d);
+  Node * holder = doc.make(), * low = holder;
+  ASSERT_EQ(gmark_tree_append_child(root, holder), GMARK_TREE_OK);
+  for (int i = 0; i < 4; i++) {
+    Node * n = doc.make();
+    ASSERT_EQ(gmark_tree_append_child(low, n), GMARK_TREE_OK);
+    low = n;
+  }
+  Node * t = nullptr, * outer = doc.make(), * content = nullptr;
+  ASSERT_EQ(gmark_tree_create_element(doc.d, GMARK_TREE_NS_HTML, nullptr, "template", &t), GMARK_TREE_OK);
+  ASSERT_EQ(gmark_tree_append_child(outer, t), GMARK_TREE_OK);
+  ASSERT_EQ(gmark_tree_append_child(holder, outer), GMARK_TREE_OK); /* the height of `outer` is worked out: 1 */
+  ASSERT_EQ(gmark_tree_element_ensure_template_content(t, &content), GMARK_TREE_OK);
+  Node * a = doc.make(), * b = doc.make();
+  ASSERT_EQ(gmark_tree_append_child(a, b), GMARK_TREE_OK);
+  ASSERT_EQ(gmark_tree_append_child(content, a), GMARK_TREE_OK);
+  EXPECT_EQ(gmark_tree_append_child(low, outer), GMARK_TREE_E_LIMIT) << "depth 6, and template, contents, a, b below";
+  ASSERT_EQ(gmark_tree_remove(a), GMARK_TREE_OK);
+  EXPECT_EQ(gmark_tree_append_child(low, outer), GMARK_TREE_OK) << "template and contents alone fit";
+}
+
 }  // namespace

@@ -43,6 +43,7 @@ namespace {
 
 /// A page, a tracker over its document, the layout hooks that give the tracker's sets and the CSS animations' time, and a world over both.
 struct Wd {
+  static inline void (*tweak)(GMARK_CSSOM_Config &) = nullptr; ///< For the next world made.
   GMARK_CSSOM_Layout_Interface iface{};
   GMARK_CSSOM_Transition_Tracker * tracker = nullptr;
   GMARK_Anim_World * world = nullptr;
@@ -56,6 +57,9 @@ struct Wd {
           iface.animation_time = &Wd::time;
           iface.timeline_version = &Wd::ver;
           c.layout = &iface;
+          if (tweak) {
+            tweak(c);
+          }
         }) {
     EXPECT_EQ(gmark_cssom_transition_tracker_new(m.doc->d, tracker_alloc, &tracker), GMARK_CSS_OK);
     EXPECT_EQ(gmark_anim_world_new(m.doc->d, tracker, world_alloc, &world), GMARK_ANIM_OK);
@@ -1512,6 +1516,55 @@ TEST(AnimWorld, ATransitionOnAMarkerIsCancelledWhenTheParentIsNoLongerAListItem)
   w.flush("#t", "::marker");
   w.at(32);
   EXPECT_EQ(w.frame(), "transitioncancel:color:0.016@16(::marker)");
+}
+
+/* The parents the engine asked for. */
+struct Ups {
+  static GMARK_CSS_Element_Interface table;
+  static const GMARK_CSS_Element_Interface * real;
+  static uint64_t count;
+  static GMARK_CSS_Element_Handle parent(void * user, GMARK_CSS_Element_Handle e) {
+    count++;
+    return real->parent(user, e);
+  }
+  static void over(GMARK_CSSOM_Config & c) {
+    real = c.element_interface;
+    table = *real;
+    table.parent = &Ups::parent;
+    c.element_interface = &table;
+  }
+};
+GMARK_CSS_Element_Interface Ups::table;
+const GMARK_CSS_Element_Interface * Ups::real;
+uint64_t Ups::count;
+
+/* The animations of a subtree are those whose element is inside its root: the elements above one target are passed once for all the targets below them. */
+TEST(AnimWorldCost, TheAnimationsOfADeepSubtreeAreFoundByPassingEachElementOnce) {
+  uint64_t work[2] = {0, 0};
+  const size_t depths[2] = {50, 200};
+  for (int k = 0; k < 2; k++) {
+    std::string html = "<!DOCTYPE html><style>@keyframes a { from { color: red } } div div { animation: a 10s }</style><body><div id=top>";
+    for (size_t i = 0; i < depths[k]; i++) {
+      html += "<div>";
+    }
+    Wd::tweak = &Ups::over;
+    Wd w(html + "<div id=leaf>");
+    Wd::tweak = nullptr;
+    w.at(0);
+    w.flush("#leaf");
+    Ups::count = 0;
+    GMARK_Anim_List * l = nullptr;
+    ASSERT_EQ(gmark_anim_world_get_animations(w.world, w.m.handle("#top"), nullptr, 0, true, &l), GMARK_ANIM_OK);
+    ASSERT_EQ(gmark_anim_list_count(l), depths[k] + 1);
+    /* in tree order: the deepest last */
+    GMARK_Anim_Info last{};
+    ASSERT_TRUE(gmark_anim_list_at(l, depths[k], &last));
+    EXPECT_EQ(last.element, w.m.handle("#leaf"));
+    gmark_anim_list_free(l);
+    work[k] = Ups::count;
+  }
+  EXPECT_LE(work[1], 200u * 6 + 100);
+  EXPECT_LE(work[1], work[0] * 6);
 }
 
 }  // namespace

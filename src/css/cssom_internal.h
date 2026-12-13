@@ -160,6 +160,7 @@ struct css_core {
   css_obj * dead_head;                 ///< The queue of objects being freed.
   bool freeing;                        ///< The loop that frees the queue is running.
   GMARK_CSSOM_Counters counters;
+  struct css_svg_ids * svg_ids;        ///< The ids of the trees shapes were referred to in (cssom_svg_shape.c), or NULL.
   css_inline_entry * inline_map;       ///< Open addressing over the element handle; an entry with no element is empty, one with `decl` NULL is a tombstone.
   size_t inline_cap, inline_used, inline_live;
   struct css_text_cache * cache_head, * cache_tail;   ///< The cached `cssText` of leaf rules, the entry added first at the head.
@@ -310,6 +311,9 @@ css_core * css_obj_core(const void * object);
 char * css_core_dup(css_core * core, const char * s, size_t n);
 
 void css_outcome_reset(GMARK_CSSOM_Outcome * o, const css_core * core);
+
+/// Free what gmark_cssom_document_svg_shape() keeps.
+void css_svg_ids_free(css_core * core);
 
 /// The tree version the caller's hook gives (0 without one), and the epoch of gmark_cssom_document_tree_changed().
 uint64_t css_core_tree_version(const css_core * core, bool * has_hook);

@@ -54,6 +54,7 @@ enum {
   MK_L,       ///< :has(): some later sibling of the element is a G of the step.
   MK_NTH,     ///< The positions of the element among its siblings (`a` from the start, `b` from the end).
   MK_NTHF,    ///< The same among the siblings that match a selector list, or are of a type.
+  MK_CONTEXT, ///< `:host-context()`: the element or one above it in the flat tree matches the argument. The uid is the argument's list.
   MK_SCOPE    ///< The scoping roots of an `@scope` for the element (css_scope_roots.h): the list's address, its low 32 bits in `a` and the rest in `b`. The uid is the placement of the sheet, the step the scope.
 };
 

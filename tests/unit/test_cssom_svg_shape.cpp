@@ -297,4 +297,61 @@ TEST(CssomSvgShape, EveryAllocationCanFail) {
   }
 }
 
+/* The ids of a tree are listed once for all the references into it, and again after it changes. */
+TEST(CssomSvgShapeReferences, ManyReferencesWalkTheTreeOnce) {
+  std::string svg = "<rect id=p width=10 height=10 />";
+  for (int i = 0; i < 2000; i++) {
+    svg += "<g id=g" + std::to_string(i) + "></g>";
+  }
+  std::string html = page(svg);
+  std::string deep;
+  for (int i = 0; i < 200; i++) {
+    deep += "<div>";
+  }
+  html.insert(html.find("</body>"), deep + "<span id=low></span>");
+  Mk m(html);
+  ASSERT_EQ(m.status, GMARK_CSS_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  const auto steps = [&] {
+    GMARK_CSSOM_Counters c;
+    EXPECT_EQ(gmark_cssom_document_counters(m.d(), &c), GMARK_CSS_OK);
+    return c.svg_reference_steps;
+  };
+  const uint64_t before = steps();
+  for (int i = 0; i < 200; i++) {
+    const Answer a = ask(m, i % 2 ? "#p" : "#g7", 400, 300, i % 3 ? "#from" : "#low");
+    ASSERT_EQ(a.status, GMARK_CSS_OK);
+    ASSERT_TRUE(a.named);
+    ASSERT_EQ(a.shape, i % 2 == 1);
+  }
+  EXPECT_GT(steps() - before, 2000u);
+  EXPECT_LE(steps() - before, 3000u) << "the tree once, and the elements above each element that refers once";
+}
+
+TEST(CssomSvgShapeReferences, AChangeOfTheTreeIsSeen) {
+  Mk m(page("<circle id=a r=5 /><rect id=p width=10 height=10 /><rect id=q width=20 height=20 />"));
+  ASSERT_EQ(m.status, GMARK_CSS_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  const std::string p = ask(m, "#p").path, q = ask(m, "#q").path;
+  ASSERT_NE(p, q);
+  EXPECT_FALSE(ask(m, "#new").named);
+  GMARK_Tree_Node * first = m.el("#p"), * second = m.el("#q");
+  /* the ids change places */
+  ASSERT_EQ(gmark_tree_element_set_attribute(first, nullptr, nullptr, "id", "q", 1), GMARK_TREE_OK);
+  ASSERT_EQ(gmark_tree_element_set_attribute(second, nullptr, nullptr, "id", "p", 1), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(ask(m, "#p").path, q);
+  EXPECT_EQ(ask(m, "#q").path, p);
+  /* two of one id: the first in the tree, whichever it is now */
+  ASSERT_EQ(gmark_tree_element_set_attribute(second, nullptr, nullptr, "id", "q", 1), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(ask(m, "#q").path, p);
+  ASSERT_EQ(gmark_tree_insert_before(gmark_tree_node_parent(first), second, first), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(ask(m, "#q").path, q);
+  ASSERT_EQ(gmark_tree_remove(second), GMARK_TREE_OK);
+  ASSERT_EQ(m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(ask(m, "#q").path, p);
+}
+
 } // namespace

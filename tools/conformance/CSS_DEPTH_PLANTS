@@ -25,3 +25,12 @@ version_digests_not_kept	css/css_digest.c	  gcu_atomic_int_store(&cache->state, 
 version_without_the_customs	css/css_dump.c	    tail[8 + i] = (unsigned char)(customs.lane[i / 4] >> (24 - 8 * (i % 4)));	    tail[8 + i] = 0;	version
 # (the powers in css_digest_append() are not planted: with each name once and in order, a sum without them differs for the same inputs; they are against collisions chosen on purpose)
 digest_without_a_part	css/css_cmap.c	      css_digest_append(out, &tail);	      (void)out;	cmap
+order_lifts_one_at_a_time	css/css_markup.c	    *deeper = far && far != *deeper && depth_of(a, far) >= level ? far : gmark_tree_node_parent(*deeper);	    *deeper = gmark_tree_node_parent(*deeper);	walks
+order_skips_past_the_level	css/css_markup.c	depth_of(a, far) >= level ? far	depth_of(a, far) + 1 >= level ? far	walks
+host_context_not_kept	css/css_match.c	ctx->status == GMARK_CSS_OK && ctx->used < ctx->opt.max_memo_entries / 2; y = css_flat_parent(ctx, y)) {	ctx->status == GMARK_CSS_OK && ctx->used == SIZE_MAX; y = css_flat_parent(ctx, y)) {	sheet
+host_context_kept_for_one_tree	css/css_match.c	    ctx->tree_scope = NULL;\n    const bool found	    const bool found	sheet
+height_worked_out_again	tree/tree_document.c	  node->parent = parent;\n  height_forget(parent);	  node->parent = parent;\n  node->height = 0;\n  height_forget(parent);	tree
+height_forgotten_at_one_node	tree/tree_document.c	  for (; node && node->height; node = node->parent) {\n    node->height = 0;	  if (node) {\n    node->height = 0;	tree
+svg_tree_listed_every_time	css/cssom_svg_shape.c	      svg_keep(core, s, passed[i], tree);	      (void)passed[i];	svg
+svg_ids_of_the_tree_before	css/cssom_svg_shape.c	  if (s->tree != tree || s->epoch != core->tree_epoch) {	  if (s->epoch != core->tree_epoch) {	svg
+subtree_passed_again_for_each	animation/world.c	    inside_keep(s, y, is);	    (void)y;	anim_world

@@ -194,6 +194,10 @@ void css_import_attach(css_rule * rule, css_sheet * sheet);
 /// with gmark_css_computed_free(); NULL for an element that is not rendered. The statuses are gmark_cssom_document_after_change_style()'s.
 GMARK_CSS_Status css_document_effect_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, GMARK_CSS_Computed_Style ** out);
 
+/// Whether `test` is true of the after-change style of the element and of every element above it, in `*all`: one pass makes them. False for an element that is not rendered.
+GMARK_CSS_Status css_document_after_change_all(GMARK_CSSOM_Document * document, const void * element, bool (*test)(void * user, const GMARK_CSS_Computed_Style * style), void * user,
+    bool * all);
+
 /// Ask the style of an element or pseudo-element (the after-change one: no running transition, the animations as the sampler has them) for the keyframes of one effect of its `animation-name` list as
 /// getKeyframes() has them (`probe`, css_style.h). `probe->found` is false for an element that is not rendered or an effect that has none. The statuses are those of a style computation.
 GMARK_CSS_Status css_document_keyframes_probe(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, GMARK_CSS_Keyframes_Probe * probe);

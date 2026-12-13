@@ -86,7 +86,7 @@ sheet-the-host-climb-crosses-a-shadow-boundary	css_match.c	  if (is_featureless_
 scope-prelude-pseudo-element-is-kept	css_sheet.c	bad = end == NULL || list_ends_in_pseudo_element(end);	bad = end == NULL;	sheet
 scope-proximity-tie-is-reversed	css_cascade.c	  c->k[CK_SCOPE] = scoped ? UINT32_MAX - distance : 0u;	  c->k[CK_SCOPE] = scoped ? distance : 0u;	sheet
 quirks-do-not-fold-ids	css_rule_index.c	    key = id;\n    fold = x->opt.quirks;	    key = id;\n    fold = false;	sheet
-host-context-climbs-the-tree-parent	css_match.c	for (El x = e; x && !found; x = css_flat_parent(ctx, x)) {	for (El x = e; x && !found; x = e_parent(ctx, x)) {	sheet
+host-context-climbs-the-tree-parent	css_match.c	  for (; x; x = css_flat_parent(ctx, x)) {\n    css_memo_ent m;	  for (; x; x = e_parent(ctx, x)) {\n    css_memo_ent m;	sheet
 flat-parent-ignores-slots	css_match.c	  if (HAVE(ctx, GMARK_CSS_ELEMENT_CB_ASSIGNED_SLOT)) {\n    El slot = ctx->iface.assigned_slot(ctx->iface.user, e);	  if (0) {\n    El slot = ctx->iface.assigned_slot(ctx->iface.user, e);	sheet
 part-stops-after-one-host	css_rule_index.c	h = ctx->iface.containing_host(ctx->iface.user, h)) {\n      bool m2 = false;\n      group * gh	h = NULL) {\n      bool m2 = false;\n      group * gh	sheet
 both-of-s-lists-share-a-memo-key	css_match_nth.c	    step = (uint32_t)s->id + 16u;	    step = 16u;	match

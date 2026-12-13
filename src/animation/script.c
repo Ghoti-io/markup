@@ -29,6 +29,7 @@
 
 #include <string.h>
 
+#include "../css/cssom_doc_internal.h"
 #include "animation_internal.h"
 #include "world_internal.h"
 
@@ -819,32 +820,14 @@ static bool style_is_display_none(const GMARK_CSS_Registry * reg, const GMARK_CS
 
 /// "Being rendered" for an element ("If, after applying any pending style changes, target is not being rendered"): it has a box, so neither it nor any ancestor has `display: none`; an element with
 /// `display: contents` is rendered (the assumption of the procedure). `*rendered` false for an element the style cannot be made for.
+static bool not_display_none(void * user, const GMARK_CSS_Computed_Style * style) {
+  return !style_is_display_none(user, style);
+}
+
 static GMARK_Anim_Status element_rendered(GMARK_Anim_World * w, const void * element, bool * rendered) {
   *rendered = true;
-  css_core * core = anim_world_core(w);
-  const GMARK_CSS_Element_Interface * iface = core->config.element_interface;
-  const void * e = element;
-  for (size_t guard = 0; e && guard < 1000000; guard++) {
-    GMARK_CSS_Computed_Style * style = NULL;
-    const GMARK_CSS_Status cs = gmark_cssom_document_after_change_style(w->doc, e, NULL, 0, &style);
-    if (cs != GMARK_CSS_OK) {
-      return cs == GMARK_CSS_E_OOM ? GMARK_ANIM_OOM : GMARK_ANIM_INVALID;
-    }
-    const bool none = !style || style_is_display_none(anim_world_registry(w), style);
-    gmark_css_computed_free(style);
-    if (none) {
-      *rendered = false;
-      return GMARK_ANIM_OK;
-    }
-    const void * up = NULL;
-    GMARK_CSS_Element_Result er;
-    memset(&er, 0, sizeof er);
-    if (!iface || gmark_css_element_get_parent(iface, e, &up, &er) != GMARK_CSS_OK) {
-      break;
-    }
-    e = up;
-  }
-  return GMARK_ANIM_OK;
+  const GMARK_CSS_Status cs = css_document_after_change_all(w->doc, element, not_display_none, (void *)anim_world_registry(w), rendered);
+  return cs == GMARK_CSS_OK ? GMARK_ANIM_OK : cs == GMARK_CSS_E_OOM ? GMARK_ANIM_OOM : GMARK_ANIM_INVALID;
 }
 
 GMARK_Anim_Status gmark_anim_world_commit_styles(GMARK_Anim_World * w, const GMARK_Anim_Animation * animation, GMARK_Anim_Style_Values ** out) {

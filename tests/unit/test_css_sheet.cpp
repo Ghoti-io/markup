@@ -1678,3 +1678,41 @@ TEST(CssSheetScope, TheOuterLimitBetweenTheInnerRootAndTheSubjectEndsBoth) {
   EXPECT_EQ(matched(inside), 1u);
   EXPECT_EQ(matched(beyond), 0u) << "the .b is below the .a still, and the .p is past the .a's limit";
 }
+
+/* Hosts in the shadow trees of hosts, each styled by `:host-context()` from its own tree: what an element above answered serves every host below, so the work is the hosts and not their square. */
+TEST(CssSheetIndex, HostContextAsksEachElementAboveOnceForAllTheTreesBelow) {
+  Compiled c(":host-context(.nothing) { color: red } :host-context(.top) { margin-top: 1px }");
+  size_t tested[2] = {0, 0};
+  const int depths[2] = {100, 400};
+  for (int k = 0; k < 2; k++) {
+    Page pg;
+    std::vector<int> hosts = {pg.t.add(0, "div", "", {"top"})};
+    std::vector<int> scopes = {pg.t.attach_shadow(hosts[0])};
+    for (int i = 1; i < depths[k]; i++) {
+      hosts.push_back(pg.t.add_in_shadow(scopes.back(), "div"));
+      scopes.push_back(pg.t.attach_shadow(hosts.back()));
+    }
+    Index ix;
+    for (size_t i = 0; i < scopes.size(); i++) {
+      GMARK_CSS_Sheet_Registration reg;
+      std::memset(&reg, 0, sizeof reg);
+      reg.origin = GMARK_CSS_ORIGIN_AUTHOR;
+      reg.shadow = true;
+      reg.tree_scope = synth::Tree::scope_handle(scopes[i]);
+      reg.parent_scope = i ? synth::Tree::scope_handle(scopes[i - 1]) : nullptr;
+      reg.context = static_cast<uint32_t>(i + 1);
+      GMARK_CSS_Rule_Index_Result r;
+      ASSERT_EQ(gmark_css_rule_index_add_sheet(ix.x, c.s, &reg, &r), GMARK_CSS_OK);
+    }
+    ASSERT_EQ(ix.freeze(), GMARK_CSS_OK);
+    pg.open();
+    for (int h : hosts) {
+      Set set(nullptr);
+      GMARK_CSS_Rule_Index_Result r;
+      ASSERT_EQ(gmark_css_rules_collect(ix.x, pg.ctx, synth::Tree::H(h), nullptr, set.s, nullptr, &r), GMARK_CSS_OK);
+      ASSERT_EQ(gmark_css_candidates_count(set.s), 1u) << "the one under .top and not the one under .nothing";
+    }
+    tested[k] = gmark_css_selector_match_counters(pg.ctx).compounds_tested;
+  }
+  EXPECT_LE(tested[1], tested[0] * 4 + 100) << tested[0] << " then " << tested[1];
+}

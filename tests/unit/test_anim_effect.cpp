@@ -1009,6 +1009,30 @@ TEST(AnimEffectCommit, TheEndpointIsInclusiveAndShorthandsAreLonghands) {
   EXPECT_EQ(gmark_anim_style_values_element(nullptr), nullptr);
 }
 
+/* "Being rendered" asks whether the element or any above it has `display: none`: one pass makes the styles of them all, so a deep element costs its depth and not the square of it. */
+TEST(AnimEffectCommit, TheRenderedCheckOfADeepElementComputesEachStyleOnce) {
+  uint64_t work[2] = {0, 0};
+  const size_t depths[2] = {40, 160};
+  for (int k = 0; k < 2; k++) {
+    std::string html = "<!DOCTYPE html><body>";
+    for (size_t i = 0; i < depths[k]; i++) {
+      html += "<div>";
+    }
+    Ew w(html + "<span id=a>x</span>");
+    w.at(0);
+    Arg a;
+    a.list("opacity", {"0", "1"});
+    GMARK_Anim_Animation * an = w.animate("#a", a, 1000);
+    w.frame();
+    w.at(500);
+    const uint64_t before = w.m.dc().computed_computes;
+    EXPECT_EQ(committed(w.world, an), "opacity: 0.5");
+    work[k] = w.m.dc().computed_computes - before;
+  }
+  EXPECT_LE(work[1], 160u * 8);
+  EXPECT_LE(work[1], work[0] * 6);
+}
+
 /* "Remove from partialEffectStack any animation effects whose animation has a higher composite order than animation": the committed value of the lower animation leaves the higher out; of the higher it includes both. */
 TEST(AnimEffectCommit, TheEffectsAboveTheAnimationAreLeftOut) {
   Ew w(PAGE);
