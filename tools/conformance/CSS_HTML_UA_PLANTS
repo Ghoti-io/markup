@@ -5,7 +5,7 @@ content-inherits-from-the-details	cssom_computed.c	  if (!content) {\n    *out =
 first-summary-is-content	css_element.c	if (st != GMARK_CSS_OK || !earlier) {	if (st != GMARK_CSS_OK) {	details
 every-summary-is-the-first	css_element.c	st = css_element_is_html(iface, e, "summary", &earlier, callback);	st = GMARK_CSS_OK;	details
 modelled-shadow-tree-overridden	css_element.c	if (st != GMARK_CSS_OK || scope) {\n      return st;	if (st != GMARK_CSS_OK) {\n      return st;	details
-hidden-slot-not-seen	cssom_computed.c	if (!none && below) {	if (!none && !below) {	details
+hidden-slot-not-seen	cssom_computed.c	from != s && display_none(from, display);	from == s && display_none(from, display);	details
 transitions-run-under-a-hidden-slot	cssom_computed.c	if (!hidden && i + 1 < n) {	if (!hidden && i + 1 > n) {	transition
 default-summary-never-open	cssom_computed.c	default_summary_block(core, open, &block)	default_summary_block(core, false, &block)	details
 default-summary-does-not-inherit	cssom_computed.c	!marker && parent ? parent : host;	!marker && parent ? parent : NULL;	details

@@ -81,6 +81,15 @@ css_resolved_category css_resolved_lookup(const char * name, size_t length);
 /// The row count of the table, for the tests of the generator.
 size_t css_resolved_row_count(void);
 
+/// The style of a highlight pseudo-element of one element (CSS Pseudo-Elements 4, "Highlight Inheritance"), which the same highlight of every element below inherits from.
+typedef struct css_hl {
+  struct css_hl * next;
+  size_t kind;                        ///< Which highlight pseudo-element (its row in the list of them).
+  size_t length;                      ///< The length of `name`.
+  char * name;                        ///< The argument of `::highlight()` (owned), else NULL.
+  GMARK_CSS_Computed_Style * style;   ///< One count.
+} css_hl;
+
 /// One element's record: its cached style and the computed declarations of it.
 typedef struct css_rec css_rec;
 struct css_rec {
@@ -92,7 +101,20 @@ struct css_rec {
   bool in_fifo;
   struct GMARK_CSSOM_Decl * decls;    ///< The computed declarations of this element, linked through their `comp`.
   struct css_ver * vers;              ///< The value versions of the element and its pseudo-elements (gmark_cssom_document_computed_style_version()); they outlive the cached style.
+  css_hl * highlights;                ///< The highlight pseudo-element styles kept with `style` (or with the element's place in the spine).
+  size_t spine_at;                    ///< One more than the element's place in css_cmps::spine; 0 when it is not in it.
+  /* what was found about the element and its ancestors, so that it is found once: current while `epoch` is css_cmps::epoch */
+  uint64_t epoch;
+  bool connected;                     ///< The top of the element's chain is the document element (false: not known).
+  uint8_t hidden;                     ///< Whether the element's ancestors make no box of it (`display: none`): 0 not known, 1 no, 2 yes.
 };
+
+/// An element of the chain the cache keeps whole, with its style and that of the `::details-content` it gives the element below (each one count; NULL where there is none).
+typedef struct {
+  const void * element;
+  GMARK_CSS_Computed_Style * style;
+  GMARK_CSS_Computed_Style * content;
+} css_held;
 
 /// The state of a computed declaration.
 typedef struct css_comp {
@@ -170,6 +192,12 @@ typedef struct css_cmps {
   GMARK_CSS_Selector_List * details_content;   ///< `::details-content`, parsed at the first element under a `details` (owned); NULL until then.
   css_pass * pass;                    ///< The chain of the computation in progress, or NULL: then the records alone are read.
   bool lossy;                         ///< A cached style was dropped since the cache was last emptied: a cached element's ancestors may be missing.
+  /* The chain from the root to the element read last, kept beside the cache once the cache cannot be relied on to hold the ancestors of an element (`lossy`, or a chain longer than its
+     bound): the next element read is usually a child or a sibling, and costs what is new below the part they share. */
+  css_held * spine;                   ///< `spine[0]` is the root.
+  size_t nspine, spine_cap;
+  bool spine_stale;                   ///< The pair moved in a read made from a callback of another: the outer one still reads the spine, and the next outermost read drops it.
+  uint64_t epoch;                     ///< Advances when what the records know of an element's ancestors (css_rec::connected, ::hidden) stops being so.
   GMARK_CSS_Condition_Call unit_call; ///< The memo of the search for the container of a unit when the conditions object cannot read styles itself (kept apart from `call`, whose answers it could not make).
   css_cq_resolver resolver;           ///< The document's answer to a `cq*` unit (css_computed_cq_begin()).
   uint64_t report_epoch;              ///< Advances when the dependency report is started: every computed declaration computes again, and is then in it.

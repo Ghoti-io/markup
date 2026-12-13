@@ -149,16 +149,17 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_D
  *
  * **Cost.** The cache is filled from the root down: a read of an element finds the nearest cached ancestor, computes the styles below it down to the element and caches each. A walk of the tree
  * parent first therefore costs O(1) amortised for each element (each style is computed once and the read of its parent is a hit), and the first read of an element nothing above it was read for costs
- * the depth of the element. A read after the cache was dropped (see below) starts again. The style of a highlight pseudo-element (`::selection`, `::highlight()`, ...) is not cached: it is made
- * from the root down by every read, and costs the depth of the element times a cascade of the pseudo-element. The style of any other pseudo-element is made from the style of its element, which is cached;
+ * the depth of the element. A read after the cache was dropped (see below) starts again. The style of a highlight pseudo-element (`::selection`, `::highlight()`, ...) inherits from the
+ * same highlight of the parent element, and is kept with the element's style, so a walk of the tree costs one cascade of it for each element too. The style of any other pseudo-element is made from the style of its element, which is cached;
  * a chain costs a cascade for each of its links.
  *
  * **The cache bound.** The cache holds at most GMARK_CSSOM_Config::max_cached_styles styles (default 65,536) and drops the one cached first when it is full (first in, first out: what it holds is a
- * function of the sequence of reads and never of a clock). The answer never depends on the cache; the cost does. In a tree larger than the bound an element evicted before its children were read is
- * made again by each of them, so a bound smaller than the tree makes the parent-first walk cost the depth of the tree for each element instead of O(1): size the bound to the tree. The cache is
+ * function of the sequence of reads and never of a clock). The answer never depends on the cache; the cost does. Once a style has been dropped, or a chain is longer than the bound, the document
+ * also keeps the styles of the element read last and of its ancestors (as many as the element is deep, beyond the bound and not counted in `cached_styles`), so that a walk in tree order still
+ * computes each element once; an order that returns to a subtree whose styles were dropped computes them again, so size the bound to the tree where the order is another. The cache is
  * dropped whole whenever the document, the tree or the compute context moves, and after gmark_cssom_document_containers_changed()
- * (gmark_cssom_document_computed_style_document_version() says when). A read that would evict the ancestors of the element it is computing keeps them until it ends, so that they are still
- * the query containers of what is inside them.
+ * (gmark_cssom_document_computed_style_document_version() says when). The ancestors of the element being computed are never dropped under it, so that they are still the query containers of what
+ * is inside them.
  *
  * **Lifetime.** The style is the caller's until gmark_css_computed_free(). It stays readable after the cache drops it, after the document's compute context is replaced (a change of its
  * `@property` or `@function` rules, gmark_cssom_document_set_compute_context() for a context the document made) and after the document is released; it is then the style of a state that is
