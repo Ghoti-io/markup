@@ -32,12 +32,42 @@
 #include <ghoti.io/markup/css/css_markup.h>
 
 #include "css_internal.h"
+#include "css_markup_internal.h"
+#include "../tree/tree_internal.h"
 
 #define MAX_CACHED_CLASSES 32
 
 typedef const GMARK_Tree_Node Node;
 
-#define DIR_CACHE 64
+/* What one element's inclusive ancestors decide. A question about an ancestor ("the nearest `lang`", "a disabled `fieldset` above") has one answer for every element on the way up to the
+   one that decides it, so each walk writes its answer on all of them and the next walk stops at the first: the questions of all n elements cost n steps, not n times the depth. */
+enum {
+  W_LANG,       ///< The nearest inclusive ancestor with `lang` or `xml:lang` (a Node *; NULL none).
+  W_DIR,        ///< The directionality (1 rtl, 0 ltr).
+  W_EDITABLE,   ///< Editable by the nearest `contenteditable`.
+  W_DISABLED,   ///< Disabled by a `fieldset` above.
+  W_FORM,       ///< The nearest inclusive `form` (a Node *).
+  W_LEGEND,     ///< The first `legend` child of this `fieldset` (a Node *).
+  W_DEFAULT,    ///< The first submit button this `form` owns (a Node *).
+  W_RADIOS,     ///< The checked radio names this `form` (or the document) owns are all in the set.
+  W_KINDS
+};
+
+/// One element's answers. Current only when `epoch` is the adapter's; an older one is a free slot.
+struct walk_ent {
+  Node * node;
+  uint64_t epoch;
+  unsigned known;               ///< Bit `1 << kind` for each answer in `v`.
+  uintptr_t v[W_KINDS];
+};
+
+/// A name that a checked radio button of `top` (a form, or the document for those in none) has. Current only when `epoch` is the adapter's.
+struct radio_ent {
+  Node * top;
+  const char * name;
+  size_t length;
+  uint64_t epoch;
+};
 
 struct GMARK_CSS_Markup_Adapter {
   GMARK_Allocator alloc;
@@ -47,8 +77,10 @@ struct GMARK_CSS_Markup_Adapter {
   GMARK_CSS_Markup_Options opt;
   bool html;
   bool quirks;
-  /* the generation of the document the caches below were filled at: a change of the tree (an attribute, a node moved) empties them, so the adapter answers for the tree as it is */
+  /* the generation of the document the caches below were filled at: a change of the tree (an attribute, a node moved) empties them, so the adapter answers for the tree as it is. The stamp
+     clock moves when a node is made, which may be at the address of one freed since, and which does not move the generation */
   uint64_t gen;
+  uint64_t stamp;
   /* the classes of the element asked about last */
   Node * cnode;
   size_t ccount;
@@ -62,18 +94,15 @@ struct GMARK_CSS_Markup_Adapter {
   size_t pindex;
   Node * cparent;
   size_t cchildren;
-  /* the first submit button of the form asked about last, and the radio group asked about last */
-  Node * dform;
-  Node * dfirst;
-  Node * rscope;
-  const char * rname;
-  size_t rname_len;
-  bool rchecked;
-  /* the auto directionality found for an element */
-  struct dir_ent {
-    Node * node;
-    bool rtl;
-  } dirc[DIR_CACHE];
+  /* the answers of the walks up (struct walk_ent) and the checked radio names (struct radio_ent): open-addressed tables, emptied by moving `epoch` on. Losing one, to a failed allocation,
+     costs time and never changes an answer */
+  struct walk_ent * walks;
+  size_t walk_cap, walk_used;
+  struct radio_ent * radios;
+  size_t radio_cap, radio_used;
+  uint64_t epoch;
+  /// Nodes the walks have visited (css_markup_internal.h).
+  uint64_t steps;
 };
 
 #define NS_HTML GMARK_TREE_NS_HTML
@@ -154,28 +183,132 @@ static bool cb_id(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_String * ou
   return true;
 }
 
-/// The caches of the adapter (the classes of the element asked about last, the first submit button of the form asked about last, the radio group asked about last, the auto
-/// directionality found for an element) are answers about the tree: when the document's generation moved since they were made they are dropped, so that an attribute set or a node
+/// The caches of the adapter are answers about the tree: when the document's generation moved since they were made (or a node was made) they are dropped, so that an attribute set or a node
 /// moved under the adapter is seen by the next question (the CSSOM's `getComputedStyle()` asks the same adapter before and after an edit).
 static void caches_fresh(struct GMARK_CSS_Markup_Adapter * a) {
   const uint64_t g = gmark_tree_document_generation(a->doc);
-  if (g == a->gen) {
+  if (g == a->gen && a->doc->stamp_clock == a->stamp) {
     return;
   }
   a->gen = g;
+  a->stamp = a->doc->stamp_clock;
   a->pnode = NULL;
   a->cparent = NULL;
   a->cnode = NULL;
   a->ccount = 0;
   a->cvalue = NULL;
   a->clen_total = 0;
-  a->dform = NULL;
-  a->dfirst = NULL;
-  a->rscope = NULL;
-  a->rname = NULL;
-  a->rname_len = 0;
-  a->rchecked = false;
-  memset(a->dirc, 0, sizeof a->dirc);
+  a->epoch++;
+  a->walk_used = 0;
+  a->radio_used = 0;
+}
+
+/* ---- the answers of the walks --------------------------------------------------------------------------------------- */
+
+static size_t node_hash(const void * p) {
+  uint64_t x = (uint64_t)(uintptr_t)p;
+  x ^= x >> 33;
+  x *= 0xff51afd7ed558ccdULL;
+  x ^= x >> 33;
+  return (size_t)x;
+}
+
+/// The current entry of `n`, or the free slot it would take; NULL with no table.
+static struct walk_ent * walk_slot(const struct GMARK_CSS_Markup_Adapter * a, const Node * n) {
+  if (!a->walk_cap) {
+    return NULL;
+  }
+  size_t i = node_hash(n) & (a->walk_cap - 1);
+  while (a->walks[i].epoch == a->epoch && a->walks[i].node != n) {
+    i = (i + 1) & (a->walk_cap - 1);
+  }
+  return &a->walks[i];
+}
+
+static bool walk_get(const struct GMARK_CSS_Markup_Adapter * a, const Node * n, unsigned kind, uintptr_t * v) {
+  const struct walk_ent * e = walk_slot(a, n);
+  if (!e || e->epoch != a->epoch || !(e->known & (1u << kind))) {
+    return false;
+  }
+  *v = e->v[kind];
+  return true;
+}
+
+static bool walk_grow(struct GMARK_CSS_Markup_Adapter * a) {
+  const size_t cap = a->walk_cap ? a->walk_cap * 2 : 64;
+  if (cap > SIZE_MAX / sizeof *a->walks) {
+    return false;
+  }
+  struct walk_ent * fresh = gmark_allocator_calloc(&a->alloc, cap, sizeof *fresh);
+  if (!fresh) {
+    return false;
+  }
+  for (size_t i = 0; i < a->walk_cap; i++) {
+    if (a->walks[i].epoch == a->epoch) {
+      size_t at = node_hash(a->walks[i].node) & (cap - 1);
+      while (fresh[at].epoch == a->epoch) {
+        at = (at + 1) & (cap - 1);
+      }
+      fresh[at] = a->walks[i];
+    }
+  }
+  gmark_allocator_free(&a->alloc, a->walks);
+  a->walks = fresh;
+  a->walk_cap = cap;
+  return true;
+}
+
+static void walk_put(struct GMARK_CSS_Markup_Adapter * a, Node * n, unsigned kind, uintptr_t v) {
+  struct walk_ent * e = walk_slot(a, n);
+  if (!e || e->epoch != a->epoch) {
+    /* a new entry: the table is kept at most half full, and without room for it the answer is not kept */
+    if ((a->walk_used + 1) * 2 > a->walk_cap) {
+      if (!walk_grow(a)) {
+        return;
+      }
+      e = walk_slot(a, n);
+    }
+    e->node = n;
+    e->epoch = a->epoch;
+    e->known = 0;
+    a->walk_used++;
+  }
+  e->known |= 1u << kind;
+  e->v[kind] = v;
+}
+
+/// Whether `n` itself decides the answer for what is at and below it, which it then puts in `v`.
+typedef bool (*decide_fn)(struct GMARK_CSS_Markup_Adapter * a, Node * n, uintptr_t * v);
+
+/// The answer of the nearest inclusive ancestor of `start` that decides it, 0 when none does.
+static uintptr_t inherited(struct GMARK_CSS_Markup_Adapter * a, Node * start, unsigned kind, decide_fn decide) {
+  caches_fresh(a);
+  uintptr_t v = 0;
+  if (walk_get(a, start, kind, &v)) {
+    return v;
+  }
+  Node * stop = NULL;
+  for (Node * n = start; is_el(n); n = gmark_tree_node_parent(n)) {
+    a->steps++;
+    if (walk_get(a, n, kind, &v) || decide(a, n, &v)) {
+      stop = n;
+      break;
+    }
+  }
+  if (!stop) {
+    v = 0;
+  }
+  for (Node * n = start; is_el(n); n = gmark_tree_node_parent(n)) {
+    walk_put(a, n, kind, v);
+    if (n == stop) {
+      break;
+    }
+  }
+  return v;
+}
+
+uint64_t css_markup_walk_steps(const GMARK_CSS_Markup_Adapter * a) {
+  return a->steps;
 }
 
 static bool class_space(char c) {
@@ -549,8 +682,35 @@ static bool can_be_disabled(Node * el) {
   return in_ns(el, NS_HTML) && one_of(gmark_tree_element_local_name(el), l, sizeof l / sizeof l[0]);
 }
 
+/// The first `legend` child of a `fieldset`, looked for once: a fieldset has many children and each may ask.
+static Node * first_legend(struct GMARK_CSS_Markup_Adapter * a, Node * fieldset) {
+  uintptr_t v = 0;
+  if (walk_get(a, fieldset, W_LEGEND, &v)) {
+    return (Node *)v;
+  }
+  Node * found = NULL;
+  for (Node * c = gmark_tree_node_first_child(fieldset); c && !found; c = gmark_tree_node_next_sibling(c)) {
+    a->steps++;
+    if (is_el(c) && html_is(c, "legend")) {
+      found = c;
+    }
+  }
+  walk_put(a, fieldset, W_LEGEND, (uintptr_t)found);
+  return found;
+}
+
+/// A disabled `fieldset` disables what is in it but not what is in its first `legend` child.
+static bool decide_disabled(struct GMARK_CSS_Markup_Adapter * a, Node * n, uintptr_t * v) {
+  Node * p = gmark_tree_node_parent(n);
+  if (is_el(p) && html_is(p, "fieldset") && has_attr(p, "disabled") && first_legend(a, p) != n) {
+    *v = 1;
+    return true;
+  }
+  return false;
+}
+
 /// "Actually disabled" (the HTML Standard, 4.10.18.5): the attribute, a disabled `fieldset` ancestor outside its first `legend`, or (an `option`) a disabled `optgroup` parent.
-static bool actually_disabled(Node * el) {
+static bool actually_disabled(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
   if (has_attr(el, "disabled")) {
     return true;
   }
@@ -563,38 +723,27 @@ static bool actually_disabled(Node * el) {
   if (html_is(el, "optgroup")) {
     return false; // only its own attribute disables it
   }
-  Node * child = el;
-  for (Node * p = gmark_tree_node_parent(el); is_el(p); child = p, p = gmark_tree_node_parent(p)) {
-    if (html_is(p, "fieldset") && has_attr(p, "disabled")) {
-      // the first legend child of the fieldset is exempt
-      Node * first_legend = NULL;
-      for (Node * c = gmark_tree_node_first_child(p); c; c = gmark_tree_node_next_sibling(c)) {
-        if (is_el(c) && html_is(c, "legend")) {
-          first_legend = c;
-          break;
-        }
-      }
-      if (child != first_legend) {
-        return true;
-      }
+  return inherited(a, el, W_DISABLED, decide_disabled) != 0;
+}
+
+static bool decide_editable(struct GMARK_CSS_Markup_Adapter * a, Node * n, uintptr_t * v) {
+  (void)a;
+  GMARK_Tree_Attribute at;
+  if (attr(n, "contenteditable", &at)) {
+    if (at.value_length == 0 || lc_eq(at.value, "true") || lc_eq(at.value, "plaintext-only")) {
+      *v = 1;
+      return true;
+    }
+    if (lc_eq(at.value, "false")) {
+      *v = 0;
+      return true;
     }
   }
   return false;
 }
 
-static bool contenteditable(Node * el) {
-  for (Node * p = el; is_el(p); p = gmark_tree_node_parent(p)) {
-    GMARK_Tree_Attribute a;
-    if (attr(p, "contenteditable", &a)) {
-      if (a.value_length == 0 || lc_eq(a.value, "true") || lc_eq(a.value, "plaintext-only")) {
-        return true;
-      }
-      if (lc_eq(a.value, "false")) {
-        return false;
-      }
-    }
-  }
-  return false;
+static bool contenteditable(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
+  return inherited(a, el, W_EDITABLE, decide_editable) != 0;
 }
 
 /// A custom element name (the HTML Standard, 4.13.3 "valid custom element name"), as far as ASCII and the ranges of PCENChar go.
@@ -641,37 +790,100 @@ static bool is_submit_button(Node * el) {
   return false;
 }
 
-/// The form an element belongs to as far as the tree says (the nearest `form` ancestor; the `form` attribute is not followed), or NULL.
-static Node * form_of(Node * el) {
-  for (Node * p = gmark_tree_node_parent(el); is_el(p); p = gmark_tree_node_parent(p)) {
-    if (html_is(p, "form")) {
-      return p;
-    }
+static bool decide_form(struct GMARK_CSS_Markup_Adapter * a, Node * n, uintptr_t * v) {
+  (void)a;
+  if (html_is(n, "form")) {
+    *v = (uintptr_t)n;
+    return true;
   }
-  return NULL;
+  return false;
 }
 
-/// `:default` for a button: it is the first submit button, in tree order, of its form.
+/// The form an element belongs to as far as the tree says (the nearest `form` ancestor; the `form` attribute is not followed), or NULL.
+static Node * form_of(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
+  Node * p = gmark_tree_node_parent(el);
+  return is_el(p) ? (Node *)inherited(a, p, W_FORM, decide_form) : NULL;
+}
+
+/// The next node of what `top` (a form, or the document) owns after `n`: a `form` inside it owns what is in itself, which is passed over.
+static Node * next_owned(struct GMARK_CSS_Markup_Adapter * a, Node * top, Node * n) {
+  a->steps++;
+  return gmark_tree_node_next_in_order(top, n, n != top && is_el(n) && html_is(n, "form"));
+}
+
+/// `:default` for a button: it is the first submit button, in tree order, of its form. A form's is looked for once.
 static bool default_button(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
-  Node * form = form_of(el);
-  if (!form || !is_submit_button(el)) {
+  Node * form = form_of(a, el);
+  if (!form) {
     return false;
   }
   caches_fresh(a);
-  if (a->dform != form) { // the answer for the last form asked about: the buttons of a form ask in a row
-    a->dform = form;
-    a->dfirst = NULL;
-    for (Node * n = gmark_tree_node_next_in_order(form, form, false); n; n = gmark_tree_node_next_in_order(form, n, false)) {
+  uintptr_t v = 0;
+  if (!walk_get(a, form, W_DEFAULT, &v)) {
+    for (Node * n = next_owned(a, form, form); n && !v; n = next_owned(a, form, n)) {
       if (is_submit_button(n)) {
-        a->dfirst = n;
-        break;
+        v = (uintptr_t)n;
       }
     }
+    walk_put(a, form, W_DEFAULT, v);
   }
-  return a->dfirst == el;
+  return (Node *)v == el;
 }
 
-/// `:indeterminate` for a radio button: no radio button of its group (same name, same form or none) is checked. A radio with no name is a group of its own.
+static size_t radio_hash(const Node * top, const char * name, size_t length) {
+  uint64_t h = node_hash(top);
+  for (size_t i = 0; i < length; i++) {
+    h = (h ^ (unsigned char)name[i]) * 0x100000001b3ULL;
+  }
+  return (size_t)h;
+}
+
+/// The current slot of a name, or the free one it would take; NULL with no table.
+static struct radio_ent * radio_slot(const struct GMARK_CSS_Markup_Adapter * a, const Node * top, const char * name, size_t length) {
+  if (!a->radio_cap) {
+    return NULL;
+  }
+  size_t i = radio_hash(top, name, length) & (a->radio_cap - 1);
+  for (;;) {
+    struct radio_ent * e = &a->radios[i];
+    if (e->epoch != a->epoch || (e->top == top && e->length == length && memcmp(e->name, name, length) == 0)) {
+      return e;
+    }
+    i = (i + 1) & (a->radio_cap - 1);
+  }
+}
+
+static bool radio_add(struct GMARK_CSS_Markup_Adapter * a, Node * top, const char * name, size_t length) {
+  if ((a->radio_used + 1) * 2 > a->radio_cap) {
+    const size_t cap = a->radio_cap ? a->radio_cap * 2 : 16;
+    if (cap > SIZE_MAX / sizeof *a->radios) {
+      return false;
+    }
+    struct radio_ent * fresh = gmark_allocator_calloc(&a->alloc, cap, sizeof *fresh);
+    if (!fresh) {
+      return false;
+    }
+    struct radio_ent * old = a->radios;
+    const size_t ocap = a->radio_cap;
+    a->radios = fresh;
+    a->radio_cap = cap;
+    for (size_t i = 0; i < ocap; i++) {
+      if (old[i].epoch == a->epoch) {
+        *radio_slot(a, old[i].top, old[i].name, old[i].length) = old[i];
+      }
+    }
+    gmark_allocator_free(&a->alloc, old);
+  }
+  struct radio_ent * e = radio_slot(a, top, name, length);
+  if (e->epoch != a->epoch) {
+    *e = (struct radio_ent){top, name, length, a->epoch};
+    a->radio_used++;
+  }
+  return true;
+}
+
+/// `:indeterminate` for a radio button: no radio button of its group (same name, same form or none) is checked. A radio with no name is a group of its own. What a form (or the document,
+/// for the radios in none) owns is read once, keeping the names that are checked.
 static bool radio_group_unchecked(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
   GMARK_Tree_Attribute nm;
   if (has_attr(el, "checked")) {
@@ -680,24 +892,24 @@ static bool radio_group_unchecked(struct GMARK_CSS_Markup_Adapter * a, Node * el
   if (!attr(el, "name", &nm) || nm.value_length == 0) {
     return true;
   }
-  Node * form = form_of(el);
+  Node * form = form_of(a, el);
   Node * top = form ? form : gmark_tree_document_root(a->doc);
   caches_fresh(a);
-  if (a->rscope == top && a->rname_len == nm.value_length && memcmp(a->rname, nm.value, nm.value_length) == 0) {
-    return !a->rchecked;
+  uintptr_t scanned = 0;
+  if (walk_get(a, top, W_RADIOS, &scanned) && scanned) {
+    const struct radio_ent * e = radio_slot(a, top, nm.value, nm.value_length);
+    return !e || e->epoch != a->epoch;
   }
-  a->rscope = top;
-  a->rname = nm.value;
-  a->rname_len = nm.value_length;
-  a->rchecked = false;
-  for (Node * n = gmark_tree_node_next_in_order(top, top, false); n && !a->rchecked; n = gmark_tree_node_next_in_order(top, n, false)) {
+  bool checked = false, kept = true;
+  for (Node * n = next_owned(a, top, top); n; n = next_owned(a, top, n)) {
     GMARK_Tree_Attribute o;
-    if (is_el(n) && html_is(n, "input") && strcmp(input_type(n), "radio") == 0 && has_attr(n, "checked") && attr(n, "name", &o) &&
-        o.value_length == nm.value_length && memcmp(o.value, nm.value, nm.value_length) == 0 && form_of(n) == form) {
-      a->rchecked = true;
+    if (is_el(n) && html_is(n, "input") && strcmp(input_type(n), "radio") == 0 && has_attr(n, "checked") && attr(n, "name", &o) && o.value_length) {
+      checked = checked || (o.value_length == nm.value_length && memcmp(o.value, nm.value, nm.value_length) == 0);
+      kept = kept && radio_add(a, top, o.value, o.value_length);
     }
   }
-  return !a->rchecked;
+  walk_put(a, top, W_RADIOS, kept);
+  return !checked;
 }
 
 static uint64_t derive_state(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
@@ -726,7 +938,7 @@ static uint64_t derive_state(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
       st |= GMARK_CSS_STATE_CHECKED | GMARK_CSS_STATE_DEFAULT;
     }
     if (can_be_disabled(el)) {
-      st |= actually_disabled(el) ? GMARK_CSS_STATE_DISABLED : GMARK_CSS_STATE_ENABLED;
+      st |= actually_disabled(a, el) ? GMARK_CSS_STATE_DISABLED : GMARK_CSS_STATE_ENABLED;
     }
     const bool requirable = (input && !(strcmp(type, "hidden") == 0 || strcmp(type, "range") == 0 || strcmp(type, "color") == 0 || strcmp(type, "submit") == 0 ||
                                  strcmp(type, "image") == 0 || strcmp(type, "reset") == 0 || strcmp(type, "button") == 0)) ||
@@ -736,9 +948,9 @@ static uint64_t derive_state(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
     }
     bool rw = false;
     if ((input && text_like(type)) || strcmp(local, "textarea") == 0) {
-      rw = !has_attr(el, "readonly") && !(can_be_disabled(el) && actually_disabled(el));
+      rw = !has_attr(el, "readonly") && !(can_be_disabled(el) && actually_disabled(a, el));
     }
-    else if (contenteditable(el)) {
+    else if (contenteditable(a, el)) {
       rw = true;
     }
     st |= rw ? GMARK_CSS_STATE_READ_WRITE : GMARK_CSS_STATE_READ_ONLY;
@@ -827,17 +1039,25 @@ static uint64_t cb_pseudo_state(void * user, GMARK_CSS_Element_Handle h, const G
 
 /* ---- language and direction ---------------------------------------------------------------------------------------- */
 
-static bool cb_lang(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_String * out) {
-  (void)user;
-  for (Node * p = h; is_el(p); p = gmark_tree_node_parent(p)) {
-    GMARK_Tree_Attribute a;
-    if (attr(p, "lang", &a) || gmark_tree_element_get_attribute(p, GMARK_TREE_NS_XML, "lang", &a)) {
-      out->data = a.value;
-      out->length = a.value_length;
-      return true;
-    }
+static bool decide_lang(struct GMARK_CSS_Markup_Adapter * a, Node * n, uintptr_t * v) {
+  (void)a;
+  GMARK_Tree_Attribute at;
+  if (attr(n, "lang", &at) || gmark_tree_element_get_attribute(n, GMARK_TREE_NS_XML, "lang", &at)) {
+    *v = (uintptr_t)n;
+    return true;
   }
   return false;
+}
+
+static bool cb_lang(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_String * out) {
+  Node * p = (Node *)inherited(user, (Node *)h, W_LANG, decide_lang);
+  GMARK_Tree_Attribute a;
+  if (!p || !(attr(p, "lang", &a) || gmark_tree_element_get_attribute(p, GMARK_TREE_NS_XML, "lang", &a))) {
+    return false;
+  }
+  out->data = a.value;
+  out->length = a.value_length;
+  return true;
 }
 
 /// The code point at the start of `s` (UTF-8), with its length; 0xFFFD for a byte that is not.
@@ -865,7 +1085,7 @@ static uint32_t decode(const unsigned char * s, size_t n, size_t * len) {
 
 /// The first strong character of the text below `el`, as the HTML Standard's "auto directionality" finds it: -1 none, 0 ltr, 1 rtl. Elements with a `dir` attribute
 /// of their own, `bdi`, `script`, `style` and `textarea` are skipped with what is in them.
-static int strong_below(Node * el) {
+static int strong_below(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
   Node * n = el;
   bool descend = true;
   for (;;) {
@@ -873,6 +1093,7 @@ static int strong_below(Node * el) {
     if (!n) {
       return -1;
     }
+    a->steps++;
     descend = true;
     const GMARK_Tree_Kind k = gmark_tree_node_kind(n);
     if (k == GMARK_TREE_KIND_ELEMENT) {
@@ -903,13 +1124,8 @@ static int strong_below(Node * el) {
 }
 
 /// The auto directionality of `p` (1 rtl, 0 ltr), found once for each element: the scan reads the text below it, so asking it for every child of a `dir=auto` parent would read
-/// the parent's text once for each child. A direct-mapped cache of the answers; it lives as long as the adapter, which is why the document must not change under it.
+/// the parent's text once for each child.
 static int auto_dir(struct GMARK_CSS_Markup_Adapter * a, Node * p, bool input_value) {
-  caches_fresh(a);
-  struct dir_ent * ent = &a->dirc[((uintptr_t)p >> 4) % DIR_CACHE];
-  if (ent->node == p) {
-    return ent->rtl;
-  }
   int strong = -1;
   if (input_value) {
     GMARK_Tree_Attribute v;
@@ -923,11 +1139,9 @@ static int auto_dir(struct GMARK_CSS_Markup_Adapter * a, Node * p, bool input_va
     }
   }
   else {
-    strong = strong_below(p);
+    strong = strong_below(a, p);
   }
-  ent->node = p;
-  ent->rtl = strong == 1;
-  return ent->rtl;
+  return strong == 1;
 }
 
 static bool input_takes_auto(Node * p) {
@@ -943,32 +1157,38 @@ static bool input_takes_auto(Node * p) {
 
 /// The HTML Standard's directionality of an element: its own `dir` when ltr or rtl; auto when `dir=auto`, or for a `bdi` without a valid `dir`, from the first strong
 /// character of its text (of the value, for a text input); ltr for a telephone input without a valid `dir`; otherwise its parent's, and ltr at the top.
-static GMARK_CSS_Direction cb_direction(void * user, GMARK_CSS_Element_Handle h) {
-  struct GMARK_CSS_Markup_Adapter * a = user;
-  for (Node * p = h; is_el(p); p = gmark_tree_node_parent(p)) {
-    if (!in_ns(p, NS_HTML)) {
-      continue;
-    }
-    GMARK_Tree_Attribute d;
-    const bool has = attr(p, "dir", &d);
-    if (has && lc_eq(d.value, "ltr")) {
-      return GMARK_CSS_DIRECTION_LTR;
-    }
-    if (has && lc_eq(d.value, "rtl")) {
-      return GMARK_CSS_DIRECTION_RTL;
-    }
-    const bool is_auto = has && lc_eq(d.value, "auto");
-    if (is_auto || strcmp(gmark_tree_element_local_name(p), "bdi") == 0) {
-      return auto_dir(a, p, is_auto && input_takes_auto(p)) ? GMARK_CSS_DIRECTION_RTL : GMARK_CSS_DIRECTION_LTR;
-    }
-    if (input_takes_auto(p)) {
-      GMARK_Tree_Attribute t;
-      if (attr(p, "type", &t) && lc_eq(t.value, "tel")) {
-        return GMARK_CSS_DIRECTION_LTR;
-      }
+static bool decide_direction(struct GMARK_CSS_Markup_Adapter * a, Node * p, uintptr_t * v) {
+  if (!in_ns(p, NS_HTML)) {
+    return false;
+  }
+  GMARK_Tree_Attribute d;
+  const bool has = attr(p, "dir", &d);
+  if (has && lc_eq(d.value, "ltr")) {
+    *v = 0;
+    return true;
+  }
+  if (has && lc_eq(d.value, "rtl")) {
+    *v = 1;
+    return true;
+  }
+  const bool is_auto = has && lc_eq(d.value, "auto");
+  if (is_auto || strcmp(gmark_tree_element_local_name(p), "bdi") == 0) {
+    *v = (uintptr_t)auto_dir(a, p, is_auto && input_takes_auto(p));
+    return true;
+  }
+  if (input_takes_auto(p)) {
+    GMARK_Tree_Attribute t;
+    if (attr(p, "type", &t) && lc_eq(t.value, "tel")) {
+      *v = 0;
+      return true;
     }
   }
-  return GMARK_CSS_DIRECTION_LTR;
+  return false;
+}
+
+static GMARK_CSS_Direction cb_direction(void * user, GMARK_CSS_Element_Handle h) {
+  /* kept for every element on the way, so an `auto` parent's text is read once and not once for each child */
+  return inherited(user, (Node *)h, W_DIR, decide_direction) ? GMARK_CSS_DIRECTION_RTL : GMARK_CSS_DIRECTION_LTR;
 }
 
 /* ---- the adapter ---------------------------------------------------------------------------------------------------- */
@@ -993,6 +1213,12 @@ GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * docume
   a->opt = o;
   a->doc = document;
   a->gen = gmark_tree_document_generation(document);
+  a->stamp = document->stamp_clock;
+  a->epoch = 1; /* a zeroed slot is of no epoch */
+  if (!walk_grow(a)) { /* made here, where a failure can be said: what is grown later is done without if there is no memory for it */
+    gmark_allocator_free(&alloc, a);
+    return GMARK_CSS_E_OOM;
+  }
   Node * de = gmark_tree_document_element(document);
   switch (o.kind) {
   case GMARK_CSS_MARKUP_HTML: a->html = true; break;
@@ -1041,6 +1267,8 @@ void gmark_css_markup_adapter_free(GMARK_CSS_Markup_Adapter * a) {
     return;
   }
   GMARK_Allocator al = a->alloc;
+  gmark_allocator_free(&al, a->walks);
+  gmark_allocator_free(&al, a->radios);
   gmark_allocator_free(&al, a);
 }
 

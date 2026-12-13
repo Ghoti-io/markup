@@ -87,9 +87,12 @@ typedef struct {
 /**
  * @brief Make an adapter over a document.
  *
- * @param document The document. Not NULL; it must outlive the adapter and not change while the adapter, or a match context made from it, is in use (the adapter keeps the answers of its last class, direction, default-button and radio-group lookups).
+ * @param document The document. Not NULL; it must outlive the adapter and not change while a call that reads it is running (the adapter keeps what it has found about the classes, ancestors, directionality, forms and radio groups of the elements it was asked about, and drops it when the document's generation moves).
  * @param options NULL for the defaults.
  * @param out Receives the adapter. Not NULL.
+ * The adapter remembers what it has found above a node. Where there is no memory to remember more, it finds the answer again each time: the answers are the same, the work
+ * may then grow with the depth, and nothing reports it, the callbacks having no way to.
+ *
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM.
  */
 GMARK_API GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * document, const GMARK_CSS_Markup_Options * options,

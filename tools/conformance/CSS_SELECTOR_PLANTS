@@ -70,16 +70,17 @@ scope-root-memo-is-dropped	css_rule_index.c	  if (w->ctx->status == GMARK_CSS_OK
 multi-root-query-ignores-a-stop	../tree/tree_query.c	c && st == GMARK_CSS_OK && e.status == GMARK_CSS_OK && !e.stopped;	c && st == GMARK_CSS_OK && e.status == GMARK_CSS_OK;	match
 compounds-are-unbounded	css_selector_parse.c	if (p->compounds.len - cbase >= p->max_compounds) {	if (0 && p->compounds.len - cbase >= p->max_compounds) {	selector
 nth-of-type-scans-for-the-type	css_match_nth.c	for (size_t h = t.hash & (nslots - 1);; h = (h + 1) & (nslots - 1)) {	for (size_t h = 0;; h = (h + 1) & (nslots - 1)) {	match-cost
-dir-auto-is-read-for-each-child	css_markup.c	  if (ent->node == p) {\n    return ent->rtl;\n  }	  if (0) {\n    return ent->rtl;\n  }	match
+dir-auto-is-read-for-each-child	css_markup.c	  if (!e || e->epoch != a->epoch || !(e->known & (1u << kind))) {	  if (kind == W_DIR || !e || e->epoch != a->epoch || !(e->known & (1u << kind))) {	match
 dir-unknown-word-matches-ltr	css_match.c	    if (!ltr && !rtl) {\n      return false; // valid, and matches nothing\n    }		match
-bdi-is-not-auto	css_markup.c	strcmp(gmark_tree_element_local_name(p), "bdi") == 0) {\n      return auto_dir	0) {\n      return auto_dir	match
+bdi-is-not-auto	css_markup.c	strcmp(gmark_tree_element_local_name(p), "bdi") == 0) {	0) {	match
 xhtml-read-as-xml-is-html	css_markup.c	 && !gmark_tree_document_parsed_as_xml(document)		match
 of-needs-white-space-before-it	css_selector_parse.c	css_sel_ieq(v[i].value.data, v[i].value.length, "of", 2)) {	css_sel_ieq(v[i].value.data, v[i].value.length, "of", 2) && is_ws(&v[i - 1])) {	match
 long-attribute-names-are-not-folded	css_match.c	  if (name.length >= sizeof small) { // a name of any length is folded: the buffer is as long as the name	  if (name.length >= sizeof small) {\n    return match_attribute_named(ctx, s, e, name, html);\n  }\n  if (0) {	match
 single-compound-selectors-are-memoized	css_match.c	  if (cx->compound_count == 1) {\n    // a selector of one compound	  if (0) {\n    // a selector of one compound	match-cost
 collect-accepts-another-folding	css_rule_index.c	  if (ctx->opt.html_document != x->opt.html_document || ctx->opt.quirks != x->opt.quirks) {	  if (0) {	sheet
-submit-button-is-never-default	css_markup.c	  return a->dfirst == el;	  return false;	match
-radio-groups-are-never-indeterminate	css_markup.c	  return !a->rchecked;\n}\n\nstatic uint64_t derive_state	  return false;\n}\n\nstatic uint64_t derive_state	match
+submit-button-is-never-default	css_markup.c	  return (Node *)v == el;	  return false;	match
+radio-groups-are-never-indeterminate	css_markup.c	  return !checked;	  return false;	match
+radio-groups-are-never-indeterminate	css_markup.c	    return !e || e->epoch != a->epoch;	    return false;	match
 sheet-part-rules-need-a-shadow-sheet	css_rule_index.c	x->has_part && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {\n    for (El h	x->has_shadow && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {\n    for (El h	sheet
 sheet-a-slot-in-a-slot-is-slotted	css_rule_index.c	css_match_is_shadow_slot(ctx, element) ? NULL : ctx->iface.assigned_slot(ctx->iface.user, element); slot	ctx->iface.assigned_slot(ctx->iface.user, element); slot	sheet
 sheet-the-host-climb-crosses-a-shadow-boundary	css_match.c	  if (is_featureless_host(ctx, e)) {\n    return NULL;	  if (p && is_featureless_host(ctx, e)) {\n    return NULL;	sheet
