@@ -35,7 +35,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
 PROGRAMS = {"walks": "test_css_markup_walks.cpp", "computed": "test_cssom_computed_depth.cpp", "tree": "test_tree_depth_memo.cpp",
-            "sheet": "test_css_sheet.cpp"}
+            "sheet": "test_css_sheet.cpp",
+            "version": "test_cssom_computed_version.cpp", "cmap": "test_css_custom_map.cpp"}
 
 
 LIMIT = 120

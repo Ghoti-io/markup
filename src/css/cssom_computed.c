@@ -2932,10 +2932,9 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
   }
   unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH];
   if (st == GMARK_CSS_OK && style) {
-    st = gmark_css_computed_hash(style, hash);
-    if (st == GMARK_CSS_OK) {
-      st = css_style_fold_assumed(style, hash);
-    }
+    size_t digested = 0;
+    st = css_style_version_hash(style, hash, &digested);
+    core->counters.computed_version_digests += digested;
   }
   if (st == GMARK_CSS_OK) {
     css_rec * r = style ? rec_get(core, cs, element) : rec_find(cs, element);

@@ -1064,6 +1064,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/css_creg.c \
 	src/css/css_dump.c \
 	src/css/css_custom.c \
+	src/css/css_digest.c \
 	src/css/css_easing.c \
 	src/css/css_element.c \
 	src/css/css_function.c \

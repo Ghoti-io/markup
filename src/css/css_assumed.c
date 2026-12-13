@@ -129,13 +129,7 @@ uint32_t gmark_css_computed_assumed_any(const GMARK_CSS_Computed_Style * style) 
     mask |= style->assumed[i];
   }
   if (style->custom_marked) {
-    const size_t count = gmark_css_computed_custom_count(style);
-    for (size_t i = 0; i < count; i++) {
-      const GMARK_CSS_Custom_Value * value = NULL;
-      if (gmark_css_computed_custom_at(style, i, NULL, &value) && value) {
-        mask |= value->assumed;
-      }
-    }
+    mask |= css_style_custom_assumed(style);
   }
   return mask;
 }
@@ -158,13 +152,5 @@ GMARK_CSS_Status css_style_fold_assumed(const GMARK_CSS_Computed_Style * style, 
     }
   }
   ok = ok && fold_number(&ctx, 0) && fold_number(&ctx, style->used_color_assumed) && fold_number(&ctx, style->custom_absent_assumed);
-  const size_t count = ok && style->custom_marked ? gmark_css_computed_custom_count(style) : 0;
-  for (size_t i = 0; ok && i < count; i++) {
-    GMARK_CSS_String name;
-    const GMARK_CSS_Custom_Value * value = NULL;
-    if (gmark_css_computed_custom_at(style, i, &name, &value) && value && value->assumed) {
-      ok = fold_number(&ctx, name.length) && gsec_sha256_update(&ctx, name.data, name.length) == GSEC_OK && fold_number(&ctx, value->assumed);
-    }
-  }
   return ok && gsec_sha256_final(&ctx, hash) == GSEC_OK ? GMARK_CSS_OK : GMARK_CSS_E_INTERNAL;
 }

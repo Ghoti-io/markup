@@ -81,7 +81,7 @@ static GMARK_Tree_Status flat_write(void * user, const char * data, size_t n) {
   return GMARK_TREE_OK;
 }
 
-static GMARK_CSS_Status dump_to(const GMARK_CSS_Computed_Style * style, const GMARK_Tree_Sink * sink) {
+static GMARK_CSS_Status dump_to(const GMARK_CSS_Computed_Style * style, const GMARK_Tree_Sink * sink, bool with_customs) {
   GMARK_Allocator a = style->alloc;
   size_t count = 0;
   for (size_t i = 0; i < style->n; i++) {
@@ -122,7 +122,7 @@ static GMARK_CSS_Status dump_to(const GMARK_CSS_Computed_Style * style, const GM
       st = put(sink, clamp, sizeof clamp - 1);
     }
   }
-  const size_t customs = gmark_css_computed_custom_count(style);
+  const size_t customs = with_customs ? gmark_css_computed_custom_count(style) : 0;
   size_t pi = 0, ci = 0;
   GMARK_CSS_String cname = {NULL, 0};
   const GMARK_CSS_Custom_Value * cvalue = NULL;
@@ -177,7 +177,7 @@ GMARK_CSS_Status gmark_css_computed_dump(const GMARK_CSS_Computed_Style * style,
   if (!style || !sink || !sink->write) {
     return GMARK_CSS_E_INVALID;
   }
-  return dump_to(style, sink);
+  return dump_to(style, sink, true);
 }
 
 typedef struct {
@@ -207,7 +207,7 @@ GMARK_CSS_Status gmark_css_computed_hash(const GMARK_CSS_Computed_Style * style,
   memset(&sink, 0, sizeof sink);
   sink.user = &h;
   sink.write = hash_write;
-  const GMARK_CSS_Status st = dump_to(style, &sink);
+  const GMARK_CSS_Status st = dump_to(style, &sink, true);
   if (st != GMARK_CSS_OK) {
     return st == GMARK_CSS_E_WRITE ? GMARK_CSS_E_INTERNAL : st;
   }
@@ -215,4 +215,40 @@ GMARK_CSS_Status gmark_css_computed_hash(const GMARK_CSS_Computed_Style * style,
     return GMARK_CSS_E_INTERNAL;
   }
   return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_style_version_hash(const GMARK_CSS_Computed_Style * style, unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH], size_t * work) {
+  GMARK_CSS_Status st = css_digest_ready();
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  css_digest customs;
+  st = css_style_custom_digest(style, &customs, work);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  hasher h;
+  h.failed = false;
+  if (gsec_sha256_init(&h.ctx) != GSEC_OK) {
+    return GMARK_CSS_E_INTERNAL;
+  }
+  GMARK_Tree_Sink sink;
+  memset(&sink, 0, sizeof sink);
+  sink.user = &h;
+  sink.write = hash_write;
+  st = dump_to(style, &sink, false);
+  if (st != GMARK_CSS_OK) {
+    return st == GMARK_CSS_E_WRITE ? GMARK_CSS_E_INTERNAL : st;
+  }
+  unsigned char tail[8 + 4 * CSS_DIGEST_LANES];
+  for (int i = 0; i < 8; i++) {
+    tail[i] = (unsigned char)((uint64_t)customs.n >> (56 - 8 * i));
+  }
+  for (int i = 0; i < 4 * CSS_DIGEST_LANES; i++) {
+    tail[8 + i] = (unsigned char)(customs.lane[i / 4] >> (24 - 8 * (i % 4)));
+  }
+  if (gsec_sha256_update(&h.ctx, tail, sizeof tail) != GSEC_OK || gsec_sha256_final(&h.ctx, hash) != GSEC_OK) {
+    return GMARK_CSS_E_INTERNAL;
+  }
+  return css_style_fold_assumed(style, hash);
 }

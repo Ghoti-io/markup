@@ -15,3 +15,7 @@ scope_past_the_host	css/css_rule_index.c	      hosted = up != NULL;	      hosted
 scope_placements_confused	css/css_rule_index.c	p->uid = gcu_atomic_size_fetch_add(&placement_counter, 1) + 1;	p->uid = 1 + 0 * gcu_atomic_size_fetch_add(&placement_counter, 1);	sheet
 depth_not_kept	tree/tree_document.c	  doc->depth_node = asked;\n	  doc->depth_node = NULL;\n	tree
 depth_survives_a_move	tree/tree_document.c	  node->next = NULL;\n  parent->doc->depth_node = NULL;	  node->next = NULL;	tree
+version_digests_not_kept	css/css_digest.c	  gcu_atomic_int_store(&cache->state, KEPT);	  gcu_atomic_int_store(&cache->state, EMPTY);	computed,cmap
+version_without_the_customs	css/css_dump.c	    tail[8 + i] = (unsigned char)(customs.lane[i / 4] >> (24 - 8 * (i % 4)));	    tail[8 + i] = 0;	version
+# (the powers in css_digest_append() are not planted: with each name once and in order, a sum without them differs for the same inputs; they are against collisions chosen on purpose)
+digest_without_a_part	css/css_cmap.c	      css_digest_append(out, &tail);	      (void)out;	cmap

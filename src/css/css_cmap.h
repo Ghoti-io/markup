@@ -43,6 +43,8 @@
 #include <ghoti.io/markup/css/css_custom.h>
 #include <ghoti.io/markup/macros.h>
 
+#include "css_digest.h"
+
 #include <stdbool.h>
 #include <stdint.h>
 #include <stddef.h>
@@ -80,6 +82,19 @@ bool css_cmap_at(const css_cmap * map, size_t index, const char ** name, size_t 
 /// `work` (may be NULL) is increased by the nodes read and the nodes made.
 GMARK_CSS_Status css_cmap_set(const GMARK_Allocator * alloc, css_cmap * map, const char * name, size_t length, GMARK_CSS_Custom_Value * value, uint64_t seed,
     css_cmap ** out, size_t * work);
+
+/**
+ * Append to `digest` the entries of the names with a value that are `first` to `last - 1` in the order of the names (css_digest.h): the same for every map that holds those entries, whatever its
+ * shape. A node keeps the digest of its subtree, so maps that share nodes digest them once: a map made from another by setting names costs what is new in it. `work` (may be NULL) is increased
+ * by the nodes and values digested. css_digest_ready() must have succeeded. GMARK_CSS_OK, GMARK_CSS_E_OOM, GMARK_CSS_E_LIMIT_DEPTH or GMARK_CSS_E_INTERNAL.
+ */
+GMARK_CSS_Status css_cmap_digest(const css_cmap * map, size_t first, size_t last, css_digest * digest, size_t * work);
+
+/// The marks of assumed metrics (GMARK_CSS_Assumed_Metric) of the values of those same entries. Each node keeps the union of its subtree's.
+uint16_t css_cmap_assumed(const css_cmap * map, size_t first, size_t last);
+
+/// The digest of one entry, a name and its value: what css_cmap_digest() appends for it.
+GMARK_CSS_Status css_custom_entry_digest(const char * name, size_t length, const GMARK_CSS_Custom_Value * value, css_digest * out, size_t * work);
 
 #ifdef __cplusplus
 }

@@ -279,4 +279,98 @@ TEST(CssCustomMap, AnAllocationThatFailsLeavesTheMapAsItWasAndLeaksNothing) {
   }
 }
 
+/* ---- the digest (css_digest.h) --------------------------------------------------------------------------- */
+
+css_cmap * set_seeded(css_cmap * base, const std::string & name, const std::string & text, uint64_t seed) {
+  GMARK_CSS_Custom_Value * v = text.empty() ? nullptr : value_of(text);
+  css_cmap * out = nullptr;
+  EXPECT_EQ(css_cmap_set(gmark_allocator_default(), base, name.data(), name.size(), v, seed, &out, nullptr), GMARK_CSS_OK);
+  gmark_css_custom_value_free(v);
+  css_cmap_release(base);
+  return out;
+}
+
+/// The digest of the names `first` to `last - 1` made one entry at a time, with nothing kept: what the map's must be.
+css_digest one_at_a_time(css_cmap * m, size_t first, size_t last) {
+  css_digest out;
+  memset(&out, 0, sizeof out);
+  for (size_t i = first; i < last && i < css_cmap_count(m); i++) {
+    const char * n = nullptr;
+    size_t l = 0;
+    const GMARK_CSS_Custom_Value * v = nullptr;
+    EXPECT_TRUE(css_cmap_at(m, i, &n, &l, &v));
+    css_digest one;
+    EXPECT_EQ(css_custom_entry_digest(n, l, v, &one, nullptr), GMARK_CSS_OK);
+    css_digest_append(&out, &one);
+  }
+  return out;
+}
+
+bool same(const css_digest & a, const css_digest & b) {
+  return a.n == b.n && memcmp(a.lane, b.lane, sizeof a.lane) == 0;
+}
+
+css_digest digest_of(css_cmap * m, size_t first, size_t last, size_t * work = nullptr) {
+  css_digest out;
+  memset(&out, 0, sizeof out);
+  EXPECT_EQ(css_cmap_digest(m, first, last, &out, work), GMARK_CSS_OK);
+  return out;
+}
+
+TEST(CssCustomMapDigest, IsOfTheEntriesAndNotOfTheShapeOfTheMapOrOfWhatIsHidden) {
+  ASSERT_EQ(css_digest_ready(), GMARK_CSS_OK);
+  std::vector<std::string> names;
+  for (int i = 0; i < 300; i++) {
+    names.push_back("--n" + std::to_string(i * 7919 % 1000));
+  }
+  Map forward, backward, hidden;
+  for (size_t i = 0; i < names.size(); i++) {
+    forward.m = set_seeded(forward.m, names[i], "v" + names[i], 1);
+    backward.m = set_seeded(backward.m, names[names.size() - 1 - i], "v" + names[names.size() - 1 - i], 99999);
+    hidden.m = set_seeded(hidden.m, names[i], "w", 7);
+    hidden.m = set_seeded(hidden.m, "--gone" + std::to_string(i), "x", 7);
+  }
+  for (size_t i = 0; i < names.size(); i++) {
+    hidden.m = set_seeded(hidden.m, "--gone" + std::to_string(i), "", 7);
+    hidden.m = set_seeded(hidden.m, names[i], "v" + names[i], 7);
+  }
+  const size_t n = css_cmap_count(forward.m);
+  const css_digest want = one_at_a_time(forward.m, 0, n);
+  EXPECT_TRUE(same(digest_of(forward.m, 0, n), want));
+  EXPECT_TRUE(same(digest_of(backward.m, 0, n), want));
+  EXPECT_TRUE(same(digest_of(hidden.m, 0, n), want));
+  for (size_t first = 0; first <= n; first += 37) {
+    for (size_t last = first; last <= n; last += 53) {
+      ASSERT_TRUE(same(digest_of(hidden.m, first, last), one_at_a_time(forward.m, first, last))) << first << " " << last;
+    }
+  }
+  /* one value, one name or one entry the less, and two values that changed places: all differ */
+  Map value(set_seeded(css_cmap_retain(forward.m), names[5], "other", 1));
+  Map less(set_seeded(css_cmap_retain(forward.m), names[5], "", 1));
+  Map swapped(set_seeded(set_seeded(css_cmap_retain(forward.m), names[5], "v" + names[6], 1), names[6], "v" + names[5], 1));
+  EXPECT_FALSE(same(digest_of(value.m, 0, n), want));
+  EXPECT_FALSE(same(digest_of(less.m, 0, n - 1), want));
+  EXPECT_FALSE(same(digest_of(swapped.m, 0, n), want));
+  /* a line break in a value is the white space it is, as in the dump */
+  Map a(set(nullptr, "--w", "a b")), b(set(nullptr, "--w", "a\nb"));
+  EXPECT_TRUE(same(digest_of(a.m, 0, 1), digest_of(b.m, 0, 1)));
+}
+
+TEST(CssCustomMapDigest, AMapMadeFromAnotherDigestsOnlyWhatIsNewInIt) {
+  ASSERT_EQ(css_digest_ready(), GMARK_CSS_OK);
+  Map m;
+  for (int i = 0; i < 4000; i++) {
+    m.m = set_seeded(m.m, "--n" + std::to_string(i), "v", 5);
+  }
+  size_t work = 0;
+  (void)digest_of(m.m, 0, 4000, &work);
+  EXPECT_GE(work, 8000u) << "every node and every value, once";
+  work = 0;
+  (void)digest_of(m.m, 0, 4000, &work);
+  EXPECT_EQ(work, 0u);
+  m.m = set_seeded(m.m, "--last", "v", 5);
+  (void)digest_of(m.m, 0, 4001, &work);
+  EXPECT_LE(work, 80u) << "the path to the new name, and its value";
+}
+
 } // namespace

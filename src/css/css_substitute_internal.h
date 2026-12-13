@@ -29,6 +29,7 @@
 #ifndef GHOTI_IO_GMARK_SRC_CSS_CSS_SUBSTITUTE_INTERNAL_H
 #define GHOTI_IO_GMARK_SRC_CSS_CSS_SUBSTITUTE_INTERNAL_H
 
+#include "css_digest.h"
 #include <ghoti.io/cutil/atomic.h>
 #include <ghoti.io/markup/macros.h>
 
@@ -46,6 +47,7 @@ struct GMARK_CSS_Custom_Value {
   GMARK_Allocator alloc;
   css_rope * rope;          ///< Never NULL: the empty value is a rope of no bytes.
   uint16_t assumed;         ///< The assumed metrics (GMARK_CSS_Assumed_Metric) behind the value. Set before the value is shared, never after.
+  css_digest_cache hash;    ///< The SHA-256 of the value's text and marks, once a version of a style has asked for it.
 };
 
 /// A value around a rope (retained). NULL when memory ran out.

@@ -26,6 +26,8 @@
 
 #include "../cssom_computed_test_support.h"
 
+#include <set>
+
 namespace {
 
 using namespace cc;
@@ -139,6 +141,32 @@ TEST(CssomComputedDepth, TheAnswersAreThoseOfAnUnboundedCache) {
       EXPECT_EQ(got, want) << bound;
     }
   }
+}
+
+/* The version of a style hashes what it has not hashed for another: a chain that declares one new custom property a level gives the element at depth i all i of them, and they are digested once
+ * each (with the part of the map each element remakes), not once for every element below. */
+TEST(CssomComputedDepth, TheVersionsOfAChainThatDeclaresACustomPropertyALevelDigestEachOnce) {
+  uint64_t work[2] = {0, 0};
+  const size_t depths[2] = {100, 400};
+  for (int k = 0; k < 2; k++) {
+    std::string html = "<!DOCTYPE html><body>";
+    for (size_t i = 0; i < depths[k]; i++) {
+      html += "<div style='--p" + std::to_string(i) + ":" + std::to_string(i) + "'>";
+    }
+    Cs m(html);
+    std::set<uint64_t> versions;
+    for (GMARK_Tree_Node * e : m.page->all("div")) {
+      uint64_t v = 0;
+      ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), gmark_css_markup_handle(e), nullptr, 0, &v), GMARK_CSS_OK);
+      versions.insert(v);
+    }
+    EXPECT_EQ(versions.size(), depths[k]);
+    work[k] = m.dc().computed_version_digests;
+  }
+  EXPECT_GT(work[0], 100u);
+  /* a value and the path of its name, about twice the logarithm of the names: some 6,000 for 400 names, where each element digesting all it has would be 80,000. The map's shape is made from a
+     random seed, so the bound is between the two and no ratio of the counts is asked */
+  EXPECT_LE(work[1], 400u * 40);
 }
 
 /* The roots of most `@scope` rules are found once for the elements of a tree. A limit written `:scope > x` makes each ancestor be tried in turn instead, so adding one that matches nothing

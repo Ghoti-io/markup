@@ -28,6 +28,8 @@
 
 #include <ghoti.io/markup/css/css_custom.h>
 
+#include <ghoti.io/security/sha256.h>
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,6 +46,7 @@ GMARK_CSS_Custom_Value * css_cval_new(const GMARK_Allocator * alloc, css_rope * 
   gcu_atomic_int_init(&v->refs, 1);
   v->alloc = *alloc;
   v->rope = css_rope_retain(rope);
+  css_digest_cache_init(&v->hash);
   return v;
 }
 
@@ -557,6 +560,142 @@ static bool raw_at(const GMARK_CSS_Computed_Style * style, size_t index, GMARK_C
     name->length = length;
   }
   return true;
+}
+
+/* ---- the digest of a style's custom properties (css_digest.h) ------------------------------------------ */
+
+/* The text of a value as the dump writes it: a line break is the white space it is. */
+static GMARK_Tree_Status hash_text(void * user, const char * data, size_t n) {
+  GSEC_Sha256 * ctx = user;
+  char buf[256];
+  while (n) {
+    const size_t m = n < sizeof buf ? n : sizeof buf;
+    for (size_t i = 0; i < m; i++) {
+      buf[i] = data[i] == '\n' || data[i] == '\r' || data[i] == '\f' ? ' ' : data[i];
+    }
+    if (gsec_sha256_update(ctx, buf, m) != GSEC_OK) {
+      return GMARK_TREE_E_OOM;
+    }
+    data += m;
+    n -= m;
+  }
+  return GMARK_TREE_OK;
+}
+
+/// The SHA-256 of the marks and the text of a value, made once and kept in it (values are shared by every style that inherits them).
+static GMARK_CSS_Status value_hash(const GMARK_CSS_Custom_Value * value, uint32_t words[CSS_DIGEST_LANES], size_t * work) {
+  if (css_digest_cache_get(&value->hash, words)) {
+    return GMARK_CSS_OK;
+  }
+  GSEC_Sha256 ctx;
+  const unsigned char marks[2] = {(unsigned char)(value->assumed >> 8), (unsigned char)value->assumed};
+  if (gsec_sha256_init(&ctx) != GSEC_OK || gsec_sha256_update(&ctx, marks, sizeof marks) != GSEC_OK) {
+    return GMARK_CSS_E_INTERNAL;
+  }
+  GMARK_Tree_Sink sink;
+  memset(&sink, 0, sizeof sink);
+  sink.user = &ctx;
+  sink.write = hash_text;
+  const GMARK_CSS_Status st = gmark_css_custom_value_write(value, &sink);
+  if (st != GMARK_CSS_OK) {
+    return st == GMARK_CSS_E_WRITE ? GMARK_CSS_E_INTERNAL : st;
+  }
+  unsigned char hash[GSEC_SHA256_DIGEST_LEN];
+  if (gsec_sha256_final(&ctx, hash) != GSEC_OK) {
+    return GMARK_CSS_E_INTERNAL;
+  }
+  for (int i = 0; i < CSS_DIGEST_LANES; i++) {
+    const unsigned char * b = hash + 4 * i;
+    words[i] = (uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3];
+  }
+  css_digest_cache_put((css_digest_cache *)&value->hash, words);
+  if (work) {
+    (*work)++;
+  }
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_custom_entry_digest(const char * name, size_t length, const GMARK_CSS_Custom_Value * value, css_digest * out, size_t * work) {
+  uint32_t words[CSS_DIGEST_LANES];
+  const GMARK_CSS_Status st = value_hash(value, words, work);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  unsigned char size[8];
+  for (int i = 0; i < 8; i++) {
+    size[i] = (unsigned char)((uint64_t)length >> (56 - 8 * i));
+  }
+  unsigned char bytes[4 * CSS_DIGEST_LANES];
+  for (int i = 0; i < 4 * CSS_DIGEST_LANES; i++) {
+    bytes[i] = (unsigned char)(words[i / 4] >> (24 - 8 * (i % 4)));
+  }
+  GSEC_Sha256 ctx;
+  unsigned char hash[GSEC_SHA256_DIGEST_LEN];
+  if (gsec_sha256_init(&ctx) != GSEC_OK || gsec_sha256_update(&ctx, size, sizeof size) != GSEC_OK || gsec_sha256_update(&ctx, name, length) != GSEC_OK ||
+      gsec_sha256_update(&ctx, bytes, sizeof bytes) != GSEC_OK || gsec_sha256_final(&ctx, hash) != GSEC_OK) {
+    return GMARK_CSS_E_INTERNAL;
+  }
+  css_digest_entry(hash, out);
+  return GMARK_CSS_OK;
+}
+
+/// Where the private properties are among the names of the map alone: `*lo` to `*hi - 1`.
+static void private_in_map(const GMARK_CSS_Computed_Style * style, size_t * lo, size_t * hi) {
+  static const char first[] = "--" CSS_PRIV_MARK;
+  static const char last[] = "--\xF4\x8F\xBF\xBE";
+  *lo = css_cmap_rank(style->custom, first, sizeof first - 1);
+  *hi = css_cmap_rank(style->custom, last, sizeof first - 1);
+}
+
+/// The names of the map that are `first` to `last - 1`, without the private ones.
+static GMARK_CSS_Status map_digest(const GMARK_CSS_Computed_Style * style, size_t first, size_t last, size_t lo, size_t hi, css_digest * digest, size_t * work) {
+  GMARK_CSS_Status st = css_cmap_digest(style->custom, first, last < lo ? last : lo, digest, work);
+  if (st == GMARK_CSS_OK) {
+    st = css_cmap_digest(style->custom, first > hi ? first : hi, last, digest, work);
+  }
+  return st;
+}
+
+GMARK_CSS_Status css_style_custom_digest(const GMARK_CSS_Computed_Style * style, css_digest * out, size_t * work) {
+  memset(out, 0, sizeof *out);
+  size_t lo = 0, hi = 0;
+  private_in_map(style, &lo, &hi);
+  size_t at = 0; /* the names of the map before this one are in */
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  /* the registered values are apart, in the order of their names; each goes between the names of the map before and after it */
+  for (size_t i = 0; st == GMARK_CSS_OK && style->regvals && i < style->cc->nregs; i++) {
+    const GMARK_CSS_Custom_Value * value = style->regvals->v[i];
+    const css_creg * c = style->cc->regs[i].creg;
+    if (!value || css_priv_hidden(c->name, c->name_len)) {
+      continue;
+    }
+    const size_t before = css_cmap_rank(style->custom, c->name, c->name_len);
+    st = map_digest(style, at, before, lo, hi, out, work);
+    at = before;
+    css_digest one;
+    if (st == GMARK_CSS_OK) {
+      st = css_custom_entry_digest(c->name, c->name_len, value, &one, work);
+    }
+    if (st == GMARK_CSS_OK) {
+      css_digest_append(out, &one);
+    }
+  }
+  if (st == GMARK_CSS_OK) {
+    st = map_digest(style, at, css_cmap_count(style->custom), lo, hi, out, work);
+  }
+  return st;
+}
+
+uint16_t css_style_custom_assumed(const GMARK_CSS_Computed_Style * style) {
+  size_t lo = 0, hi = 0;
+  private_in_map(style, &lo, &hi);
+  uint16_t mask = (uint16_t)(css_cmap_assumed(style->custom, 0, lo) | css_cmap_assumed(style->custom, hi, css_cmap_count(style->custom)));
+  for (size_t i = 0; style->regvals && i < style->cc->nregs; i++) {
+    if (style->regvals->v[i] && !css_priv_hidden(style->cc->regs[i].creg->name, style->cc->regs[i].creg->name_len)) {
+      mask |= style->regvals->v[i]->assumed;
+    }
+  }
+  return mask;
 }
 
 size_t gmark_css_computed_custom_count(const GMARK_CSS_Computed_Style * style) {

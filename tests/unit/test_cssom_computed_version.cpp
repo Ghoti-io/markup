@@ -448,4 +448,44 @@ TEST(CssomComputedVersion, EveryAllocationOfAVersionAndOfAStyleIsFailedInTurn) {
   }
 }
 
+/* The custom properties are not hashed anew for each element, but by parts that styles share; the version is of the value all the same, whatever shape the map of them has: a name hidden
+ * again is as one never set, and a context made anew (whose map is balanced by another seed) changes nothing. */
+TEST(CssomComputedVersion, ACustomPropertyAboveMovesTheVersionsBelowAndOnlyAChangeOfTheValueDoes) {
+  std::string top = "--x:1";
+  for (int i = 0; i < 40; i++) {
+    top += ";--k" + std::to_string(i) + ":" + std::to_string(i);
+  }
+  Vs v("<!DOCTYPE html><html><head><style id=s>div{color:red}</style></head><body><div id=p style='" + top + "'><div id=m><span id=a>a</span></div></div></body></html>", 0, nullptr, false);
+  const uint64_t first = v.version("#a");
+  const uint64_t top_first = v.version("#p");
+  set_attr(v.m.el("#p"), "style", top + ";--x:2");
+  ASSERT_EQ(v.m.sync(), GMARK_CSS_OK);
+  const uint64_t changed = v.version("#a");
+  EXPECT_NE(changed, first);
+  EXPECT_NE(v.version("#p"), top_first);
+  set_attr(v.m.el("#p"), "style", top);
+  ASSERT_EQ(v.m.sync(), GMARK_CSS_OK);
+  const uint64_t back = v.version("#a");
+  EXPECT_NE(back, changed);
+  EXPECT_NE(back, first) << "versions are never given twice";
+  /* a name declared above and hidden again on the element is not in its value: the map holds it, hidden */
+  set_attr(v.m.el("#p"), "style", top + ";--gone:1");
+  set_attr(v.m.el("#m"), "style", "--gone:initial");
+  ASSERT_EQ(v.m.sync(), GMARK_CSS_OK);
+  EXPECT_EQ(v.version("#a"), back);
+  EXPECT_NE(v.version("#p"), top_first);
+  /* a registration moves the values out of the map into the registered ones, and a rule rebuilds the context: the values are the same */
+  GMARK_CSSOM_Sheet * sheet = v.m.sheet(v.m.el("#s"));
+  ASSERT_NE(sheet, nullptr);
+  const char * const rule = "@property --k7 { syntax: \"*\"; inherits: true }";
+  ASSERT_EQ(gmark_cssom_sheet_insert_rule(sheet, rule, std::strlen(rule), 0, nullptr, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(v.version("#a"), back);
+  EXPECT_GT(v.m.dc().property_registrations, 0u);
+  /* and the value of a registered one is of the value too */
+  set_attr(v.m.el("#p"), "style", top + ";--gone:1;--k7:seven");
+  ASSERT_EQ(v.m.sync(), GMARK_CSS_OK);
+  EXPECT_NE(v.version("#a"), back);
+  gmark_cssom_sheet_release(sheet);
+}
+
 }  // namespace

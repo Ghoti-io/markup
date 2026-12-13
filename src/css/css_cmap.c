@@ -26,6 +26,7 @@
  */
 
 #include "css_cmap.h"
+#include "css_substitute_internal.h"
 
 #include <ghoti.io/cutil/atomic.h>
 
@@ -45,6 +46,8 @@ struct css_cmap {
   GMARK_CSS_Custom_Value * value;  ///< Retained; NULL for a name that is hidden.
   size_t live;                  ///< Names with a value in this subtree.
   uint32_t priority;
+  uint16_t assumed;             ///< The marks of the values of this subtree.
+  css_digest_cache digest;      ///< The digest of this subtree's entries, once asked for.
 };
 
 /// The priority of a name: a keyed hash (the key is the context's seed, which an author of a stylesheet does not know), so that no choice of names makes the
@@ -237,6 +240,8 @@ static css_cmap * make(const GMARK_Allocator * alloc, const char * name, size_t 
   n->value = value ? gmark_css_custom_value_retain(value) : NULL;
   n->live = (value ? 1 : 0) + (left ? left->live : 0) + (right ? right->live : 0);
   n->priority = priority;
+  n->assumed = (uint16_t)((value ? value->assumed : 0) | (left ? left->assumed : 0) | (right ? right->assumed : 0));
+  css_digest_cache_init(&n->digest);
   return n;
 }
 
@@ -318,4 +323,98 @@ GMARK_CSS_Status css_cmap_set(const GMARK_Allocator * alloc, css_cmap * map, con
     *work += 2 * steps; /* the path read, and the path made again */
   }
   return GMARK_CSS_OK;
+}
+
+static GMARK_CSS_Status subtree_digest(const css_cmap * map, css_digest * out, size_t * work, size_t depth) {
+  memset(out, 0, sizeof *out);
+  if (!map) {
+    return GMARK_CSS_OK;
+  }
+  out->n = map->live;
+  if (css_digest_cache_get(&map->digest, out->lane)) {
+    return GMARK_CSS_OK;
+  }
+  if (depth == PATH_MAX_DEPTH) {
+    return GMARK_CSS_E_LIMIT_DEPTH;
+  }
+  GMARK_CSS_Status st = subtree_digest(map->left, out, work, depth + 1);
+  if (st == GMARK_CSS_OK && map->value) {
+    css_digest one;
+    st = css_custom_entry_digest(map->name, map->length, map->value, &one, work);
+    if (st == GMARK_CSS_OK) {
+      css_digest_append(out, &one);
+    }
+  }
+  if (st == GMARK_CSS_OK && map->right) {
+    css_digest tail;
+    st = subtree_digest(map->right, &tail, work, depth + 1);
+    if (st == GMARK_CSS_OK) {
+      css_digest_append(out, &tail);
+    }
+  }
+  if (st == GMARK_CSS_OK) {
+    css_digest_cache_put((css_digest_cache *)&map->digest, out->lane);
+    if (work) {
+      (*work)++;
+    }
+  }
+  return st;
+}
+
+static GMARK_CSS_Status range_digest(const css_cmap * map, size_t first, size_t last, css_digest * digest, size_t * work, size_t depth) {
+  if (!map || first >= last || first >= map->live) {
+    return GMARK_CSS_OK;
+  }
+  if (first == 0 && last >= map->live) {
+    css_digest all;
+    const GMARK_CSS_Status st = subtree_digest(map, &all, work, depth);
+    if (st == GMARK_CSS_OK) {
+      css_digest_append(digest, &all);
+    }
+    return st;
+  }
+  if (depth == PATH_MAX_DEPTH) {
+    return GMARK_CSS_E_LIMIT_DEPTH;
+  }
+  const size_t left = map->left ? map->left->live : 0;
+  GMARK_CSS_Status st = range_digest(map->left, first, last < left ? last : left, digest, work, depth + 1);
+  if (st == GMARK_CSS_OK && map->value && first <= left && left < last) {
+    css_digest one;
+    st = css_custom_entry_digest(map->name, map->length, map->value, &one, work);
+    if (st == GMARK_CSS_OK) {
+      css_digest_append(digest, &one);
+    }
+  }
+  const size_t below = left + (map->value ? 1 : 0);
+  if (st == GMARK_CSS_OK && last > below) {
+    st = range_digest(map->right, first > below ? first - below : 0, last - below, digest, work, depth + 1);
+  }
+  return st;
+}
+
+GMARK_CSS_Status css_cmap_digest(const css_cmap * map, size_t first, size_t last, css_digest * digest, size_t * work) {
+  return range_digest(map, first, last, digest, work, 0);
+}
+
+static uint16_t range_assumed(const css_cmap * map, size_t first, size_t last, size_t depth) {
+  if (!map || !map->assumed || first >= last || first >= map->live || depth == PATH_MAX_DEPTH) {
+    return 0;
+  }
+  if (first == 0 && last >= map->live) {
+    return map->assumed;
+  }
+  const size_t left = map->left ? map->left->live : 0;
+  uint16_t mask = range_assumed(map->left, first, last < left ? last : left, depth + 1);
+  if (map->value && first <= left && left < last) {
+    mask |= map->value->assumed;
+  }
+  const size_t below = left + (map->value ? 1 : 0);
+  if (last > below) {
+    mask |= range_assumed(map->right, first > below ? first - below : 0, last - below, depth + 1);
+  }
+  return mask;
+}
+
+uint16_t css_cmap_assumed(const css_cmap * map, size_t first, size_t last) {
+  return range_assumed(map, first, last, 0);
 }

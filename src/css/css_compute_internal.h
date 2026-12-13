@@ -406,8 +406,19 @@ bool css_style_set_assumed(GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_
 /// The marks behind what a font metric of the style's font is asked with, other than its size.
 uint16_t css_style_font_assumed(const GMARK_CSS_Computed_Style * style);
 
-/// Make the hash of a style's value (gmark_css_computed_hash()) a hash of the value and its marks: unchanged for a style with none. What the version of a computed style is compared by.
+/// Fold the marks of the properties into a hash of a style's value: unchanged for a style with none. The marks of the custom properties are in their digest.
 GMARK_CSS_Status css_style_fold_assumed(const GMARK_CSS_Computed_Style * style, unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH]);
+
+/// The digest (css_digest.h) of the custom properties gmark_css_computed_custom_at() lists, in its order. A name and value are digested once for the styles that share them (css_cmap.h), so a
+/// style costs what it declares, not what it inherits. `work` (may be NULL) is increased by what was digested.
+GMARK_CSS_Status css_style_custom_digest(const GMARK_CSS_Computed_Style * style, css_digest * out, size_t * work);
+
+/// The union of the marks of those same values.
+uint16_t css_style_custom_assumed(const GMARK_CSS_Computed_Style * style);
+
+/// What the version of a document's computed style is compared by: a hash of the value (what gmark_css_computed_dump() writes) and the marks of assumed metrics, made in the work of what the
+/// style does not share with a style hashed before. Only comparable within one process.
+GMARK_CSS_Status css_style_version_hash(const GMARK_CSS_Computed_Style * style, unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH], size_t * work);
 
 /// Whether anything of the style may carry a mark; a style for which this is false has none.
 bool css_style_may_be_assumed(const GMARK_CSS_Computed_Style * style);

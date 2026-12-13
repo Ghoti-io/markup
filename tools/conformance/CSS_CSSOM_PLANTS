@@ -629,7 +629,7 @@ assumed-mark-not-inherited	css_compute.c	    st->assumed |= css_style_assumed(st
 assumed-mark-of-the-root-font-size-lost	css_compute.c	s->root.size_assumed = css_style_assumed(s, cc->pid[CSS_P_FONT_SIZE]);	s->root.size_assumed = 0;	assumed
 assumed-mark-not-read-through-var	css_substitute.c	sub->st->assumed |= v ? v->assumed : sub->st->style->custom_absent_assumed;	(void)sub;\n  (void)v;	assumed
 assumed-mark-dropped-by-a-block-copy	css_block.c	      c->items[c->count - 1].assumed = it->assumed;\n		assumed
-assumed-mark-leaves-the-version-alone	cssom_computed.c	st = css_style_fold_assumed(style, hash);	(void)hash;	computedversion
+assumed-mark-leaves-the-version-alone	css_dump.c	return css_style_fold_assumed(style, hash);	return GMARK_CSS_OK;	computedversion
 media-normal-line-height-not-asked	css_media_eval.c	if (e->normal_line_height && e->normal_line_height(e->user, &q, &v)) {	if (0 && e->normal_line_height && e->normal_line_height(e->user, &q, &v)) {	assumed
 nested-pseudo-inherits-from-the-element	cssom_computed.c	      st = compute_one(core, cs, index, element, originating, pseudo, out);	      st = compute_one(core, cs, index, element, of_element, pseudo, out);	computedversion
 nested-pseudo-refused-by-the-cached-style	cssom_computed.c	good = good && links >= 1 && links <= (chains ? PSEUDO_CHAIN_MAX : 1u);	good = good && links >= 1 && links <= (chains && 0 ? PSEUDO_CHAIN_MAX : 1u);	computedversion
