@@ -81,12 +81,13 @@ typedef enum {
   GMARK_CSS_ORIGIN_USER_AGENT = 0, ///< The user agent's default style sheet.
   GMARK_CSS_ORIGIN_USER,           ///< The user's style sheets.
   GMARK_CSS_ORIGIN_AUTHOR,         ///< The author's style sheets, style attributes and presentational hints.
+  GMARK_CSS_ORIGIN_POSITION_FALLBACK, ///< The declarations of the position option a layout chose (Anchor Positioning 1, the Position Fallback Origin: css_style.h, GMARK_CSS_Position_Option). Never important; `revert` reverts as from the author origin.
   GMARK_CSS_ORIGIN_ANIMATION,      ///< The keyframe declarations of a running animation (the caller interpolates them).
   GMARK_CSS_ORIGIN_TRANSITION,     ///< The declarations of a running transition.
   GMARK_CSS_ORIGIN_COUNT           ///< The number of origins; not one.
 } GMARK_CSS_Origin;
 
-/** @brief The name of an origin ("user-agent", "user", "author", "animation", "transition"); NULL for a value that is not one. Static. */
+/** @brief The name of an origin ("user-agent", "user", "author", "position-fallback", "animation", "transition"); NULL for a value that is not one. Static. */
 GMARK_API const char * gmark_css_origin_name(GMARK_CSS_Origin origin);
 
 /** @brief A cascade layer of a registry. 0 is none: the declaration is **unlayered**, in the implicit final layer of its origin. */

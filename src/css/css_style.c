@@ -25,6 +25,7 @@
  * The computed-style call (css_style.h): the element's attributes and the caller's declaration lists, cascaded and computed.
  */
 
+#include "css_position_try_internal.h"
 #include "css_anim_internal.h"
 #include "css_cascade_internal.h"
 #include "css_compute_internal.h"
@@ -34,6 +35,7 @@
 #include "css_html_ua_internal.h"
 #include "css_match_internal.h"
 
+#include <ghoti.io/markup/css/css_atrule.h>
 #include <ghoti.io/markup/css/css_presentation.h>
 #include <ghoti.io/markup/css/css_style.h>
 
@@ -483,7 +485,7 @@ static GMARK_CSS_Status highlight_color_for(const GMARK_CSS_Compute_Context * cc
   if (st == GMARK_CSS_OK) {
     GMARK_CSS_Compute_Result res;
     memset(&res, 0, sizeof res);
-    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, true, origin && origin->quirks, &made, &res);
+    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, true, origin && origin->quirks, &made, &res, NULL);
   }
   gmark_css_block_free(tmp);
   if (st == GMARK_CSS_OK) {
@@ -694,6 +696,36 @@ static GMARK_CSS_Status add_ua_prose(void * user, const char * property, const c
   return st == GMARK_CSS_OK ? st : fail_cascade(b, st, &cr);
 }
 
+/// The declarations of a position option, in the position fallback origin: the `@position-try` rule's, or the one `position-area`.
+static GMARK_CSS_Status add_position_option(build * b, const GMARK_CSS_Position_Option * option) {
+  GMARK_CSS_Cascade_Entry keys;
+  memset(&keys, 0, sizeof keys);
+  keys.origin = GMARK_CSS_ORIGIN_POSITION_FALLBACK;
+  keys.context = option->rule_context;
+  GMARK_CSS_Property_Options po;
+  memset(&po, 0, sizeof po);
+  po.allocator = &b->cc->alloc;
+  po.quirks = b->options->quirks;
+  GMARK_CSS_Property_Outcome outcome;
+  GMARK_CSS_Cascade_Result cr;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  if (option->position_area) {
+    st = gmark_css_candidates_add_text(b->set, &keys, "position-area", 13, option->position_area, option->position_area_length, &po, &outcome, &cr);
+    if (st == GMARK_CSS_OK && outcome == GMARK_CSS_PROP_RESULT_INVALID) {
+      return fail(b, GMARK_CSS_E_INVALID, "position-area", 13, "the position option's position-area is not a <position-area>");
+    }
+  }
+  const size_t n = option->rule ? gmark_css_atrule_descriptor_count(option->rule) : 0;
+  for (size_t i = 0; st == GMARK_CSS_OK && i < n; i++) {
+    GMARK_CSS_Atrule_Descriptor d;
+    if (gmark_css_atrule_descriptor_at(option->rule, i, &d) && d.property) {
+      keys.declaration = (uint32_t)i;
+      st = gmark_css_candidates_add_text(b->set, &keys, d.name, d.name_length, d.text.data ? d.text.data : "", d.text.length, &po, &outcome, &cr);
+    }
+  }
+  return st == GMARK_CSS_OK ? st : fail_cascade(b, st, &cr);
+}
+
 static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, const GMARK_CSS_Computed_Style * parent,
     const GMARK_CSS_Style_Entry * entries, size_t count, bool * early) {
   const GMARK_CSS_Compute_Context * context = b->cc;
@@ -774,6 +806,9 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
       keys.names_context = element_tree_context(options, iface, element);
       st = add_list(b, &keys, value.data, value.length, options->style_attribute_offset, GMARK_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE, 0);
     }
+  }
+  if (st == GMARK_CSS_OK && options->position_option) {
+    st = add_position_option(b, options->position_option);
   }
   for (size_t i = 0; st == GMARK_CSS_OK && i < count; i++) {
     GMARK_CSS_Cascade_Entry keys = entries[i].keys;
@@ -948,7 +983,7 @@ static GMARK_CSS_Status style_add_picks(const GMARK_CSS_Compute_Context * contex
 
 static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_Computed_Style * parent_style, const GMARK_CSS_Style_Entry * entries, size_t count, const GMARK_CSS_Style_Options * options,
-    style_picks * picks, bool final, bool * again, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+    style_picks * picks, bool final, bool * again, const css_try * try_, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
   *again = false;
   if (result) {
     memset(result, 0, sizeof *result);
@@ -1026,6 +1061,13 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
       css_block_set_tree_context(block, block_tree_context(options, iface, element));
     }
   }
+  if (st == GMARK_CSS_OK && try_ && try_->source) {
+    /* the flipped values of a try tactic, in the place of the position fallback origin: before the animations, which win over it and take their underlying values from it */
+    st = css_try_apply(context, try_, cascaded, block);
+    if (st != GMARK_CSS_OK) {
+      fail(&b, st, NULL, 0, "the try tactic could not be executed");
+    }
+  }
   css_anim_untimed untimed, applied_by_animation;
   memset(&untimed, 0, sizeof untimed);
   memset(&applied_by_animation, 0, sizeof applied_by_animation);
@@ -1074,7 +1116,8 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
   if (st == GMARK_CSS_OK) {
     const size_t before = b.work;
     GMARK_CSS_Compute_Result cres;
-    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, css_pseudo_queries_originating(options->pseudo, iface, element), options->pseudo != NULL, css_style_options_quirks(options), &style, &cres);
+    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, css_pseudo_queries_originating(options->pseudo, iface, element), options->pseudo != NULL, css_style_options_quirks(options), &style, &cres,
+        try_ && !try_->source ? try_ : NULL);
     if (result) {
       *result = cres;
       result->work += before;
@@ -1139,9 +1182,9 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
   return GMARK_CSS_OK;
 }
 
-GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
+static GMARK_CSS_Status style_compute_once(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_Computed_Style * parent_style, const GMARK_CSS_Style_Entry * entries, size_t count, const GMARK_CSS_Style_Options * options,
-    GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+    const css_try * try_, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
   style_picks picks;
   memset(&picks, 0, sizeof picks);
   GMARK_CSS_Status st;
@@ -1176,7 +1219,7 @@ GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * conte
   GMARK_CSS_Computed_Style ** target = frame.ci && out ? &held : out;
   for (unsigned pass = 1;; pass++) {
     bool again = false;
-    st = style_compute_pass(context, element, parent_style, entries, count, options, &picks, pass >= MAX_ROLL_PASSES, &again, target, result);
+    st = style_compute_pass(context, element, parent_style, entries, count, options, &picks, pass >= MAX_ROLL_PASSES, &again, try_, target, result);
     if (st != GMARK_CSS_OK || !again) {
       break;
     }
@@ -1200,6 +1243,47 @@ GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * conte
     GMARK_Allocator a = context->alloc;
     gmark_allocator_free(&a, picks.v);
   }
+  return st;
+}
+
+static GMARK_CSS_Status invalid_option(GMARK_CSS_Compute_Result * result, const char * detail) {
+  if (result) {
+    memset(result, 0, sizeof *result);
+    result->status = GMARK_CSS_E_INVALID;
+    result->message = gmark_css_status_string(GMARK_CSS_E_INVALID);
+    result->detail = detail;
+  }
+  return GMARK_CSS_E_INVALID;
+}
+
+GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
+    const GMARK_CSS_Computed_Style * parent_style, const GMARK_CSS_Style_Entry * entries, size_t count, const GMARK_CSS_Style_Options * options,
+    GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+  const GMARK_CSS_Position_Option * option = options ? options->position_option : NULL;
+  if (!option) {
+    return style_compute_once(context, element, parent_style, entries, count, options, NULL, out, result);
+  }
+  if ((option->tactic_count && !option->tactics) || (option->position_area && (option->rule || option->tactic_count))) {
+    return invalid_option(result, "a position option with tactics and no list of them, or with a position-area and a rule or a tactic");
+  }
+  if (!option->tactic_count) {
+    return style_compute_once(context, element, parent_style, entries, count, options, NULL, out, result);
+  }
+  css_try try_;
+  if (css_try_compose(&try_, option->tactics, option->tactic_count, &option->containing_flow) != GMARK_CSS_OK) {
+    return invalid_option(result, "a try tactic is not one");
+  }
+  /* the specified values the tactic moves are the element's with the rule applied and no animation or transition; the option made of them is then applied to the element as it is */
+  GMARK_CSS_Style_Options base = *options;
+  base.animation = NULL;
+  base.transitions = NULL;
+  GMARK_CSS_Computed_Style * source = NULL;
+  GMARK_CSS_Status st = style_compute_once(context, element, parent_style, entries, count, &base, &try_, &source, result);
+  if (st == GMARK_CSS_OK) {
+    try_.source = source;
+    st = style_compute_once(context, element, parent_style, entries, count, options, &try_, out, result);
+  }
+  gmark_css_computed_free(source);
   return st;
 }
 

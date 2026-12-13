@@ -97,7 +97,7 @@ The criteria, in descending order of precedence, are Cascade 5, section 6.1 (wit
 
 | # | Criterion | Normal declarations | Important declarations |
 |---|---|---|---|
-| 1 | origin and importance | transition, important user agent, important user, important author, animation, normal author, presentational hint, normal user, normal user agent | (the same list) |
+| 1 | origin and importance | transition, important user agent, important user, important author, animation, position fallback, normal author, presentational hint, normal user, normal user agent | (the same list) |
 | 2 | context (`context`: 0 is the outermost shadow tree) | the outer context wins | the inner context wins |
 | 3 | element-attached (`element_attached`, a `style` attribute) | attached over style rules | attached over style rules |
 | 4 | layer (`layer`) | the later layer; unlayered declarations are last | the earlier layer |
@@ -141,10 +141,11 @@ or finds again, statements included: the occurrences a style sheet that keeps it
 
 `revert`, `revert-layer` and `revert-rule` never reach the computed-value layer; the cascade resolves them.
 
-- `revert` rolls back to the cascaded value of the earlier **origin**: from an author declaration (the animation and transition origins included) as if no
+- `revert` rolls back to the cascaded value of the earlier **origin**: from an author declaration (the position fallback, animation and transition origins included) as if no
   author declaration were specified, from a user declaration as if no author or user declaration were, and from a user-agent declaration it is `unset`.
 - `revert-layer` rolls back "as if no rules were specified in the current cascade layer, or between its normal and important levels in the cascade". For
-  important element-attached styles it only reverts the element-attached styles and the intervening animation origin; the animation origin is its own layer.
+  important element-attached styles it only reverts the element-attached styles and the intervening animation origin; the animation origin is its own layer,
+  as is the position fallback origin (the declarations of the position option a layout chose, `GMARK_CSS_Position_Option`, never `!important`).
 - `revert-rule` rolls back as if the style rule the declaration is in were not there: every declaration of that rule, normal and important alike.
 - Importance does not change what a keyword rolls back to: a normal and an `!important` `revert-layer` both roll back to the declarations below the
   layer's normal level, so the important declarations of later layers, and the normal ones of later layers, other contexts and the unlayered styles, that lie

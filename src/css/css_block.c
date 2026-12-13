@@ -599,6 +599,28 @@ void css_block_mark_assumed_since(GMARK_CSS_Declaration_Block * block, size_t ma
   }
 }
 
+void css_block_mark_last_computed(GMARK_CSS_Declaration_Block * block) {
+  if (block && block->count) {
+    block->items[block->count - 1].computed = true;
+  }
+}
+
+bool css_block_item_computed(const GMARK_CSS_Declaration_Block * block, size_t index) {
+  if (!block || index >= block->live) {
+    return false;
+  }
+  if (block->live == block->count) {
+    return block->items[index].computed;
+  }
+  size_t seen = 0;
+  for (size_t i = 0; i < block->count; i++) {
+    if (!block->items[i].dead && seen++ == index) {
+      return block->items[i].computed;
+    }
+  }
+  return false;
+}
+
 uint16_t css_block_item_assumed(const GMARK_CSS_Declaration_Block * block, size_t index) {
   if (!block || index >= block->live) {
     return 0;
@@ -1261,6 +1283,7 @@ GMARK_CSS_Status gmark_css_block_clone(const GMARK_CSS_Declaration_Block * block
       /* the marks of a sampled value stay with it: the transitions of an element are declared in a copy of the block its animations made */
       c->items[c->count - 1].tainted = it->tainted;
       c->items[c->count - 1].assumed = it->assumed;
+      c->items[c->count - 1].computed = it->computed;
     }
   }
   c->tree_context = block->tree_context;

@@ -2281,3 +2281,256 @@ TEST(CssomComputed, APredefinedCounterStyleNameIsLowercasedAndAnyOtherIsKept) {
   cc::Decl d = m.computed("#b", "::before");
   EXPECT_EQ(cc::get(d.d, "content"), "counter(a, upper-alpha) counters(b, \".\", disc) counter(c, Bar)");
 }
+
+/* ---- position options (css-anchor-position-1, "Applying Position Fallback") ------------------------------------------------------------------------------------------------ */
+
+namespace {
+
+std::string of(const GMARK_CSS_Computed_Style * style, const char * property) {
+  if (!style) {
+    return "<no style>";
+  }
+  const GMARK_CSS_Value * v = gmark_css_computed_root(style, gmark_css_registry_find_property(R(), property, std::strlen(property)));
+  if (!v) {
+    return "<no value>";
+  }
+  GMARK_CSS_Serialize_Options so;
+  std::memset(&so, 0, sizeof so);
+  so.numbers = GMARK_CSS_NUMBERS_CSSOM;
+  char * text = nullptr;
+  size_t length = 0;
+  if (gmark_css_serialize_value_buffer(v, &so, &text, &length) != GMARK_CSS_OK) {
+    return "<not serialized>";
+  }
+  std::string out(text, length);
+  gmark_css_serialize_buffer_free(&so, text);
+  return out;
+}
+
+std::string all_of(const GMARK_CSS_Computed_Style * style, std::initializer_list<const char *> properties) {
+  std::string out;
+  for (const char * p : properties) {
+    out += std::string(out.empty() ? "" : " | ") + p + ": " + of(style, p);
+  }
+  return out;
+}
+
+/// A page whose `#a` is an anchor-positioned box with `declarations`, and `rules` beside it.
+struct Positioned {
+  Cs m;
+  explicit Positioned(const std::string & declarations, const std::string & rules = "", const std::function<void(GMARK_CSSOM_Config &)> & tweak = nullptr) :
+    m("<!DOCTYPE html><html><head><style>#a{position:absolute; position-anchor:--t; " + declarations + "}" + rules + "</style></head><body><div id=a><div id=c>x</div></div></body></html>", tweak) {}
+  std::unique_ptr<GMARK_CSS_Computed_Style, void (*)(GMARK_CSS_Computed_Style *)> option(size_t index, const GMARK_CSS_Flow * flow = nullptr, GMARK_CSS_Status want = GMARK_CSS_OK,
+      const char * selector = "#a", const char * pseudo = nullptr) const {
+    GMARK_CSS_Computed_Style * s = nullptr;
+    EXPECT_EQ(gmark_cssom_document_position_option_style(m.d(), m.handle(selector), pseudo, pseudo ? std::strlen(pseudo) : 0, index, flow, &s), want) << index;
+    return {s, gmark_css_computed_free};
+  }
+  std::unique_ptr<GMARK_CSS_Computed_Style, void (*)(GMARK_CSS_Computed_Style *)> base(const char * selector = "#a") const {
+    GMARK_CSS_Computed_Style * s = nullptr;
+    EXPECT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle(selector), nullptr, 0, &s), GMARK_CSS_OK);
+    return {s, gmark_css_computed_free};
+  }
+};
+
+const char * const PLACED = "top: anchor(bottom); left: anchor(left, 5px); margin: 1px 2px 3px 4px; width: 10px; height: 20px; align-self: start; justify-self: self-end; ";
+
+} // namespace
+
+TEST(CssomPositionOption, TheTacticsSwapTheAcceptedPropertiesAndTurnWhatTheySay) {
+  const Positioned p(std::string(PLACED) + "position-try-fallbacks: flip-block, flip-inline, flip-start, flip-x flip-y, flip-block flip-y");
+  const auto base = p.base();
+  ASSERT_EQ(gmark_css_computed_position_option_count(base.get()), 5u);
+  const std::initializer_list<const char *> props = {"top", "right", "bottom", "left", "margin-top", "margin-right", "margin-bottom", "margin-left", "width", "height", "align-self",
+                                                     "justify-self"};
+  const std::string as_it_is = "top: anchor(bottom) | right: auto | bottom: auto | left: anchor(left, 5px) | margin-top: 1px | margin-right: 2px | margin-bottom: 3px | margin-left: 4px | "
+                               "width: 10px | height: 20px | align-self: start | justify-self: self-end";
+  EXPECT_EQ(all_of(base.get(), props), as_it_is);
+  EXPECT_EQ(all_of(p.option(0).get(), props),
+      "top: auto | right: auto | bottom: anchor(top) | left: anchor(left, 5px) | margin-top: 3px | margin-right: 2px | margin-bottom: 1px | margin-left: 4px | width: 10px | height: 20px | "
+      "align-self: end | justify-self: self-end");
+  EXPECT_EQ(all_of(p.option(1).get(), props),
+      "top: anchor(bottom) | right: anchor(right, 5px) | bottom: auto | left: auto | margin-top: 1px | margin-right: 4px | margin-bottom: 3px | margin-left: 2px | width: 10px | height: 20px | "
+      "align-self: start | justify-self: self-start");
+  EXPECT_EQ(all_of(p.option(2).get(), props),
+      "top: anchor(top, 5px) | right: auto | bottom: auto | left: anchor(right) | margin-top: 4px | margin-right: 3px | margin-bottom: 2px | margin-left: 1px | width: 20px | height: 10px | "
+      "align-self: self-end | justify-self: start");
+  EXPECT_EQ(all_of(p.option(3).get(), props),
+      "top: auto | right: anchor(right, 5px) | bottom: anchor(top) | left: auto | margin-top: 3px | margin-right: 4px | margin-bottom: 1px | margin-left: 2px | width: 10px | height: 20px | "
+      "align-self: end | justify-self: self-start");
+  EXPECT_EQ(all_of(p.option(4).get(), props), as_it_is) << "two flips are none";
+  EXPECT_EQ(all_of(p.base().get(), props), as_it_is) << "the element's style is not replaced";
+  EXPECT_EQ(p.m.value("#a", "margin-top"), "1px");
+  p.option(5, nullptr, GMARK_CSS_E_INVALID);
+}
+
+TEST(CssomPositionOption, TheDirectionsAreThoseOfTheContainingBlocksFlow) {
+  const Positioned p(std::string(PLACED) + "position-try-fallbacks: flip-block, flip-start");
+  GMARK_CSS_Flow vertical;
+  std::memset(&vertical, 0, sizeof vertical);
+  vertical.writing_mode = GMARK_CSS_WRITING_MODE_VERTICAL_RL;
+  const std::initializer_list<const char *> props = {"top", "right", "bottom", "left", "margin-top", "margin-right", "margin-bottom", "margin-left"};
+  /* block is horizontal: flip-block swaps left and right */
+  EXPECT_EQ(all_of(p.option(0, &vertical).get(), props),
+      "top: anchor(bottom) | right: anchor(right, 5px) | bottom: auto | left: auto | margin-top: 1px | margin-right: 4px | margin-bottom: 3px | margin-left: 2px");
+  /* block-start is right and inline-start top: flip-start swaps right with top and left with bottom */
+  EXPECT_EQ(all_of(p.option(1, &vertical).get(), props),
+      "top: auto | right: anchor(left) | bottom: anchor(bottom, 5px) | left: auto | margin-top: 2px | margin-right: 1px | margin-bottom: 4px | margin-left: 3px");
+}
+
+TEST(CssomPositionOption, PercentagesSidesAndSizeKeywordsOfTheAnchorFunctionsFollow) {
+  const Positioned p("top: anchor(--t 20%, anchor(--u self-start)); margin-left: anchor-size(--t width); width: calc(anchor-size(width) + 1px); "
+                     "left: calc(1px + anchor(start, 2px)); position-try-fallbacks: flip-y, flip-start, flip-x");
+  const std::initializer_list<const char *> props = {"top", "bottom", "left", "right", "width", "height", "margin-left", "margin-top"};
+  EXPECT_EQ(all_of(p.option(0).get(), props),
+      "top: auto | bottom: anchor(--t 80%, anchor(--u self-end)) | left: calc(1px + anchor(start, 2px)) | right: auto | width: calc(1px + anchor-size(width)) | height: auto | "
+      "margin-left: anchor-size(--t width) | margin-top: 0px");
+  EXPECT_EQ(all_of(p.option(1).get(), props),
+      "top: calc(1px + anchor(start, 2px)) | bottom: auto | left: anchor(--t 20%, anchor(--u self-start)) | right: auto | width: auto | height: calc(1px + anchor-size(height)) | "
+      "margin-left: 0px | margin-top: anchor-size(--t height)");
+  EXPECT_EQ(all_of(p.option(2).get(), props),
+      "top: anchor(--t 20%, anchor(--u self-start)) | bottom: auto | left: auto | right: calc(1px + anchor(end, 2px)) | width: calc(1px + anchor-size(width)) | height: auto | "
+      "margin-left: 0px | margin-top: 0px");
+}
+
+TEST(CssomPositionOption, APositionAreaKeepsItsRelationToTheNewDirection) {
+  const struct {
+    const char * area;
+    const char * block;
+    const char * inline_;
+    const char * start;
+  } rows[] = {
+    {"left span-bottom", "left span-top", "right span-bottom", "span-right top"},
+    {"top center", "center bottom", "center top", "left center"},
+    {"x-start y-end", "x-start y-start", "x-end y-end", "x-end y-start"},
+    {"block-start span-inline-end", "end span-end", "start span-start", "span-end start"},
+    {"start end", "end", "start", "end start"},
+    {"self-start span-self-end", "self-end span-self-end", "self-start span-self-start", "span-self-end self-start"},
+    {"span-all left", "left", "right", "top"},
+  };
+  for (const auto & r : rows) {
+    const Positioned p(std::string("position-area: ") + r.area + "; position-try-fallbacks: flip-block, flip-inline, flip-start");
+    EXPECT_EQ(of(p.option(0).get(), "position-area"), r.block) << r.area;
+    EXPECT_EQ(of(p.option(1).get(), "position-area"), r.inline_) << r.area;
+    EXPECT_EQ(of(p.option(2).get(), "position-area"), r.start) << r.area;
+  }
+}
+
+TEST(CssomPositionOption, ARuleIsAppliedOverTheAuthorsDeclarationsAndUnderTheImportantOnes) {
+  const Positioned p("top: 1px; left: 2px; margin-top: 3px !important; width: 4px; color: red; "
+                     "position-try-fallbacks: --below, --below flip-block, --missing, --area, top span-left, --reverts",
+      "@position-try --below { top: 10px; margin-top: 30px; margin-bottom: 40px; height: calc(2em + 1px) }"
+      "@position-try --area { position-area: bottom; justify-self: end }"
+      "@position-try --reverts { width: revert; left: revert-layer; top: var(--none, 7px) }");
+  const std::initializer_list<const char *> props = {"top", "bottom", "left", "margin-top", "margin-bottom", "width", "height", "position-area", "justify-self"};
+  EXPECT_EQ(all_of(p.option(0).get(), props),
+      "top: 10px | bottom: auto | left: 2px | margin-top: 3px | margin-bottom: 40px | width: 4px | height: 33px | position-area: none | justify-self: auto");
+  /* an important declaration neither moves nor is replaced; its value is still what a property it would move to takes */
+  EXPECT_EQ(all_of(p.option(1).get(), props),
+      "top: auto | bottom: 10px | left: 2px | margin-top: 3px | margin-bottom: 3px | width: 4px | height: 33px | position-area: none | justify-self: auto");
+  EXPECT_EQ(p.option(2).get(), nullptr) << "a name with no rule has no effect";
+  EXPECT_EQ(of(p.option(3).get(), "position-area"), "bottom");
+  EXPECT_EQ(of(p.option(3).get(), "justify-self"), "end");
+  EXPECT_EQ(of(p.option(3).get(), "top"), "1px");
+  EXPECT_EQ(of(p.option(4).get(), "position-area"), "span-left top");
+  /* `revert` in the position fallback origin reverts as from the author origin; `revert-layer` to what is below the origin */
+  EXPECT_EQ(all_of(p.option(5).get(), {"width", "left", "top"}), "width: auto | left: 2px | top: 7px");
+}
+
+TEST(CssomPositionOption, AnimationsWinOverTheOptionAndTheirFlippedBaseIsNotMoved) {
+  Layout layout;
+  layout.timeline = true;
+  const Positioned p("top: 1px; margin-left: 5px; animation: k 1000s linear -500s; position-try-fallbacks: --r, flip-block, flip-inline", "@position-try --r { top: 10px; margin-left: 20px }"
+                     "@keyframes k { from { margin-left: 100px } to { margin-left: 100px } }", [&](GMARK_CSSOM_Config & c) { layout.install(c); });
+  EXPECT_EQ(of(p.base().get(), "margin-left"), "100px");
+  const auto ruled = p.option(0);
+  EXPECT_EQ(of(ruled.get(), "top"), "10px");
+  const auto flipped = p.option(1);
+  EXPECT_EQ(of(flipped.get(), "bottom"), "1px");
+  EXPECT_EQ(of(flipped.get(), "top"), "auto");
+  /* the values a tactic moves are the ones with no animation: the animated margin-left is not what margin-right takes */
+  const auto inlined = p.option(2);
+  EXPECT_EQ(of(inlined.get(), "margin-right"), "5px");
+  EXPECT_EQ(of(inlined.get(), "margin-left"), "100px") << "the animation still wins";
+}
+
+TEST(CssomPositionOption, AMovedLengthIsNotZoomedTwice) {
+  const Positioned p("zoom: 2; margin-top: 3px; top: anchor(bottom, 4px); position-try-fallbacks: flip-block");
+  const auto base = p.base();
+  const auto flipped = p.option(0);
+  EXPECT_EQ(of(flipped.get(), "margin-bottom"), of(base.get(), "margin-top"));
+  EXPECT_EQ(of(flipped.get(), "bottom"), "anchor(top, " + std::string(of(base.get(), "top")).substr(std::strlen("anchor(bottom, ")));
+}
+
+/* two tactics that undo each other are the identity: every form a moved property's computed value takes is given back through the cascade unchanged */
+TEST(CssomPositionOption, TacticsThatUndoEachOtherGiveEveryValueBack) {
+  const Positioned p("zoom: 2; font-size: 10px; position-area: top span-left; align-self: safe end; justify-self: self-start; top: calc(anchor(bottom, 25%) + 1em); left: env(safe-area-inset-left, 3px);"
+                     " right: anchor(--a inside, calc(1px + 5%)); margin-top: calc(10% - 2em); margin-left: auto; width: calc-size(fit-content, size + 1em); height: anchor-size(width, 2em);"
+                     " min-width: min(5em, 50%); max-height: fit-content(3em); position-try-fallbacks: flip-block flip-y, flip-inline flip-x");
+  const auto base = p.base();
+  for (size_t index = 0; index < 2; index++) {
+    const auto twice = p.option(index);
+    for (const char * name : {"position-area", "align-self", "justify-self", "top", "bottom", "left", "right", "margin-top", "margin-bottom", "margin-left", "margin-right", "width", "height",
+             "min-width", "min-height", "max-width", "max-height"}) {
+      EXPECT_EQ(of(twice.get(), name), of(base.get(), name)) << index << " " << name;
+    }
+  }
+}
+
+TEST(CssomPositionOption, APseudoElementHasItsOwnOptionsAndAChildCanInheritFromAnOption) {
+  const Positioned p("top: 1px; position-try-fallbacks: flip-block", "#c{margin-top: inherit} #a{margin-top: 9px} #a::before{content:'b'; position:absolute; left: 3px; position-try-fallbacks: flip-inline}");
+  EXPECT_EQ(of(p.option(0, nullptr, GMARK_CSS_OK, "#a", "::before").get(), "right"), "3px");
+  const auto option = p.option(0);
+  EXPECT_EQ(of(option.get(), "margin-bottom"), "9px");
+  GMARK_CSS_Computed_Style * child = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style_with_parents(p.m.d(), p.m.handle("#c"), nullptr, 0, option.get(), nullptr, &child), GMARK_CSS_OK);
+  EXPECT_EQ(of(child, "margin-top"), "0px") << "what the option moved away";
+  gmark_css_computed_free(child);
+  p.option(0, nullptr, GMARK_CSS_E_INVALID, "#a", "::selection");
+  p.option(0, nullptr, GMARK_CSS_E_INVALID, "#c");
+}
+
+TEST(CssomPositionOption, TheRootElementHasOptionsToo) {
+  Cs m("<!DOCTYPE html><html><head><style>html{position:absolute; top: 2px; position-try-fallbacks: flip-block}</style></head><body></body></html>");
+  GMARK_CSS_Computed_Style * s = nullptr;
+  ASSERT_EQ(gmark_cssom_document_position_option_style(m.d(), m.handle("html"), nullptr, 0, 0, nullptr, &s), GMARK_CSS_OK);
+  EXPECT_EQ(of(s, "bottom"), "2px");
+  gmark_css_computed_free(s);
+}
+
+TEST(CssomPositionOption, EveryAllocationCanFail) {
+  FaultAllocator fa;
+  {
+    Cs m("<!DOCTYPE html><html><head><style>#a{position:absolute; position-anchor:--t; top: calc(1px + anchor(bottom)); position-area: left span-bottom; "
+         "position-try-fallbacks: --r flip-start, left span-top}@position-try --r { left: anchor(--u 10%, 1em) }</style></head><body><div id=a>x</div></body></html>", nullptr, &fa.alloc);
+    GMARK_CSS_Computed_Style * warm = nullptr;
+    ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#a"), nullptr, 0, &warm), GMARK_CSS_OK);
+    gmark_css_computed_free(warm);
+    for (size_t index = 0; index < 2; index++) {
+      size_t failures = 0;
+      std::string last;
+      for (size_t n = 1; n < 100000; n++) {
+        GMARK_CSS_Computed_Style * s = nullptr;
+        const void * h = m.handle("#a");
+        fa.arm(n);
+        const GMARK_CSS_Status st = gmark_cssom_document_position_option_style(m.d(), h, nullptr, 0, index, nullptr, &s);
+        fa.disarm();
+        if (st == GMARK_CSS_OK) {
+          last = all_of(s, {"top", "left", "position-area"});
+        }
+        else {
+          EXPECT_EQ(st, GMARK_CSS_E_OOM) << index << " " << n;
+          EXPECT_EQ(s, nullptr);
+          failures++;
+        }
+        gmark_css_computed_free(s);
+        if (!fa.failed) {
+          break;
+        }
+      }
+      EXPECT_EQ(last, index == 0 ? "top: anchor(--u 10%, 16px) | left: calc(1px + anchor(right)) | position-area: span-right top" : "top: calc(1px + anchor(bottom)) | left: auto | position-area: left span-top");
+      EXPECT_GT(failures, 20u) << index;
+    }
+  }
+  EXPECT_TRUE(fa.live.empty());
+}

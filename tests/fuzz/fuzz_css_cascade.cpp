@@ -25,7 +25,7 @@
  *
  * The input is four option bytes, then records separated by line feeds. A record is six key characters, a space, and a declaration `name: value`:
  *
- *   k0  bits 0-2 the origin (mod 5: user-agent, user, author, animation, transition), bit 3 `!important`, bit 4 a presentational hint, bit 5 element-attached
+ *   k0  bits 0-2 the origin (user-agent, user, author, animation, transition, position fallback, user, author), bit 3 `!important`, bit 4 a presentational hint, bit 5 element-attached
  *   k1  bits 0-2 the layer (0: none, 1 to 7: a, b, b.x, c, c.y.z, d, a.w, of the record's origin), bits 3-4 the context, bit 5 scoped
  *   k2  bits 0-1, 2-3, 4-5 the specificity (A, B, C)
  *   k3  bits 0-2 the scope distance
@@ -178,11 +178,13 @@ std::vector<Rec> parse(const std::string & text) {
 GMARK_CSS_Cascade_Entry keys_of(const Rec & r, GMARK_CSS_Layer_Id ids[4][3][8]) {
   GMARK_CSS_Cascade_Entry e;
   std::memset(&e, 0, sizeof e);
-  e.origin = (GMARK_CSS_Origin)((r.k[0] & 7) % 5);
+  static const GMARK_CSS_Origin kOrigins[8] = {GMARK_CSS_ORIGIN_USER_AGENT, GMARK_CSS_ORIGIN_USER, GMARK_CSS_ORIGIN_AUTHOR, GMARK_CSS_ORIGIN_ANIMATION,
+      GMARK_CSS_ORIGIN_TRANSITION, GMARK_CSS_ORIGIN_POSITION_FALLBACK, GMARK_CSS_ORIGIN_USER, GMARK_CSS_ORIGIN_AUTHOR};
+  e.origin = kOrigins[r.k[0] & 7];
   e.important = (r.k[0] & 8) != 0;
   e.presentational_hint = (r.k[0] & 16) != 0;
   e.element_attached = (r.k[0] & 32) != 0;
-  const bool timed = e.origin >= GMARK_CSS_ORIGIN_ANIMATION;
+  const bool timed = e.origin >= GMARK_CSS_ORIGIN_POSITION_FALLBACK;   /* (these three take no importance, attachment or layer) */
   if (timed) {
     e.important = e.presentational_hint = e.element_attached = false;
   }
@@ -378,7 +380,7 @@ void model_ranks(const int order[7], long out[8]) {
 
 /// The model's place of a declaration's layer in its context: 8 for none (after every layer).
 long model_rank(const Model & m, const GMARK_CSS_Cascade_Entry & e) {
-  if (e.layer == GMARK_CSS_LAYER_NONE || e.origin >= GMARK_CSS_ORIGIN_ANIMATION) {
+  if (e.layer == GMARK_CSS_LAYER_NONE || e.origin >= GMARK_CSS_ORIGIN_POSITION_FALLBACK) {
     return m.rank[e.context & 3][0];
   }
   const auto it = m.index_of.find({(int)(e.context & 3), (int)e.origin, e.layer});
@@ -387,18 +389,19 @@ long model_rank(const Model & m, const GMARK_CSS_Cascade_Entry & e) {
 
 int tier_rank(const GMARK_CSS_Cascade_Entry & e) {
   /* ascending: normal user agent, normal user, normal presentational hints ("an independent origin ... between the regular user origin and the author
-     origin", 6.5), normal author, animation, important author, important user, important user agent, transition */
+     origin", 6.5), normal author, position fallback (Anchor Positioning 1), animation, important author, important user, important user agent, transition */
   switch (e.origin) {
-  case GMARK_CSS_ORIGIN_USER_AGENT: return e.important ? 7 : 0;
-  case GMARK_CSS_ORIGIN_USER: return e.important ? 6 : 1;
-  case GMARK_CSS_ORIGIN_AUTHOR: return e.important ? 5 : e.presentational_hint ? 2 : 3;
-  case GMARK_CSS_ORIGIN_ANIMATION: return 4;
-  default: return 8;
+  case GMARK_CSS_ORIGIN_USER_AGENT: return e.important ? 8 : 0;
+  case GMARK_CSS_ORIGIN_USER: return e.important ? 7 : 1;
+  case GMARK_CSS_ORIGIN_AUTHOR: return e.important ? 6 : e.presentational_hint ? 2 : 3;
+  case GMARK_CSS_ORIGIN_POSITION_FALLBACK: return 4;
+  case GMARK_CSS_ORIGIN_ANIMATION: return 5;
+  default: return 9;
   }
 }
 
 bool ruleless(const GMARK_CSS_Cascade_Entry & e) {
-  return e.presentational_hint || e.element_attached || e.origin >= GMARK_CSS_ORIGIN_ANIMATION;
+  return e.presentational_hint || e.element_attached || e.origin >= GMARK_CSS_ORIGIN_POSITION_FALLBACK;
 }
 
 /// -1, 0, 1 as a is weaker than, equal to, stronger than b, criterion by criterion.
@@ -477,7 +480,7 @@ long model_winner(const Model & m, const std::vector<Cand> & all, std::vector<si
     (*rollbacks)++;
     std::vector<size_t> kept;
     GMARK_CSS_Wide_Keyword how = c.e.wide;
-    const bool timed = c.e.origin >= GMARK_CSS_ORIGIN_ANIMATION;
+    const bool timed = c.e.origin >= GMARK_CSS_ORIGIN_POSITION_FALLBACK;
     if (how == GMARK_CSS_WIDE_REVERT_RULE && timed) {
       how = GMARK_CSS_WIDE_REVERT_LAYER;
     }
@@ -501,7 +504,7 @@ long model_winner(const Model & m, const std::vector<Cand> & all, std::vector<si
         else if (c.e.element_attached) {
           removed = d.e.element_attached && d.e.important == c.e.important && d.e.origin == c.e.origin && d.e.context == c.e.context;
           if (c.e.important) {
-            removed = removed || (c.e.origin == GMARK_CSS_ORIGIN_AUTHOR && d.e.origin == GMARK_CSS_ORIGIN_ANIMATION) ||
+            removed = removed || (c.e.origin == GMARK_CSS_ORIGIN_AUTHOR && (d.e.origin == GMARK_CSS_ORIGIN_ANIMATION || d.e.origin == GMARK_CSS_ORIGIN_POSITION_FALLBACK)) ||
                 (d.e.element_attached && !d.e.important && d.e.origin == c.e.origin && d.e.context == c.e.context);
           }
         }

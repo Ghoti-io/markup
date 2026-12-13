@@ -40,6 +40,7 @@
 
 #include <ghoti.io/markup/css/css_container.h>
 #include <ghoti.io/markup/animation/css_animations.h>
+#include "css_position_try_internal.h"
 #include "css_condition_internal.h"
 #include "css_cq_unit.h"
 #include "css_anim_internal.h"
@@ -1016,8 +1017,10 @@ const css_cq_resolver * css_computed_cq_begin(css_core * core) {
 
 /// compute_one_hl() with `parent` already the style the element inherits from, and `first_line` what it inherits from where it is on a first formatted line, or NULL.
 static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
-    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, const GMARK_CSS_Computed_Style * first_line, GMARK_CSS_Computed_Style ** out) {
+    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, const GMARK_CSS_Computed_Style * first_line,
+    const GMARK_CSS_Position_Option * option, GMARK_CSS_Computed_Style ** out) {
   GMARK_CSS_Style_Options so = gmark_css_style_options_default();
+  so.position_option = option;
   so.quirks = core->config.quirks;
   so.highlight = highlight;
   so.highlight_parent = highlight_parent;
@@ -1109,12 +1112,12 @@ static GMARK_CSS_Status inheritance_style(css_core * core, css_cmps * cs, const 
 static GMARK_CSS_Status compute_one_hl(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
     const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, GMARK_CSS_Computed_Style ** out) {
   if (pseudo || !parent) {
-    return compute_from(core, cs, index, element, parent, pseudo, highlight, highlight_parent, NULL, out);
+    return compute_from(core, cs, index, element, parent, pseudo, highlight, highlight_parent, NULL, NULL, out);
   }
   GMARK_CSS_Computed_Style * from = NULL;
   GMARK_CSS_Status st = inheritance_style(core, cs, index, element, parent, &from);
   if (st == GMARK_CSS_OK) {
-    st = compute_from(core, cs, index, element, from, pseudo, highlight, highlight_parent, NULL, out);
+    st = compute_from(core, cs, index, element, from, pseudo, highlight, highlight_parent, NULL, NULL, out);
   }
   gmark_css_computed_free(from);
   return st;
@@ -1541,7 +1544,7 @@ static GMARK_CSS_Status inheritance_style(css_core * core, css_cmps * cs, const 
   core->starting_apply = false;
   core->kf_probe = NULL;
   core->before_change = NULL;
-  st = compute_from(core, cs, index, up, parent, pseudo, false, NULL, NULL, out);
+  st = compute_from(core, cs, index, up, parent, pseudo, false, NULL, NULL, NULL, out);
   core->starting_apply = starting;
   core->kf_probe = probe;
   core->before_change = before;
@@ -2594,6 +2597,7 @@ static void read_end(css_core * core) {
 typedef struct {
   const GMARK_CSS_Computed_Style * parent;       ///< What the style is made from, or NULL for what the document would take.
   const GMARK_CSS_Computed_Style * first_line;   ///< What it inherits from on a first formatted line, or NULL.
+  const GMARK_CSS_Position_Option * option;      ///< The position option applied (gmark_cssom_document_position_option_style()), or NULL.
 } css_given_parents;
 
 /// The style of the element (`list` NULL) or pseudo-element made with the parents a caller gave. `of_element` is the element's own style. Neither the result nor anything on the way to it that
@@ -2605,7 +2609,7 @@ static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const
   if (!list) {
     const css_resolve_in in = {core, cs, element, NULL, index, NULL};
     st = css_computed_parent_style(&in, &natural);
-    if (st == GMARK_CSS_OK && !natural) {
+    if (st == GMARK_CSS_OK && !natural && (given->parent || given->first_line)) {
       st = GMARK_CSS_E_INVALID;   /* the root element is no box inside another */
     }
   }
@@ -2624,7 +2628,7 @@ static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const
     natural = gmark_css_computed_retain((GMARK_CSS_Computed_Style *)(uintptr_t)of_element);
   }
   if (st == GMARK_CSS_OK) {
-    st = compute_from(core, cs, index, element, given->parent ? given->parent : natural, list, false, NULL, given->first_line, out);
+    st = compute_from(core, cs, index, element, given->parent ? given->parent : natural, list, false, NULL, given->first_line, given->option, out);
   }
   gmark_css_computed_free(natural);
   return st;
@@ -2750,11 +2754,81 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Do
   }
   GMARK_CSS_Computed_Style * style = NULL;
   if (st == GMARK_CSS_OK && !none) {
-    const css_given_parents given = {parent, first_line_parent};
+    const css_given_parents given = {parent, first_line_parent, NULL};
     core->computing++;
     st = read_cached_style(core, cs, element, list, &given, &style);
     read_end(core);
   }
+  gmark_css_selector_list_free(list);
+  if (st == GMARK_CSS_OK) {
+    *out = style;
+  }
+  return st;
+}
+
+GMARK_CSS_Status gmark_cssom_document_position_option_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, size_t index,
+    const GMARK_CSS_Flow * containing_flow, GMARK_CSS_Computed_Style ** out) {
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, true, out, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (is_highlight_pseudo(list)) {
+    st = GMARK_CSS_E_INVALID;
+  }
+  /* the base style: its `position-try-fallbacks` says what the option is, and the tree its names are of */
+  GMARK_CSS_Computed_Style * base = NULL;
+  if (st == GMARK_CSS_OK && !none) {
+    core->computing++;
+    st = read_cached_style(core, cs, element, list, NULL, &base);
+    read_end(core);
+  }
+  css_position_entry entry;
+  memset(&entry, 0, sizeof entry);
+  const GMARK_CSS_Atrule * rule = NULL;
+  uint32_t rule_context = 0;
+  bool no_option = !base;
+  if (st == GMARK_CSS_OK && base) {
+    st = css_position_entry_read(base, index, &core->alloc, &entry);
+  }
+  if (st == GMARK_CSS_OK && base && entry.name.length) {
+    const GMARK_CSS_Property_Id fallbacks = gmark_css_registry_find_property(gmark_css_compute_context_registry(cs->ctx), "position-try-fallbacks", 22);
+    const GMARK_CSS_Atrule_Set * set = NULL;
+    st = gmark_cssom_document_resource_rules(document, gmark_css_computed_declaration_context(base, fallbacks), &set, NULL);
+    if (st == GMARK_CSS_OK) {
+      rule = gmark_css_atrule_retain(gmark_css_atrule_set_position_try_in(set, entry.name.data, entry.name.length, &rule_context));
+      no_option = !rule;   /* "Otherwise, this value has no effect." */
+    }
+  }
+  GMARK_CSS_Computed_Style * style = NULL;
+  if (st == GMARK_CSS_OK && !no_option) {
+    GMARK_CSS_Position_Option option;
+    memset(&option, 0, sizeof option);
+    option.rule = rule;
+    option.rule_context = rule_context;
+    option.tactics = entry.tactic_count ? entry.tactics : NULL;
+    option.tactic_count = entry.tactic_count;
+    option.position_area = entry.position_area;
+    option.position_area_length = entry.position_area_length;
+    if (containing_flow) {
+      option.containing_flow = *containing_flow;
+    }
+    const css_given_parents given = {NULL, NULL, &option};
+    core->computing++;
+    st = read_cached_style(core, cs, element, list, &given, &style);
+    read_end(core);
+  }
+  if (entry.position_area) {
+    GMARK_CSS_Serialize_Options so;
+    memset(&so, 0, sizeof so);
+    so.allocator = &core->alloc;
+    gmark_css_serialize_buffer_free(&so, entry.position_area);
+  }
+  gmark_css_atrule_free(rule);
+  gmark_css_computed_free(base);
   gmark_css_selector_list_free(list);
   if (st == GMARK_CSS_OK) {
     *out = style;

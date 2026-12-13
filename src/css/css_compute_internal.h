@@ -348,6 +348,7 @@ typedef struct {
   bool of_pseudo;                 ///< The style is of a pseudo-element of `element`, of whatever kind (`pseudo` is false for the ones whose queries do not start at `element`): what depends on the element's own box is not applied.
   bool query;                     ///< The value of a style query is being computed as the query container's own: what is not declared here is the parent's (the container's), a registered custom property that does not inherit included.
   const struct css_query_parent * query_parent; ///< With `query`: where `inherit()` reads, the container's own parent (NULL: the parent, as for an element).
+  const struct css_try * try_env; ///< A try tactic is being executed and the direction of the `env()` names of the accepted properties is switched (css_try_env_name()); NULL: no.
   css_roll_set * roll;            ///< Where a declaration that came to a rolling keyword is recorded (css_compute_style_rolling()); NULL: such a declaration is invalid at computed-value time.
   bool range_invalid;             ///< A calculation of the value being computed was outside the range of a slot that does not clamp (CV_REJECT_RANGE): the value is invalid at computed-value time (compute_value()).
   GMARK_CSS_Status status;
@@ -359,7 +360,7 @@ bool css_st_roll(css_state * st, GMARK_CSS_Property_Id property, const char * na
 
 /// gmark_css_compute_style() that records, in `roll`, the properties whose substituted value is a rolling keyword (each as invalid, for this pass) instead of leaving them only invalid.
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
-    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result, const struct css_try * try_env);
 /// The style of the query container's parent, asked for only when an `inherit()` needs it (the asking is a read of that style, which a report records).
 typedef struct css_query_parent {
   const GMARK_CSS_Computed_Style * (*get)(void * user); ///< NULL: there is none, or it was not computed.

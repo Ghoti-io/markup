@@ -246,6 +246,35 @@ typedef struct {
   double time_ms;                                ///< The time the current values are taken at.
 } GMARK_CSS_Style_Transitions;
 
+/** @brief A try tactic of `position-try-fallbacks` (Anchor Positioning 1, `<try-tactic>`). */
+typedef enum {
+  GMARK_CSS_TRY_FLIP_BLOCK = 0, ///< `flip-block`: the block-start and block-end sides of the containing block are swapped.
+  GMARK_CSS_TRY_FLIP_INLINE,    ///< `flip-inline`: the inline-start and inline-end sides of the containing block.
+  GMARK_CSS_TRY_FLIP_START,     ///< `flip-start`: the two start sides with each other and the two end sides, mirroring across the start-start to end-end diagonal of the containing block.
+  GMARK_CSS_TRY_FLIP_X,         ///< `flip-x`: left and right.
+  GMARK_CSS_TRY_FLIP_Y          ///< `flip-y`: top and bottom.
+} GMARK_CSS_Try_Tactic;
+
+/**
+ * @brief One position option applied to a style (Anchor Positioning 1, "Applying Position Fallback"): an entry of `position-try-fallbacks`.
+ *
+ * The declarations of `rule` (a `@position-try`) are in the cascade's position fallback origin (GMARK_CSS_ORIGIN_POSITION_FALLBACK: above the author's normal declarations, below animations;
+ * important declarations and animations win over it, `revert` reverts from it as from the author origin). With `tactics`, the specified values of the accepted `@position-try` properties
+ * (the inset, margin, sizing and self-alignment properties, `position-anchor` and `position-area`) that the element has with the rule applied, animations and transitions left out, are
+ * transformed as the draft's "execute a try-tactic" says (swapped between properties; the sides, axes and percentages of `anchor()` and `anchor-size()`, self-alignment and `position-area`
+ * changed to keep their relation to the new direction; `env()` names of a direction switched) and that is the option in the origin: a declaration that is `!important` neither moves nor is
+ * replaced. With `position_area` the option is that one declaration. A zeroed struct is no option.
+ */
+typedef struct {
+  const GMARK_CSS_Atrule * rule;          ///< The `@position-try` rule (gmark_css_atrule_set_position_try_in()), or NULL. Not copied.
+  uint32_t rule_context;                  ///< The tree context of the set the rule was found in: the tree scope whose names its declarations refer to.
+  const GMARK_CSS_Try_Tactic * tactics;   ///< The tactics, composed in order; NULL with a count of 0.
+  size_t tactic_count;                    ///< Their number.
+  const char * position_area;             ///< A `<position-area>` as text, or NULL. Not with `rule` or `tactics`.
+  size_t position_area_length;            ///< Its length.
+  GMARK_CSS_Flow containing_flow;         ///< The flow of the containing block of the positioned box (gmark_css_computed_flow() of its style): the logical directions of the tactics are its (zeroed: `horizontal-tb`, `ltr`).
+} GMARK_CSS_Position_Option;
+
 /** @brief What a style computation may be told. */
 typedef struct {
   /** Which attributes the call reads: GMARK_CSS_STYLE_* bits. gmark_css_style_options_default() has both; a zeroed struct has neither (the entries only). Reading
@@ -325,6 +354,9 @@ typedef struct {
    *  declarations win as they always do, and what is relative to the element's own values (an `em` of `width`) is relative to the values of the part on the line. NULL (the default): the
    *  box is not on a first line. With it `parent_style` is required, it must come from the same context, and `highlight` must be false. Appended after the fields above. */
   const GMARK_CSS_Computed_Style * first_line_parent;
+  /** The position option to apply (GMARK_CSS_Position_Option), or NULL. Not copied; it must outlive the call. GMARK_CSS_E_INVALID: a tactic that is not one, a `position_area` with a rule or a
+   *  tactic, or a `position_area` that is not a `<position-area>`. Appended after the fields above. */
+  const GMARK_CSS_Position_Option * position_option;
 } GMARK_CSS_Style_Options;
 
 /** @brief The defaults, spelled out: both attribute sources, every attribute-only spelling, no quirks. */
@@ -350,6 +382,12 @@ GMARK_API GMARK_CSS_Style_Options gmark_css_style_options_default(void);
 GMARK_API GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_Computed_Style * parent_style, const GMARK_CSS_Style_Entry * entries, size_t count, const GMARK_CSS_Style_Options * options,
     GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+
+/**
+ * @brief The number of position options of `position-try-fallbacks` that a style's computed value has (`none`, or no such property: 0): the indexes that
+ * gmark_cssom_document_position_option_style() takes. NULL: 0.
+ */
+GMARK_API size_t gmark_css_computed_position_option_count(const GMARK_CSS_Computed_Style * style);
 
 /**
  * @brief The specified value of a property: the cascade's winner for it, with its provenance.

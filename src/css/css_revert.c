@@ -303,7 +303,7 @@ GMARK_CSS_Status cascade_resolve(cascade_run * run, const uint32_t * own, size_t
   while (x != CASCADE_NONE) {
     const cand * c = &C[x];
     (*work)++;
-    if (c->level > max_level || (skip_animation && c->origin == GMARK_CSS_ORIGIN_ANIMATION) ||
+    if (c->level > max_level || (skip_animation && (c->origin == GMARK_CSS_ORIGIN_ANIMATION || c->origin == GMARK_CSS_ORIGIN_POSITION_FALLBACK)) ||
         (run->skip_used && (skip_has(run, 0, c) || (c->attached && !c->important && skip_has(run, 1, c))))) {
       x = merged_next(&m, work);
       continue;
@@ -314,7 +314,8 @@ GMARK_CSS_Status cascade_resolve(cascade_run * run, const uint32_t * own, size_t
     }
     (*rollbacks)++;
     GMARK_CSS_Wide_Keyword how = (GMARK_CSS_Wide_Keyword)c->wide;
-    if (how == GMARK_CSS_WIDE_REVERT_RULE && (c->origin == GMARK_CSS_ORIGIN_ANIMATION || c->origin == GMARK_CSS_ORIGIN_TRANSITION)) {
+    if (how == GMARK_CSS_WIDE_REVERT_RULE &&
+        (c->origin == GMARK_CSS_ORIGIN_ANIMATION || c->origin == GMARK_CSS_ORIGIN_TRANSITION || c->origin == GMARK_CSS_ORIGIN_POSITION_FALLBACK)) {
       /* "The revert-rule keyword behaves like revert-layer in the animation origin." */
       how = GMARK_CSS_WIDE_REVERT_LAYER;
     }
@@ -329,7 +330,7 @@ GMARK_CSS_Status cascade_resolve(cascade_run * run, const uint32_t * own, size_t
       x = merged_next(&m, work);
       break;
     case GMARK_CSS_WIDE_REVERT_LAYER:
-      if (c->origin == GMARK_CSS_ORIGIN_ANIMATION || c->origin == GMARK_CSS_ORIGIN_TRANSITION) {
+      if (c->origin == GMARK_CSS_ORIGIN_ANIMATION || c->origin == GMARK_CSS_ORIGIN_TRANSITION || c->origin == GMARK_CSS_ORIGIN_POSITION_FALLBACK) {
         /* "The animation origin ... effectively forms its own cascade layer." */
         do {
           x = merged_next(&m, work);
@@ -337,7 +338,7 @@ GMARK_CSS_Status cascade_resolve(cascade_run * run, const uint32_t * own, size_t
       }
       else if (c->attached) {
         /* the rest of the element-attached styles of this importance and context; for important ones, "it only reverts the element-attached styles and the
-           intervening animation origin": the normal element-attached styles of the context and the animation origin are skipped when the walk reaches them,
+           intervening animation origin": the normal element-attached styles of the context and the origins between them (animation, position fallback) are skipped when the walk reaches them,
            and the important style rules between are not */
         do {
           x = merged_next(&m, work);

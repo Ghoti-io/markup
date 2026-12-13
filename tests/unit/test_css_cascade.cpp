@@ -244,6 +244,15 @@ TEST(CssCascadeSort, AnimationAndTransitionDeclarationsAreNotImportantOrLayered)
   EXPECT_EQ(s.status, GMARK_CSS_E_INVALID);
   s.add("color", "red", K().animation().hint());
   EXPECT_EQ(s.status, GMARK_CSS_E_INVALID);
+  s.add("color", "red", K().fallback().important());
+  EXPECT_EQ(s.status, GMARK_CSS_E_INVALID);
+  s.add("color", "red", K().fallback().layer(a));
+  EXPECT_EQ(s.status, GMARK_CSS_E_INVALID);
+  s.add("color", "red", K().fallback().attached());
+  EXPECT_EQ(s.status, GMARK_CSS_E_INVALID);
+  s.add("color", "red", K().fallback().hint());
+  EXPECT_EQ(s.status, GMARK_CSS_E_INVALID);
+  EXPECT_STREQ(gmark_css_origin_name(GMARK_CSS_ORIGIN_POSITION_FALLBACK), "position-fallback");
   EXPECT_EQ(gmark_css_candidates_count(s.s), 0u);
 }
 
@@ -610,6 +619,42 @@ TEST(CssCascadeRevertLayer, TheAnimationOriginFormsItsOwnLayer) {
   s.add("width", "20px", K().animation().order(0));
   s.add("width", "revert-layer", K().animation().order(1));
   EXPECT_EQ(Out(s).value("width"), "10px");
+}
+
+TEST(CssCascadePositionFallback, ItIsAnOriginBetweenTheAuthorsAndTheAnimations) {
+  /* Anchor Positioning 1, the Position Fallback Origin: above the author's normal declarations, below the animations; `revert` reverts as from the author
+     origin, and for `revert-layer` it is a level of its own */
+  Set s;
+  s.add("width", "10px", K().user());
+  s.add("width", "20px", K().author().spec(1, 0, 0));
+  s.add("width", "30px", K().fallback());
+  EXPECT_EQ(Out(s).value("width"), "30px");
+  Set animated;
+  animated.add("width", "30px", K().fallback());
+  animated.add("width", "40px", K().animation());
+  EXPECT_EQ(Out(animated).value("width"), "40px");
+  Set important;
+  important.add("width", "20px", K().author().important());
+  important.add("width", "30px", K().fallback());
+  EXPECT_EQ(Out(important).value("width"), "20px");
+  Set reverted;
+  reverted.add("width", "10px", K().user());
+  reverted.add("width", "20px", K().author());
+  reverted.add("width", "revert", K().fallback());
+  EXPECT_EQ(Out(reverted).value("width"), "10px");
+  Set layered;
+  layered.add("width", "20px", K().author());
+  layered.add("width", "30px", K().fallback().order(0, 0, 0));
+  layered.add("width", "revert-layer", K().fallback().order(0, 0, 1));
+  EXPECT_EQ(Out(layered).value("width"), "20px");
+  /* 7.3.5: an important style attribute's revert-layer leaves out what lies between its two levels */
+  Layers l;
+  const GMARK_CSS_Layer_Id a = l.declare("a");
+  Set attached(l.frozen());
+  attached.add("width", "revert-layer", K().attached().important());
+  attached.add("width", "30px", K().fallback());
+  attached.add("width", "40px", K().layer(a));
+  EXPECT_EQ(Out(attached).value("width"), "40px");
 }
 
 TEST(CssCascadeRevertRule, RollsBackAsIfTheRuleWereAbsent) {
@@ -1372,8 +1417,8 @@ std::vector<Item> random_items(uint64_t seed, const std::vector<GMARK_CSS_Layer_
       it.value = kind == 0 ? "revert" : n;
     }
     K k;
-    k.e.origin = GMARK_CSS_Origin(r.below(5));
-    const bool timed = k.e.origin >= GMARK_CSS_ORIGIN_ANIMATION;
+    k.e.origin = GMARK_CSS_Origin(r.below(GMARK_CSS_ORIGIN_COUNT));
+    const bool timed = k.e.origin >= GMARK_CSS_ORIGIN_POSITION_FALLBACK;   /* these take no importance, layer or attachment */
     k.e.important = !timed && r.below(4) == 0;
     k.e.context = r.below(3);
     if (!timed) {

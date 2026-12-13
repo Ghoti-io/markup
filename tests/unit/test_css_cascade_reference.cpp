@@ -34,7 +34,8 @@
  *                 origins being part of the author origin for it); a user-agent revert is unset;
  *   revert-layer  "as if no rules were specified in the current cascade layer - or between its normal and important levels in the cascade": every declaration not
  *                 above the lowest declaration of the layer's normal level; for important element-attached styles "only the element-attached styles and the
- *                 intervening animation origin"; the animation origin is its own layer;
+ *                 intervening animation origin" (and the position fallback origin, which lies between the same two levels); the animation origin is its own layer,
+ *                 as is the position fallback origin;
  *   revert-rule   "as if the current style rule had not been present at all": every declaration of the rule, of either importance.
  */
 
@@ -73,7 +74,7 @@ int unlayered_rank(int context) {
 }
 
 struct Rule {
-  int origin = 2;  // 0 user agent, 1 user, 2 author, 3 animation, 4 transition
+  int origin = 2;  // 0 user agent, 1 user, 2 author, 3 position fallback, 4 animation, 5 transition
   int ctx = 0;
   int layer = -1;  // an index into the context's declared layers, or -1
   int kind = 0;    // 0 a style rule, 1 a presentational hint, 2 element-attached
@@ -93,15 +94,16 @@ bool ruleless(const Decl & d) {
   return d.r.kind != 0 || d.r.origin >= 3;
 }
 
-/// The origin of Cascade 5, 6.1 and 6.5 in ascending precedence: 0 normal user agent, 1 normal user, 2 normal presentational hints, 3 normal author, 4 animation,
-/// 5 important author, 6 important user, 7 important user agent, 8 transition.
+/// The origin of Cascade 5, 6.1 and 6.5 in ascending precedence: 0 normal user agent, 1 normal user, 2 normal presentational hints, 3 normal author, 4 position
+/// fallback (Anchor Positioning 1: between author and animation), 5 animation, 6 important author, 7 important user, 8 important user agent, 9 transition.
 int origin_rank(const Decl & d) {
   switch (d.r.origin) {
-  case 0: return d.important ? 7 : 0;
-  case 1: return d.important ? 6 : 1;
-  case 2: return d.important ? 5 : d.r.kind == 1 ? 2 : 3;
+  case 0: return d.important ? 8 : 0;
+  case 1: return d.important ? 7 : 1;
+  case 2: return d.important ? 6 : d.r.kind == 1 ? 2 : 3;
   case 3: return 4;
-  default: return 8;
+  case 4: return 5;
+  default: return 9;
   }
 }
 
@@ -192,13 +194,13 @@ int reference(const std::vector<Decl> & v) {
         removed = d.r.origin == c.r.origin && d.r.kind == c.r.kind && d.r.ctx == c.r.ctx && d.sheet == c.sheet && d.rule == c.rule;
       }
       else if (c.r.origin >= 3) {
-        removed = d.r.origin == c.r.origin; /* the animation (and transition) origin is its own layer */
+        removed = d.r.origin == c.r.origin; /* the animation origin (the transition and position fallback ones too) is its own layer */
       }
       else if (c.r.kind == 2) {
         const bool same_attached = d.r.kind == 2 && d.r.origin == c.r.origin && d.r.ctx == c.r.ctx;
         removed = same_attached && d.important == c.important;
         if (c.important) {
-          removed = removed || (same_attached && !d.important) || (c.r.origin == 2 && d.r.origin == 3);
+          removed = removed || (same_attached && !d.important) || (c.r.origin == 2 && (d.r.origin == 3 || d.r.origin == 4));
         }
       }
       else {
@@ -233,7 +235,7 @@ TEST(CssCascadeReference, TwentyThousandRandomElementsAgreeWithTheSpecification)
     Rule table[2][3];
     for (auto & row : table) {
       for (Rule & r : row) {
-        r.origin = rnd(5);
+        r.origin = rnd(6);
         r.ctx = rnd(3);
         r.kind = r.origin == 2 ? (rnd(4) == 0 ? 1 : rnd(4) == 0 ? 2 : 0) : (r.origin <= 1 && rnd(6) == 0 ? 2 : 0);
         r.layer = -1;

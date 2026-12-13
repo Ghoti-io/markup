@@ -58,6 +58,7 @@ struct K {
   K & ua() { return origin(GMARK_CSS_ORIGIN_USER_AGENT); }
   K & user() { return origin(GMARK_CSS_ORIGIN_USER); }
   K & author() { return origin(GMARK_CSS_ORIGIN_AUTHOR); }
+  K & fallback() { return origin(GMARK_CSS_ORIGIN_POSITION_FALLBACK); }
   K & animation() { return origin(GMARK_CSS_ORIGIN_ANIMATION); }
   K & transition() { return origin(GMARK_CSS_ORIGIN_TRANSITION); }
   K & important(bool v = true) {

@@ -729,3 +729,10 @@ computed-mix-with-currentcolor-finished-in-the-light-scheme-without-system-color
 svg-shape-path-data-kept-after-its-first-error	cssom_svg_shape.c	put(c, text->text.data, css_svg_path_prefix(text->text.data, text->text.length));	put(c, text->text.data, text->text.length);	svgshape
 svg-shape-url-fragment-not-percent-decoded	cssom_svg_shape.c	if (url[i] == '%' && i + 2 < e	if (0 && url[i] == '%' && i + 2 < e	svgshape
 svg-shape-rect-radius-not-clamped	cssom_svg_shape.c	rx = gmath_fmin(rx, w / 2);	rx = gmath_fmin(rx, w);	svgshape
+position-option-is-below-the-authors-declarations	css_cascade.c	tier = TIER_POSITION_FALLBACK; break;	tier = TIER_NORMAL_AUTHOR; break;	computed
+position-option-moves-an-important-declaration	css_position_try.c	 || slot_is_important(registry, cascaded, id[p], &self)) {	) {	computed
+position-option-keeps-an-anchor-percentage	css_position_try.c	if (n > 1 && w[n - 1] == '%' && turns(m, &m->t->containing)) {	if (0 && n > 1 && w[n - 1] == '%' && turns(m, &m->t->containing)) {	computed
+position-option-tactics-are-not-composed	css_position_try.c	out->sides[s] = step[out->sides[s]];	out->sides[s] = step[s];	computed
+position-option-base-has-the-animations	css_style.c	  base.animation = NULL;\n	  \n	computed
+position-option-anchor-size-keeps-its-axis	css_position_try.c	for (size_t k = 0; m->t->swap && k < 3; k++) {	for (size_t k = 0; 0 && m->t->swap && k < 3; k++) {	computed
+position-option-alignment-is-not-turned	css_position_try.c	    const bool turned = turns(m, &m->t->containing);\n	    const bool turned = false;\n	computed

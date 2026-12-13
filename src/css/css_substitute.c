@@ -62,6 +62,7 @@
 #include "css_import_layer.h"
 #include "css_readings.h"
 #include "css_style_range.h"
+#include "css_position_try_internal.h"
 #include "css_substitute_internal.h"
 
 #define DEFAULT_MAX_TOKENS ((uint64_t)1048576)
@@ -1686,6 +1687,11 @@ static int step_env(css_sub * sub, size_t fi) {
             idx[nidx++] = (uint32_t)v->number;
           }
         }
+      }
+      char flipped[64];
+      if (ok && name.data && sub->st && sub->st->try_env && css_try_env_name(sub->st->try_env, sub->cc->registry, sub->st->current, &name, flipped, sizeof flipped)) {
+        name.data = flipped;
+        name.length = strlen(flipped);
       }
       if (ok && name.data) {
         GMARK_CSS_String out = {NULL, 0};

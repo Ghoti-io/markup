@@ -1416,3 +1416,94 @@ TEST(CssComputeAnchor, ResolvingSweptOverEveryAllocation) {
   }
   EXPECT_GT(failures, 2u);
 }
+
+/* ---- a position option given to gmark_css_style_compute() ------------------------------------------------------------ */
+
+namespace {
+
+bool numbered_environment(void *, const GMARK_CSS_String * name, const uint32_t *, size_t, GMARK_CSS_String * out) {
+  static const struct {
+    const char * name;
+    const char * value;
+  } rows[] = {{"safe-area-inset-top", "1px"}, {"safe-area-inset-left", "2px"}, {"safe-area-inset-bottom", "3px"}, {"safe-area-inset-right", "4px"},
+    {"keyboard-inset-width", "5px"}, {"keyboard-inset-height", "6px"}, {"titlebar-area-x", "7px"}, {"titlebar-area-y", "8px"}, {"own-thing-top", "9px"}};
+  const std::string_view asked(name->data, name->length);
+  for (const auto & r : rows) {
+    if (asked == r.name) {
+      out->data = r.value;
+      out->length = std::strlen(r.value);
+      return true;
+    }
+  }
+  return false;
+}
+
+/// The style of the declarations of one author entry with a position option.
+GMARK_CSS_Status compute_option(const Context & ctx, const std::string & declarations, const GMARK_CSS_Position_Option & option, Style & out) {
+  GMARK_CSS_Style_Entry entry;
+  std::memset(&entry, 0, sizeof entry);
+  entry.keys.origin = GMARK_CSS_ORIGIN_AUTHOR;
+  entry.text.data = declarations.data();
+  entry.text.length = declarations.size();
+  GMARK_CSS_Style_Options options = gmark_css_style_options_default();
+  options.sources = 0;
+  options.position_option = &option;
+  gmark_css_computed_free(out.s);
+  out.s = nullptr;
+  out.status = gmark_css_style_compute(ctx.c, nullptr, nullptr, &entry, 1, &options, &out.s, &out.result);
+  return out.status;
+}
+
+} // namespace
+
+TEST(CssPositionOption, ADirectionInTheNameOfAnEnvironmentVariableIsSwitched) {
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.env_variable = numbered_environment;
+  const Context ctx(R(), &env);
+  ASSERT_EQ(ctx.status, GMARK_CSS_OK);
+  const std::string declarations = "top: env(safe-area-inset-top); margin-left: env(keyboard-inset-width); right: env(titlebar-area-x); --x: env(safe-area-inset-top); margin-bottom: var(--x); "
+                                   "margin-top: env(own-thing-top); bottom: env(safe-area-inset-bottom) !important";
+  const GMARK_CSS_Try_Tactic start = GMARK_CSS_TRY_FLIP_START;
+  GMARK_CSS_Position_Option option;
+  std::memset(&option, 0, sizeof option);
+  option.tactics = &start;
+  option.tactic_count = 1;
+  Style s;
+  ASSERT_EQ(compute_option(ctx, declarations, option, s), GMARK_CSS_OK);
+  EXPECT_EQ(s.value("left"), "2px");          // top moved to left and reads the left inset
+  EXPECT_EQ(s.value("margin-top"), "6px");    // margin-left to margin-top, width to height
+  EXPECT_EQ(s.value("margin-right"), "1px");  // a var() is substituted as it was
+  EXPECT_EQ(s.value("margin-left"), "9px");   // a variable of the caller's own names no direction
+  EXPECT_EQ(s.value("right"), "4px");         // bottom (important) stays; its value, switched, is what right takes
+  EXPECT_EQ(s.value("bottom"), "3px");
+}
+
+TEST(CssPositionOption, AnOptionThatIsNotOneIsRefusedAndAPositionAreaIsOne) {
+  const Context ctx(R());
+  GMARK_CSS_Position_Option option;
+  std::memset(&option, 0, sizeof option);
+  Style s;
+  ASSERT_EQ(compute_option(ctx, "position-area: top; position: absolute", option, s), GMARK_CSS_OK) << "a zeroed option is none";
+  EXPECT_EQ(s.value("position-area"), "top");
+  option.position_area = "bottom span-left";
+  option.position_area_length = std::strlen(option.position_area);
+  ASSERT_EQ(compute_option(ctx, "position-area: top; position: absolute", option, s), GMARK_CSS_OK);
+  EXPECT_EQ(s.value("position-area"), "span-left bottom");
+  ASSERT_EQ(compute_option(ctx, "position-area: top !important; position: absolute", option, s), GMARK_CSS_OK);
+  EXPECT_EQ(s.value("position-area"), "top");
+  const GMARK_CSS_Try_Tactic flip = GMARK_CSS_TRY_FLIP_X;
+  option.tactics = &flip;
+  option.tactic_count = 1;
+  EXPECT_EQ(compute_option(ctx, "top: 1px", option, s), GMARK_CSS_E_INVALID) << "an area and a tactic";
+  option.position_area = "top left right";
+  option.position_area_length = std::strlen(option.position_area);
+  option.tactics = nullptr;
+  option.tactic_count = 0;
+  EXPECT_EQ(compute_option(ctx, "top: 1px", option, s), GMARK_CSS_E_INVALID);
+  option.position_area = nullptr;
+  option.tactic_count = 1;
+  EXPECT_EQ(compute_option(ctx, "top: 1px", option, s), GMARK_CSS_E_INVALID);
+  const GMARK_CSS_Try_Tactic bad = static_cast<GMARK_CSS_Try_Tactic>(99);
+  option.tactics = &bad;
+  EXPECT_EQ(compute_option(ctx, "top: 1px", option, s), GMARK_CSS_E_INVALID);
+}

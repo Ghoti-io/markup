@@ -112,7 +112,7 @@ GMARK_CSS_Status gmark_css_atrule_set_new(const GMARK_CSS_Registry * registry, c
   if (!options || !options->atrule.max_descriptors) {
     o.atrule = d.atrule;
   }
-  if (o.origin >= GMARK_CSS_ORIGIN_ANIMATION) {
+  if (o.origin >= GMARK_CSS_ORIGIN_POSITION_FALLBACK) {
     return GMARK_CSS_E_INVALID;
   }
   GMARK_Allocator a = o.allocator ? *o.allocator : *gmark_allocator_default();

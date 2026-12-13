@@ -232,6 +232,28 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMAR
     const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out);
 
 /**
+ * @brief The computed style of an element or pseudo-element with one option of its `position-try-fallbacks` applied (Anchor Positioning 1, "Applying Position Fallback"): what a layout lays the
+ * positioned box out with while it chooses among the options.
+ *
+ * The option is the `index`th of the computed value of `position-try-fallbacks` of gmark_cssom_document_computed_style() (gmark_css_computed_position_option_count() says how many there are;
+ * the box's *base style* is that function's result, which is the first entry of the position options list and is not one of these). A `@position-try` name is looked up in the tree scope of
+ * the declaration of `position-try-fallbacks`; try tactics and `position-area` are applied as GMARK_CSS_Position_Option says. Everything else is the element's as for that function: its parents,
+ * its animations and transitions (they win over the option), and the size queries it reads are reported like any other.
+ *
+ * The result is not cached and does not replace the element's style: getComputedStyle() and the transitions see the base style. The accepted properties are not inherited, so a descendant needs
+ * this style as its parent only where it says `inherit` (gmark_cssom_document_computed_style_with_parents()).
+ *
+ * @param document The document. @param element The element. @param pseudo The pseudo-element or chain, or NULL (not a highlight pseudo-element). @param pseudo_length Its length.
+ * @param index Which entry, from 0.
+ * @param containing_flow The flow of the box's containing block, or NULL for `horizontal-tb`, `ltr`: the directions of `flip-block`, `flip-inline` and `flip-start`.
+ * @param out Receives a style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when the entry is no option (a name with no `@position-try` rule has "no effect"),
+ *   or when gmark_cssom_document_computed_style() would give NULL. Not NULL; written only on success.
+ * @return As gmark_cssom_document_computed_style(); GMARK_CSS_E_INVALID also: an index that is not below the count, a highlight pseudo-element.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_position_option_style(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, size_t index,
+    const GMARK_CSS_Flow * containing_flow, GMARK_CSS_Computed_Style ** out);
+
+/**
  * @brief A number that is different whenever anything a computed style is made from may have moved, and the same while nothing has: the cache's own state (the document's generation, the tree's version, the
  * epoch of the `tree_changed` calls and of the `containers_changed` calls, the compute context and the animation timeline's version).
  *

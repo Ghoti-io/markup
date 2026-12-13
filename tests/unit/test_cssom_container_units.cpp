@@ -1525,6 +1525,21 @@ TEST(CssomContainerQueryVar, ATreeCountingFunctionOfTheContentSlotOfADetailsIsAR
   EXPECT_EQ(p.of("#d", "--j"), "3") << "the details itself counts as usual";
 }
 
+TEST(CssomContainerUnits, TheReadsOfAPositionOptionAreInTheReport) {
+  Page p(html(std::string("#i { container-type: inline-size } #t { position: absolute; position-try-fallbacks: --r } @position-try --r { left: 10cqw }"), "<div id=i><div id=t></div></div>"));
+  p.size("#i", 400, 300);
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+  GMARK_CSS_Computed_Style * base = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(p.d(), p.handle("#t"), nullptr, 0, &base), GMARK_CSS_OK);
+  gmark_css_computed_free(base);
+  EXPECT_EQ(kinds_of(report(p.d()), p.handle("#t"), p.handle("#i")), 0u);
+  GMARK_CSS_Computed_Style * option = nullptr;
+  ASSERT_EQ(gmark_cssom_document_position_option_style(p.d(), p.handle("#t"), nullptr, 0, 0, nullptr, &option), GMARK_CSS_OK);
+  EXPECT_NE(option, nullptr);
+  gmark_css_computed_free(option);
+  EXPECT_EQ(kinds_of(report(p.d()), p.handle("#t"), p.handle("#i")), GMARK_CSS_CONTAINER_READ_UNIT);
+}
+
 }  // namespace
 
 TEST(CssomContainerQueryVar, ATreeCountingFunctionInAFeatureCountsTheContainersSiblings) {

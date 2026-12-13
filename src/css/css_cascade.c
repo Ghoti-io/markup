@@ -383,6 +383,10 @@ static GMARK_CSS_Status make_base(GMARK_CSS_Candidates * s, const GMARK_CSS_Casc
   if (timed && (k->important || k->presentational_hint || k->element_attached || k->layer != GMARK_CSS_LAYER_NONE)) {
     return fail(r, GMARK_CSS_E_INVALID, NULL, "an animation or transition declaration is not important, a hint, element-attached or layered");
   }
+  const bool fallback = k->origin == GMARK_CSS_ORIGIN_POSITION_FALLBACK;
+  if (fallback && (k->important || k->presentational_hint || k->element_attached || k->layer != GMARK_CSS_LAYER_NONE)) {
+    return fail(r, GMARK_CSS_E_INVALID, NULL, "a position fallback declaration is not important, a hint, element-attached or layered");
+  }
   if (k->presentational_hint && (k->origin != GMARK_CSS_ORIGIN_AUTHOR || k->important || k->element_attached || k->layer != GMARK_CSS_LAYER_NONE)) {
     return fail(r, GMARK_CSS_E_INVALID, NULL, "a presentational hint is author origin, normal, unlayered and not element-attached");
   }
@@ -390,7 +394,7 @@ static GMARK_CSS_Status make_base(GMARK_CSS_Candidates * s, const GMARK_CSS_Casc
     return fail(r, GMARK_CSS_E_INVALID, NULL, "an element-attached declaration is not in a layer");
   }
   size_t rank = 0, count = 0;
-  if (!timed) {
+  if (!timed && !fallback) {
     const GMARK_CSS_Layer_Registry * lr = layers_for(s, k->context);
     if (k->layer != GMARK_CSS_LAYER_NONE && !lr) {
       return fail(r, GMARK_CSS_E_INVALID, NULL, "a layer was given and the candidate set has no layer registry for its context");
@@ -410,11 +414,12 @@ static GMARK_CSS_Status make_base(GMARK_CSS_Candidates * s, const GMARK_CSS_Casc
   case GMARK_CSS_ORIGIN_USER_AGENT: tier = k->important ? TIER_IMPORTANT_UA : TIER_NORMAL_UA; break;
   case GMARK_CSS_ORIGIN_USER: tier = k->important ? TIER_IMPORTANT_USER : TIER_NORMAL_USER; break;
   case GMARK_CSS_ORIGIN_AUTHOR: tier = k->important ? TIER_IMPORTANT_AUTHOR : k->presentational_hint ? TIER_HINT : TIER_NORMAL_AUTHOR; break;
+  case GMARK_CSS_ORIGIN_POSITION_FALLBACK: tier = TIER_POSITION_FALLBACK; break;
   case GMARK_CSS_ORIGIN_ANIMATION: tier = TIER_ANIMATION; break;
   default: tier = TIER_TRANSITION; break;
   }
   /* a hint, an attached declaration and a timed one have no style rule: no specificity, no scope */
-  const bool ruleless = k->presentational_hint || k->element_attached || timed;
+  const bool ruleless = k->presentational_hint || k->element_attached || timed || fallback;
   GMARK_CSS_Specificity spec = {0, 0, 0};
   if (!ruleless) {
     spec = k->specificity;

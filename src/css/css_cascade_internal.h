@@ -69,11 +69,12 @@ enum {
 #define TIER_NORMAL_USER 2u
 #define TIER_HINT 3u
 #define TIER_NORMAL_AUTHOR 4u
-#define TIER_ANIMATION 5u
-#define TIER_IMPORTANT_AUTHOR 6u
-#define TIER_IMPORTANT_USER 7u
-#define TIER_IMPORTANT_UA 8u
-#define TIER_TRANSITION 9u
+#define TIER_POSITION_FALLBACK 5u
+#define TIER_ANIMATION 6u
+#define TIER_IMPORTANT_AUTHOR 7u
+#define TIER_IMPORTANT_USER 8u
+#define TIER_IMPORTANT_UA 9u
+#define TIER_TRANSITION 10u
 
 typedef enum { CAND_PROPERTY = 0, CAND_ALL, CAND_CUSTOM } cand_kind;
 
@@ -152,6 +153,9 @@ static inline uint32_t cand_normal_tier(const cand * c) {
   if (c->hint) {
     return TIER_HINT;
   }
+  if (c->origin == GMARK_CSS_ORIGIN_POSITION_FALLBACK) {
+    return TIER_POSITION_FALLBACK;
+  }
   return c->origin == GMARK_CSS_ORIGIN_USER_AGENT ? TIER_NORMAL_UA : c->origin == GMARK_CSS_ORIGIN_USER ? TIER_NORMAL_USER : TIER_NORMAL_AUTHOR;
 }
 
@@ -218,6 +222,9 @@ bool css_block_item_tainted(const GMARK_CSS_Declaration_Block * block, size_t in
 
 /// The same for the assumed metrics a sampled value was made from (GMARK_CSS_Assumed_Metric): added to the most recently added declaration, read of the index-th live one, copied by a clone.
 void css_block_mark_last_assumed(GMARK_CSS_Declaration_Block * block, uint16_t assumed);
+/// Mark the last declaration added as holding a computed value: the computation takes it as it is (a flipped value of a try tactic, css_position_try.c, whose lengths are absolute already).
+void css_block_mark_last_computed(GMARK_CSS_Declaration_Block * block);
+bool css_block_item_computed(const GMARK_CSS_Declaration_Block * block, size_t index);
 /// css_block_mark_last_assumed() for every item from index `mark` (css_block_mark()) on: the longhands one declaration added.
 void css_block_mark_assumed_since(GMARK_CSS_Declaration_Block * block, size_t mark, uint16_t assumed);
 uint16_t css_block_item_assumed(const GMARK_CSS_Declaration_Block * block, size_t index);

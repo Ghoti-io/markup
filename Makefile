@@ -1086,6 +1086,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/css_match_memo.c \
 	src/css/css_match_nth.c \
 	src/css/css_logical.c \
+	src/css/css_position_try.c \
 	src/css/css_math.c \
 	src/css/css_media_eval.c \
 	src/css/css_media_parse.c \

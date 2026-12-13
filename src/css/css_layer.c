@@ -78,6 +78,7 @@ const char * gmark_css_origin_name(GMARK_CSS_Origin origin) {
   case GMARK_CSS_ORIGIN_USER_AGENT: return "user-agent";
   case GMARK_CSS_ORIGIN_USER: return "user";
   case GMARK_CSS_ORIGIN_AUTHOR: return "author";
+  case GMARK_CSS_ORIGIN_POSITION_FALLBACK: return "position-fallback";
   case GMARK_CSS_ORIGIN_ANIMATION: return "animation";
   case GMARK_CSS_ORIGIN_TRANSITION: return "transition";
   default: return NULL;

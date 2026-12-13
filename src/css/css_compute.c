@@ -2278,6 +2278,11 @@ static GMARK_CSS_Status compute_from_source(css_state * st, GMARK_CSS_Property_I
     st->style->animation_context = it.context;   /* "the names of @keyframes are tree-scoped": the reference is the tree scope of the declaration that names the animation */
   }
   GMARK_CSS_Status status;
+  if (css_block_item_computed(st->block, src.index)) {
+    *out = gmark_css_value_set_retain(it.set);
+    st->decl_context = outer;
+    return context_record(st, id, out, it.context);
+  }
   switch (it.outcome) {
   case GMARK_CSS_PROP_RESULT_WIDE:
     status = from_wide(st, id, it.wide, out);
@@ -2809,27 +2814,28 @@ static GMARK_CSS_Status run_pipeline(css_state * st) {
 
 static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, css_roll_set * roll, bool pseudo,
-    bool of_pseudo, bool quirks, bool query, const css_query_parent * query_parent, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+    bool of_pseudo, bool quirks, bool query, const css_query_parent * query_parent, const struct css_try * try_env, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
 
 GMARK_CSS_Status gmark_css_compute_style(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, bool quirks, GMARK_CSS_Computed_Style ** out,
     GMARK_CSS_Compute_Result * result) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, false, false, quirks, false, NULL, out, result);
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, false, false, quirks, false, NULL, NULL, out, result);
 }
 
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
-    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, roll, pseudo, of_pseudo, quirks, false, NULL, out, result);
+    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result,
+    const struct css_try * try_env) {
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, roll, pseudo, of_pseudo, quirks, false, NULL, try_env, out, result);
 }
 
 GMARK_CSS_Status css_compute_query_style(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
     const css_query_parent * query_parent, GMARK_CSS_Element_Handle element, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, of_pseudo, of_pseudo, quirks, true, query_parent, out, result);
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, of_pseudo, of_pseudo, quirks, true, query_parent, NULL, out, result);
 }
 
 static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, css_roll_set * roll, bool pseudo,
-    bool of_pseudo, bool quirks, bool query, const css_query_parent * query_parent, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+    bool of_pseudo, bool quirks, bool query, const css_query_parent * query_parent, const struct css_try * try_env, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
   result_clear(result);
   if (!context || !out) {
     return result_done(result, GMARK_CSS_E_INVALID);
@@ -2847,6 +2853,7 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
   st.element = element;
   st.iface = iface;
   st.roll = roll;
+  st.try_env = try_env;
   st.pseudo = pseudo;
   st.of_pseudo = of_pseudo;
   st.quirks = quirks;
@@ -2966,7 +2973,7 @@ GMARK_CSS_Status gmark_css_compute_element(const GMARK_CSS_Compute_Context * con
     GMARK_CSS_Computed_Style * cur = NULL;
     GMARK_CSS_Compute_Result r;
     if (st == GMARK_CSS_OK) {
-      st = compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, quirks, false, NULL, &cur, &r);
+      st = compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, quirks, false, NULL, NULL, &cur, &r);
       work += r.work;
       if (st != GMARK_CSS_OK && result) {
         *result = r;

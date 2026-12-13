@@ -37,7 +37,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 
-UA, USER, AUTHOR, ANIM, TRANS = range(5)
+UA, USER, AUTHOR, ANIM, TRANS, FALLBACK = range(6)
 
 
 def key(origin=AUTHOR, imp=False, hint=False, att=False, layer=0, ctx=0, scoped=False, spec=(0, 0, 0), dist=0, sheet=0, rule=0, decl=0):
@@ -193,6 +193,13 @@ scenario("revert-shorthand", [rec("margin", "1px", origin=USER), rec("margin-top
 scenario("revert-custom", [rec("--x", "1", origin=USER), rec("--x", "revert", sheet=1), rec("--y", "revert-layer", layer=2), rec("--y", "2", layer=1, sheet=2)])
 scenario("revert-logical", [rec("margin-left", "1px", origin=USER), rec("margin-left", "2px", sheet=0), rec("margin-inline-start", "revert", sheet=1)])
 scenario("revert-logical-layer", [rec("height", "1px", layer=1), rec("height", "2px", layer=2, sheet=0), rec("block-size", "revert-layer", layer=2, sheet=1)])
+scenario("tier-position-fallback", [rec("color", "red", origin=FALLBACK, sheet=0), rec("color", "blue", spec=(3, 3, 3), sheet=1), rec("width", "1px", origin=FALLBACK),
+                                    rec("width", "2px", origin=ANIM), rec("height", "1px", origin=FALLBACK), rec("height", "2px", imp=True)])
+scenario("revert-position-fallback", [rec("color", "red", origin=USER), rec("color", "blue"), rec("color", "revert", origin=FALLBACK)])
+scenario("revert-layer-position-fallback", [rec("width", "1px"), rec("width", "2px", origin=FALLBACK, sheet=0), rec("width", "revert-layer", origin=FALLBACK, sheet=1)])
+scenario("revert-layer-attached-over-position-fallback", [rec("width", "1px", layer=1), rec("width", "2px", origin=FALLBACK, sheet=1),
+                                                          rec("width", "revert-layer", att=True, imp=True, sheet=2)])
+
 # ---- the fix pass: a rule's declarations of both importances, chained element-attached rolls, a layer registry for each context, hints as an origin
 scenario("revert-rule-both-importances", [rec("width", "1px", sheet=0), rec("width", "5px", sheet=1, rule=0, decl=0),
                                           rec("width", "revert-rule", imp=True, sheet=1, rule=0, decl=1)])
