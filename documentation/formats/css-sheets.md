@@ -206,8 +206,15 @@ In a shadow tree's sheet the host is also a candidate for the root of a scope: i
 `@scope (:host)` the host is matched by `:scope` (and by `:is(:scope, .a)`, and `&`), and outside one it is not. An `@scope` inside another (or inside a style rule) reads its `start` as a nested selector, with the implied `&`: its
 roots are inside a root of the enclosing scope, which is `:scope` and `&` there (the browsers agree: an `@scope (.a)` inside an `@scope (.a)` styles nothing for a single `.a`). Nesting
 of scopes is limited to 8. The declarations that are directly in an `@scope` apply to the root
-with no specificity. The search for the roots is a walk up the ancestors, bounded by `max_work` of the match context; whether an ancestor is a root of a scope for the element being collected is
-kept (for that element), so that scopes nested to the limit of 8 cost a polynomial of the depth of the tree and not its power. A pseudo-element in the start or the limit makes the prelude invalid, and
+with no specificity.
+
+**What the roots cost.** The roots an element has are made from its parent's and kept by the match context until the tree changes, so an element costs what it adds to them and what
+its limits take away, not its depth, and scopes nested to the limit of 8 cost no more than their count times that. A limit that does not name `:scope` or `&`, or names it alone at the left
+(`:scope x`, `:scope > x`, `:scope > x + y`), takes its roots away without asking each. A rule asks as few roots as its selector allows: none but the nearest for `x`, one for
+`:scope > x`, and for `:scope x y` the furthest first (refused there, it matches under none) and then, if the nearest refuses it, a binary search. Two shapes cost the number of roots
+the element has, because each root has its own answer: a rule, a limit or a nested start that names the root anywhere else (`.a > :scope .b`, `:scope:has(> .c) > .d`). One costs the
+logarithm of the roots times the walk to where it matches: `:scope .x y` with the `.x` far above the element and no nearer root that will do. All of it is bounded by `max_work` of the
+match context, and what is kept by `max_memo_entries`, past half of which it is dropped and made again as asked. A pseudo-element in the start or the limit makes the prelude invalid, and
 the rule is dropped. `gmark_css_rules_collect()` refuses (`GMARK_CSS_E_INVALID`) a match context whose `html_document` or `quirks` is not the index's: the buckets are keyed by the index's folding, and a
 context that folds otherwise would find no rule and say nothing.
 

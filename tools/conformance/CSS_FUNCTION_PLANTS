@@ -31,7 +31,7 @@ sibling-function-outer-tree-sees-the-siblings	css_substitute.c	  if (context < (
 scope-root-host-not-a-candidate	css_rule_index.c	return CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST) ? ctx->iface.containing_host(ctx->iface.user, e) : NULL;	return NULL;	sheet
 scope-pseudo-class-never-the-host	css_match.c	(scoped && s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && s->pseudo == GMARK_CSS_SEL_PC_SCOPE)	(0 && scoped && s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && s->pseudo == GMARK_CSS_SEL_PC_SCOPE)	sheet
 scope-pseudo-class-host-in-every-compound	css_match.c	    const bool scoped = ctx->scope == element;	    const bool scoped = true;	sheet
-scope-implicit-root-of-a-shadow-tree-is-nothing	css_rule_index.c	                           : pl->g->shadow && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE) && ctx->iface.shadow_scope(ctx->iface.user, r) == pl->g->scope;	                           : false;	sheet
+scope-implicit-root-of-a-shadow-tree-is-nothing	css_scope_roots.c	                            : env->shadow_scope && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE) && ctx->iface.shadow_scope(ctx->iface.user, x) == env->shadow_scope;	                            : false;	sheet
 keyframes-scope-lookup-ignores-the-declaring-tree	css_anim_sample.c	    kfs = an->keyframes_in(an->user, gmark_css_computed_animation_context(s.base_style));	    kfs = an->keyframes;	scope
 keyframes-scope-search-stops-at-the-own-tree	css_atrule_set.c	  for (size_t guard = 0; s && guard <= 4096; s = s->parent, guard++) {	  for (size_t guard = 0; s && guard <= 4096; s = NULL, guard++) {	scope,atruleset
 keyframes-scope-parent-sets-not-linked	cssom_index.c	        st = gmark_css_atrule_set_set_parent(c.v[i].set, found->set);	        st = GMARK_CSS_OK;	scope

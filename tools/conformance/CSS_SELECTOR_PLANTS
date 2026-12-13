@@ -36,14 +36,12 @@ lang-has-no-subtag-boundary	css_match_lang.c	  if (!(rl == 1 && range[rs] == '*'
 ancestor-memo-hit-overwrites-above	css_match.c	      stop = p; // its answer is kept, and what is above it is not this climb's to say	      /* the climb goes on past it */	match
 fuzz-ancestor-memo-hit-overwrites-above	css_match.c	      stop = p; // its answer is kept, and what is above it is not this climb's to say	      /* the climb goes on past it */	match-seeds
 sheet-bucket-reads-one-class	css_rule_index.c	    const size_t nc = ctx->iface.class_count(ctx->iface.user, w->element);	    const size_t nc = ctx->iface.class_count(ctx->iface.user, w->element) > 1 ? 1 : ctx->iface.class_count(ctx->iface.user, w->element);	sheet
-sheet-scope-distance-is-zero	css_rule_index.c	      *dist = (uint32_t)h;	      *dist = 0;	sheet
-sheet-scope-distance-is-zero	css_rule_index.c	    *dist = (uint32_t)steps;	    *dist = 0;	sheet
-sheet-scope-distance-is-zero	css_rule_index.c	        *dist = (uint32_t)(below + steps);	        *dist = 0;	sheet
+sheet-scope-distance-is-zero	css_rule_index.c	  *dist = roots->depth - root->depth;	  *dist = 0;	sheet
 sheet-importance-is-dropped	css_rule_index.c	      k.important = d->important;	      k.important = false;	sheet
 sheet-layer-is-dropped	css_rule_index.c	      k.layer = r->layer < pl->lmap_n ? pl->lmap[r->layer] : 0;	      k.layer = 0;	sheet
 sheet-least-specific-complex-is-kept	css_rule_index.c	    return -c; // the most specific first	    return c;	sheet
 sheet-nested-selector-is-not-relative	css_sheet.c	        if (explicit_comb || !amp) {	        if (explicit_comb) {	sheet
-sheet-scope-limit-is-ignored	css_rule_index.c	  if (sc->end) {	  if (0 && sc->end) {	sheet
+sheet-scope-limit-is-ignored	css_scope_roots.c	  for (size_t i = 0; sc->end && i < sc->end->count; i++) {	  for (size_t i = 0; sc->end && i == SIZE_MAX; i++) {	sheet
 sheet-shadow-rules-reach-the-document	css_rule_index.c	  if (!CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST) || !ctx->iface.containing_host(ctx->iface.user, e)) {	  if (1) {	sheet,sheet-seeds
 sheet-custom-property-is-a-regular-one	css_rule_index.c	      st = d->custom ? gmark_css_candidates_add_custom(	      st = 0 ? gmark_css_candidates_add_custom(	sheet
 sheet-nested-declarations-lose-the-parents-specificity	css_sheet.c	    return add_records(b, cur, cur->plist, cur->pspec, cur->pnest, run, true, span);	    return add_records(b, cur, cur->plist, gmark_css_specificity_make(0, 0, 0), cur->pnest, run, true, span);	sheet
@@ -65,10 +63,9 @@ featureless-host-forbids-is	css_match.c	          s->pseudo == GMARK_CSS_SEL_PC_
 featureless-host-forbids-nesting	css_match.c	  return s->kind == GMARK_CSS_SIMPLE_NESTING || (scoped && s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && s->pseudo == GMARK_CSS_SEL_PC_SCOPE) ||\n      (s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS	  return (scoped && s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && s->pseudo == GMARK_CSS_SEL_PC_SCOPE) ||\n      (s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS	sheet
 host-subject-is-not-tried-as-the-host	css_rule_index.c	  if (g->shadow && css_compound_names_host(last) && !vpush(a, &g->host, ei)) {	  if (0 && g->shadow && css_compound_names_host(last) && !vpush(a, &g->host, ei)) {	sheet
 own-host-part-rules-are-not-tried	css_rule_index.c	if (w.status == GMARK_CSS_OK && g0->shadow && g0->part.n && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {	if (0 && w.status == GMARK_CSS_OK && g0->shadow && g0->part.n && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {	sheet
-nested-scope-ignores-the-outer-limit-for-the-subject	css_rule_index.c	if (!valid_root(w, pl, outer_sc, outer, x)) {	if (!valid_root(w, pl, outer_sc, outer, outer)) {	sheet
-scope-limit-skips-the-root	css_rule_index.c	for (El y = x; y; y = y == r ? NULL : ctx->iface.parent(ctx->iface.user, y)) {	for (El y = x; y && y != r; y = ctx->iface.parent(ctx->iface.user, y)) {	sheet
+nested-scope-ignores-the-outer-limit-for-the-subject	css_scope_roots.c	  s->outer = sc->start && outer_sc ? outer : NULL;	  s->outer = NULL;	sheet
+scope-limit-skips-the-root	css_scope_roots.c	!apply_limits(env, sc, x, up, s, &candidate)	!apply_limits(env, sc, x, up, s, &(bool){candidate})	sheet
 nth-of-s-positions-ignore-the-scope	css_match_nth.c	const void * aux = mode == 1 ? (ctx->scope ? (const void *)ctx->scope : (const void *)&ctx->scope) : NULL;	const void * aux = NULL;	sheet
-scope-root-memo-is-dropped	css_rule_index.c	  if (w->ctx->status == GMARK_CSS_OK) {\n    rm_put(w, pl, sc, r, v ? 2 : 1);	  if (0) {\n    rm_put(w, pl, sc, r, v ? 2 : 1);	sheet-cost
 multi-root-query-ignores-a-stop	../tree/tree_query.c	c && st == GMARK_CSS_OK && e.status == GMARK_CSS_OK && !e.stopped;	c && st == GMARK_CSS_OK && e.status == GMARK_CSS_OK;	match
 compounds-are-unbounded	css_selector_parse.c	if (p->compounds.len - cbase >= p->max_compounds) {	if (0 && p->compounds.len - cbase >= p->max_compounds) {	selector
 nth-of-type-scans-for-the-type	css_match_nth.c	for (size_t h = t.hash & (nslots - 1);; h = (h + 1) & (nslots - 1)) {	for (size_t h = 0;; h = (h + 1) & (nslots - 1)) {	match-cost

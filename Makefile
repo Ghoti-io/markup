@@ -1102,6 +1102,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/css_pseudo_apply.c \
 	src/css/css_registry.c \
 	src/css/css_rule_index.c \
+	src/css/css_scope_roots.c \
 	src/css/css_sheet.c \
 	src/css/css_supports.c \
 	src/css/css_revert.c \

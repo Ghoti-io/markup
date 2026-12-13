@@ -1655,3 +1655,26 @@ TEST(CssSheetShadow, AnImplicitScopeOfAShadowTreeWithNoElementAboveItsStyleIsSco
   EXPECT_EQ(win(pg, with, deep, "z-index"), "2");
   EXPECT_EQ(win(pg, with, h, "z-index"), "-") << "the host is not the root when the style has a parent element";
 }
+
+/* A scope inside another: the inner root serves only while the outer root it is inside still reaches the element ("its roots are inside a root of the enclosing scope"). */
+TEST(CssSheetScope, TheOuterLimitBetweenTheInnerRootAndTheSubjectEndsBoth) {
+  Compiled c("@scope (.a) to (.z) { @scope (.b) { p { color: red } } }");
+  Page pg;
+  const int a = pg.t.add(0, "div", "", {"a"});
+  const int b = pg.t.add(a, "div", "", {"b"});
+  const int inside = pg.t.add(b, "p");
+  const int z = pg.t.add(b, "div", "", {"z"});
+  const int beyond = pg.t.add(z, "p");
+  Index ix;
+  ASSERT_EQ(ix.add(c), GMARK_CSS_OK);
+  ASSERT_EQ(ix.freeze(), GMARK_CSS_OK);
+  pg.open();
+  const auto matched = [&](int e) {
+    Set set(nullptr);
+    GMARK_CSS_Rule_Index_Result r;
+    EXPECT_EQ(gmark_css_rules_collect(ix.x, pg.ctx, synth::Tree::H(e), nullptr, set.s, nullptr, &r), GMARK_CSS_OK);
+    return gmark_css_candidates_count(set.s);
+  };
+  EXPECT_EQ(matched(inside), 1u);
+  EXPECT_EQ(matched(beyond), 0u) << "the .b is below the .a still, and the .p is past the .a's limit";
+}

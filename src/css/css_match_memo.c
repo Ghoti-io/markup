@@ -28,6 +28,7 @@
 #include <string.h>
 
 #include "css_match_internal.h"
+#include "css_scope_roots.h"
 
 #define MEMO_MIN_CAP ((size_t)64)
 
@@ -143,4 +144,5 @@ void css_memo_clear(struct GMARK_CSS_Selector_Match_Context * ctx) {
   }
   ctx->used = 0;
   ctx->ctr.memo_entries = 0;
+  css_scope_arena_free(ctx);
 }

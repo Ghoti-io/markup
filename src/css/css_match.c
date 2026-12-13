@@ -28,6 +28,7 @@
 #include <string.h>
 
 #include "css_match_internal.h"
+#include "css_scope_roots.h"
 
 #define DEFAULT_MAX_MEMO ((size_t)1 << 21)
 #define DEFAULT_MAX_WORK ((size_t)1 << 26)
@@ -83,6 +84,7 @@ void gmark_css_selector_match_context_free(GMARK_CSS_Selector_Match_Context * ct
     return;
   }
   GMARK_Allocator a = ctx->alloc;
+  css_scope_arena_free(ctx);
   gmark_allocator_free(&a, ctx->tab);
   gmark_allocator_free(&a, ctx->bloom);
   gmark_allocator_free(&a, ctx->path);

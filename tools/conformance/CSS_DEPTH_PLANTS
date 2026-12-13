@@ -8,10 +8,16 @@ hidden_not_kept	css/cssom_computed.c	r->hidden = *yes ? 2 : 1;	r->hidden = 0;	co
 connected_not_kept	css/cssom_computed.c	if (r && r->epoch == cs->epoch && r->connected) {	if (r && r->epoch == cs->epoch && !r->epoch) {	computed
 flags_survive_a_change	css/cssom_computed.c	  cs->lossy = false;\n  cs->epoch++;	  cs->lossy = false;	computed
 highlight_not_kept	css/cssom_computed.c	highlight_keep(core, cs, chain[i], kind, argument, above);	(void)0;	computed
-scope_roots_climbed	css/css_rule_index.c	if (how != SCOPE_PER_ROOT) {	if (0) {	computed
-scope_following_tries_roots	css/css_rule_index.c	if (how != SCOPE_PER_ROOT && (independent || follows)) {	if (0) {	computed
-scope_past_a_limit_root	css/css_rule_index.c	 || (how == SCOPE_LIMIT_BELOW && limit_matches(w, sc, how, root))		computed
-scope_past_the_host	css/css_rule_index.c	      hosted = up != NULL;	      hosted = false;	sheet
+scope_roots_not_kept	css/css_scope_roots.c	    if (ok && i != host_at && !ctx->opt.disable_memo && ctx->used + levels < ctx->opt.max_memo_entries / 2) {	    if (ok && i == SIZE_MAX) {	computed
+scope_climbs_past_what_is_kept	css/css_scope_roots.c	    if (!crossed && n && kept_state(env, sc, x)) {	    if (!crossed && n == SIZE_MAX && kept_state(env, sc, x)) {	computed
+scope_nearest_asked_first	css/css_scope_roots.c	  const css_scope_node * last = furthest(n, s->ceil);\n	  const css_scope_node * last = furthest(n, s->ceil);\n  accepts(user, n->el);\n	computed
+scope_following_tries_roots	css/css_rule_index.c	  if (kind == CSS_SCOPE_SEL_FIXED) {\n	  kind = kind == CSS_SCOPE_SEL_INDEPENDENT ? kind : CSS_SCOPE_SEL_GENERAL;\n  if (kind == CSS_SCOPE_SEL_FIXED) {\n	computed
+scope_limit_asked_of_each_root	css/css_scope_roots.c	    switch (css_scope_classify(cx, NULL, &k)) {	    switch ((void)css_scope_classify(cx, NULL, &k), CSS_SCOPE_SEL_GENERAL) {	computed
+scope_limit_takes_the_root_above_it	css/css_scope_roots.c	            s->ceil = n->depth + 1;	            s->ceil = n->depth;	computed
+scope_limit_of_a_child_takes_nothing	css/css_scope_roots.c	matches_complex(env, sc->end, cx, x, n->el, NULL) && !take_out(ctx, s, n)) {	matches_complex(env, sc->end, cx, x, n->el, NULL) && n == NULL && !take_out(ctx, s, n)) {	computed
+scope_limit_above_is_forgotten	css/css_scope_roots.c	  s->ceil = below ? below->ceil : 0;	  s->ceil = 0;	computed
+scope_outer_root_that_went	css/css_scope_roots.c	  if (!s->outer) {\n    return true;	  if (!s->outer || s->outer) {\n    return true;	computed
+scope_past_the_host	css/css_scope_roots.c	    *crossed = up != NULL;	    *crossed = up == NULL && up != NULL;	sheet
 scope_placements_confused	css/css_rule_index.c	p->uid = gcu_atomic_size_fetch_add(&placement_counter, 1) + 1;	p->uid = 1 + 0 * gcu_atomic_size_fetch_add(&placement_counter, 1);	sheet
 depth_not_kept	tree/tree_document.c	  doc->depth_node = asked;\n	  doc->depth_node = NULL;\n	tree
 depth_survives_a_move	tree/tree_document.c	  node->next = NULL;\n  parent->doc->depth_node = NULL;	  node->next = NULL;	tree

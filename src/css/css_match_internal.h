@@ -54,8 +54,7 @@ enum {
   MK_L,       ///< :has(): some later sibling of the element is a G of the step.
   MK_NTH,     ///< The positions of the element among its siblings (`a` from the start, `b` from the end).
   MK_NTHF,    ///< The same among the siblings that match a selector list, or are of a type.
-  MK_SCOPE,   ///< The nearest scoping root of an `@scope` for the element: val 1 none, 2 the one `a` steps up. The list is the placement of the sheet, the step the scope.
-  MK_SCOPE_AT ///< The same root itself, its handle's low 32 bits in `a` and the rest in `b`.
+  MK_SCOPE    ///< The scoping roots of an `@scope` for the element (css_scope_roots.h): the list's address, its low 32 bits in `a` and the rest in `b`. The uid is the placement of the sheet, the step the scope.
 };
 
 /// One entry of the memo.
@@ -78,6 +77,8 @@ struct GMARK_CSS_Selector_Match_Context {
   css_memo_ent * tab;
   size_t cap;
   size_t used;
+  void * scope_arena;                ///< The lists of scoping roots the MK_SCOPE entries point into (css_scope_roots.c); freed when the memo is cleared.
+  size_t scope_arena_bytes;
   GMARK_CSS_Selector_Match_Counters ctr;
   GMARK_CSS_Status status;           ///< Sticky: the first failure of the call.
   const char * missing;
