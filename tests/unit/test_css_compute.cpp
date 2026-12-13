@@ -36,6 +36,7 @@
 #include <gtest/gtest.h>
 
 #include "../css_compute_test_support.h"
+#include "../tree_test_support.h"
 
 using namespace cmp;
 
@@ -1204,3 +1205,214 @@ TEST(CssCompute, PositionsAreOffsetsFromTheTopLeftAsLengthsAndPercentages) {
 }
 
 } // namespace
+
+/* ---- anchor() and anchor-size() left for a layout -------------------------------------------------------------------- */
+
+namespace {
+
+/// The computed style of an absolutely positioned box (its position-anchor `--a`, font size 20px) with `declarations`.
+struct AnchoredStyle {
+  Context ctx;
+  Block block;
+  Style style;
+  explicit AnchoredStyle(const std::string & declarations) : ctx(R()), block(R(), "position: absolute; position-anchor: --a; font-size: 20px; " + declarations) {
+    style.compute(ctx, &block);
+    EXPECT_EQ(style.status, GMARK_CSS_OK) << declarations;
+  }
+  const GMARK_CSS_Value * root(const char * property) const {
+    return gmark_css_computed_root(style.s, find(R(), property));
+  }
+};
+
+std::string text_of(const GMARK_CSS_String & s) {
+  return std::string(s.data ? s.data : "", s.length);
+}
+
+/// A layout that knows `--a` and the default anchor: every side is 100px plus its number, every size 200px plus its, and what it was asked is kept.
+struct FakeLayout {
+  std::vector<std::string> asked;
+  bool resolvable = true;
+  static bool anchor(void * user, const GMARK_CSS_Anchor_Function * f, double * px) {
+    FakeLayout * self = static_cast<FakeLayout *>(user);
+    self->asked.push_back((f->is_size ? "size " : "side ") + text_of(f->name) + " " + std::to_string(f->is_size ? static_cast<int>(f->size) : static_cast<int>(f->side)) +
+                          (f->side == GMARK_CSS_ANCHOR_SIDE_PERCENTAGE ? " " + std::to_string(static_cast<int>(f->side_percentage)) : ""));
+    *px = f->is_size ? 200 + static_cast<int>(f->size) : 100 + static_cast<int>(f->side);
+    return self->resolvable;
+  }
+  GMARK_CSS_Math_Env env() {
+    GMARK_CSS_Math_Env e;
+    std::memset(&e, 0, sizeof e);
+    e.anchor = anchor;
+    e.user = this;
+    e.has_percent_basis = true;
+    e.percent_basis = 1000;
+    return e;
+  }
+};
+
+/// The px of a property of an anchored style in `layout`, or "unresolved".
+std::string px_of(const AnchoredStyle & s, const char * property, FakeLayout & layout, const GMARK_Allocator * allocator = nullptr) {
+  double px = -1;
+  bool resolved = false;
+  const GMARK_CSS_Math_Env env = layout.env();
+  const GMARK_CSS_Status st = gmark_css_value_resolve_length(s.root(property), &env, allocator, &px, &resolved);
+  if (st != GMARK_CSS_OK) {
+    return gmark_css_status_string(st);
+  }
+  return resolved ? std::to_string(static_cast<long long>(px * 100 + (px < 0 ? -0.5 : 0.5))) : "unresolved";
+}
+
+} // namespace
+
+TEST(CssComputeAnchor, TheFallbackOfAFunctionInsideACalculationIsComputedAsEveryLengthIs) {
+  const struct {
+    const char * declared;
+    const char * property;
+    const char * computed;
+  } rows[] = {
+    {"top: calc(1px + anchor(--a top, 1em))", "top", "calc(1px + anchor(--a top, 20px))"},
+    {"top: calc(1px + anchor(--a calc(10% + 5%), calc(1em + 10%)))", "top", "calc(1px + anchor(--a 15%, calc(10% + 20px)))"},
+    {"top: calc(1px + anchor(--a top, 0))", "top", "calc(1px + anchor(--a top, 0px))"},
+    // the inner function has no name and there is a default anchor, so it stays
+    {"width: min(100px, anchor-size(--a width, anchor-size(height, 1em)))", "width", "min(100px, anchor-size(--a width, anchor-size(height, 20px)))"},
+    {"width: min(1in, anchor-size(--a, anchor-size(--b height, 2em)))", "width", "min(96px, anchor-size(--a, anchor-size(--b height, 40px)))"},
+    {"width: calc(anchor-size(2em) * 1)", "width", "calc(1 * anchor-size(40px))"},   // no name and no keyword: a lone length is the fallback
+  };
+  for (const auto & r : rows) {
+    const AnchoredStyle s(r.declared);
+    EXPECT_EQ(s.style.value(r.property), r.computed) << r.declared;
+  }
+}
+
+TEST(CssComputeAnchor, TheLeavesOfACalculationGiveTheirParts) {
+  const AnchoredStyle s("top: calc(2px + anchor(--edge self-end, 3px)); width: max(10px, anchor-size(inline, 5%)); left: calc(1px + anchor(30%))");
+  const auto leaf = [&](const char * property) -> const GMARK_CSS_Math_Node * {
+    const GMARK_CSS_Value * v = s.root(property);
+    if (!v || !v->math) {
+      return nullptr;
+    }
+    const GMARK_CSS_Math_Node * root = v->math->root;
+    for (size_t i = 0; i < root->kid_count; i++) {
+      if (root->kids[i]->anchor) {
+        return root->kids[i];
+      }
+    }
+    return nullptr;
+  };
+  const GMARK_CSS_Math_Node * top = leaf("top"), * width = leaf("width"), * left = leaf("left");
+  ASSERT_NE(top, nullptr);
+  ASSERT_NE(width, nullptr);
+  ASSERT_NE(left, nullptr);
+  EXPECT_FALSE(top->anchor->is_size);
+  EXPECT_EQ(text_of(top->anchor->name), "--edge");
+  EXPECT_EQ(top->anchor->side, GMARK_CSS_ANCHOR_SIDE_SELF_END);
+  EXPECT_EQ(top->anchor->size, GMARK_CSS_ANCHOR_SIZE_OMITTED);
+  ASSERT_NE(top->anchor->fallback, nullptr);
+  EXPECT_EQ(top->anchor->fallback->op, GMARK_CSS_MATH_DIMENSION);
+  EXPECT_EQ(top->anchor->fallback->value, 3.0);
+  EXPECT_EQ(top->anchor->fallback_value, nullptr);
+  EXPECT_TRUE(width->anchor->is_size);
+  EXPECT_EQ(text_of(width->anchor->name), "");
+  EXPECT_EQ(width->anchor->side, GMARK_CSS_ANCHOR_SIDE_NONE);
+  EXPECT_EQ(width->anchor->size, GMARK_CSS_ANCHOR_SIZE_INLINE);
+  ASSERT_NE(width->anchor->fallback, nullptr);
+  EXPECT_EQ(width->anchor->fallback->op, GMARK_CSS_MATH_PERCENT);
+  EXPECT_EQ(left->anchor->side, GMARK_CSS_ANCHOR_SIDE_PERCENTAGE);
+  EXPECT_EQ(left->anchor->side_percentage, 30.0);
+  EXPECT_EQ(left->anchor->fallback, nullptr);
+  EXPECT_FALSE(s.root("left")->math->has_percent) << "the percentage of a side is none of the property's";
+}
+
+TEST(CssComputeAnchor, AValueThatIsAFunctionGivesTheSameParts) {
+  const AnchoredStyle s("top: anchor(--edge inside, 1em); left: anchor(25%); width: anchor-size(--b self-block, anchor-size(10px)); height: anchor-size(2em); margin-top: 3px");
+  GMARK_CSS_Anchor_Function f;
+  ASSERT_TRUE(gmark_css_value_anchor(s.root("top"), &f));
+  EXPECT_FALSE(f.is_size);
+  EXPECT_EQ(text_of(f.name), "--edge");
+  EXPECT_EQ(f.side, GMARK_CSS_ANCHOR_SIDE_INSIDE);
+  ASSERT_NE(f.fallback_value, nullptr);
+  EXPECT_EQ(f.fallback_value->kind, GMARK_CSS_VAL_DIMENSION);
+  EXPECT_EQ(f.fallback_value->number, 20.0);
+  EXPECT_EQ(f.fallback, nullptr);
+  ASSERT_TRUE(gmark_css_value_anchor(s.root("left"), &f));
+  EXPECT_EQ(f.side, GMARK_CSS_ANCHOR_SIDE_PERCENTAGE);
+  EXPECT_EQ(f.side_percentage, 25.0);
+  EXPECT_EQ(f.fallback_value, nullptr);
+  ASSERT_TRUE(gmark_css_value_anchor(s.root("width"), &f));
+  EXPECT_TRUE(f.is_size);
+  EXPECT_EQ(text_of(f.name), "--b");
+  EXPECT_EQ(f.size, GMARK_CSS_ANCHOR_SIZE_SELF_BLOCK);
+  ASSERT_NE(f.fallback_value, nullptr);
+  ASSERT_TRUE(gmark_css_value_anchor(f.fallback_value, &f)) << "the fallback is a function itself";
+  EXPECT_EQ(f.size, GMARK_CSS_ANCHOR_SIZE_OMITTED);
+  ASSERT_TRUE(gmark_css_value_anchor(s.root("height"), &f));
+  EXPECT_EQ(f.size, GMARK_CSS_ANCHOR_SIZE_OMITTED);
+  ASSERT_NE(f.fallback_value, nullptr) << "a lone length is the fallback";
+  EXPECT_EQ(f.fallback_value->number, 40.0);
+  EXPECT_FALSE(gmark_css_value_anchor(s.root("margin-top"), &f));
+  EXPECT_FALSE(gmark_css_value_anchor(nullptr, &f));
+}
+
+TEST(CssComputeAnchor, TheLayoutResolvesTheFunctionsAndTheLibraryWhatIsAroundThem) {
+  const AnchoredStyle s("top: calc(2px + anchor(--a top, 3px)); left: anchor(--a left, 7px); right: anchor(--a right); bottom: min(1000px, anchor(--a bottom, calc(10% + 1px)) * 2);"
+                        "width: anchor-size(--a width, anchor-size(--b height, 1em)); height: max(anchor-size(--a height), 5px); margin-top: anchor-size(--a width);"
+                        "margin-left: 25%; margin-right: 2em; margin-bottom: auto; min-width: max(anchor-size(width, anchor-size(--b height, 9px)), 1px)");
+  FakeLayout layout;
+  EXPECT_EQ(px_of(s, "top", layout), std::to_string((2 + 100 + GMARK_CSS_ANCHOR_SIDE_TOP) * 100));
+  EXPECT_EQ(layout.asked, std::vector<std::string>{"side --a " + std::to_string(GMARK_CSS_ANCHOR_SIDE_TOP)});
+  EXPECT_EQ(px_of(s, "left", layout), std::to_string((100 + GMARK_CSS_ANCHOR_SIDE_LEFT) * 100));
+  EXPECT_EQ(px_of(s, "bottom", layout), std::to_string((100 + GMARK_CSS_ANCHOR_SIDE_BOTTOM) * 2 * 100));
+  EXPECT_EQ(px_of(s, "width", layout), std::to_string((200 + GMARK_CSS_ANCHOR_SIZE_WIDTH) * 100));
+  EXPECT_EQ(px_of(s, "height", layout), std::to_string((200 + GMARK_CSS_ANCHOR_SIZE_HEIGHT) * 100));
+  EXPECT_EQ(px_of(s, "margin-left", layout), "25000") << "a percentage against the basis";
+  EXPECT_EQ(px_of(s, "margin-right", layout), "4000");
+  EXPECT_EQ(px_of(s, "margin-bottom", layout), "unresolved") << "a keyword";
+
+  // nothing is resolvable: each is its fallback, and one with none leaves the whole unresolved
+  layout.resolvable = false;
+  layout.asked.clear();
+  EXPECT_EQ(px_of(s, "top", layout), "500");
+  EXPECT_EQ(px_of(s, "left", layout), "700");
+  EXPECT_EQ(px_of(s, "right", layout), "unresolved");
+  EXPECT_EQ(px_of(s, "bottom", layout), std::to_string((100 + 1) * 2 * 100)) << "the percentage of a fallback against the basis";
+  EXPECT_EQ(px_of(s, "width", layout), "2000") << "the fallback's fallback";
+  EXPECT_EQ(px_of(s, "min-width", layout), "900");
+  EXPECT_EQ(px_of(s, "height", layout), "unresolved");
+  EXPECT_EQ(px_of(s, "margin-top", layout), "unresolved");
+
+  // an environment with no anchors resolves no function, fallback or not
+  GMARK_CSS_Math_Env none = layout.env();
+  none.anchor = nullptr;
+  for (const char * property : {"top", "left", "width"}) {
+    double px = 0;
+    bool resolved = true;
+    ASSERT_EQ(gmark_css_value_resolve_length(s.root(property), &none, nullptr, &px, &resolved), GMARK_CSS_OK);
+    EXPECT_FALSE(resolved) << property;
+  }
+  double px = 0;
+  bool resolved = true;
+  EXPECT_EQ(gmark_css_value_resolve_length(nullptr, &none, nullptr, &px, &resolved), GMARK_CSS_E_INVALID);
+  ASSERT_EQ(gmark_css_value_resolve_length(s.root("margin-left"), nullptr, nullptr, &px, &resolved), GMARK_CSS_OK);
+  EXPECT_FALSE(resolved) << "no percentage basis";
+}
+
+TEST(CssComputeAnchor, ResolvingSweptOverEveryAllocation) {
+  const AnchoredStyle s("top: min(1000px, max(1px, anchor(--a bottom, calc(10% + 1px))) * 2)");
+  FakeLayout layout;
+  layout.resolvable = false;
+  size_t failures = 0;
+  for (size_t n = 1; n < 1000; n++) {
+    FaultAllocator fa;
+    fa.arm(n);
+    const std::string got = px_of(s, "top", layout, &fa.alloc);
+    fa.disarm();
+    EXPECT_TRUE(fa.live.empty()) << n;
+    if (!fa.failed) {
+      EXPECT_EQ(got, "20200") << n;
+      break;
+    }
+    failures++;
+    EXPECT_EQ(got, gmark_css_status_string(GMARK_CSS_E_OOM)) << n;
+  }
+  EXPECT_GT(failures, 2u);
+}

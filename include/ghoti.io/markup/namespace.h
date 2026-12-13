@@ -281,6 +281,8 @@
 #define gmark_css_matcher_value_set GHOTIIO_MARKUP(gmark_css_matcher_value_set)
 #define gmark_css_math_category_type GHOTIIO_MARKUP(gmark_css_math_category_type)
 #define gmark_css_math_clamp GHOTIIO_MARKUP(gmark_css_math_clamp)
+#define gmark_css_value_resolve_length GHOTIIO_MARKUP(gmark_css_value_resolve_length)
+#define gmark_css_value_anchor GHOTIIO_MARKUP(gmark_css_value_anchor)
 #define gmark_css_math_free GHOTIIO_MARKUP(gmark_css_math_free)
 #define gmark_css_math_is_function GHOTIIO_MARKUP(gmark_css_math_is_function)
 #define gmark_css_math_numeric GHOTIIO_MARKUP(gmark_css_math_numeric)

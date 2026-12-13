@@ -654,74 +654,10 @@ static bool anchor_side_in_the_wrong_axis(css_state * st, GMARK_CSS_Property_Id 
   return false;
 }
 
-/// What a function of a calculation (an unresolved leaf) names: `anchor(` or `anchor-size(`, the name and a space when there is one, the side (or the size), then `, ` and the fallback, or `)`
-/// (anchor_leaf() writes it so). `*side` is NULL unless the side is a physical keyword.
-static void anchor_text_parts(const GMARK_CSS_String * text, size_t head, bool * named, const char ** side, size_t * side_len) {
-  size_t i = head;
-  *named = i + 1 < text->length && text->data[i] == '-' && text->data[i + 1] == '-';
-  if (*named) {
-    while (i < text->length && text->data[i] != ' ' && text->data[i] != ',' && text->data[i] != ')') {
-      i++;
-    }
-    i += i < text->length && text->data[i] == ' ' ? 1 : 0;
-  }
-  size_t j = i;
-  while (j < text->length && text->data[j] != ' ' && text->data[j] != ',' && text->data[j] != ')') {
-    j++;
-  }
-  *side = text->data + i;
-  *side_len = j - i;
-}
-
-/// The same for a function that is a value of its own (`max-width: anchor-size(width, 28%)`: the grammar's `<anchor-size()>`), whose arguments are lists of the values the grammar matched
-/// (a name, a keyword, a `,` token and the fallback). The fallback is the value after the comma, or, for `anchor-size()`, a length that stands alone ("the engine's grammar takes it so").
-static bool function_is(const GMARK_CSS_Value * v, const char * name) {
-  const size_t n = strlen(name);
-  if (!v->text.data || v->text.length != n) {
-    return false;
-  }
-  for (size_t i = 0; i < n; i++) {
-    char a = v->text.data[i];
-    a = a >= 'A' && a <= 'Z' ? (char)(a - 'A' + 'a') : a;
-    if (a != name[i]) {
-      return false;
-    }
-  }
-  return true;
-}
-
-typedef struct {
-  const GMARK_CSS_Value * fallback;
-  bool comma, named;
-  const char * side;
-  size_t side_len;
-} anchor_parts;
-
-static void anchor_scan(const GMARK_CSS_Value * v, bool is_size, anchor_parts * p, int depth) {
-  if (depth > 8) {
-    return;
-  }
-  for (size_t i = 0; i < v->child_count; i++) {
-    const GMARK_CSS_Value * c = &v->children[i];
-    if (c->kind == GMARK_CSS_VAL_LIST) {
-      anchor_scan(c, is_size, p, depth + 1);
-    }
-    else if (c->kind == GMARK_CSS_VAL_TOKEN) {
-      p->comma = p->comma || (c->text.length == 1 && c->text.data && c->text.data[0] == ',');
-    }
-    else if (c->kind == GMARK_CSS_VAL_DASHED_IDENT) {
-      p->named = true;
-    }
-    else if (c->kind == GMARK_CSS_VAL_KEYWORD) {
-      if (!p->side) {
-        p->side = c->text.data;
-        p->side_len = c->text.length;
-      }
-    }
-    else if (p->comma || is_size) {
-      p->fallback = c;
-    }
-  }
+/// The word of a physical side, as anchor_side_in_the_wrong_axis() reads it; NULL for any other side.
+static const char * physical_side_word(GMARK_CSS_Anchor_Side side) {
+  return side == GMARK_CSS_ANCHOR_SIDE_TOP ? "top" : side == GMARK_CSS_ANCHOR_SIDE_BOTTOM ? "bottom" : side == GMARK_CSS_ANCHOR_SIDE_LEFT ? "left" :
+         side == GMARK_CSS_ANCHOR_SIDE_RIGHT ? "right" : NULL;
 }
 
 /// Anchor Positioning 1, "Resolution of anchor()" and "Resolution of anchor-size()": "An anchor() function is a resolvable anchor function only if all the following conditions are true: It's
@@ -769,6 +705,66 @@ static const GMARK_CSS_Math_Node * mr_with_lo(const GMARK_CSS_Math_Node * n, dou
   return n;
 }
 
+static const GMARK_CSS_Math_Node * mr_tree(cv_walk * w, mrebuild * r, const GMARK_CSS_Math_Node * root);
+
+/// The text of a node as it is written inside an anchor function: a quantity or an anchor function alone, a calculation in its calc().
+static GMARK_CSS_Status mr_node_text(const GMARK_CSS_Math_Node * n, const GMARK_Allocator * alloc, char ** text, size_t * len) {
+  GMARK_CSS_Math m;
+  memset(&m, 0, sizeof m);
+  m.root = n;
+  m.type = n->type;
+  m.category = css_math_type_category(&n->type);
+  return css_math_is_numeric(n) || n->op == GMARK_CSS_MATH_UNRESOLVED ? css_math_serialize_bare_to(&m, alloc, (size_t)1 << 24, text, len)
+                                                                    : css_math_serialize_to(&m, alloc, (size_t)1 << 24, text, len);
+}
+
+/// An anchor function that stays for the layout, made again with what of it is computed: the fallback (`fallback`, the rebuilt operand, NULL when it has none) and the percentage of its side,
+/// with their lengths absolute as every computed length is.
+static const GMARK_CSS_Math_Node * mr_anchor(cv_walk * w, mrebuild * r, const GMARK_CSS_Math_Node * n, const GMARK_CSS_Math_Node * fallback) {
+  static const char * const sides[] = {"inside", "outside", "top", "left", "right", "bottom", "start", "end", "self-start", "self-end", "center"};
+  static const char * const sizes[] = {"width", "height", "block", "inline", "self-block", "self-inline"};
+  const GMARK_Allocator * alloc = &w->st->cc->alloc;
+  GMARK_CSS_Anchor_Function parts = *n->anchor;
+  const char * word = NULL;
+  char * side_text = NULL, * fallback_text = NULL;
+  size_t word_len = 0, fallback_len = 0, side_len = 0;
+  GMARK_CSS_Status status = GMARK_CSS_OK;
+  if (parts.side_calculation) {
+    const bool saw = r->mb.saw_percent; /* a percentage of the side is none of the property's */
+    const GMARK_CSS_Math_Node * side = mr_tree(w, r, parts.side_calculation);
+    r->mb.saw_percent = saw;
+    if (!side) {
+      return NULL;
+    }
+    parts.side_calculation = side;
+    parts.side_percentage = side->op == GMARK_CSS_MATH_PERCENT ? side->value : gmath_nan("");
+    status = mr_node_text(side, alloc, &side_text, &side_len);
+    word = side_text;
+    word_len = side_len;
+  }
+  else if (parts.side >= GMARK_CSS_ANCHOR_SIDE_INSIDE) {
+    word = sides[parts.side - GMARK_CSS_ANCHOR_SIDE_INSIDE];
+    word_len = strlen(word);
+  }
+  else if (parts.size != GMARK_CSS_ANCHOR_SIZE_OMITTED) {
+    word = sizes[parts.size - GMARK_CSS_ANCHOR_SIZE_WIDTH];
+    word_len = strlen(word);
+  }
+  if (status == GMARK_CSS_OK && fallback) {
+    status = mr_node_text(fallback, alloc, &fallback_text, &fallback_len);
+  }
+  const GMARK_CSS_Math_Node * made = NULL;
+  if (status == GMARK_CSS_OK) {
+    made = mk_anchor(&r->mb, &parts, parts.name.data, parts.name.length, word, word_len, fallback_text, fallback_len, fallback);
+  }
+  else {
+    css_st_fail(w->st, status, NULL, NULL);
+  }
+  gmark_allocator_free(alloc, side_text);
+  gmark_allocator_free(alloc, fallback_text);
+  return made;
+}
+
 /// One node of the calculation with its operands (already rebuilt) made again.
 static const GMARK_CSS_Math_Node * mr_node(cv_walk * w, mrebuild * r, const GMARK_CSS_Math_Node * n, const GMARK_CSS_Math_Node * const * args) {
   mbuilder * mb = &r->mb;
@@ -813,19 +809,16 @@ static const GMARK_CSS_Math_Node * mr_node(cv_walk * w, mrebuild * r, const GMAR
       return mk_number(mb, v);
     }
     /* an anchor function that cannot be resolved is its fallback (the operand it holds, rebuilt), or, with none, makes the whole value invalid at computed-value time */
-    const bool is_anchor = n->text.length >= 7 && memcmp(n->text.data, "anchor(", 7) == 0;
-    const bool is_size = n->text.length >= 12 && memcmp(n->text.data, "anchor-size(", 12) == 0;
-    if (is_anchor || is_size) {
-      bool named;
-      const char * side;
-      size_t side_len;
-      anchor_text_parts(&n->text, is_anchor ? 7 : 12, &named, &side, &side_len);
-      if (anchor_unresolvable(w->st, w->property, is_anchor, named, is_anchor ? side : NULL, side_len)) {
+    if (n->anchor) {
+      const char * side = physical_side_word(n->anchor->side);
+      if (anchor_unresolvable(w->st, w->property, !n->anchor->is_size, n->anchor->name.length > 0, side, side ? strlen(side) : 0)) {
         if (n->kid_count == 1 && args) {
           return args[0];
         }
         w->st->range_invalid = true;
       }
+      r->has_symbols = true;
+      return mr_anchor(w, r, n, n->kid_count == 1 && args ? args[0] : NULL);
     }
     r->has_symbols = true;
     return n; /* shared: it lives in the source set */
@@ -894,19 +887,16 @@ static const GMARK_CSS_Math_Node * mr_node(cv_walk * w, mrebuild * r, const GMAR
   }
 }
 
-static GMARK_CSS_Status leaf_math(cv_walk * w, const GMARK_CSS_Value * src, GMARK_CSS_Value * out, bool * changed) {
+/// A calculation tree made again, node by node from the leaves, in the builder of `r`; its own stacks, so that it can be made within a node of another (the percentage of an anchor
+/// function's side). NULL with the status of the walk or of the builder set.
+static const GMARK_CSS_Math_Node * mr_tree(cv_walk * w, mrebuild * outer, const GMARK_CSS_Math_Node * tree_root) {
   css_state * st = w->st;
   GMARK_Allocator alloc = st->cc->alloc;
   mrebuild r;
   memset(&r, 0, sizeof r);
-  r.mb.arena = &w->vb.set->arena;
-  r.mb.alloc = alloc;
-  r.mb.max_depth = 65536;
-  r.mb.max_nodes = st->cc->options.max_value_nodes;
-  r.mb.status = GMARK_CSS_OK;
-  const GMARK_CSS_Math * m = src->math;
+  r.mb = outer->mb;
   GMARK_CSS_Status status = GMARK_CSS_OK;
-  if (!mr_push_frame(&r, &alloc, m->root)) {
+  if (!mr_push_frame(&r, &alloc, tree_root)) {
     status = GMARK_CSS_E_OOM;
   }
   while (status == GMARK_CSS_OK && r.nframes) {
@@ -932,19 +922,34 @@ static GMARK_CSS_Status leaf_math(cv_walk * w, const GMARK_CSS_Value * src, GMAR
     }
     st->work++;
   }
-  st->work += r.mb.work; /* the nodes the builder made and looked at: the walk's own steps are counted above */
   const GMARK_CSS_Math_Node * root = status == GMARK_CSS_OK && r.nres == 1 ? r.res[0] : NULL;
   gmark_allocator_free(&alloc, (void *)r.res);
   gmark_allocator_free(&alloc, r.frames);
+  outer->mb = r.mb;
+  outer->has_symbols = outer->has_symbols || r.has_symbols;
   if (status != GMARK_CSS_OK) {
-    if (r.mb.status != GMARK_CSS_OK) {
-      status = r.mb.status;
-    }
-    return css_st_fail(st, status, NULL, NULL);
+    css_st_fail(st, r.mb.status != GMARK_CSS_OK ? r.mb.status : status, NULL, NULL);
+    return NULL;
   }
+  return root;
+}
+
+static GMARK_CSS_Status leaf_math(cv_walk * w, const GMARK_CSS_Value * src, GMARK_CSS_Value * out, bool * changed) {
+  css_state * st = w->st;
+  GMARK_Allocator alloc = st->cc->alloc;
+  mrebuild r;
+  memset(&r, 0, sizeof r);
+  r.mb.arena = &w->vb.set->arena;
+  r.mb.alloc = alloc;
+  r.mb.max_depth = 65536;
+  r.mb.max_nodes = st->cc->options.max_value_nodes;
+  r.mb.status = GMARK_CSS_OK;
+  const GMARK_CSS_Math * m = src->math;
+  const GMARK_CSS_Math_Node * root = mr_tree(w, &r, m->root);
   if (!root) {
-    return css_st_fail(st, GMARK_CSS_E_INTERNAL, NULL, "a calculation was not rebuilt");
+    return st->status != GMARK_CSS_OK ? st->status : css_st_fail(st, r.mb.status != GMARK_CSS_OK ? r.mb.status : GMARK_CSS_E_INTERNAL, NULL, "a calculation was not rebuilt");
   }
+  st->work += r.mb.work; /* the nodes the builder made and looked at: the walk's own steps are counted above */
   /* one number or one quantity: the plain value, clamped to the range of the slot */
   if (!r.has_symbols && (root->op == GMARK_CSS_MATH_NUMBER || root->op == GMARK_CSS_MATH_PERCENT || root->op == GMARK_CSS_MATH_DIMENSION)) {
     *out = *src;
@@ -1002,7 +1007,7 @@ static GMARK_CSS_Status leaf_math(cv_walk * w, const GMARK_CSS_Value * src, GMAR
   nm->node_count = r.mb.nodes;
   char * text = NULL;
   size_t tl = 0;
-  status = (src->flags & GMARK_CSS_VFLAG_MATH_BARE) ? css_math_serialize_bare_to(nm, &alloc, (size_t)1 << 24, &text, &tl)
+  GMARK_CSS_Status status = (src->flags & GMARK_CSS_VFLAG_MATH_BARE) ? css_math_serialize_bare_to(nm, &alloc, (size_t)1 << 24, &text, &tl)
                                                       : css_math_serialize_to(nm, &alloc, (size_t)1 << 24, &text, &tl);
   if (status != GMARK_CSS_OK) {
     return css_st_fail(st, status, NULL, NULL);
@@ -1286,15 +1291,13 @@ static GMARK_CSS_Status by_type_impl(css_state * st, const GMARK_CSS_Value_Set *
           break;
         }
       }
-      if (done.kind == GMARK_CSS_VAL_FUNCTION && (function_is(&done, "anchor") || function_is(&done, "anchor-size"))) {
+      GMARK_CSS_Anchor_Function anchor;
+      if (done.kind == GMARK_CSS_VAL_FUNCTION && !done.math && gmark_css_value_anchor(&done, &anchor)) {
         /* a function of the property's grammar (`<anchor()>`, `<anchor-size()>`): a calculation holds its own as a leaf (mr_node()) */
-        const bool is_anchor = function_is(&done, "anchor");
-        anchor_parts parts;
-        memset(&parts, 0, sizeof parts);
-        anchor_scan(&done, !is_anchor, &parts, 0);
-        if (anchor_unresolvable(st, w.property, is_anchor, parts.named, is_anchor ? parts.side : NULL, parts.side_len)) {
-          if (parts.fallback) {
-            done = *parts.fallback;
+        const char * side = physical_side_word(anchor.side);
+        if (anchor_unresolvable(st, w.property, !anchor.is_size, anchor.name.length > 0, side, side ? strlen(side) : 0)) {
+          if (anchor.fallback_value) {
+            done = *anchor.fallback_value;
             node_changed = true;
           }
           else {

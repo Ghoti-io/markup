@@ -33,6 +33,7 @@
  * the moment its operands exist, which is the draft's "eager simplification".
  */
 
+#include <ghoti.io/markup/css/css_computed.h>
 #include <ghoti.io/math/basic.h>
 
 #include <float.h>
@@ -949,36 +950,50 @@ static const mnode * anchor_leaf(mbuilder * mb, const GMARK_CSS_Math_Context * c
     mb_invalid(mb);
     return NULL;
   }
-  atext t = {NULL, 0, 0};
+  GMARK_CSS_Anchor_Function parts;
+  memset(&parts, 0, sizeof parts);
+  parts.is_size = is_size;
+  parts.side_percentage = 0;
+  atext w = {NULL, 0, 0}, f = {NULL, 0, 0};
   const mnode * fallback_node = NULL;
-  const char * fname = is_size ? "anchor-size(" : "anchor(";
-  bool ok = atext_put(mb, &t, fname, strlen(fname));
-  bool first = true;
-  if (ok && name) {
-    ok = atext_put(mb, &t, name->value.data, name->value.length);
-    first = false;
-  }
-  if (ok && word) {
-    ok = (first || atext_put(mb, &t, " ", 1)) && atext_put(mb, &t, word->value.data, word->value.length);
-    for (size_t i = t.n - word->value.length; ok && i < t.n; i++) {
-      t.d[i] = fold1(t.d[i]);
+  bool ok = true;
+  if (word) {
+    ok = atext_put(mb, &w, word->value.data, word->value.length);
+    for (size_t i = 0; ok && i < w.n; i++) {
+      w.d[i] = fold1(w.d[i]);
     }
-    first = false;
+    const char * const * list = is_size ? ANCHOR_SIZES : ANCHOR_SIDES;
+    const size_t n = is_size ? sizeof ANCHOR_SIZES / sizeof *ANCHOR_SIZES : sizeof ANCHOR_SIDES / sizeof *ANCHOR_SIDES;
+    for (size_t i = 0; i < n; i++) {
+      if (name_is(&word->value, list[i])) {
+        if (is_size) {
+          parts.size = (GMARK_CSS_Anchor_Size)(GMARK_CSS_ANCHOR_SIZE_WIDTH + i);
+        }
+        else {
+          parts.side = (GMARK_CSS_Anchor_Side)(GMARK_CSS_ANCHOR_SIDE_INSIDE + i);
+        }
+      }
+    }
   }
   if (ok && position) {
-    ok = (first || atext_put(mb, &t, " ", 1)) && anchor_operand(mb, ctx, position, true, &t, NULL);
-    first = false;
+    /* a percentage of the side is not a percentage of the property: it does not make the calculation one that needs a percentage basis */
+    const bool saw = mb->saw_percent;
+    const mnode * side = NULL;
+    ok = anchor_operand(mb, ctx, position, true, &w, &side);
+    mb->saw_percent = saw;
+    parts.side = GMARK_CSS_ANCHOR_SIDE_PERCENTAGE;
+    parts.side_calculation = side;
+    parts.side_percentage = side && side->op == GMARK_CSS_MATH_PERCENT ? side->value : gmath_nan("");
   }
   if (ok && fallback) {
-    ok = (first || atext_put(mb, &t, ", ", 2)) && anchor_operand(mb, ctx, fallback, false, &t, &fallback_node);
+    ok = anchor_operand(mb, ctx, fallback, false, &f, &fallback_node);
   }
-  ok = ok && atext_put(mb, &t, ")", 1);
   const mnode * leaf = NULL;
   if (ok) {
-    GMARK_CSS_Math_Type length = gmark_css_math_category_type(GMARK_CSS_MATH_CAT_LENGTH);
-    leaf = mk_unresolved_with(mb, t.d, t.n, &length, fallback_node);
+    leaf = mk_anchor(mb, &parts, name ? name->value.data : NULL, name ? name->value.length : 0, w.d, w.n, fallback ? f.d : NULL, f.n, fallback_node);
   }
-  gmark_allocator_free(&mb->alloc, t.d);
+  gmark_allocator_free(&mb->alloc, w.d);
+  gmark_allocator_free(&mb->alloc, f.d);
   return leaf;
 }
 
@@ -1560,6 +1575,24 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
       continue;
     }
     case GMARK_CSS_MATH_UNRESOLVED: {
+      if (n->anchor) {
+        /* the caller is asked once; when it says the function is not resolvable, the fallback (the leaf's one kid) is computed as any operand is and stands for the leaf */
+        if (f->idx == 0) {
+          double v;
+          if (!env || !env->anchor) {
+            ok = false;
+          }
+          else if (env->anchor(env->user, n->anchor, &v)) {
+            PUSHV(v);
+            nf--;
+            continue;
+          }
+          else if (!n->kid_count) {
+            ok = false;
+          }
+        }
+        break;
+      }
       /* the tree-counting functions are numbers the element tree answers (unresolved_leaf() writes their text as the lower-case name and `()`) */
       const bool index = n->text.length == 15 && memcmp(n->text.data, "sibling-index()", 15) == 0;
       const bool count = n->text.length == 15 && memcmp(n->text.data, "sibling-count()", 15) == 0;
@@ -1640,6 +1673,10 @@ GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK
       }
       break;
     }
+    case GMARK_CSS_MATH_UNRESOLVED: /* an anchor function that was not resolvable: its fallback */
+      r = a[0];
+      rl = vl[f->vbase];
+      break;
     case GMARK_CSS_MATH_NEGATE:
       r = -a[0];
       rl = -vl[f->vbase];
@@ -1722,3 +1759,144 @@ out:
   *resolved = ok;
   return GMARK_CSS_OK;
 }
+
+/* ---- anchor() and anchor-size() as values, and the length of a value ------------------------------------------------ */
+
+static bool value_word(const GMARK_CSS_Value * v, const char * const * list, size_t n, size_t * index) {
+  for (size_t i = 0; i < n; i++) {
+    if (name_is(&v->text, list[i])) {
+      *index = i;
+      return true;
+    }
+  }
+  return false;
+}
+
+/* The arguments of an anchor function that is a value of its own, as the property's grammar matched them: the values in order, in lists, with the comma as a token. */
+typedef struct {
+  GMARK_CSS_Anchor_Function * out;
+  bool comma;
+} anchor_read;
+
+static void anchor_value_read(const GMARK_CSS_Value * v, anchor_read * r, unsigned depth) {
+  if (depth > 8) {
+    return;
+  }
+  GMARK_CSS_Anchor_Function * a = r->out;
+  for (size_t i = 0; i < v->child_count; i++) {
+    const GMARK_CSS_Value * c = &v->children[i];
+    size_t index = 0;
+    if (c->kind == GMARK_CSS_VAL_LIST) {
+      anchor_value_read(c, r, depth + 1);
+    }
+    else if (c->kind == GMARK_CSS_VAL_TOKEN) {
+      r->comma = r->comma || (c->text.length == 1 && c->text.data && c->text.data[0] == ',');
+    }
+    else if (r->comma) {
+      a->fallback_value = c;
+    }
+    else if (c->kind == GMARK_CSS_VAL_DASHED_IDENT) {
+      a->name = c->text;
+    }
+    else if (c->kind == GMARK_CSS_VAL_KEYWORD && !a->is_size && value_word(c, ANCHOR_SIDES, sizeof ANCHOR_SIDES / sizeof *ANCHOR_SIDES, &index)) {
+      a->side = (GMARK_CSS_Anchor_Side)(GMARK_CSS_ANCHOR_SIDE_INSIDE + index);
+    }
+    else if (c->kind == GMARK_CSS_VAL_KEYWORD && a->is_size && value_word(c, ANCHOR_SIZES, sizeof ANCHOR_SIZES / sizeof *ANCHOR_SIZES, &index)) {
+      a->size = (GMARK_CSS_Anchor_Size)(GMARK_CSS_ANCHOR_SIZE_WIDTH + index);
+    }
+    else if (!a->is_size) {
+      /* before the comma, what is no name and no keyword is the percentage of the side */
+      a->side = GMARK_CSS_ANCHOR_SIDE_PERCENTAGE;
+      a->side_calculation = c->math ? c->math->root : NULL;
+      a->side_percentage = c->kind == GMARK_CSS_VAL_PERCENTAGE && !c->math ? c->number : c->math && c->math->root->op == GMARK_CSS_MATH_PERCENT ? c->math->root->value : gmath_nan("");
+    }
+    else {
+      a->fallback_value = c; /* `anchor-size(10px)`: with no comma a lone length is the fallback */
+    }
+  }
+}
+
+bool gmark_css_value_anchor(const GMARK_CSS_Value * value, GMARK_CSS_Anchor_Function * out) {
+  if (!value || !out) {
+    return false;
+  }
+  if (value->math) {
+    if (!value->math->root || !value->math->root->anchor) {
+      return false;
+    }
+    *out = *value->math->root->anchor;
+    return true;
+  }
+  if (value->kind != GMARK_CSS_VAL_FUNCTION || !value->text.data) {
+    return false;
+  }
+  const bool is_size = name_is(&value->text, "anchor-size");
+  if (!is_size && !name_is(&value->text, "anchor")) {
+    return false;
+  }
+  memset(out, 0, sizeof *out);
+  out->is_size = is_size;
+  out->name.data = "";
+  anchor_read r = {out, false};
+  anchor_value_read(value, &r, 0);
+  return true;
+}
+
+GMARK_CSS_Status gmark_css_value_resolve_length(const GMARK_CSS_Value * value, const GMARK_CSS_Math_Env * env,
+    const GMARK_Allocator * allocator, double * px, bool * resolved) {
+  if (!value || !px || !resolved) {
+    return GMARK_CSS_E_INVALID;
+  }
+  /* an anchor function that is not resolvable is its fallback, which may be another: the parser bounds how deep they nest */
+  for (;;) {
+    if (value->math) {
+      double v = 0;
+      const GMARK_CSS_Status status = gmark_css_math_resolve(value->math, env, allocator, &v, resolved);
+      if (status == GMARK_CSS_OK && *resolved) {
+        *px = gmark_css_math_clamp(v, value->range_lo, value->range_hi);
+      }
+      return status;
+    }
+    GMARK_CSS_Anchor_Function a;
+    if (gmark_css_value_anchor(value, &a)) {
+      if (env && env->anchor) {
+        double v = 0;
+        if (env->anchor(env->user, &a, &v)) {
+          *px = v;
+          *resolved = true;
+          return GMARK_CSS_OK;
+        }
+        if (a.fallback_value) {
+          value = a.fallback_value;
+          continue;
+        }
+      }
+      break;
+    }
+    if (value->kind == GMARK_CSS_VAL_PERCENTAGE) {
+      *resolved = env && env->has_percent_basis && gmark_css_percentage_resolve(value, env->percent_basis, px);
+      return GMARK_CSS_OK;
+    }
+    if (value->kind == GMARK_CSS_VAL_DIMENSION && gmark_css_unit_type(value->unit) == GMARK_CSS_UNIT_TYPE_LENGTH) {
+      double num = 0, den = 0, size = 0, canonical = 0;
+      if (gmark_css_unit_is_absolute(value->unit) && gmark_css_unit_to_canonical(value->unit, value->number, &canonical)) {
+        *px = canonical;
+      }
+      else if (env && env->unit_ratio && env->unit_ratio(env->user, value->unit, &num, &den)) {
+        *px = value->number * num / den;
+      }
+      else if (env && env->unit_size && env->unit_size(env->user, value->unit, &size)) {
+        *px = value->number * size;
+      }
+      else {
+        break;
+      }
+      *resolved = true;
+      return GMARK_CSS_OK;
+    }
+    break;
+  }
+  *resolved = false;
+  return GMARK_CSS_OK;
+}
+

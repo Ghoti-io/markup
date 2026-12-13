@@ -96,7 +96,10 @@ const mnode * mk_percent(mbuilder * mb, double v);
 const mnode * mk_symbol(mbuilder * mb, const char * name, size_t len, const GMARK_CSS_Math_Type * type);
 const mnode * mk_unresolved(mbuilder * mb, const char * text, size_t len, const GMARK_CSS_Math_Type * type);
 /// An unresolved leaf that holds one operand of its own, which it stands for when it cannot be resolved (the fallback of `anchor()` and `anchor-size()`); `kid` may be NULL.
-const mnode * mk_unresolved_with(mbuilder * mb, const char * text, size_t len, const GMARK_CSS_Math_Type * type, const mnode * kid);
+/// An anchor() or anchor-size() leaf: `parts` (its `side`, `size`, `side_percentage`, `side_calculation` and `is_size`), the name, the side or size text and the fallback text as they are written
+/// (NULL for none), and the fallback node (the leaf's kid; NULL for none). The leaf's text is made of them.
+const mnode * mk_anchor(mbuilder * mb, const GMARK_CSS_Anchor_Function * parts, const char * name, size_t name_len, const char * word, size_t word_len, const char * fallback_text,
+    size_t fallback_len, const mnode * fallback);
 
 /* ---- operators (each simplifies the node it makes, its operands being simplified) ---- */
 

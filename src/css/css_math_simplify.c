@@ -754,21 +754,62 @@ const mnode * mk_unresolved(mbuilder * mb, const char * text, size_t len, const 
   return n;
 }
 
-const mnode * mk_unresolved_with(mbuilder * mb, const char * text, size_t len, const GMARK_CSS_Math_Type * type, const mnode * kid) {
+const mnode * mk_anchor(mbuilder * mb, const GMARK_CSS_Anchor_Function * parts, const char * name, size_t name_len, const char * word, size_t word_len, const char * fallback_text,
+    size_t fallback_len, const mnode * fallback) {
+  const char * head = parts->is_size ? "anchor-size(" : "anchor(";
+  const size_t head_len = strlen(head);
+  /* the name, then the side or the size, then `, ` and the fallback; a fallback that stands alone has no comma */
+  const size_t len = head_len + name_len + (name_len && word_len ? 1 : 0) + word_len + (fallback_text ? (name_len || word_len ? 2 : 0) + fallback_len : 0) + 1;
+  char * text = css_arena_alloc(mb->arena, len + 1);
+  GMARK_CSS_Anchor_Function * a = css_arena_alloc(mb->arena, sizeof *a);
+  if (!text || !a) {
+    mb_fail(mb, GMARK_CSS_E_OOM);
+    return NULL;
+  }
+  char * at = text;
+  memcpy(at, head, head_len);
+  at += head_len;
+  if (name_len) {
+    memcpy(at, name, name_len);
+    at += name_len;
+  }
+  if (word_len) {
+    if (name_len) {
+      *at++ = ' ';
+    }
+    memcpy(at, word, word_len);
+    at += word_len;
+  }
+  if (fallback_text) {
+    if (name_len || word_len) {
+      *at++ = ',';
+      *at++ = ' ';
+    }
+    memcpy(at, fallback_text, fallback_len);
+    at += fallback_len;
+  }
+  *at++ = ')';
+  *at = '\0';
+  *a = *parts;
+  a->name.data = name_len ? text + head_len : "";
+  a->name.length = name_len;
+  a->fallback = fallback;
+  a->fallback_value = NULL;
+  const GMARK_CSS_Math_Type length = gmark_css_math_category_type(GMARK_CSS_MATH_CAT_LENGTH);
   mnode * n = mb_node(mb, GMARK_CSS_MATH_UNRESOLVED);
   if (!n) {
     return NULL;
   }
-  n->type = *type;
-  if (!copy_text(mb, text, len, &n->text)) {
-    return NULL;
-  }
-  if (kid) {
+  n->type = length;
+  n->text.data = text;
+  n->text.length = (size_t)(at - text);
+  n->anchor = a;
+  if (fallback) {
     const mnode ** k1 = mb_kids(mb, 1);
     if (!k1) {
       return NULL;
     }
-    k1[0] = kid;
+    k1[0] = fallback;
     n->kids = k1;
     n->kid_count = 1;
   }

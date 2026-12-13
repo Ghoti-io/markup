@@ -169,6 +169,55 @@ typedef enum {
 /** @brief A node (the struct below). */
 typedef struct GMARK_CSS_Math_Node GMARK_CSS_Math_Node;
 
+/** @brief The `<anchor-side>` of an `anchor()` (CSS Anchor Positioning 1). */
+typedef enum {
+  GMARK_CSS_ANCHOR_SIDE_NONE = 0,   ///< `anchor-size()` has no side.
+  GMARK_CSS_ANCHOR_SIDE_PERCENTAGE, ///< A `<percentage>` of the way from the start side to the end side (GMARK_CSS_Anchor_Function::side_percentage).
+  GMARK_CSS_ANCHOR_SIDE_INSIDE,     ///< `inside`
+  GMARK_CSS_ANCHOR_SIDE_OUTSIDE,    ///< `outside`
+  GMARK_CSS_ANCHOR_SIDE_TOP,        ///< `top`
+  GMARK_CSS_ANCHOR_SIDE_LEFT,       ///< `left`
+  GMARK_CSS_ANCHOR_SIDE_RIGHT,      ///< `right`
+  GMARK_CSS_ANCHOR_SIDE_BOTTOM,     ///< `bottom`
+  GMARK_CSS_ANCHOR_SIDE_START,      ///< `start`
+  GMARK_CSS_ANCHOR_SIDE_END,        ///< `end`
+  GMARK_CSS_ANCHOR_SIDE_SELF_START, ///< `self-start`
+  GMARK_CSS_ANCHOR_SIDE_SELF_END,   ///< `self-end`
+  GMARK_CSS_ANCHOR_SIDE_CENTER      ///< `center`
+} GMARK_CSS_Anchor_Side;
+
+/** @brief The `<anchor-size>` keyword of an `anchor-size()`. */
+typedef enum {
+  GMARK_CSS_ANCHOR_SIZE_OMITTED = 0, ///< None written: the size of the anchor in the axis of the property that has the function (and `anchor()` has none).
+  GMARK_CSS_ANCHOR_SIZE_WIDTH,       ///< `width`
+  GMARK_CSS_ANCHOR_SIZE_HEIGHT,      ///< `height`
+  GMARK_CSS_ANCHOR_SIZE_BLOCK,       ///< `block`
+  GMARK_CSS_ANCHOR_SIZE_INLINE,      ///< `inline`
+  GMARK_CSS_ANCHOR_SIZE_SELF_BLOCK,  ///< `self-block`
+  GMARK_CSS_ANCHOR_SIZE_SELF_INLINE  ///< `self-inline`
+} GMARK_CSS_Anchor_Size;
+
+/**
+ * @struct GMARK_CSS_Anchor_Function
+ * @brief The parts of an `anchor()` or an `anchor-size()`: what a layout resolves against the anchor element's box.
+ *
+ * A calculation holds the function as a leaf (GMARK_CSS_Math_Node::anchor); a value that is a function of its own (`left: anchor(--a right)`) is read with
+ * gmark_css_value_anchor(). In a computed value the lengths of the fallback are absolute.
+ *
+ * The `name` is a tree-scoped reference (css-shadow-1): it is looked up in the tree of the declaration that has the function, which for a computed style is
+ * gmark_css_computed_declaration_context() of the property, also when the text reached the property through `var()`.
+ */
+typedef struct {
+  bool is_size;                  ///< `anchor-size()`; `anchor()` otherwise.
+  GMARK_CSS_String name;         ///< The `<anchor-name>` as written (with its `--`); empty when none is written: the default anchor element's.
+  GMARK_CSS_Anchor_Side side;    ///< `anchor()`: the side. NONE for `anchor-size()`.
+  double side_percentage;        ///< PERCENTAGE: the percentage (50 for `50%`). NaN where it is a calculation that is not a number yet (not in a computed value).
+  GMARK_CSS_Anchor_Size size;    ///< `anchor-size()`: the keyword. OMITTED for `anchor()`.
+  const GMARK_CSS_Math_Node * side_calculation; ///< PERCENTAGE: the side as a calculation tree; NULL otherwise.
+  const GMARK_CSS_Math_Node * fallback;         ///< The fallback of a function that is a leaf of a calculation; NULL when it has none, or for a function that is a value of its own.
+  const GMARK_CSS_Value * fallback_value;       ///< The fallback of a function that is a value of its own; NULL when it has none, or for a leaf.
+} GMARK_CSS_Anchor_Function;
+
 /**
  * @struct GMARK_CSS_Math_Node
  * @brief A node of a calculation tree: immutable, owned by the @ref GMARK_CSS_Math
@@ -185,6 +234,7 @@ struct GMARK_CSS_Math_Node {
   const GMARK_CSS_Math_Node * const * kids;  ///< The operands.
   size_t kid_count;                          ///< Their number.
   GMARK_CSS_String text;                     ///< SYMBOL and UNRESOLVED; RANDOM: the key as written (empty when there is none).
+  const GMARK_CSS_Anchor_Function * anchor;  ///< UNRESOLVED, for an `anchor()` or `anchor-size()` leaf: its parts (the leaf's `kids` are the fallback when it has one); NULL otherwise.
   GMARK_CSS_Span span;                       ///< The source of a leaf or a function (the zero span for a made node).
   /** The leaves' remainder: the exact value of a leaf is the unevaluated sum `value + value_lo` (two doubles, about 104 bits), where `value` is that sum rounded to a double.
    *  Zero for a leaf that was read as one token. A leaf that the simplification made (`100% / 9`, a sum of percentages, a number times a dimension) keeps what the double
@@ -329,6 +379,11 @@ typedef struct {
    *  size, and a hundredth is not a double). A value of `n` units is then `n * num / den` rounded once, which `n * unit_size` is not: `5vw` of 1280 px is 64, and
    *  5 times the double nearest 12.8 is within an ulp of it. Asked first; when it is NULL or returns false, `unit_size` is. */
   bool (*unit_ratio)(void * user, GMARK_CSS_Unit unit, double * num, double * den);
+  /** The px of an `anchor()` or `anchor-size()`: the layout's. `function` says which anchor, side or size is asked for; the property that holds the value, which gives the
+   *  axis, is the caller's to know. Return false when the function is not resolvable (Anchor Positioning 1, "Resolution of anchor()"): the fallback is then computed in
+   *  this environment, and a function with no fallback leaves the calculation unresolved (the declaration is invalid at computed-value time: what that does to the box is the
+   *  caller's). Each anchor function of the calculation is asked for once. NULL: a calculation with an anchor function is not resolved. */
+  bool (*anchor)(void * user, const GMARK_CSS_Anchor_Function * function, double * px);
 } GMARK_CSS_Math_Env;
 
 /**
@@ -345,6 +400,34 @@ typedef struct {
  */
 GMARK_API GMARK_CSS_Status gmark_css_math_resolve(const GMARK_CSS_Math * math, const GMARK_CSS_Math_Env * env,
     const GMARK_Allocator * allocator, double * value, bool * resolved);
+
+/**
+ * @brief Whether a value is an `anchor()` or an `anchor-size()`, and its parts.
+ *
+ * True for a value that is such a function itself (`max-width: anchor-size(width, 28%)`) and for a math value whose whole calculation is one. A calculation that holds the
+ * function among other terms is not one: its leaves have GMARK_CSS_Math_Node::anchor, and gmark_css_math_resolve() asks for each.
+ *
+ * @param value The value. NULL is not one.
+ * @param out Receives the parts; they point into the value and live as long as it does. Not NULL.
+ */
+GMARK_API bool gmark_css_value_anchor(const GMARK_CSS_Value * value, GMARK_CSS_Anchor_Function * out);
+
+/**
+ * @brief The px of a computed length, percentage, calculation or anchor function.
+ *
+ * Takes a `<length>` (px, or a unit the environment sizes), a `<percentage>` against `env->percent_basis`, a math value (gmark_css_math_resolve(), with the result clamped to the
+ * range of the slot the value is for, gmark_css_math_clamp()), and an `anchor()` or `anchor-size()` value (`env->anchor`, and its fallback when that says no). Any other value
+ * (`auto`, a keyword, `calc-size()`) is not resolved.
+ *
+ * @param value The value. Not NULL.
+ * @param env NULL, or the environment.
+ * @param allocator NULL for the default; used for the walk's stack.
+ * @param px Receives the length; written only when `*resolved`. Not NULL.
+ * @param resolved Receives whether the value could be resolved. Written on success. Not NULL.
+ * @return GMARK_CSS_OK, GMARK_CSS_E_INVALID or GMARK_CSS_E_OOM.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_value_resolve_length(const GMARK_CSS_Value * value, const GMARK_CSS_Math_Env * env,
+    const GMARK_Allocator * allocator, double * px, bool * resolved);
 
 /**
  * @brief The range check of a top-level calculation (Values 4, 10.9.2, 10.12): NaN becomes 0, an infinity
