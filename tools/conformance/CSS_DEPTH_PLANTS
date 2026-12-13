@@ -1,0 +1,17 @@
+# name	css/file under src/	text (exactly once)	replacement	programs that must fail (tools/css/plant-depth.py)
+walk_memo_off	css/css_markup.c	static void walk_put(struct GMARK_CSS_Markup_Adapter * a, Node * n, unsigned kind, uintptr_t v) {\n	static void walk_put(struct GMARK_CSS_Markup_Adapter * a, Node * n, unsigned kind, uintptr_t v) {\n  if (kind != W_KINDS) {\n    return;\n  }\n	walks
+walk_stale	css/css_markup.c	if (g == a->gen && a->doc->stamp_clock == a->stamp) {	if (g >= a->gen && a->doc->stamp_clock == a->stamp) {	walks
+walk_freed_node	css/css_markup.c	if (g == a->gen && a->doc->stamp_clock == a->stamp) {	if (g == a->gen) {	walks
+form_owns_nested	css/css_markup.c	return gmark_tree_node_next_in_order(top, n, n != top && is_el(n) && html_is(n, "form"));	return gmark_tree_node_next_in_order(top, n, false);	walks
+no_kept_chain	css/cssom_computed.c	return core->computing <= 1 && !cs->pass;	return core->computing < 1 && !cs->pass;	computed
+hidden_not_kept	css/cssom_computed.c	r->hidden = *yes ? 2 : 1;	r->hidden = 0;	computed
+connected_not_kept	css/cssom_computed.c	if (r && r->epoch == cs->epoch && r->connected) {	if (r && r->epoch == cs->epoch && !r->epoch) {	computed
+flags_survive_a_change	css/cssom_computed.c	  cs->lossy = false;\n  cs->epoch++;	  cs->lossy = false;	computed
+highlight_not_kept	css/cssom_computed.c	highlight_keep(core, cs, chain[i], kind, argument, above);	(void)0;	computed
+scope_roots_climbed	css/css_rule_index.c	if (how != SCOPE_PER_ROOT) {	if (0) {	computed
+scope_following_tries_roots	css/css_rule_index.c	if (how != SCOPE_PER_ROOT && (independent || follows)) {	if (0) {	computed
+scope_past_a_limit_root	css/css_rule_index.c	 || (how == SCOPE_LIMIT_BELOW && limit_matches(w, sc, how, root))		computed
+scope_past_the_host	css/css_rule_index.c	      hosted = up != NULL;	      hosted = false;	sheet
+scope_placements_confused	css/css_rule_index.c	p->uid = gcu_atomic_size_fetch_add(&placement_counter, 1) + 1;	p->uid = 1 + 0 * gcu_atomic_size_fetch_add(&placement_counter, 1);	sheet
+depth_not_kept	tree/tree_document.c	  doc->depth_node = asked;\n	  doc->depth_node = NULL;\n	tree
+depth_survives_a_move	tree/tree_document.c	  node->next = NULL;\n  parent->doc->depth_node = NULL;	  node->next = NULL;	tree
