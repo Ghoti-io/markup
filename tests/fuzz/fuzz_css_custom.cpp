@@ -262,8 +262,9 @@ struct Decl {
   std::string name, value;
 };
 
-/// The declarations of a text: `name: value` separated by `;` or a line feed.
-std::vector<Decl> declarations(const std::string & text) {
+/// The declarations of a text: `name: value` separated by `;` or a line feed. `capped` leaves out a name past 64 bytes, to keep generated input small; a text made from a style
+/// is read whole, or a long name in it would be read as absent.
+std::vector<Decl> declarations(const std::string & text, bool capped = true) {
   std::vector<Decl> out;
   size_t pos = 0;
   while (pos < text.size()) {
@@ -274,7 +275,7 @@ std::vector<Decl> declarations(const std::string & text) {
     const std::string decl = text.substr(pos, end - pos);
     pos = end + 1;
     const size_t colon = decl.find(':');
-    if (colon == std::string::npos || colon > 64) {
+    if (colon == std::string::npos || (capped && colon > 64)) {
       continue;
     }
     Decl d{decl.substr(0, colon), decl.substr(colon + 1)};
@@ -520,7 +521,7 @@ void check_compute(const std::vector<Decl> & parent_decls, const std::vector<Dec
     std::vector<std::string> invalid_names;
     const std::string decls = declarations_of(child, &splittable, parent, rules, &invalid_names);
     GMARK_CSS_Declaration_Block * rb = nullptr;
-    if (splittable && build(declarations(decls), nullptr, &rb, input) == GMARK_CSS_OK) {
+    if (splittable && build(declarations(decls, false), nullptr, &rb, input) == GMARK_CSS_OK) {
       GMARK_CSS_Computed_Style * second = nullptr;
       GMARK_CSS_Compute_Result r2{};
       const GMARK_CSS_Status s2 = gmark_css_compute_style(ctx, rb, parent, element_of(o0), false, &second, &r2);

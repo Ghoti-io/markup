@@ -214,7 +214,7 @@ GMARK_CSS_Status build(const std::string & text, FaultAllocator * fa, GMARK_CSS_
     const std::string decl = text.substr(pos, end - pos);
     pos = end + 1;
     const size_t colon = find_unescaped(decl, ":", 0, decode_names);
-    if (colon == std::string::npos || colon > 64) {
+    if (colon == std::string::npos || (colon > 64 && !decode_names)) {   /* the cap keeps generated input small; a name cssText wrote with escapes is longer than the name it spells */
       continue;
     }
     std::string name = decl.substr(0, colon), value = decl.substr(colon + 1);
