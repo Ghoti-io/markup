@@ -918,11 +918,28 @@ static void set_box_writing_mode(css_state * st, uint8_t mode) {
   }
 }
 
+/* Whether `float` or `position` blockifies the box (Display 3, 2.7): a float, unless the parent is a math box (MathML Core: "The float property does not create floating of elements whose
+   parent's computed display value is block math or inline math"), and an absolutely positioned box. */
+static bool out_of_flow_blockifies(css_state * st, bool parent_is_math) {
+  const GMARK_CSS_Compute_Context * cc = st->cc;
+  if (cc->pid[CSS_P_FLOAT] && !parent_is_math) {
+    const GMARK_CSS_Value * f = css_st_root(st, cc->pid[CSS_P_FLOAT]);
+    if (f && f->kind == GMARK_CSS_VAL_KEYWORD && !kw(f, "none")) {
+      return true;
+    }
+  }
+  if (cc->pid[CSS_P_POSITION]) {
+    const GMARK_CSS_Value * p = css_st_root(st, cc->pid[CSS_P_POSITION]);
+    return kw(p, "absolute") || kw(p, "fixed");
+  }
+  return false;
+}
+
 /* Display 3, 2.7, "Automatic Box Type Transformations", and the specifications that ask for one. Blockification: the root, a floated or absolutely positioned box, a flex or grid item.
    Inlinification: an in-flow box directly contained by a ruby box (Ruby 1, "Anonymous Ruby Box Generation": "Any in-flow boxes directly contained by a ruby container, ruby base
    container, ruby annotation container, ruby base box, or ruby annotation box are inlinified"), by a run-in box (Display 3, run-in layout), or by an inline box that was itself inlinified
    ("it recursively inlinifies all of its in-flow children"). A `display: contents` element has no box, so what it holds is held by its parent's box. */
-static GMARK_CSS_Status display_type(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+static GMARK_CSS_Status display_type(css_state * st, const GMARK_CSS_Value_Set * src, bool unpositioned, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Compute_Context * cc = st->cc;
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
   const char * words[3] = {NULL, NULL, NULL};
@@ -1006,16 +1023,10 @@ static GMARK_CSS_Status display_type(css_state * st, const GMARK_CSS_Value_Set *
       }
     }
   }
-  bool blockify = st->parent == NULL;
-  if (!blockify && cc->pid[CSS_P_FLOAT] && !parent_is_math) {
-    const GMARK_CSS_Value * f = css_st_root(st, cc->pid[CSS_P_FLOAT]);
-    blockify = f && f->kind == GMARK_CSS_VAL_KEYWORD && !kw(f, "none");
+  bool blockify = st->parent == NULL || parent_makes_items;
+  if (!blockify && !unpositioned) {
+    blockify = out_of_flow_blockifies(st, parent_is_math);
   }
-  if (!blockify && cc->pid[CSS_P_POSITION]) {
-    const GMARK_CSS_Value * p = css_st_root(st, cc->pid[CSS_P_POSITION]);
-    blockify = kw(p, "absolute") || kw(p, "fixed");
-  }
-  blockify = blockify || parent_makes_items;
   /* only an in-flow box is inlinified, and one that is not is blockified: the two do not meet */
   const bool inlinify = in_inlinifying && !blockify;
   if (nw == 1 && (strcmp(words[0], "-webkit-box") == 0 || strcmp(words[0], "-webkit-inline-box") == 0)) {
@@ -1201,8 +1212,49 @@ static GMARK_CSS_Status annotations_turn(css_state * st, const GMARK_CSS_Value *
   return GMARK_CSS_OK;
 }
 
+static bool display_same(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  const char * wa[3] = {NULL, NULL, NULL}, * wb[3] = {NULL, NULL, NULL};
+  size_t na = 0, nb = 0;
+  if (!display_words(a, wa, &na) || !display_words(b, wb, &nb) || na != nb) {
+    return false;
+  }
+  for (size_t i = 0; i < na; i++) {
+    if (strcmp(wa[i], wb[i]) != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* Positioned Layout 3, "Calculating the Static Position and the Static-Position Rectangle": "Finding the static position and the static-position rectangle assumes that both float and
+   clear (as well as position) have their initial values, and can consequently require assuming a different hypothetical value for display as well." The computed `display` of a box that
+   is floated or positioned is already blockified, so the value the box would have had is made again, without them, and kept where it differs. A box that is blockified anyway (the root,
+   a flex or grid item) has the one value. */
+static GMARK_CSS_Status make_static_display(css_state * st, const GMARK_CSS_Value_Set * src, const GMARK_CSS_Value_Set * computed) {
+  gmark_css_value_set_free(st->style->static_display);
+  st->style->static_display = NULL;
+  GMARK_CSS_Value_Set * made = NULL;
+  st->read_only = true;
+  const GMARK_CSS_Status status = display_type(st, src, true, &made);
+  st->read_only = false;
+  if (status == GMARK_CSS_OK && !display_same(gmark_css_value_set_root(made), gmark_css_value_set_root(computed))) {
+    st->style->static_display = made;
+  }
+  else {
+    gmark_css_value_set_free(made);
+  }
+  return status;
+}
+
 static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
-  GMARK_CSS_Status status = display_type(st, src, out);
+  GMARK_CSS_Status status = display_type(st, src, false, out);
+  if (status == GMARK_CSS_OK && !st->read_only) {
+    status = make_static_display(st, src, *out);
+    if (status != GMARK_CSS_OK) {
+      gmark_css_value_set_free(*out);
+      *out = NULL;
+    }
+  }
   if (status == GMARK_CSS_OK && !st->read_only) {
     bool turn = false;
     status = annotations_turn(st, gmark_css_value_set_root(*out), &turn);

@@ -593,6 +593,13 @@ void check_compute(const std::vector<Decl> & parent_decls, const std::vector<Dec
   if (repeat_checked && repeated != first) {
     fail("two computations of the same inputs differ", "", input);
   }
+  /* `(static-display V)` is made from what was declared and not from the computed values: declaring the computed, blockified, display again gives another */
+  for (std::string * dump : {&first, &again}) {
+    const size_t at = dump->find("(static-display ");
+    if (at != std::string::npos) {
+      dump->erase(at, dump->find('\n', at) - at + 1);
+    }
+  }
   if (fixed_checked && again != first) {
     size_t i = 0;
     while (i < first.size() && i < again.size() && first[i] == again[i]) {

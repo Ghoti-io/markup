@@ -121,6 +121,17 @@ static GMARK_CSS_Status dump_to(const GMARK_CSS_Computed_Style * style, const GM
     if (st == GMARK_CSS_OK && style->legacy_clamp) {
       st = put(sink, clamp, sizeof clamp - 1);
     }
+    /* and the other: the `display` of a floated or positioned box before it was blockified */
+    if (st == GMARK_CSS_OK && style->static_display) {
+      static const char head[] = "(static-display ";
+      st = put(sink, head, sizeof head - 1);
+      if (st == GMARK_CSS_OK) {
+        st = gmark_css_serialize_value(gmark_css_value_set_root(style->static_display), NULL, sink);
+      }
+      if (st == GMARK_CSS_OK) {
+        st = put(sink, ")\n", 2);
+      }
+    }
   }
   const size_t customs = with_customs ? gmark_css_computed_custom_count(style) : 0;
   size_t pi = 0, ci = 0;

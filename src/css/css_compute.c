@@ -318,6 +318,7 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
   }
   css_cmap_release(style->custom);
   css_regvals_release(style->regvals);
+  gmark_css_value_set_free(style->static_display);
   gmark_css_value_set_free(style->hl_color);
   gmark_css_value_set_free(style->used_color);
   gmark_css_value_set_free(style->root.family);
@@ -420,6 +421,17 @@ const GMARK_CSS_Value * gmark_css_computed_root(const GMARK_CSS_Computed_Style *
     return NULL;
   }
   return gmark_css_value_set_root(set);
+}
+
+const GMARK_CSS_Value * gmark_css_computed_static_display(const GMARK_CSS_Computed_Style * style) {
+  if (!style) {
+    return NULL;
+  }
+  if (style->static_display) {
+    return gmark_css_value_set_root(style->static_display);
+  }
+  const GMARK_CSS_Property_Id display = style->cc->pid[CSS_P_DISPLAY];
+  return display ? gmark_css_computed_root(style, display) : NULL;
 }
 
 bool gmark_css_computed_is_vertical_webkit_box(const GMARK_CSS_Computed_Style * style) {
@@ -1356,6 +1368,7 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   s->box_writing_mode = parent->box_writing_mode;
   s->annotations_vertical = parent->annotations_vertical;
   s->legacy_clamp = parent->legacy_clamp;
+  s->static_display = gmark_css_value_set_retain(parent->static_display);
   s->content_initial_none = parent->content_initial_none;
   s->animation_context = parent->animation_context;
   s->root = parent->root;

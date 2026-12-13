@@ -276,6 +276,7 @@ struct GMARK_CSS_Computed_Style {
   uint16_t custom_absent_assumed;      ///< Those that may have left a custom property of this style or of an ancestor with no value.
   bool custom_marked;                  ///< A custom property of this style or of an ancestor may carry a mark (the values carry their own): false means none does.
   GMARK_CSS_Value_Set * used_color;    ///< The used value of `color` (retained): the computed value of it, or, where that is the keyword `currentcolor`, the used value the parent's style has (the initial value at the root, the originating element's for a highlight that inherited the keyword). Set once `color` is computed; never the keyword.
+  GMARK_CSS_Value_Set * static_display; ///< The `display` the box would have with `position: static` and `float: none` (retained), where that is not its computed `display`; NULL otherwise (gmark_css_computed_static_display(), css_compute_algo.c).
   GMARK_CSS_Value_Set * hl_color;      ///< A highlight's own `color` as it was specified, when that is a color that holds `currentcolor` inside a function (a mix, a relative color, `light-dark()`) and the style has already resolved it against its originating element: the highlights below inherit this one and resolve it against their own (css_style.c, highlight_inherit()). NULL for every other style.
   GMARK_CSS_Element_Handle element;
   bool quirks;                         ///< The mode it was computed in (gmark_css_compute_style()): a computation made from the style alone (the value of a `style()` query) is in it too.

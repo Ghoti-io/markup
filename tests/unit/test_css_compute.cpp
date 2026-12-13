@@ -809,6 +809,105 @@ std::string of_chain(const std::vector<std::string> & chain, const std::string &
   return styles.back()->value(property);
 }
 
+/// The computed `display` and the static one (gmark_css_computed_static_display()) of the last of a chain of elements, as "computed / static".
+std::string displays_of_chain(const std::vector<std::string> & chain) {
+  Context ctx(R());
+  std::vector<std::unique_ptr<Block>> blocks;
+  std::vector<std::unique_ptr<Style>> styles;
+  for (size_t i = 0; i < chain.size(); i++) {
+    blocks.push_back(std::make_unique<Block>(R(), chain[i]));
+    styles.push_back(std::make_unique<Style>());
+    styles[i]->compute(ctx, blocks[i].get(), i ? styles[i - 1].get() : nullptr);
+    if (styles[i]->status != GMARK_CSS_OK) {
+      return std::string("<") + gmark_css_status_string(styles[i]->status) + ">";
+    }
+  }
+  const GMARK_CSS_Value * v = gmark_css_computed_static_display(styles.back()->s);
+  char * out = nullptr;
+  size_t n = 0;
+  if (!v || gmark_css_serialize_value_buffer(v, nullptr, &out, &n) != GMARK_CSS_OK) {
+    return "<none>";
+  }
+  const std::string text(out, n);
+  gmark_css_serialize_buffer_free(nullptr, out);
+  return styles.back()->value("display") + " / " + text;
+}
+
+// Positioned Layout 3, "Calculating the Static Position": "assumes that both float and clear (as well as position) have their initial values, and can consequently require assuming a
+// different hypothetical value for display as well". Every other transformation of the box type is kept.
+TEST(CssCompute, TheStaticDisplayIsTheDisplayWithoutFloatOrPosition) {
+  const struct {
+    const char * child;
+    const char * result;
+  } rows[] = {
+    {"display: inline; position: absolute", "block / inline"},
+    {"display: inline; position: fixed", "block / inline"},
+    {"display: inline; float: left", "block / inline"},
+    {"display: inline; float: right; position: absolute", "block / inline"},
+    {"display: inline-block; position: absolute", "block / inline-block"},
+    {"display: inline flow-root; float: left", "block / inline-block"},
+    {"display: inline-flex; position: absolute", "flex / inline-flex"},
+    {"display: inline-grid; float: left", "grid / inline-grid"},
+    {"display: inline-table; position: fixed", "table / inline-table"},
+    {"display: run-in; position: absolute", "block / run-in"},
+    {"display: table-cell; float: left", "block / table-cell"},
+    {"display: table-row; position: absolute", "block / table-row"},
+    {"display: ruby-text; position: absolute", "block / ruby-text"},
+    {"display: -webkit-inline-box; position: absolute", "-webkit-box / -webkit-inline-box"},
+    {"display: inline math; position: absolute", "block math / math"},
+    {"display: inline list-item; float: left", "list-item / inline flow list-item"},
+    // the two are one
+    {"display: block; position: absolute", "block / block"},
+    {"display: inline", "inline / inline"},
+    {"display: inline; position: relative", "inline / inline"},
+    {"display: inline-block; position: sticky", "inline-block / inline-block"},
+    {"display: none; position: absolute", "none / none"},
+    {"display: contents; position: absolute", "contents / contents"},
+    {"", "inline / inline"},
+    {"position: absolute", "block / inline"},
+    // an `inherit` is of the parent's computed value
+    {"display: inherit; position: absolute", "block / block"},
+    {"--d: inline; display: var(--d); position: absolute", "block / inline"},
+  };
+  for (const auto & r : rows) {
+    EXPECT_EQ(displays_of_chain({"display: block", r.child}), r.result) << r.child;
+    // the static display is what the same declarations compute to without the float and the position
+    const std::string specified(r.child);
+    const std::string plain = specified + "; float: none; position: static";
+    const std::string result(r.result);
+    EXPECT_EQ(of_chain({"display: block", plain}), result.substr(result.find(" / ") + 3)) << plain;
+  }
+  // every other blockification stays: a flex or grid item (an absolutely positioned child of one is taken as its sole item), and the root
+  for (const char * container : {"display: flex", "display: inline-grid", "display: grid-lanes"}) {
+    EXPECT_EQ(displays_of_chain({container, "display: inline; position: absolute"}), "block / block") << container;
+    EXPECT_EQ(displays_of_chain({container, "display: inline-flex; float: left"}), "flex / flex") << container;
+  }
+  EXPECT_EQ(displays_of_chain({"display: flex", "display: contents", "display: inline; position: absolute"}), "block / block");
+  EXPECT_EQ(displays_of_chain({"display: inline; position: absolute"}), "block / block") << "the root element";
+  // and inlinification stays: an in-flow box of a ruby box or a run-in
+  EXPECT_EQ(displays_of_chain({"display: block", "display: ruby", "display: block; position: absolute"}), "block / inline-block");
+  EXPECT_EQ(displays_of_chain({"display: block", "display: run-in", "display: table; float: left"}), "table / inline-table");
+  // a box of another writing mode is turned in both
+  EXPECT_EQ(displays_of_chain({"display: block", "writing-mode: vertical-rl; display: inline; position: absolute"}), "flow-root / inline-block");
+  // a math parent: no float, and no hypothetical value of its own
+  EXPECT_EQ(displays_of_chain({"display: block", "display: block math", "display: inline; float: left"}), "inline / inline");
+  // the second computation leaves nothing behind for the children: a positioned inline is a block to them
+  EXPECT_EQ(displays_of_chain({"display: block", "display: run-in; float: left", "display: block"}), "block / block") << "a floated run-in is a block, and holds blocks";
+  // two styles that differ only in it are not equal
+  const auto hash = [](const char * declared) {
+    Context ctx(R());
+    Block pb(R(), "display: block"), cb(R(), declared);
+    Style parent, child;
+    parent.compute(ctx, &pb);
+    child.compute(ctx, &cb, &parent);
+    std::vector<unsigned char> h(GMARK_CSS_COMPUTED_HASH_LENGTH);
+    EXPECT_EQ(gmark_css_computed_hash(child.s, h.data()), GMARK_CSS_OK);
+    return h;
+  };
+  EXPECT_NE(hash("display: inline; position: absolute"), hash("display: block; position: absolute"));
+  EXPECT_EQ(gmark_css_computed_static_display(nullptr), nullptr);
+}
+
 // Writing Modes 4, 3.2: "If a box has a different writing-mode value than its parent box (i.e. nearest ancestor without display: contents)": an in-flow `inline` computes to
 // `inline-block`, and "if its specified inner display type is flow, then its computed inner display type becomes flow-root". Chromium 156 and Firefox 158 do only the first.
 TEST(CssCompute, ABoxWhoseWritingModeIsNotItsParentBoxsHasAFlowRootForItsFlow) {

@@ -468,7 +468,8 @@ std::string without_customs_and_hash(const std::string & dump) {
     size_t end = dump.find('\n', at);
     end = end == std::string::npos ? dump.size() : end + 1;
     const std::string line = dump.substr(at, end - at);
-    if (line.compare(0, 2, "--") != 0 && line.compare(0, 5, "hash ") != 0) {
+    /* `(static-display V)` is made from what was declared and not from the computed values: declaring the computed, blockified, display again gives another */
+    if (line.compare(0, 2, "--") != 0 && line.compare(0, 5, "hash ") != 0 && line.compare(0, 16, "(static-display ") != 0) {
       out += line;
     }
     at = end;

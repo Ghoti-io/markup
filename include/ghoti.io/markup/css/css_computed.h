@@ -542,6 +542,21 @@ GMARK_API bool gmark_css_computed_used_preserve_3d(const GMARK_CSS_Computed_Styl
  * `continue` is `collapse` or `discard`, or is `-webkit-legacy` and this is true. NULL, a style of a registry without these properties and a box of any other `display` are false. */
 GMARK_API bool gmark_css_computed_is_vertical_webkit_box(const GMARK_CSS_Computed_Style * style);
 
+/**
+ * @brief The `display` the box would have if it were neither positioned nor floated: the value the static position of an absolutely positioned box is found with.
+ *
+ * CSS Positioned Layout 3 ("Calculating the Static Position and the Static-Position Rectangle") assumes that `float` and `position` have their initial values, "and can consequently require
+ * assuming a different hypothetical value for `display`". The computed `display` of a floated or absolutely positioned box is already blockified, so it cannot say whether the box was inline
+ * level. This value can: it is the computed `display` made again with `float: none` and `position: static`. Every other adjustment is kept: the root, a flex or grid item (an absolutely
+ * positioned child of a flex container is taken as its sole item) stays blockified, an in-flow box in a ruby box stays inlinified, a box whose writing mode differs from its parent box's
+ * stays `flow-root` or `inline-block`, `contents` and `none` stay, and a `-webkit-box` that clamps stays what it clamps to. For a box that neither `float` nor `position` blockifies the
+ * value is the computed `display`.
+ *
+ * @param style The computed style. NULL gives NULL.
+ * @return The value, owned by the style and valid while it lives; NULL where the registry has no `display`.
+ */
+GMARK_API const GMARK_CSS_Value * gmark_css_computed_static_display(const GMARK_CSS_Computed_Style * style);
+
 /** @brief How many custom properties the style has a value for. NULL is 0. */
 GMARK_API size_t gmark_css_computed_custom_count(const GMARK_CSS_Computed_Style * style);
 
@@ -650,7 +665,7 @@ GMARK_API GMARK_CSS_Status gmark_css_computed_serialize(const GMARK_CSS_Computed
  * @brief Write the whole style in a canonical, versioned text.
  * The first line is `css-computed 5` (GMARK_CSS_COMPUTED_DUMP_VERSION), the second `registry ` and the commit of the pin the registry's generated
  * properties come from, then, only for a box whose `display` was computed from a vertical `-webkit-box` that clamps its lines (gmark_css_computed_is_vertical_webkit_box()), the line
- * `(vertical-webkit-box)`; then one line `name: value` for every property that has a value, **in the byte order of the names** (the custom properties, whose
+ * `(vertical-webkit-box)`; then, only where it differs from the computed `display`, the line `(static-display VALUE)` (gmark_css_computed_static_display()); then one line `name: value` for every property that has a value, **in the byte order of the names** (the custom properties, whose
  * names begin with `--`, sort among the others by the same rule), each value written as a computed value is serialized (gmark_css_computed_serialize()).
  * Which declaration a value came from is not in it: two cascades with equal results give equal text, and the text of a style is the same on every host.
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM; GMARK_CSS_E_WRITE.

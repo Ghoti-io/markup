@@ -44,7 +44,7 @@ mtd-math-is-not-a-cell	css_compute_algo.c	words[0] = tab == 'R' ? "table-row" : 
 tabular-conversion-ignores-the-display-kind	css_compute_algo.c	const char tab = math_display ? math_tabular(st) : 0;	const char tab = math_tabular(st);	box
 tabular-row-keeps-the-specified-display	css_compute_algo.c	    if (converted_row) {\n      return emit_keyword(st, words[0], out);\n    }\n		box
 tabular-names-match-in-any-namespace	css_compute_algo.c	!found_ns || !ns_is(&ns, MATHML_NS) ||\n      gmark_css_element_get_local_name	!found_ns ||\n      gmark_css_element_get_local_name	box
-a-float-under-math-blockifies	css_compute_algo.c	if (!blockify && cc->pid[CSS_P_FLOAT] && !parent_is_math) {	if (!blockify && cc->pid[CSS_P_FLOAT]) {	box
+a-float-under-math-blockifies	css_compute_algo.c	if (cc->pid[CSS_P_FLOAT] && !parent_is_math) {	if (cc->pid[CSS_P_FLOAT]) {	box
 any-parent-is-math	css_compute_algo.c	parent_is_math = parent_is_math || strcmp(pw[i], "math") == 0;	parent_is_math = true;	box
 font-size-math-ratio-is-the-script-constant	css_compute_algo.c	        scale *= script_script / script;	        scale *= script;	fontmath
 font-size-math-asks-the-font-at-every-level	css_compute_algo.c	  if ((a <= 0.0 && b >= 2.0) || a == 1.0 || b == 1.0) {	  if (a != b) {	fontmath
@@ -55,3 +55,5 @@ font-size-math-overflow-is-infinite	css_compute_algo.c	  if (!(px <= DBL_MAX)) {
 math-depth-calculation-not-resolved	css_compute_algo.c	  const GMARK_CSS_Status s = bytype(st, id, src, &bt);\n  if (s != GMARK_CSS_OK) {\n    return s;\n  }\n  v = gmark_css_value_set_root(bt);	  bt = gmark_css_value_set_retain(src);\n  v = gmark_css_value_set_root(bt);	fontmath
 math-depth-em-is-the-elements	css_compute_units.c	st->current == cc->pid[CSS_P_FONT_SIZE] || st->current == cc->pid[CSS_P_MATH_DEPTH] ||	st->current == cc->pid[CSS_P_FONT_SIZE] ||	fontmath
 font-size-math-asks-the-elements-own-font	css_compute_units.c	    css_st_font_query_of(st->parent, css_st_parent_font_px(st), q);\n  }\n  else {\n    /* the root	    css_st_font_query_of(st->style, css_st_parent_font_px(st), q);\n  }\n  else {\n    /* the root	fontmath
+static-display-takes-the-blockified-value	css_compute_algo.c	const GMARK_CSS_Status status = display_type(st, src, true, &made);	const GMARK_CSS_Status status = display_type(st, src, false, &made);	compute
+static-display-drops-item-blockification	css_compute_algo.c	  bool blockify = st->parent == NULL || parent_makes_items;\n	  bool blockify = st->parent == NULL || (parent_makes_items && !unpositioned);\n	compute

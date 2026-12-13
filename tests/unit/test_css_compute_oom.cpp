@@ -344,6 +344,11 @@ TEST(CssComputeOom, ComputingAStyleSweptOverEveryAllocation) {
                        "transition-timing-function: step-start, linear(0 0% 50%, 1 50% 100%), steps(calc(-10), start); animation-timing-function: steps(3, end)", 20u);
 }
 
+/* The static display of a floated box is a second computation of `display`, and its value is owned by the style. */
+TEST(CssComputeOom, TheStaticDisplaySweptOverEveryAllocation) {
+  sweep_computed_style("display: block", "display: inline list-item; float: left; writing-mode: vertical-rl", 5u);
+}
+
 /* A system font: the pending value, the platform's longhands and, through var(), the keyword that comes of a substitution. */
 TEST(CssComputeOom, ASystemFontSweptOverEveryAllocation) {
   sweep_computed_style("", "font: menu; width: 2em", 10u);
