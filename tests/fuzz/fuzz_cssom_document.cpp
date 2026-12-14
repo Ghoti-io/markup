@@ -504,11 +504,23 @@ GMARK_Tree_Node * by_id(World & w, const char * id) {
   return nullptr;
 }
 
+/// The adapter's interface with a top layer in it: the element `p2` is in it, so that the live document and the one built again compute what the top layer changes.
+const GMARK_CSS_Element_Interface * with_top_layer(const GMARK_CSS_Markup_Adapter * adapter) {
+  static GMARK_CSS_Element_Interface table;
+  table = *gmark_css_markup_interface(adapter);
+  table.top_layer = [](void *, GMARK_CSS_Element_Handle e) {
+    std::string v;
+    GMARK_Tree_Node * node = static_cast<GMARK_Tree_Node *>(const_cast<void *>(static_cast<const void *>(e)));
+    return attr_of(node, "id", v) && v == "p2";
+  };
+  return &table;
+}
+
 /// A document built again from the serialized state of the live one: its `styleSheets` and its adopted sheets as new sheets made from their serializations.
 GMARK_CSSOM_Document * rebuild(World & w) {
   GMARK_CSSOM_Config c = gmark_cssom_config_default();
   c.registry = registry();
-  c.element_interface = gmark_css_markup_interface(w.adapter);
+  c.element_interface = with_top_layer(w.adapter);
   c.match_options = &w.mo;
   c.tree_version = &gmark_cssom_markup_tree_version;
   c.tree_version_user = w.markup;
@@ -679,7 +691,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t * data, size_t size) {
     GMARK_CSSOM_Config c = gmark_cssom_config_default();
     c.registry = registry();
     c.allocator = &w.fa.alloc;
-    c.element_interface = gmark_css_markup_interface(w.adapter);
+    c.element_interface = with_top_layer(w.adapter);
     c.match_options = &w.mo;
     c.tree_version = &gmark_cssom_markup_tree_version;
     c.tree_version_user = w.markup;

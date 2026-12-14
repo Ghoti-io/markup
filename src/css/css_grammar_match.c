@@ -1296,6 +1296,9 @@ static bool calc_run_read(M * m, css_arena * arena, const GMARK_CSS_Component_Va
   memset(&mctx, 0, sizeof mctx);
   mctx.keywords = allow_size ? kw : NULL;
   mctx.keyword_count = allow_size ? 1 : 0;
+  /* Anchor Positioning 1: anchor-size() "resolves to a <length>" and is valid in the sizing properties, so it is one in either argument's calculation. anchor() is for the inset
+     properties, which take no calc-size(). */
+  mctx.anchor_functions = m->anchor_functions & GMARK_CSS_MATH_ANCHOR_SIZE;
   GMARK_CSS_Math * mp = NULL;
   bool ok = false;
   GMARK_CSS_Math_Result res;

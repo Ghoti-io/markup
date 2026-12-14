@@ -387,8 +387,13 @@ A sizing property (`width`, `height`, `inline-size`, `block-size`, their `min-` 
   computes to `stretch`.
 - The **calculation** is the simplified tree, with lengths in px and `size` as a symbol. When it has no `size` it may simplify to a plain length or percentage.
 
+`anchor-size()` may stand in either argument (Anchor Positioning 1: it "resolves to a <length>" in the sizing properties; Chromium 156 takes it in both), and its fallback takes no
+`size` (Chromium refuses it). The computed value keeps a function the computed layer cannot decide and replaces one it can by its fallback, as in any calculation (below).
+
 `gmark_css_calc_size_parts()` returns the two parts. `gmark_css_calc_size_resolve()` finds the used size. The layout supplies the used size of the basis, which for a nested `calc-size()`
-is that function's own result, and says whether percentages are definite: "evaluating any percentages normally (if they are definite) or against 0px (if they are not)".
+is that function's own result, and a `GMARK_CSS_Math_Env`: `has_percent_basis` says whether percentages are definite ("evaluating any percentages normally (if they are definite) or
+against 0px (if they are not)"), and `anchor` answers the `anchor-size()` functions of the calculation. An anchor function that is not answered and has no fallback leaves the value
+unresolved (`*resolved` false). A basis that is an `anchor-size()` or a calculation is the layout's to resolve with `gmark_css_value_resolve_length()`.
 
 Interpolation follows 7.3:
 

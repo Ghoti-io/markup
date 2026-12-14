@@ -5,3 +5,4 @@ fixes	test_css_compute_fixes.cpp
 box	test_cssom_computed.cpp
 fontmath	test_css_font_size_math.cpp
 top	test_cssom_top_layer.cpp
+calcsize	test_css_calc_size.cpp

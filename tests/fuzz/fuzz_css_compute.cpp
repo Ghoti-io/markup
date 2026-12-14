@@ -460,6 +460,34 @@ std::string declarations_of(const GMARK_CSS_Computed_Style * s) {
   return out;
 }
 
+/// The used size of every computed calc-size() (and of the bases nested in it), with an environment that knows some anchors and not others, and with none.
+void check_calc_sizes(const GMARK_CSS_Computed_Style * s, const std::string & input) {
+  GMARK_CSS_Math_Env env;
+  std::memset(&env, 0, sizeof env);
+  env.has_percent_basis = (input.size() & 1) != 0;
+  env.percent_basis = static_cast<double>(input.size());
+  env.anchor = [](void *, const GMARK_CSS_Anchor_Function * f, double * px) {
+    *px = static_cast<double>(f->name.length);
+    return f->name.length % 2 == 0;
+  };
+  const size_t n = gmark_css_registry_property_count(registry());
+  for (size_t id = 1; id <= n; id++) {
+    const GMARK_CSS_Value * value = gmark_css_computed_root(s, (GMARK_CSS_Property_Id)id);
+    const GMARK_CSS_Value * basis = nullptr;
+    while (value && gmark_css_calc_size_parts(value, &basis, nullptr)) {
+      for (const GMARK_CSS_Math_Env * e : {static_cast<const GMARK_CSS_Math_Env *>(nullptr), static_cast<const GMARK_CSS_Math_Env *>(&env)}) {
+        double px = 0;
+        bool resolved = false;
+        const GMARK_CSS_Status st = gmark_css_calc_size_resolve(value, 100, e, nullptr, &px, &resolved);
+        if (st != GMARK_CSS_OK) {
+          fail("a computed calc-size() has no used size", gmark_css_status_string(st), input);
+        }
+      }
+      value = basis;
+    }
+  }
+}
+
 /// A dump without the lines that the declarations of declarations_of() cannot carry: the custom properties (it writes the properties of the registry) and the hash that covers them.
 std::string without_customs_and_hash(const std::string & dump) {
   std::string out;
@@ -580,6 +608,7 @@ void check_compute(const std::string & parent_text, const std::string & child_te
   bool repeat_checked = false;
   if (st == GMARK_CSS_OK && !fa.failed) {
     // the fixed point of a computed value: its longhands, written as declarations of the same element, compute to the same style
+    check_calc_sizes(child, input);
     const std::string decls = declarations_of(child);
     GMARK_CSS_Declaration_Block * rb = nullptr;
     if (build(decls, nullptr, &rb, input) == GMARK_CSS_OK) {

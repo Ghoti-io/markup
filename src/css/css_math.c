@@ -826,6 +826,14 @@ static bool anchor_operand(mbuilder * mb, const GMARK_CSS_Math_Context * ctx, co
     return false;
   }
   if (v->kind == GMARK_CSS_VALUE_FUNCTION && find_function(&v->value)) {
+    /* the argument is a <length-percentage> of the anchor function's own grammar: the keywords of the calculation around it (`size` in calc-size()) are not usable in it, as in Chromium */
+    GMARK_CSS_Math_Context inner;
+    memset(&inner, 0, sizeof inner);
+    if (ctx) {
+      inner = *ctx;
+      inner.keywords = NULL;
+      inner.keyword_count = 0;
+    }
     GMARK_CSS_Math_Options mo = gmark_css_math_options_default();
     mo.allocator = &mb->alloc;
     /* the nesting of a calculation inside an anchor function inside a calculation is a C call, so it has a budget of its own that each level takes one from */
@@ -840,8 +848,8 @@ static bool anchor_operand(mbuilder * mb, const GMARK_CSS_Math_Context * ctx, co
     GMARK_CSS_Math * m = NULL;
     GMARK_CSS_Math_Result r;
     /* the fallback is built in the arena of the tree it is a part of, so that the function can stand for it later (the nodes are the arena's: nothing is freed) */
-    const GMARK_CSS_Status st = node ? css_math_build(mb->arena, &mb->alloc, v, ctx, mo.max_depth, mb->max_nodes > mb->nodes ? mb->max_nodes - mb->nodes : 1, &m, &valid, &r)
-                                     : gmark_css_math_parse(v, ctx, &mo, &valid, &m, &r);
+    const GMARK_CSS_Status st = node ? css_math_build(mb->arena, &mb->alloc, v, &inner, mo.max_depth, mb->max_nodes > mb->nodes ? mb->max_nodes - mb->nodes : 1, &m, &valid, &r)
+                                     : gmark_css_math_parse(v, &inner, &mo, &valid, &m, &r);
     if (st != GMARK_CSS_OK) {
       mb->status = st;
       mb->where = r.where;

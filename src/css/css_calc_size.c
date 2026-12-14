@@ -441,45 +441,69 @@ bool gmark_css_calc_size_parts(const GMARK_CSS_Value * value, const GMARK_CSS_Va
   return true;
 }
 
-static bool size_symbol(void * user, const char * name, double * value) {
+/* The caller's environment with the basis's size in it: `size` is the calculation's own keyword, and every question about the rest is the caller's. Each callback is given only where the
+   caller has one, so that what an environment does not know stays unknown. */
+typedef struct {
+  const GMARK_CSS_Math_Env * env; ///< The caller's, or NULL.
+  double size;                    ///< The used size of the basis, in px.
+} sized_env;
+
+/* `size` is the one keyword a calc-size() calculation reads with ("size" in css_grammar_match.c), so there is no other to ask the caller for. */
+static bool sized_symbol(void * user, const char * name, double * value) {
+  const sized_env * s = (const sized_env *)user;
   if (strcmp(name, "size") != 0) {
     return false;
   }
-  *value = *(const double *)user;
+  *value = s->size;
   return true;
 }
 
-GMARK_CSS_Status gmark_css_calc_size_resolve(const GMARK_CSS_Value * value, double basis_size, bool percent_definite, double percent_basis, double * px) {
+static bool sized_unit_size(void * user, GMARK_CSS_Unit unit, double * canonical) {
+  const sized_env * s = (const sized_env *)user;
+  return s->env->unit_size(s->env->user, unit, canonical);
+}
+
+static bool sized_unit_ratio(void * user, GMARK_CSS_Unit unit, double * num, double * den) {
+  const sized_env * s = (const sized_env *)user;
+  return s->env->unit_ratio(s->env->user, unit, num, den);
+}
+
+static bool sized_tree_count(void * user, bool index, double * value) {
+  const sized_env * s = (const sized_env *)user;
+  return s->env->tree_count(s->env->user, index, value);
+}
+
+static bool sized_anchor(void * user, const GMARK_CSS_Anchor_Function * function, double * px) {
+  const sized_env * s = (const sized_env *)user;
+  return s->env->anchor(s->env->user, function, px);
+}
+
+GMARK_CSS_Status gmark_css_calc_size_resolve(const GMARK_CSS_Value * value, double basis_size, const GMARK_CSS_Math_Env * env, const GMARK_Allocator * allocator, double * px,
+    bool * resolved) {
   const GMARK_CSS_Value *basis = NULL, *calculation = NULL;
-  if (!px || !calc_size_args(value, &basis, &calculation)) {
+  if (!px || !resolved || !calc_size_args(value, &basis, &calculation)) {
     return GMARK_CSS_E_INVALID;
   }
+  sized_env user = {env, basis_size};
+  GMARK_CSS_Math_Env sized;
+  memset(&sized, 0, sizeof sized);
+  sized.user = &user;
+  sized.symbol = sized_symbol;
+  sized.unit_size = env && env->unit_size ? sized_unit_size : NULL;
+  sized.unit_ratio = env && env->unit_ratio ? sized_unit_ratio : NULL;
+  sized.tree_count = env && env->tree_count ? sized_tree_count : NULL;
+  sized.anchor = env && env->anchor ? sized_anchor : NULL;
+  /* "evaluating any percentages normally (if they are definite) or against 0px (if they are not)" */
+  sized.has_percent_basis = true;
+  sized.percent_basis = env && env->has_percent_basis ? env->percent_basis : 0.0;
   if (!calculation->math) {
-    /* a calculation without `size` that computed to a length or a percentage */
-    if (calculation->kind == GMARK_CSS_VAL_PERCENTAGE) {
-      return gmark_css_percentage_resolve(calculation, percent_definite ? percent_basis : 0.0, px) ? GMARK_CSS_OK : GMARK_CSS_E_INVALID;
-    }
-    if (calculation->kind == GMARK_CSS_VAL_ZERO || (calculation->kind == GMARK_CSS_VAL_DIMENSION && calculation->unit == GMARK_CSS_UNIT_PX)) {
-      *px = calculation->kind == GMARK_CSS_VAL_ZERO ? 0.0 : calculation->number;
-      return GMARK_CSS_OK;
-    }
-    return GMARK_CSS_E_INVALID;
+    /* a calculation without `size` that computed to a length, a percentage or a lone anchor function */
+    return gmark_css_value_resolve_length(calculation, &sized, allocator, px, resolved);
   }
-  GMARK_CSS_Math_Env env;
-  memset(&env, 0, sizeof env);
-  env.symbol = size_symbol;
-  env.user = &basis_size;
-  env.has_percent_basis = true;
-  env.percent_basis = percent_definite ? percent_basis : 0.0;
   double v = 0.0;
-  bool resolved = false;
-  const GMARK_CSS_Status st = gmark_css_math_resolve(calculation->math, &env, NULL, &v, &resolved);
-  if (st != GMARK_CSS_OK) {
-    return st;
+  const GMARK_CSS_Status st = gmark_css_math_resolve(calculation->math, &sized, allocator, &v, resolved);
+  if (st == GMARK_CSS_OK && *resolved) {
+    *px = v; /* not clamped: a sizing property's negative used value is the layout's to floor */
   }
-  if (!resolved) {
-    return GMARK_CSS_E_INVALID;
-  }
-  *px = v;
-  return GMARK_CSS_OK;
+  return st;
 }

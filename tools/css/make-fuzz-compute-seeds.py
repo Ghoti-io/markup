@@ -167,6 +167,9 @@ FAMILIES = [
     "-webkit-text-stroke: 1px red", "width: calc(10% + 0px)", "z-index: 1e400", "flex-grow: calc(1 / 0)", "width: calc(infinity * 1px)",
     "color-scheme: only dark; color: light-dark(red, blue)", "clip-path: circle(calc(min(50%, 60%)) at 1px 2px)",
     "max-width: anchor-size(width, 28%)", "top: calc(8.5% + anchor(top, 1px))", "width: calc(anchor-size(width) + 1px)", "max-height: anchor-size(--a height, calc(1px + 2em))",
+    # a calc-size() with anchor-size() in the basis, the calculation and a fallback, and one nested
+    "position: absolute; position-anchor: --a; width: calc-size(anchor-size(width, 3em), size + anchor-size(--ab height, 5%))",
+    "position: absolute; position-anchor: --a; height: calc-size(calc-size(any, anchor-size(height)), size * 2 + anchor-size(--a inline, anchor-size(2em)))",
 ]
 
 

@@ -90,6 +90,7 @@
 #include <ghoti.io/markup/css/css_custom.h>
 #include <ghoti.io/markup/css/css_element.h>
 #include <ghoti.io/markup/css/css_logical.h>
+#include <ghoti.io/markup/css/css_math.h>
 #include <ghoti.io/markup/css/css_property.h>
 #include <ghoti.io/markup/css/css_registry.h>
 #include <ghoti.io/markup/css/css_shorthand.h>
@@ -399,21 +400,28 @@ GMARK_API bool gmark_css_calc_size_parts(const GMARK_CSS_Value * value, const GM
  * @brief The used size of a computed `calc-size()` (CSS Sizing 4, 7.2 "Resolving calc-size()"): its calculation resolved "by substituting in the used value of the calc-size basis for the
  *   size keyword ... and evaluating any percentages normally (if they are definite) or against 0px (if they are not)".
  *
- * The layout supplies the used size of the basis, which is its own to find: the size the keyword or `fit-content()` gives in the context, the `<length-percentage>` resolved (a percentage of a
- * basis that is not definite is then whatever the property's percentage behavior says, `auto` for `width`), any number for `any` (a calculation beside
- * `any` has no `size`: "calc-size(any, size / 2) ... declaration is invalid"), and for a nested `calc-size()` the result of this function on it ("The calc-size calculation will use the
- * size of the inner calc-size() as its size keyword").
- * The calculation's lengths are absolute px (unscaled, like every computed length: multiply the result by gmark_css_computed_effective_zoom()). Nothing is clamped (a sizing property's
- * negative used value is the layout's to floor).
+ * The layout supplies the used size of the basis, which is its own to find: the size the keyword or `fit-content()` gives in the context; a `<length-percentage>` or an
+ * `anchor-size()` through gmark_css_value_resolve_length() (a percentage of a basis that is not definite is then whatever the property's percentage behavior says, `auto` for `width`);
+ * any number for `any` (a calculation beside `any` has no `size`: "calc-size(any, size / 2) ... declaration is invalid"); and for a nested `calc-size()` the result of this function on it
+ * ("The calc-size calculation will use the size of the inner calc-size() as its size keyword").
+ *
+ * The calculation is resolved in the layout's environment: `env->has_percent_basis` says whether its percentages are definite (without it they are of 0px), `env->anchor` answers its
+ * `anchor-size()` functions (Anchor Positioning 1: anchor-size() is a `<length>` of the sizing properties, so of a `calc-size()` too), and the other callbacks are asked for what they
+ * answer in gmark_css_math_resolve(). `size` is this function's own and the only keyword such a calculation reads, so `env->symbol` is not asked. The lengths of a computed value are absolute px (unscaled, like every computed
+ * length: multiply the result by gmark_css_computed_effective_zoom()), and so are those of `basis_size`, the percentage basis and what `env->anchor` answers. Nothing is clamped (a
+ * sizing property's negative used value is the layout's to floor), and the result may be infinite or NaN.
  *
  * @param value A computed `calc-size()`.
  * @param basis_size The used size of its basis, in px.
- * @param percent_definite Whether the percentages of the calculation resolve against `percent_basis`; when false they resolve against 0px.
- * @param percent_basis The size percentages are of, in px (read only when `percent_definite`).
- * @param px Receives the size. Not NULL.
- * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID when `value` is not a `calc-size()` or its calculation does not resolve (it then holds something no environment knows); GMARK_CSS_E_OOM.
+ * @param env NULL, or the environment.
+ * @param allocator NULL for the default; used for the walk's stack.
+ * @param px Receives the size; written only when `*resolved`. Not NULL.
+ * @param resolved Receives whether everything in the calculation could be resolved. False for an `anchor-size()` that `env->anchor` does not answer and that has no fallback: the
+ *   declaration is then invalid at computed-value time (Anchor Positioning 1, "Resolution of anchor-size()"). Written on success. Not NULL.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID when `value` is not a `calc-size()` or an argument is NULL; GMARK_CSS_E_OOM.
  */
-GMARK_API GMARK_CSS_Status gmark_css_calc_size_resolve(const GMARK_CSS_Value * value, double basis_size, bool percent_definite, double percent_basis, double * px);
+GMARK_API GMARK_CSS_Status gmark_css_calc_size_resolve(const GMARK_CSS_Value * value, double basis_size, const GMARK_CSS_Math_Env * env, const GMARK_Allocator * allocator, double * px,
+    bool * resolved);
 
 /** @brief The used value of `color`: a color, never the keyword. The computed value of `color` is `currentcolor` when that is what the declaration said ("The currentcolor keyword
  *   computes to itself", Color 4), and its used value is then "the resolved inherited value": the used value of `color` of the parent, and at the root the initial value. This is the

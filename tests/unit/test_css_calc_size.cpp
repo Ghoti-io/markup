@@ -72,7 +72,14 @@ GMARK_CSS_Status used(const std::string & property, const std::string & text, do
   Block b(R(), property + ": " + text);
   Style s;
   s.compute(ctx, &b);
-  return gmark_css_calc_size_resolve(gmark_css_computed_root(s.s, find(R(), property)), basis_size, definite, percent_basis, px);
+  GMARK_CSS_Math_Env env;
+  std::memset(&env, 0, sizeof env);
+  env.has_percent_basis = definite;
+  env.percent_basis = percent_basis;
+  bool resolved = false;
+  const GMARK_CSS_Status st = gmark_css_calc_size_resolve(gmark_css_computed_root(s.s, find(R(), property)), basis_size, &env, nullptr, px, &resolved);
+  EXPECT_EQ(resolved, st == GMARK_CSS_OK) << text;
+  return st;
 }
 
 }  // namespace
@@ -120,7 +127,8 @@ TEST(CssCalcSize, TheUsedSizeSubstitutesTheBasisAndResolvesThePercentages) {
   ASSERT_EQ(used("width", "calc-size(min-content, round(up, size, 20px))", 41, true, 0, &px), GMARK_CSS_OK);
   EXPECT_EQ(px, 60);
   EXPECT_EQ(used("width", "100px", 1, true, 1, &px), GMARK_CSS_E_INVALID) << "not a calc-size()";
-  EXPECT_EQ(gmark_css_calc_size_resolve(nullptr, 1, true, 1, &px), GMARK_CSS_E_INVALID);
+  bool resolved = false;
+  EXPECT_EQ(gmark_css_calc_size_resolve(nullptr, 1, nullptr, nullptr, &px, &resolved), GMARK_CSS_E_INVALID);
 }
 
 /* 7.3: each side is prepared for interpolation (a calc-size() basis is replaced by its basis with its calculation substituted for `size`; a length basis is `any` with the length substituted;
@@ -223,4 +231,193 @@ TEST(CssCalcSize, ASubstitutionPastTheLimitIsDiscrete) {
   const std::string out = blend("width", "calc-size(min-content, size)", big, 0.25);
   EXPECT_NE(out.find("[discrete]"), std::string::npos) << out.substr(0, 200);
   EXPECT_EQ(out.rfind("calc-size(min-content, size)", 0), 0u) << "below 0.5 the start";
+}
+
+/* ---- the used size in a layout's environment -------------------------------------------------------------------------------------------------------- */
+
+namespace {
+
+/// The computed `width` of an absolutely positioned box (its default anchor `--a`, or none without `anchored`, font size 20px).
+struct Sized {
+  Context ctx;
+  Block block;
+  Style style;
+  explicit Sized(const std::string & width, bool anchored = true)
+      : ctx(R()), block(R(), std::string("position: absolute; font-size: 20px; ") + (anchored ? "position-anchor: --a; " : "") + "width: " + width) {
+    style.compute(ctx, &block);
+    EXPECT_EQ(style.status, GMARK_CSS_OK) << width;
+    EXPECT_TRUE(block.rejected.empty()) << width;
+  }
+  const GMARK_CSS_Value * root() const {
+    return gmark_css_computed_root(style.s, find(R(), "width"));
+  }
+};
+
+/// A layout whose anchors are `--a` (the default one) and no other: a width is 120px, a height 40px; what it was asked is kept.
+struct Anchors {
+  GMARK_CSS_Math_Env env;
+  std::vector<std::string> asked;
+  Anchors() {
+    std::memset(&env, 0, sizeof env);
+    env.user = this;
+    env.anchor = [](void * user, const GMARK_CSS_Anchor_Function * f, double * px) {
+      Anchors * self = static_cast<Anchors *>(user);
+      const std::string name(f->name.data ? f->name.data : "", f->name.length);
+      self->asked.push_back(name + " " + std::to_string(static_cast<int>(f->size)));
+      if (!f->is_size || (!name.empty() && name != "--a")) {
+        return false;
+      }
+      *px = f->size == GMARK_CSS_ANCHOR_SIZE_HEIGHT ? 40.0 : 120.0;
+      return true;
+    };
+  }
+  /// The used size with a basis of `basis`, or "unresolved".
+  std::string used(const Sized & s, double basis) {
+    double px = -1;
+    bool resolved = false;
+    EXPECT_EQ(gmark_css_calc_size_resolve(s.root(), basis, &env, nullptr, &px, &resolved), GMARK_CSS_OK);
+    if (!resolved) {
+      EXPECT_EQ(px, -1) << "nothing is written";
+      return "unresolved";
+    }
+    char text[32];
+    std::snprintf(text, sizeof text, "%g", px);
+    return text;
+  }
+};
+
+}  // namespace
+
+/* Anchor Positioning 1: anchor-size() "resolves to a <length>" in the sizing properties, so it stands in either argument of a calc-size() (Chromium 156 takes it in both), and a layout
+   answers it through the environment as it does in any calculation. */
+TEST(CssCalcSize, AnchorSizeInTheCalculationIsTheEnvironments) {
+  struct Row {
+    const char * width;
+    const char * used;  ///< with a basis of 300px
+  };
+  const Row rows[] = {
+      {"calc-size(auto, size + anchor-size(width))", "420"},
+      {"calc-size(auto, anchor-size(--a height, 2em))", "40"},
+      {"calc-size(min-content, max(size, anchor-size() * 3))", "360"},
+      {"calc-size(any, anchor-size(width) + anchor-size(height))", "160"},
+      {"calc-size(any, anchor-size(--none width, 2em))", "40"},
+      {"calc-size(any, anchor-size(--none width, anchor-size(height, 1em)))", "40"},
+      {"calc-size(any, anchor-size(--none width, anchor-size(--none height, 1em)))", "20"},
+      {"calc-size(auto, size + anchor-size(--none width, 1px))", "301"},
+      {"calc-size(any, anchor-size(--none width))", "unresolved"},
+      {"calc-size(auto, size + anchor-size(--none width, anchor-size(--none height)))", "unresolved"},
+  };
+  for (const Row & row : rows) {
+    SCOPED_TRACE(row.width);
+    const Sized s(row.width);
+    Anchors layout;
+    EXPECT_EQ(layout.used(s, 300), row.used);
+    EXPECT_FALSE(layout.asked.empty());
+  }
+  /* with no anchor callback, or no environment, a function is not resolved: not even to its fallback */
+  const Sized s("calc-size(auto, size + anchor-size(width, 1px))");
+  double px = -1;
+  bool resolved = true;
+  ASSERT_EQ(gmark_css_calc_size_resolve(s.root(), 300, nullptr, nullptr, &px, &resolved), GMARK_CSS_OK);
+  EXPECT_FALSE(resolved);
+  EXPECT_EQ(px, -1);
+}
+
+/* The basis is the layout's to resolve: an anchor-size() there, or a calculation of one, by gmark_css_value_resolve_length(); a nested calc-size() innermost first. */
+TEST(CssCalcSize, AnAnchorSizeBasisIsResolvedByTheLayoutAndItsResultIsSize) {
+  const Sized s("calc-size(calc-size(anchor-size(width, 3em), size + anchor-size(height)), size * 2)");
+  const GMARK_CSS_Value *basis = nullptr, *inner = nullptr;
+  ASSERT_TRUE(gmark_css_calc_size_parts(s.root(), &basis, nullptr));
+  ASSERT_TRUE(gmark_css_calc_size_parts(basis, &inner, nullptr));
+  Anchors layout;
+  double px = 0;
+  bool resolved = false;
+  ASSERT_EQ(gmark_css_value_resolve_length(inner, &layout.env, nullptr, &px, &resolved), GMARK_CSS_OK);
+  ASSERT_TRUE(resolved);
+  EXPECT_EQ(px, 120);
+  ASSERT_EQ(gmark_css_calc_size_resolve(basis, px, &layout.env, nullptr, &px, &resolved), GMARK_CSS_OK);
+  EXPECT_EQ(px, 160);
+  ASSERT_EQ(gmark_css_calc_size_resolve(s.root(), px, &layout.env, nullptr, &px, &resolved), GMARK_CSS_OK);
+  EXPECT_EQ(px, 320);
+}
+
+/* What the computed layer decides stays decided: with no default anchor a function with no name is its fallback (Anchor Positioning 1, "Resolution of anchor-size()"), and with none
+   the declaration is invalid at computed-value time, in a calc-size() as in a calculation. anchor() is for the inset properties, and `size` is not usable in a fallback (Chromium 156
+   refuses both). */
+TEST(CssCalcSize, AnchorFunctionsInACalcSizeAreComputedAsInAnyCalculation) {
+  EXPECT_EQ(Sized("calc-size(any, anchor-size(width, 2em))", false).style.value("width"), "calc-size(any, 40px)");
+  EXPECT_EQ(Sized("calc-size(any, anchor-size(width))", false).style.value("width"), "auto");
+  EXPECT_EQ(Sized("calc-size(anchor-size(width), size)", false).style.value("width"), "auto");
+  EXPECT_EQ(Sized("calc-size(auto, size + anchor-size(--b width, 2em))").style.value("width"), "calc-size(auto, size + anchor-size(--b width, 40px))");
+  Context ctx(R());
+  for (const char * text : {"calc-size(auto, anchor(left))", "calc-size(auto, size + anchor-size(--b width, size))", "calc-size(auto, size + anchor-size(--b width, calc(size * 2)))",
+           "calc-size(auto, size + anchor-size(--b width, anchor-size(--c width, min(size, 1px))))"}) {
+    Block b(R(), std::string("position: absolute; width: ") + text);
+    EXPECT_EQ(b.rejected.size(), 1u) << text;
+  }
+  /* a property that takes no anchor-size() takes none in a calc-size() either */
+  Block flex(R(), "flex-basis: calc-size(auto, size + anchor-size(width))");
+  EXPECT_EQ(flex.rejected.size(), 1u);
+}
+
+/* The percentages of the calculation, those of a fallback included, are of the environment's basis, and of 0px when it has none; every other question of the calculation is the
+   environment's too. A value as specified holds what a computed one no longer does. */
+TEST(CssCalcSize, ThePercentagesAndTheUnitsAreTheEnvironments) {
+  const Sized s("calc-size(auto, size + 10% + anchor-size(--none width, 50%))");
+  Anchors layout;
+  EXPECT_EQ(layout.used(s, 100), "100") << "indefinite: against 0px";
+  layout.env.has_percent_basis = true;
+  layout.env.percent_basis = 200;
+  EXPECT_EQ(layout.used(s, 100), "220");
+
+  struct Specified {
+    GMARK_CSS_Property_Value pv{};
+    explicit Specified(const std::string & text) {
+      EXPECT_EQ(gmark_css_parse_property_text(R(), "width", 5, text.data(), text.size(), nullptr, &pv), GMARK_CSS_OK);
+      EXPECT_EQ(pv.outcome, GMARK_CSS_PROP_RESULT_VALID) << text;
+    }
+    ~Specified() {
+      gmark_css_property_value_free(&pv);
+    }
+  };
+  const Specified v("calc-size(any, 1em + 1vw + sibling-index() * 1px)");
+  const GMARK_CSS_Value * root = gmark_css_value_set_root(v.pv.set);
+  double px = -1;
+  bool resolved = true;
+  ASSERT_EQ(gmark_css_calc_size_resolve(root, 0, nullptr, nullptr, &px, &resolved), GMARK_CSS_OK);
+  EXPECT_FALSE(resolved);
+  GMARK_CSS_Math_Env env;
+  std::memset(&env, 0, sizeof env);
+  env.unit_size = [](void *, GMARK_CSS_Unit unit, double * canonical) {
+    *canonical = 16;
+    return unit == GMARK_CSS_UNIT_EM;
+  };
+  env.unit_ratio = [](void *, GMARK_CSS_Unit unit, double * num, double * den) {
+    *num = 1280;
+    *den = 100;
+    return unit == GMARK_CSS_UNIT_VW;
+  };
+  env.tree_count = [](void *, bool index, double * value) {
+    *value = index ? 3 : 7;
+    return true;
+  };
+  ASSERT_EQ(gmark_css_calc_size_resolve(root, 0, &env, nullptr, &px, &resolved), GMARK_CSS_OK);
+  ASSERT_TRUE(resolved);
+  EXPECT_DOUBLE_EQ(px, 16 + 12.8 + 3);
+}
+
+/* A failed allocation is the call's failure, and nothing is written; a NULL where one is needed is refused. */
+TEST(CssCalcSize, ResolvingFailsCleanly) {
+  const Sized s("calc-size(auto, size + anchor-size(width))");
+  GMARK_Allocator failing = *gmark_allocator_default();
+  failing.malloc_fn = [](void *, size_t) -> void * { return nullptr; };
+  failing.calloc_fn = [](void *, size_t, size_t) -> void * { return nullptr; };
+  failing.realloc_fn = [](void *, void *, size_t) -> void * { return nullptr; };
+  Anchors layout;
+  double px = -1;
+  bool resolved = false;
+  EXPECT_EQ(gmark_css_calc_size_resolve(s.root(), 1, &layout.env, &failing, &px, &resolved), GMARK_CSS_E_OOM);
+  EXPECT_EQ(px, -1);
+  EXPECT_EQ(gmark_css_calc_size_resolve(s.root(), 1, &layout.env, nullptr, nullptr, &resolved), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_calc_size_resolve(s.root(), 1, &layout.env, nullptr, &px, nullptr), GMARK_CSS_E_INVALID);
 }
