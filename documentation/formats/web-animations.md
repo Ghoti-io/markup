@@ -110,6 +110,12 @@ Scroll-driven Animations 1 and the progress-based timeline text of Web Animation
 vertical writing mode is the host's to flip, and nothing here reads one): the scroll container's offset, its scrollable overflow size and its size (`GMARK_Anim_Scroll_Geometry`), and for a view timeline the
 subject's border box and the two insets of the visibility range, `auto` already resolved to the container's `scroll-padding` (`GMARK_Anim_View_Geometry`).
 
+A **sticky subject**, or one inside a `position: sticky` box of the same scroll container, has no one place along the axis: it keeps its place in the scrollport over a stretch of scrolling, so two edges can coincide
+at a whole stretch of offsets and each named range takes the earliest or the latest of them, as "View Progress Timeline Ranges" says for each. The host gives the subject's place with no sticky offsets applied, then
+calls `gmark_anim_view_geometry_set_sticky()` with one `GMARK_Anim_Sticky_Box` for each sticky box of the chain, the outermost first: the stretches of scroll offsets over which the start-side and the end-side inset
+hold the box, each computed from that box's place in the flow (the call composes the nesting, a box inside another sticking by what the outer one did not already take up). The result is a few numbers in
+`GMARK_Anim_View_Geometry::sticky`, so the geometry is still a plain value; a new scroll offset needs no new call.
+
 * `gmark_anim_scroll_timeline_time()` and `gmark_anim_view_timeline_time()` are "Calculating Progress for a Scroll Progress Timeline" and "... for a View Progress Timeline": a percentage (0 to 100 inside the
   range, not clamped outside it, as both browsers write it), unresolved for an inactive timeline (no scroll container in the axis, no subject, no overflow, or the 0% and 100% positions coincide).
 * `gmark_anim_view_range()` gives the six named ranges (`cover`, `contain`, `entry`, `exit`, `entry-crossing`, `exit-crossing`) as scroll offsets, and `gmark_anim_timeline_attachment_range()` the start and end of an

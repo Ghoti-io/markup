@@ -93,16 +93,50 @@ typedef struct {
 } GMARK_Anim_Scroll_Geometry;
 
 /**
+ * @struct GMARK_Anim_Sticky_Box
+ * @brief How one `position: sticky` box moves along a scroll container's axis as the container scrolls (CSS Positioned Layout 3, "Sticky positioning").
+ *
+ * Each pair is a stretch of scroll offsets over which the box keeps its place in the scrollport, for one of its two insets on the axis; the two numbers are equal (both 0, say) for an inset the box does not
+ * have. The sides are those of the scroll axis as the offsets grow. Over `start_from` to `start_to` the start-side inset holds the box: below `start_from` it is where the flow put it, above `start_to` it is
+ * `start_to - start_from` further on. Over `end_from` to `end_to` the end-side inset holds it: above `end_to` it is where the flow put it, below `end_from` it is `end_to - end_from` earlier. For a box
+ * whose border box is at `p`, `size` long, in the scrollable overflow area, with insets `t` and `b` from a scrollport `port` long, and whose containing block lets it travel `ahead` further on and
+ * `behind` earlier: `start_from = p - t`, `start_to = start_from + ahead`, `end_to = p + size - port + b`, `end_from = end_to - behind`.
+ *
+ * `p` is the place the flow gave the box, with no sticky offset of it or of any box around it: the boxes around it are told to gmark_anim_view_geometry_set_sticky() as their own entries, and each is measured
+ * as if the others did not stick. The two stretches of a box do not overlap: where a box is larger than the room between its insets, the host reduces the weaker one first, as CSS Positioned Layout 3 says.
+ */
+typedef struct {
+  double start_from;        ///< The scroll offset at which the start-side inset begins to hold the box.
+  double start_to;          ///< The offset at which the containing block ends that.
+  double end_from;          ///< The offset at which the end-side inset begins to hold the box (below it the containing block does).
+  double end_to;            ///< The offset at which the box is let go to its place in the flow.
+} GMARK_Anim_Sticky_Box;
+
+/**
+ * @struct GMARK_Anim_Sticky_Shift
+ * @brief What sticking moves of the positions a view timeline is made of, in px of scroll offset: all zero for a subject that does not stick. gmark_anim_view_geometry_set_sticky() computes it.
+ */
+typedef struct {
+  double start_meets_end;   ///< The latest position at which the start border edge meets the end edge of the visibility range.
+  double end_meets_start;   ///< The earliest position at which the end border edge meets the start edge.
+  double starts_first;      ///< The earliest position at which the two start edges coincide.
+  double starts_last;       ///< The latest such position.
+  double ends_first;        ///< The earliest position at which the two end edges coincide.
+  double ends_last;         ///< The latest such position.
+} GMARK_Anim_Sticky_Shift;
+
+/**
  * @struct GMARK_Anim_View_Geometry
  * @brief What a view progress timeline reads: the geometry of the nearest scroll container along the axis, and the subject's border box along it.
  */
 typedef struct {
   GMARK_Anim_Scroll_Geometry scroller;
   bool has_subject;         ///< The subject has a principal box ("an element whose principal box does not exist ... inactive").
-  double subject_start;     ///< The distance of the start border edge of the subject's principal box from the start of the scrollable overflow area, so that the box shows at `subject_start - scroll_offset` in the scrollport. Transforms are ignored; relative and absolute positioning are accounted for.
+  double subject_start;     ///< The distance of the start border edge of the subject's principal box from the start of the scrollable overflow area, so that the box shows at `subject_start - scroll_offset` in the scrollport. Transforms are ignored; relative and absolute positioning are accounted for, and sticky positioning is not (of the box or of a box around it): that is `sticky`'s.
   double subject_size;      ///< The size of the box along the axis.
   double inset_start;       ///< The start inset of the view progress visibility range, resolved (px; negative is an outset): a `view-timeline-inset` length-percentage against the scrollport, `auto` as the container's `scroll-padding`.
   double inset_end;         ///< The end inset.
+  GMARK_Anim_Sticky_Shift sticky; ///< Zero, or what gmark_anim_view_geometry_set_sticky() computed from the sticky boxes the subject is or is in.
 } GMARK_Anim_View_Geometry;
 
 /**
@@ -131,6 +165,21 @@ typedef struct {
   double percent;
   double length;
 } GMARK_Anim_Range_Offset;
+
+/**
+ * @brief Account for sticky positioning in a view timeline's geometry: the subject is a `position: sticky` box, or is inside one (or several) of the same scroll container.
+ *
+ * A sticky box is not at one place in the scrollable overflow area, so two edges can coincide over a stretch of scroll offsets; each named range then takes the earliest or the latest of them, as "View Progress
+ * Timeline Ranges" (Scroll-driven Animations 1) says for it. The result is kept in `geometry->sticky` as plain numbers: the boxes are not referred to after the call, and the geometry is copied and retained
+ * freely. It is computed from `subject_start`, `subject_size`, `scroller.container_size`, `inset_start` and `inset_end`, which are therefore set before the call, and the call is made again when one of them or
+ * a box changes; a change of `scroller.scroll_offset` alone needs no call. A call replaces what an earlier one computed, and a `count` of 0 removes it. It allocates nothing and takes time linear in `count`.
+ *
+ * @param geometry The geometry, filled as above with `subject_start` the place of the subject with no sticky offsets applied.
+ * @param boxes The sticky boxes of the chain, the outermost first (the subject's own last when it is one); only those that stick to this scroll container. May be NULL when `count` is 0.
+ * @param count Their number.
+ * @return false, and nothing changed, for a NULL where one is not allowed, a number that is not finite, or a stretch that ends before it begins.
+ */
+GMARK_API bool gmark_anim_view_geometry_set_sticky(GMARK_Anim_View_Geometry * geometry, const GMARK_Anim_Sticky_Box * boxes, size_t count);
 
 /** @brief "Calculating Progress for a Scroll Progress Timeline": `scroll offset / (scrollable overflow size - scroll container size)` as a percentage, unresolved when the timeline is inactive (not scrollable, or the 0% and 100% positions coincide). */
 GMARK_API GMARK_Anim_Time gmark_anim_scroll_timeline_time(const GMARK_Anim_Scroll_Geometry * geometry);

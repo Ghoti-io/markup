@@ -27,8 +27,11 @@
  */
 
 #include <cmath>
+#include <cstring>
 #include <limits>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -737,4 +740,142 @@ TEST(AnimTimeline, TheLookupRefusesWhatItCannotAnswer) {
   GMARK_Anim_Scope_Host broken = h;
   broken.parent = nullptr;
   EXPECT_EQ(gmark_anim_timeline_lookup(&broken, node(1), "--a", 3), nullptr);
+}
+
+/* ---- sticky positioning ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
+
+namespace {
+
+/* One sticky box's offset at a scroll offset `v` of what is left to it (GMARK_Anim_Sticky_Box): the definition, to hold the solution to. */
+double sticky_offset(const GMARK_Anim_Sticky_Box & b, double v) {
+  return std::fmin(std::fmax(v - b.start_from, 0.0), b.start_to - b.start_from) - std::fmin(std::fmax(b.end_to - v, 0.0), b.end_to - b.end_from);
+}
+
+/* Where the subject is in the scrollable overflow area at the scroll offset `s`, the chain outermost first: each box sticks by what is left of the scroll after the boxes around it took theirs */
+double sticky_place(double natural, const std::vector<GMARK_Anim_Sticky_Box> & chain, double s) {
+  double left = s, total = 0.0;
+  for (const auto & b : chain) {
+    const double offset = sticky_offset(b, left);
+    total += offset;
+    left -= offset;
+  }
+  return natural + total;
+}
+
+}  // namespace
+
+/* "For sticky-positioned boxes the 0% and 100% progress conditions can sometimes be satisfied by a range of scroll positions rather than just one. Each range therefore indicates whether to use the earliest or
+   latest qualifying position." A header at 100 with a top inset of 0 that its container lets travel 300 px: it meets the end of the scrollport before it sticks, and leaves the start of it only after being let go. */
+TEST(AnimTimeline, AStickySubjectTakesTheEarliestOrTheLatestPositionOfEachRange) {
+  GMARK_Anim_Timeline t = view_tl(0);
+  t.geometry.scroller.scrollable_size = 1000;
+  t.geometry.scroller.container_size = 200;
+  t.geometry.subject_start = 250;
+  t.geometry.subject_size = 20;
+  const GMARK_Anim_Sticky_Box header = {250, 550, 0, 0};
+  ASSERT_TRUE(gmark_anim_view_geometry_set_sticky(&t.geometry, &header, 1));
+  const struct {
+    GMARK_Anim_Range_Name name;
+    double lo, hi;
+  } expect[] = {
+    {GMARK_ANIM_RANGE_COVER, 50, 570},             /* 250 - 200, and 270 + the 300 it was held */
+    {GMARK_ANIM_RANGE_CONTAIN, 70, 550},           /* the end edges first meet at 70; the start edges meet over the whole stretch 250..550 */
+    {GMARK_ANIM_RANGE_ENTRY, 50, 70},
+    {GMARK_ANIM_RANGE_EXIT, 550, 570},
+    {GMARK_ANIM_RANGE_ENTRY_CROSSING, 50, 70},
+    {GMARK_ANIM_RANGE_EXIT_CROSSING, 550, 570},
+  };
+  for (const auto & e : expect) {
+    double lo = -1, hi = -1;
+    ASSERT_TRUE(gmark_anim_view_range(&t.geometry, e.name, &lo, &hi)) << e.name;
+    EXPECT_DOUBLE_EQ(lo, e.lo) << e.name;
+    EXPECT_DOUBLE_EQ(hi, e.hi) << e.name;
+  }
+  t.geometry.scroller.scroll_offset = 310;
+  const GMARK_Anim_Time now = gmark_anim_timeline_time(&t);
+  ASSERT_TRUE(now.resolved);
+  EXPECT_DOUBLE_EQ(now.ms, 50.0) << "the time is read in the cover range, with no new call for a new scroll offset";
+  ASSERT_TRUE(gmark_anim_view_geometry_set_sticky(&t.geometry, nullptr, 0));
+  double lo, hi;
+  ASSERT_TRUE(gmark_anim_view_range(&t.geometry, GMARK_ANIM_RANGE_COVER, &lo, &hi));
+  EXPECT_DOUBLE_EQ(hi, 270) << "no boxes: the box stands where the flow put it";
+}
+
+/* every range of chains of sticky boxes, each with either inset or both, against the definition: the box's place is evaluated at every whole scroll offset, and the earliest and latest offset at which each
+   pair of edges coincides is the answer */
+TEST(AnimTimeline, StickyRangesAreWhereTheEdgesMeet) {
+  uint32_t seed = 7u;
+  auto next = [&](int n) {
+    seed = seed * 1103515245u + 12345u;
+    return static_cast<int>((seed >> 16) % static_cast<uint32_t>(n));
+  };
+  for (int round = 0; round < 400; round++) {
+    std::vector<GMARK_Anim_Sticky_Box> chain;
+    const int depth = 1 + next(3);
+    for (int i = 0; i < depth; i++) {
+      const int kind = next(3); /* a start inset, an end inset, both */
+      const double end_from = next(600), end_to = kind == 0 ? end_from : end_from + next(150);
+      const double start_from = kind == 2 ? end_to + next(3) * next(100) : next(600);
+      const double start_to = kind == 1 ? start_from : start_from + next(150);
+      chain.push_back({start_from, start_to, kind == 0 ? 0 : end_from, kind == 0 ? 0 : end_to});
+    }
+    GMARK_Anim_Timeline t = view_tl(0, next(4) * 5, next(4) * 5);
+    t.geometry.scroller.scrollable_size = 2000;
+    t.geometry.scroller.container_size = 200;
+    t.geometry.subject_start = 100 + next(500);
+    t.geometry.subject_size = 10 + next(30) * 10;
+    ASSERT_TRUE(gmark_anim_view_geometry_set_sticky(&t.geometry, chain.data(), chain.size()));
+    const GMARK_Anim_View_Geometry & g = t.geometry;
+    const double c = g.scroller.container_size, z = g.subject_size;
+    /* (first, last) offsets at which the start border edge is at `at` in the scrollport */
+    auto meets = [&](double at) {
+      std::pair<double, double> found{1e9, -1e9};
+      for (int s = -2000; s <= 4000; s++) {
+        if (sticky_place(g.subject_start, chain, s) - s == at) {
+          found.first = std::fmin(found.first, s);
+          found.second = s;
+        }
+      }
+      return found;
+    };
+    const auto start_end = meets(c - g.inset_end), end_start = meets(g.inset_start - z), starts = meets(g.inset_start), ends = meets(c - g.inset_end - z);
+    const struct {
+      GMARK_Anim_Range_Name name;
+      double lo, hi;
+    } expect[] = {
+      {GMARK_ANIM_RANGE_COVER, start_end.second, end_start.first},
+      {GMARK_ANIM_RANGE_CONTAIN, std::fmin(starts.first, ends.first), std::fmax(starts.second, ends.second)},
+      {GMARK_ANIM_RANGE_ENTRY, start_end.second, std::fmin(starts.first, ends.first)},
+      {GMARK_ANIM_RANGE_EXIT, std::fmax(starts.second, ends.second), end_start.first},
+      {GMARK_ANIM_RANGE_ENTRY_CROSSING, start_end.second, ends.first},
+      {GMARK_ANIM_RANGE_EXIT_CROSSING, starts.second, end_start.first},
+    };
+    for (const auto & e : expect) {
+      double lo = -1, hi = -1;
+      ASSERT_TRUE(gmark_anim_view_range(&g, e.name, &lo, &hi));
+      ASSERT_DOUBLE_EQ(lo, e.lo) << "round " << round << " range " << e.name;
+      ASSERT_DOUBLE_EQ(hi, e.hi) << "round " << round << " range " << e.name;
+    }
+  }
+}
+
+TEST(AnimTimeline, StickyBoxesThatCannotBeAreRefused) {
+  GMARK_Anim_Timeline t = view_tl(0);
+  const GMARK_Anim_Sticky_Box good = {100, 200, 0, 0};
+  ASSERT_TRUE(gmark_anim_view_geometry_set_sticky(&t.geometry, &good, 1));
+  const GMARK_Anim_Sticky_Shift before = t.geometry.sticky;
+  const double nan = std::numeric_limits<double>::quiet_NaN(), inf = std::numeric_limits<double>::infinity();
+  const GMARK_Anim_Sticky_Box bad[] = {{200, 100, 0, 0}, {0, 0, 200, 100}, {nan, 0, 0, 0}, {0, inf, 0, 0}, {0, 0, -inf, 0}, {0, 0, 0, nan}};
+  for (const auto & b : bad) {
+    EXPECT_FALSE(gmark_anim_view_geometry_set_sticky(&t.geometry, &b, 1));
+  }
+  EXPECT_FALSE(gmark_anim_view_geometry_set_sticky(nullptr, &good, 1));
+  EXPECT_FALSE(gmark_anim_view_geometry_set_sticky(&t.geometry, nullptr, 1));
+  EXPECT_EQ(std::memcmp(&before, &t.geometry.sticky, sizeof before), 0) << "a refused call changes nothing";
+  t.geometry.subject_start = inf;
+  EXPECT_FALSE(gmark_anim_view_geometry_set_sticky(&t.geometry, &good, 1));
+  /* the two stretches of one box meeting within rounding: the start side holds */
+  const GMARK_Anim_Sticky_Box touching = {100, 200, 50, 100.0000001};
+  t.geometry.subject_start = 200;
+  EXPECT_TRUE(gmark_anim_view_geometry_set_sticky(&t.geometry, &touching, 1));
 }

@@ -235,7 +235,7 @@ typedef struct {
   uint64_t (*transition_version)(void * user);
   /** The timeline of an animation whose `animation-timeline` is not `auto` (Scroll-driven Animations 1), measured: `effect->timeline_kind` says which timeline (a name, `scroll()`, `view()`; the caller finds the
    *  scroll container and the subject, which is layout) and the caller gives, in `*timeline` (animation/timeline.h: GMARK_Anim_Timeline), its kind and axis and the geometry it measures along the axis (the scroll
-   *  offset, the sizes, the subject's border box, the resolved insets). The library does the rest: the current time and the named ranges of the timeline, the attachment range of the effect
+   *  offset, the sizes, the subject's border box, the resolved insets, and for a sticky subject, or one inside a sticky box of the same scroller, what gmark_anim_view_geometry_set_sticky() computes from those boxes). The library does the rest: the current time and the named ranges of the timeline, the attachment range of the effect
    *  (`effect->range_start` and `effect->range_end`), the animation's time in it, and the keyframes that are attached to named ranges. With `*known` false (the default: no timeline was found, or the callback is
    *  NULL) the timeline is inactive: the animation has no current time, is not sampled, and the properties its `@keyframes` set are the underlying value (GMARK_CSSOM_ORIGIN_ABSENT_TIMELINE). A timeline that exists and
    *  cannot scroll (or a view timeline with no subject) is a measurement with `scrollable` false (or `has_subject` false): it is inactive too, and an animation on it is still a `CSSAnimation`. `animation-timeline: none`

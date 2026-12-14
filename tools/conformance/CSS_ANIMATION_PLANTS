@@ -233,9 +233,9 @@ sample-pair-property-by-prose-not-asked	css_anim_sample.c	  return pi.computed_v
 sample-text-decoration-inset-is-not-a-pair	css_anim_sample.c	"text-decoration-inset", 21) == 0) {\n    return true;	"text-decoration-inset", 21) == 0) {\n    return false;	sample
 sample-text-decoration-inset-auto-is-not-a-length	css_anim_sample.c	  {"text-decoration-inset", "auto", "max(1px, 0.08em)"},	  {"letter-spacing", "auto", "0px"},	sample
 sample-underlying-keyword-is-not-replaced-for-add	css_anim_sample.c	        st = replace_keywords(s, ky, &base, v);\n        if (st == GMARK_CSS_OK) {\n          st = combine(	        st = GMARK_CSS_OK;\n        if (st == GMARK_CSS_OK) {\n          st = combine(	sample
-timeline-cover-start-uses-the-start-inset	timeline.c	  const double cover_start = s - c + b;	  const double cover_start = s - c + a;	animtimeline
-timeline-cover-end-uses-the-end-inset	timeline.c	  const double cover_end = s + z - a; 	  const double cover_end = s + z - b; 	animtimeline
-timeline-contain-is-not-the-earliest-to-the-latest	timeline.c	  const double contain_start = start_at_start < end_at_end ? start_at_start : end_at_end;	  const double contain_start = start_at_start < end_at_end ? end_at_end : start_at_start;	animtimeline
+timeline-cover-start-uses-the-start-inset	timeline.c	  const double cover_start = s - c + b + 	  const double cover_start = s - c + a + 	animtimeline
+timeline-cover-end-uses-the-end-inset	timeline.c	  const double cover_end = s + z - a + 	  const double cover_end = s + z - b + 	animtimeline
+timeline-contain-is-not-the-earliest-to-the-latest	timeline.c	  const double contain_start = start_first < end_first ? start_first : end_first;	  const double contain_start = start_first < end_first ? end_first : start_first;	animtimeline
 timeline-entry-ends-at-the-cover-end	timeline.c	  case GMARK_ANIM_RANGE_ENTRY: lo = cover_start; hi = contain_start; break;	  case GMARK_ANIM_RANGE_ENTRY: lo = cover_start; hi = cover_end; break;	animtimeline
 timeline-scroll-range-is-the-whole-size	timeline.c	  return g->scrollable_size - g->container_size;	  return g->scrollable_size;	animtimeline
 timeline-no-overflow-is-active	timeline.c	  if (!(range > 0.0)) {\n    /* "If the 0% position	  if (range < 0.0) {\n    /* "If the 0% position	animtimeline
@@ -297,3 +297,10 @@ computed-keyframe-drops-the-marks	css_anim_sample.c	    out->assumed = v.assumed
 transition-keyframe-drops-the-marks	effect.c	    p.assumed = i ? info.end_assumed : info.start_assumed;	    p.assumed = 0;	animeffect
 copied-keyframe-drops-the-marks	effect.c	      p.assumed = f->props[j].assumed;	      p.assumed = 0;	animeffect
 copied-keyframe-samples-unmarked	css_anim_sample.c	    css_block_mark_assumed_since(b, mark, (uint16_t)p->assumed);	    (void)mark;	animeffect
+sticky-earliest-and-latest-swapped	timeline.c	  if (behind > 0.0 && (latest ? w < end_to : w <= end_to)) {	  if (behind > 0.0 && (latest ? w <= end_to : w < end_to)) {	animtimeline
+sticky-end-inset-ignored	timeline.c	    return w - behind;	    return w;	animtimeline
+sticky-start-inset-ignored	timeline.c	    return w + ahead;	    return w;	animtimeline
+sticky-chain-inverted-from-the-outside	timeline.c	  for (size_t i = count; i > 0; i--) {\n    u = sticky_preimage(&boxes[i - 1], u, latest);	  for (size_t i = 1; i <= count; i++) {\n    u = sticky_preimage(&boxes[i - 1], u, latest);	animtimeline
+sticky-contain-ends-at-the-earliest	timeline.c	  const double contain_end = start_last > end_last ? start_last : end_last;	  const double contain_end = start_first > end_first ? start_first : end_first;	animtimeline
+sticky-exit-crossing-from-the-earliest	timeline.c	lo = start_last; hi = cover_end;	lo = start_first; hi = cover_end;	animtimeline
+sticky-shift-not-kept	timeline.c	  g->sticky = out;	  (void)out;	animtimeline

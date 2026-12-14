@@ -404,6 +404,11 @@ GMARK_CSS_Status fuzz_progress(void * user, GMARK_CSS_Element_Handle, const GMAR
   out->timeline.geometry.has_subject = true;
   out->timeline.geometry.subject_start = 300.0;
   out->timeline.geometry.subject_size = size;
+  if (e->index & 4) { /* a sticky subject inside a sticky box: the ranges of a subject whose place moves with the scroll */
+    const double at = static_cast<double>((e->name.length * 23u) % 500u);
+    const GMARK_Anim_Sticky_Box chain[2] = {{at, at + size, 0.0, 0.0}, {at + 400.0, at + 450.0, at / 2.0, at / 2.0 + 60.0}};
+    (void)gmark_anim_view_geometry_set_sticky(&out->timeline.geometry, chain, 1u + (e->index & 1));
+  }
   return GMARK_CSS_OK;
 }
 

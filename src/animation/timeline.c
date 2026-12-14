@@ -58,8 +58,64 @@ GMARK_Anim_Time gmark_anim_scroll_timeline_time(const GMARK_Anim_Scroll_Geometry
   return t;
 }
 
+/* The scroll offset at which `b`, scrolled past, has left `w` px of scrolling that did not carry it along: the inverse of `v - offset(v)`, where offset(v), the box's sticky offset, is
+ * clamp(v - start_from, 0, S) - clamp(end_to - v, 0, E). That function is flat over each stretch, where `latest` picks the last offset of it and else the first. */
+static double sticky_preimage(const GMARK_Anim_Sticky_Box * b, double w, bool latest) {
+  const double ahead = b->start_to - b->start_from;
+  double behind = b->end_to - b->end_from, end_to = b->end_to;
+  if (ahead > 0.0 && behind > 0.0 && end_to > b->start_from) {
+    /* the two hold the box over one stretch only by the rounding of the host's sums: the end side gives way ("the start edge wins") */
+    end_to = b->start_from;
+    behind = end_to - (b->end_from < end_to ? b->end_from : end_to);
+  }
+  if (behind > 0.0 && (latest ? w < end_to : w <= end_to)) {
+    return w - behind;
+  }
+  if (ahead > 0.0 && (latest ? w >= b->start_from : w > b->start_from)) {
+    return w + ahead;
+  }
+  return w;
+}
+
+/* The offset at which the subject, `u` px of scrolling carried past it unstuck, is: a box inside another sticks by what the outer one did not already take up, so the inverses apply from the innermost out. */
+static double sticky_offset_of(const GMARK_Anim_Sticky_Box * boxes, size_t count, double u, bool latest) {
+  for (size_t i = count; i > 0; i--) {
+    u = sticky_preimage(&boxes[i - 1], u, latest);
+  }
+  return u;
+}
+
+bool gmark_anim_view_geometry_set_sticky(GMARK_Anim_View_Geometry * g, const GMARK_Anim_Sticky_Box * boxes, size_t count) {
+  if (!g || (count && !boxes)) {
+    return false;
+  }
+  const double s = g->subject_start, z = g->subject_size, c = g->scroller.container_size, a = g->inset_start, b = g->inset_end;
+  if (count && !(finite(s) && finite(z) && finite(c) && finite(a) && finite(b))) {
+    return false;
+  }
+  for (size_t i = 0; i < count; i++) {
+    const GMARK_Anim_Sticky_Box * x = &boxes[i];
+    if (!(finite(x->start_from) && finite(x->start_to) && finite(x->end_from) && finite(x->end_to) && x->start_to >= x->start_from && x->end_to >= x->end_from)) {
+      return false;
+    }
+  }
+  GMARK_Anim_Sticky_Shift out = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
+  if (count) {
+    const double start_meets_end = s - c + b, end_meets_start = s + z - a, starts = s - a, ends = s + z - c + b;
+    out.start_meets_end = sticky_offset_of(boxes, count, start_meets_end, true) - start_meets_end;
+    out.end_meets_start = sticky_offset_of(boxes, count, end_meets_start, false) - end_meets_start;
+    out.starts_first = sticky_offset_of(boxes, count, starts, false) - starts;
+    out.starts_last = sticky_offset_of(boxes, count, starts, true) - starts;
+    out.ends_first = sticky_offset_of(boxes, count, ends, false) - ends;
+    out.ends_last = sticky_offset_of(boxes, count, ends, true) - ends;
+  }
+  g->sticky = out;
+  return true;
+}
+
 static bool view_active(const GMARK_Anim_View_Geometry * g) {
   return g && g->has_subject && scroll_active(&g->scroller) && finite(g->subject_start) && finite(g->subject_size) && finite(g->inset_start) && finite(g->inset_end) &&
+         finite(g->sticky.start_meets_end) && finite(g->sticky.end_meets_start) && finite(g->sticky.starts_first) && finite(g->sticky.starts_last) && finite(g->sticky.ends_first) && finite(g->sticky.ends_last) &&
          scroll_range(&g->scroller) > 0.0;
 }
 
@@ -70,12 +126,14 @@ bool gmark_anim_view_range(const GMARK_Anim_View_Geometry * g, GMARK_Anim_Range_
     return false;
   }
   const double s = g->subject_start, z = g->subject_size, c = g->scroller.container_size, a = g->inset_start, b = g->inset_end;
-  const double cover_start = s - c + b;   /* the latest position at which the start border edge meets the end edge of the range */
-  const double cover_end = s + z - a;     /* the earliest position at which the end border edge meets its start edge */
-  const double start_at_start = s - a;    /* the start edges coincide */
-  const double end_at_end = s + z - c + b;/* the end edges coincide */
-  const double contain_start = start_at_start < end_at_end ? start_at_start : end_at_end;
-  const double contain_end = start_at_start < end_at_end ? end_at_end : start_at_start;
+  const GMARK_Anim_Sticky_Shift * k = &g->sticky;
+  const double cover_start = s - c + b + k->start_meets_end;   /* the latest position at which the start border edge meets the end edge of the range */
+  const double cover_end = s + z - a + k->end_meets_start;     /* the earliest position at which the end border edge meets its start edge */
+  /* the start edges coincide, and the end edges: a sticky box does over a stretch, whose first and last offsets the ranges take as they say */
+  const double start_first = s - a + k->starts_first, start_last = s - a + k->starts_last;
+  const double end_first = s + z - c + b + k->ends_first, end_last = s + z - c + b + k->ends_last;
+  const double contain_start = start_first < end_first ? start_first : end_first;   /* "the earliest position at which either" */
+  const double contain_end = start_last > end_last ? start_last : end_last;         /* "the latest position at which either" */
   double lo, hi;
   switch (name) {
   case GMARK_ANIM_RANGE_ENTIRE:
@@ -83,8 +141,8 @@ bool gmark_anim_view_range(const GMARK_Anim_View_Geometry * g, GMARK_Anim_Range_
   case GMARK_ANIM_RANGE_CONTAIN: lo = contain_start; hi = contain_end; break;
   case GMARK_ANIM_RANGE_ENTRY: lo = cover_start; hi = contain_start; break;
   case GMARK_ANIM_RANGE_EXIT: lo = contain_end; hi = cover_end; break;
-  case GMARK_ANIM_RANGE_ENTRY_CROSSING: lo = cover_start; hi = end_at_end; break;
-  case GMARK_ANIM_RANGE_EXIT_CROSSING: lo = start_at_start; hi = cover_end; break;
+  case GMARK_ANIM_RANGE_ENTRY_CROSSING: lo = cover_start; hi = end_first; break;
+  case GMARK_ANIM_RANGE_EXIT_CROSSING: lo = start_last; hi = cover_end; break;
   default: return false;
   }
   if (out_start) {
