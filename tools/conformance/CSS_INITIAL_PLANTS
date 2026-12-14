@@ -38,3 +38,4 @@ box-direction-has-no-computed-value	tables/css_tables_compute.c	{1, 0, 0, 0, 0, 
 zoomed-initial-is-the-shared-one	css_compute.c	m->initial && !(m->initial_zoom && css_st_effective_zoom(st) != 1.0)) {	m->initial) {	zoom
 zoomed-initial-compared-with-the-shared-one	css_compute.c	 && !(m->initial_zoom && style->effective_zoom != 1.0)) {	) {	zoom
 zoom-probe-not-taken	css_compute.c	m->initial_zoom = !same_value(child->vals[i], zoomed->vals[i]);	m->initial_zoom = false;	zoom
+zoom-probe-near-one	css_compute.c	? 1.0 / (64.0 * ratio) : 1.0 / 64.0;	? 1.5 : 1.5;	zoom

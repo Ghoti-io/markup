@@ -1140,9 +1140,11 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
   }
   /* the effective zoom (CSS Viewport 1) is the element's, not the context's: a width snapped as a border width is a whole number of the element's device pixels, which are its effective zoom
      times the pixel ratio (css_compute_algo.c, snap_border()). A child of a parent whose effective zoom is not 1 shows which initial values depend on it: those are computed for each
-     style whose effective zoom is not 1 (css_pmeta::initial_zoom), and the shared one serves the others. 1.5 makes `medium` 4.5 device pixels and `thin` 1.5, neither whole. */
+     style whose effective zoom is not 1 (css_pmeta::initial_zoom), and the shared one serves the others. The probe's device pixel is 64 computed px, larger than any initial width, so every
+     initial value that is snapped differs at any pixel ratio (a probe near 1 missed `medium` at a ratio of 2, where 3px x 2 x 1.5 is a whole number). */
   if (st == GMARK_CSS_OK) {
-    base->effective_zoom = 1.5;
+    const double ratio = cc->env.device_pixel_ratio;
+    base->effective_zoom = ratio >= DBL_MIN && ratio <= DBL_MAX / 64.0 ? 1.0 / (64.0 * ratio) : 1.0 / 64.0;
     st = probe_style(cc, &cc->env, base, 0, &zoomed);
     base->effective_zoom = 1.0;
   }

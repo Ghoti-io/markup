@@ -144,6 +144,16 @@ TEST(CssZoom, ABorderWidthIsSnappedInTheElementsDevicePixels) {
   EXPECT_EQ(last({"zoom: 1e300", "zoom: 1e300; border-top: solid 1.5px"}, "border-top-width"), "1.5px") << "past a double's device pixels the width is kept";
 }
 
+TEST(CssZoom, AnInitialBorderWidthIsSnappedAtEveryPixelRatio) {
+  // 3px at a ratio of 2 is a whole number of device pixels under a zoom of 1.5, and not under one of 0.1 (0.6 of a device pixel, rounded up to one: 5px).
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.device_pixel_ratio = 2;
+  EXPECT_EQ(last({"zoom: 10%"}, "border-top-width", &env), "5px") << "a border with no style has its width too";
+  EXPECT_EQ(last({"zoom: 10%"}, "outline-width", &env), "5px");
+  EXPECT_EQ(last({"zoom: 10%; border-top-style: solid"}, "border-top-width", &env), "5px");
+  EXPECT_EQ(last({"zoom: 10%; border-top: solid 3px"}, "border-top-width", &env), "5px") << "the same width declared";
+}
+
 TEST(CssZoom, AnInitialBorderWidthIsSnappedInTheElementsDevicePixelsToo) {
   // The initial `medium` is 3px, snapped as any other width: under an effective zoom of 1.5 that is 4.5 device pixels, 4 (2.666667px). The context's shared initial value is the one of an
   // effective zoom of 1; before, an element that declared no width took it under any zoom (3px), and the same 3px written as a declaration computed to 2.666667px, which the compute
