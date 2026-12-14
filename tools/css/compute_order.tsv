@@ -14,12 +14,13 @@ math-depth	-	font-size: math scales the inherited size by the levels between the
 font-size	math-depth	em, ex, ch, cap, ic and every font-relative length of every property after it
 font-size-adjust	font-size	a font query
 line-height	font-size	lh
-position	-	float (computes to none under an absolutely positioned box), display (blockification)
+overlay	-	position (absolute) and display (contents is block) of an element rendered in the top layer (Positioned Layout 4, Top Layer Styling)
+position	overlay	float (computes to none under an absolutely positioned box), display (blockification)
 float	position	display (blockification), wrap-flow
 -webkit-box-orient	-	display (a vertical -webkit-box that clamps lines is a block)
 continue	-	display (the same)
 ruby-position	-	display: whether the ruby-text children are inter-character annotations (Ruby 1), whose writing-mode is vertical-rl
-display	writing-mode,float,position,-webkit-box-orient,continue,ruby-position	every property that reads the display of the parent (a flex or grid item)
+display	writing-mode,overlay,float,position,-webkit-box-orient,continue,ruby-position	every property that reads the display of the parent (a flex or grid item)
 unicode-bidi	display	a ruby box forces bidi isolation (Ruby 1)
 position-area	-	anchor() and anchor-size() are their fallback when the box has no default anchor element: position-anchor: normal is none when position-area is none (Anchor Positioning 1, "Resolution of anchor()")
 position-anchor	position-area	the same: the default anchor element, which a function with no <anchor-name> is for

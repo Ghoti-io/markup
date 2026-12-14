@@ -1369,6 +1369,7 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   s->annotations_vertical = parent->annotations_vertical;
   s->legacy_clamp = parent->legacy_clamp;
   s->static_display = gmark_css_value_set_retain(parent->static_display);
+  s->backdrop = parent->backdrop;
   s->content_initial_none = parent->content_initial_none;
   s->animation_context = parent->animation_context;
   s->root = parent->root;
@@ -1514,6 +1515,14 @@ GMARK_CSS_Status gmark_css_computed_is_initial_status(const GMARK_CSS_Computed_S
   }
   /* the computed initial value in this style's context: the one the style recorded where it depends on the parent, the pseudo-element's `none` for `content`, the context's where
      it depends on nothing, and otherwise the specified initial value computed against this style (the font size, the writing mode, the color scheme: what `initial` would give) */
+  /* the initial `position` of a box the top layer styles computes to `absolute` (force_top_layer_position()) */
+  if (id == cc->pid[CSS_P_POSITION]) {
+    const GMARK_CSS_Property_Id overlay = cc->pid[CSS_P_OVERLAY];
+    if (style->backdrop || (overlay && css_val_is_keyword(gmark_css_value_set_root(style->vals[overlay - 1]), "auto"))) {
+      *is_initial = css_val_is_keyword(gmark_css_value_set_root(current), "absolute");
+      return GMARK_CSS_OK;
+    }
+  }
   const GMARK_CSS_Value_Set * initial = NULL;
   GMARK_CSS_Value_Set * made = NULL;
   /* the members of a position-axis group say the slot's initial value in their own words, which depend on the flow that the probes of the context do not vary */
@@ -2470,6 +2479,39 @@ static GMARK_CSS_Status force_annotation_writing_mode(css_state * st) {
   return st->status;
 }
 
+bool css_st_top_layer_styled(css_state * st) {
+  if (st->style->backdrop) {
+    return true;
+  }
+  const GMARK_CSS_Property_Id overlay = st->cc->pid[CSS_P_OVERLAY];
+  if (!overlay) {
+    return false;
+  }
+  bool cycle = false;
+  if (css_st_ensure(st, overlay, &cycle) != GMARK_CSS_OK || cycle) {
+    return false; /* a failure is the computation's (st->status); `overlay` has no value that could reach itself */
+  }
+  return css_val_is_keyword(gmark_css_value_set_root(st->style->vals[overlay - 1]), "auto");
+}
+
+/* CSS Positioned Layout 4, "Top Layer Styling": "If its specified position property is not absolute or fixed, it computes to position: absolute." Called when `position` has just been
+   computed, whatever it came from (a declaration, the initial value, `inherit`), and before anything reads it (`float`, `display`). */
+static GMARK_CSS_Status force_top_layer_position(css_state * st) {
+  const GMARK_CSS_Property_Id position = st->cc->pid[CSS_P_POSITION];
+  const GMARK_CSS_Value * v = gmark_css_value_set_root(st->style->vals[position - 1]);
+  if (css_val_is_keyword(v, "absolute") || css_val_is_keyword(v, "fixed") || !css_st_top_layer_styled(st)) {
+    return st->status;
+  }
+  GMARK_CSS_Value_Set * absolute = NULL;
+  const GMARK_CSS_Status status = css_algo_emit_keyword(st, "absolute", &absolute);
+  if (status != GMARK_CSS_OK) {
+    return status;
+  }
+  st->assumed = css_style_assumed(st->style, position);
+  set_entry(st, position, absolute);
+  return st->status;
+}
+
 /// Compute a property (once), with what the others need to be able to be computed after it: the root's font when it is the font size or the line height, the flow
 /// when it completes it. A property whose value reaches itself through a custom property (a registered `<length>` in `em` read by `font-size`) is found by `busy`.
 static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id id) {
@@ -2505,6 +2547,12 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
   }
   if (cc->meta[id - 1].parent_initial) {
     status = record_parent_initial(st, id);
+    if (status != GMARK_CSS_OK) {
+      return status;
+    }
+  }
+  if (id == cc->pid[CSS_P_POSITION]) {
+    status = force_top_layer_position(st);
     if (status != GMARK_CSS_OK) {
       return status;
     }
@@ -2814,28 +2862,28 @@ static GMARK_CSS_Status run_pipeline(css_state * st) {
 
 static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, css_roll_set * roll, bool pseudo,
-    bool of_pseudo, bool quirks, bool query, const css_query_parent * query_parent, const struct css_try * try_env, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
+    bool of_pseudo, bool backdrop, bool quirks, bool query, const css_query_parent * query_parent, const struct css_try * try_env, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result);
 
 GMARK_CSS_Status gmark_css_compute_style(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, bool quirks, GMARK_CSS_Computed_Style ** out,
     GMARK_CSS_Compute_Result * result) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, false, false, quirks, false, NULL, NULL, out, result);
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, false, false, false, quirks, false, NULL, NULL, out, result);
 }
 
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
-    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result,
+    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool backdrop, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result,
     const struct css_try * try_env) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, roll, pseudo, of_pseudo, quirks, false, NULL, try_env, out, result);
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, roll, pseudo, of_pseudo, backdrop, quirks, false, NULL, try_env, out, result);
 }
 
 GMARK_CSS_Status css_compute_query_style(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
     const css_query_parent * query_parent, GMARK_CSS_Element_Handle element, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
-  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, of_pseudo, of_pseudo, quirks, true, query_parent, NULL, out, result);
+  return compute_style_with(context, block, parent, element, context && context->has_iface ? &context->iface : NULL, NULL, of_pseudo, of_pseudo, false, quirks, true, query_parent, NULL, out, result);
 }
 
 static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block,
     const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Element_Handle element, const GMARK_CSS_Element_Interface * iface, css_roll_set * roll, bool pseudo,
-    bool of_pseudo, bool quirks, bool query, const css_query_parent * query_parent, const struct css_try * try_env, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+    bool of_pseudo, bool backdrop, bool quirks, bool query, const css_query_parent * query_parent, const struct css_try * try_env, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
   result_clear(result);
   if (!context || !out) {
     return result_done(result, GMARK_CSS_E_INVALID);
@@ -2865,6 +2913,7 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
     return result_done(result, GMARK_CSS_E_OOM);
   }
   style->quirks = quirks;
+  style->backdrop = backdrop;
   st.style = style;
   st.done = gmark_allocator_calloc(&a, context->nprops ? context->nprops : 1, 1);
   st.busy = gmark_allocator_calloc(&a, context->nprops ? context->nprops : 1, 1);
@@ -2973,7 +3022,7 @@ GMARK_CSS_Status gmark_css_compute_element(const GMARK_CSS_Compute_Context * con
     GMARK_CSS_Computed_Style * cur = NULL;
     GMARK_CSS_Compute_Result r;
     if (st == GMARK_CSS_OK) {
-      st = compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, quirks, false, NULL, NULL, &cur, &r);
+      st = compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, false, quirks, false, NULL, NULL, &cur, &r);
       work += r.work;
       if (st != GMARK_CSS_OK && result) {
         *result = r;

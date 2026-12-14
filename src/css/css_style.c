@@ -485,7 +485,7 @@ static GMARK_CSS_Status highlight_color_for(const GMARK_CSS_Compute_Context * cc
   if (st == GMARK_CSS_OK) {
     GMARK_CSS_Compute_Result res;
     memset(&res, 0, sizeof res);
-    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, true, origin && origin->quirks, &made, &res, NULL);
+    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, true, false, origin && origin->quirks, &made, &res, NULL);
   }
   gmark_css_block_free(tmp);
   if (st == GMARK_CSS_OK) {
@@ -622,8 +622,7 @@ static bool is_before_after(const GMARK_CSS_Selector_List * pseudo) {
   return (s->name.length == 6 && memcmp(s->name.data, "before", 6) == 0) || (s->name.length == 5 && memcmp(s->name.data, "after", 5) == 0);
 }
 
-/// Whether the pseudo-element list ends in `::marker` (`::marker`, `::before::marker`, `::after::marker`).
-static bool is_marker(const GMARK_CSS_Selector_List * pseudo) {
+static bool last_pseudo_is(const GMARK_CSS_Selector_List * pseudo, const char * name) {
   if (!pseudo || pseudo->count != 1 || !pseudo->complex[0].compound_count) {
     return false;
   }
@@ -632,7 +631,17 @@ static bool is_marker(const GMARK_CSS_Selector_List * pseudo) {
     return false;
   }
   const GMARK_CSS_Simple * s = &c->simples[c->simple_count - 1];
-  return s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && s->name.length == 6 && memcmp(s->name.data, "marker", 6) == 0;
+  const size_t n = strlen(name);
+  return s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && s->name.length == n && memcmp(s->name.data, name, n) == 0;
+}
+
+/// Whether the pseudo-element list ends in `::marker` (`::marker`, `::before::marker`, `::after::marker`).
+static bool is_marker(const GMARK_CSS_Selector_List * pseudo) {
+  return last_pseudo_is(pseudo, "marker");
+}
+
+bool css_style_pseudo_is_backdrop(const GMARK_CSS_Selector_List * pseudo) {
+  return last_pseudo_is(pseudo, "backdrop");
 }
 
 bool css_computed_is_list_item(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id display) {
@@ -1150,7 +1159,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
   if (st == GMARK_CSS_OK) {
     const size_t before = b.work;
     GMARK_CSS_Compute_Result cres;
-    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, css_pseudo_queries_originating(options->pseudo, iface, element), options->pseudo != NULL, css_style_options_quirks(options), &style, &cres,
+    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, css_pseudo_queries_originating(options->pseudo, iface, element), options->pseudo != NULL, css_style_pseudo_is_backdrop(options->pseudo), css_style_options_quirks(options), &style, &cres,
         try_ && !try_->source ? try_ : NULL);
     if (result) {
       *result = cres;

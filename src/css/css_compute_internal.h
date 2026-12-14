@@ -258,6 +258,7 @@ struct GMARK_CSS_Computed_Style {
   GMARK_CSS_Value_Set ** vals;         ///< A set (retained) for every property; NULL where none.
   GMARK_CSS_Value_Set ** pinit;        ///< `npinit` sets (retained; they follow `vals` in the same allocation): for each property whose computed initial value depends on the inheritance parent (css_pmeta::parent_initial) its computed initial value in the context this style computed it in, NULL where none. A style does not keep its parent.
   size_t npinit;
+  bool backdrop;                       ///< The style is a `::backdrop`'s: the top layer's changes are made to it as to an element rendered there (css_st_top_layer_styled()).
   bool content_initial_none;           ///< The style is a `::before`, a `::after` or the `::marker` of what is not a list item: the computed initial value of `content` is `none` (css_style.c), not `normal`.
   GMARK_CSS_Flow flow;
   double effective_zoom;                ///< CSS Viewport 1's effective zoom: the computed `zoom` times the inheritance parent's effective zoom (1 until `zoom` is computed; gmark_css_computed_effective_zoom()).
@@ -358,9 +359,13 @@ typedef struct {
 /// Record that the declaration of `property` (a longhand; 0 and a name for a custom property) came to the rolling keyword `kind`. False (and the failure set) when memory is short.
 bool css_st_roll(css_state * st, GMARK_CSS_Property_Id property, const char * name, size_t name_length, GMARK_CSS_Wide_Keyword kind);
 
+/// Whether the style being computed is changed as CSS Positioned Layout 4, "Top Layer Styling" says: it is a `::backdrop`'s, or its own computed `overlay` is `auto` (the element
+/// is *rendered* in the top layer). `display: contents` then computes to `block` and a `position` that is not `absolute` or `fixed` to `absolute`. `overlay` is computed if it was not.
+bool css_st_top_layer_styled(css_state * st);
+
 /// gmark_css_compute_style() that records, in `roll`, the properties whose substituted value is a rolling keyword (each as invalid, for this pass) instead of leaving them only invalid.
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
-    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result, const struct css_try * try_env);
+    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool backdrop, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result, const struct css_try * try_env);
 /// The style of the query container's parent, asked for only when an `inherit()` needs it (the asking is a read of that style, which a report records).
 typedef struct css_query_parent {
   const GMARK_CSS_Computed_Style * (*get)(void * user); ///< NULL: there is none, or it was not computed.
@@ -391,6 +396,8 @@ bool css_computed_marker_inside(const GMARK_CSS_Computed_Style * style, GMARK_CS
 
 /// Whether the style computation of these options is of a document in quirks mode: the match context's mode where the caller gave one, else the options' own.
 bool css_style_options_quirks(const GMARK_CSS_Style_Options * options);
+/// Whether the pseudo-element asked for is a `::backdrop` (NULL: no).
+bool css_style_pseudo_is_backdrop(const GMARK_CSS_Selector_List * pseudo);
 
 /// Replace the candidate at `index` of a candidate set that is not sealed with the CSS-wide keyword `kind` (a rolling one: the cascade then walks back from it as it does from a
 /// declaration of that keyword). GMARK_CSS_E_INVALID for an index past the end or a sealed set.

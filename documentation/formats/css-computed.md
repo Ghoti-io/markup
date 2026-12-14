@@ -353,6 +353,21 @@ Where the engines differ: Chromium takes a negative `-webkit-box-flex` and Firef
 `gmark_css_computed_is_vertical_webkit_box()` says whether `display` was specified as a legacy box and the box is vertical, which is the condition under which `continue: -webkit-legacy` takes
 effect (CSS Overflow 4). A layout clamps lines when the computed `continue` is `collapse` or `discard`, or is `-webkit-legacy` and that function is true.
 
+## The top layer
+
+CSS Positioned Layout 4, "Top Layer Styling", changes two computed values of an element that is *rendered in the top layer* (its computed `overlay` is `auto`: it is in the top layer, or a
+transition of `overlay` still holds it there), and of a `::backdrop`:
+
+- "If its specified display property is display/contents, it computes to display/block." An element that `contents` makes `none` (a replaced element) stays `none`, as in Chromium 156 and
+  Firefox 158.
+- "If its specified position property is not absolute or fixed, it computes to position: absolute." What follows from `position` follows: `float` computes to `none` and `display` is
+  blockified. `gmark_css_computed_is_initial()` answers for `position` against that value.
+
+The text names no exception, so the root element is one (Chromium keeps a top-layer root `static`; Firefox does for a fullscreen root and not for a popover one). A `::backdrop` computes so
+whether or not its element is in the top layer: without that it has no box, and both browsers answer `getComputedStyle()` with these values. A `::before` or `::after` of an element of the
+top layer is not in it, and no pseudo-element computes `overlay` to `auto`. The other qualities of the section (the containing block, the stacking context, the static position, an ancestor
+with `display: none`) are a layout's.
+
 ## `-webkit-fill-available`
 
 `width`, `height`, `inline-size`, `block-size` and their `min-` and `max-` forms take `-webkit-fill-available`, the name content used for `stretch` before there was one. CSS Sizing 4 as pinned

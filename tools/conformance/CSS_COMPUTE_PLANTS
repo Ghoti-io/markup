@@ -1,4 +1,4 @@
-# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords, of `font-size: math` and `math-depth`, of `-webkit-fill-available` and of box type transformations (those of a changed writing mode included), the writing mode of an inter-character annotation and bidi isolation, each seen to fail. Columns (tab separated): name, file under src/css/,
+# tools/css/plant-html-hints.py --list CSS_COMPUTE_PLANTS: planted defects of the computed value of a border, outline or rule width, of the `font-size` keywords, of `font-size: math` and `math-depth`, of `-webkit-fill-available` and of box type transformations (those of a changed writing mode included), the writing mode of an inter-character annotation, bidi isolation and what the top layer changes, each seen to fail. Columns (tab separated): name, file under src/css/,
 # the text (exactly once, \n is a line feed), what replaces it, the programs of CSS_COMPUTE_PROGRAMS that must fail.
 rule-width-inside-repeat-skipped	css_compute_algo.c	if (in->kind == GMARK_CSS_VAL_LIST || is_repeat_function(in)) {	if (in->kind == GMARK_CSS_VAL_LIST) {	compute
 rule-width-zeroed	css_compute_algo.c	css_v_dimension(out, c->snap ? snap_border(st, px) : px, GMARK_CSS_UNIT_PX);	css_v_dimension(out, c->snap ? 0.0 : px, GMARK_CSS_UNIT_PX);	compute
@@ -7,8 +7,8 @@ border-width-zeroed	css_compute_algo.c	  px = snap_border(st, px);\n  return emi
 size-keywords-from-the-factors	css_compute_algo.c	if (medium >= SIZE_TABLE_FIRST &&	if (medium < 0 &&	compute
 size-keywords-ignore-quirks	css_compute_algo.c	size_table[st->quirks ? 1 : 0]	size_table[0]	ua
 size-keywords-of-a-keyframe-in-standards-mode	css_anim_sample.c	css_style_options_quirks(s->options), out, &res, NULL);	false, out, &res, NULL);	ua
-compute-style-without-the-mode	css_compute.c	context->has_iface ? &context->iface : NULL, NULL, false, false, quirks, false, NULL, NULL, out, result);	context->has_iface ? &context->iface : NULL, NULL, false, false, false, false, NULL, NULL, out, result);	compute
-compute-element-without-the-mode	css_compute.c	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, quirks, false, NULL, NULL, &cur, &r);	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, false, false, NULL, NULL, &cur, &r);	compute
+compute-style-without-the-mode	css_compute.c	context->has_iface ? &context->iface : NULL, NULL, false, false, false, quirks, false, NULL, NULL, out, result);	context->has_iface ? &context->iface : NULL, NULL, false, false, false, false, false, NULL, NULL, out, result);	compute
+compute-element-without-the-mode	css_compute.c	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, false, quirks, false, NULL, NULL, &cur, &r);	compute_style_with(context, block, prev, chain[i], iface, NULL, false, false, false, false, false, NULL, NULL, &cur, &r);	compute
 style-query-value-in-standards-mode	css_container_style.c	cq->style && cq->style->quirks, &child, &cr);	false, &child, &cr);	ua
 fill-available-is-not-stretch	css_compute_algo.c	  if (kw(v, "-webkit-fill-available")) {\n    return "stretch";	  if (kw(v, "-webkit-fill-available")) {\n    return NULL;	fixes
 fill-available-stays-a-calc-size-basis	css_compute_algo.c	    return build_calc_size_basis(a, m, root, out_root);	    return GMARK_CSS_OK;	fixes
@@ -64,3 +64,8 @@ anchor-side-percentage-needs-a-basis	css_math.c	    mb->saw_percent = saw;\n    
 position-option-env-keeps-its-direction	css_substitute.c	        name.data = flipped;\n        name.length = strlen(flipped);\n		compute
 top-layer-element-has-no-rule-of-its-own	css_style.c	    st = add_top_layer_rule(b, iface, element);\n	    (void)add_top_layer_rule;\n	compute
 top-layer-rule-is-not-over-the-sheet	css_style.c	  keys.element_attached = true;\n  keys.context = element_tree_context(b->options, iface, element);	  keys.context = element_tree_context(b->options, iface, element);	compute
+top-layer-position-not-made-absolute	css_compute.c	    status = force_top_layer_position(st);\n	    (void)force_top_layer_position;\n	top
+top-layer-contents-not-made-a-block	css_compute_algo.c	strcmp(words[0], "contents") == 0 && css_st_top_layer_styled(st)) {	strcmp(words[0], "contents") == 0 && !css_st_top_layer_styled(st) && false) {	top
+top-layer-backdrop-not-styled	css_compute.c	  if (st->style->backdrop) {\n    return true;	  if (st->style->backdrop) {\n    return false;	top
+top-layer-pseudo-element-takes-an-authored-overlay	css_compute_algo.c	    if (!st->of_pseudo && st->iface && st->element &&	    if (st->iface && st->element &&	top
+top-layer-initial-position-is-static	css_compute.c	    if (style->backdrop || (overlay && css_val_is_keyword(	    if (style->backdrop && (overlay && css_val_is_keyword(	top

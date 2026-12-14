@@ -963,6 +963,14 @@ static GMARK_CSS_Status display_type(css_state * st, const GMARK_CSS_Value_Set *
     }
     return emit_keyword(st, "none", out);
   }
+  /* CSS Positioned Layout 4, "Top Layer Styling": "If its specified display property is display/contents, it computes to display/block." An element that `contents` makes `none` (a
+     replaced element, above) stays so, as in both pinned browsers. It is then a block box of its own: nothing under it is an item of its parent's container. */
+  if (nw == 1 && strcmp(words[0], "contents") == 0 && css_st_top_layer_styled(st)) {
+    if (!st->read_only) {
+      st->style->item_container = false;
+    }
+    return emit_keyword(st, "block", out);
+  }
   /* MathML Core: the tabular elements are tables, rows and cells where the display is of the math kind, whatever MathML box that would have been (Chromium 156 keeps `block math`; the
      page decides). It comes before the blockification below, as `contents` does above: a floated or positioned row is then a layout-internal box that blockification converts. */
   bool converted_row = false;
@@ -1419,8 +1427,9 @@ static GMARK_CSS_Status algo_zoom(css_state * st, GMARK_CSS_Property_Id id, cons
 static GMARK_CSS_Status algo_overlay(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Value * v = gmark_css_value_set_root(src);
   if (kw(v, "auto")) {
+    /* the user agent's rule targets the element, never a pseudo-element of it (a `::backdrop` is styled as the top layer styles without it, css_st_top_layer_styled()) */
     bool in_top_layer = false;
-    if (st->iface && st->element && gmark_css_element_has(st->iface, GMARK_CSS_ELEMENT_CB_TOP_LAYER)) {
+    if (!st->of_pseudo && st->iface && st->element && gmark_css_element_has(st->iface, GMARK_CSS_ELEMENT_CB_TOP_LAYER)) {
       const GMARK_CSS_Status s = gmark_css_element_get_top_layer(st->iface, st->element, &in_top_layer, NULL);
       if (s != GMARK_CSS_OK) {
         return css_st_fail(st, s, "top_layer", NULL);

@@ -275,7 +275,8 @@ typedef struct {
   bool (*column_cell)(void * user, GMARK_CSS_Element_Handle column, GMARK_CSS_Element_Handle cell);
   /** Whether `element` is in the top layer (a modal dialog, a popover, a fullscreen element), which is what `overlay: auto` computes to: Positioned Layout 4 says
    *  the computed value of `overlay` is `none` unless the element is in the top layer. An element it answers true for gets the user-agent `!important` `overlay: auto` that
-   *  Positioned Layout 4 adds with the element (gmark_css_style_compute() and the CSSOM computed style make it); answer false once removal is requested, so that the transition of
+   *  Positioned Layout 4 adds with the element (gmark_css_style_compute() and the CSSOM computed style make it), and with it the computed `position`, `display` and `float` of an element
+   *  rendered in the top layer (documentation/formats/css-computed.md, "The top layer"); answer false once removal is requested, so that the transition of
    *  `overlay`, if any, is what holds the element there, and tell the document (gmark_cssom_document_tree_changed()) when an answer changes. When the table has none, no element is. */
   bool (*top_layer)(void * user, GMARK_CSS_Element_Handle element);
   /** Which sides of `element` have a *substantial* sibling node (HTML, "Margin collapsing quirks": an element, or a text node that is not ASCII white space alone; a CDATA section counts as

@@ -382,7 +382,8 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas)
    in their UA stylesheet: * { overlay: none !important; }" (no author or user sets overlay). CSS Overflow 5, recommended: "::scroll-marker-group { contain: size !important; }". */
 TEST(CssHtmlUa, TheSheetOfTheCssModulesHasTheRulesOfTheTopLayerAndOfScrollMarkerGroups) {
   Cs m("<!DOCTYPE html><html><head><style>#d { overlay: auto !important } #d::scroll-marker-group { contain: none }</style></head><body><dialog id=d open>x</dialog></body></html>");
-  EXPECT_EQ(get(m.computed("#d", "::backdrop").d, "position"), "static") << "no sheet of the library's is registered";
+  EXPECT_EQ(get(m.computed("#d", "::backdrop").d, "position"), "absolute") << "no sheet of the library's is registered: the top layer's styling alone";
+  EXPECT_EQ(get(m.computed("#d", "::backdrop").d, "top"), "auto");
   GMARK_CSS_Sheet * sheet = nullptr;
   ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, nullptr), GMARK_CSS_OK);
   Decl backdrop = m.computed("#d", "::backdrop");
