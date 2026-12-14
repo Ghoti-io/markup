@@ -744,3 +744,8 @@ position-record-change-is-no-change	cssom_computed.c	      if (moved) {\n       
 position-record-ignores-the-rules	cssom_computed.c	        said_add(core, s, text, length);\n      }\n      gmark_css_atrule_buffer_free	      }\n      gmark_css_atrule_buffer_free	computed
 position-record-base-has-the-animations	cssom_computed.c	    core->no_animations = animations || given->undeclared;	    core->no_animations = animations;	computed
 position-record-of-a-box-that-is-not-made	cssom_computed.c	    if (st == GMARK_CSS_OK && base && makes_box(cs, base)) {	    if (st == GMARK_CSS_OK && base) {	computed
+refused-used-value-fails-the-whole-read	cssom_resolved.c	    if (st != GMARK_CSS_OK && r.layout_refused) {	    if (0) {	computed
+refused-used-value-read-as-the-computed-value	cssom_computed.c	    if (c->refused[i].id == target || shorthand_holds(core->registry, target, c->refused[i].id)) {	    if (0 && shorthand_holds(core->registry, target, c->refused[i].id)) {	computed
+shorthand-ignores-a-refused-longhand	cssom_computed.c	    if (c->refused[i].id == target || shorthand_holds(core->registry, target, c->refused[i].id)) {	    if (c->refused[i].id == target || (0 && shorthand_holds(core->registry, target, c->refused[i].id))) {	computed
+layout-out-of-memory-taken-for-a-refusal	cssom_resolved.c	  r->layout_refused = st != GMARK_CSS_OK && st != GMARK_CSS_E_OOM;	  r->layout_refused = st != GMARK_CSS_OK;	computed
+refused-value-dumped	cssom_decl.c	    if (st == GMARK_CSS_OK && !refused) {	    if (st == GMARK_CSS_OK) {	computed

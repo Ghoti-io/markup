@@ -131,6 +131,14 @@ typedef struct {
   GMARK_CSS_Computed_Style * content;
 } css_held;
 
+/// A property of a computed declaration whose resolved value could not be made (the layout refused its used value): the declaration keeps every other property, and a read of this one, or of a
+/// shorthand that holds it, fails with `status`. The block holds the computed value in its place, which no read gives.
+typedef struct {
+  GMARK_CSS_Property_Id id;           ///< The longhand.
+  GMARK_CSS_Status status;            ///< What the read of it fails with.
+  char callback[96];                  ///< As GMARK_CSSOM_Computed_Failure::callback.
+} css_refused;
+
 /// The state of a computed declaration.
 typedef struct css_comp {
   const void * element;
@@ -145,6 +153,8 @@ typedef struct css_comp {
   char * untimed_custom;              ///< The custom properties an animation targets and was not sampled for lack of a time, each NUL-terminated, the list ended by an empty name; NULL when none.
   uint8_t * origins;                  ///< GMARK_CSSOM_Origin by property id (`norigins` entries).
   size_t norigins;
+  css_refused * refused;              ///< The longhands whose resolved value could not be made (`nrefused` of them, in the block's order); NULL when none.
+  size_t nrefused;
   GMARK_CSS_Computed_Style * position_style;   ///< The style the declarations were made from (one count), until `position` has been asked for; NULL after, and for empty declarations.
   char * position;                    ///< The computed `background-position` as the computed layer writes it (two offsets from the top left), made from `position_style` at the first read that asks for it; NULL where there is none (the declarations are the longhands').
   size_t position_length;
@@ -323,6 +333,10 @@ GMARK_CSS_Status css_index_current(css_core * core, const GMARK_CSS_Rule_Index *
 
 /* ---- the resolved values (cssom_resolved.c) --------------------------------------------------------------------------------------------------- */
 
+/// Whether a read of property `id` (a longhand or a shorthand) of a computed declaration is refused: then the failure is noted for gmark_cssom_computed_failure() and the status is returned.
+/// GMARK_CSS_OK for every other declaration and property.
+GMARK_CSS_Status css_computed_refusal(struct GMARK_CSSOM_Decl * decl, GMARK_CSS_Property_Id id);
+
 /// What making the resolved declarations of one element needs from the session.
 typedef struct {
   css_core * core;
@@ -344,7 +358,7 @@ void css_resolved_forget_longhands(css_core * core, css_cmps * cs);
 
 /// Make the block of the resolved values of a style: every supported longhand in lexicographic order, then the custom properties. `*origins` is an array indexed by property id.
 GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_Computed_Style * style, GMARK_CSS_Declaration_Block ** block, uint8_t ** origins, size_t * norigins,
-    char ** untimed_custom);
+    char ** untimed_custom, css_refused ** refused, size_t * nrefused);
 
 /// Note why a read failed (for gmark_cssom_computed_failure()).
 void css_computed_note_failure(css_core * core, GMARK_CSS_Status status, const char * callback, size_t callback_length, GMARK_CSS_Property_Id property);

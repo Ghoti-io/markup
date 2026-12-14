@@ -343,6 +343,12 @@ static GMARK_CSS_Status value_of(GMARK_CSSOM_Decl * decl, const pref * p, char *
   size_t n = 0;
   const char * pos = NULL;
   size_t pos_length = 0;
+  if (p->known && !p->custom) {
+    st = css_computed_refusal(decl, p->id);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+  }
   if (!p->known) {
     st = empty_string(core, out, &n);
   }
@@ -489,6 +495,12 @@ GMARK_CSS_Status gmark_cssom_decl_value_set(GMARK_CSSOM_Decl * decl, const char 
   *found = false;
   if (css_typed_is_descriptor(decl, name, name_length)) {
     return GMARK_CSS_OK;   /* a descriptor is not a property: it has no typed value here */
+  }
+  if (p.known && !p.custom && !p.shorthand) {
+    st = css_computed_refusal(decl, p.id);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
   }
   GMARK_CSS_Declaration_Item it;
   if (!p.known || p.shorthand || !gmark_css_block_find(decl->block, p.id, p.custom ? p.name : NULL, p.length, &it) || it.opaque) {
@@ -1249,7 +1261,11 @@ static GMARK_CSS_Status decl_dump_walk(const GMARK_CSSOM_Decl * decl, const GMAR
     GMARK_CSS_Property_Info info;
     gmark_css_registry_property_info(core->registry, it.property, &info);
     static const char * const outcomes[] = {"unknown", "valid", "wide", "pending", "invalid"};
-    const char * outcome_name = it.opaque ? "opaque" : outcomes[it.outcome];
+    bool refused = false;   /* a resolved value that was not made is not written */
+    for (size_t j = 0; decl->comp && !it.custom_name.data && j < decl->comp->nrefused; j++) {
+      refused = refused || decl->comp->refused[j].id == it.property;
+    }
+    const char * outcome_name = refused ? "refused" : it.opaque ? "opaque" : outcomes[it.outcome];
     st = puts_(sink, "decl ");
     if (st == GMARK_CSS_OK) {
       st = it.custom_name.data ? put(sink, it.custom_name.data, it.custom_name.length) : put(sink, info.name, info.name_length);
@@ -1265,7 +1281,7 @@ static GMARK_CSS_Status decl_dump_walk(const GMARK_CSSOM_Decl * decl, const GMAR
     }
     char * v = NULL;
     size_t n = 0;
-    if (st == GMARK_CSS_OK) {
+    if (st == GMARK_CSS_OK && !refused) {
       st = item_value_text(core, &it, &v, &n);
     }
     if (st == GMARK_CSS_OK) {
@@ -1294,7 +1310,18 @@ static GMARK_CSS_Status decl_dump_walk(const GMARK_CSSOM_Decl * decl, const GMAR
   if (st == GMARK_CSS_OK) {
     tbuf b;
     tb_init(&b, &core->alloc);
-    st = css_block_text(decl->block, &b);
+    /* the text of the block without the values that were not made */
+    GMARK_CSS_Declaration_Block * made = NULL;
+    if (decl->comp && decl->comp->nrefused) {
+      st = gmark_css_block_clone(decl->block, &made);
+      for (size_t j = 0; st == GMARK_CSS_OK && j < decl->comp->nrefused; j++) {
+        st = gmark_css_block_remove(made, decl->comp->refused[j].id, NULL, 0, NULL);
+      }
+    }
+    if (st == GMARK_CSS_OK) {
+      st = css_block_text(made ? made : decl->block, &b);
+    }
+    gmark_css_block_free(made);
     if (st == GMARK_CSS_OK) {
       st = css_typed_desc_text(decl, &b);
     }

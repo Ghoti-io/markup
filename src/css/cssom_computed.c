@@ -417,6 +417,7 @@ void css_computed_forget(GMARK_CSSOM_Decl * d) {
   }
   gmark_css_selector_list_free(c->pseudo);
   gmark_allocator_free(&core->alloc, c->origins);
+  gmark_allocator_free(&core->alloc, c->refused);
   gmark_allocator_free(&core->alloc, c->untimed_custom);
   gmark_allocator_free(&core->alloc, c->position);
   gmark_css_computed_free(c->position_style);
@@ -2364,6 +2365,8 @@ static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
   uint8_t * origins = NULL;
   size_t norigins = 0;
   char * untimed_custom = NULL;
+  css_refused * refused = NULL;
+  size_t nrefused = 0;
   bool empty = c->null_obj;
   core->in_callback++;   /* a mutation attempted from a callback of the caller's tree or layout is refused */
   if (!empty) {
@@ -2410,7 +2413,7 @@ static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
       }
       if (st == GMARK_CSS_OK) {
         css_resolve_in in = {core, cs, c->element, c->pseudo, index, c->pseudo ? of_element : NULL};
-        st = css_resolved_build(&in, style, &block, &origins, &norigins, &untimed_custom);
+        st = css_resolved_build(&in, style, &block, &origins, &norigins, &untimed_custom, &refused, &nrefused);
       }
       if (c->pseudo) {
         gmark_css_computed_free(of_element);
@@ -2424,8 +2427,12 @@ static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
     gmark_css_block_free(block);
     gmark_allocator_free(&core->alloc, origins);
     gmark_allocator_free(&core->alloc, untimed_custom);
+    gmark_allocator_free(&core->alloc, refused);
     return st;
   }
+  gmark_allocator_free(&core->alloc, c->refused);
+  c->refused = refused;
+  c->nrefused = nrefused;
   gmark_allocator_free(&core->alloc, c->untimed_custom);
   c->untimed_custom = untimed_custom;
   gmark_allocator_free(&core->alloc, c->position);
@@ -5313,6 +5320,46 @@ static GMARK_CSSOM_Decl * require_computed(GMARK_CSSOM_Decl * decl) {
   return decl && decl->owner_kind == GMARK_CSSOM_DECL_COMPUTED && decl->comp ? decl : NULL;
 }
 
+/// Whether the shorthand maps to the longhand, through the shorthands among its longhands.
+static bool shorthand_holds(const GMARK_CSS_Registry * reg, GMARK_CSS_Property_Id shorthand, GMARK_CSS_Property_Id longhand) {
+  GMARK_CSS_Property_Id stack[128];
+  size_t top = 0;
+  stack[top++] = shorthand;
+  while (top) {
+    const GMARK_CSS_Property_Id sh = stack[--top];
+    for (size_t i = 0;; i++) {
+      const GMARK_CSS_Property_Id lh = gmark_css_registry_longhand(reg, sh, i);
+      if (!lh) {
+        break;
+      }
+      if (lh == longhand) {
+        return true;
+      }
+      GMARK_CSS_Property_Info li;
+      if (gmark_css_registry_property_info(reg, lh, &li) && (li.flags & GMARK_CSS_PROP_SHORTHAND) && top < sizeof stack / sizeof *stack) {
+        stack[top++] = lh;
+      }
+    }
+  }
+  return false;
+}
+
+GMARK_CSS_Status css_computed_refusal(GMARK_CSSOM_Decl * decl, GMARK_CSS_Property_Id id) {
+  if (decl->owner_kind != GMARK_CSSOM_DECL_COMPUTED || !decl->comp || !decl->comp->nrefused || !id) {
+    return GMARK_CSS_OK;
+  }
+  css_core * core = decl->obj.core;
+  const css_comp * c = decl->comp;
+  const GMARK_CSS_Property_Id target = gmark_css_registry_resolve_alias(core->registry, id);
+  for (size_t i = 0; i < c->nrefused; i++) {
+    if (c->refused[i].id == target || shorthand_holds(core->registry, target, c->refused[i].id)) {
+      css_computed_note_failure(core, c->refused[i].status, c->refused[i].callback, strlen(c->refused[i].callback), c->refused[i].id);
+      return c->refused[i].status;
+    }
+  }
+  return GMARK_CSS_OK;
+}
+
 GMARK_CSS_Status gmark_cssom_computed_is_empty(GMARK_CSSOM_Decl * decl, bool * empty) {
   if (!require_computed(decl) || !empty) {
     return GMARK_CSS_E_INVALID;
@@ -5347,6 +5394,12 @@ GMARK_CSS_Status gmark_cssom_computed_origin(GMARK_CSSOM_Decl * decl, const char
     return GMARK_CSS_OK;
   }
   GMARK_CSS_Property_Id target = info.flags & GMARK_CSS_PROP_ALIAS ? info.alias_of : id;
+  if (!(info.flags & GMARK_CSS_PROP_CUSTOM)) {
+    st = css_computed_refusal(decl, target);   /* a value that was not made has no origin */
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+  }
   if (info.flags & GMARK_CSS_PROP_CUSTOM) {
     *found = gmark_css_block_find(decl->block, 0, name, length, &probe);
     for (const char * u = c->untimed_custom; *found && u && *u; u += strlen(u) + 1) {

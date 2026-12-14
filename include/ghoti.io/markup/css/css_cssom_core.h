@@ -209,7 +209,10 @@ typedef struct {
    *  value, serialized like any specified value; release with gmark_css_value_set_free() if the library does not take it, which it always does on GMARK_CSS_OK). Its lengths are
    *  **unscaled** (CSS Viewport 1: the values of `getComputedStyle()` "that are non-auto and non-percentage lengths must be unscaled"): a layout that works in zoomed lengths divides them by
    *  the element's effective zoom (gmark_css_computed_effective_zoom()) first; the library does not, since only the layout knows which numbers of a used value are lengths. Any status
-   *  but GMARK_CSS_OK fails the read; GMARK_CSS_E_UNSUPPORTED names the callback and the property (gmark_cssom_computed_failure()), never a guess. Optional. */
+   *  but GMARK_CSS_OK refuses **that property**: a read of its value (or of a shorthand that holds it, or of its origin) fails with the status, and gmark_cssom_computed_failure()
+   *  names the callback and the property, never a guess; every other property of the declaration reads as it would. The refusal is kept as a value is, for as long as the declaration
+   *  is current, so a layout that would answer differently moves `timeline_version` (or the tree's version). GMARK_CSS_E_OOM is not a refusal: it fails the whole read, which the next
+   *  read makes again. Optional. */
   GMARK_CSS_Status (*used_value)(void * user, const void * element, const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Property_Id property, bool * applies,
       GMARK_CSS_Value_Set ** out);
   /** The current time of an animation of the element (or of its pseudo-element, a selector list, else NULL): Web Animations 1's local time of the effect, in milliseconds. `effect`
@@ -217,7 +220,8 @@ typedef struct {
    *  `@keyframes` set are the underlying value, which gmark_cssom_computed_origin() says (GMARK_CSSOM_ORIGIN_ABSENT_TIMELINE). A paused animation's time is the one it holds. The library
    *  reads no clock; this is the caller's fact, the way a laid out box is. Any status but GMARK_CSS_OK fails the read, and gmark_cssom_computed_failure() names `animation_time`. Optional. */
   GMARK_CSS_Status (*animation_time)(void * user, const void * element, const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Anim_Effect * effect, double * time_ms, bool * known);
-  /** A number the caller advances whenever a time `animation_time` would give could have changed (every frame, a seek, a pause): the version of the timeline. A style computed at one
+  /** A number the caller advances whenever a time `animation_time` would give, or an answer of `used_value` or `animation_progress`, could have changed (every frame, a seek, a pause,
+   *  a new layout): the version of the timeline. A style computed at one
    *  version is kept for that version alone, as one computed for one version of the tree is; so a read after the clock moved without the number moving gives the old answer. Without it, a
    *  document that has `@keyframes` rules and an `animation_time` keeps no style across reads. Optional. */
   uint64_t (*timeline_version)(void * user);

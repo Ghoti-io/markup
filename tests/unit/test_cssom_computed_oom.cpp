@@ -323,6 +323,47 @@ TEST(CssomComputedOom, ReadingAgainAfterTheTreeMovedWithTheContextMade) {
   sweep_warm({"after a move, warm", "#a", nullptr, false, true}, "#d", false);
 }
 
+/* The list of the refused properties is an allocation of the read: without it the read fails whole, and it never gives a value the layout refused */
+TEST(CssomComputedOom, ReadingWithALayoutThatRefuses) {
+  struct Refuse {
+    static GMARK_CSS_Status used(void *, const void *, const GMARK_CSS_Selector_List *, GMARK_CSS_Property_Id, bool * applies, GMARK_CSS_Value_Set **) {
+      *applies = false;
+      return GMARK_CSS_E_UNSUPPORTED;
+    }
+  };
+  GMARK_CSSOM_Layout_Interface iface{};
+  iface.size = sizeof iface;
+  iface.used_value = &Refuse::used;
+  size_t completed = 0, failed = 0;
+  for (size_t n = 1; completed < 3 && n < 100000; n++) {
+    SCOPED_TRACE(n);
+    FaultAllocator fa;
+    {
+      Cs m(kHtml, [&](GMARK_CSSOM_Config & c) { c.layout = &iface; }, &fa.alloc);
+      Decl other = m.computed("#d");
+      ASSERT_GT(length(other.d), 400u);   /* the context is made */
+      Decl a = m.computed("#a");
+      fa.arm(n);
+      char * out = nullptr;
+      size_t len = 0;
+      const GMARK_CSS_Status st = gmark_cssom_decl_get_property_value(a.d, "width", 5, &out, &len);
+      const bool fired = fa.failed;
+      fa.disarm();
+      EXPECT_EQ(out, nullptr);
+      if (st == GMARK_CSS_E_OOM) {
+        failed++;
+      }
+      else {
+        EXPECT_EQ(st, GMARK_CSS_E_UNSUPPORTED);
+      }
+      completed += fired ? 0 : 1;
+      EXPECT_EQ(get(a.d, "display"), "inline") << "and reads afterwards";
+    }
+    EXPECT_TRUE(fa.live.empty());
+  }
+  EXPECT_GT(failed, 0u);
+}
+
 /* gmark_cssom_document_element_released() from a callback of a read writes the element down for the end of the read; when that cannot be done the computed state of the
    document is frozen at the end of the read instead. The read in flight finishes either way, nothing leaks and a declaration made afterwards is healthy. */
 TEST(CssomComputedOom, AReleaseFromTheCallbackOfAReadThatCannotBeWrittenDown) {

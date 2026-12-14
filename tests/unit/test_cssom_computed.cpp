@@ -1724,20 +1724,103 @@ TEST(CssomComputed, AnAbsoluteLineHeightIsItsOwnUsedValueWithoutALayout) {
   EXPECT_EQ(m.value("#d", "line-height"), "99px") << "and is asked for a number";
 }
 
-/* "any other status fails the read" and "a callback that fails with GMARK_CSS_E_UNSUPPORTED fails the read, naming the callback, never a guess" */
-TEST(CssomComputed, ALayoutThatFailsFailsTheReadAndNamesItself) {
-  Layout lay;
-  lay.fail = GMARK_CSS_E_UNSUPPORTED;
-  Cs m(kPage, [&](GMARK_CSSOM_Config & c) { lay.install(c); });
-  Decl a = m.computed("#a");
+/* A used value the layout refuses fails the read of its own property, and of the shorthands that hold it, and nothing else: a used value is not inherited and no other resolved value reads it */
+struct Refusing {
+  std::set<std::string> refuse;
+  GMARK_CSS_Status with = GMARK_CSS_E_UNSUPPORTED;
+  int calls = 0;
+  GMARK_CSSOM_Layout_Interface iface{};
+  Refusing() {
+    iface.size = sizeof iface;
+    iface.user = this;
+    iface.used_value = &Refusing::used;
+  }
+  static GMARK_CSS_Status used(void * user, const void *, const GMARK_CSS_Selector_List *, GMARK_CSS_Property_Id property, bool * applies, GMARK_CSS_Value_Set **) {
+    Refusing * self = static_cast<Refusing *>(user);
+    self->calls++;
+    GMARK_CSS_Property_Info info;
+    gmark_css_registry_property_info(R(), property, &info);
+    *applies = false;
+    return self->refuse.count(std::string(info.name, info.name_length)) ? self->with : GMARK_CSS_OK;
+  }
+};
+
+GMARK_CSS_Status read_status(GMARK_CSSOM_Decl * d, const std::string & property) {
+  char * out = nullptr;
   size_t n = 0;
-  EXPECT_EQ(gmark_cssom_decl_length(a.d, &n), GMARK_CSS_E_UNSUPPORTED);
+  const GMARK_CSS_Status st = gmark_cssom_decl_get_property_value(d, property.data(), property.size(), &out, &n);
+  gmark_cssom_buffer_free(nullptr, out);
+  return st;
+}
+
+TEST(CssomComputed, ARefusedUsedValueFailsItsOwnPropertyAndNoOther) {
+  Refusing lay;
+  lay.refuse = {"width", "margin-top"};
+  Cs m(kPage, [&](GMARK_CSSOM_Config & c) { c.layout = &lay.iface; });
+  Decl a = m.computed("#a");
+  EXPECT_GT(length(a.d), 400u) << "the declaration is made, with the refused properties in its list";
+  const std::vector<std::string> all = names(a.d);
+  EXPECT_NE(std::find(all.begin(), all.end(), "width"), all.end());
+  EXPECT_EQ(get(a.d, "display"), "inline");
+  EXPECT_EQ(get(a.d, "color"), "rgb(10, 20, 30)");
   GMARK_CSSOM_Computed_Failure f;
+  ASSERT_EQ(gmark_cssom_computed_failure(m.d(), &f), GMARK_CSS_OK);
+  EXPECT_EQ(f.status, GMARK_CSS_OK) << "no read has failed";
+  EXPECT_EQ(read_status(a.d, "width"), GMARK_CSS_E_UNSUPPORTED);
   ASSERT_EQ(gmark_cssom_computed_failure(m.d(), &f), GMARK_CSS_OK);
   EXPECT_EQ(f.status, GMARK_CSS_E_UNSUPPORTED);
   EXPECT_STREQ(f.callback, "used_value");
-  EXPECT_NE(f.property, 0u);
-  lay.fail = GMARK_CSS_OK;
+  EXPECT_EQ(f.property, gmark_css_registry_find_property(R(), "width", 5));
+  EXPECT_EQ(read_status(a.d, "WIDTH"), GMARK_CSS_E_UNSUPPORTED) << "a property name is ASCII case-insensitive";
+  EXPECT_EQ(read_status(a.d, "margin-top"), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_EQ(read_status(a.d, "margin"), GMARK_CSS_E_UNSUPPORTED) << "a shorthand that holds a refused longhand";
+  ASSERT_EQ(gmark_cssom_computed_failure(m.d(), &f), GMARK_CSS_OK);
+  EXPECT_EQ(f.property, gmark_css_registry_find_property(R(), "margin-top", 10));
+  EXPECT_EQ(read_status(a.d, "margin-left"), GMARK_CSS_OK);
+  EXPECT_EQ(read_status(a.d, "padding"), GMARK_CSS_OK) << "a shorthand that holds none";
+  EXPECT_EQ(origin(a.d, "width"), std::string("<") + gmark_css_status_string(GMARK_CSS_E_UNSUPPORTED) + ">");
+  EXPECT_EQ(origin(a.d, "margin"), origin(a.d, "width"));
+  GMARK_CSS_Value_Set * set = nullptr;
+  bool found = false;
+  EXPECT_EQ(gmark_cssom_decl_value_set(a.d, "width", 5, &set, nullptr, nullptr, &found), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_EQ(set, nullptr);
+  const char * priority = nullptr;
+  EXPECT_EQ(gmark_cssom_decl_get_property_priority(a.d, "width", 5, &priority), GMARK_CSS_OK) << "a computed declaration has no priority to refuse";
+  const int calls = lay.calls;
+  EXPECT_EQ(read_status(a.d, "width"), GMARK_CSS_E_UNSUPPORTED);
+  EXPECT_EQ(lay.calls, calls) << "a refusal is kept as a value is";
+  lay.refuse.clear();
+  set_attr(m.el("#a"), "class", "moved");
+  EXPECT_EQ(read_status(a.d, "width"), GMARK_CSS_OK) << "and asked again when the state moves";
+  EXPECT_EQ(read_status(a.d, "margin"), GMARK_CSS_OK);
+}
+
+TEST(CssomComputed, ARefusedUsedValueIsNotDumped) {
+  Refusing lay;
+  lay.refuse = {"width"};
+  Cs m(kPage, [&](GMARK_CSSOM_Config & c) { c.layout = &lay.iface; });
+  Decl a = m.computed("#a");
+  EXPECT_GT(length(a.d), 400u);
+  const std::string out = dump(a.d);
+  EXPECT_NE(out.find("decl width normal refused \n"), std::string::npos);
+  const size_t at = out.find("\ncssText ");
+  ASSERT_NE(at, std::string::npos);
+  EXPECT_EQ(out.find(" width:", at), std::string::npos) << "nor in the block's text";
+}
+
+TEST(CssomComputed, ALayoutThatRunsOutOfMemoryFailsTheWholeRead) {
+  Refusing lay;
+  lay.refuse = {"width"};
+  lay.with = GMARK_CSS_E_OOM;
+  Cs m(kPage, [&](GMARK_CSSOM_Config & c) { c.layout = &lay.iface; });
+  Decl a = m.computed("#a");
+  size_t n = 0;
+  EXPECT_EQ(gmark_cssom_decl_length(a.d, &n), GMARK_CSS_E_OOM);
+  GMARK_CSSOM_Computed_Failure f;
+  ASSERT_EQ(gmark_cssom_computed_failure(m.d(), &f), GMARK_CSS_OK);
+  EXPECT_EQ(f.status, GMARK_CSS_E_OOM);
+  EXPECT_STREQ(f.callback, "used_value");
+  lay.with = GMARK_CSS_OK;
   EXPECT_GT(length(a.d), 400u) << "the declaration is as it was and reads again";
 }
 

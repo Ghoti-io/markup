@@ -180,6 +180,7 @@ typedef struct {
   css_cc_value cur;
   char cur_text[CSS_CC_TEXT_MAX + 1];
   size_t cur_length;
+  bool layout_refused;   ///< The last call of `used_value` failed, other than for want of memory: what refuses one property and not the read.
 } rctx;
 
 static void rctx_free(rctx * r) {
@@ -706,6 +707,7 @@ static GMARK_CSS_Status ask_layout(rctx * r, const GMARK_CSS_Property_Info * inf
   GMARK_CSS_Value_Set * set = NULL;
   core->counters.computed_layout_calls++;
   const GMARK_CSS_Status st = core->layout.used_value(core->layout.user, r->in->element, r->in->pseudo, info->id, &applies, &set);
+  r->layout_refused = st != GMARK_CSS_OK && st != GMARK_CSS_E_OOM;
   if (st != GMARK_CSS_OK) {
     css_computed_note_failure(core, st, "used_value", 10, info->id);
     return st;
@@ -993,13 +995,18 @@ static GMARK_CSS_Status resolve_one(rctx * r, const GMARK_CSS_Property_Info * in
 /* ---- the block ------------------------------------------------------------------------------------------------------------------------------------- */
 
 GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_Computed_Style * style, GMARK_CSS_Declaration_Block ** out_block, uint8_t ** out_origins,
-    size_t * out_norigins, char ** out_untimed_custom) {
+    size_t * out_norigins, char ** out_untimed_custom,
+    css_refused ** out_refused, size_t * out_nrefused) {
   css_core * core = in->core;
   const GMARK_CSS_Registry * reg = core->registry;
   *out_block = NULL;
   *out_origins = NULL;
   *out_norigins = 0;
   *out_untimed_custom = NULL;
+  *out_refused = NULL;
+  *out_nrefused = 0;
+  css_refused * refused = NULL;
+  size_t nrefused = 0, refused_cap = 0;
   char * untimed_custom = NULL;
   size_t untimed_length = 0;
   rctx r;
@@ -1036,10 +1043,36 @@ GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_C
     GMARK_CSS_Value_Set * owned = NULL;
     GMARK_CSSOM_Origin origin = GMARK_CSSOM_ORIGIN_COMPUTED;
     r.longhand = l;
+    /* A resolved value that cannot be made refuses its own property and no other (a used value is not inherited, and no other property's resolved value reads it): the failure the callback
+       noted is kept with the property, and the note of the last failed read is left as it was, since no read has failed yet */
+    const GMARK_CSSOM_Computed_Failure last = in->cs->failure;
+    memset(&in->cs->failure, 0, sizeof in->cs->failure);
+    r.layout_refused = false;
     st = resolve_one(&r, &info, computed, (css_resolved_category)l->category, &owned, &origin);
-    if (st != GMARK_CSS_OK) {
-      break;
+    if (st != GMARK_CSS_OK && r.layout_refused) {
+      if (nrefused == refused_cap) {
+        const size_t cap = refused_cap ? refused_cap * 2u : 8u;
+        css_refused * bigger = gmark_allocator_realloc(&core->alloc, refused, cap * sizeof *bigger);
+        if (bigger) {
+          refused = bigger;
+          refused_cap = cap;
+        }
+      }
+      if (nrefused < refused_cap) {
+        refused[nrefused].id = l->id;
+        refused[nrefused].status = st;
+        memcpy(refused[nrefused].callback, in->cs->failure.callback, sizeof refused[nrefused].callback);
+        nrefused++;
+        st = GMARK_CSS_OK;
+      }
+      else {
+        st = GMARK_CSS_E_OOM;
+      }
     }
+    if (st != GMARK_CSS_OK) {
+      break;   /* the note is the failed read's */
+    }
+    in->cs->failure = last;
     if (origin == GMARK_CSSOM_ORIGIN_COMPUTED && gmark_css_computed_animation_untimed(style, l->id)) {
       origin = GMARK_CSSOM_ORIGIN_ABSENT_TIMELINE;   /* an animation targets it and the caller gave no time: the underlying value stands */
     }
@@ -1101,8 +1134,11 @@ GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_C
     gmark_css_block_free(block);
     gmark_allocator_free(&core->alloc, origins);
     gmark_allocator_free(&core->alloc, untimed_custom);
+    gmark_allocator_free(&core->alloc, refused);
     return st;
   }
+  *out_refused = refused;
+  *out_nrefused = nrefused;
   *out_untimed_custom = untimed_custom;
   *out_block = block;
   *out_origins = origins;

@@ -47,6 +47,9 @@
  * colors (`currentcolor` replaced by the element's `color`), and the sizes, margins, paddings, insets, `line-height` and a few others, which are layout's (GMARK_CSSOM_Layout_Interface).
  * A shorthand reads from the resolved longhands (gmark_css_block_shorthand_value()); `getPropertyPriority` is always empty.
  *
+ * A property whose resolved value cannot be made (the layout's `used_value` fails for it) is refused alone: the declaration still lists it and every other property reads; a read of
+ * it, or of a shorthand that holds it, fails with the status the layout gave (GMARK_CSSOM_Layout_Interface::used_value).
+ *
  * ## Live
  *
  * It is live in the way the platform means: every call checks the document's generation and the caller's tree version against those it last read for, and reads again when either
@@ -495,7 +498,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_computed_is_empty(GMARK_CSSOM_Decl * decl
  * @param length Its length.
  * @param origin Receives the origin. Not NULL.
  * @param found Receives whether the declaration has the property (false for an empty declaration or an unsupported property: then `origin` is COMPUTED). Not NULL.
- * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; the statuses of a read.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; the statuses of a read (that of a refused property, for the property and for a shorthand that holds it).
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_computed_origin(GMARK_CSSOM_Decl * decl, const char * name, size_t length, GMARK_CSSOM_Origin * origin, bool * found);
 
