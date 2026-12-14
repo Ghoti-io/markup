@@ -87,6 +87,8 @@ PROBE = {
     # three, so there is one probe; the line names the three versions, the Debian interpreter packages and
     # the SHA-256 of the driver sources.
     "css": (["css-driver", "--version"], "tinycss2 ", None),
+    # The Servo `selectors` crate and its driver: the line names the two crate versions and the SHA-256 of the driver sources.
+    "selectors": (["selectors-driver", "--version"], "selectors ", None),
     # The CSS property oracle: Chrome for Testing, Firefox and the two vendor drivers in one image, with one driver of ours. The line names the
     # five versions (the pin) and the SHA-256 of the driver's files, which the gate compares with the repository's.
     "cssprop": (["cssprop-driver", "--version"], "chrome ", None),
@@ -218,13 +220,13 @@ def _have_image(image):
 
 def ensure(name):
     """Make the reference runnable, or raise saying what is missing."""
-    if MODE == "host" and name.split("-", 1)[0] in ("html", "encoding", "css"):
+    if MODE == "host" and name.split("-", 1)[0] in ("html", "encoding", "css", "selectors"):
         # The HTML references are two packages at pinned versions that no host has installed together, and
         # a differential against whatever a host has would score a different question under the same name. The Encoding
         # references are a Node with a particular ICU and a Python, in that same image. The CSS references are three
         # parsers at pinned versions, one of them compiled.
         raise OracleUnavailable(
-            "the html, encoding and css references have no host mode: they exist only in the pinned image "
+            "the html, encoding, css and selectors references have no host mode: they exist only in the pinned images "
             "(make oracle-images builds it)")
     if MODE == "host" and name.split("-", 1)[0] in ("chromium", "cssprop"):
         raise OracleUnavailable(

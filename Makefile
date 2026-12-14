@@ -3174,7 +3174,7 @@ check-css-sheet-oracle: ## Compare style sheets, selectors and shadow trees agai
 # tools/oracle/run-css-sheet-oracle.sh (its header says what is compared; tools/oracle/css_sheet_diff.py says what a divergence is, tools/oracle/css_sheet_divergences.txt lists
 # the ones that are not this library's). Documents with `<style>` elements (nested rules, layers, `@scope`, conditional groups) and shadow trees are asked the computed style
 # of every element and `querySelectorAll()` of generated selectors, of this library, of Chromium and of Firefox (one pinned image, no network), and the selectors of the Servo
-# `selectors` crate (tools/oracle/containers/css/selectors-driver, built with `cargo build --release --locked` and named by CSS_SHEET_ORACLE_SERVO). It is not one of the gates of
+# `selectors` crate (tools/oracle/containers/selectors, a pinned image built by `make oracle-images`). It is not one of the gates of
 # `make test`: it needs a container engine.
 check-css-sheet-oracle: $(CONFORMANCE_LIB)
 	@$(REQUIRE_PYTHON3); \

@@ -21,15 +21,15 @@
 #
 #   tools/oracle/run-css-sheet-oracle.sh [--stage S] [--work DIR] [--controls]
 #
-# The stages are css_sheet_diff.py's: populate, ours and servo need only the library and the built driver (CSS_SHEET_ORACLE_SERVO, the binary of
-# tools/oracle/containers/css/selectors-driver, built in a Rust image with `cargo build --release --locked`; CSS_SHEET_ORACLE_NO_SERVO=1 leaves the crate out of the run, saying
-# so); browsers needs the image (containers/cssprop, pinned in containers/IMAGES) and a container engine; classify needs the answers of all. With no --stage they run in turn.
+# The stages are css_sheet_diff.py's: populate and ours need only the library; servo and browsers need their images (containers/selectors and containers/cssprop, pinned in
+# containers/IMAGES; `make oracle-images` builds the first) and a container engine; classify needs the answers of all. With no --stage they run in turn.
+# CSS_SHEET_ORACLE_NO_SERVO=1 leaves the Servo crate out of the run, saying so.
 #
 # CSS_SHEET_ORACLE_COUNT and CSS_SHEET_ORACLE_SEED size and seed the population (the list tools/oracle/css_sheet_divergences.txt describes the default, 200 and seed 1; a hunt
 # is 2,000 or more documents of another seed, which are judged by the same list without its counts).
 #
 # --controls makes the gate fail on purpose and requires that it does, each for the right reason: the list tampered with (a feature removed, a count changed, a class `ours`, a
-# reason too short, a feature that never occurs), and this library's source compiled with one rule undone (tools/conformance/CSS_SELECTOR_PLANTS, the names in
+# reason too short, a feature that never occurs), an answer of the Servo crate changed, and this library's source compiled with one rule undone (tools/conformance/CSS_SELECTOR_PLANTS, the names in
 # tools/oracle/CSS_SHEET_ORACLE_PLANTS). It needs the browsers' answers of a run of the default population, which it makes (or reads, from CSS_SHEET_ORACLE_REPLAY) once.
 set -e
 
@@ -66,14 +66,10 @@ build_ours() {
 }
 build_ours "$ours"
 
-servo=""
-if [ -n "$CSS_SHEET_ORACLE_SERVO" ]; then
-	servo="--servo $CSS_SHEET_ORACLE_SERVO"
-elif [ -n "$CSS_SHEET_ORACLE_NO_SERVO" ]; then
+servo="--servo"
+if [ -n "$CSS_SHEET_ORACLE_NO_SERVO" ]; then
+	servo=""
 	echo "css sheet oracle: the Servo selectors crate is NOT in this run (CSS_SHEET_ORACLE_NO_SERVO)" >&2
-else
-	echo "CSS_SHEET_ORACLE_SERVO names the built tools/oracle/containers/css/selectors-driver; or set CSS_SHEET_ORACLE_NO_SERVO=1 to leave the crate out, saying so" >&2
-	exit 1
 fi
 
 diff_py="python3 $root/tools/oracle/css_sheet_diff.py --ours $ours $servo"
@@ -147,6 +143,20 @@ for e in ("chromium", "firefox"):
     json.dump(d, open(p, "w"))
 PY
 expect driver-changed "HEADER" $diff_py --work "$base" --stage classify --replay "$scratch/hdr"
+# an answer of the Servo crate changed: the first selector it parsed is made one that matches an element more
+if [ -n "$servo" ]; then
+	rm -rf "$scratch/servo"
+	cp -r "$base" "$scratch/servo"
+	python3 - "$scratch/servo" <<'PY'
+import json, sys
+p = sys.argv[1] + "/servo.json"
+rows = json.load(open(p))
+row = next(r for d in rows for r in d if r[1] == "OK")
+row[2] = (row[2] + " planted").strip()
+json.dump(rows, open(p, "w"))
+PY
+	expect servo-answer-changed "UNLISTED servo" $diff_py --work "$scratch/servo" --stage classify --replay "$replay"
+fi
 
 # this library's source with one rule undone, measured against browsers that did not change: the edits of one name are one defect
 for name in $(grep -v '^#' "$root/tools/oracle/CSS_SHEET_ORACLE_PLANTS" | awk 'NF { print $1 }'); do

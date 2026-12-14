@@ -335,6 +335,40 @@ def check_css_pin_fires():
         fail("control: a missing css pin was not caught")
 
 
+def selectors_pin_problems(table):
+    """The selectors pin must name both crates at the versions Cargo.toml asks for, and its tag must carry them in that order."""
+    if "selectors" not in table:
+        return ["selectors: no pin at all, and the sheet differential needs one"]
+    image, version, _ = table["selectors"]
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "containers", "selectors", "Cargo.toml"), encoding="utf-8") as handle:
+        manifest = handle.read()
+    problems, wanted = [], []
+    for crate in ("selectors", "cssparser"):
+        found = re.search(r'^%s = "=([0-9.]+)"$' % crate, manifest, re.M)
+        wanted.append(found.group(1) if found else "?")
+        if "%s %s" % (crate, wanted[-1]) not in version:
+            problems.append("selectors: the version field %r does not name %s %s, which Cargo.toml asks for" % (version, crate, wanted[-1]))
+    if image.rsplit(":", 1)[-1].split("-") != wanted:
+        problems.append("selectors: the image tag of %r does not carry the versions %r" % (image, wanted))
+    return problems
+
+
+def check_selectors_pin(table):
+    for problem in selectors_pin_problems(table):
+        fail(problem)
+
+
+def check_selectors_pin_fires():
+    """The control: a stale version, a stale tag and a missing pin."""
+    stale = {"selectors": ("localhost/ghoti-markup-oracle-selectors:0.40.0-0.38.0", "selectors 0.40.0, cssparser 0.38.0", "")}
+    if not any("version field" in p for p in selectors_pin_problems(stale)):
+        fail("control: a selectors pin at another version was not caught")
+    if not any("tag" in p for p in selectors_pin_problems(stale)):
+        fail("control: a selectors pin with a stale tag was not caught")
+    if not selectors_pin_problems({}):
+        fail("control: a missing selectors pin was not caught")
+
+
 def dockerfile_args(path):
     """The ARG NAME=value lines of a Dockerfile."""
     out = {}
@@ -745,6 +779,8 @@ def main():
     check_html_pin_fires()
     check_css_pin(table)
     check_css_pin_fires()
+    check_selectors_pin(table)
+    check_selectors_pin_fires()
     check_cssprop_pin(table)
     check_cssprop_pin_fires()
     check_probe_driver()
@@ -760,7 +796,7 @@ def main():
         return 1
     print("oracle pins: %d references, all askable; IMAGES parses; the stderr "
           "filter fires both ways; the xml pin names "
-          "libxml2 and expat; the html pin names html5lib and parse5; the css pin names tinycss2, cssparser and csstree; the cssprop pin names Chrome, chromedriver, Firefox and geckodriver at the versions its Dockerfile fetches, and shares its Chrome with the chromium pin; the encoding pin names node, icu and python, in the html image." % len(table))
+          "libxml2 and expat; the html pin names html5lib and parse5; the css pin names tinycss2, cssparser and csstree; the selectors pin names the versions its Cargo.toml asks for; the cssprop pin names Chrome, chromedriver, Firefox and geckodriver at the versions its Dockerfile fetches, and shares its Chrome with the chromium pin; the encoding pin names node, icu and python, in the html image." % len(table))
     return 0
 
 

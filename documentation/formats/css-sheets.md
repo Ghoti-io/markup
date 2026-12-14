@@ -242,7 +242,7 @@ pseudo-element asked) and checks that the memo and the ancestor filter change no
 `:scope` inside the arguments of pseudo-classes), conditional groups, `@namespace` with an inline `<svg>`, `dir` attributes, quirks-mode documents, and shadow trees (inside shadow trees, with slots
 assigned to slots), asked of this library, of Chromium 156 and of Firefox 158. Nothing diverges that is this library's. What remains is Chromium throwing on a quoted `:lang("*-CH")`, which Selectors 4
 allows and Firefox accepts, and Firefox not implementing `:host-context()`, which Chromium does (listed in `tools/oracle/css_sheet_divergences.txt` with the sentence). A hunt of 1,500 documents of
-another seed (129,709 questions of the browsers, 165,887 with the Servo `selectors` crate, which the quirks-mode documents are told of, through `tools/oracle/containers/css/selectors-driver`) has
+another seed (129,709 questions of the browsers, 165,887 with the Servo `selectors` crate, which the quirks-mode documents are told of, from the pinned image of `tools/oracle/containers/selectors`) has
 nothing that is this library's either; hunts of the earlier population found the defects this page's decisions record (the host is featureless and the top of its shadow tree, a `&` that stands
 for a pseudo-element represents nothing, the roots of a nested `@scope` are inside the outer root, a slot assigned to a slot is replaced by what is assigned to it).
-The gate shows itself failing: the list tampered with six ways and the planted defects of the library (`tools/oracle/CSS_SHEET_ORACLE_PLANTS`) are each caught.
+The gate shows itself failing: the list tampered with six ways, an answer of the Servo crate changed, and the planted defects of the library (`tools/oracle/CSS_SHEET_ORACLE_PLANTS`) are each caught.

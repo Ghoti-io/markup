@@ -40,3 +40,6 @@ oom-*
 
 # Python bytecode, written when one tool imports another.
 **/__pycache__
+
+# Crates vendored to build the selectors oracle image without a network (cargo vendor); never committed.
+tools/oracle/containers/selectors/vendor/

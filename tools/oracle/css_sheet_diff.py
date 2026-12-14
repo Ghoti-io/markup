@@ -23,6 +23,7 @@ copy can be measured against browsers that did not change.
 
 import argparse
 import collections
+import hashlib
 import json
 import os
 import subprocess
@@ -99,9 +100,10 @@ def run_ours(binary, docs):
     return out
 
 
-def run_servo(servo, ours, docs):
+def run_servo(ours, docs):
     """The Servo `selectors` crate's answers to the selectors of each document, over the tree this library's HTML parser made (css-sheet-ours Y):
-    a list (per document) of [selector, "OK"|"SYNTAX"|"NONTS", ids]. NONTS: the selector holds a pseudo-class the crate leaves to its user, which the driver does not model."""
+    a list (per document) of [selector, "OK"|"SYNTAX"|"NONTS", ids]. NONTS: the selector holds a pseudo-class the crate leaves to its user, which the driver does not model. The crate answers from its pinned image."""
+    check_selectors_image()
     data = "".join("D\t%s\nY\n" % esc(d["text"]) for d in docs)
     run = subprocess.run([ours], input=data.encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     if run.returncode != 0:
@@ -115,21 +117,32 @@ def run_servo(servo, ours, docs):
             cur.append(line)
     if len(trees) != len(docs):
         raise SystemExit("css_sheet_diff: %d trees for %d documents" % (len(trees), len(docs)))
-    out = []
-    for d, tree in zip(docs, trees):
-        data = "\n".join(tree) + "\n" + "".join("Z\t%s\n" % esc(sel) for sel in d["selectors"]) + "X\n"
-        r = subprocess.run([servo], input=data.encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
-        if r.returncode != 0:
-            raise SystemExit("css_sheet_diff: %s exited %d: %s" % (servo, r.returncode, r.stderr.decode("utf-8", "replace")[:600]))
-        rows = []
-        for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
-            if line and line != "X":
-                f = line.split("\t")
-                rows.append([unesc(f[0]), f[2], unesc(f[3]) if len(f) > 3 and f[2] == "OK" else ""])
-        if len(rows) != len(d["selectors"]):
-            raise SystemExit("css_sheet_diff: the servo driver answered %d selectors to %d" % (len(rows), len(d["selectors"])))
-        out.append(rows)
+    data = "".join("\n".join(tree) + "\n" + "".join("Z\t%s\n" % esc(sel) for sel in d["selectors"]) + "X\n" for d, tree in zip(docs, trees))
+    r = oracle_env.run(oracle_env.command("selectors", ["selectors-driver"]), input=data.encode("utf-8", "surrogateescape"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    if r.returncode != 0:
+        raise SystemExit("css_sheet_diff: the selectors driver exited %d: %s" % (r.returncode, oracle_env.reference_stderr(r.stderr.decode("utf-8", "replace"))[-600:]))
+    out, rows = [], []
+    for line in r.stdout.decode("utf-8", "surrogateescape").split("\n"):
+        if line == "X":  # the end of a document's answers
+            out.append(rows)
+            rows = []
+        elif line:
+            f = line.split("\t")
+            rows.append([unesc(f[0]), f[2], unesc(f[3]) if len(f) > 3 and f[2] == "OK" else ""])
+    if [len(x) for x in out] != [len(d["selectors"]) for d in docs]:
+        raise SystemExit("css_sheet_diff: the selectors driver did not answer every selector of every document")
     return out
+
+
+def check_selectors_image():
+    """The image's driver has to be the one in this tree: its version line ends with the SHA-256 of the sources it was built from."""
+    line = oracle_env.check_pin("selectors")
+    digest = hashlib.sha256()
+    for name in ("Cargo.toml", "Cargo.lock", os.path.join("src", "main.rs")):
+        with open(os.path.join(HERE, "containers", "selectors", name), "rb") as handle:
+            digest.update(handle.read())
+    if not line.endswith("driver " + digest.hexdigest()):
+        raise SystemExit("css_sheet_diff: the selectors image's driver is not the one in this tree (driver SHA-256 %s):\n  %s\nBuild it again: make oracle-images" % (digest.hexdigest(), line))
 
 
 def driver_command(engine):
@@ -266,7 +279,7 @@ def main():
     ap.add_argument("--count", type=int, default=int(os.environ.get("CSS_SHEET_ORACLE_COUNT", "200")))
     ap.add_argument("--stage", default="all")
     ap.add_argument("--ours", default=None)
-    ap.add_argument("--servo", default=None, help="the built selectors-driver (containers/css/selectors-driver): the servo stage and its part of the classification")
+    ap.add_argument("--servo", action="store_true", help="ask the Servo selectors crate too (the pinned image of containers/selectors): the servo stage and its part of the classification")
     ap.add_argument("--replay", default=None)
     ap.add_argument("--write-list", default=None)
     ap.add_argument("--list", default=None, help="another list of the divergences (the controls make one wrong on purpose)")
@@ -288,9 +301,9 @@ def main():
                 header, rows = run_engine(engine, docs)
             write_json(os.path.join(a.work, engine + ".json"), [header, rows])
     if "servo" in stages:
-        if not (a.servo and a.ours):
-            raise SystemExit("css_sheet_diff: --servo BINARY and --ours BINARY are needed")
-        write_json(os.path.join(a.work, "servo.json"), run_servo(a.servo, a.ours, docs))
+        if not a.ours:
+            raise SystemExit("css_sheet_diff: --ours BINARY is needed")
+        write_json(os.path.join(a.work, "servo.json"), run_servo(a.ours, docs))
     if "classify" in stages:
         src = a.replay or a.work
         ours = read_json(os.path.join(a.work, "ours.json"))
