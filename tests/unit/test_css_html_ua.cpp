@@ -367,10 +367,10 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas)
   EXPECT_EQ(m.value("#hl", "initial-letter-align"), "alphabetic") << "the script tag overrides the language";
   EXPECT_EQ(m.value("#en", "initial-letter-align"), "alphabetic");
   for (const char * id : {"#r", "#s2", "#fo", "#tx"}) {
-    EXPECT_EQ(m.value(id, "transform-origin"), "0px 0px 0px") << id;
+    EXPECT_EQ(m.value(id, "transform-origin"), "0px 0px") << id;
   }
   for (const char * id : {"#s", "#s3", "#li"}) {
-    EXPECT_EQ(m.value(id, "transform-origin"), "50% 50% 0px") << id << ": it has a CSS layout box";
+    EXPECT_EQ(m.value(id, "transform-origin"), "50% 50%") << id << ": it has a CSS layout box";
   }
   EXPECT_EQ(m.value("#tx", "writing-mode"), "vertical-rl");
   EXPECT_EQ(m.value("#tl", "writing-mode"), "horizontal-tb");
@@ -626,7 +626,7 @@ TEST(CssHtmlUa, TheStandardSheetMakesTheElementsTheStandardNames) {
   EXPECT_EQ(m.value("#th", "font-weight"), "700");
   EXPECT_EQ(m.value("#td", "padding-top"), "1px");
   EXPECT_EQ(m.value("#tb", "border-top-width"), "0px");
-  EXPECT_EQ(m.value("#tb", "border-spacing"), "2px 2px");
+  EXPECT_EQ(m.value("#tb", "border-spacing"), "2px");
   // bidirectional text: `[dir]:dir(rtl)`
   EXPECT_EQ(m.value("#sp", "direction"), "rtl");
   EXPECT_EQ(m.value("#sp", "unicode-bidi"), "isolate");

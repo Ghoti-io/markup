@@ -4,7 +4,7 @@
 # tools/css/check-html-hints-inventory.py checks that every rule and every paragraph of the section is claimed exactly once; tests/unit/test_css_html_hints_inventory.cpp runs the probes.
 row	intro	context	text:Some rules are intended for the author-level || text:The CSS user agent style sheet and presentational hints || text:The following rules are also expected to apply, as presentational hints || text:The following CSS rules are expected to apply as presentational hints || text:Attributes for embedded content and images	The cascade position and headings; the position is the cascade module's hint origin
 row	def-pixel-length	implemented	text:maps to the pixel length property (or properties)	The definition: non-negative integer, pixels
-probe	def-pixel-length	border-spacing	3px 3px	<table id=x cellspacing=3><tbody><tr><td>x</td></tr></tbody></table>
+probe	def-pixel-length	border-spacing	3px	<table id=x cellspacing=3><tbody><tr><td>x</td></tr></tbody></table>
 row	def-dimension	implemented	text:maps to the dimension property (or properties)	The definition: dimension value, pixels or percentage
 probe	def-dimension	height	25%	<table id=x height=25%><tbody><tr><td>x</td></tr></tbody></table>
 row	def-dimension-nonzero	implemented	text:maps to the dimension property (ignoring zero) (or properties)	The definition: nonzero dimension value
@@ -162,7 +162,7 @@ row	row-rules	implemented	css:table[rules=rows i] > tr	-
 probe	row-rules	border-bottom-style	solid	<table rules=rows><tbody><tr id=x><td></td></tr></tbody></table>
 row	col-span	not-applicable	text:the col element is expected to be treated as if it was present as many times || text:the colgroup element, if it contains no col element || text:the colspan and rowspan attributes	The table model of layout, no computed value
 row	table-cellspacing	implemented	text:cellspacing attribute maps to the pixel length property 'border-spacing'	-
-probe	table-cellspacing	border-spacing	7px 7px	<table id=x cellspacing=7><tbody><tr><td>x</td></tr></tbody></table>
+probe	table-cellspacing	border-spacing	7px	<table id=x cellspacing=7><tbody><tr><td>x</td></tr></tbody></table>
 row	table-cellpadding	implemented	text:cellpadding attribute maps to the pixel length	On the cells of that table
 probe	table-cellpadding	padding-top	9px	<table cellpadding=9><tbody><tr><td id=x >x</td></tr></tbody></table>
 probe	table-cellpadding	padding-right	9px	<table cellpadding=9><tbody><tr><td id=x >x</td></tr></tbody></table>

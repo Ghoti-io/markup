@@ -749,3 +749,11 @@ refused-used-value-read-as-the-computed-value	cssom_computed.c	    if (c->refuse
 shorthand-ignores-a-refused-longhand	cssom_computed.c	    if (c->refused[i].id == target || shorthand_holds(core->registry, target, c->refused[i].id)) {	    if (c->refused[i].id == target || (0 && shorthand_holds(core->registry, target, c->refused[i].id))) {	computed
 layout-out-of-memory-taken-for-a-refusal	cssom_resolved.c	  r->layout_refused = st != GMARK_CSS_OK && st != GMARK_CSS_E_OOM;	  r->layout_refused = st != GMARK_CSS_OK;	computed
 refused-value-dumped	cssom_decl.c	    if (st == GMARK_CSS_OK && !refused) {	    if (st == GMARK_CSS_OK) {	computed
+origin-depth-not-marked	css_value_serialize.c	    v->flags |= GMARK_CSS_VFLAG_OMITTABLE;	    (void)0;	computed
+omitted-origin-depth-written	css_value_serialize.c	  return (v->flags & GMARK_CSS_VFLAG_OMITTABLE) && is_zero_length(v);	  return 0 && is_zero_length(v);	computed
+shortened-origin-completed-as-a-specified-one	css_shorthand.c	!set->authored && !css_value_omits_an_item(root) &&	!set->authored &&	computed
+used-origin-left-as-the-layout-wrote-it	cssom_resolved.c	  if (info->name_length != 16 || memcmp(info->name, "transform-origin", 16) != 0) {	  if (info->name_length != 0) {	computed
+border-spacing-written-twice	cssom_resolved.c	    return root->child_count == 2 && same_length(&c[0], &c[1]) ? 1 : 0;	    return root->child_count == 2 && same_length(&c[0], &c[1]) ? 0 : 0;	computed
+emphasis-side-right-written	cssom_resolved.c	    return root->child_count == 2 && is_word(&c[1], "right") ? 1 : 0;	    return root->child_count == 2 && is_word(&c[1], "right") ? 0 : 0;	computed
+hyphenate-repeated-third-written	cssom_resolved.c	  return is_word(&c[1], "auto") ? 1 : 2;	  return 0;	computed
+mask-border-slice-not-shortened	css_property_canon.c	  R("mask-border-slice", rule_box_sides, MODE_WHOLE),\n		computed

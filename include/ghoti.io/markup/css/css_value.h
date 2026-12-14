@@ -369,6 +369,10 @@ typedef enum {
 /** A KEYWORD that an author's `<ident>` matched, not one the grammar names: its text is the spelling the declaration used, and it is written so (the keywords a grammar
  *  names are written in lower case, which Chromium and Firefox both do). */
 #define GMARK_CSS_VFLAG_IDENT 0x800u
+/** An item of a list, not its first, that the serialization of the list leaves out because it says what its absence says (CSSOM, "serialize a CSS value": the shortest form). The item is
+ *  there with its value all the same: a consumer of the typed value reads it as any other. Set on the third item of a computed `transform-origin` whose depth is the length zero
+ *  (Transforms 1: "If one or two values are specified, the third value is assumed to be 0px"). */
+#define GMARK_CSS_VFLAG_OMITTABLE 0x1000u
 /** @} */
 
 /** @brief A typed value (the struct below). */

@@ -21,6 +21,7 @@ border-left-color	used_color	cssom	The resolved value is the used value.
 border-left-width	border_width	css-borders-4	The resolved value for the border-width properties is the used value.
 border-right-color	used_color	cssom	The resolved value is the used value.
 border-right-width	border_width	css-borders-4	The resolved value for the border-width properties is the used value.
+border-spacing	shortest	cssom	If component values can be omitted or replaced with a shorter representation without changing the meaning of the value, omit/replace them.
 border-top-color	used_color	cssom	The resolved value is the used value.
 border-top-width	border_width	css-borders-4	The resolved value for the border-width properties is the used value.
 bottom	used_if_positioned	cssom	If the property applies to a positioned element and the resolved value of the display property is not none or contents, and the property is not over-constrained, then the resolved value is the used value. Otherwise the resolved value is the computed value.
@@ -30,6 +31,7 @@ color	used_color	cssom	The resolved value is the used value.
 grid-template-columns	used_if_grid	css-grid-2	When an element generates a grid container box, the resolved value of its grid-template-rows or grid-template-columns property in a standalone axis is the used value, serialized with:
 grid-template-rows	used_if_grid	css-grid-2	When an element generates a grid container box, the resolved value of its grid-template-rows or grid-template-columns property in a standalone axis is the used value, serialized with:
 height	used_if_applies	cssom	If the property applies to the element or pseudo-element and the resolved value of the display property is not none or contents, then the resolved value is the used value. Otherwise the resolved value is the computed value.
+hyphenate-limit-chars	shortest	cssom	If component values can be omitted or replaced with a shorter representation without changing the meaning of the value, omit/replace them.
 inline-size	used_if_applies	cssom	If the property applies to the element or pseudo-element and the resolved value of the display property is not none or contents, then the resolved value is the used value. Otherwise the resolved value is the computed value.
 inset-block-end	used_if_positioned	cssom	If the property applies to a positioned element and the resolved value of the display property is not none or contents, and the property is not over-constrained, then the resolved value is the used value. Otherwise the resolved value is the computed value.
 inset-block-start	used_if_positioned	cssom	If the property applies to a positioned element and the resolved value of the display property is not none or contents, and the property is not over-constrained, then the resolved value is the used value. Otherwise the resolved value is the computed value.
@@ -61,6 +63,7 @@ padding-right	used_if_applies	cssom	If the property applies to the element or ps
 padding-top	used_if_applies	cssom	If the property applies to the element or pseudo-element and the resolved value of the display property is not none or contents, then the resolved value is the used value. Otherwise the resolved value is the computed value.
 perspective-origin	used_if_applies	css-transforms-2	The perspective-origin property is a resolved value special case property like height.
 right	used_if_positioned	cssom	If the property applies to a positioned element and the resolved value of the display property is not none or contents, and the property is not over-constrained, then the resolved value is the used value. Otherwise the resolved value is the computed value.
+text-emphasis-position	shortest	cssom	If component values can be omitted or replaced with a shorter representation without changing the meaning of the value, omit/replace them.
 text-emphasis-style	shortest	cssom	If component values can be omitted or replaced with a shorter representation without changing the meaning of the value, omit/replace them.
 text-shadow	shortest	cssom	If component values can be omitted or replaced with a shorter representation without changing the meaning of the value, omit/replace them.
 top	used_if_positioned	cssom	If the property applies to a positioned element and the resolved value of the display property is not none or contents, and the property is not over-constrained, then the resolved value is the used value. Otherwise the resolved value is the computed value.

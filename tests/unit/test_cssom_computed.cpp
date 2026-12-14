@@ -1921,9 +1921,80 @@ TEST(CssomComputed, TheTransformAndTheTrackListsAreTheLayoutsAndTheComputedValue
   Decl d = m.computed("#a");
   EXPECT_EQ(get(d.d, "transform"), "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)");
   EXPECT_EQ(get(d.d, "grid-template-columns"), "10px 90px");
-  EXPECT_EQ(get(d.d, "transform-origin"), "10% 20% 0px") << "does not apply: the computed value";
+  EXPECT_EQ(get(d.d, "transform-origin"), "10% 20%") << "does not apply: the computed value";
   EXPECT_EQ(origin(d.d, "transform"), "used");
   EXPECT_EQ(origin(d.d, "transform-origin"), "computed");
+}
+
+/* CSSOM writes the shortest form that says the same value, and Transforms 1: "If one or two values are specified, the third value is assumed to be 0px": a depth of zero is not written,
+   computed or used, whatever was specified (both browsers); any other depth is, and the value itself has its three */
+TEST(CssomComputed, AnOriginOfNoDepthIsWrittenWithTwoComponents) {
+  const struct {
+    const char * declared;
+    const char * computed;
+  } cases[] = {{"10px 20px", "10px 20px"}, {"10px 20px 0px", "10px 20px"}, {"10px 20px calc(0px)", "10px 20px"}, {"10px 20px 0", "10px 20px"}, {"left", "0% 50%"},
+      {"10px 20px 5px", "10px 20px 5px"}, {"initial", "50% 50%"}};
+  for (const auto & c : cases) {
+    Cs m(std::string("<!DOCTYPE html><html><body><p id=a style=\"transform-origin:") + c.declared + "\">x</p></body></html>");
+    Decl d = m.computed("#a");
+    EXPECT_EQ(get(d.d, "transform-origin"), c.computed) << c.declared;
+    EXPECT_EQ(get(d.d, "-webkit-transform-origin"), c.computed) << c.declared;
+  }
+}
+
+TEST(CssomComputed, AUsedOriginOfNoDepthIsWrittenWithTwoComponents) {
+  const char * page = "<!DOCTYPE html><html><body><p id=a>x</p></body></html>";
+  const struct {
+    const char * used;
+    const char * resolved;
+  } cases[] = {{"60px 30px", "60px 30px"}, {"0px 10px 0px", "0px 10px"}, {"1px 2px 3px", "1px 2px 3px"}};
+  for (const auto & c : cases) {
+    Layout lay;
+    lay.used["transform-origin"] = c.used;
+    Cs m(page, [&](GMARK_CSSOM_Config & config) { lay.install(config); });
+    Decl d = m.computed("#a");
+    EXPECT_EQ(get(d.d, "transform-origin"), c.resolved) << c.used;
+    EXPECT_EQ(origin(d.d, "transform-origin"), "used") << c.used;
+  }
+}
+
+/* the depth of an animated origin is written while it is not zero, and left out when the animation is at zero */
+TEST(CssomComputed, AnAnimatedOriginWritesItsDepthWhileItHasOne) {
+  const char * page = "<!DOCTYPE html><html><head><style>@keyframes k{from{transform-origin:0px 0px -10px}to{transform-origin:10px 10px 10px}}"
+                      "@keyframes e{from{transform-origin:0px 0px}to{transform-origin:10px 10px 10px}}p{animation:10s linear both}#k{animation-name:k}#e{animation-name:e}</style></head>"
+                      "<body><p id=k>x</p><p id=e>x</p></body></html>";
+  const struct {
+    double at;
+    const char * k;
+    const char * e;
+  } cases[] = {{0, "0px 0px -10px", "0px 0px"}, {5000, "5px 5px", "5px 5px 5px"}, {10000, "10px 10px 10px", "10px 10px 10px"}};
+  for (const auto & c : cases) {
+    Layout lay;
+    lay.timeline = true;
+    lay.now = c.at;
+    Cs m(page, [&](GMARK_CSSOM_Config & config) { lay.install(config); });
+    EXPECT_EQ(get(m.computed("#k").d, "transform-origin"), c.k) << c.at;
+    EXPECT_EQ(get(m.computed("#e").d, "transform-origin"), c.e) << c.at;
+  }
+}
+
+/* the same rule in the other properties whose computed value names every component: "If one length is specified, it gives both" (Tables 3), a third value "if missing, is the same as
+   the second" (Text 4, hyphenate-limit-chars), the side of an emphasis mark that is `right` when omitted (Text Decoration 3), and the `<x>{1,4}` of the mask border as of the border
+   image */
+TEST(CssomComputed, AComputedValueIsWrittenInItsShortestForm) {
+  const struct {
+    const char * property;
+    const char * declared;
+    const char * resolved;
+  } cases[] = {{"border-spacing", "2px 2px", "2px"}, {"border-spacing", "2px", "2px"}, {"border-spacing", "0 0", "0px"}, {"border-spacing", "2px 3px", "2px 3px"},
+      {"hyphenate-limit-chars", "auto auto auto", "auto"}, {"hyphenate-limit-chars", "5", "5"}, {"hyphenate-limit-chars", "5 2", "5 2"}, {"hyphenate-limit-chars", "5 2 2", "5 2"},
+      {"hyphenate-limit-chars", "5 2 3", "5 2 3"}, {"hyphenate-limit-chars", "5 2 auto", "5 2 auto"}, {"hyphenate-limit-chars", "auto 2", "auto 2"}, {"hyphenate-limit-chars", "5 auto 3", "5 auto 3"},
+      {"text-emphasis-position", "over right", "over"}, {"text-emphasis-position", "right under", "under"}, {"text-emphasis-position", "over left", "over left"},
+      {"mask-border-outset", "1 1 1 1", "1"}, {"mask-border-width", "2 3 2 3", "2 3"}, {"mask-border-slice", "3 3 fill", "3 fill"}, {"mask-border-repeat", "stretch stretch", "stretch"}};
+  for (const auto & c : cases) {
+    Cs m(std::string("<!DOCTYPE html><html><body><p id=a style=\"") + c.property + ":" + c.declared + "\">x</p></body></html>");
+    EXPECT_EQ(get(m.computed("#a").d, c.property), c.resolved) << c.property << ": " << c.declared;
+  }
 }
 
 /* Transforms 2: "When the computed value is a <transform-list>, the resolved value is one <matrix()> function or one <matrix3d()> function": `none` is not a list, so it is its own resolved value and no layout is

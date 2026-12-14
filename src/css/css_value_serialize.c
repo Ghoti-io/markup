@@ -282,6 +282,25 @@ static bool is_delim_char(const GMARK_CSS_Value * v, char ch) {
   return v && v->kind == GMARK_CSS_VAL_TOKEN && v->text.length == 1 && v->text.data && v->text.data[0] == ch;
 }
 
+static bool is_zero_length(const GMARK_CSS_Value * v) {
+  return !(v->flags & GMARK_CSS_VFLAG_MATH) && (v->kind == GMARK_CSS_VAL_ZERO || (v->kind == GMARK_CSS_VAL_DIMENSION && v->number == 0.0));
+}
+
+void css_value_mark_omittable_zero(GMARK_CSS_Value * v) {
+  if (is_zero_length(v)) {
+    v->flags |= GMARK_CSS_VFLAG_OMITTABLE;
+  }
+}
+
+/// Whether the list leaves `v` out (GMARK_CSS_VFLAG_OMITTABLE): only while it is the zero length it was marked for, whatever a later pass made of the number under the same flags.
+static bool is_omitted(const GMARK_CSS_Value * v) {
+  return (v->flags & GMARK_CSS_VFLAG_OMITTABLE) && is_zero_length(v);
+}
+
+bool css_value_omits_an_item(const GMARK_CSS_Value * root) {
+  return root && root->kind == GMARK_CSS_VAL_LIST && root->child_count > 1 && is_omitted(&root->children[root->child_count - 1]);
+}
+
 static void close_value(vwriter * w, const GMARK_CSS_Value * v) {
   switch (v->kind) {
   case GMARK_CSS_VAL_FUNCTION:
@@ -374,6 +393,10 @@ GMARK_CSS_Status gmark_css_serialize_value(const GMARK_CSS_Value * value, const 
       continue;
     }
     const GMARK_CSS_Value * c = &f->v->children[f->i];
+    if (f->i > 0 && f->v->kind == GMARK_CSS_VAL_LIST && is_omitted(c)) {
+      f->i++;
+      continue;
+    }
     if (f->i > 0 || f->v->kind == GMARK_CSS_VAL_URL) { /* (a ratio's first child has none) */
       put_separator(&w, f->v, f->i > 0 ? &f->v->children[f->i - 1] : NULL, c);
     }

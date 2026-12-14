@@ -323,7 +323,9 @@ inline GMARK_CSS_Status read(const GMARK_CSS_Registry * registry, const GMARK_CS
       }
     }
     std::string text = resolved(name, root, serialize(root), current_color_text(registry, style, target));
-    if (!canonical_off()) {
+    /* a value the library has already shortened (a computed `transform-origin` of no depth) is not completed again as a specified one is */
+    const bool shortened = root && root->kind == GMARK_CSS_VAL_LIST && root->child_count > 1 && (root->children[root->child_count - 1].flags & GMARK_CSS_VFLAG_OMITTABLE);
+    if (!canonical_off() && !shortened) {
       /* CSSOM writes a resolved value in the shortest form its property's serialization rules give (`scale: 1`, `rotate: 0deg`), which is what the library does for a specified one */
       GMARK_CSS_Property_Value pv;
       if (gmark_css_parse_property_text(registry, t.name, t.name_length, text.data(), text.size(), nullptr, &pv) == GMARK_CSS_OK && pv.outcome == GMARK_CSS_PROP_RESULT_VALID) {

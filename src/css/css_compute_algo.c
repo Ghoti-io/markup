@@ -2134,12 +2134,22 @@ static GMARK_CSS_Status position_item(css_state * st, ab * a, const css_pmeta * 
   if (s != GMARK_CSS_OK) {
     return s;
   }
-  GMARK_CSS_Value * kids = css_vb_values(&a->vb, nc);
+  /* "If one or two values are specified, the third value is assumed to be 0px": the computed value of an origin has its three, and a depth of zero, written or assumed, is marked as
+     one the shortest serialization leaves out (both browsers write two) */
+  const size_t total = origin ? 3 : nc;
+  GMARK_CSS_Value * kids = css_vb_values(&a->vb, total);
   if (!kids) {
     return a->vb.status;
   }
   for (size_t i = 0; i < nc; i++) {
     kids[i] = comp[i];
+  }
+  if (origin) {
+    if (nc == 2) {
+      css_v_dimension(&kids[2], 0.0, GMARK_CSS_UNIT_PX);
+    }
+    css_value_mark_omittable_zero(&kids[2]);
+    nc = total;
   }
   memset(out, 0, sizeof *out);
   css_v_list(out, kids, nc, GMARK_CSS_SEP_SPACE);
@@ -2792,8 +2802,11 @@ static GMARK_CSS_Status build_hyphenate(css_state * st, ab * a, const GMARK_CSS_
     if (i < n) {
       kids[i] = items[i];
     }
+    else if (i == 2 && n == 2) {
+      kids[i] = items[1];   /* "If the third value is missing, it is the same as the second." */
+    }
     else {
-      css_v_keyword(&a->vb, &kids[i], "auto");
+      css_v_keyword(&a->vb, &kids[i], "auto");   /* "If the second value is missing, then it is auto." */
     }
   }
   css_v_list(list, kids, 3, GMARK_CSS_SEP_SPACE);

@@ -77,3 +77,4 @@ calc-size-resolve-percentage-of-nothing	css_calc_size.c	sized.percent_basis = en
 calc-size-resolve-forgets-the-units	css_calc_size.c	sized.unit_size = env && env->unit_size ? sized_unit_size : NULL;	sized.unit_size = NULL;	calcsize
 calc-size-resolve-forgets-the-ratios	css_calc_size.c	sized.unit_ratio = env && env->unit_ratio ? sized_unit_ratio : NULL;	sized.unit_ratio = NULL;	calcsize
 calc-size-resolve-forgets-the-tree	css_calc_size.c	sized.tree_count = env && env->tree_count ? sized_tree_count : NULL;	sized.tree_count = NULL;	calcsize
+hyphenate-third-value-not-the-second	css_compute_algo.c	else if (i == 2 && n == 2) {	else if (i == 2 && n == 2 && !n) {	compute

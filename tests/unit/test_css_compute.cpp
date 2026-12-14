@@ -1166,7 +1166,7 @@ TEST(CssCompute, VoiceBalanceIsANumberBetweenMinus100And100AndPitchNeedsATableTh
 TEST(CssCompute, ListsAndPairsAreFilledToTheirComputedShape) {
   run_cases({
     {"", "hyphenate-limit-chars: 5", "hyphenate-limit-chars", "5 auto auto"},
-    {"", "hyphenate-limit-chars: 5 2", "hyphenate-limit-chars", "5 2 auto"},
+    {"", "hyphenate-limit-chars: 5 2", "hyphenate-limit-chars", "5 2 2"},
     {"", "hyphenate-limit-chars: auto 3 4", "hyphenate-limit-chars", "auto 3 4"},
     {"", "image-orientation: 100deg", "image-orientation", "90deg"},
     {"", "image-orientation: 350deg flip", "image-orientation", "0deg flip"},

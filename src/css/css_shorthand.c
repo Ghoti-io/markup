@@ -413,7 +413,7 @@ GMARK_CSS_Status css_item_text(const GMARK_CSS_Registry * registry, const GMARK_
   }
   GMARK_CSS_Property_Info info;
   uint8_t rules = 0;
-  if (outcome == GMARK_CSS_PROP_RESULT_VALID && !set->authored && gmark_css_registry_property_info(registry, property, &info)) {
+  if (outcome == GMARK_CSS_PROP_RESULT_VALID && !set->authored && !css_value_omits_an_item(root) && gmark_css_registry_property_info(registry, property, &info)) {
     rules = css_canon_rules_of(info.name, info.name_length);
   }
   if (!rules) {

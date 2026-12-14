@@ -54,6 +54,13 @@ struct GMARK_CSS_Value_Set {
   bool authored;                   ///< The value was set as a Typed OM object (css_typed.h): it is written as it is, without the canonical rewriting of a specified value (css_property_canon.c).
 };
 
+/// Mark `v` GMARK_CSS_VFLAG_OMITTABLE when it is a length of zero (a literal one, not a math function).
+void css_value_mark_omittable_zero(GMARK_CSS_Value * v);
+
+/// Whether `root` is a list whose last item its serialization leaves out (GMARK_CSS_VFLAG_OMITTABLE): the computed or used value of a property, already in its shortest form, which the
+/// rewriting of a specified value (css_property_canon.c) must not complete again.
+bool css_value_omits_an_item(const GMARK_CSS_Value * root);
+
 /// A new, empty set with one owner. NULL when the allocator refused.
 GMARK_CSS_Value_Set * css_vset_new(const GMARK_Allocator * alloc);
 

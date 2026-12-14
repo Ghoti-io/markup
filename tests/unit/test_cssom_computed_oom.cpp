@@ -364,6 +364,69 @@ TEST(CssomComputedOom, ReadingWithALayoutThatRefuses) {
   EXPECT_GT(failed, 0u);
 }
 
+/* the shortest forms are made from the computed or used value by allocating: each failure is reported, leaks nothing, and the next read answers */
+TEST(CssomComputedOom, ReadingTheShortestForms) {
+  struct Used {
+    static GMARK_CSS_Status used(void *, const void *, const GMARK_CSS_Selector_List *, GMARK_CSS_Property_Id property, bool * applies, GMARK_CSS_Value_Set ** out) {
+      GMARK_CSS_Property_Info info;
+      gmark_css_registry_property_info(R(), property, &info);
+      *applies = false;
+      if (std::string(info.name, info.name_length) == "transform-origin") {
+        GMARK_CSS_Property_Value pv;
+        std::memset(&pv, 0, sizeof pv);
+        const GMARK_CSS_Status st = gmark_css_parse_property_text(R(), info.name, info.name_length, "60px 30px", 9, nullptr, &pv);
+        if (st != GMARK_CSS_OK) {
+          return st;
+        }
+        *out = pv.set;
+        *applies = true;
+      }
+      return GMARK_CSS_OK;
+    }
+  };
+  GMARK_CSSOM_Layout_Interface iface{};
+  iface.size = sizeof iface;
+  iface.used_value = &Used::used;
+  const char * page = "<!DOCTYPE html><html><head><style>p{transform-origin:left;border-spacing:2px 2px;hyphenate-limit-chars:5 2 2}</style></head><body><p id=a>x</p></body></html>";
+  const struct {
+    const char * property;
+    const char * value;
+  } cases[] = {{"transform-origin", "60px 30px"}, {"border-spacing", "2px"}, {"hyphenate-limit-chars", "5 2"}};
+  size_t completed = 0, failed = 0;
+  for (size_t n = 1; completed < 3 && n < 100000; n++) {
+    SCOPED_TRACE(n);
+    FaultAllocator fa;
+    {
+      Cs m(page, [&](GMARK_CSSOM_Config & c) { c.layout = &iface; }, &fa.alloc);
+      Decl a = m.computed("#a");
+      fa.arm(n);
+      bool ok = true;
+      for (const auto & c : cases) {
+        char * out = nullptr;
+        size_t len = 0;
+        const GMARK_CSS_Status st = gmark_cssom_decl_get_property_value(a.d, c.property, std::strlen(c.property), &out, &len);
+        if (st == GMARK_CSS_OK) {
+          EXPECT_EQ(std::string(out, len), c.value) << c.property;
+          gmark_cssom_buffer_free(gmark_cssom_document_allocator(gmark_cssom_decl_document(a.d)), out);
+        }
+        else {
+          EXPECT_EQ(st, GMARK_CSS_E_OOM) << c.property;
+          ok = false;
+        }
+      }
+      const bool fired = fa.failed;
+      fa.disarm();
+      failed += ok ? 0 : 1;
+      completed += fired ? 0 : 1;
+      for (const auto & c : cases) {
+        EXPECT_EQ(get(a.d, c.property), c.value) << "and reads afterwards";
+      }
+    }
+    EXPECT_TRUE(fa.live.empty());
+  }
+  EXPECT_GT(failed, 0u);
+}
+
 /* gmark_cssom_document_element_released() from a callback of a read writes the element down for the end of the read; when that cannot be done the computed state of the
    document is frozen at the end of the read instead. The read in flight finishes either way, nothing leaks and a declaration made afterwards is healthy. */
 TEST(CssomComputedOom, AReleaseFromTheCallbackOfAReadThatCannotBeWrittenDown) {

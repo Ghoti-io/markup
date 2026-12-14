@@ -627,6 +627,123 @@ static void shadow_without_spread(css_vb * vb, const GMARK_CSS_Value * item, GMA
   out->child_count = item->child_count - 1;
 }
 
+/// A used `transform-origin` (the layout's set) in the form of the computed one: three components, a depth of zero, written or left out by the layout, marked as one the serialization
+/// leaves out (GMARK_CSS_VFLAG_OMITTABLE). `*out` is the new set (owned), or NULL when there is nothing to change.
+static GMARK_CSS_Status flat_origin(rctx * r, const GMARK_CSS_Property_Info * info, const GMARK_CSS_Value_Set * set, GMARK_CSS_Value_Set ** out) {
+  *out = NULL;
+  if (info->name_length != 16 || memcmp(info->name, "transform-origin", 16) != 0) {
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_Value * root = gmark_css_value_set_root(set);
+  if (!root || root->kind != GMARK_CSS_VAL_LIST || root->child_count < 2 || root->child_count > 3 || (root->child_count == 3 && !zero_length(&root->children[2]))) {
+    return GMARK_CSS_OK;
+  }
+  css_vb vb;
+  if (!css_vb_begin(&vb, &r->in->core->alloc, 0)) {
+    return GMARK_CSS_E_OOM;
+  }
+  GMARK_CSS_Value * rv = css_vb_value(&vb);
+  GMARK_CSS_Value * kids = css_vb_values(&vb, 3);
+  if (!rv || !kids || !css_vb_dep(&vb, set)) {
+    const GMARK_CSS_Status status = vb.status ? vb.status : GMARK_CSS_E_OOM;
+    css_vb_abort(&vb);
+    return status;
+  }
+  memcpy(kids, root->children, root->child_count * sizeof *kids);
+  if (root->child_count == 2) {
+    css_v_dimension(&kids[2], 0.0, GMARK_CSS_UNIT_PX);
+  }
+  css_value_mark_omittable_zero(&kids[2]);
+  css_v_list(rv, kids, 3, GMARK_CSS_SEP_SPACE);
+  GMARK_CSS_Value_Set * made = css_vb_finish(&vb, rv);
+  if (!made) {
+    return GMARK_CSS_E_OOM;
+  }
+  *out = made;
+  return GMARK_CSS_OK;
+}
+
+/// Whether the property is one whose shorter forms are a prefix of its components (leading_components()).
+static bool is_component_list(const GMARK_CSS_Property_Info * info) {
+  static const char * const names[] = {"border-spacing", "hyphenate-limit-chars", "text-emphasis-position"};
+  for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+    if (info->name_length == strlen(names[i]) && memcmp(info->name, names[i], info->name_length) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool is_word(const GMARK_CSS_Value * v, const char * word) {
+  return v->kind == GMARK_CSS_VAL_KEYWORD && text_is(v->text.data, v->text.length, word);
+}
+
+/// Whether two computed components are the same length.
+static bool same_length(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  if ((a->flags | b->flags) & GMARK_CSS_VFLAG_MATH) {
+    return false;
+  }
+  if (zero_length(a) || zero_length(b)) {
+    return zero_length(a) && zero_length(b);
+  }
+  return a->kind == b->kind && a->unit == b->unit && a->number == b->number;
+}
+
+/// The number of leading components of `root` that say the whole value, when fewer than all of them (else 0): `border-spacing` with one vertical length equal to the horizontal ("If one length
+/// is specified, it gives both", Tables 3); `hyphenate-limit-chars`, whose third value "if missing, is the same as the second" and whose second is `auto` when missing (Text 4);
+/// `text-emphasis-position`, whose `right` is what an omitted side means (Text Decoration 3).
+static size_t leading_components(const GMARK_CSS_Property_Info * info, const GMARK_CSS_Value * root) {
+  if (!is_component_list(info) || root->kind != GMARK_CSS_VAL_LIST) {
+    return 0;
+  }
+  const GMARK_CSS_Value * c = root->children;
+  if (info->name[0] == 'b') {
+    return root->child_count == 2 && same_length(&c[0], &c[1]) ? 1 : 0;
+  }
+  if (info->name[0] == 't') {
+    return root->child_count == 2 && is_word(&c[1], "right") ? 1 : 0;
+  }
+  if (root->child_count != 3) {
+    return 0;
+  }
+  const bool same_last = (is_word(&c[1], "auto") && is_word(&c[2], "auto")) || (c[1].kind == GMARK_CSS_VAL_NUMBER && c[2].kind == GMARK_CSS_VAL_NUMBER && c[1].number == c[2].number) ||
+      (c[1].kind == GMARK_CSS_VAL_INTEGER && c[2].kind == GMARK_CSS_VAL_INTEGER && c[1].number == c[2].number);
+  if (!same_last) {
+    return 0;
+  }
+  return is_word(&c[1], "auto") ? 1 : 2;
+}
+
+/// The list of the first `n` items of `root` (the item itself when `n` is one), as a new set.
+static GMARK_CSS_Status first_items(rctx * r, const GMARK_CSS_Value_Set * set, const GMARK_CSS_Value * root, size_t n, GMARK_CSS_Value_Set ** out) {
+  css_vb vb;
+  if (!css_vb_begin(&vb, &r->in->core->alloc, 0)) {
+    return GMARK_CSS_E_OOM;
+  }
+  GMARK_CSS_Value * rv = css_vb_value(&vb);
+  GMARK_CSS_Value * kids = n > 1 ? css_vb_values(&vb, n) : NULL;
+  if (!rv || (n > 1 && !kids) || !css_vb_dep(&vb, set)) {
+    const GMARK_CSS_Status status = vb.status ? vb.status : GMARK_CSS_E_OOM;
+    css_vb_abort(&vb);
+    return status;
+  }
+  if (n > 1) {
+    memcpy(kids, root->children, n * sizeof *kids);
+    *rv = *root;
+    rv->children = kids;
+    rv->child_count = n;
+  }
+  else {
+    *rv = root->children[0];
+  }
+  GMARK_CSS_Value_Set * made = css_vb_finish(&vb, rv);
+  if (!made) {
+    return GMARK_CSS_E_OOM;
+  }
+  *out = made;
+  return GMARK_CSS_OK;
+}
+
 /// The shortest serialization of the computed value (CSSOM, "serialize a CSS value": "If component values can be omitted or replaced with a shorter representation without changing the
 /// meaning of the value, omit/replace them."). `text-shadow` has four lengths as a computed value (Text Decoration 4: "four absolute lengths plus a computed color") and a spread of zero
 /// is what none written means, so it is left out; `text-emphasis-style` is a pair, and "If a shape keyword is specified but neither of filled nor open is specified, filled is assumed",
@@ -638,6 +755,14 @@ static GMARK_CSS_Status shortest_form(rctx * r, const GMARK_CSS_Property_Info * 
     return GMARK_CSS_OK;
   }
   const bool emphasis = info->name_length == 19 && memcmp(info->name, "text-emphasis-style", 19) == 0;
+  /* lists whose computed value names every component: how many of the leading ones say the same value */
+  const size_t kept = leading_components(info, root);
+  if (kept) {
+    return first_items(r, set, root, kept, out);
+  }
+  if (is_component_list(info)) {
+    return GMARK_CSS_OK;
+  }
   bool need = false;
   if (emphasis) {
     need = root->child_count == 2 && root->children[0].kind == GMARK_CSS_VAL_KEYWORD && root->children[0].text.length == 6 && memcmp(root->children[0].text.data, "filled", 6) == 0;
@@ -987,6 +1112,17 @@ static GMARK_CSS_Status resolve_one(rctx * r, const GMARK_CSS_Property_Info * in
   }
   else if (*owned) {
     *origin = GMARK_CSSOM_ORIGIN_USED;
+    GMARK_CSS_Value_Set * made = NULL;
+    st = flat_origin(r, info, *owned, &made);
+    if (st != GMARK_CSS_OK) {
+      gmark_css_value_set_free(*owned);
+      *owned = NULL;
+      return st;
+    }
+    if (made) {
+      gmark_css_value_set_free(*owned);   /* the new set holds its own count of what it shares */
+      *owned = made;
+    }
   }
   (void)computed;
   return GMARK_CSS_OK;

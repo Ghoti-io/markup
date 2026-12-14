@@ -43,7 +43,7 @@ typedef struct {
   uint8_t category;   /* 0 computed, 1 used_color, 2 used_if_applies, 3 used_if_positioned, 4 line_height, 5 used, 6 animation_duration, 7 min_size_auto, 8 border_width, 9 shortest, 10 used_if_grid, 11 count */
 } css_resolved_row;
 
-#define CSS_RESOLVED_ROW_COUNT 64
+#define CSS_RESOLVED_ROW_COUNT 67
 static const css_resolved_row css_resolved_rows[CSS_RESOLVED_ROW_COUNT] = {
   {"animation-duration", 18, 6},
   {"background-color", 16, 1},
@@ -62,6 +62,7 @@ static const css_resolved_row css_resolved_rows[CSS_RESOLVED_ROW_COUNT] = {
   {"border-left-width", 17, 8},
   {"border-right-color", 18, 1},
   {"border-right-width", 18, 8},
+  {"border-spacing", 14, 9},
   {"border-top-color", 16, 1},
   {"border-top-width", 16, 8},
   {"bottom", 6, 3},
@@ -71,6 +72,7 @@ static const css_resolved_row css_resolved_rows[CSS_RESOLVED_ROW_COUNT] = {
   {"grid-template-columns", 21, 10},
   {"grid-template-rows", 18, 10},
   {"height", 6, 2},
+  {"hyphenate-limit-chars", 21, 9},
   {"inline-size", 11, 2},
   {"inset-block-end", 15, 3},
   {"inset-block-start", 17, 3},
@@ -102,6 +104,7 @@ static const css_resolved_row css_resolved_rows[CSS_RESOLVED_ROW_COUNT] = {
   {"padding-top", 11, 2},
   {"perspective-origin", 18, 2},
   {"right", 5, 3},
+  {"text-emphasis-position", 22, 9},
   {"text-emphasis-style", 19, 9},
   {"text-shadow", 11, 9},
   {"top", 3, 3},
