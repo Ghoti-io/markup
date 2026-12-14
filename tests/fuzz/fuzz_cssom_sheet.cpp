@@ -336,6 +336,41 @@ std::string canon_hidden(const std::string & s) {
   return out;
 }
 
+/// The names of the properties a text writes with an empty value. A longhand left pending on a shorthand that a later declaration has broken up is written `name: ;` (CSSOM
+/// serializes it as the empty string, and both pinned browsers write the block so), which is read back as nothing: nothing made from such a text holds the pending value.
+std::vector<std::string> orphans_of(const std::string & text) {
+  std::vector<std::string> orphans;
+  for (size_t at = text.find(": ;"); at != std::string::npos; at = text.find(": ;", at + 1)) {
+    const size_t before = text.find_last_of("{; \n", at - 1);
+    const std::string name = text.substr(before + 1, at - before - 1);
+    if (name.compare(0, 2, "--") != 0) {   // an empty custom property is a value, and is read back
+      orphans.push_back(name);
+    }
+  }
+  return orphans;
+}
+
+/// A dump without the declarations of those properties.
+std::string without_orphaned(const std::string & dump, const std::string & text) {
+  const std::vector<std::string> orphans = orphans_of(text);
+  std::string out;
+  size_t from = 0;
+  while (from < dump.size()) {
+    size_t to = dump.find('\n', from);
+    to = to == std::string::npos ? dump.size() : to + 1;
+    const std::string line = dump.substr(from, to - from);
+    from = to;
+    bool orphan = false;
+    for (const std::string & name : orphans) {
+      orphan = orphan || (line.compare(0, 5, "rule ") == 0 && line.find(" " + name + ": ") != std::string::npos);
+    }
+    if (!orphan) {
+      out += line;
+    }
+  }
+  return out;
+}
+
 std::string serialize_sheet(const GMARK_CSSOM_Sheet * s) {
   std::string out;
   GMARK_Tree_Sink sink;
@@ -469,8 +504,8 @@ void check(World & w, const std::string & input, const char * after) {
       if (!rebuild_dump(text, want)) {
         fail("the serialization of a sheet does not compile", text, input);
       }
-      const std::string got = canon_hidden(dump_compiled(snap));
-      want = canon_hidden(want);
+      const std::string got = without_orphaned(canon_hidden(dump_compiled(snap)), text);
+      want = without_orphaned(canon_hidden(want), text);
       if (got != want) {
         fail("the snapshot of a sheet is not the compile of its serialization", std::string(after) + " sheet " + std::to_string(k) + "\n" + text + "\n--- snapshot\n" + got + "\n--- rebuild\n" + want, input);
       }
@@ -648,7 +683,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t * data, size_t size) {
         for (size_t i = 0; i < m.rules.size() && at == m.rules.size(); i++) {
           const size_t j = (idx + i) % m.rules.size();
           GMARK_CSSOM_Rule * r = m.rules[j].rule;
-          if (gmark_cssom_rule_kind(r) == GMARK_CSSOM_RULE_STYLE && m.rules[j].text.find('\n') == std::string::npos) {
+          if (gmark_cssom_rule_kind(r) == GMARK_CSSOM_RULE_STYLE && m.rules[j].text.find('\n') == std::string::npos && orphans_of(m.rules[j].text).empty()) {   // the model rebuilds the block from its text
             at = j;
           }
         }
