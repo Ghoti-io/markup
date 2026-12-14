@@ -791,6 +791,20 @@ GMARK_CSS_Status gmark_css_parse_property(const GMARK_CSS_Registry * registry, c
   return st;
 }
 
+static bool name_byte(unsigned char c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c >= 0x80;
+}
+
+static bool newline_byte(char c) {
+  return c == '\n' || c == '\r' || c == '\f';
+}
+
+/// Whether the `(` at `s[i]` is the one of `url(`.
+static bool opens_url(const char * s, size_t i) {
+  return i >= 3 && (s[i - 3] | 0x20) == 'u' && (s[i - 2] | 0x20) == 'r' && (s[i - 1] | 0x20) == 'l'
+      && (i == 3 || !(name_byte((unsigned char)s[i - 4]) || s[i - 4] == '\\' || s[i - 4] == '#' || s[i - 4] == '@'));
+}
+
 /// A custom property's value is the text it was written as: the root of its value (a valid or a pending one) takes it over from the serialization of the tokens.
 void css_trim_value_text(const char ** s, size_t * n) {
   const char * t = *s;
@@ -823,6 +837,22 @@ void css_trim_value_text(const char ** s, size_t * n) {
       else if (c == '\\' && i + 1 < len) {
         i += 2;
       }
+      else if (c == '(' && opens_url(t, i)) {
+        /* no comment is read inside a url token; a quoted one is a function, whose string the next turn reads */
+        size_t j = i + 1;
+        while (j < len && (t[j] == ' ' || t[j] == '\t' || newline_byte(t[j]))) {
+          j++;
+        }
+        if (j < len && (t[j] == '"' || t[j] == '\'')) {
+          i++;
+        }
+        else {
+          while (j < len && t[j] != ')') {
+            j += t[j] == '\\' && j + 1 < len ? 2 : 1;
+          }
+          i = j < len ? j + 1 : len;
+        }
+      }
       else {
         i++;
       }
@@ -838,6 +868,80 @@ void css_trim_value_text(const char ** s, size_t * n) {
   *n = last - first;
 }
 
+/// What the end of a value's text left open (CSS Syntax 3 ends it there, and the text has to say so to be read back as itself).
+typedef struct open_at_end {
+  size_t depth; ///< The blocks and functions, their closers in the caller's stack, innermost last.
+  char quote;   ///< The quote of a string, or 0.
+  bool lone;    ///< A backslash that nothing follows, outside a string: it stands for U+FFFD.
+  bool dangling; ///< A backslash that nothing follows, in a string: it stands for nothing.
+} open_at_end;
+
+/// Read `s[0, n)` as the tokenizer and the component value parser would and say what is still open at its end. `stack` holds `n` closers.
+static open_at_end left_open(const char * s, size_t n, char * stack) {
+  open_at_end o = {0, 0, false, false};
+  size_t i = 0;
+  while (i < n) {
+    const char c = s[i];
+    if (c == '/' && i + 1 < n && s[i + 1] == '*') {
+      size_t j = i + 2;
+      while (j + 1 < n && !(s[j] == '*' && s[j + 1] == '/')) {
+        j++;
+      }
+      i = j + 1 < n ? j + 2 : n;
+    }
+    else if (c == '"' || c == '\'') {
+      size_t j = i + 1;
+      while (j < n && s[j] != c && !newline_byte(s[j])) {
+        if (s[j] == '\\' && j + 1 >= n) {
+          o.dangling = true;
+        }
+        j += s[j] == '\\' ? 2 : 1;
+      }
+      if (j >= n) {
+        o.quote = c;
+        i = n;
+      }
+      else {
+        i = s[j] == c ? j + 1 : j;
+      }
+    }
+    else if (c == '\\') {
+      o.lone = i + 1 >= n;
+      i += i + 1 < n && !newline_byte(s[i + 1]) ? 2 : 1;
+    }
+    else if (c == '(' || c == '[' || c == '{') {
+      size_t j = i + 1;
+      while (j < n && (s[j] == ' ' || s[j] == '\t' || newline_byte(s[j]))) {
+        j++;
+      }
+      if (c == '(' && opens_url(s, i) && !(j < n && (s[j] == '"' || s[j] == '\''))) {
+        while (j < n && s[j] != ')') {
+          o.lone = s[j] == '\\' && j + 1 >= n;
+          j += s[j] == '\\' && j + 1 < n && !newline_byte(s[j + 1]) ? 2 : 1;
+        }
+        if (j >= n) {
+          stack[o.depth++] = ')';
+          i = n;
+        }
+        else {
+          i = j + 1;
+        }
+      }
+      else {
+        stack[o.depth++] = c == '(' ? ')' : c == '[' ? ']' : '}';
+        i++;
+      }
+    }
+    else {
+      if (o.depth && c == stack[o.depth - 1]) {
+        o.depth--;
+      }
+      i++;
+    }
+  }
+  return o;
+}
+
 static GMARK_CSS_Status use_custom_text(GMARK_CSS_Property_Value * out, const char * text, size_t length) {
   if (!out->set || (out->outcome != GMARK_CSS_PROP_RESULT_VALID && out->outcome != GMARK_CSS_PROP_RESULT_PENDING)) {
     return GMARK_CSS_OK;
@@ -847,12 +951,36 @@ static GMARK_CSS_Status use_custom_text(GMARK_CSS_Property_Value * out, const ch
   if (!root) {
     return GMARK_CSS_OK;
   }
-  char * copy = css_arena_strdup(&set->arena, text, length);
+  /* a construct the end of the input ended is closed, or the text written back with a `;` after it would take in what follows */
+  char small[64];
+  char * stack = length <= sizeof small ? small : css_arena_alloc(&set->arena, length);
+  if (!stack) {
+    return GMARK_CSS_E_OOM;
+  }
+  const open_at_end open = left_open(text, length, stack);
+  const size_t kept = length - (open.lone || open.dangling ? 1 : 0);
+  const size_t total = kept + (open.lone ? 3 : 0) + (open.quote ? 1 : 0) + open.depth;
+  char * copy = css_arena_alloc(&set->arena, total + 1);
   if (!copy) {
     return GMARK_CSS_E_OOM;
   }
+  size_t at = kept;
+  if (kept) {
+    memcpy(copy, text, kept);
+  }
+  if (open.lone) {
+    memcpy(copy + at, "\xEF\xBF\xBD", 3);
+    at += 3;
+  }
+  if (open.quote) {
+    copy[at++] = open.quote;
+  }
+  for (size_t i = open.depth; i > 0; i--) {
+    copy[at++] = stack[i - 1];
+  }
+  copy[at] = '\0';
   root->text.data = copy;
-  root->text.length = length;
+  root->text.length = at;
   return GMARK_CSS_OK;
 }
 

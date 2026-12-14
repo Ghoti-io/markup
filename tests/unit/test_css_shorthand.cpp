@@ -27,6 +27,7 @@
  * longhands as the shortest shorthand.
  */
 
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -871,6 +872,28 @@ TEST(CssShorthandApi, ARegisteredShorthandWithNoHookAndNoRuleIsUnsupportedAndNam
   // a CSS-wide keyword needs no rule
   EXPECT_EQ(gmark_css_block_add_text(b.b, "z-one", 5, "inherit", 7, false, nullptr, &outcome, &result), GMARK_CSS_OK);
   EXPECT_EQ(gmark_css_block_count(b.b), 1u);
+}
+
+// A value kept as it was written (a custom property's, or one that holds var()) may have been ended by the end of the input. The text given back closes what that left
+// open, so that a `;` written after it ends the declaration (CSS Syntax 3, 4 and 5 say what the end of the input closes; Firefox writes the closers, Chromium does not
+// and reads its own cssText back as another block).
+TEST(CssShorthandBlock, AKeptTextClosesWhatTheEndOfTheInputClosed) {
+  struct {
+    const char * name, * value, * written;
+  } const cases[] = {
+      {"--a", "\"abc", "\"abc\""}, {"--a", "'a", "'a'"}, {"--a", "\"abc\\", "\"abc\""}, {"--a", "(x", "(x)"}, {"--a", "f(x [y", "f(x [y])"}, {"--a", "{a", "{a}"},
+      {"--a", "url(x", "url(x)"}, {"--a", "url(a[{", "url(a[{)"}, {"--a", "url(/*x", "url(/*x)"}, {"--a", "url(a/*) b", "url(a/*) b"}, {"--a", "url(x\\", "url(x\xEF\xBF\xBD)"}, {"--a", "url( \"x", "url( \"x\")"},
+      {"--a", "x\\", "x\xEF\xBF\xBD"}, {"--a", "\\", "\xEF\xBF\xBD"}, {"--a", "a\\\\", "a\\\\"}, {"--a", "(a /* ) */", "(a)"}, {"--a", "(a /* c", "(a)"}, {"--a", "f(a /*", "f(a)"},
+      {"--a", "\"(\" /* ( */ x", "\"(\" /* ( */ x"}, {"--a", "var(--q", "var(--q)"}, {"--a", "var(--q, \"a", "var(--q, \"a\")"}, {"width", "var(--q", "var(--q)"},
+      {"font-family", "var(--q, x\\", "var(--q, x\xEF\xBF\xBD)"}, {"--a", "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x",
+          "((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((x))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"},
+  };
+  for (const auto & c : cases) {
+    Block b(R());
+    GMARK_CSS_Property_Outcome outcome;
+    ASSERT_EQ(gmark_css_block_add_text(b.b, c.name, strlen(c.name), c.value, strlen(c.value), false, nullptr, &outcome, nullptr), GMARK_CSS_OK) << c.value;
+    EXPECT_EQ(b.css(), std::string(c.name) + ": " + c.written + ";") << c.value;
+  }
 }
 
 TEST(CssShorthandApi, TheDeclarationLimitIsHonoredAndAllOrNothing) {
