@@ -81,6 +81,14 @@ GMARK_INTERNAL_API void css_cs_convert(const css_cs * in, GMARK_CSS_Color_Space 
 GMARK_INTERNAL_API void css_cs_to_xyz65(GMARK_CSS_Color_Space from, const double in[3], double out[3]);
 GMARK_INTERNAL_API void css_cs_from_xyz65(GMARK_CSS_Color_Space to, const double in[3], double out[3]);
 
+/// Whether the space has a gamut (an RGB space, and HSL and HWB, which are sRGB written another way) and not "no gamut limits" (XYZ, Lab, LCH, Oklab, OkLCh).
+GMARK_INTERNAL_API bool css_cs_has_gamut(GMARK_CSS_Color_Space space);
+/// The space whose gamut `space` has: sRGB for HSL and HWB, else `space`.
+GMARK_INTERNAL_API GMARK_CSS_Color_Space css_cs_gamut_space(GMARK_CSS_Color_Space space);
+/// CSS gamut mapping of `in` to the gamut of `gamut` (Color 4, 14.3: the binary search with local MINDE): `out` is in `gamut`'s space, in its gamut, missing components as 0.
+/// A space with no gamut limits converts without mapping.
+GMARK_INTERNAL_API void css_cs_gamut_map(const css_cs * in, GMARK_CSS_Color_Space gamut, css_cs * out);
+
 #ifdef __cplusplus
 }
 #endif

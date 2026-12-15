@@ -1780,6 +1780,14 @@
 #define gmark_typed_varref_set_variable GHOTIIO_MARKUP(gmark_typed_varref_set_variable)
 #define gmark_typed_varref_fallback GHOTIIO_MARKUP(gmark_typed_varref_fallback)
 #define gmark_typed_unparsed_from_text GHOTIIO_MARKUP(gmark_typed_unparsed_from_text)
+#define GMARK_CSS_Color_Value GHOTIIO_MARKUP(GMARK_CSS_Color_Value)
+#define GMARK_CSS_Gamut GHOTIIO_MARKUP(GMARK_CSS_Gamut)
+#define GMARK_CSS_Color_Paint_Options GHOTIIO_MARKUP(GMARK_CSS_Color_Paint_Options)
+#define gmark_css_color_paint_options_default GHOTIIO_MARKUP(gmark_css_color_paint_options_default)
+#define gmark_css_color_value_of GHOTIIO_MARKUP(gmark_css_color_value_of)
+#define gmark_css_color_value_convert GHOTIIO_MARKUP(gmark_css_color_value_convert)
+#define gmark_css_color_to_rgba GHOTIIO_MARKUP(gmark_css_color_to_rgba)
+#define gmark_css_color_value_mix GHOTIIO_MARKUP(gmark_css_color_value_mix)
 /// @endcond
 
 #endif // GHOTI_IO_GMARK_NAMESPACE_H

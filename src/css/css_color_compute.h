@@ -84,6 +84,10 @@ GMARK_INTERNAL_API GMARK_CSS_Status css_color_compute(css_color_ctx * ctx, const
 /// (Color 5, 10.2: "the computed value is the Relative Color Syntax function with the origin <color> parameter resolved"). `*text` is from the context's allocator; the caller frees it.
 GMARK_INTERNAL_API GMARK_CSS_Status css_color_resolved_text(css_color_ctx * ctx, const GMARK_CSS_Color * color, char ** text, size_t * length);
 
+/// Mix `a` and `b` at `p` (the share of `b`) in `space` with `method`: both are converted to the space and interpolated (Color 4, 13: analogous missing components, premultiplied, hue methods).
+/// `out` may be `a` or `b`.
+GMARK_INTERNAL_API void css_cs_mix(const css_cs * a, const css_cs * b, double p, GMARK_CSS_Color_Space space, GMARK_CSS_Hue_Method method, css_cs * out);
+
 /// The most bytes css_color_value_text() writes.
 #define CSS_CC_TEXT_MAX 640
 

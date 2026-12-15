@@ -605,3 +605,17 @@ void css_cs_convert(const css_cs * in, GMARK_CSS_Color_Space to, css_cs * out) {
   }
   *out = o;
 }
+
+bool css_cs_has_gamut(GMARK_CSS_Color_Space space) {
+  switch (space) {
+  case GMARK_CSS_SPACE_XYZ_D50: case GMARK_CSS_SPACE_XYZ_D65: case GMARK_CSS_SPACE_LAB: case GMARK_CSS_SPACE_LCH: case GMARK_CSS_SPACE_OKLAB: case GMARK_CSS_SPACE_OKLCH:
+  case GMARK_CSS_SPACE_CUSTOM:
+    return false;
+  default:
+    return true;
+  }
+}
+
+GMARK_CSS_Color_Space css_cs_gamut_space(GMARK_CSS_Color_Space space) {
+  return space == GMARK_CSS_SPACE_HSL || space == GMARK_CSS_SPACE_HWB ? GMARK_CSS_SPACE_SRGB : space;
+}

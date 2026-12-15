@@ -39,7 +39,8 @@
  *   **the node bound is exact**: the nodes it made, given as the bound, are accepted, and one less is GMARK_CSS_E_LIMIT_MATH_NODES;
  *   a calculation that came down to one number resolves, with no environment, to that number;
  *   a color is OK (valid or not) or a limit or OOM; a valid one is written and the text read again is a valid color written as the
- *   same text; a color that is one sRGB value says so consistently with its text;
+ *   same text; a color that is one sRGB value says so consistently with its text; its numbers for painting in four spaces and four
+ *   gamuts, both schemes, with and without a `currentcolor`, are finite, with an alpha of 0 to 1, and in sRGB inside it when mapped to it;
  *   a text matched against `<color>`, `<image>`, `<transform-list>`, `<easing-function>`, `<basic-shape>`, `<length-percentage>`
  *   and `<number>` is OK or E_LIMIT_WORK or a limit of this layer, never E_INTERNAL, and the typed value that matched is written
  *   and, unless it is pending substitution, matches again and is written as the same text; its typed views (easing, gradient, image
@@ -222,6 +223,50 @@ void check_math(const GMARK_CSS_Component_Value & v, const GMARK_CSS_Math_Option
   gmark_css_math_free(m);
 }
 
+/// The numbers of a color for painting (css_color_convert.h): finite, the alpha 0 to 1, and in gamut when a gamut is asked for; a color nobody resolves is not an error.
+void check_color_paint(const GMARK_CSS_Color * c, const std::string & input) {
+  GMARK_CSS_Color_Paint_Options po = gmark_css_color_paint_options_default();
+  po.system_color_palette = true;
+  const GMARK_CSS_Color_Space spaces[] = {GMARK_CSS_SPACE_SRGB, GMARK_CSS_SPACE_DISPLAY_P3, GMARK_CSS_SPACE_XYZ_D65, GMARK_CSS_SPACE_OKLCH};
+  const GMARK_CSS_Gamut gamuts[] = {GMARK_CSS_GAMUT_NONE, GMARK_CSS_GAMUT_DESTINATION, GMARK_CSS_GAMUT_SRGB, GMARK_CSS_GAMUT_REC2020};
+  for (int dark = 0; dark < 2; dark++) {
+    po.scheme = dark ? GMARK_CSS_SCHEME_DARK : GMARK_CSS_SCHEME_LIGHT;
+    po.current_color = dark ? c : nullptr;
+    for (const GMARK_CSS_Color_Space sp : spaces) {
+      for (const GMARK_CSS_Gamut g : gamuts) {
+        double out[4];
+        bool resolved = false;
+        const GMARK_CSS_Status st = gmark_css_color_to_rgba(c, &po, sp, g, out, &resolved);
+        if (st == GMARK_CSS_E_OOM) {
+          return;
+        }
+        if (st != GMARK_CSS_OK) {
+          fail("a color for painting failed with a status it must not", gmark_css_status_string(st), input);
+        }
+        if (!resolved) {
+          continue;
+        }
+        for (int i = 0; i < 4; i++) {
+          if (!(out[i] - out[i] == 0.0)) {
+            fail("a color for painting is not finite", "", input);
+          }
+        }
+        if (!(out[3] >= 0.0 && out[3] <= 1.0)) {
+          fail("the alpha of a color for painting is out of range", "", input);
+        }
+        const bool unit = g == GMARK_CSS_GAMUT_SRGB && sp == GMARK_CSS_SPACE_SRGB;
+        if (unit) {
+          for (int i = 0; i < 3; i++) {
+            if (!(out[i] >= 0.0 && out[i] <= 1.0)) {
+              fail("a color mapped into sRGB is outside it", "", input);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 void check_color(const GMARK_CSS_Component_Value & v, const GMARK_CSS_Color_Options & co, const GMARK_CSS_Parse_Options & po, const std::string & input) {
   GMARK_CSS_Color * c = nullptr;
   bool valid = false;
@@ -267,6 +312,7 @@ void check_color(const GMARK_CSS_Component_Value & v, const GMARK_CSS_Color_Opti
   if (gmark_css_color_srgb(c, rgba)) {
     (void)rgba;
   }
+  check_color_paint(c, input);
   gmark_css_color_free(c);
 }
 

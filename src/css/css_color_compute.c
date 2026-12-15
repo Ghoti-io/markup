@@ -513,6 +513,14 @@ static void interpolate(const css_cs * a, const css_cs * b, double p, GMARK_CSS_
   *out = r;
 }
 
+void css_cs_mix(const css_cs * a, const css_cs * b, double p, GMARK_CSS_Color_Space space, GMARK_CSS_Hue_Method method, css_cs * out) {
+  css_cs x, y, r;
+  css_cs_convert(a, space, &x);
+  css_cs_convert(b, space, &y);
+  interpolate(&x, &y, p, method, &r);
+  *out = r;
+}
+
 /// Mix `n` colors (already in `space`) with the percentages `pct` (Color 5, 3.3). `pct` of a color without one is negative.
 static void mix_items(const css_cc_value * items, double * pct, size_t n, GMARK_CSS_Color_Space space, GMARK_CSS_Hue_Method method, css_cc_value * out) {
   /* Values 5, 6.1 "Normalizing Mix Percentages", with the flag for forced normalization */
