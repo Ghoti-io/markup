@@ -431,6 +431,45 @@ GMARK_API GMARK_CSS_Status gmark_css_calc_size_resolve(const GMARK_CSS_Value * v
 GMARK_API GMARK_CSS_Status gmark_css_computed_used_color(const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set ** set);
 
 /**
+ * @brief The used color scheme of an element, and whether it is the user agent's default (Color Adjust 1, 2.3, "To determine the used color scheme").
+ */
+typedef struct {
+  GMARK_CSS_Color_Scheme scheme; ///< `light` or `dark`.
+  bool defaulted;                ///< The scheme is the user agent default, because the page (or the element) names no scheme the user agent supports: "annotate that this color scheme was defaulted".
+} GMARK_CSS_Used_Color_Scheme;
+
+/**
+ * @brief The used color scheme of the element a style belongs to: its **element color scheme** (Color Adjust 1, 2.3 and 2.4).
+ *
+ * It is the scheme the user agent uses for the element's system colors, for `light-dark()` (which this library has already resolved in the computed value of every color),
+ * for the default colors of its scrollbars and form controls, and, on the root, for the canvas. The function is of the style's own **computed `color-scheme`**, of the
+ * environment's `color_scheme` (the user's preference; no preference does not exist, and an overriding preference is not modeled, so the preference is `light` or `dark`),
+ * and of the **page color scheme**:
+ *
+ * - `color-scheme: normal`, or a list that names neither `light` nor `dark`: the element's scheme is the page's (and is `defaulted` if the page's is).
+ * - A list that names `light` or `dark`: the preference if the list names it, else the first of `light` and `dark` the list names (`only` forbids overriding and the
+ *   preference has no override here, so it changes nothing).
+ * - The page color scheme is the root element's used scheme (the same algorithm over the root's `color-scheme`, a root that says `normal` being the user agent default,
+ *   light and `defaulted`, whatever the preference), or, for a subtree computed without its ancestors, GMARK_CSS_Compute_Options::root_scheme (not `defaulted`; a subtree
+ *   with no `root_scheme` takes the default, light and `defaulted`).
+ *
+ * @param style The style. Not NULL.
+ * @param out Receives the scheme. Not NULL.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL argument).
+ */
+GMARK_API GMARK_CSS_Status gmark_css_computed_used_color_scheme(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Used_Color_Scheme * out);
+
+/**
+ * @brief The used color scheme of the page the style belongs to (the root element's): what an element with `color-scheme: normal` uses, and what `prefers-color-scheme` reports
+ *   for the document. For a style computed with no ancestors and no GMARK_CSS_Compute_Options::root_scheme it is the user agent default.
+ *
+ * @param style The style. Not NULL.
+ * @param out Receives the scheme. Not NULL.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_computed_page_color_scheme(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Used_Color_Scheme * out);
+
+/**
  * @brief Whether the computed value of a property of a style is the property's computed initial value, told apart from the reasons it cannot be said.
  *
  * The initial value is the one `property: initial` would have computed to **on this element, in this style's context**, so that a value that depends on the context is

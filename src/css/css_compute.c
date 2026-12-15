@@ -553,6 +553,43 @@ GMARK_CSS_Status gmark_css_computed_used_color(const GMARK_CSS_Computed_Style * 
   return GMARK_CSS_OK;
 }
 
+static void page_scheme_of(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Used_Color_Scheme * out) {
+  if (style->root.valid) {
+    out->scheme = style->root.scheme;
+    out->defaulted = style->root.scheme_defaulted;
+    return;
+  }
+  const GMARK_CSS_Compute_Options * o = &style->cc->options;
+  out->scheme = o->has_root_scheme ? o->root_scheme : GMARK_CSS_SCHEME_LIGHT;
+  out->defaulted = !o->has_root_scheme;
+}
+
+GMARK_CSS_Status gmark_css_computed_page_color_scheme(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Used_Color_Scheme * out) {
+  if (!style || !out) {
+    return GMARK_CSS_E_INVALID;
+  }
+  page_scheme_of(style, out);
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status gmark_css_computed_used_color_scheme(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Used_Color_Scheme * out) {
+  if (!style || !out) {
+    return GMARK_CSS_E_INVALID;
+  }
+  const GMARK_CSS_Compute_Context * cc = style->cc;
+  const GMARK_CSS_Color_Scheme preference = css_env_scheme_preference(&cc->env);
+  const GMARK_CSS_Property_Id id = cc->pid[CSS_P_COLOR_SCHEME];
+  if (!id || !style->vals[id - 1]) {
+    out->scheme = preference;
+    out->defaulted = false;
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Used_Color_Scheme page;
+  page_scheme_of(style, &page);
+  out->scheme = css_scheme_resolve(gmark_css_value_set_root(style->vals[id - 1]), preference, page.scheme, page.defaulted, &out->defaulted);
+  return GMARK_CSS_OK;
+}
+
 void css_style_set_used_color(GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value_Set * fallback, uint16_t fallback_assumed) {
   const GMARK_CSS_Property_Id id = style->cc->pid[CSS_P_COLOR];
   if (!id) {
@@ -2568,6 +2605,7 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
   if (id == cc->pid[CSS_P_COLOR_SCHEME] && !st->parent) {
     /* the page's color scheme is the root's used scheme (Color Adjust 1); every style below it carries it (css_root_info) */
     st->style->root.scheme = css_st_used_scheme(st);
+    st->style->root.scheme_defaulted = css_st_scheme_defaulted(st);
   }
   if (id == cc->pid[CSS_P_ZOOM]) {
     st->style->effective_zoom = effective_zoom_of(st);

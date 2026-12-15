@@ -685,35 +685,34 @@ static bool word_is(const GMARK_CSS_Value * v, const char * word) {
 }
 
 /// The color scheme of the page: the root's used scheme, the caller's for a detached subtree, else the user agent default (light).
-static GMARK_CSS_Color_Scheme page_scheme(css_state * st) {
+static GMARK_CSS_Color_Scheme page_scheme(css_state * st, bool * defaulted) {
   if (st->parent && st->parent->root.valid) {
+    *defaulted = st->parent->root.scheme_defaulted;
     return st->parent->root.scheme;
   }
+  *defaulted = !st->cc->options.has_root_scheme;
   return st->cc->options.has_root_scheme ? st->cc->options.root_scheme : GMARK_CSS_SCHEME_LIGHT;
 }
 
-GMARK_CSS_Color_Scheme css_st_used_scheme(css_state * st) {
-  /* "If support is null, or none of the color schemes in support are supported by the UA, return the UA default color scheme" (light); "If preference
-     is no preference, return the first supported color scheme in support"; "If preference's color scheme is in support and supported by the UA, return that
+GMARK_CSS_Color_Scheme css_env_scheme_preference(const GMARK_CSS_Environment * env) {
+  return env->color_scheme;
+}
+
+/// The used color scheme of an element (Color Adjust 1, 2.3), given the computed `color-scheme` (NULL: the property is not in the registry), the user's preference and the page's
+/// scheme (and whether the page's was the user agent default). `*defaulted` is the annotation "this color scheme was defaulted".
+GMARK_CSS_Color_Scheme css_scheme_resolve(const GMARK_CSS_Value * root, GMARK_CSS_Color_Scheme preference, GMARK_CSS_Color_Scheme page, bool page_defaulted, bool * defaulted) {
+  /* "If support is null, or none of the color schemes in support are supported by the UA, return the UA default color scheme" (light), "and annotate that this color scheme was
+     defaulted"; "If preference is no preference, return the first supported color scheme in support"; "If preference's color scheme is in support and supported by the UA, return that
      color scheme"; "If support is flagged as sole support, return the first supported color scheme in support"; the environment has no overriding
      preference, so: "Otherwise, return the first supported color scheme in support." `normal` is no support of the element's own: "The element color scheme
-     is the same as the page color scheme", and a page whose root declares none has a null support, which is the UA default, light, whatever the
-     preference. An element that says `normal` (or names no scheme it can use) below a root that declares one has the page's scheme: Color Adjust 1, "The element
-     color scheme is the same as the page color scheme" for `normal`; the page's is the root's used scheme, which every style of a chain carries (css_root_info), or the
+     is the same as the page color scheme" (and "noting whether the color scheme was defaulted"), and a page whose root declares none has a null support, which is the UA
+     default, light, whatever the preference. An element that says `normal` (or names no scheme it can use) below a root that declares one has the page's scheme: Color Adjust 1,
+     "The element color scheme is the same as the page color scheme" for `normal`; the page's is the root's used scheme, which every style of a chain carries (css_root_info), or the
      one the caller gives for a subtree computed without its ancestors (GMARK_CSS_Compute_Options::root_scheme). */
-  if (st->force_scheme) {
-    return st->force_scheme == 1 ? GMARK_CSS_SCHEME_LIGHT : GMARK_CSS_SCHEME_DARK;
-  }
-  const GMARK_CSS_Compute_Context * cc = st->cc;
-  const GMARK_CSS_Color_Scheme preference = st->env->color_scheme;
-  const GMARK_CSS_Property_Id id = cc->pid[CSS_P_COLOR_SCHEME];
-  if (!id) {
-    return preference;
-  }
-  const GMARK_CSS_Value_Set * set = css_st_get(st, id);
-  const GMARK_CSS_Value * root = set ? gmark_css_value_set_root(set) : NULL;
+  *defaulted = false;
   if (!root || word_is(root, "normal")) {
-    return page_scheme(st);
+    *defaulted = page_defaulted;
+    return page;
   }
   const GMARK_CSS_Value * leaves[64];
   size_t n = 0;
@@ -749,10 +748,39 @@ GMARK_CSS_Color_Scheme css_st_used_scheme(css_state * st) {
     has_dark = has_dark || dark;
   }
   if (!have_first) {
-    return page_scheme(st);
+    *defaulted = page_defaulted;
+    return page;
   }
   if ((preference == GMARK_CSS_SCHEME_LIGHT && has_light) || (preference == GMARK_CSS_SCHEME_DARK && has_dark)) {
     return preference;
   }
   return first;
+}
+
+static GMARK_CSS_Color_Scheme used_scheme_of(css_state * st, bool * defaulted) {
+  *defaulted = false;
+  if (st->force_scheme) {
+    return st->force_scheme == 1 ? GMARK_CSS_SCHEME_LIGHT : GMARK_CSS_SCHEME_DARK;
+  }
+  const GMARK_CSS_Compute_Context * cc = st->cc;
+  const GMARK_CSS_Color_Scheme preference = css_env_scheme_preference(st->env);
+  const GMARK_CSS_Property_Id id = cc->pid[CSS_P_COLOR_SCHEME];
+  if (!id) {
+    return preference;
+  }
+  const GMARK_CSS_Value_Set * set = css_st_get(st, id);
+  bool page_defaulted;
+  const GMARK_CSS_Color_Scheme page = page_scheme(st, &page_defaulted);
+  return css_scheme_resolve(set ? gmark_css_value_set_root(set) : NULL, preference, page, page_defaulted, defaulted);
+}
+
+GMARK_CSS_Color_Scheme css_st_used_scheme(css_state * st) {
+  bool defaulted;
+  return used_scheme_of(st, &defaulted);
+}
+
+bool css_st_scheme_defaulted(css_state * st) {
+  bool defaulted;
+  (void)used_scheme_of(st, &defaulted);
+  return defaulted;
 }

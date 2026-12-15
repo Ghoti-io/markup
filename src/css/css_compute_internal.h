@@ -235,6 +235,7 @@ typedef struct {
   uint16_t font_assumed;        ///< Behind the rest of what a metric of its font is asked with (family, weight, width, style, flow).
   uint16_t line_height_assumed; ///< Behind its line-height.
   GMARK_CSS_Color_Scheme scheme; ///< The page's used color scheme: the root's own, which an element that says `normal` uses.
+  bool scheme_defaulted;         ///< The page's color scheme was the user agent default (Color Adjust 1: the annotation that the scheme was "defaulted").
 } css_root_info;
 
 /// A diagnostic a style keeps (css_style.h): its name is copied.
@@ -443,6 +444,12 @@ const GMARK_CSS_Value_Set * css_st_get(css_state * st, GMARK_CSS_Property_Id id)
 
 /// The color scheme the element uses (CSS Color Adjust 1, 2.3 "To determine the used color scheme"): its computed `color-scheme` and the environment's preference.
 GMARK_CSS_Color_Scheme css_st_used_scheme(css_state * st);
+/// Whether the used scheme of the style being computed is the user agent default (Color Adjust 1, 2.3: "annotate that this color scheme was defaulted").
+bool css_st_scheme_defaulted(css_state * st);
+/// The user's preference of the environment: its `color_scheme`.
+GMARK_INTERNAL_API GMARK_CSS_Color_Scheme css_env_scheme_preference(const GMARK_CSS_Environment * env);
+/// The used color scheme as a function of the computed `color-scheme` (NULL for none), the preference, and the page's scheme.
+GMARK_INTERNAL_API GMARK_CSS_Color_Scheme css_scheme_resolve(const GMARK_CSS_Value * root, GMARK_CSS_Color_Scheme preference, GMARK_CSS_Color_Scheme page, bool page_defaulted, bool * defaulted);
 /// What `st`'s element and environment say to the computing of a color (css_color_compute()): the used color scheme, the system colors and their palette. `cx->user` becomes `st`.
 void css_st_color_environment(css_state * st, css_color_ctx * cx);
 /// A computed value that is one keyword (css_compute_algo.c).
