@@ -49,6 +49,9 @@ make -j${JOBS_MAKE:-8} PREFIX="$PREFIX" $extra $tgt > "$R/logs/build-$MODE.log" 
 export GMARK_TEST_FULL=1
 # the one test that reads a clock (testEncodingFuzzSeeds) is told how slow the checker is
 [ "$MODE" = valgrind ] && export GMARK_TEST_SLOWDOWN=${GMARK_TEST_SLOWDOWN:-200}
+# the seed replays bound their processor time by the same factors as the Makefile's sanitizer targets (the tree scope replay takes 92 seconds under ThreadSanitizer against a bound of 60)
+[ "$MODE" = asan ] && export GMARK_TEST_SLOWDOWN=${GMARK_TEST_SLOWDOWN:-8}
+[ "$MODE" = tsan ] && export GMARK_TEST_SLOWDOWN=${GMARK_TEST_SLOWDOWN:-30}
 echo "$MODE, $(echo "$sel" | wc -w) programs, GMARK_TEST_FULL=1"
 fails=""; ok=0
 for n in $sel; do
