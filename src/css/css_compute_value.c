@@ -319,6 +319,20 @@ static bool env_system_palette(const GMARK_CSS_Environment * env) {
 
 /// A system color the document sets (the `link`, `vlink` and `alink` of an HTML `body`), else the caller's answer.
 static bool resolve_for(css_state * st, const GMARK_CSS_Color * c, GMARK_CSS_Color_Scheme scheme, double rgba[4]) {
+  const GMARK_CSS_Forced_Colors forced = css_env_forced_colors(st->env);
+  if ((forced == GMARK_CSS_FORCED_COLORS_LIGHT || forced == GMARK_CSS_FORCED_COLORS_DARK) && c->kind == GMARK_CSS_COLOR_KEYWORD &&
+      (c->keyword == GMARK_CSS_COLOR_KW_SYSTEM || c->keyword == GMARK_CSS_COLOR_KW_DEPRECATED)) {
+    /* an emulated forced colors theme: its palette is the one the system colors have, "the user agent should bypass the above operating system color themes" (Color Adjust 1), and a
+       document's own link colors are author colors that forced colors mode overrides */
+    int rgb[3];
+    if (css_color_forced_default(c->name.data, c->name.length, forced == GMARK_CSS_FORCED_COLORS_DARK, rgb)) {
+      for (int k = 0; k < 3; k++) {
+        rgba[k] = rgb[k];
+      }
+      rgba[3] = 1.0;
+      return true;
+    }
+  }
   if (c->kind == GMARK_CSS_COLOR_KEYWORD && (c->keyword == GMARK_CSS_COLOR_KW_SYSTEM || c->keyword == GMARK_CSS_COLOR_KW_DEPRECATED) &&
       css_html_link_color(&st->cc->link_colors, c->name.data, c->name.length, rgba)) {
     return true;

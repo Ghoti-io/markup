@@ -135,6 +135,7 @@ enum {
   CSS_P_FONT_WIDTH, CSS_P_FONT_SIZE, CSS_P_FONT_SIZE_ADJUST, CSS_P_LINE_HEIGHT, CSS_P_FLOAT, CSS_P_POSITION, CSS_P_DISPLAY,
   CSS_P_COLOR, CSS_P_MATH_DEPTH, CSS_P_MATH_STYLE, CSS_P_TEXT_ALIGN_ALL, CSS_P_ALL, CSS_P_UNICODE_BIDI, CSS_P_COLOR_SCHEME, CSS_P_CUSTOM, CSS_P_OVERFLOW_X, CSS_P_OVERFLOW_Y,
   CSS_P_ANIMATION_NAME, CSS_P_CONTENT, CSS_P_BOX_ORIENT, CSS_P_CONTINUE, CSS_P_LIST_STYLE_POSITION, CSS_P_ZOOM, CSS_P_RUBY_POSITION, CSS_P_OVERLAY,
+  CSS_P_FORCED_COLOR_ADJUST, CSS_P_TEXT_SHADOW, CSS_P_BACKGROUND_IMAGE, CSS_P_SCROLLBAR_COLOR, CSS_P_ACCENT_COLOR, CSS_P_FONT_VARIANT_EMOJI,
   CSS_P_COUNT
 };
 
@@ -236,6 +237,7 @@ typedef struct {
   uint16_t line_height_assumed; ///< Behind its line-height.
   GMARK_CSS_Color_Scheme scheme; ///< The page's used color scheme: the root's own, which an element that says `normal` uses.
   bool scheme_defaulted;         ///< The page's color scheme was the user agent default (Color Adjust 1: the annotation that the scheme was "defaulted").
+  uint8_t forced_colors;         ///< The environment's forced colors mode (GMARK_CSS_Forced_Colors) the style was computed in.
 } css_root_info;
 
 /// A diagnostic a style keeps (css_style.h): its name is copied.
@@ -277,6 +279,7 @@ struct GMARK_CSS_Computed_Style {
   uint16_t used_color_assumed;         ///< Those behind `used_color`.
   uint16_t custom_absent_assumed;      ///< Those that may have left a custom property of this style or of an ancestor with no value.
   bool custom_marked;                  ///< A custom property of this style or of an ancestor may carry a mark (the values carry their own): false means none does.
+  bool forced_adjusted;                ///< Forced colors mode adjusts the element: the environment is in it and the computed `forced-color-adjust` is `auto` (set when `color` is computed).
   GMARK_CSS_Value_Set * used_color;    ///< The used value of `color` (retained): the computed value of it, or, where that is the keyword `currentcolor`, the used value the parent's style has (the initial value at the root, the originating element's for a highlight that inherited the keyword). Set once `color` is computed; never the keyword.
   GMARK_CSS_Value_Set * static_display; ///< The `display` the box would have with `position: static` and `float: none` (retained), where that is not its computed `display`; NULL otherwise (gmark_css_computed_static_display(), css_compute_algo.c).
   GMARK_CSS_Value_Set * hl_color;      ///< A highlight's own `color` as it was specified, when that is a color that holds `currentcolor` inside a function (a mix, a relative color, `light-dark()`) and the style has already resolved it against its originating element: the highlights below inherit this one and resolve it against their own (css_style.c, highlight_inherit()). NULL for every other style.
@@ -447,11 +450,17 @@ GMARK_CSS_Color_Scheme css_st_used_scheme(css_state * st);
 /// Whether the used scheme of the style being computed is the user agent default (Color Adjust 1, 2.3: "annotate that this color scheme was defaulted").
 bool css_st_scheme_defaulted(css_state * st);
 /// The user's preference of the environment: its `color_scheme`.
+/// The environment's forced colors mode (none for an environment too short to have the field).
+GMARK_INTERNAL_API GMARK_CSS_Forced_Colors css_env_forced_colors(const GMARK_CSS_Environment * env);
 GMARK_INTERNAL_API GMARK_CSS_Color_Scheme css_env_scheme_preference(const GMARK_CSS_Environment * env);
 /// The used color scheme as a function of the computed `color-scheme` (NULL for none), the preference, and the page's scheme.
 GMARK_INTERNAL_API GMARK_CSS_Color_Scheme css_scheme_resolve(const GMARK_CSS_Value * root, GMARK_CSS_Color_Scheme preference, GMARK_CSS_Color_Scheme page, bool page_defaulted, bool * defaulted);
 /// What `st`'s element and environment say to the computing of a color (css_color_compute()): the used color scheme, the system colors and their palette. `cx->user` becomes `st`.
 void css_st_color_environment(css_state * st, css_color_ctx * cx);
+/// A computed value of two keywords, `a b` (css_compute_algo.c).
+GMARK_CSS_Status css_algo_emit_keyword_pair(css_state * st, const char * a, const char * b, GMARK_CSS_Value_Set ** out);
+/// Whether a computed value has a `url()` anywhere in it.
+bool css_value_has_url(const GMARK_CSS_Value * v);
 /// A computed value that is one keyword (css_compute_algo.c).
 GMARK_CSS_Status css_algo_emit_keyword(css_state * st, const char * word, GMARK_CSS_Value_Set ** out);
 

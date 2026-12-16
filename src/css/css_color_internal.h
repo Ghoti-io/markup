@@ -78,6 +78,8 @@ GMARK_CSS_Status css_color_serialize_to(const GMARK_CSS_Color * color, const GMA
 bool css_color_named_lookup(const char * name, size_t length, uint32_t * rgb, const char ** canonical);
 /// The default palette color (light, or dark for a dark color scheme) of a system or deprecated system color given in lower case (see css_color_names.c): r, g, b in 0 to 255; false for any other word.
 bool css_color_system_default(const char * lower, size_t length, bool dark, int rgb[3]);
+/// The system color of a forced colors mode emulation palette (Color Adjust 1: light or dark): false for a name the draft gives no value (`mark`, `marktext`) and for a name that is no system color.
+bool css_color_forced_default(const char * lower, size_t length, bool dark, int rgb[3]);
 /// 1 for a system color, 2 for a deprecated one, 0 for neither; `lower` (of `cap` bytes) receives the keyword in lower case.
 int css_color_system_lookup(const char * name, size_t length, char * lower, size_t cap);
 

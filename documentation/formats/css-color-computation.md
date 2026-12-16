@@ -77,3 +77,20 @@ asking about the lightness; this asks first, which changes no result except that
 `gmark_css_color_value_mix()` mixes two colors at a fraction in an interpolation space with a hue method (premultiplied, a missing component taking the other color's value, the hue
 fixed up by the method): the mix of `color-mix()`, at any share, and so the subdivision of a gradient between two stops. The browsers clip an out-of-gamut color when they paint it
 (they do not map it); mapping is therefore the library's choice of the algorithm the draft names, and a painter that wants the browsers' pixels asks for no gamut.
+
+## Forced colors mode
+
+`GMARK_CSS_Environment::forced_colors` says whether the user agent is in forced colors mode (CSS Color Adjust 1) and with whose palette: the caller's (`resolve_color`, or the default
+palette), or the draft's emulation palette of the `light` or the `dark` theme, which gives every system color it lists its value in place of both, and the scheme preference its scheme.
+On an element whose `forced-color-adjust` computes to `auto`, `text-shadow` and each longhand of `box-shadow` compute to `none` (the pinned Backgrounds 4 makes `box-shadow` a
+shorthand, so that is the initial value of each longhand), `background-image` to `none` unless the value holds a `url()`, `color-scheme` to `light dark`, `scrollbar-color` and
+`accent-color` to `auto`, and `font-variant-emoji` to `text` where it was `normal` or `unicode`. `none` leaves an element alone; `preserve-parent-color` does too, except that an
+inherited `color` computes to the parent's used color. The HTML user agent sheet carries the draft's SVG rules (`svg|svg` is `preserve-parent-color`, `svg|foreignObject` is `auto`).
+
+The colors themselves are **not** computed differently: the draft keeps a computed `color-mix()` of system colors as it is and forces the used value. That is a step of painting, so
+`gmark_css_computed_forced_colors()`, `gmark_css_computed_forced_color()` and `gmark_css_computed_forced_backplate()` (`css_forced_colors.h`) say what it is: the forced `color` is the
+user agent's (the computed `color` of a style of its own declarations, else `CanvasText`), the forced `background-color` is its pair in the system color pairings with the alpha the author
+wrote, and every other color property is the user agent's own value or the forced `color`. `gmark_css_computed_used_color()` of an adjusted element is already its forced `color`. A
+system color that the environment turned into an `rgb()` cannot be told from any other color, and is forced like one. Chromium and Firefox report the forced colors from `getComputedStyle()`
+instead, and neither forces `fill`, `stroke`, `stop-color`, `flood-color` or `lighting-color`; the library follows the draft, and each of the three is one function call from the other.
+

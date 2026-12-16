@@ -52,6 +52,7 @@
 #include <ghoti.io/markup/css/css_color.h>
 #include <ghoti.io/markup/css/css_color_convert.h>
 #include <ghoti.io/markup/css/css_computed.h>
+#include <ghoti.io/markup/css/css_forced_colors.h>
 #include <ghoti.io/markup/css/css_condition.h>
 #include <ghoti.io/markup/css/css_container.h>
 #include <ghoti.io/markup/css/css_core.h>

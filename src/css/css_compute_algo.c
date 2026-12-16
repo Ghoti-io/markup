@@ -74,6 +74,39 @@ static GMARK_CSS_Status ab_close(ab * a, const GMARK_CSS_Value * root, const GMA
   return *out ? GMARK_CSS_OK : css_st_fail(a->st, GMARK_CSS_E_OOM, NULL, NULL);
 }
 
+/// A set holding the two keywords `a b`.
+GMARK_CSS_Status css_algo_emit_keyword_pair(css_state * st, const char * a, const char * b, GMARK_CSS_Value_Set ** out) {
+  ab ab_;
+  GMARK_CSS_Status s = ab_open(&ab_, st);
+  if (s != GMARK_CSS_OK) {
+    return s;
+  }
+  GMARK_CSS_Value * kids = css_vb_values(&ab_.vb, 2);
+  GMARK_CSS_Value * root = css_vb_value(&ab_.vb);
+  if (kids && root) {
+    css_v_keyword(&ab_.vb, &kids[0], a);
+    css_v_keyword(&ab_.vb, &kids[1], b);
+    css_v_list(root, kids, 2, GMARK_CSS_SEP_SPACE);
+  }
+  return ab_close(&ab_, root, NULL, NULL, out);
+}
+
+bool css_value_has_url(const GMARK_CSS_Value * v) {
+  if (!v) {
+    return false;
+  }
+  if (v->kind == GMARK_CSS_VAL_URL || (v->kind == GMARK_CSS_VAL_FUNCTION && v->text.data && v->text.length >= 3 && (v->text.data[0] | 0x20) == 'u' &&
+      (v->text.data[1] | 0x20) == 'r' && (v->text.data[2] | 0x20) == 'l' && v->text.length == 3)) {
+    return true;
+  }
+  for (size_t i = 0; i < v->child_count; i++) {
+    if (css_value_has_url(&v->children[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static GMARK_CSS_Status bytype(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   return css_cv_by_type(st, src, id, out);
 }

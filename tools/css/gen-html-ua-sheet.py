@@ -103,6 +103,7 @@ UA_SHEET_LINE = re.compile(
 REWRITES = {
     "css-ui-4.bs": (("button, meter, progress, select", "html|button, html|meter, html|progress, html|select"),),
     "css-writing-modes-4.bs": (('@namespace svg "http://www.w3.org/2000/svg";\n', ""),),
+    "css-color-adjust-1.bs": (('@namespace "http://www.w3.org/2000/svg";\n', ""),),
     # the last selector list of the draft ends in a comma, which would make it no rule
     "css-ruby-1.bs": (
         ("ruby { display: ruby; }", "html|ruby { display: ruby; }"),

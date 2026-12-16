@@ -694,8 +694,21 @@ static GMARK_CSS_Color_Scheme page_scheme(css_state * st, bool * defaulted) {
   return st->cc->options.has_root_scheme ? st->cc->options.root_scheme : GMARK_CSS_SCHEME_LIGHT;
 }
 
+GMARK_CSS_Forced_Colors css_env_forced_colors(const GMARK_CSS_Environment * env) {
+  if (!env || env->size < offsetof(GMARK_CSS_Environment, forced_colors) + sizeof env->forced_colors) {
+    return GMARK_CSS_FORCED_COLORS_NONE;   /* the field is appended: an environment of a caller built before it has none */
+  }
+  return env->forced_colors;
+}
+
+/* Color Adjust 1, "Forced Colors Mode": a user agent that emulates a theme "must match the appropriate value of the prefers-color-scheme media query and express a corresponding user
+   preference for color-scheme" when its Canvas is clearly dark or light, which the two themes' are (black, white). */
 GMARK_CSS_Color_Scheme css_env_scheme_preference(const GMARK_CSS_Environment * env) {
-  return env->color_scheme;
+  switch (css_env_forced_colors(env)) {
+  case GMARK_CSS_FORCED_COLORS_LIGHT: return GMARK_CSS_SCHEME_LIGHT;
+  case GMARK_CSS_FORCED_COLORS_DARK: return GMARK_CSS_SCHEME_DARK;
+  default: return env->color_scheme;
+  }
 }
 
 /// The used color scheme of an element (Color Adjust 1, 2.3), given the computed `color-scheme` (NULL: the property is not in the registry), the user's preference and the page's

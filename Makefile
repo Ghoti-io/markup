@@ -920,7 +920,7 @@ $(foreach pair,$(TEST_PAIRS),$(eval $(call tsan-test-executable-rule,$(word 1,$(
 .PHONY: conformance-all conformance-xml conformance-html-tokenizer conformance-html-tree conformance-html-encoding conformance-html-tree-asan conformance-html-serializer conformance-html-serializer-asan conformance-css-syntax conformance-css-values conformance-css-property conformance-css-variables conformance-css-mixins conformance-css-computed conformance-css-selectors conformance-css-cssom conformance-css-compat conformance-css-atrules conformance-css-counter-text conformance-css-conditions conformance-css-selector-queries check-conformance-vectors
 .PHONY: check-html-tables check-xhtml-test-data check-foreign-tables check-encoding-tables check-encoding-transcription check-html-quadratic check-html-quadratic-plants check-html-quadratic-instructions check-xml-fuzz-plants check-html-fuzz-plants check-css-fuzz-plants check-encoding-fuzz-plants check-tree-fuzz-plants check-encoding-unit-plants
 .PHONY: check-flag-stamp check-css-numbers check-css-libm check-css-tables check-css-package check-css-grammars check-css-depth check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-css-compute-plants check-css-html-ua-plants check-tree-stamp-plants check-css-depth-plants check-css-length-audit check-css-length-plants check-css-pseudo-applies-to check-css-color-cross check-css-presentation check-css-html-ua check-css-html-hints check-css-mathml-hints check-css-html-hints-plants check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-counter-styles check-css-registry-plants check-css-table-objects check-css-registry-controls check-css-grammar-plants check-cssom check-cssom-plants check-cssom-eval check-css-script-plants check-css-page-oracle
-.PHONY: oracle-images oracle-version oracle-clean check-xml-oracle check-html-oracle check-css-oracle check-css-property-oracle check-css-style-oracle check-css-sheet-oracle check-css-cond-oracle check-css-rule-oracle check-css-ruleops-oracle check-css-cssom-oracle check-html-serialize-oracle check-html-sniff-oracle check-html-pipeline-oracle check-html-sanitizer-oracle check-encoding-oracle testHtmlSanitize
+.PHONY: oracle-images oracle-version oracle-clean check-xml-oracle check-html-oracle check-css-oracle check-css-property-oracle check-css-style-oracle check-css-forced-oracle check-css-sheet-oracle check-css-cond-oracle check-css-rule-oracle check-css-ruleops-oracle check-css-cssom-oracle check-html-serialize-oracle check-html-sniff-oracle check-html-pipeline-oracle check-html-sanitizer-oracle check-encoding-oracle testHtmlSanitize
 # Release build commands
 .PHONY: all install test test-quiet test-valgrind test-valgrind-quiet test-watch uninstall watch
 # Debug build commands
@@ -3169,6 +3169,12 @@ check-css-style-oracle: $(CONFORMANCE_LIB)
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/wpt/css/support,tools/css/fetch.sh); \
 	$(ORACLE_ENV) $(CONFORMANCE_ENV) $(CSS_STYLE_ORACLE_CEILING) tools/oracle/run-css-style-oracle.sh && \
 	$(ORACLE_ENV) $(CONFORMANCE_ENV) $(CSS_STYLE_ORACLE_CEILING) tools/oracle/run-css-style-oracle.sh --controls
+
+check-css-forced-oracle: ## Ask Chromium, with forced colors mode emulated, for the computed styles that tools/oracle/css_forced_cases.tsv records, and fail if its answers are not the record's
+# Not one of the gates of `make test`: it needs a container engine. tests/unit/test_css_forced_colors_oracle.cpp holds the library to the same rows.
+check-css-forced-oracle:
+	@$(REQUIRE_PYTHON3); \
+	$(ORACLE_ENV) python3 tools/oracle/css_forced_record.py --check
 
 check-css-sheet-oracle: ## Compare style sheets, selectors and shadow trees against Chromium, Firefox and the Servo selectors crate, and show the gate fails when it should
 # tools/oracle/run-css-sheet-oracle.sh (its header says what is compared; tools/oracle/css_sheet_diff.py says what a divergence is, tools/oracle/css_sheet_divergences.txt lists

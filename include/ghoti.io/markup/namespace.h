@@ -1788,6 +1788,13 @@
 #define gmark_css_color_value_convert GHOTIIO_MARKUP(gmark_css_color_value_convert)
 #define gmark_css_color_to_rgba GHOTIIO_MARKUP(gmark_css_color_to_rgba)
 #define gmark_css_color_value_mix GHOTIIO_MARKUP(gmark_css_color_value_mix)
+#define GMARK_CSS_Forced_Colors GHOTIIO_MARKUP(GMARK_CSS_Forced_Colors)
+#define GMARK_CSS_Forced_Color GHOTIIO_MARKUP(GMARK_CSS_Forced_Color)
+#define gmark_css_computed_forced_colors GHOTIIO_MARKUP(gmark_css_computed_forced_colors)
+#define gmark_css_computed_forced_color GHOTIIO_MARKUP(gmark_css_computed_forced_color)
+#define gmark_css_computed_forced_backplate GHOTIIO_MARKUP(gmark_css_computed_forced_backplate)
+#define gmark_css_forced_system_color_pair GHOTIIO_MARKUP(gmark_css_forced_system_color_pair)
+#define gmark_css_forced_system_color GHOTIIO_MARKUP(gmark_css_forced_system_color)
 /// @endcond
 
 #endif // GHOTI_IO_GMARK_NAMESPACE_H

@@ -1,0 +1,29 @@
+# Computed values in forced colors mode, this library's and Chromium's (tools/oracle/css_forced_record.py asks Chromium, whose `forced-colors: active` emulation has the palette of
+# Color Adjust 1's emulation palette for the light theme; tests/unit/test_css_forced_colors_oracle.cpp holds `ours` to the library). Columns, tab separated: id (one element, in a
+# wrapper that has the parent's declarations), the parent's declarations, the element's, the property, ours, chromium, and `=` where the two agree, `!` where they differ.
+# The `!` rows: the draft keeps the computed value of a color and forces its used value (Color Adjust 1, "Properties Affected by Forced Colors Mode"); Chromium reports the forced
+# color from getComputedStyle().
+auto1		text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	text-shadow	none	none	=
+auto1		text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	background-image	none	none	=
+auto1		text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	accent-color	auto	auto	=
+auto1		text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	scrollbar-color	auto	auto	=
+auto1		text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	color-scheme	light dark	light dark	=
+auto1		text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	font-variant-emoji	emoji	emoji	=
+auto2			font-variant-emoji	text	text	=
+auto2			color-scheme	light dark	light dark	=
+auto2			forced-color-adjust	auto	auto	=
+none1		forced-color-adjust: none; text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	accent-color	rgb(255, 192, 203)	rgb(255, 192, 203)	=
+none1		forced-color-adjust: none; text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	scrollbar-color	rgb(255, 0, 0) rgb(0, 0, 255)	rgb(255, 0, 0) rgb(0, 0, 255)	=
+none1		forced-color-adjust: none; text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	color-scheme	dark	dark	=
+none1		forced-color-adjust: none; text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	background-image	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))	linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))	=
+none1		forced-color-adjust: none; text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	forced-color-adjust	none	none	=
+none1		forced-color-adjust: none; text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	font-variant-emoji	emoji	emoji	=
+url1		background-image: url(data:image/gif,x), linear-gradient(red, blue)	background-image	url("data:image/gif,x"), linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))	url("data:image/gif,x"), linear-gradient(rgb(255, 0, 0), rgb(0, 0, 255))	=
+pp1	color: red	forced-color-adjust: preserve-parent-color	color	rgb(0, 0, 0)	rgb(0, 0, 0)	=
+pp1	color: red	forced-color-adjust: preserve-parent-color	forced-color-adjust	preserve-parent-color	preserve-parent-color	=
+pp2	color: red	forced-color-adjust: preserve-parent-color; color: blue	color	rgb(0, 0, 255)	rgb(0, 0, 255)	=
+pp3		forced-color-adjust: preserve-parent-color; text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	accent-color	rgb(255, 192, 203)	rgb(255, 192, 203)	=
+pp3		forced-color-adjust: preserve-parent-color; text-shadow: 1px 1px red; background-image: linear-gradient(red, blue); accent-color: pink; scrollbar-color: red blue; color-scheme: dark; font-variant-emoji: emoji	color-scheme	dark	dark	=
+cm1		color: color-mix(in srgb, CanvasText, Canvas)	color	color(srgb 0.5 0.5 0.5)	rgb(0, 0, 0)	!
+col1		color: red; background-color: rgba(0, 0, 255, 0.5)	color	rgb(255, 0, 0)	rgb(0, 0, 0)	!
+col1		color: red; background-color: rgba(0, 0, 255, 0.5)	background-color	rgba(0, 0, 255, 0.5)	rgba(255, 255, 255, 0.5)	!

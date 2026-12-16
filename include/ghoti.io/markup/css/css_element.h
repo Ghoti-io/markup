@@ -629,6 +629,25 @@ typedef struct {
 } GMARK_CSS_System_Font_Description;
 
 /**
+ * @brief Forced colors mode (CSS Color Adjust 1, "Forced Colors Mode"): whether the user agent enforces a color palette on the page, and which.
+ *
+ * In forced colors mode the colors of an element whose `forced-color-adjust` is `auto` are adjusted (css_forced_colors.h): the computed values of the properties the draft lists
+ * (`box-shadow`, `text-shadow`, `background-image`, `color-scheme`, `scrollbar-color`, `accent-color`, `font-variant-emoji`) change, and the used values of the color properties are
+ * forced to system colors, which gmark_css_computed_forced_color() answers.
+ */
+typedef enum {
+  GMARK_CSS_FORCED_COLORS_NONE = 0, ///< Not in forced colors mode.
+  /** In forced colors mode, with the system colors the caller gives (`resolve_color`, or the library's default palette when `system_color_palette` is set): the platform's own palette. The
+   *  scheme preference (`color_scheme`) is the caller's: it should be the one the draft derives from the lightness of the palette's `Canvas` (below 33% dark, above 67% light). */
+  GMARK_CSS_FORCED_COLORS_PALETTE,
+  /** In forced colors mode as the draft's emulation of the `light` theme (`ForcedColorsModeAutomationTheme`): the palette is the draft's, every system color it lists answers with it in place
+   *  of `resolve_color` and of the default palette, and the scheme preference is `light`. */
+  GMARK_CSS_FORCED_COLORS_LIGHT,
+  /** As GMARK_CSS_FORCED_COLORS_LIGHT, for the `dark` theme: the scheme preference is `dark`. */
+  GMARK_CSS_FORCED_COLORS_DARK
+} GMARK_CSS_Forced_Colors;
+
+/**
  * @struct GMARK_CSS_Environment
  * @brief What a style depends on that no document says. Initialize it with gmark_css_environment_default(), then set what differs.
  *
@@ -712,6 +731,9 @@ typedef struct {
    *  gives), and the computed `font-size` is marked GMARK_CSS_ASSUMED_MATH (css_computed.h), as the values made from it are. A negative constant is GMARK_CSS_E_UNSUPPORTED naming
    *  the callback. A CSSOM document keeps the styles it computed: call gmark_cssom_document_environment_changed() when the answer changes. Appended after the fields above. */
   bool (*math_constants)(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Math_Constants * out);
+  /** Whether the user agent is in forced colors mode, and with whose palette (GMARK_CSS_Forced_Colors). Default GMARK_CSS_FORCED_COLORS_NONE. Changes the computed values of an element whose `forced-color-adjust` is
+   *  `auto` (css_forced_colors.h lists them), the system colors of a theme, and the scheme preference of a theme (`color_scheme` is then ignored). Appended after the fields above. */
+  GMARK_CSS_Forced_Colors forced_colors;
 } GMARK_CSS_Environment;
 
 /** The size of GMARK_CSS_Environment through its `resolve_url` field, which is the one a caller who sets that field has. */

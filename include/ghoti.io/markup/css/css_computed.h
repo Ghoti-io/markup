@@ -449,6 +449,7 @@ typedef struct {
  * - `color-scheme: normal`, or a list that names neither `light` nor `dark`: the element's scheme is the page's (and is `defaulted` if the page's is).
  * - A list that names `light` or `dark`: the preference if the list names it, else the first of `light` and `dark` the list names (`only` forbids overriding and the
  *   preference has no override here, so it changes nothing).
+ * - In forced colors mode (css_forced_colors.h) an element that is adjusted has `color-scheme: light dark`, so its scheme is the preference, which a theme of the environment sets.
  * - The page color scheme is the root element's used scheme (the same algorithm over the root's `color-scheme`, a root that says `normal` being the user agent default,
  *   light and `defaulted`, whatever the preference), or, for a subtree computed without its ancestors, GMARK_CSS_Compute_Options::root_scheme (not `defaulted`; a subtree
  *   with no `root_scheme` takes the default, light and `defaulted`).

@@ -604,6 +604,31 @@ void css_style_set_used_color(GMARK_CSS_Computed_Style * style, const GMARK_CSS_
 
 static GMARK_CSS_Status initial_value(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set ** out);
 
+/// Whether the computed forced colors mode adjusts the element (Color Adjust 1, "Opting Out of a Forced Color Palette"): `*mode` is 0 when it does not (the environment is not in the mode, or
+/// `forced-color-adjust` is `none`), 1 for `auto`, and 2 for `preserve-parent-color`.
+static GMARK_CSS_Status forced_mode_of(css_state * st, int * mode) {
+  *mode = 0;
+  const GMARK_CSS_Property_Id fca = st->cc->pid[CSS_P_FORCED_COLOR_ADJUST];
+  if (css_env_forced_colors(st->env) == GMARK_CSS_FORCED_COLORS_NONE || !fca) {
+    return GMARK_CSS_OK;
+  }
+  bool cycle = false;
+  const GMARK_CSS_Status status = css_st_ensure(st, fca, &cycle);
+  if (status != GMARK_CSS_OK || cycle || !st->style->vals[fca - 1]) {
+    return status;
+  }
+  const GMARK_CSS_Value * v = gmark_css_value_set_root(st->style->vals[fca - 1]);
+  *mode = css_val_is_keyword(v, "none") ? 0 : css_val_is_keyword(v, "preserve-parent-color") ? 2 : 1;
+  return GMARK_CSS_OK;
+}
+
+/// Whether a computed `<color>` is a system color, which forced colors mode leaves alone ("if its computed value is a color other than a system color, its used value is instead forced").
+/// A system color the environment resolved into an `rgb()` (a callback, the default palette, a theme) is no longer told from the color it came to.
+static bool color_is_system(const GMARK_CSS_Value * v) {
+  return v && v->kind == GMARK_CSS_VAL_COLOR && v->color && v->color->kind == GMARK_CSS_COLOR_KEYWORD &&
+      (v->color->keyword == GMARK_CSS_COLOR_KW_SYSTEM || v->color->keyword == GMARK_CSS_COLOR_KW_DEPRECATED);
+}
+
 /// `color` of the style being computed is in: its used value is its computed value, or, for the keyword `currentcolor` ("the used value of currentcolor is the resolved inherited value", Color 4),
 /// the used value of the parent's (the initial value at the root, which is computed for the element when it depends on the element).
 static GMARK_CSS_Status set_used_color(css_state * st) {
@@ -619,6 +644,23 @@ static GMARK_CSS_Status set_used_color(css_state * st) {
     const GMARK_CSS_Status s = initial_value(st, id, &used);
     if (s != GMARK_CSS_OK) {
       return s;
+    }
+  }
+  /* Color Adjust 1, "Properties Affected by Forced Colors Mode": the used value of `color` of an element that forced colors mode adjusts is "forced to a system color" unless its
+     computed value is one already; with no author style sheet that is the initial value, `CanvasText` (the accessors of css_forced_colors.h take the user agent's own colors into account) */
+  int fmode = 0;
+  GMARK_CSS_Status fs = forced_mode_of(st, &fmode);
+  if (fs != GMARK_CSS_OK) {
+    gmark_css_value_set_free(used);
+    return fs;
+  }
+  st->style->forced_adjusted = fmode == 1;
+  if (fmode == 1 && !color_is_system(gmark_css_value_set_root(st->style->vals[id - 1]))) {
+    gmark_css_value_set_free(used);
+    used = NULL;
+    fs = initial_value(st, id, &used);
+    if (fs != GMARK_CSS_OK) {
+      return fs;
     }
   }
   gmark_css_value_set_free(st->style->used_color);
@@ -751,6 +793,8 @@ static const struct { int slot; const char * name; } well_known[] = {
   {CSS_P_ALL, "all"}, {CSS_P_UNICODE_BIDI, "unicode-bidi"}, {CSS_P_COLOR_SCHEME, "color-scheme"}, {CSS_P_CUSTOM, "--*"}, {CSS_P_ANIMATION_NAME, "animation-name"},
   {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"}, {CSS_P_BOX_ORIENT, "-webkit-box-orient"}, {CSS_P_CONTINUE, "continue"},
   {CSS_P_LIST_STYLE_POSITION, "list-style-position"}, {CSS_P_ZOOM, "zoom"}, {CSS_P_RUBY_POSITION, "ruby-position"}, {CSS_P_OVERLAY, "overlay"},
+  {CSS_P_FORCED_COLOR_ADJUST, "forced-color-adjust"}, {CSS_P_TEXT_SHADOW, "text-shadow"}, {CSS_P_BACKGROUND_IMAGE, "background-image"},
+  {CSS_P_SCROLLBAR_COLOR, "scrollbar-color"}, {CSS_P_ACCENT_COLOR, "accent-color"}, {CSS_P_FONT_VARIANT_EMOJI, "font-variant-emoji"},
 };
 
 /// The property of a name, 0 if there is none.
@@ -1443,6 +1487,7 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   }
   s->used_color = gmark_css_value_set_retain(line->used_color);   /* of `color`, an inherited property */
   s->used_color_assumed = line->used_color_assumed;
+  s->forced_adjusted = line->forced_adjusted;
   *out = s;
   return GMARK_CSS_OK;
 }
@@ -2551,6 +2596,109 @@ static GMARK_CSS_Status force_top_layer_position(css_state * st) {
   return st->status;
 }
 
+/* Color Adjust 1, "Properties Affected by Forced Colors Mode", "Additionally": with `forced-color-adjust: auto` in forced colors mode `box-shadow` and `text-shadow` compute to `none`,
+   `background-image` to `none` "unless the original value contains a url() function", `color-scheme` to `light dark`, `scrollbar-color` and `accent-color` to `auto`, and `font-variant-emoji`
+   `normal` or `unicode` to `text` ("UAs should force any emoji on the page to its monochrome variant"). Called when the property has just been computed. */
+static GMARK_CSS_Status forced_colors_fixup(css_state * st, GMARK_CSS_Property_Id id) {
+  const GMARK_CSS_Compute_Context * cc = st->cc;
+  int which = 0;
+  if (id == cc->pid[CSS_P_TEXT_SHADOW]) {
+    which = 1;
+  }
+  else if (cc->meta[id - 1].name_length > 11 && memcmp(cc->meta[id - 1].name, "box-shadow-", 11) == 0) {
+    which = 6;   /* `box-shadow` is a shorthand of the pinned Backgrounds 4: `none` is the initial value of each of its longhands */
+  }
+  else if (id == cc->pid[CSS_P_BACKGROUND_IMAGE]) {
+    which = 2;
+  }
+  else if (id == cc->pid[CSS_P_COLOR_SCHEME]) {
+    which = 3;
+  }
+  else if (id == cc->pid[CSS_P_SCROLLBAR_COLOR] || id == cc->pid[CSS_P_ACCENT_COLOR]) {
+    which = 4;
+  }
+  else if (id == cc->pid[CSS_P_FONT_VARIANT_EMOJI]) {
+    which = 5;
+  }
+  if (!which || !st->style->vals[id - 1] || css_env_forced_colors(st->env) == GMARK_CSS_FORCED_COLORS_NONE) {
+    return GMARK_CSS_OK;
+  }
+  int mode = 0;
+  GMARK_CSS_Status status = forced_mode_of(st, &mode);
+  if (status != GMARK_CSS_OK || mode != 1) {
+    return status;
+  }
+  const GMARK_CSS_Value * v = gmark_css_value_set_root(st->style->vals[id - 1]);
+  GMARK_CSS_Value_Set * set = NULL;
+  switch (which) {
+  case 1:
+    if (!css_val_is_keyword(v, "none")) {
+      status = css_algo_emit_keyword(st, "none", &set);
+    }
+    break;
+  case 2:
+    if (!css_val_is_keyword(v, "none") && !css_value_has_url(v)) {
+      status = css_algo_emit_keyword(st, "none", &set);
+    }
+    break;
+  case 3:
+    if (!(v && v->kind == GMARK_CSS_VAL_LIST && v->child_count == 2 && css_val_is_keyword(&v->children[0], "light") && css_val_is_keyword(&v->children[1], "dark"))) {
+      status = css_algo_emit_keyword_pair(st, "light", "dark", &set);
+    }
+    break;
+  case 4:
+    if (!css_val_is_keyword(v, "auto")) {
+      status = css_algo_emit_keyword(st, "auto", &set);
+    }
+    break;
+  case 6:
+    status = initial_value(st, id, &set);
+    break;
+  default:
+    if (css_val_is_keyword(v, "normal") || css_val_is_keyword(v, "unicode")) {
+      status = css_algo_emit_keyword(st, "text", &set);
+    }
+    break;
+  }
+  if (status != GMARK_CSS_OK || !set) {
+    return status;
+  }
+  st->assumed = css_style_assumed(st->style, id);
+  set_entry(st, id, set);
+  return st->status;
+}
+
+/* Color Adjust 1, `forced-color-adjust: preserve-parent-color`: "if the color property inherits from its parent ... it computes to the used color of the parent's color property". The used color of a
+   parent that forced colors mode adjusts is the forced one; of any other, its used color. Called when `color` has just been computed. */
+static GMARK_CSS_Status forced_color_preserve(css_state * st) {
+  const GMARK_CSS_Property_Id id = st->cc->pid[CSS_P_COLOR];
+  int mode = 0;
+  GMARK_CSS_Status status = forced_mode_of(st, &mode);
+  if (status != GMARK_CSS_OK || mode != 2 || !st->parent) {
+    return status;
+  }
+  const GMARK_CSS_Value_Set * mine = st->style->vals[id - 1];
+  if (!mine || !(css_value_is_currentcolor(gmark_css_value_set_root(mine)) || mine == st->parent->vals[id - 1])) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Value_Set * set = NULL;
+  if (st->parent->forced_adjusted) {
+    status = initial_value(st, id, &set);
+    if (status != GMARK_CSS_OK) {
+      return status;
+    }
+  }
+  else {
+    set = gmark_css_value_set_retain(css_st_parent_used_color(st));
+  }
+  if (!set) {
+    return GMARK_CSS_OK;
+  }
+  st->assumed = css_style_assumed(st->style, id);
+  set_entry(st, id, set);
+  return st->status;
+}
+
 /// Compute a property (once), with what the others need to be able to be computed after it: the root's font when it is the font size or the line height, the flow
 /// when it completes it. A property whose value reaches itself through a custom property (a registered `<length>` in `em` read by `font-size`) is found by `busy`.
 static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id id) {
@@ -2592,6 +2740,12 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
   }
   if (id == cc->pid[CSS_P_POSITION]) {
     status = force_top_layer_position(st);
+    if (status != GMARK_CSS_OK) {
+      return status;
+    }
+  }
+  if (css_env_forced_colors(st->env) != GMARK_CSS_FORCED_COLORS_NONE) {
+    status = id == cc->pid[CSS_P_COLOR] ? forced_color_preserve(st) : forced_colors_fixup(st, id);
     if (status != GMARK_CSS_OK) {
       return status;
     }
@@ -2851,6 +3005,7 @@ static GMARK_CSS_Status run_pipeline(css_state * st) {
       st->own[it.property - 1] = (uint32_t)(i + 1);
     }
   }
+  style->root.forced_colors = (uint8_t)css_env_forced_colors(st->env);
   if (st->parent) {
     style->root = st->parent->root;
     gmark_css_value_set_retain(style->root.family);

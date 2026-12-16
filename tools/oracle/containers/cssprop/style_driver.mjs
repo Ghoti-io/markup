@@ -20,6 +20,8 @@
 //
 //   style_driver.mjs chromium|firefox [light|dark]     read documents on standard input, write one answer a line
 //   style_driver.mjs chromium|firefox metrics          write the font metrics table of the metrics the differential feeds this library
+//   style_driver.mjs chromium|firefox light-forced|dark-forced   as above with forced colors mode on (Chromium: the emulated `forced-colors: active` media feature, whose
+//                                                       palette is Color Adjust 1's emulation palette; Firefox: its accessibility theme, whose palette is the platform's)
 //
 // One document is a JSON object {"mode": "h"|"x", "text": ..., "queries": [[id, [property, ...]], ...]}: an HTML document or an XML (SVG) one, and for
 // each element with that id the properties to read. One answer is a JSON array of [id, property, value], value being null when the document has no such
@@ -126,6 +128,7 @@ const ENGINES = {
           'network.proxy.ssl_port': 9,
           'remote.log.level': 'Fatal',
           'layout.css.prefers-color-scheme.content-override': scheme === 'dark' ? 0 : 1,
+          ...(process.argv[3] && process.argv[3].endsWith('forced') ? { 'browser.display.document_color_use': 2, 'ui.useAccessibilityTheme': 1 } : {}),
         },
       },
     }),
@@ -205,6 +208,12 @@ class Session {
         params: { features: [{ name: 'prefers-color-scheme', value: 'dark' }] },
       });
     }
+    if (this.engine === 'chromium' && process.argv[3] && process.argv[3].endsWith('forced')) {
+      await http(this.spec.port, 'POST', `/session/${this.id}/goog/cdp/execute`, {
+        cmd: 'Emulation.setEmulatedMedia',
+        params: { features: [{ name: 'forced-colors', value: 'active' }].concat(this.scheme === 'dark' ? [{ name: 'prefers-color-scheme', value: 'dark' }] : []) },
+      });
+    }
     this.ws = new WebSocket(url);
     await new Promise((resolve, reject) => {
       this.ws.once('open', resolve);
@@ -234,7 +243,7 @@ class Session {
     if (this.info.w !== 1280 || this.info.h !== 800 || this.info.dpr !== 1) {
       fail(`the viewport is ${this.info.w}x${this.info.h} at ${this.info.dpr}, not 1280x800 at 1`);
     }
-    if (this.info.dark !== (this.scheme === 'dark')) {
+    if (!(process.argv[3] || '').endsWith('forced') && this.info.dark !== (this.scheme === 'dark')) {
       fail(`the color scheme the browser reports is not ${this.scheme}`);
     }
   }
@@ -331,7 +340,7 @@ async function main() {
   if (!ENGINES[engine]) {
     fail('usage: style_driver.mjs chromium|firefox [light|dark|metrics]');
   }
-  const scheme = mode === 'dark' ? 'dark' : 'light';
+  const scheme = mode.startsWith('dark') ? 'dark' : 'light'; const FORCED = mode.endsWith('forced');
   let session = new Session(engine, scheme);
   await session.start();
   const header = { engine, browser: session.browserVersion, scheme, compat: session.info.compat, ua: session.info.ua, viewport: '1280x800@1', image: version() };

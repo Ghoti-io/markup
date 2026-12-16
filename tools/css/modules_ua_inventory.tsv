@@ -13,6 +13,7 @@ css-ui-4.bs	The following additions are made to the UA stylesheet for HTML:	shee
 css-text-decor-4.bs	The following addition is made to the default UA stylesheet for HTML:	unvetted	`ins, del { text-decoration-skip: none }`, in a section the draft marks as not vetted, with an open issue on `none`: it turns ink skipping off, which no browser does for ins or del
 css-inline-3.bs	UAs must include in their default UA style sheet the following rules:	sheet	initial-letter-align by language
 css-writing-modes-4.bs	SVG UAs must add the following style sheet rules to their default UA stylesheet:	sheet	the writing-mode attribute of SVG
+css-color-adjust-1.bs	UAs are expected to add the following rules to their UA style sheet:	sheet	forced-color-adjust of SVG
 css-transforms-1.bs	as if the user agent style sheet contained:	sheet	transform-origin of SVG elements with no CSS layout box
 css-cascade-5.bs	''display: block'' from the UA style sheet	not-a-rule	an example
 css-cascade-5.bs	<dt><dfn export id='cascade-origin-ua'	not-a-rule	the definition of the origin

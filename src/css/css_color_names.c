@@ -275,7 +275,7 @@ bool css_color_named_lookup(const char * name, size_t length, uint32_t * rgb, co
 /// The default light palette of the system colors, used when the caller gives no `resolve_color` callback or its callback declines (Color 4, 4.1: "For system colors, the computed and used
 /// value is the corresponding color in its color space"; which color that is is the user agent's, and "User agents may ... elect to return fixed values"). Chromium 156 and Firefox 158
 /// answer the same for twelve of them, which are these; for the seven that they answer differently (ButtonBorder, ButtonFace, ActiveText, GrayText, Highlight, SelectedItem and AccentColor)
-/// these are Firefox's, which are opaque. Forced colors are not read: a caller that has them gives a callback.
+/// these are Firefox's, which are opaque. Forced colors are read from the environment's theme (css_color_forced_default()); with the caller's own forced palette a callback gives it.
 static const struct {
   const char * name;
   uint8_t r, g, b;
@@ -361,6 +361,54 @@ bool css_color_system_default(const char * lower, size_t length, bool dark, int 
       rgb[0] = dark ? SYSTEM_DARK[i].r : SYSTEM_LIGHT[i].r;
       rgb[1] = dark ? SYSTEM_DARK[i].g : SYSTEM_LIGHT[i].g;
       rgb[2] = dark ? SYSTEM_DARK[i].b : SYSTEM_LIGHT[i].b;
+      return true;
+    }
+  }
+  return false;
+}
+
+/// The forced colors mode emulation color palettes of Color Adjust 1 ("[=System color=] mappings for light" and "for dark", the palettes a UA acts as if the user had enabled forced colors
+/// mode with, when it emulates one). The draft gives no value for `Mark` and `MarkText`: they are not adjusted, so they are the default palette's.
+static const struct {
+  const char * name;
+  uint8_t light[3], dark[3];
+} FORCED_PALETTE[] = {
+  {"accentcolor", {0xFF, 0xFF, 0xFF}, {0x00, 0x00, 0x00}},
+  {"accentcolortext", {0x00, 0x00, 0x00}, {0xFF, 0xFF, 0xFF}},
+  {"activetext", {0x00, 0x00, 0x9F}, {0xFF, 0xFF, 0x00}},
+  {"buttonborder", {0x00, 0x00, 0x00}, {0x00, 0x00, 0x00}},
+  {"buttonface", {0xFF, 0xFF, 0xFF}, {0x00, 0x00, 0x00}},
+  {"buttontext", {0x00, 0x00, 0x00}, {0xFF, 0xFF, 0xFF}},
+  {"canvas", {0xFF, 0xFF, 0xFF}, {0x00, 0x00, 0x00}},
+  {"canvastext", {0x00, 0x00, 0x00}, {0xFF, 0xFF, 0xFF}},
+  {"field", {0xFF, 0xFF, 0xFF}, {0x00, 0x00, 0x00}},
+  {"fieldtext", {0x00, 0x00, 0x00}, {0xFF, 0xFF, 0xFF}},
+  {"graytext", {0x60, 0x00, 0x00}, {0x3F, 0xF2, 0x3F}},
+  {"highlight", {0x37, 0x00, 0x6E}, {0x1A, 0xEB, 0xFF}},
+  {"highlighttext", {0xFF, 0xFF, 0xFF}, {0x00, 0x00, 0x00}},
+  {"linktext", {0x00, 0x00, 0x9F}, {0xFF, 0xFF, 0x00}},
+  {"selecteditem", {0x37, 0x00, 0x6E}, {0x1A, 0xEB, 0xFF}},
+  {"selecteditemtext", {0xFF, 0xFF, 0xFF}, {0x00, 0x00, 0x00}},
+  {"visitedtext", {0x00, 0x00, 0x9F}, {0xFF, 0xFF, 0x00}},
+};
+
+bool css_color_forced_default(const char * lower, size_t length, bool dark, int rgb[3]) {
+  char word[32];
+  if (length == 0 || length >= sizeof word) {
+    return false;
+  }
+  memcpy(word, lower, length);
+  word[length] = '\0';
+  for (size_t i = 0; i < sizeof DEPRECATED_SAME_AS / sizeof DEPRECATED_SAME_AS[0]; i++) {
+    if (strcmp(word, DEPRECATED_SAME_AS[i].name) == 0) {
+      return css_color_forced_default(DEPRECATED_SAME_AS[i].same_as, strlen(DEPRECATED_SAME_AS[i].same_as), dark, rgb);
+    }
+  }
+  for (size_t i = 0; i < sizeof FORCED_PALETTE / sizeof FORCED_PALETTE[0]; i++) {
+    if (strcmp(word, FORCED_PALETTE[i].name) == 0) {
+      for (int k = 0; k < 3; k++) {
+        rgb[k] = dark ? FORCED_PALETTE[i].dark[k] : FORCED_PALETTE[i].light[k];
+      }
       return true;
     }
   }

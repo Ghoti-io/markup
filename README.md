@@ -135,7 +135,7 @@ other targets. The ones that reach outside this repository:
 | `make conformance-css-syntax` | CSS Syntax against the pinned css-parsing-tests and the WPT `css/css-syntax` tables |
 | `make conformance-css-values`, `-property`, `-variables`, `-mixins`, `-computed`, `-selectors`, `-selector-queries`, `-conditions`, `-atrules`, `-cssom` | The CSS layers against the pinned web-platform-tests pages, every failure listed with its reason, each gate shown to fail |
 | `make check-css-oracle` | CSS Syntax against tinycss2, cssparser and csstree in pinned containers |
-| `make check-css-property-oracle`, `check-css-style-oracle`, `check-css-sheet-oracle`, `check-css-cssom-oracle` | The CSS layers against Chromium and Firefox in a pinned container |
+| `make check-css-property-oracle`, `check-css-style-oracle`, `check-css-forced-oracle` (forced colors mode, Chromium only), `check-css-sheet-oracle`, `check-css-cssom-oracle` | The CSS layers against Chromium and Firefox in a pinned container |
 | `make check-encoding-oracle` | The Encoding module against the standard's own `encoding/` suite and against Node's and CPython's codecs |
 | `make check-css-script-plants`, `check-html-quadratic-plants`, `check-*-fuzz-plants` | Defects planted in a copy of the library, each shown to fail the gate meant to see it |
 | `make fuzz` | Build and run every fuzzer for `FUZZ_TIME` seconds |

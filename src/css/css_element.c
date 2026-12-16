@@ -527,6 +527,9 @@ GMARK_CSS_Status gmark_css_environment_check(const GMARK_CSS_Environment * env, 
       env->color_scheme != GMARK_CSS_SCHEME_LIGHT && env->color_scheme != GMARK_CSS_SCHEME_DARK) {
     why = "color_scheme is not a scheme";
   }
+  else if (env->size >= offsetof(GMARK_CSS_Environment, forced_colors) + sizeof env->forced_colors && (unsigned)env->forced_colors > (unsigned)GMARK_CSS_FORCED_COLORS_DARK) {
+    why = "forced_colors is not a forced colors mode";
+  }
   if (detail) {
     *detail = why;
   }
