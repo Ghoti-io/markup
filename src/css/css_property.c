@@ -791,18 +791,74 @@ GMARK_CSS_Status gmark_css_parse_property(const GMARK_CSS_Registry * registry, c
   return st;
 }
 
+/// A name code point of the text before preprocessing: a NUL is one, because preprocessing makes it U+FFFD (CSS Syntax 3, 3.3), and so is every byte of a multi-byte one.
 static bool name_byte(unsigned char c) {
-  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c >= 0x80;
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c >= 0x80 || c == 0;
 }
 
 static bool newline_byte(char c) {
   return c == '\n' || c == '\r' || c == '\f';
 }
 
-/// Whether the `(` at `s[i]` is the one of `url(`.
-static bool opens_url(const char * s, size_t i) {
-  return i >= 3 && (s[i - 3] | 0x20) == 'u' && (s[i - 2] | 0x20) == 'r' && (s[i - 1] | 0x20) == 'l'
-      && (i == 3 || !(name_byte((unsigned char)s[i - 4]) || s[i - 4] == '\\' || s[i - 4] == '#' || s[i - 4] == '@'));
+static int hex_digit(char c) {
+  return c >= '0' && c <= '9' ? c - '0' : (c | 0x20) >= 'a' && (c | 0x20) <= 'f' ? (c | 0x20) - 'a' + 10 : -1;
+}
+
+/// Read the name that starts at `s[i]` (name code points and escapes, as the tokenizer's "consume an ident sequence"), with the `#` or `@` of a hash or an at-keyword before
+/// it, and return the offset after it, which is `i` when no name starts there. `*url` says that the name is `url`, however it is escaped, and is not a hash's or an at-keyword's,
+/// so that a `(` after it opens a url token or function. A backslash that nothing follows is left to the caller.
+static size_t read_name(const char * s, size_t n, size_t i, bool * url) {
+  *url = false;
+  if (n - i >= 4 && memcmp(s + i, "<!--", 4) == 0) {
+    return i + 4; /* CDO: its hyphens do not begin the name that follows */
+  }
+  size_t j = i;
+  const bool marked = s[j] == '#' || s[j] == '@';
+  if (marked) {
+    j++;
+  }
+  char first[3] = {0, 0, 0};
+  size_t count = 0;
+  while (j < n) {
+    uint32_t cp = (unsigned char)s[j];
+    if (name_byte((unsigned char)s[j])) {
+      j++;
+    }
+    else if (s[j] == '\\' && j + 1 < n && !newline_byte(s[j + 1])) {
+      j++;
+      if (hex_digit(s[j]) < 0) {
+        cp = (unsigned char)s[j];
+        j++;
+      }
+      else {
+        cp = 0;
+        for (int k = 0; k < 6 && j < n && hex_digit(s[j]) >= 0; k++, j++) {
+          cp = cp * 16 + (uint32_t)hex_digit(s[j]);
+        }
+        if (j < n && (s[j] == ' ' || s[j] == '\t' || newline_byte(s[j]))) {
+          j += s[j] == '\r' && j + 1 < n && s[j + 1] == '\n' ? 2 : 1;
+        }
+      }
+    }
+    else {
+      break;
+    }
+    if (count < 3) {
+      first[count] = cp < 0x80 ? (char)cp : '?';
+    }
+    count++;
+  }
+  *url = !marked && count == 3 && (first[0] | 0x20) == 'u' && (first[1] | 0x20) == 'r' && (first[2] | 0x20) == 'l';
+  return j;
+}
+
+/// Whether the `(` at `s[i]`, which follows the name `url`, opens a url token (and not a function: a quote follows the white space).
+static bool opens_url_token(const char * s, size_t n, size_t i) {
+  size_t j = i + 1;
+  while (j < n && (s[j] == ' ' || s[j] == '\t' || newline_byte(s[j]))) {
+    j++;
+  }
+  return !(j < n && (s[j] == '"' || s[j] == '\''));
 }
 
 /// A custom property's value is the text it was written as: the root of its value (a valid or a pending one) takes it over from the serialization of the tokens.
@@ -834,27 +890,23 @@ void css_trim_value_text(const char ** s, size_t * n) {
         }
         i = j < len ? j + 1 : len;
       }
-      else if (c == '\\' && i + 1 < len) {
-        i += 2;
-      }
-      else if (c == '(' && opens_url(t, i)) {
-        /* no comment is read inside a url token; a quoted one is a function, whose string the next turn reads */
-        size_t j = i + 1;
-        while (j < len && (t[j] == ' ' || t[j] == '\t' || newline_byte(t[j]))) {
-          j++;
+      else {
+        bool url = false;
+        const size_t after = read_name(t, len, i, &url);
+        if (after == i) {
+          i += c == '\\' && i + 1 < len ? 2 : 1;
         }
-        if (j < len && (t[j] == '"' || t[j] == '\'')) {
-          i++;
-        }
-        else {
+        else if (url && after < len && t[after] == '(' && opens_url_token(t, len, after)) {
+          /* no comment is read inside a url token; a quoted one is a function, whose string a later turn reads */
+          size_t j = after + 1;
           while (j < len && t[j] != ')') {
             j += t[j] == '\\' && j + 1 < len ? 2 : 1;
           }
           i = j < len ? j + 1 : len;
         }
-      }
-      else {
-        i++;
+        else {
+          i = after;
+        }
       }
       last = i;
     }
@@ -905,38 +957,41 @@ static open_at_end left_open(const char * s, size_t n, char * stack) {
         i = s[j] == c ? j + 1 : j;
       }
     }
-    else if (c == '\\') {
-      o.lone = i + 1 >= n;
-      i += i + 1 < n && !newline_byte(s[i + 1]) ? 2 : 1;
-    }
-    else if (c == '(' || c == '[' || c == '{') {
-      size_t j = i + 1;
-      while (j < n && (s[j] == ' ' || s[j] == '\t' || newline_byte(s[j]))) {
-        j++;
-      }
-      if (c == '(' && opens_url(s, i) && !(j < n && (s[j] == '"' || s[j] == '\''))) {
-        while (j < n && s[j] != ')') {
-          o.lone = s[j] == '\\' && j + 1 >= n;
-          j += s[j] == '\\' && j + 1 < n && !newline_byte(s[j + 1]) ? 2 : 1;
-        }
-        if (j >= n) {
-          stack[o.depth++] = ')';
-          i = n;
+    else {
+      bool url = false;
+      const size_t after = read_name(s, n, i, &url);
+      if (after != i) {
+        if (url && after < n && s[after] == '(' && opens_url_token(s, n, after)) {
+          size_t j = after + 1;
+          while (j < n && s[j] != ')') {
+            o.lone = s[j] == '\\' && j + 1 >= n;
+            j += s[j] == '\\' && j + 1 < n && !newline_byte(s[j + 1]) ? 2 : 1;
+          }
+          if (j >= n) {
+            stack[o.depth++] = ')';
+            i = n;
+          }
+          else {
+            i = j + 1;
+          }
         }
         else {
-          i = j + 1;
+          i = after;
         }
       }
-      else {
-        stack[o.depth++] = c == '(' ? ')' : c == '[' ? ']' : '}';
+      else if (c == '\\') {
+        o.lone = i + 1 >= n;
         i++;
       }
-    }
-    else {
-      if (o.depth && c == stack[o.depth - 1]) {
-        o.depth--;
+      else {
+        if (c == '(' || c == '[' || c == '{') {
+          stack[o.depth++] = c == '(' ? ')' : c == '[' ? ']' : '}';
+        }
+        else if (o.depth && c == stack[o.depth - 1]) {
+          o.depth--;
+        }
+        i++;
       }
-      i++;
     }
   }
   return o;

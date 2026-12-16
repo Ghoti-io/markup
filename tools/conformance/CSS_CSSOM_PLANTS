@@ -759,5 +759,5 @@ hyphenate-repeated-third-written	cssom_resolved.c	  return is_word(&c[1], "auto"
 mask-border-slice-not-shortened	css_property_canon.c	  R("mask-border-slice", rule_box_sides, MODE_WHOLE),\n		computed
 kept-text-closes-nothing	css_property.c	  for (size_t i = open.depth; i > 0; i--) {	  for (size_t i = 0; i > 0; i--) {	shorthand
 kept-text-keeps-a-backslash-at-the-end	css_property.c	  const size_t kept = length - (open.lone || open.dangling ? 1 : 0);	  const size_t kept = length;	shorthand
-kept-text-url-is-a-function	css_property.c	      if (c == '(' && opens_url(s, i) && 	      if (c == '(' && opens_url(s, i) && 0 && 	shorthand
-a-comment-is-read-inside-a-url	css_property.c	      else if (c == '(' && opens_url(t, i)) {	      else if (0) {	shorthand
+kept-text-url-is-a-function	css_property.c	        if (url && after < n && s[after] == '(' && opens_url_token(s, n, after)) {	        if (0 && url && after < n && s[after] == '(' && opens_url_token(s, n, after)) {	shorthand
+a-comment-is-read-inside-a-url	css_property.c	        else if (url && after < len && t[after] == '(' && opens_url_token(t, len, after)) {	        else if (0) {	shorthand

@@ -1284,3 +1284,50 @@ TEST(CssCustom, TheValueOfACustomPropertyKeepsTheBlankThatSubstitutionLeavesAtAn
 }
 
 } // namespace
+
+/* CSS Syntax 3: "consume an ident-like token" makes a url token of the name that is `url`, however it is spelled with escapes, and a NUL is U+FFFD after preprocessing, which is a
+   name code point. The text of a custom property closes what the end of the input left open, so it has to tell `url(` from a function exactly as the tokenizer does: written
+   otherwise, a block inside the function stays open and the written value is not read back. */
+TEST(CssCustom, TheClosersOfAValueThatEndsOpenReadUrlAsTheTokenizerDoes) {
+  GMARK_CSS_Registry * r = nullptr;
+  ASSERT_EQ(gmark_css_registry_new(nullptr, &r), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_registry_prepare(r), GMARK_CSS_OK);
+  struct Row {
+    std::string input;
+    std::string written;
+  };
+  const Row rows[] = {
+      {std::string("\0url(#[", 7), std::string("\0url(#[])", 9)},    // the name is U+FFFD and `url`: a function, and the block is inside it
+      {std::string("a\0url([", 7), std::string("a\0url([])", 9)},
+      {"l(1url([", "l(1url([]))"},                                    // a dimension, then a parenthesis block
+      {"#url([", "#url([])"},                                         // a hash
+      {"@url([", "@url([])"},                                         // an at-keyword
+      {"-url([", "-url([])"},
+      {"url([", "url([)"},                                            // a url token: its `[` is text
+      {"URL( [", "URL( [)"},
+      {"u\\72l([", "u\\72l([)"},                                       // `url` with an escape
+      {"\\75 rl([", "\\75 rl([)"},
+      {"a\\ url([", "a\\ url([])"},                                    // the escaped space is part of the name
+      {"<!--url([", "<!--url([)"},                                    // a CDO, then a url token
+      {"url (#[", "url (#[])"},
+      {"url(\"[\" [", "url(\"[\" [])"},                               // a quoted argument makes a function
+  };
+  for (const Row & row : rows) {
+    GMARK_CSS_Property_Options po{};
+    GMARK_CSS_Property_Value pv{};
+    ASSERT_EQ(gmark_css_parse_property_text(r, "--x", 3, row.input.data(), row.input.size(), &po, &pv), GMARK_CSS_OK) << row.written;
+    ASSERT_EQ(pv.outcome, GMARK_CSS_PROP_RESULT_VALID) << row.written;
+    GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+    char * buffer = nullptr;
+    size_t length = 0;
+    ASSERT_EQ(gmark_css_property_value_serialize_buffer(&pv, &so, &buffer, &length), GMARK_CSS_OK);
+    EXPECT_EQ(std::string(buffer, length), row.written) << row.input;
+    gmark_css_serialize_buffer_free(&so, buffer);
+    gmark_css_property_value_free(&pv);
+    GMARK_CSS_Property_Value again{};
+    ASSERT_EQ(gmark_css_parse_property_text(r, "--x", 3, row.written.data(), row.written.size(), &po, &again), GMARK_CSS_OK);
+    EXPECT_EQ(again.outcome, GMARK_CSS_PROP_RESULT_VALID) << row.written;
+    gmark_css_property_value_free(&again);
+  }
+  gmark_css_registry_free(r);
+}
