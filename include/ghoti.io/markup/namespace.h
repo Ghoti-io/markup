@@ -1795,6 +1795,7 @@
 #define gmark_css_computed_forced_backplate GHOTIIO_MARKUP(gmark_css_computed_forced_backplate)
 #define gmark_css_forced_system_color_pair GHOTIIO_MARKUP(gmark_css_forced_system_color_pair)
 #define gmark_css_forced_system_color GHOTIIO_MARKUP(gmark_css_forced_system_color)
+#define gmark_css_computed_system_color GHOTIIO_MARKUP(gmark_css_computed_system_color)
 /// @endcond
 
 #endif // GHOTI_IO_GMARK_NAMESPACE_H

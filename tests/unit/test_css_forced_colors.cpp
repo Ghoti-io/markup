@@ -312,6 +312,24 @@ TEST(CssForcedColors, TheSystemColorPairings) {
   EXPECT_EQ(gmark_css_forced_system_color_pair(nullptr, 0), nullptr);
 }
 
+/* A painter's own system colors (a selection's Highlight) are those of the environment the style was computed in: the theme's here, not the default palette's. */
+TEST(CssForcedColors, AStylesSystemColorIsItsEnvironments) {
+  const GMARK_CSS_Environment light = forced_env(LIGHT), dark = forced_env(DARK);
+  for (const GMARK_CSS_Environment * env : {&light, &dark}) {
+    Context ctx(R(), env);
+    Block b(R(), "");
+    Style s;
+    s.compute(ctx, &b);
+    double rgba[4];
+    ASSERT_TRUE(gmark_css_computed_system_color(s.s, "Highlight", 9, rgba));
+    EXPECT_EQ(rgba[0] * 255.0, env == &light ? 0x37 : 0x1A);
+    EXPECT_FALSE(gmark_css_computed_system_color(s.s, "red", 3, rgba));
+    EXPECT_FALSE(gmark_css_computed_system_color(s.s, nullptr, 0, rgba));
+  }
+  double rgba[4];
+  EXPECT_FALSE(gmark_css_computed_system_color(nullptr, "Highlight", 9, rgba));
+}
+
 TEST(CssForcedColors, ArgumentsAreChecked) {
   GMARK_CSS_Forced_Color f;
   EXPECT_EQ(gmark_css_computed_forced_color(nullptr, nullptr, 1, &f), GMARK_CSS_E_INVALID);

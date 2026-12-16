@@ -207,6 +207,14 @@ static const char * foreground_named(const GMARK_CSS_Environment * env, GMARK_CS
   return NULL;
 }
 
+bool gmark_css_computed_system_color(const GMARK_CSS_Computed_Style * style, const char * name, size_t length, double rgba[4]) {
+  GMARK_CSS_Used_Color_Scheme us;
+  if (!style || gmark_css_computed_used_color_scheme(style, &us) != GMARK_CSS_OK) {
+    return false;
+  }
+  return gmark_css_forced_system_color(&style->cc->env, us.scheme, name, length, rgba);
+}
+
 static void unforced(GMARK_CSS_Forced_Color * out) {
   memset(out, 0, sizeof *out);
 }

@@ -151,6 +151,15 @@ GMARK_API const char * gmark_css_forced_system_color_pair(const char * name, siz
  */
 GMARK_API bool gmark_css_forced_system_color(const GMARK_CSS_Environment * env, GMARK_CSS_Color_Scheme scheme, const char * name, size_t length, double rgba[4]);
 
+/**
+ * @brief The sRGB value of a system color in the environment a style was computed in, under the element's used color scheme: what a painter draws for a system color of its own
+ *   (a selection's `Highlight`, a scrollbar's `Canvas`), which no property of the style holds. As gmark_css_forced_system_color().
+ *
+ * @param style The element's style. @param name A system color, in any case. @param length Its length. @param rgba Receives red, green, blue and alpha, each 0 to 1.
+ * @return Whether the environment has a value for the name; false for a NULL argument.
+ */
+GMARK_API bool gmark_css_computed_system_color(const GMARK_CSS_Computed_Style * style, const char * name, size_t length, double rgba[4]);
+
 #ifdef __cplusplus
 }
 #endif
