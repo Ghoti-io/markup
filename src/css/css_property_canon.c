@@ -805,6 +805,16 @@ static bool rule_ruby_overhang(cb * out, const sp * t, size_t n) {
   return false;
 }
 
+/* CSS Overflow 3, overflow-x, overflow-y, overflow-block and overflow-inline: "User agents must also support the overlay keyword as a legacy value alias of auto": a value alias is the same
+ * value, so it is written as the one it is an alias of (Firefox writes `auto`; the computed value is `auto` in both pinned browsers). */
+static bool rule_overflow_overlay(cb * out, const sp * t, size_t n) {
+  if (n == 1 && ieq(t[0], "overlay")) {
+    cb_put(out, "auto", 4);
+    return true;
+  }
+  return false;
+}
+
 /* Anchor Positioning 1 (served 2026-11-01), position-area: "If only a single keyword is given, it behaves as if the second keyword is span-all if the given keyword is
  * unambigous about its axis ... (For example, top is equivalent to top span-all"; the shortest form leaves the span-all out beside a keyword that names its axis (top, left,
  * x-start, self-y-end, block-end, span-inline-start ...) and keeps it beside one that does not (start, end, center). Two equal keywords are one. */
@@ -3268,10 +3278,14 @@ static const canon_row kRows[] = {
   R("offset-position", rule_position, MODE_ITEMS),
   R("offset-rotate", rule_offset_rotate, MODE_WHOLE),
   R("opacity", rule_alpha_percent, MODE_WHOLE),
+  R("overflow-block", rule_overflow_overlay, MODE_WHOLE),
   R("overflow-clip-margin-bottom", rule_clip_margin, MODE_WHOLE),
   R("overflow-clip-margin-left", rule_clip_margin, MODE_WHOLE),
   R("overflow-clip-margin-right", rule_clip_margin, MODE_WHOLE),
   R("overflow-clip-margin-top", rule_clip_margin, MODE_WHOLE),
+  R("overflow-inline", rule_overflow_overlay, MODE_WHOLE),
+  R("overflow-x", rule_overflow_overlay, MODE_WHOLE),
+  R("overflow-y", rule_overflow_overlay, MODE_WHOLE),
   R("paint-order", rule_paint_order, MODE_WHOLE),
   R("perspective-origin", rule_position, MODE_ITEMS),
   R("position-area", rule_position_area, MODE_WHOLE),

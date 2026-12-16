@@ -107,6 +107,10 @@ offset-rotate	algorithm	SHAPE	exact	-	computed <angle> value, optionally precede
 opacity	algorithm	OPACITY	exact	-	specified number, clamped to the range [0,1]
 outline-color	by-type	-	partial: the keyword invert and auto are kept as written	-	see below
 outline-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
+overflow-block	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-overflow-3/: User agents must also support the overlay keyword as a legacy value alias of auto.
+overflow-inline	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-overflow-3/: User agents must also support the overlay keyword as a legacy value alias of auto.
+overflow-x	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-overflow-3/: User agents must also support the overlay keyword as a legacy value alias of auto.
+overflow-y	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-overflow-3/: User agents must also support the overlay keyword as a legacy value alias of auto.
 perspective-origin	algorithm	POSITION	exact	-	see background-position
 position-area	algorithm	SHAPE	exact	-	the keyword none or a pair of keywords, see § 3.1.3 Computed Value and Serialization of <position-area>
 position-try-fallbacks	algorithm	SHAPE	exact	-	as specified

@@ -2611,6 +2611,10 @@ static const char * align_alias(const GMARK_CSS_Value * v, const char * property
   if (kw(v, "flex-end")) {
     return "flow-end";
   }
+  /* Overflow 3: "User agents must also support the overlay keyword as a legacy value alias of auto" (overflow-x, overflow-y, overflow-block and overflow-inline). */
+  if (kw(v, "overlay") && strncmp(property, "overflow-", 9) == 0) {
+    return "auto";
+  }
   /* Text 4, 7.5 (text-justify): "UAs must also support the alternate keyword distribute which must compute to inter-character". */
   if (kw(v, "distribute")) {
     return "inter-character";

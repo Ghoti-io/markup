@@ -363,6 +363,21 @@ TEST(CssComputedCompletionOverflow, VisibleBesideAScrollableAxisIsAuto) {
   EXPECT_EQ(root_computed("overflow-x: hidden; overflow-inline: visible", "overflow-inline"), "visible") << "the later declaration of the slot decides: both axes are visible";
 }
 
+/* Overflow 3: "User agents must also support the overlay keyword as a legacy value alias of auto." It computes to auto in every longhand and the shorthand, and, being auto, makes a
+   visible other axis auto (both pinned browsers: recorded cases overflow.12 and overflow.13). */
+TEST(CssComputedCompletionOverflow, OverlayIsAnAliasOfAuto) {
+  for (const char * p : {"overflow-x", "overflow-y", "overflow-block", "overflow-inline"}) {
+    EXPECT_EQ(root_computed(std::string(p) + ": overlay", p), "auto") << p;
+    EXPECT_EQ(root_computed(std::string(p) + ": OVERLAY", p), "auto") << p;
+  }
+  EXPECT_EQ(root_computed("overflow: overlay", "overflow-x"), "auto");
+  EXPECT_EQ(root_computed("overflow: overlay", "overflow-y"), "auto");
+  EXPECT_EQ(root_computed("overflow: overlay hidden", "overflow-x"), "auto");
+  EXPECT_EQ(root_computed("overflow: overlay hidden", "overflow-y"), "hidden");
+  EXPECT_EQ(root_computed("overflow-x: overlay", "overflow-y"), "auto") << "an auto axis makes the visible one auto";
+  EXPECT_EQ(root_computed("overflow-x: overlay; overflow-y: clip", "overflow-y"), "clip");
+}
+
 /* Anchor Positioning 2, 2.1: "normal | [ [ size | inline-size ] || scroll-state || anchored ]". The computed value is the specified keywords, in the grammar's order. */
 TEST(CssComputedCompletionNewerGrammar, ContainerTypeTakesAnchored) {
   EXPECT_EQ(root_computed("container-type: anchored", "container-type"), "anchored");

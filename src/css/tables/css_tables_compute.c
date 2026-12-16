@@ -574,7 +574,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {3, 7, 0, 0, 0, 0, 0}, /* outline-width */
   {4, 0, 2, 1, 0, 0, 0}, /* overflow */
   {1, 0, 0, 0, 0, 0, 0}, /* overflow-anchor */
-  {1, 0, 0, 0, 0, 0, 0}, /* overflow-block */
+  {3, 40, 0, 0, 0, 0, 0}, /* overflow-block */
   {4, 0, 5, 0, 0, 0, 0}, /* overflow-clip-margin */
   {4, 0, 5, 0, 0, 0, 0}, /* overflow-clip-margin-block */
   {2, 0, 0, 0, 0, 0, 0}, /* overflow-clip-margin-block-end */
@@ -586,10 +586,10 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {2, 0, 0, 0, 0, 0, 0}, /* overflow-clip-margin-left */
   {2, 0, 0, 0, 0, 0, 0}, /* overflow-clip-margin-right */
   {2, 0, 0, 0, 0, 0, 0}, /* overflow-clip-margin-top */
-  {1, 0, 0, 0, 0, 0, 0}, /* overflow-inline */
+  {3, 40, 0, 0, 0, 0, 0}, /* overflow-inline */
   {1, 0, 0, 1, 0, 0, 0}, /* overflow-wrap */
-  {1, 0, 0, 1, 0, 0, 0}, /* overflow-x */
-  {1, 0, 0, 1, 0, 0, 0}, /* overflow-y */
+  {3, 40, 0, 1, 0, 0, 0}, /* overflow-x */
+  {3, 40, 0, 1, 0, 0, 0}, /* overflow-y */
   {3, 15, 0, 0, 13, 0, 0}, /* overlay */
   {4, 0, 2, 0, 0, 0, 0}, /* overscroll-behavior */
   {1, 0, 0, 0, 0, 0, 0}, /* overscroll-behavior-block */
