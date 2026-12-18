@@ -66,6 +66,19 @@
 
 namespace test_cpu {
 
+/// The factor by which this run is slower than a native one for a known reason that is not the library (an emulator, or valgrind, which
+/// make test-valgrind sets): GMARK_TEST_SLOWDOWN, 1 when it is not set or is not a factor from 1 to 1000. A bound on processor time is
+/// multiplied by it.
+inline double slowdown() {
+  if (const char * slow = std::getenv("GMARK_TEST_SLOWDOWN")) {
+    const double factor = std::atof(slow);
+    if (factor >= 1.0 && factor <= 1000.0) {
+      return factor;
+    }
+  }
+  return 1.0;
+}
+
 /// Processor seconds this process has used so far. Only a difference of two readings means anything. A host on which the clock cannot be
 /// read stops the test rather than reading zero, which would pass every bound.
 inline double seconds() {

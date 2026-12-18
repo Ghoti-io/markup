@@ -709,7 +709,7 @@ TEST(XmlWriter, ADeepScopeWithManyPrefixesIsReadBackAndIsNotQuadratic) {
     ASSERT_EQ(out.status, GMARK_XML_OK) << out.r.message;
     // A scan of the scope for each name costs depth squared, about ten billion
     // comparisons here; this takes a fraction of a second.
-    EXPECT_LT(seconds, 5.0);
+    EXPECT_LT(seconds, 5.0 * test_cpu::slowdown());
   }
 }
 
