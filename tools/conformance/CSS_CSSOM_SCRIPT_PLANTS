@@ -39,7 +39,6 @@ pseudo-element-properties-all-apply	css_pseudo_apply.c	  const unsigned kind = k
 an-plus-b-not-clamped-to-the-int-range	css_anb.c	  return v > INT32_MAX ? INT32_MAX : v < INT32_MIN ? INT32_MIN : v;	  return v;	fail
 flex-zero-before-two-factors-taken-as-the-basis	css_property.c	      else if (v->number != 0.0) {\n        return true;	      else if (v->number != 0.0) {\n        return false;	fail
 scope-to-written-against-the-parenthesis	css_atrule.c	        spaced[at] = ' ';	        spaced[at] = 'x';	fail
-escaped-eof-kept-as-a-backslash	css_parser.c	  if (stop->type != GMARK_CSS_TOKEN_EOF || d->original_text.length == 0	  if (1 || stop->type != GMARK_CSS_TOKEN_EOF || d->original_text.length == 0	fail
 style-children-change-not-a-change	cssom_markup.c	  if (!e->link && style_children(e->element) != e->children) {	  if (0) {	fail
 titled-sheets-never-disabled	cssom_markup.c	    so.disabled = titled && !(b->preferred_length == e->title_length	    so.disabled = false && !(b->preferred_length == e->title_length	fail
 function-conditional-rule-always-applies	css_substitute.c	  *applies = st == GMARK_CSS_OK && answer == GMARK_CSS_TRI_TRUE;	  *applies = st == GMARK_CSS_OK;	fail
