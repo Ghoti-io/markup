@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -41,7 +42,11 @@ PROGRAMS = {"walks": "test_css_markup_walks.cpp", "computed": "test_cssom_comput
             "transition": "test_cssom_transition.cpp"}
 
 
+# A planted program is given LIMIT seconds, or SCALE times what the unedited one took on this host if that is more: the control is timed, so that
+# a slow host (an emulator, a small board) is not read as a defect. The control itself is given CONTROL_LIMIT.
 LIMIT = 120
+SCALE = 4
+CONTROL_LIMIT = 4 * 3600
 
 
 def load_plants():
@@ -80,7 +85,8 @@ def main(argv):
     PLANT_LIST = load_plants()
     needed = {k for p in PLANT_LIST for k in p[4]}
     programs_all = {k: v for k, v in programs_all.items() if k in needed}
-    names = argv[1:] or ["control"] + [p[0] for p in PLANT_LIST]
+    names = argv[1:] or [p[0] for p in PLANT_LIST]
+    names = ["control"] + [n for n in names if n != "control"]   # the plants' time limits are measured from it
     unknown = [n for n in names if n not in [p[0] for p in PLANT_LIST] + ["control"]]
     if unknown:
         sys.stderr.write("no such plant: %s\n" % " ".join(unknown))
@@ -97,6 +103,7 @@ def main(argv):
                 return 2
             objects[key] = obj
         failures = 0
+        took = {}
         for name in names:
             plant = next((p for p in PLANT_LIST if p[0] == name), None)
             work = os.path.join(scratch, name)
@@ -132,11 +139,15 @@ def main(argv):
                 if done.returncode != 0:
                     sys.stderr.write("plant %s did not link %s:\n%s" % (name, key, done.stderr[-3000:]))
                     return 2
-                # a defect of this kind can cost a power of the depth: a program that does not finish in LIMIT seconds (the unedited one takes a few) has seen it
+                # a defect of this kind can cost a power of the depth: a program that does not finish in its limit has seen it
+                limit = max(LIMIT, SCALE * took[key]) if plant else CONTROL_LIMIT
+                start = time.monotonic()
                 try:
-                    done = sh([exe, "--gtest_brief=1"], timeout=LIMIT, cwd=ROOT).returncode != 0
+                    done = sh([exe, "--gtest_brief=1"], timeout=limit, cwd=ROOT).returncode != 0
                 except subprocess.TimeoutExpired:
                     done = True
+                if not plant:
+                    took[key] = time.monotonic() - start
                 if done:
                     failed.append(key)
             if not plant:

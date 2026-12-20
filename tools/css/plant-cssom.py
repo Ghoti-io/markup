@@ -32,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -61,6 +62,13 @@ def load_programs():
             key, source = line.rstrip("\n").split("\t")
             programs[key] = source
     return programs
+
+
+# A planted program is given LIMIT seconds, or SCALE times what the unedited one took on this host if that is more: the control is timed, so that
+# a slow host (an emulator, a small board) is not read as a defect. The control itself is given CONTROL_LIMIT.
+LIMIT = 900
+SCALE = 4
+CONTROL_LIMIT = 4 * 3600
 
 
 def load_plants():
@@ -97,10 +105,11 @@ def main(argv):
     gtest = sh(["pkg-config", "--libs", "--cflags", "gtest", "gtest_main"], env=env).stdout.split()
     programs_all = load_programs()
     PLANT_LIST = load_plants()
-    names = argv[1:] or ["control"] + [p[0] for p in PLANT_LIST]
+    names = argv[1:] or [p[0] for p in PLANT_LIST]
+    names = ["control"] + [n for n in names if n != "control"]   # the plants' time limits are measured from it
     needed = {k for p in PLANT_LIST if p[0] in names for k in p[4]}
-    if "control" in names:
-        needed |= {k for p in PLANT_LIST for k in p[4]} if len(names) == 1 else needed
+    if len(names) == 1:
+        needed = {k for p in PLANT_LIST for k in p[4]}
     programs_all = {k: v for k, v in programs_all.items() if k in needed}
     unknown = [n for n in names if n not in [p[0] for p in PLANT_LIST] + ["control"]]
     if unknown:
@@ -118,6 +127,7 @@ def main(argv):
                 return 2
             objects[key] = obj
         failures = 0
+        took = {}
         for name in names:
             plant = next((p for p in PLANT_LIST if p[0] == name), None)
             work = os.path.join(scratch, name)
@@ -153,8 +163,15 @@ def main(argv):
                 if done.returncode != 0:
                     sys.stderr.write("plant %s did not link %s:\n%s" % (name, key, done.stderr[-3000:]))
                     return 2
-                run = sh([exe, "--gtest_brief=1"], timeout=900, cwd=ROOT)
-                if run.returncode != 0:
+                limit = max(LIMIT, SCALE * took[key]) if plant else CONTROL_LIMIT
+                start = time.monotonic()
+                try:
+                    bad = sh([exe, "--gtest_brief=1"], timeout=limit, cwd=ROOT).returncode != 0
+                except subprocess.TimeoutExpired:
+                    bad = True   # a plant that hangs its test is seen by it; a control that does is a failure
+                if not plant:
+                    took[key] = time.monotonic() - start
+                if bad:
                     failed.append(key)
             if not plant:
                 if failed:
