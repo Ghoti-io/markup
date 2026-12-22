@@ -220,7 +220,8 @@ The 0.8em ascent and the 1.2 line are the library's figures: the specification s
 **What the query says of the font.** `GMARK_CSS_Font_Query` carries the computed values a face is chosen and measured by. `style` is the keyword of `font-style` (`normal`, `italic`, `oblique`,
 `left` or `right`) and `has_oblique_angle` says whether `oblique` has an angle: a bare `oblique` is neither `italic` nor `oblique 0deg`, and the angle it stands for is the caller's to apply. `writing_mode` and `text_orientation` say how a
 glyph stands: in `vertical-rl` and `vertical-lr`, `upright` sets both "0" (`ch`) and U+6C34 (`ic`) upright, `mixed` sets U+6C34 upright and "0" rotated, `sideways` rotates both, and in the
-sideways writing modes everything is rotated whatever `text-orientation` says. The advance of an upright glyph is its vertical one.
+sideways writing modes everything is rotated whatever `text-orientation` says. The advance of an upright glyph is its vertical one. `size_adjust` is the computed `font-size-adjust`, NULL for its
+initial value: the property changes the size the font is used at and not `font-size`, so `size_px` does not have it and the callback applies it to the metric, and to the height of a normal line.
 
 **What a style rests on.** Every value made from an assumption says so, so that a caller that must not lay out from a guess can refuse it by name:
 

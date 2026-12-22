@@ -226,6 +226,7 @@ typedef struct {
   bool valid;                   ///< The style has a root (every style of a chain does; a root's is its own).
   double font_px;               ///< The computed font-size of the root.
   GMARK_CSS_Value_Set * family; ///< Its font-family (retained).
+  GMARK_CSS_Value_Set * size_adjust; ///< Its font-size-adjust (retained); NULL until it is computed.
   double weight, width_percent, oblique_degrees;
   GMARK_CSS_Font_Style style;
   bool has_oblique_angle;

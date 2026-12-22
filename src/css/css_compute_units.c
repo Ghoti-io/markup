@@ -97,6 +97,7 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
     if (r->valid) {
       st->assumed |= (uint16_t)(r->size_assumed | r->font_assumed);
       q->family = gmark_css_value_set_root(r->family);
+      q->size_adjust = gmark_css_value_set_root(r->size_adjust);
       q->size_px = r->font_px;
       q->weight = r->weight;
       q->width_percent = r->width_percent;

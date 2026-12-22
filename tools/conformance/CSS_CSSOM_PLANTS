@@ -647,6 +647,11 @@ nested-marker-generated-without-a-list-item	cssom_computed.c	      *not_generate
 font-query-takes-oblique-for-italic	css_compute.c	: css_val_is_keyword(word, "oblique") ? GMARK_CSS_FONT_STYLE_OBLIQUE	: css_val_is_keyword(word, "oblique") ? GMARK_CSS_FONT_STYLE_ITALIC	fontassumed
 font-query-root-forgets-the-oblique-angle	css_compute_units.c	      q->has_oblique_angle = r->has_oblique_angle;\n		fontassumed
 font-query-root-forgets-the-writing-mode	css_compute_units.c	      q->writing_mode = r->writing_mode;\n		fontassumed
+font-query-forgets-the-size-adjust	css_compute.c	    q->size_adjust = gmark_css_value_set_root(style->vals[cc->pid[CSS_P_FONT_SIZE_ADJUST] - 1]);\n		fontassumed
+font-query-root-forgets-the-size-adjust	css_compute_units.c	      q->size_adjust = gmark_css_value_set_root(r->size_adjust);\n		fontassumed
+font-query-root-keeps-the-size-adjust-of-font-size	css_compute.c	    root_fill(st, CSS_P_FONT_SIZE_ADJUST);\n		fontassumed
+unit-in-a-custom-property-computed-before-the-size-adjust	css_substitute.c	    upto = 9;	    upto = 8;	fontassumed
+size-adjust-made-from-an-assumed-metric-unmarked	css_assumed.c	CSS_P_FONT_STYLE, CSS_P_FONT_SIZE_ADJUST, CSS_P_WRITING_MODE	CSS_P_FONT_STYLE, CSS_P_WRITING_MODE	fontassumed
 first-line-parent-gives-every-property	css_compute.c	from = of_line ? line : parent;	from = line;	computedparents
 first-line-parent-gives-the-flow-properties	css_compute.c	cc->meta[i].inherited && id != cc->pid[CSS_P_WRITING_MODE] && id != cc->pid[CSS_P_DIRECTION] && id != cc->pid[CSS_P_TEXT_ORIENTATION]	cc->meta[i].inherited	computedparents
 first-line-parent-loses-the-assumed-marks	css_compute.c	css_style_set_assumed(s, id, css_style_assumed(from, id))	css_style_set_assumed(s, id, css_style_assumed(parent, id))	computedparents

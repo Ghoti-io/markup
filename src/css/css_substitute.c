@@ -3427,7 +3427,7 @@ static GMARK_CSS_Status ensure_fonts(css_sub * sub, unsigned need, bool * cycle)
     upto = sizeof chain / sizeof *chain;
   }
   else if (need & NEED_METRICS) {
-    upto = 8;
+    upto = 9;
   }
   else {
     /* only the font size: it reads nothing of the element's own (tools/css/compute_order.tsv) */

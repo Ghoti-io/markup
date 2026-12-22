@@ -36,6 +36,7 @@
 #include <gtest/gtest.h>
 
 #include "../css_compute_test_support.h"
+#include "../css_custom_test_support.h"
 
 using namespace cmp;
 
@@ -468,6 +469,111 @@ TEST(CssComputeEdges, TheQueryCarriesTheWritingModeAndTheTextOrientation) {
       }
     }
   }
+}
+
+/// A world whose font callbacks write down the adjustment and the size they are asked with, and answer half the size (a line: twice).
+struct Asked : cust::World {
+  std::vector<std::string> asked;
+  Asked() {
+    env.font_metric = [](void * u, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric, double * px) { return answer(u, q, 0.5, px); };
+    env.normal_line_height = [](void * u, const GMARK_CSS_Font_Query * q, double * px) { return answer(u, q, 2, px); };
+  }
+  static bool answer(void * u, const GMARK_CSS_Font_Query * q, double em, double * px) {
+    std::string text = "NULL";
+    if (q->size_adjust) {
+      char * out = nullptr;
+      size_t n = 0;
+      EXPECT_EQ(gmark_css_serialize_value_buffer(q->size_adjust, nullptr, &out, &n), GMARK_CSS_OK);
+      text.assign(out, n);
+      gmark_css_serialize_buffer_free(nullptr, out);
+    }
+    static_cast<Asked *>(static_cast<cust::World *>(u))->asked.push_back(text + " @" + std::to_string(static_cast<int>(q->size_px)));
+    *px = q->size_px * em;
+    return true;
+  }
+  std::string value(const cust::Computed & c, const char * property) const { return c.value(registry.r, property); }
+};
+
+/* `font-size-adjust` changes the size a font is used at and not `font-size` (CSS Fonts 5): the query says both, for every unit, for the line of `line-height: normal`, and for the root's units, whose
+   record is made when the root's font size is computed, which is before its adjustment. */
+TEST(CssComputeEdges, TheQueryCarriesTheSizeAdjust) {
+  Asked w;
+  ASSERT_EQ(w.build(), GMARK_CSS_OK);
+  const std::pair<const char *, const char *> cases[] = {{"none", "none"}, {"0.75", "ex-height 0.75"}, {"cap-height 0.5", "cap-height 0.5"}, {"ch-width from-font", "ch-width from-font"},
+      {"from-font", "from-font"}, {"ic-height calc(1 + 1)", "ic-height 2"}};
+  for (const auto & c : cases) {
+    for (const char * unit : {"ex", "ch", "cap", "ic", "lh"}) {
+      const std::string set = std::string("font-size: 20px; font-size-adjust: ") + c.first;
+      const std::string wide = unit == std::string("lh") ? "40px" : "10px";
+      cust::Computed root, child, below;
+      w.asked.clear();
+      cust::compute(w, root, set + "; width: 1" + unit);
+      EXPECT_EQ(w.value(root, "width"), wide) << c.first;
+      EXPECT_EQ(w.asked, (std::vector<std::string>{std::string(c.second) + " @20"})) << c.first << " " << unit;
+      w.asked.clear();
+      cust::compute(w, child, std::string("font-size: 10px; font-size-adjust: none; width: 1r") + unit, &root);
+      EXPECT_EQ(w.value(child, "width"), wide) << c.first;
+      EXPECT_EQ(w.asked, (std::vector<std::string>{std::string(c.second) + " @20"})) << c.first << " r" << unit;
+      w.asked.clear();
+      cust::compute(w, below, std::string("width: 1r") + unit + "; height: 1" + unit, &child);
+      EXPECT_EQ(w.asked, (std::vector<std::string>{"none @10", std::string(c.second) + " @20"})) << c.first << " " << unit << ": below, the root's record is handed on";
+    }
+  }
+  /* a font-affecting property reads the parent's font, the adjustment with it */
+  cust::Computed root, child;
+  cust::compute(w, root, "font-size: 20px; font-size-adjust: 0.75");
+  w.asked.clear();
+  cust::compute(w, child, "font-size: 1ex; font-size-adjust: 0.25; line-height: 1ex", &root);
+  EXPECT_EQ(w.value(child, "font-size"), "10px");
+  EXPECT_EQ(w.value(child, "line-height"), "5px");
+  EXPECT_EQ(w.asked, (std::vector<std::string>{"ex-height 0.75 @20", "ex-height 0.25 @10"}));
+}
+
+/* A registered custom property is computed before the other properties, so a unit in one makes what the unit reads be computed first: the adjustment too. */
+TEST(CssComputeEdges, AUnitInACustomPropertyIsAskedWithTheSizeAdjust) {
+  for (const char * unit : {"ex", "rex", "lh", "rlh"}) {
+    Asked w;
+    ASSERT_EQ(w.build({{"--len", "<length>", "0px"}, {"--n", "<number>", "1"}}), GMARK_CSS_OK);
+    cust::Computed root;
+    cust::compute(w, root, std::string("font-size: 20px; font-size-adjust: 0.75; --len: 1") + unit);
+    ASSERT_EQ(root.status, GMARK_CSS_OK);
+    EXPECT_EQ(root.custom("--len"), unit == std::string("ex") || unit == std::string("rex") ? "10px" : "40px") << unit;
+    EXPECT_EQ(w.asked, (std::vector<std::string>{"ex-height 0.75 @20"})) << unit;
+    /* the adjustment made from such a property is a cycle: neither has a value of its own */
+    cust::Computed cycle;
+    cust::compute(w, cycle, std::string("font-size: 20px; --n: calc(1 + sign(1") + unit + ")); font-size-adjust: var(--n)");
+    ASSERT_EQ(cycle.status, GMARK_CSS_OK) << unit;
+    EXPECT_EQ(w.value(cycle, "font-size-adjust"), "none") << unit;
+  }
+}
+
+/* An adjustment made from a guessed metric is a guess, and so is every metric read at the size it gives, but not `em`, which it does not change. */
+TEST(CssComputeEdges, AnAdjustmentMadeFromAnAssumedMetricMarksWhatIsMeasuredWithIt) {
+  GMARK_CSS_Environment e = gmark_css_environment_default();
+  e.font_metric = [](void *, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
+    *px = q->size_px;
+    return metric != GMARK_CSS_METRIC_IC;
+  };
+  Context ctx(R(), &e);
+  Block pb(R(), "font-size: 20px"), cb(R(), "font-size-adjust: calc(1 + sign(1ic)); width: 1ch; height: 1em; line-height: 2em"), gb(R(), "font-size-adjust: none; width: 1ch");
+  Style parent, child, grand;
+  parent.compute(ctx, &pb);
+  child.compute(ctx, &cb, &parent);
+  ASSERT_EQ(child.status, GMARK_CSS_OK);
+  const auto mark = [](const Style & s, const char * p) { return gmark_css_computed_assumed(s.s, find(R(), p)); };
+  EXPECT_EQ(mark(child, "font-size-adjust"), GMARK_CSS_ASSUMED_IC);
+  EXPECT_EQ(mark(child, "width"), GMARK_CSS_ASSUMED_IC);
+  EXPECT_EQ(mark(child, "height"), 0u);
+  EXPECT_EQ(mark(child, "line-height"), 0u);
+  grand.compute(ctx, &gb, &child);
+  EXPECT_EQ(mark(grand, "width"), 0u) << "set again";
+  /* the root's units */
+  Style root, below;
+  Block rb(R(), "font-size-adjust: calc(1 + sign(1ic))"), bb(R(), "font-size-adjust: none; width: 1rch; height: 1rem");
+  root.compute(ctx, &rb);
+  below.compute(ctx, &bb, &root);
+  EXPECT_EQ(mark(below, "width"), GMARK_CSS_ASSUMED_IC);
+  EXPECT_EQ(mark(below, "height"), 0u);
 }
 
 TEST(CssComputeEdges, ValuesAnEnvironmentCallbackGivesAreCheckedAndNamedWhenTheyAreNotLengths) {

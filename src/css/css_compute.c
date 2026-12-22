@@ -323,6 +323,7 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
   gmark_css_value_set_free(style->hl_color);
   gmark_css_value_set_free(style->used_color);
   gmark_css_value_set_free(style->root.family);
+  gmark_css_value_set_free(style->root.size_adjust);
   gmark_css_value_set_free(style->root.line_height);
   gmark_allocator_free(&a, style->vals);
   gmark_allocator_free(&a, style->decl_context);
@@ -1463,6 +1464,7 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   s->animation_context = parent->animation_context;
   s->root = parent->root;
   gmark_css_value_set_retain(s->root.family);
+  gmark_css_value_set_retain(s->root.size_adjust);
   gmark_css_value_set_retain(s->root.line_height);
   s->custom = css_cmap_retain(parent->custom);
   s->custom_marked = parent->custom_marked;
@@ -2530,7 +2532,7 @@ static GMARK_CSS_Status compute_property_inner(css_state * st, GMARK_CSS_Propert
 
 static void read_flow(css_state * st);
 static double effective_zoom_of(css_state * st);
-static void root_fill(css_state * st, bool after_line_height);
+static void root_fill(css_state * st, int slot);
 
 /// The computed initial value of a property that depends on the inheritance parent (css_pmeta::parent_initial), kept in the style: the style does not keep its parent, and the
 /// initial value is what `initial` would have been here, now that the property is computed in the state it is computed in (the same reads, the same parent). The algorithms
@@ -2788,10 +2790,13 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
     st->style->effective_zoom = effective_zoom_of(st);
   }
   if (id == cc->pid[CSS_P_FONT_SIZE]) {
-    root_fill(st, false);
+    root_fill(st, CSS_P_FONT_SIZE);
+  }
+  else if (id == cc->pid[CSS_P_FONT_SIZE_ADJUST]) {
+    root_fill(st, CSS_P_FONT_SIZE_ADJUST);
   }
   else if (id == cc->pid[CSS_P_LINE_HEIGHT]) {
-    root_fill(st, true);
+    root_fill(st, CSS_P_LINE_HEIGHT);
   }
   else if ((id == cc->pid[CSS_P_WRITING_MODE] || id == cc->pid[CSS_P_DIRECTION] || id == cc->pid[CSS_P_TEXT_ORIENTATION]) && cc->pid[CSS_P_WRITING_MODE] &&
       cc->pid[CSS_P_DIRECTION] && cc->pid[CSS_P_TEXT_ORIENTATION] && st->done[cc->pid[CSS_P_WRITING_MODE] - 1] && st->done[cc->pid[CSS_P_DIRECTION] - 1] &&
@@ -2907,6 +2912,9 @@ void css_st_font_query_of(const GMARK_CSS_Computed_Style * style, double size_px
   if (cc->pid[CSS_P_FONT_FAMILY]) {
     q->family = gmark_css_value_set_root(style->vals[cc->pid[CSS_P_FONT_FAMILY] - 1]);
   }
+  if (cc->pid[CSS_P_FONT_SIZE_ADJUST]) {
+    q->size_adjust = gmark_css_value_set_root(style->vals[cc->pid[CSS_P_FONT_SIZE_ADJUST] - 1]);
+  }
   if (cc->pid[CSS_P_FONT_WEIGHT]) {
     const GMARK_CSS_Value * w = gmark_css_value_set_root(style->vals[cc->pid[CSS_P_FONT_WEIGHT] - 1]);
     if (w && (w->kind == GMARK_CSS_VAL_NUMBER || w->kind == GMARK_CSS_VAL_INTEGER)) {
@@ -2935,14 +2943,14 @@ void css_st_font_query_of(const GMARK_CSS_Computed_Style * style, double size_px
   }
 }
 
-/// The root's font and line height, once they are computed: for `rem` and the `r` units.
-static void root_fill(css_state * st, bool after_line_height) {
+/// The root's font, its adjustment and its line height, each once `slot` is computed (font-size, font-size-adjust or line-height): for `rem` and the `r` units.
+static void root_fill(css_state * st, int slot) {
   if (st->parent) {
     return;
   }
   GMARK_CSS_Computed_Style * s = st->style;
   const GMARK_CSS_Compute_Context * cc = st->cc;
-  if (!after_line_height) {
+  if (slot == CSS_P_FONT_SIZE) {
     GMARK_CSS_Font_Query q;
     const GMARK_CSS_Value * fs = css_st_root(st, cc->pid[CSS_P_FONT_SIZE]);
     s->root.font_px = fs && fs->kind == GMARK_CSS_VAL_DIMENSION ? fs->number : st->env->default_font_size;
@@ -2959,6 +2967,11 @@ static void root_fill(css_state * st, bool after_line_height) {
     gmark_css_value_set_free(s->root.family);
     s->root.family = cc->pid[CSS_P_FONT_FAMILY] ? gmark_css_value_set_retain(s->vals[cc->pid[CSS_P_FONT_FAMILY] - 1]) : NULL;
     s->root.valid = true;
+  }
+  else if (slot == CSS_P_FONT_SIZE_ADJUST) {
+    s->root.font_assumed = css_style_font_assumed(s);
+    gmark_css_value_set_free(s->root.size_adjust);
+    s->root.size_adjust = gmark_css_value_set_retain(s->vals[cc->pid[CSS_P_FONT_SIZE_ADJUST] - 1]);
   }
   else {
     s->root.line_height_assumed = css_style_assumed(s, cc->pid[CSS_P_LINE_HEIGHT]);
@@ -3036,6 +3049,7 @@ static GMARK_CSS_Status run_pipeline(css_state * st) {
   if (st->parent) {
     style->root = st->parent->root;
     gmark_css_value_set_retain(style->root.family);
+    gmark_css_value_set_retain(style->root.size_adjust);
     gmark_css_value_set_retain(style->root.line_height);
     /* the parent's own references are the ones retained above; the struct copy shares them */
   }

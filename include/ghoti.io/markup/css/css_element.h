@@ -531,6 +531,9 @@ typedef struct {
   double oblique_degrees;           ///< That angle, else 0.
   GMARK_CSS_Writing_Mode writing_mode;         ///< The computed `writing-mode`. In `vertical-rl` and `vertical-lr` the next field says how glyphs stand; in the sideways modes every glyph is rotated.
   GMARK_CSS_Text_Orientation text_orientation; ///< The computed `text-orientation`, whatever the writing mode. In a vertical mode `upright` sets "0" (`ch`) and U+6C34 (`ic`) upright, `mixed` sets U+6C34 upright and "0" rotated, `sideways` rotates both; an upright glyph's advance is the vertical one.
+  /** The computed `font-size-adjust` (a value of css_value.h: `none`, a list of the metric and its number or `from-font`, or `from-font` alone for the x-height), or NULL for the initial value, `none`. `size_px` is the computed
+   *  `font-size`, which the property leaves alone: a metric is asked for at the size the font is used at, so the callback applies the property (CSS Fonts 5). */
+  const GMARK_CSS_Value * size_adjust;
 } GMARK_CSS_Font_Query;
 
 /**
