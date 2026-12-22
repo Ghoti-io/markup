@@ -235,6 +235,38 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Docum
 GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
     const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out);
 
+/**
+ * @brief The style that declarations of the caller's give a box inside the box of an element, with the document's answers to the container query lengths: for a value that is written in no
+ * declaration of the element, such as a length in an attribute of MathML (`<mspace width="10cqw">`), and for an anonymous box.
+ *
+ * It is gmark_css_compute_style() (css_computed.h) in the document's compute context, and one thing more: a `cqw`, `cqh`, `cqi`, `cqb`, `cqmin` or `cqmax` in the block is answered as in a
+ * declaration of `element` ("Container query lengths" above). gmark_css_compute_style() itself has no document to ask, and fails for such a unit with GMARK_CSS_E_UNSUPPORTED where the
+ * environment has no `container_size`.
+ *
+ * **What the result is.** The declarations of `block` and no others: no rule, no `style` attribute, no animation and no transition of the element is in it. What they do not set is inherited
+ * from `parent` or initial. So `em` in a property that is not font-affecting is the font size of `parent`, a percentage is what the property makes of it, and
+ * gmark_css_computed_effective_zoom() is `parent`'s, times the `zoom` of the block. To read one length, declare it for a property whose grammar is the one wanted and that is not inherited (`offset-distance` for
+ * `<length-percentage>`), and read that property of the result.
+ *
+ * **Whose containers.** `element` is the one querying: its ancestors in the element tree are the candidates, it is not one itself, and the report of
+ * gmark_cssom_document_track_container_reads() has the read as a line of it. `cqi` and `cqb` are the axes of the result's own writing mode, which is `parent`'s unless the block sets it.
+ *
+ * **Caching, versions, invalidation.** As for gmark_cssom_document_computed_style_with_parents(): nothing is cached but the element's and its ancestors' own styles, and the result stands for as
+ * long as gmark_cssom_document_computed_style_document_version() does and the block and the values of `parent` are the same. That number moves with
+ * gmark_cssom_document_containers_changed(), after which a unit is asked again.
+ *
+ * @param document The document.
+ * @param element The element. Not NULL.
+ * @param block The declarations, in ascending priority, made with the registry of the document (gmark_css_block_new()). Not NULL. Not kept.
+ * @param parent A style made by the document's compute context, or NULL for the element's own (gmark_cssom_document_computed_style()). Not kept; the caller still owns it.
+ * @param out Receives a style the caller releases with gmark_css_computed_free(); NULL (with GMARK_CSS_OK) when the element is not rendered, whatever `parent` is. Not NULL; written only on success.
+ * @return The statuses of gmark_cssom_document_computed_style() and of gmark_css_compute_style(); gmark_cssom_computed_failure() names what a failed one was missing. GMARK_CSS_E_INVALID: a
+ *   NULL argument, a block of another registry, a style of another compute context (which a style read before the document's `@property` or `@function` rules changed is).
+ *   GMARK_CSS_E_UNSUPPORTED naming `container.size`: a container answers the unit and the document has no `content_box` callback.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_block_style(GMARK_CSSOM_Document * document, const void * element, const GMARK_CSS_Declaration_Block * block,
+    const GMARK_CSS_Computed_Style * parent, GMARK_CSS_Computed_Style ** out);
+
 /** @brief No entry of `position-try-fallbacks`: the base style (gmark_cssom_document_position_option_style()), or no option recorded (gmark_cssom_document_set_position_option()). */
 #define GMARK_CSS_POSITION_OPTION_NONE SIZE_MAX
 

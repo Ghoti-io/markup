@@ -772,6 +772,147 @@ TEST(CssomContainerUnits, ASmallStyleCacheKeepsTheContainersOfAPseudoElement) {
   }
 }
 
+/* A style of declarations the caller gives (gmark_cssom_document_block_style()): a length that is in no declaration of the element, such as a MathML attribute. */
+
+std::string style_text(const GMARK_CSS_Computed_Style * style, const std::string & property) {
+  const GMARK_CSS_Value * root = gmark_css_computed_root(style, gmark_css_registry_find_property(R(), property.data(), property.size()));
+  char * text = nullptr;
+  size_t n = 0;
+  if (!root || gmark_css_serialize_value_buffer(root, nullptr, &text, &n) != GMARK_CSS_OK) {
+    return "<no value>";
+  }
+  const std::string out(text, n);
+  gmark_css_serialize_buffer_free(nullptr, text);
+  return out;
+}
+
+/// The computed text of `property` of the style that `property: text` alone gives a box inside `parent` (NULL: the element's own style), or the status.
+std::string block_value(Page & p, const char * selector, const std::string & property, const std::string & text, const GMARK_CSS_Computed_Style * parent = nullptr,
+    GMARK_CSS_Status * status = nullptr) {
+  GMARK_CSS_Property_Value value;
+  EXPECT_EQ(gmark_css_parse_property_text(R(), property.data(), property.size(), text.data(), text.size(), nullptr, &value), GMARK_CSS_OK);
+  EXPECT_EQ(value.outcome, GMARK_CSS_PROP_RESULT_VALID) << text;
+  GMARK_CSS_Declaration_Block * block = nullptr;
+  EXPECT_EQ(gmark_css_block_new(R(), nullptr, &block), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_css_block_add(block, &value, false, nullptr), GMARK_CSS_OK);
+  gmark_css_property_value_free(&value);
+  GMARK_CSS_Computed_Style * style = nullptr;
+  const GMARK_CSS_Status st = gmark_cssom_document_block_style(p.d(), p.handle(selector), block, parent, &style);
+  gmark_css_block_free(block);
+  if (status) {
+    *status = st;
+  }
+  else {
+    EXPECT_EQ(st, GMARK_CSS_OK) << text;
+  }
+  if (!style) {
+    return "<no style>";
+  }
+  const std::string shown = style_text(style, property);
+  gmark_css_computed_free(style);
+  return shown;
+}
+
+TEST(CssomBlockStyle, AContainerUnitIsAnsweredAsInADeclarationOfTheElement) {
+  Page p(nested_page(" #t { font-size: 20px }"));
+  p.size("#o", 800, 600);
+  p.size("#i", 400, 300);
+  const std::pair<const char *, const char *> rows[] = {{"10cqw", "40px"}, {"10cqh", "60px"}, {"10cqi", "40px"}, {"10cqb", "60px"}, {"10cqmin", "40px"}, {"10cqmax", "60px"},
+      {"calc(10cqw + 1em)", "60px"}, {"calc(50% - 10cqw)", "calc(50% - 40px)"}, {"3px", "3px"}, {"25%", "25%"}};
+  for (const auto & row : rows) {
+    EXPECT_EQ(block_value(p, "#t", "offset-distance", row.first), row.second) << row.first;
+  }
+  /* the element is not its own container: #i reads #o on both axes */
+  EXPECT_EQ(block_value(p, "#i", "offset-distance", "10cqw"), "80px");
+  /* no container of the axis: the small viewport */
+  EXPECT_EQ(block_value(p, "#o", "offset-distance", "10cqw"), "128px");
+}
+
+TEST(CssomBlockStyle, OnlyTheBlocksDeclarationsAreInItAndTheRestIsInherited) {
+  Page p(html("#o { container-type: size; writing-mode: vertical-rl } #t { color: red; font-size: 20px; width: 7px; offset-distance: 9px }", "<div id=o><div id=t style='margin-left: 5px'></div></div>"));
+  p.size("#o", 800, 600);
+  GMARK_CSS_Declaration_Block * block = nullptr;
+  ASSERT_EQ(gmark_css_block_new(R(), nullptr, &block), GMARK_CSS_OK);
+  GMARK_CSS_Computed_Style * style = nullptr;
+  ASSERT_EQ(gmark_cssom_document_block_style(p.d(), p.handle("#t"), block, nullptr, &style), GMARK_CSS_OK);
+  gmark_css_block_free(block);
+  ASSERT_NE(style, nullptr);
+  for (const auto & row : std::vector<std::pair<std::string, std::string>>{{"color", "rgb(255, 0, 0)"}, {"font-size", "20px"}, {"width", "auto"}, {"margin-left", "0px"}, {"offset-distance", "0px"}}) {
+    EXPECT_EQ(style_text(style, row.first), row.second) << row.first;
+  }
+  gmark_css_computed_free(style);
+  /* the inline axis is the inherited writing mode's */
+  EXPECT_EQ(block_value(p, "#t", "offset-distance", "10cqi"), "60px");
+}
+
+TEST(CssomBlockStyle, AGivenParentIsWhatItIsRelativeTo) {
+  Page p(nested_page(" #t { font-size: 20px } #t::before { content: 'x'; font-size: 30px; writing-mode: vertical-rl }"));
+  p.size("#o", 800, 600);
+  p.size("#i", 400, 300);
+  GMARK_CSS_Computed_Style * before = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(p.d(), p.handle("#t"), "::before", 8, &before), GMARK_CSS_OK);
+  ASSERT_NE(before, nullptr);
+  EXPECT_EQ(block_value(p, "#t", "offset-distance", "calc(1em + 10cqi)", before), "90px") << "a font of 30px, and the inline axis is #o's height";
+  EXPECT_EQ(block_value(p, "#t", "offset-distance", "calc(1em + 10cqi)"), "60px");
+  gmark_css_computed_free(before);
+}
+
+TEST(CssomBlockStyle, AChangedContainerIsAskedAgainAndTheReadIsReported) {
+  Page p(html("#o { container-type: inline-size }", "<div id=o><div id=t></div></div>"));
+  p.size("#o", 800, 600);
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+  EXPECT_EQ(block_value(p, "#t", "offset-distance", "1px"), "1px");
+  EXPECT_EQ(report(p.d()).size(), 0u);
+  EXPECT_EQ(block_value(p, "#t", "offset-distance", "10cqw"), "80px");
+  EXPECT_EQ(kinds_of(report(p.d()), p.handle("#t"), p.handle("#o")), GMARK_CSS_CONTAINER_READ_UNIT);
+  p.size("#o", 500, 600);
+  gmark_cssom_document_containers_changed(p.d());
+  EXPECT_EQ(block_value(p, "#t", "offset-distance", "10cqw"), "50px");
+}
+
+/* The styles of the containers may have been dropped from a small cache when the block is computed. */
+TEST(CssomBlockStyle, ASmallStyleCacheKeepsTheContainers) {
+  for (size_t bound : {1, 2, 3}) {
+    static size_t max;
+    max = bound;
+    Page p(nested_page(), true, [](GMARK_CSSOM_Config & c) { c.max_cached_styles = max; });
+    p.size("#o", 800, 600);
+    p.size("#i", 400, 300);
+    EXPECT_EQ(block_value(p, "#t", "offset-distance", "10cqw"), "40px") << bound;
+    EXPECT_EQ(block_value(p, "#t", "offset-distance", "10cqh"), "60px") << bound;
+  }
+}
+
+TEST(CssomBlockStyle, WhatCannotBeAnsweredIsAStatus) {
+  const std::string page = html("#o { container-type: size }", "<div id=o><div id=t></div></div>");
+  Page p(page, false);
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  EXPECT_EQ(block_value(p, "#t", "offset-distance", "10cqw", nullptr, &st), "<no style>");
+  EXPECT_EQ(st, GMARK_CSS_E_UNSUPPORTED) << "a container and no layout to give its size";
+  GMARK_CSSOM_Computed_Failure f;
+  ASSERT_EQ(gmark_cssom_computed_failure(p.d(), &f), GMARK_CSS_OK);
+  EXPECT_STREQ(f.callback, "container.size");
+  EXPECT_EQ(block_value(p, "#t", "offset-distance", "10px"), "10px") << "a unit of no container needs none";
+
+  GMARK_CSS_Declaration_Block * block = nullptr;
+  ASSERT_EQ(gmark_css_block_new(R(), nullptr, &block), GMARK_CSS_OK);
+  GMARK_CSS_Computed_Style * const mark = reinterpret_cast<GMARK_CSS_Computed_Style *>(&f);
+  GMARK_CSS_Computed_Style * style = mark;
+  const void * t = p.handle("#t");
+  EXPECT_EQ(gmark_cssom_document_block_style(nullptr, t, block, nullptr, &style), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_block_style(p.d(), nullptr, block, nullptr, &style), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_block_style(p.d(), t, nullptr, nullptr, &style), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_cssom_document_block_style(p.d(), t, block, nullptr, nullptr), GMARK_CSS_E_INVALID);
+  /* a style of another document's context */
+  Page other(page, false);
+  GMARK_CSS_Computed_Style * foreign = nullptr;
+  ASSERT_EQ(gmark_cssom_document_computed_style(other.d(), other.handle("#t"), nullptr, 0, &foreign), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_cssom_document_block_style(p.d(), t, block, foreign, &style), GMARK_CSS_E_INVALID);
+  gmark_css_computed_free(foreign);
+  EXPECT_EQ(style, mark) << "written only on success";
+  gmark_css_block_free(block);
+}
+
 /* The after-change style, the starting style and a style change event see the containers too. */
 TEST(CssomContainerUnits, TheStylesOfAStyleChangeEventSeeTheContainers) {
   static GMARK_CSSOM_Transition_Tracker * tracker;
@@ -939,6 +1080,48 @@ TEST(CssomContainerUnitsOom, EveryAllocationOfAReadThroughAContainerFailsCleanly
       break;
     }
   }
+  EXPECT_GT(failures, 10u);
+}
+
+TEST(CssomContainerUnitsOom, EveryAllocationOfABlockStyleFailsCleanly) {
+  GMARK_CSS_Property_Value value;
+  ASSERT_EQ(gmark_css_parse_property_text(R(), "offset-distance", 15, "10cqw", 5, nullptr, &value), GMARK_CSS_OK);
+  GMARK_CSS_Declaration_Block * block = nullptr;
+  ASSERT_EQ(gmark_css_block_new(R(), nullptr, &block), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_block_add(block, &value, false, nullptr), GMARK_CSS_OK);
+  gmark_css_property_value_free(&value);
+  size_t failures = 0;
+  for (size_t n = 1; n < 100000; n++) {
+    FaultAllocator fa;
+    bool done = false;
+    {
+      Page p(nested_page(), true, nullptr, &fa.alloc);
+      p.size("#o", 800, 600);
+      p.size("#i", 400, 300);
+      ASSERT_EQ(gmark_cssom_document_track_container_reads(p.d(), true), GMARK_CSS_OK);
+      fa.arm(n);
+      GMARK_CSS_Computed_Style * style = nullptr;
+      const GMARK_CSS_Status st = gmark_cssom_document_block_style(p.d(), p.handle("#t"), block, nullptr, &style);
+      fa.disarm();
+      EXPECT_EQ(st == GMARK_CSS_OK, style != nullptr) << n;
+      gmark_css_computed_free(style);
+      if (!fa.failed) {
+        EXPECT_EQ(st, GMARK_CSS_OK) << n;
+        done = true;
+      }
+      else {
+        failures++;
+        EXPECT_TRUE(st == GMARK_CSS_OK || st == GMARK_CSS_E_OOM) << n << ": " << st;
+      }
+      EXPECT_EQ(block_value(p, "#t", "offset-distance", "10cqw"), "40px") << n;
+    }
+    EXPECT_EQ(fa.live.size(), 0u) << n << ": a block is left";
+    EXPECT_EQ(fa.bad_frees, 0u) << n;
+    if (done || ::testing::Test::HasFailure()) {
+      break;
+    }
+  }
+  gmark_css_block_free(block);
   EXPECT_GT(failures, 10u);
 }
 

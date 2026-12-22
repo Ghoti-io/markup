@@ -2870,12 +2870,31 @@ typedef struct {
   const GMARK_CSS_Computed_Style * first_line;   ///< What it inherits from on a first formatted line, or NULL.
   const GMARK_CSS_Position_Option * option;      ///< The position option applied (gmark_cssom_document_position_option_style()), NO_POSITION_OPTION, or NULL for the recorded one.
   bool undeclared;                               ///< Without animations and transitions: the computed base style.
+  const GMARK_CSS_Declaration_Block * block;     ///< The declarations to compute instead of the element's cascade (gmark_cssom_document_block_style()), or NULL.
 } css_given_parents;
+
+/// The style `block` gives a box inside the one of `parent`, its container-relative units read as the element's.
+static GMARK_CSS_Status style_of_block(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Declaration_Block * block,
+    GMARK_CSS_Computed_Style ** out) {
+  GMARK_CSS_Compute_Result res;
+  memset(&res, 0, sizeof res);
+  core->counters.computed_computes++;
+  const css_cq_resolver * const was = css_computed_cq_begin(core);
+  const GMARK_CSS_Status st = gmark_css_compute_style(cs->ctx, block, parent, (GMARK_CSS_Element_Handle)element, parent->quirks, out, &res);
+  css_cq_resolver_set(was);
+  if (st != GMARK_CSS_OK) {
+    css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
+  }
+  return st;
+}
 
 /// The style of the element (`list` NULL) or pseudo-element made with the parents a caller gave. `of_element` is the element's own style. Neither the result nor anything on the way to it that
 /// a read would not have made is cached. `*out` has one count of the caller's.
 static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * of_element,
     const GMARK_CSS_Selector_List * list, const css_given_parents * given, GMARK_CSS_Computed_Style ** out) {
+  if (given->block) {
+    return style_of_block(core, cs, element, given->parent ? given->parent : of_element, given->block, out);
+  }
   GMARK_CSS_Computed_Style * natural = NULL;   /* what the document would make the style from */
   GMARK_CSS_Status st = GMARK_CSS_OK;
   if (!list) {
@@ -3031,7 +3050,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Do
   }
   GMARK_CSS_Computed_Style * style = NULL;
   if (st == GMARK_CSS_OK && !none) {
-    const css_given_parents given = {parent, first_line_parent, NULL, false};
+    const css_given_parents given = {parent, first_line_parent, NULL, false, NULL};
     core->computing++;
     st = read_cached_style(core, cs, element, list, &given, &style);
     read_end(core);
@@ -3043,10 +3062,34 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Do
   return st;
 }
 
+GMARK_CSS_Status gmark_cssom_document_block_style(GMARK_CSSOM_Document * document, const void * element, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
+    GMARK_CSS_Computed_Style ** out) {
+  if (!block) {
+    return GMARK_CSS_E_INVALID;
+  }
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  GMARK_CSS_Status st = computed_args(document, element, NULL, 0, false, out, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  const css_given_parents given = {parent, NULL, NULL, false, block};
+  GMARK_CSS_Computed_Style * style = NULL;
+  core->computing++;
+  st = read_cached_style(core, cs, element, NULL, &given, &style);
+  read_end(core);
+  if (st == GMARK_CSS_OK) {
+    *out = style;
+  }
+  return st;
+}
+
 /// The style of the element or pseudo-element (`list`) with the position option `option`, made from the cached styles above it and not kept.
 static GMARK_CSS_Status style_with_option(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Position_Option * option, bool undeclared,
     GMARK_CSS_Computed_Style ** out) {
-  const css_given_parents given = {NULL, NULL, option, undeclared};
+  const css_given_parents given = {NULL, NULL, option, undeclared, NULL};
   core->computing++;
   const GMARK_CSS_Status st = read_cached_style(core, cs, element, list, &given, out);
   read_end(core);
