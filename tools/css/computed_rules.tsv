@@ -112,6 +112,7 @@ offset-position	algorithm	POSITION	exact	-	The normal or auto keywords, or a com
 offset-rotate	algorithm	SHAPE	exact	-	computed <angle> value, optionally preceded by auto
 opacity	algorithm	OPACITY	exact	-	specified number, clamped to the range [0,1]
 outline-color	by-type	-	partial: the keyword invert and auto are kept as written	-	see below
+outline-offset	algorithm	LINE_OFFSET	exact	-	draft:https://drafts.csswg.org/css-values-4/: If the absolute value of len is greater than 1 device pixel, round it towards zero to the nearest integer number of device pixels.
 outline-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
 overflow-block	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-overflow-3/: User agents must also support the overlay keyword as a legacy value alias of auto.
 overflow-inline	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-overflow-3/: User agents must also support the overlay keyword as a legacy value alias of auto.

@@ -569,7 +569,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 1, 0, 0, 0}, /* orphans */
   {4, 0, 3, 0, 0, 0, 0}, /* outline */
   {2, 0, 0, 2, 0, 0, 0}, /* outline-color */
-  {2, 0, 0, 0, 0, 0, 0}, /* outline-offset */
+  {3, 46, 0, 0, 0, 0, 0}, /* outline-offset */
   {1, 0, 0, 0, 0, 0, 0}, /* outline-style */
   {3, 7, 0, 0, 0, 0, 0}, /* outline-width */
   {4, 0, 2, 1, 0, 0, 0}, /* overflow */

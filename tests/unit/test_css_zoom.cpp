@@ -161,6 +161,23 @@ TEST(CssZoom, ABorderWidthIsSnappedInTheElementsDevicePixels) {
   EXPECT_EQ(last({"zoom: 1e300", "zoom: 1e300; border-top: solid 1.5px"}, "border-top-width"), "1.5px") << "past a double's device pixels the width is kept";
 }
 
+TEST(CssZoom, AnOutlineOffsetIsSnappedAsABorderWidthOnEitherSideOfZero) {
+  // Chromium 159 snaps it and Firefox 162 does not; the working group's resolution (w3c/csswg-drafts issue 12906) has it as `outline-width`.
+  EXPECT_EQ(last({"outline-offset: 2.7px"}, "outline-offset"), "2px");
+  EXPECT_EQ(last({"outline-offset: -2.7px"}, "outline-offset"), "-2px");
+  EXPECT_EQ(last({"outline-offset: 0.3px"}, "outline-offset"), "1px");
+  EXPECT_EQ(last({"outline-offset: -0.3px"}, "outline-offset"), "-1px");
+  EXPECT_EQ(last({"outline-offset: 0px"}, "outline-offset"), "0px");
+  EXPECT_EQ(last({"outline-offset: -3px"}, "outline-offset"), "-3px");
+  EXPECT_EQ(last({"outline-offset: calc(1px + 0.5px)"}, "outline-offset"), "1px");
+  EXPECT_EQ(last({"zoom: 2; outline-offset: -1.25px"}, "outline-offset"), "-1px") << "2.5 device pixels are 2";
+  EXPECT_EQ(last({"zoom: 2; outline-offset: 1.25px", "outline-offset: inherit"}, "outline-offset"), "1px");
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.device_pixel_ratio = 1.5;
+  EXPECT_EQ(last({"outline-offset: 1px"}, "outline-offset", &env), "0.666667px");
+  EXPECT_EQ(last({"outline-offset: -1px"}, "outline-offset", &env), "-0.666667px");
+}
+
 TEST(CssZoom, AnInitialBorderWidthIsSnappedAtEveryPixelRatio) {
   // 3px at a ratio of 2 is a whole number of device pixels under a zoom of 1.5, and not under one of 0.1 (0.6 of a device pixel, rounded up to one: 5px).
   GMARK_CSS_Environment env = gmark_css_environment_default();

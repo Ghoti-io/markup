@@ -654,6 +654,29 @@ static GMARK_CSS_Status algo_border_width(css_state * st, GMARK_CSS_Property_Id 
   return emit_dimension(st, px, GMARK_CSS_UNIT_PX, out);
 }
 
+/* `outline-offset`. UI 4 as served has "absolute length"; the CSS Working Group resolved on 2026-02-25 (w3c/csswg-drafts issue 12906) to round it as `outline-width` and `border-width` are, and
+ * Values 4 has steps for a negative length since: by its absolute value, away from zero to one device pixel or toward zero to a whole number of them. */
+static GMARK_CSS_Status algo_line_offset(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  GMARK_CSS_Value_Set * bt = NULL;
+  GMARK_CSS_Status s = bytype(st, id, src, &bt);
+  if (s != GMARK_CSS_OK) {
+    return s;
+  }
+  const GMARK_CSS_Value * b = gmark_css_value_set_root(bt);
+  if (!b || !is_px(b)) {
+    *out = bt;
+    return GMARK_CSS_OK;
+  }
+  const double px = b->number;
+  const double snapped = px < 0.0 ? -snap_border(st, -px) : snap_border(st, px);
+  if (snapped == px) {
+    *out = bt;
+    return GMARK_CSS_OK;
+  }
+  gmark_css_value_set_free(bt);
+  return emit_dimension(st, snapped, GMARK_CSS_UNIT_PX, out);
+}
+
 typedef struct {
   bool snap;
   bool numbers_are_px;
@@ -3238,6 +3261,7 @@ GMARK_CSS_Status css_algo_compute(css_state * st, GMARK_CSS_Property_Id id, cons
   case GMARK_CSS_ALGO_LINE_HEIGHT: return algo_line_height(st, id, src, out);
   case GMARK_CSS_ALGO_FONT_SIZE_ADJUST: return algo_font_size_adjust(st, id, src, out);
   case GMARK_CSS_ALGO_BORDER_WIDTH: return algo_border_width(st, id, src, out);
+  case GMARK_CSS_ALGO_LINE_OFFSET: return algo_line_offset(st, id, src, out);
   case GMARK_CSS_ALGO_RULE_WIDTH: return algo_width_list(st, id, src, true, false, out);
   case GMARK_CSS_ALGO_LINE_WIDTH: return algo_width_list(st, id, src, false, true, out);
   case GMARK_CSS_ALGO_DISPLAY: return algo_display(st, src, out);
