@@ -45,13 +45,12 @@ The **control** is the same procedure with no edit, and all three programs must 
 """
 
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, HERE)
+import plant_lists   # noqa: E402
 
 PROGRAMS = {"corpus": "test_css_grammar_corpus.cpp", "grammar": "test_css_grammar.cpp", "values": "test_css_values.cpp",
             "edges": "test_css_grammar_edges.cpp", "grammar-seeds": "test_css_grammar_fuzz_seeds.cpp",
@@ -444,96 +443,5 @@ def fuzz_plants():
 PLANTS += fuzz_plants()
 
 
-def sh(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, errors="replace", **kw)
-
-
-def main(argv):
-    prefix, dep_pcs, archive = (os.environ.get(k) for k in ("PREFIX", "DEP_PCS", "ARCHIVE"))
-    if not (prefix and dep_pcs and archive):
-        sys.stderr.write("PREFIX, DEP_PCS and ARCHIVE must be set; the Makefile (check-css-grammar-plants) passes them\n")
-        return 2
-    archive = os.path.abspath(archive)
-    generated = os.path.join(os.path.dirname(os.path.dirname(archive)), "generated")
-    env = dict(os.environ, PKG_CONFIG_PATH=os.path.join(prefix, "share", "pkgconfig"))
-    cflags = sh(["pkg-config", "--cflags"] + dep_pcs.split(), env=env).stdout.split()
-    libs = sh(["pkg-config", "--libs"] + dep_pcs.split(), env=env).stdout.split()
-    gtest = sh(["pkg-config", "--libs", "--cflags", "gtest", "gtest_main"], env=env).stdout.split()
-    names = argv[1:] or ["control"] + [p[0] for p in PLANTS]
-    unknown = [n for n in names if n not in [p[0] for p in PLANTS] + ["control"]]
-    if unknown:
-        sys.stderr.write("no such plant: %s\n" % " ".join(unknown))
-        return 2
-    scratch = tempfile.mkdtemp(prefix="css-grammar-plants-")
-    try:
-        objects = {}
-        for key, source in PROGRAMS.items():
-            obj = os.path.join(scratch, key + ".o")
-            done = sh(["g++", "-std=c++20", "-O1", "-g", "-c", "-I", os.path.join(ROOT, "include"), "-I", generated] + cflags
-                      + [os.path.join(ROOT, "tests", "unit", source), "-o", obj])
-            if done.returncode != 0:
-                sys.stderr.write(done.stderr[-3000:])
-                return 2
-            objects[key] = obj
-        failures = 0
-        for name in names:
-            plant = next((p for p in PLANTS if p[0] == name), None)
-            work = os.path.join(scratch, name)
-            os.makedirs(work)
-            objs = []
-            if plant:
-                _, rel, old, new, _must = plant
-                olds, news = (old, new) if isinstance(old, list) else ([old], [new])
-                shutil.copytree(os.path.join(ROOT, "src"), os.path.join(work, "src"))
-                path = os.path.join(work, "src", "css", rel)
-                text = open(path, encoding="utf-8").read()
-                for o_ in olds:
-                    if text.count(o_) != 1:
-                        sys.stderr.write("plant %s: the text is in %s %d times, not once\n" % (name, rel, text.count(o_)))
-                        return 2
-                for o_, n_ in zip(olds, news):
-                    text = text.replace(o_, n_)
-                open(path, "w", encoding="utf-8").write(text)
-                obj = os.path.join(work, "plant.o")
-                done = sh(["cc", "-std=c17", "-O2", "-fPIC", "-fvisibility=hidden", "-DGMARK_BUILD", "-w", "-I", os.path.join(ROOT, "include"),
-                           "-I", generated, "-I", os.path.join(work, "src", "css")] + cflags + ["-c", path, "-o", obj])
-                if done.returncode != 0:
-                    sys.stderr.write("plant %s did not compile:\n%s" % (name, done.stderr[-3000:]))
-                    return 2
-                objs = [obj]
-            failed = []
-            for key, tobj in objects.items():
-                if plant and key not in plant[4]:
-                    continue
-                exe = os.path.join(work, key)
-                done = sh(["g++", "-o", exe, tobj] + objs + [archive, "-lstdc++", "-lm", "-Wl,-rpath," + os.path.join(prefix, "lib", "ghoti.io")]
-                          + libs + gtest + ["-Wl,--allow-multiple-definition"])
-                if done.returncode != 0:
-                    sys.stderr.write("plant %s did not link %s:\n%s" % (name, key, done.stderr[-3000:]))
-                    return 2
-                run = sh([exe, "--gtest_brief=1"], timeout=900, cwd=ROOT)
-                if run.returncode != 0:
-                    failed.append(key)
-                    if not plant:
-                        sys.stderr.write("control %s:\n%s\n" % (key, (run.stdout + run.stderr)[-1500:]))
-            if not plant:
-                if failed:
-                    print("control: FAILED, the unedited library does not pass %s" % ", ".join(failed))
-                    failures += 1
-                else:
-                    print("control: passes")
-                continue
-            missing = [k for k in plant[4] if k not in failed]
-            if missing:
-                print("plant %s: NOT CAUGHT by %s (failed: %s)" % (name, ", ".join(missing), ", ".join(failed) or "nothing"))
-                failures += 1
-            else:
-                print("plant %s: caught by %s" % (name, ", ".join(failed)))
-        print("grammar plants: %s" % ("all caught, control passes" if failures == 0 else "%d problems" % failures))
-        return 0 if failures == 0 else 1
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    sys.exit(plant_lists.run(sys.argv, "check-css-grammar-plants", "grammar plants", PROGRAMS, PLANTS))
