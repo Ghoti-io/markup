@@ -375,6 +375,30 @@ TEST(CssShorthandExpand, GridResetsTheImplicitGridOrSetsTheAutoFlowSide) {
   EXPECT_NE(c.find("grid-auto-flow=column dense"), std::string::npos) << c;
 }
 
+/* Grid 2, 7.2.5: "The computed track list of a subgrid axis is the subgrid keyword followed by a list of line name sets", one for each line in turn, and a set may be empty: the `[]`
+   of a line without a name is an entry, and dropping it would give the names after it to the line before. In any other track list an empty set names nothing. */
+TEST(CssShorthandExpand, ASubgridKeepsItsEmptyNameSets) {
+  const struct { const char * value; const char * rows; const char * columns; } kValues[] = {
+      {"auto / subgrid [] [a] [a]", "auto", "subgrid [] [a] [a]"},
+      {"subgrid [] [a] / auto", "subgrid [] [a]", "auto"},
+      {"subgrid [] / subgrid []", "subgrid []", "subgrid []"},
+      {"SUBGRID [ ] [a  b] [] / none", "subgrid [] [a b] []", "none"},
+      {"subgrid repeat(2, [] [a]) [] / auto", "subgrid repeat(2, [] [a]) []", "auto"},
+      {"subgrid repeat(auto-fill, []) [] / auto", "subgrid repeat(auto-fill, []) []", "auto"},
+      {"[] 10px [] / [] 20px []", "10px", "20px"},
+  };
+  for (const auto & v : kValues) {
+    const std::string tracks = std::string("grid-template-rows=") + v.rows + "; grid-template-columns=" + v.columns + "; grid-template-areas=none";
+    EXPECT_EQ(items_of(Block(R(), (std::string("grid-template: ") + v.value).c_str())), tracks) << v.value;
+    const std::string grid = items_of(Block(R(), (std::string("grid: ") + v.value).c_str()));
+    EXPECT_NE(grid.find(tracks), std::string::npos) << v.value << " gave " << grid;
+  }
+  const std::string a = items_of(Block(R(), "grid: auto-flow / subgrid [] [a]"));
+  EXPECT_NE(a.find("grid-template-rows=none; grid-template-columns=subgrid [] [a]"), std::string::npos) << a;
+  const std::string b = items_of(Block(R(), "grid: subgrid [] [a] / auto-flow 5px"));
+  EXPECT_NE(b.find("grid-template-rows=subgrid [] [a]; grid-template-columns=none"), std::string::npos) << b;
+}
+
 TEST(CssShorthandExpand, OffsetPutsThePositionBeforeThePathAndTheDistanceAfterIt) {
   const std::string a = items_of(Block(R(), "offset: 100px"));
   EXPECT_NE(a.find("offset-position=100px"), std::string::npos) << "a length alone is the position: " << a;
@@ -653,6 +677,8 @@ TEST(CssShorthandBlock, TheGridShorthandsWriteTheShortestFormTheirLonghandsAllow
   EXPECT_EQ(through("grid: auto-flow dense 1fr / 100px"), "grid: auto-flow dense 1fr / 100px;");
   EXPECT_EQ(through("grid: 100px / dense auto-flow 100px"), "grid: 100px / auto-flow dense 100px;");
   EXPECT_EQ(through("grid: none / auto-flow 100px"), "grid: none / auto-flow 100px;");
+  EXPECT_EQ(through("grid: auto / subgrid [] [a] [a]"), "grid: auto / subgrid [] [a] [a];");
+  EXPECT_EQ(through("grid-template: subgrid [] [a] [] / subgrid [] []"), "grid-template: subgrid [] [a] [] / subgrid [] [];");
   EXPECT_EQ(through("grid-area: span 1 i"), "grid-area: span i;");
 }
 
@@ -662,6 +688,13 @@ TEST(CssShorthandBlock, TheGridShorthandIsEmptyWhenTheAreasAndTheRowsDoNotMatchU
   EXPECT_EQ(get(b, "grid-template"), "");
   Block c(R(), "grid-template-areas: \"a\"; grid-template-rows: repeat(2, 1px); grid-template-columns: none");
   EXPECT_EQ(get(c, "grid-template"), "") << "repeat() cannot be written beside area names";
+  // Grid 2, 7.4: the columns beside area names are an <explicit-track-list> as well
+  for (const char * columns : {"repeat(2, 5px)", "repeat(auto-fill, 5px)", "subgrid [] [a]", "subgrid"}) {
+    Block d(R(), (std::string("grid-template-areas: \"a\"; grid-template-rows: auto; grid-template-columns: ") + columns).c_str());
+    EXPECT_EQ(get(d, "grid-template"), "") << columns;
+  }
+  Block e(R(), "grid-template-areas: \"a\"; grid-template-rows: 5px; grid-template-columns: [x] 5px");
+  EXPECT_EQ(get(e, "grid-template"), "\"a\" 5px / [x] 5px");
 }
 
 TEST(CssShorthandBlock, OffsetWritesThePathOnlyWhenSomethingFollowsIt) {

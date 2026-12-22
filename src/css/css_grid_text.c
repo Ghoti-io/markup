@@ -172,8 +172,11 @@ static bool word_is(const gtok * t, const char * w) {
   return t->kind == 'w' && t->n == n && memcmp(t->p, w, n) == 0;
 }
 
-/// Write tokens [from, to) separated by single spaces. A bracketed list is rewritten with single spaces; an empty one is dropped.
+/// Write tokens [from, to) separated by single spaces. A bracketed list is rewritten with single spaces. An empty one is dropped from a track list, where it names nothing, and kept in
+/// the list of a `subgrid`: "The computed track list of a subgrid axis is the subgrid keyword followed by a list of line name sets" (Grid 2, 7.2.5), one for each line, so an empty set
+/// is the entry of a line without a name.
 static void put_toks(tbuf * b, const gtok * v, size_t from, size_t to) {
+  const bool subgrid = from < to && word_is(&v[from], "subgrid");
   bool first = true;
   for (size_t i = from; i < to; i++) {
     if (v[i].kind == '[') {
@@ -202,12 +205,14 @@ static void put_toks(tbuf * b, const gtok * v, size_t from, size_t to) {
           any = true;
         }
       }
-      if (any) {
+      if (any || subgrid) {
         if (!first) {
           tb_put(b, " ", 1);
         }
         tb_put(b, "[", 1);
-        tb_put(b, names.data, names.len);
+        if (any) {
+          tb_put(b, names.data, names.len);
+        }
         tb_put(b, "]", 1);
         first = false;
       }
@@ -520,6 +525,25 @@ static bool text_is(const char * s, const char * w) {
   return s && strcmp(s, w) == 0;
 }
 
+/// Count the tracks of an `<explicit-track-list>`, the only list the areas form takes on either axis (Grid 2, 7.4: line names and track sizes, so no `repeat()`, `subgrid` or `none`).
+/// False when the tokens are none.
+static bool explicit_tracks(const gtoks * t, size_t * count) {
+  *count = 0;
+  for (size_t i = 0; i < t->n; i++) {
+    const gtok * k = &t->v[i];
+    if (k->kind == 'w') {
+      (*count)++;
+      if ((k->n >= 7 && memcmp(k->p, "repeat(", 7) == 0) || word_is(k, "subgrid") || word_is(k, "none")) {
+        return false;
+      }
+    }
+    else if (k->kind != '[') {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// Join rows, columns and areas into a `grid-template` value. `*text` is NULL when they make none (not an error).
 static css_grid_status join_template(const GMARK_Allocator * a, const char * rows, const char * cols, const char * areas, char ** text) {
   *text = NULL;
@@ -537,9 +561,9 @@ static css_grid_status join_template(const GMARK_Allocator * a, const char * row
     *text = tb_take(&b, NULL);
     return *text ? CSS_GRID_OK : CSS_GRID_OOM;
   }
-  /* the areas form: the rows must be explicit tracks, one for each string, with no repeat() and no subgrid */
-  gtoks rt, at;
-  bool ok1, ok2;
+  /* the areas form: the rows must be explicit tracks, one for each string, and the columns explicit tracks or none */
+  gtoks rt, at, ct;
+  bool ok1, ok2, ok3;
   if (!tokenize(a, rows, &rt, &ok1)) {
     tb_free(&b);
     return CSS_GRID_OOM;
@@ -549,19 +573,15 @@ static css_grid_status join_template(const GMARK_Allocator * a, const char * row
     tb_free(&b);
     return CSS_GRID_OOM;
   }
-  bool fits = ok1 && ok2;
-  size_t ntracks = 0;
-  for (size_t i = 0; fits && i < rt.n; i++) {
-    if (rt.v[i].kind == 'w') {
-      ntracks++;
-      if ((rt.v[i].n >= 7 && memcmp(rt.v[i].p, "repeat(", 7) == 0) || word_is(&rt.v[i], "subgrid") || word_is(&rt.v[i], "none")) {
-        fits = false;
-      }
-    }
-    else if (rt.v[i].kind != '[') {
-      fits = false;
-    }
+  if (!tokenize(a, cols, &ct, &ok3)) {
+    toks_free(a, &rt);
+    toks_free(a, &at);
+    tb_free(&b);
+    return CSS_GRID_OOM;
   }
+  size_t ntracks = 0, ncols = 0;
+  bool fits = ok1 && ok2 && ok3 && explicit_tracks(&rt, &ntracks) && (text_is(cols, "none") || explicit_tracks(&ct, &ncols));
+  toks_free(a, &ct);
   size_t nstr = 0;
   for (size_t i = 0; fits && i < at.n; i++) {
     if (at.v[i].kind != '"') {
