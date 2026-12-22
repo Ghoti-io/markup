@@ -27,6 +27,8 @@ must name the class (the audit) or the property (the tree gate) the plant pertur
 
 Columns (tab separated): name, file under src/css/, the text (exactly once, \\n is a line feed), what replaces it, the gate (`audit` or `tree`), the
 class (for the audit: it is run alone, `--classes`) or the property (for the tree gate) that the failure must name.
+
+The plants run side by side in the jobs of make (tools/plant_jobs.py); what is printed is in the order of the list.
 """
 import os
 import shutil
@@ -36,6 +38,12 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.dirname(HERE))
+import plant_jobs   # noqa: E402
+
+
+class Stop(Exception):
+    """The run can say nothing: a plant that does not build, an anchor that is not there once."""
 
 
 def sh(cmd, **kw):
@@ -77,8 +85,9 @@ def main(argv):
         if done.returncode != 0:
             sys.stderr.write(done.stderr[-3000:])
             return 2
-        failures = 0
-        for name in names:
+
+        def attempt(name):
+            """One plant, or the control: (whether it is as it must be, its line, what the gate said when it is not)."""
             plant = next((p for p in plants if p[0] == name), None)
             work = os.path.join(scratch, name)
             os.makedirs(work)
@@ -89,42 +98,45 @@ def main(argv):
                 path = os.path.join(work, "src", "css", rel)
                 text = open(path, encoding="utf-8").read()
                 if text.count(old) != 1:
-                    sys.stderr.write("plant %s: the text is in %s %d times, not once\n" % (name, rel, text.count(old)))
-                    return 2
+                    raise Stop("plant %s: the text is in %s %d times, not once" % (name, rel, text.count(old)))
                 open(path, "w", encoding="utf-8").write(text.replace(old, new))
                 obj = os.path.join(work, "plant.o")
                 done = sh(["cc", "-std=c17", "-O2", "-fPIC", "-fvisibility=hidden", "-DGMARK_BUILD", "-w", "-I", os.path.join(ROOT, "include"),
                            "-I", generated, "-I", os.path.join(work, "src", "css"), "-I", os.path.join(work, "src", "tree")] + cflags + ["-c", path, "-o", obj])
                 if done.returncode != 0:
-                    sys.stderr.write("plant %s did not compile:\n%s" % (name, done.stderr[-3000:]))
-                    return 2
+                    raise Stop("plant %s did not compile:\n%s" % (name, done.stderr[-3000:]))
                 objs = [obj]
             exe = os.path.join(work, "length-audit")
             done = sh(["g++", "-o", exe, driver] + objs + [archive, "-lstdc++", "-lm", "-Wl,-rpath," + os.path.join(prefix, "lib", "ghoti.io")]
                       + libs + ["-Wl,--allow-multiple-definition"])
             if done.returncode != 0:
-                sys.stderr.write("plant %s did not link:\n%s" % (name, done.stderr[-3000:]))
-                return 2
+                raise Stop("plant %s did not link:\n%s" % (name, done.stderr[-3000:]))
             audit = [sys.executable, os.path.join(HERE, "length-audit.py"), "--exe", exe]
             tree = [sys.executable, os.path.join(HERE, "check-length-tree.py"), "--exe", exe]
             if not plant:
                 bad = [g for g, cmd in (("audit", audit), ("tree", tree)) if sh(cmd, cwd=ROOT).returncode != 0]
                 if bad:
-                    print("control: FAILED, the unedited library does not pass the %s gate" % " and ".join(bad))
-                    failures += 1
-                else:
-                    print("control: both gates pass")
-                continue
+                    return False, "control: FAILED, the unedited library does not pass the %s gate" % " and ".join(bad), ""
+                return True, "control: both gates pass", ""
             gate, target = plant[4], plant[5]
             # the boundary ties are a part of the `tie` class, reported and bounded on their own row (`tie-edge`)
             cmd = audit + ["--classes", "tie" if target == "tie-edge" else target] if gate == "audit" else tree
             run = sh(cmd, cwd=ROOT)
-            seen = run.returncode == 1 and (target + ":") in run.stderr
-            print("%s: %s" % (name, "seen to fail (%s gate: %s)" % (gate, target) if seen else "NOT SEEN: the %s gate exited %d and did not name %s" % (gate, run.returncode, target)))
-            if not seen:
-                failures += 1
-                sys.stderr.write(run.stderr[-1500:])
+            shutil.rmtree(work, ignore_errors=True)
+            if run.returncode == 1 and (target + ":") in run.stderr:
+                return True, "%s: seen to fail (%s gate: %s)" % (name, gate, target), ""
+            return False, "%s: NOT SEEN: the %s gate exited %d and did not name %s" % (name, gate, run.returncode, target), run.stderr[-1500:]
+
+        done = plant_jobs.each(names, attempt)
+        for _good, line, said in done:
+            print(line)
+            sys.stderr.write(said)
+        failures = sum(1 for good, _line, _said in done if not good)
+        print("length plants: %s (%d plants)" % ("all caught" if failures == 0 else "%d problems" % failures, sum(1 for n in names if n != "control")))
         return 1 if failures else 0
+    except Stop as e:
+        sys.stderr.write("%s\n" % e)
+        return 2
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 

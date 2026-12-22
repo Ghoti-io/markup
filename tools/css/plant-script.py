@@ -24,15 +24,31 @@ Each line of tools/conformance/CSS_CSSOM_SCRIPT_PLANTS is one edit to one file o
 directory (the working tree is never touched). The edited file is compiled alone and linked ahead of the library's archive into the runner of the scoring interpreter (tools/conformance/css_cssom_script_suite.c), which runs the programs of
 `script.tsv`. The **control** is the same with no edit. A plant has to change the results of the control: `fail` means a test that passes in the control fails; `layout` means a test that
 the control leaves as needing a layout is scored (the library would claim a used value it does not have).
+
+The plants run side by side in the jobs of make (tools/plant_jobs.py), each with one process of the runner; one plant at a time has the runner's own number of
+processes. What is printed is in the order of the list.
 """
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, 'tools', 'conformance'))
+import css_cssom_script_suite as S   # noqa: E402
+import plant_jobs   # noqa: E402
+
+
+# One process of the runner with every program takes 580 MB.
+MEGABYTES = 800
+
+
+class Stop(Exception):
+    """The run can say nothing: a plant that does not build, an anchor that is not there once."""
 
 
 def sh(cmd, **kw):
@@ -49,11 +65,9 @@ def load_plants():
     return out
 
 
-def results(exe, program):
+def results(exe, program, jobs):
     # the programs are independent: several processes of the runner each run some of them (the same split as the gate's, tools/conformance/css_cssom_script_suite.py)
-    sys.path.insert(0, os.path.join(ROOT, 'tools', 'conformance'))
-    import css_cssom_script_suite as S
-    chunks = S.split_for_jobs(program, S.jobs())
+    chunks = S.split_for_jobs(program, jobs)
     procs = [subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) for _ in chunks]
     import threading
     def feed(p, data):
@@ -74,9 +88,13 @@ def results(exe, program):
     for p in procs:
         data = p.stdout.read()
         rc = p.wait() or rc
+        if rc == -signal.SIGKILL:
+            for other in procs:
+                other.kill()
+            raise Stop('a runner was killed from outside (the memory it may have is the usual reason), so nothing can be said of the plant')
         for line in data.decode('utf-8', 'replace').split('\n'):
             f = line.split('\t')
-            if f[0] == 'R':
+            if f[0] == 'R' and len(f) > 3:   # a runner that a plant makes crash can leave a line cut short
                 out[(f[1], f[2])] = f[3]
     for t in feeders:
         t.join()
@@ -107,56 +125,61 @@ def main(argv):
         if done.returncode != 0:
             sys.stderr.write(done.stderr[-3000:])
             return 2
-        control = None
-        for name in ['control'] + [n for n in names if n != 'control']:
+        chosen = [n for n in names if n != 'control']
+        unknown = [n for n in chosen if n not in [p[0] for p in plants]]
+        if unknown:
+            sys.stderr.write('no such plant: %s\n' % ' '.join(unknown))
+            return 2
+        pool = plant_jobs.Pool()
+        jobs = 1 if pool.side_by_side() else S.jobs()
+        pool.close()
+
+        def attempt(name):
+            """What the runner says with one plant, or with none (the control)."""
             plant = next((p for p in plants if p[0] == name), None)
-            if name != 'control' and plant is None:
-                sys.stderr.write('no such plant: %s\n' % name)
-                return 2
             work = os.path.join(scratch, name)
             os.makedirs(work)
             objs = []
             run_obj = obj
             if plant and plant[1] == 'runner:':
                 # a defect in the runner: the edit is made in a copy of its source and the edited runner is linked in place of the unedited one
-                _, _, old, new, must = plant
+                _, _, old, new, _must = plant
                 text = open(source, encoding='utf-8').read()
                 if text.count(old) != 1:
-                    sys.stderr.write('plant %s: the text is in the runner %d times, not once\n' % (name, text.count(old)))
-                    return 2
+                    raise Stop('plant %s: the text is in the runner %d times, not once' % (name, text.count(old)))
                 edited = os.path.join(work, 'runner_plant.c')
                 open(edited, 'w', encoding='utf-8').write(text.replace(old, new))
                 run_obj = os.path.join(work, 'runner_plant.o')
                 done = sh(['cc', '-std=gnu17', '-O1', '-g', '-D_GNU_SOURCE', '-c', '-I', os.path.join(ROOT, 'include'), '-I', generated] + cflags + [edited, '-o', run_obj])
                 if done.returncode != 0:
-                    sys.stderr.write('plant %s did not compile:\n%s' % (name, done.stderr[-3000:]))
-                    return 2
+                    raise Stop('plant %s did not compile:\n%s' % (name, done.stderr[-3000:]))
             elif plant:
-                _, rel, old, new, must = plant
+                _, rel, old, new, _must = plant
                 shutil.copytree(os.path.join(ROOT, 'src'), os.path.join(work, 'src'))
                 path = os.path.join(work, 'src', 'css', rel)
                 text = open(path, encoding='utf-8').read()
                 if text.count(old) != 1:
-                    sys.stderr.write('plant %s: the text is in %s %d times, not once\n' % (name, rel, text.count(old)))
-                    return 2
+                    raise Stop('plant %s: the text is in %s %d times, not once' % (name, rel, text.count(old)))
                 open(path, 'w', encoding='utf-8').write(text.replace(old, new))
                 po = os.path.join(work, 'plant.o')
                 done = sh(['cc', '-std=c17', '-O2', '-fPIC', '-fvisibility=hidden', '-DGMARK_BUILD', '-w', '-I', os.path.join(ROOT, 'include'), '-I', generated,
                            '-I', os.path.join(work, 'src', 'css'), '-I', os.path.join(work, 'src', 'markup')] + cflags + ['-c', path, '-o', po])
                 if done.returncode != 0:
-                    sys.stderr.write('plant %s did not compile:\n%s' % (name, done.stderr[-3000:]))
-                    return 2
+                    raise Stop('plant %s did not compile:\n%s' % (name, done.stderr[-3000:]))
                 objs = [po]
             exe = os.path.join(work, 'runner')
             done = sh(['cc', '-o', exe, run_obj] + objs + [archive] + libs + ['-lm', '-Wl,-rpath,' + os.path.join(prefix, 'lib', 'ghoti.io'), '-Wl,--allow-multiple-definition'])
             if done.returncode != 0:
-                sys.stderr.write('plant %s did not link:\n%s' % (name, done.stderr[-3000:]))
-                return 2
-            code, res = results(exe, program)
-            if name == 'control':
-                control = res
-                print('control: %d results' % len(res))
-                continue
+                raise Stop('plant %s did not link:\n%s' % (name, done.stderr[-3000:]))
+            _code, res = results(exe, program, jobs)
+            shutil.rmtree(work, ignore_errors=True)
+            return res
+
+        answers = plant_jobs.each(['control'] + chosen, attempt, megabytes=MEGABYTES)
+        control = answers[0]
+        print('control: %d results' % len(control))
+        for name, res in zip(chosen, answers[1:]):
+            plant = next(p for p in plants if p[0] == name)
             if plant[4] == 'fail':
                 changed = [k for k, v in res.items() if v == 'FAIL' and control.get(k) == 'PASS']
             else:
@@ -165,9 +188,13 @@ def main(argv):
                 print('plant %s: NOT CAUGHT (no test %s)' % (name, 'passes in the control and fails' if plant[4] == 'fail' else 'moves out of the layout list'))
                 failures += 1
             else:
-                print('plant %s: caught by %d tests (%s#%s ...)' % (name, len(changed), changed[0][0], changed[0][1]))
-        print('script plants: %s' % ('all caught' if failures == 0 else '%d not caught' % failures))
+                first = min(changed, key=lambda k: (k[0], len(k[1]), k[1]))   # the same one however the programs were split
+                print('plant %s: caught by %d tests (%s#%s ...)' % (name, len(changed), first[0], first[1]))
+        print('script plants: %s (%d plants)' % ('all caught' if failures == 0 else '%d not caught' % failures, len(chosen)))
         return 0 if failures == 0 else 1
+    except Stop as e:
+        sys.stderr.write('%s\n' % e)
+        return 2
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 

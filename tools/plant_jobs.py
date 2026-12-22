@@ -28,6 +28,9 @@ How many run at once is make's to say. A recipe holds one job of `make -j`; GNU 
 is done. So `make -j12` never runs more than twelve things, and `make` alone runs one. PLANT_JOBS=N in the environment says the
 number instead, for a run without make or under one whose pool cannot be read.
 
+Make knows nothing of memory. A piece that needs much of it says how much (``megabytes``), and no more pieces run at once than fit
+in what is free when the first one starts, on the machine and in the control group (a container's limit).
+
 Copyright 2026 by Corey Pennycuff
 """
 
@@ -80,18 +83,38 @@ class Pool:
             self.fd = None
 
 
-def each(items, work):
-    """The results of ``work`` for every item, in order. The first exception is raised when the pieces that run have ended; no other is started."""
+def free_megabytes(meminfo="/proc/meminfo", group="/sys/fs/cgroup"):
+    """The memory that can be taken now, by the machine and by the limit of the control group, or None where neither says."""
+    said = []
+    try:
+        with open(meminfo) as f:
+            said += [int(l.split()[1]) // 1024 for l in f if l.startswith("MemAvailable:")]
+    except OSError:
+        pass
+    try:
+        with open(os.path.join(group, "memory.max")) as most, open(os.path.join(group, "memory.current")) as now:
+            limit = most.read().strip()
+            if limit != "max":
+                said.append(max(0, int(limit) - int(now.read())) >> 20)
+    except OSError:
+        pass
+    return min(said) if said else None
+
+
+def each(items, work, megabytes=0):
+    """The results of ``work`` for every item, in order. ``megabytes`` is the most memory one piece takes, when that is much. The first exception is raised when the pieces that run have ended; no other is started."""
     items = list(items)
     results = [None] * len(items)
     pool = Pool()
     running = {}   # future -> (index, the token it holds, None for this process's own job)
     failure = None
     following = 0
+    free = free_megabytes() if megabytes else None
+    most = len(items) if free is None else max(1, free // megabytes)
     try:
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, len(items))) as threads:
             while running or (following < len(items) and failure is None):
-                while following < len(items) and failure is None:
+                while following < len(items) and failure is None and len(running) < most:
                     own = all(token is not None for _, token in running.values())
                     token = None if own else pool.take()
                     if not own and token is None:

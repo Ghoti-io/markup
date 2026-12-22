@@ -35,17 +35,30 @@ step over, or reading on to the end before it gives up (the two ways a literal r
 a tokenizer that looks back, and identities and a serializer that walk their stacks. The XML parser's walk of
 its earlier DTD bindings is another plant.
 
+What the suite judges are counters and no times, so the plants run side by side in the jobs of make (tools/plant_jobs.py); what is
+printed is in the order of the list. No more of them run at once than the free memory holds.
+
 Copyright 2026 by Corey Pennycuff
 """
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, os.path.dirname(HERE))
+import plant_jobs   # noqa: E402
+
+
+class Stop(Exception):
+    """The run can say nothing: a plant that does not build, an anchor that is not there once."""
+
+# The suite with its largest shapes takes 1.4 GB, and a plant may add to that.
+MEGABYTES = 2000
 
 # (name, file under src/, old text (exactly once), new text, [substrings of shape names that must be reported failing])
 PLANTS = [
@@ -279,8 +292,9 @@ def main(argv):
         if done.returncode != 0:
             sys.stderr.write(done.stderr[-3000:])
             return 2
-        failures = 0
-        for name in (["control"] + [n for n in names if n != "control"]) if "control" in names or len(argv) == 1 else names:
+
+        def attempt(name):
+            """One plant, or the control: (whether it is as it must be, its line)."""
             plant = next((p for p in PLANTS if p[0] == name), None)
             work = os.path.join(scratch, name)
             os.makedirs(work)
@@ -293,8 +307,7 @@ def main(argv):
                 olds, news = (old, new) if isinstance(old, list) else ([old], [new])
                 for one in olds:
                     if text.count(one) != 1:
-                        sys.stderr.write("plant %s: the text is in %s %d times, not once\n" % (name, rel, text.count(one)))
-                        return 2
+                        raise Stop("plant %s: the text is in %s %d times, not once" % (name, rel, text.count(one)))
                 for one, two in zip(olds, news):
                     text = text.replace(one, two)
                 open(path, "w").write(text)
@@ -302,33 +315,38 @@ def main(argv):
                 done = sh(["cc", "-std=c17", "-O2", "-fPIC", "-fvisibility=hidden", "-DGMARK_BUILD", "-I", os.path.join(ROOT, "include"),
                            "-I", generated] + cflags + ["-c", path, "-o", obj])
                 if done.returncode != 0:
-                    sys.stderr.write("plant %s did not compile:\n%s" % (name, done.stderr[-3000:]))
-                    return 2
+                    raise Stop("plant %s did not compile:\n%s" % (name, done.stderr[-3000:]))
                 objs = [obj]
             exe = os.path.join(work, "testQuadratic")
             done = sh(["g++", "-o", exe, test_o] + objs + [archive, "-lstdc++", "-lm", "-Wl,-rpath," + os.path.join(prefix, "lib", "ghoti.io")] + libs + gtest)
             if done.returncode != 0:
-                sys.stderr.write("plant %s did not link:\n%s" % (name, done.stderr[-3000:]))
-                return 2
+                raise Stop("plant %s did not link:\n%s" % (name, done.stderr[-3000:]))
             run = sh([exe, "--gtest_filter=Quadratic.EveryShapeGrowsLinearly"], timeout=900)
+            if run.returncode == -signal.SIGKILL:
+                raise Stop("plant %s: the suite was killed from outside (the memory it may have is the usual reason), so nothing can be said of it" % name)
             out = run.stdout
+            shutil.rmtree(work, ignore_errors=True)
             if not plant:
                 if run.returncode != 0:
-                    print("control: FAILED, the unedited library does not pass the suite:\n" + out[-2000:])
-                    failures += 1
-                else:
-                    print("control: passes")
-                continue
+                    return False, "control: FAILED, the unedited library does not pass the suite:\n" + out[-2000:]
+                return True, "control: passes"
             reported = [l for l in out.splitlines()
                         if l.startswith("[") and "] " in l and ("grew" in l or "exceeds" in l or "should not depend" in l or "did not" in l)]
             hit = [e for e in plant[4] if any(e in l for l in reported)]
             if run.returncode == 0 or not hit:
-                print("plant %s: NOT CAUGHT (exit %d; reported: %d lines; wanted a failure naming one of %s)" % (name, run.returncode, len(reported), plant[4]))
-                failures += 1
-            else:
-                print("plant %s: caught (%d failure lines, %s)" % (name, len(reported), ", ".join(hit)))
-        print("quadratic plants: %s" % ("all caught, control passes" if failures == 0 else "%d problems" % failures))
+                return False, "plant %s: NOT CAUGHT (exit %d; reported: %d lines; wanted a failure naming one of %s)" % (name, run.returncode, len(reported), plant[4])
+            return True, "plant %s: caught (%d failure lines, %s)" % (name, len(reported), ", ".join(hit))
+
+        names = (["control"] + [n for n in names if n != "control"]) if "control" in names or len(argv) == 1 else names
+        done = plant_jobs.each(names, attempt, megabytes=MEGABYTES)
+        for _good, line in done:
+            print(line)
+        failures = sum(1 for good, _line in done if not good)
+        print("quadratic plants: %s (%d plants)" % ("all caught, control passes" if failures == 0 else "%d problems" % failures, sum(1 for n in names if n != "control")))
         return 0 if failures == 0 else 1
+    except Stop as e:
+        sys.stderr.write("%s\n" % e)
+        return 2
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
 
