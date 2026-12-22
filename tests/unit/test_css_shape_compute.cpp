@@ -143,7 +143,7 @@ TEST(CssShapeCompute, TheDefaultRadiusIsNotWritten) {
   });
 }
 
-// "Two <length-percentage> values are invalid." for circle(); an ellipse takes one or two of <radial-size>. A declaration that does not parse is dropped, so the
+// "Two <length-percentage> values are invalid." for circle(), which are the two radii of an ellipse. A declaration that does not parse is dropped, so the
 // property has its initial value.
 TEST(CssShapeCompute, RadiusGrammar) {
   EXPECT_EQ(root_computed("shape-outside: circle(4% 20%)", "shape-outside"), "none");
@@ -152,17 +152,25 @@ TEST(CssShapeCompute, RadiusGrammar) {
   EXPECT_EQ(root_computed("shape-outside: circle(-10px)", "shape-outside"), "none");
 }
 
-// Shapes 1 (pinned): "<ellipse()> = ellipse( <radial-size>? [ at <position> ]? )", and Images 4 (pinned): "<radial-size> = <radial-extent>{1,2} | <length-percentage [0,inf]>{1,2}",
-// a pair of extents or a pair of lengths and no mixed pair, so `ellipse(farthest-side 10px at center)` is invalid (both pinned browsers accept it, and the Shapes page
-// basic-shape-circle-ellipse-serialization.html reads it as valid: two served-text lines). The library follows the text.
-TEST(CssShapeCompute, AnEllipseRadiusPairIsTwoExtentsOrTwoLengthPercentagesAndNeverAMixOfThem) {
-  expect_all({
-      {"shape-outside", "ellipse(closest-side farthest-corner at 50% 50%)", "ellipse(closest-side farthest-corner at 50% 50%)"},
-      {"shape-outside", "ellipse(10% 20px)", "ellipse(10% 20px)"},
-  });
-  EXPECT_EQ(root_computed("shape-outside: ellipse(farthest-side 10px at center)", "shape-outside"), "none");
-  EXPECT_EQ(root_computed("shape-outside: ellipse(10% closest-corner)", "shape-outside"), "none");
+// An ellipse has two radii or none, each an extent or a length (csswg-drafts 2175): one radius is refused, and an extent beside a length is not, as in both pinned
+// browsers and the suite's pages. The served grammar (Images 4's <radial-size>) reads the other way.
+TEST(CssShapeCompute, AnEllipseHasTwoRadiiOrNoneAndEachIsAnExtentOrALength) {
+  for (const char * property : {"clip-path", "shape-outside", "offset-path"}) {
+    expect_all({
+        {property, "ellipse(closest-side farthest-side at 40% 50%)", "ellipse(closest-side farthest-side at 40% 50%)"},
+        {property, "ellipse(10% 20px)", "ellipse(10% 20px)"},
+        {property, "ellipse(closest-side 40px)", "ellipse(closest-side 40px)"},
+        {property, "ellipse(40px closest-side at 1px 2px)", "ellipse(40px closest-side at 1px 2px)"},
+        {property, "ellipse(calc(1px + 5%) farthest-side)", "ellipse(calc(5% + 1px) farthest-side)"},
+        {property, "ellipse(closest-side closest-side)", "ellipse()"},
+    });
+    for (const char * bad : {"40px", "10%", "closest-side", "farthest-side", "40px at center", "closest-side at 1px 2px", "closest-side -1px", "-1px closest-side",
+             "closest-side 40px 40px", "calc(1px + 5%)"}) {
+      EXPECT_EQ(root_computed(std::string(property) + ": ellipse(" + bad + ")", property), "none") << property << ": " << bad;
+    }
+  }
   EXPECT_EQ(root_computed("shape-outside: circle(closest-side 10px)", "shape-outside"), "none");
+  EXPECT_EQ(root_computed("shape-outside: circle(10px 10px)", "shape-outside"), "none");
 }
 
 // Motion 1, ray(): "<angle> values are interpreted as bearing angles"; the computed angle is in degrees, the default size and the position as percentages.

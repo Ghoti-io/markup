@@ -86,7 +86,7 @@ TEST(CssMotion, TheComputedValuesOfTheMotionAnd3dProperties) {
       {"offset-path", "circle()", "circle()"},
       {"offset-path", "circle(1em)", "circle(10px)"},
       // both browsers take it; Images 4: "<radial-size> = <radial-extent>{1,2} | <length-percentage [0,∞]>{1,2}"
-      {"offset-path", "ellipse(closest-side 2em)", "none"},
+      {"offset-path", "ellipse(closest-side 2em)", "ellipse(closest-side 20px)"},
       {"offset-path", "inset(10px round 5px)", "inset(10px round 5px)"},
       {"offset-path", "polygon(0 0, 1em 2em, 50% 100%)", "polygon(0px 0px, 10px 20px, 50% 100%)"},
       {"offset-path", "xywh(1px 2px 3px 4px)", "inset(2px calc(100% - 4px) calc(100% - 6px) 1px)"},

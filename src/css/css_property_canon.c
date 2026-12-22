@@ -2227,9 +2227,8 @@ static bool shape_function(cb * out, sp f) {
       }
       size_t nrad = at;
       const bool circle = ieq(name, "circle");
-      /* closest-side is the default radius: Shapes 1 (served 2026-10-31), ellipse(): the <radial-size> "If omitted it defaults to closest-side", and Images 4 gives
-       * `<radial-size> = <radial-extent>{1,2} | <length-percentage [0,∞]>{1,2}`, so for an ellipse one `closest-side` and two are the default as well, and the
-       * shortest form leaves them out (both pinned browsers write `ellipse(closest-side closest-side at 10% 20%)` as `ellipse(at 10% 20%)`) */
+      /* closest-side is the default radius: Shapes 1 (served 2026-10-31), ellipse(): the <radial-size> "If omitted it defaults to closest-side", so the one of a
+       * circle and the two of an ellipse are left out (both pinned browsers write `ellipse(closest-side closest-side at 10% 20%)` as `ellipse(at 10% 20%)`) */
       if (nrad >= 1 && nrad <= (circle ? 1u : 2u)) {
         bool all_default = true;
         for (size_t i = 0; i < nrad; i++) {

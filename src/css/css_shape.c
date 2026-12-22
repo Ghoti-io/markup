@@ -53,8 +53,11 @@ static const css_fn_type TYPES[] = {
   /* Shapes 1 (served 2026-10-22) uses <radial-size> */
   {"circle()", GMARK_CSS_REF_TYPE,
       "circle( <radial-size>? [ at <position> ]? )"},
+  /* Not the draft's <radial-size>, which is for a circle and an ellipse alike: an ellipse has two radii or none, each an extent or a length. The working group left
+     one radius out (csswg-drafts 2175, resolved 2018), and both pinned browsers and the suite's own pages refuse it and take an extent beside a length; the
+     grammar that says otherwise is under discussion (csswg-drafts 10812). */
   {"ellipse()", GMARK_CSS_REF_TYPE,
-      "ellipse( <radial-size>? [ at <position> ]? )"},
+      "ellipse( [ [ <radial-extent> | <length-percentage [0,∞]> ]{2} ]? [ at <position> ]? )"},
   {"polygon()", GMARK_CSS_REF_TYPE,
       "polygon( [ [ <'fill-rule'> [ round <length> ]? | round <length> ] , ]? [ <length-percentage> <length-percentage> ]# )"},
   {"path()", GMARK_CSS_REF_TYPE,

@@ -427,11 +427,13 @@ The motion path properties (CSS Motion Path 1) compute as their definitions say,
 - `offset-position` is `normal`, `auto` or a computed `<position>`, and `offset-anchor` is `auto` or a computed `<position>`.
 - `offset-rotate` is an angle, optionally preceded by `auto` (`reverse` is `auto 180deg`).
 
-These are what Chromium 156 and Firefox 158 answer, with three exceptions where the pinned text decides against both:
+These are what Chromium 156 and Firefox 158 answer, with two exceptions where the pinned text decides against both:
 
 - A `path()` keeps its fill rule.
 - A `url()` keeps its `<coord-box>`.
-- An `ellipse()` that mixes an extent and a length is refused (Images 4's `<radial-size>`).
+
+An `ellipse()` has two radii or none, each an extent or a length, as in both browsers: one radius is refused. Images 4's `<radial-size>`
+reads the other way on both; the working group decided against one radius (csswg-drafts 2175) and discusses the grammar (10812).
 
 What happens at used-value time is the layout's job:
 

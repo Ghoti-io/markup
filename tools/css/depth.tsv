@@ -348,7 +348,7 @@ property	caret-color	1	1	1	1
 property	caret-shape	1	1	1	1	
 property	clear	1	1	1	1	
 property	clip	1	1	1	1	
-property	clip-path	1	1	1	0	
+property	clip-path	1	1	1	1	
 property	clip-rule	1	1	1	1	
 property	color	1	1	1	1	
 property	color-adjust	1	1	1	1	
@@ -791,7 +791,7 @@ property	scrollbar-width	1	1	1	1
 property	shape-image-threshold	1	1	1	1	
 property	shape-inside	1	1	1	0	
 property	shape-margin	1	1	1	1	
-property	shape-outside	1	1	1	0	
+property	shape-outside	1	1	1	1	
 property	shape-padding	1	1	1	0	
 property	shape-rendering	1	1	1	0	
 property	size	1	1	1	1	
