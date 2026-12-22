@@ -256,7 +256,9 @@ TEST(CssRegistryConsolidation, NewValuesExtendTheBaseInSeriesOrder) {
   const std::string display = str(info(r, "display").grammar);
   EXPECT_NE(display.find("<display-box> | <display-legacy> | grid-lanes | inline-grid-lanes | <display-outside> || [ <display-inside> | math ]"),
       std::string::npos) << display;
-  EXPECT_NE(str(info(r, "justify-self").grammar).find(" | anchor-center"), std::string::npos);
+  // tools/css/consolidate.tsv: an overflow position goes before `anchor-center` too, which the pin gives as a bare alternative
+  EXPECT_NE(str(info(r, "justify-self").grammar).find(" | <overflow-position>? anchor-center"), std::string::npos);
+  EXPECT_NE(str(info(r, "align-self").grammar).find(" | <overflow-position>? anchor-center"), std::string::npos);
   // the order is the series order and is not reversed: the base, then css-grid-3's, then mathml-core's, each after the one before
   const size_t lanes = display.find(" | grid-lanes | inline-grid-lanes");
   const size_t math = display.find(" | <display-outside> || [ <display-inside> | math ]");

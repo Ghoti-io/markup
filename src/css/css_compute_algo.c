@@ -1089,7 +1089,7 @@ static GMARK_CSS_Status display_type(css_state * st, const GMARK_CSS_Value_Set *
     {"flex", OUT_BLOCK, 3, false}, {"inline-flex", OUT_INLINE, 3, false}, {"grid", OUT_BLOCK, 4, false}, {"inline-grid", OUT_INLINE, 4, false},
     {"table", OUT_BLOCK, 2, false}, {"inline-table", OUT_INLINE, 2, false}, {"list-item", OUT_BLOCK, 0, true}, {"ruby", OUT_INLINE, 5, false},
     {"math", OUT_INLINE, 6, false}, {"grid-lanes", OUT_BLOCK, 7, false}, {"inline-grid-lanes", OUT_INLINE, 7, false},
-    {"run-in", OUT_RUNIN, 0, false},
+    {"run-in", OUT_RUNIN, 0, false}, {"flow", OUT_BLOCK, 0, false}, /* alone, its outside is `block` (Display 3, 2) */
   };
   for (size_t i = 0; i < nw && !other; i++) {
     const char * w = words[i];

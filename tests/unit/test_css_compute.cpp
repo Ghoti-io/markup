@@ -951,7 +951,7 @@ TEST(CssCompute, ABoxWhoseWritingModeIsNotItsParentBoxsHasAFlowRootForItsFlow) {
     const char * specified;
     const char * computed;
   } rows[] = {
-    {"inline", "inline-block"}, {"block", "flow-root"}, {"list-item", "block flow-root list-item"}, {"inline list-item", "inline flow-root list-item"},
+    {"inline", "inline-block"}, {"block", "flow-root"}, {"flow", "flow-root"}, {"list-item", "block flow-root list-item"}, {"inline list-item", "inline flow-root list-item"},
     {"run-in", "run-in flow-root"}, {"inline flow", "inline-block"}, {"inline-block", "inline-block"}, {"flow-root", "flow-root"}, {"flex", "flex"},
     {"inline-grid", "inline-grid"}, {"table", "table"}, {"inline-table", "inline-table"}, {"ruby", "ruby"}, {"block ruby", "block ruby"}, {"table-cell", "table-cell"},
     {"table-caption", "table-caption"}, {"table-row", "table-row"}, {"ruby-text", "ruby-text"}, {"none", "none"}, {"contents", "contents"},
@@ -973,6 +973,8 @@ TEST(CssCompute, ABoxWhoseWritingModeIsNotItsParentBoxsHasAFlowRootForItsFlow) {
   EXPECT_EQ(of_chain({"writing-mode: vertical-rl", ""}), "inline") << "an inherited writing mode is the same one";
   EXPECT_EQ(of_chain({"writing-mode: vertical-rl", "writing-mode: initial; display: block"}), "flow-root");
   EXPECT_EQ(of_chain({"writing-mode: vertical-rl; display: block"}), "block") << "the root element has no parent box";
+  EXPECT_EQ(of_chain({"display: block", "display: flow; position: absolute"}), "block") << "flow alone is a block's";
+  EXPECT_EQ(of_chain({"display: block", "display: flow"}), "block");
   EXPECT_EQ(of_chain({"writing-mode: vertical-rl; display: inline"}), "block");
   EXPECT_EQ(of_chain({"writing-mode: vertical-rl; display: contents"}), "block");
 }

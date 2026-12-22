@@ -255,6 +255,11 @@ TEST(CssComputedCompletionAlignment, TheLegacyKeywordsAreTheirFlowAliases) {
   EXPECT_EQ(root_computed("place-items: flex-end flex-start", "justify-items"), "flow-start");
   EXPECT_EQ(root_computed("place-content: flex-start", "justify-content"), "flow-start");
   EXPECT_EQ(root_computed("place-self: flow-end", "align-self"), "flow-end");
+  for (const char * p : {"align-self", "justify-self"}) {
+    for (const char * v : {"anchor-center", "safe anchor-center", "unsafe anchor-center"}) {
+      EXPECT_EQ(root_computed((std::string(p) + ": " + v).c_str(), p), v);
+    }
+  }
   // a keyword nobody defines stays invalid
   EXPECT_EQ(root_computed("align-content: flow-middle", "align-content"), "normal");
 }
