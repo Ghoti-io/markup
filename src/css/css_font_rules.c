@@ -109,6 +109,37 @@ static uint32_t bit_of(const GMARK_CSS_String * s, const char * const * names, s
   return 0;
 }
 
+/* css-fonts-4 #font-face-src-parsing, the strings that "have the same effect as if the equivalent modern syntax had been used". */
+static const struct {
+  const char * string;
+  uint32_t format, tech;
+} format_strings[] = {
+    {"woff2", GMARK_CSS_FONT_FORMAT_WOFF2, 0},
+    {"woff", GMARK_CSS_FONT_FORMAT_WOFF, 0},
+    {"truetype", GMARK_CSS_FONT_FORMAT_TRUETYPE, 0},
+    {"opentype", GMARK_CSS_FONT_FORMAT_OPENTYPE, 0},
+    {"collection", GMARK_CSS_FONT_FORMAT_COLLECTION, 0},
+    {"woff2-variations", GMARK_CSS_FONT_FORMAT_WOFF2, GMARK_CSS_FONT_TECH_VARIATIONS},
+    {"woff-variations", GMARK_CSS_FONT_FORMAT_WOFF, GMARK_CSS_FONT_TECH_VARIATIONS},
+    {"truetype-variations", GMARK_CSS_FONT_FORMAT_TRUETYPE, GMARK_CSS_FONT_TECH_VARIATIONS},
+    {"opentype-variations", GMARK_CSS_FONT_FORMAT_OPENTYPE, GMARK_CSS_FONT_TECH_VARIATIONS},
+};
+
+/** The format, and what a string says of the technology, of the argument of `format()`. */
+static void take_format(GMARK_CSS_Font_Src * s, const GMARK_CSS_Component_Value * a) {
+  if (a->type == GMARK_CSS_TOKEN_IDENT) {
+    s->format_bit = bit_of(&a->value, format_names, sizeof format_names / sizeof *format_names);
+    return;
+  }
+  for (size_t i = 0; a->type == GMARK_CSS_TOKEN_STRING && i < sizeof format_strings / sizeof *format_strings; i++) {
+    if (css_ascii_ieq(&a->value, format_strings[i].string)) {
+      s->format_bit = format_strings[i].format;
+      s->tech |= format_strings[i].tech;
+      return;
+    }
+  }
+}
+
 static void read_overrides(const GMARK_CSS_Tree * t, GMARK_CSS_Font_Override out[2], bool allow_from_font) {
   size_t k = 0;
   for (size_t i = 0; t && i < t->value_count && k < 2;) {
@@ -315,7 +346,7 @@ GMARK_CSS_Status gmark_css_font_face_from_atrule(const GMARK_CSS_Atrule * rule, 
             const GMARK_CSS_Component_Value * a = next_sig(v->children, v->child_count, &c);
             if (a) {
               s.format = copy_string(h, &a->value, &oom);
-              s.format_bit = a->type == GMARK_CSS_TOKEN_IDENT ? bit_of(&a->value, format_names, sizeof format_names / sizeof *format_names) : 0;
+              take_format(&s, a);
             }
           }
           else if (v->kind == GMARK_CSS_VALUE_FUNCTION && css_ascii_ieq(&v->value, "tech")) {

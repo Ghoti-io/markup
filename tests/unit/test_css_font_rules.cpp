@@ -60,6 +60,31 @@ std::string S(const GMARK_CSS_String & s) {
 
 }  // namespace
 
+TEST(CssFontRules, AFormatStringHasTheEffectOfItsKeyword) {
+  // css-fonts-4 #font-face-src-parsing: the table of strings and their equivalent syntax, and a string that is not in it.
+  const struct {
+    const char * string;
+    uint32_t format, tech;
+  } rows[] = {{"woff2", GMARK_CSS_FONT_FORMAT_WOFF2, 0}, {"woff", GMARK_CSS_FONT_FORMAT_WOFF, 0},
+      {"truetype", GMARK_CSS_FONT_FORMAT_TRUETYPE, 0}, {"opentype", GMARK_CSS_FONT_FORMAT_OPENTYPE, 0},
+      {"collection", GMARK_CSS_FONT_FORMAT_COLLECTION, 0}, {"TrueType", GMARK_CSS_FONT_FORMAT_TRUETYPE, 0},
+      {"woff2-variations", GMARK_CSS_FONT_FORMAT_WOFF2, GMARK_CSS_FONT_TECH_VARIATIONS},
+      {"woff-variations", GMARK_CSS_FONT_FORMAT_WOFF, GMARK_CSS_FONT_TECH_VARIATIONS},
+      {"truetype-variations", GMARK_CSS_FONT_FORMAT_TRUETYPE, GMARK_CSS_FONT_TECH_VARIATIONS},
+      {"opentype-variations", GMARK_CSS_FONT_FORMAT_OPENTYPE, GMARK_CSS_FONT_TECH_VARIATIONS}, {"none-such", 0, 0}};
+  for (const auto & row : rows) {
+    Rule r(std::string("@font-face { font-family: f; src: url(a) format(\"") + row.string + "\") }");
+    GMARK_CSS_Font_Face * f = nullptr;
+    ASSERT_EQ(gmark_css_font_face_from_atrule(r.a, &f), GMARK_CSS_OK);
+    ASSERT_EQ(f->src_count, 1u) << row.string;
+    EXPECT_TRUE(f->src[0].has_format) << row.string;
+    EXPECT_EQ(S(f->src[0].format), row.string);
+    EXPECT_EQ(f->src[0].format_bit, row.format) << row.string;
+    EXPECT_EQ(f->src[0].tech, row.tech) << row.string;
+    gmark_css_font_face_free(f);
+  }
+}
+
 TEST(CssFontRules, FaceDescriptors) {
   Rule r("@font-face { font-family: \"My Font\"; src: url(a.woff2) format(woff2) tech(variations), local(\"A b\"); font-weight: 400 700; font-style: oblique 10deg 20deg; "
          "unicode-range: U+25-FF, U+4??, U+30-40; font-feature-settings: \"liga\" 1, \"kern\"; font-variation-settings: \"wght\" 300; font-display: swap; "
