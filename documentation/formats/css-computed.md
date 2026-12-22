@@ -478,7 +478,8 @@ The computed `display` is the box type after CSS Display 3's automatic transform
   `isolate` and `bidi-override` to `isolate-override`. The initial value and an inherited one are treated the same way.
 
 Firefox 158 computes these values as written here. Chromium 156 knows `ruby` and `ruby-text` only, forces no isolation, and inlinifies a list item to `inline list-item`. Both browsers
-inlinify the `display` of elements inside an inline `svg`, which have no CSS boxes; here they keep theirs. Neither browser has `run-in` or `grid-lanes`.
+inlinify the `display` of elements inside an inline `svg`, which have no CSS boxes; here they keep theirs. Neither browser has `run-in`, nor
+`grid-lanes` unless its experimental features are switched on.
 
 - **Orthogonal and other changed flows** (CSS Writing Modes 4, 3.2): a box whose computed `writing-mode` differs from its parent box's has a `flow-root` inner type wherever the
   specified one is `flow`: `inline` computes to `inline-block`, `block` to `flow-root`, `list-item` to `block flow-root list-item`, `run-in` to `run-in flow-root`. The parent box is

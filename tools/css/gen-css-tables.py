@@ -124,6 +124,8 @@ def read_consolidate():
             cols = line.split("\t")
             if cols[0] not in rules or len(cols) < 4:
                 die("consolidate.tsv:%d: expected directive, scope, name, reason" % n)
+            if (cols[1], cols[2]) in rules[cols[0]]:
+                die("consolidate.tsv:%d: a second %s of %s, which would undo the first; put both in one line" % (n, cols[0], cols[2]))
             if cols[0] in ("append-grammar", "replace-grammar", "replace-property-grammar", "append-longhand", "append-reset", "alias-property") and not quotes_a_sentence(cols[3]):
                 die("consolidate.tsv:%d: %s wants a reason that quotes a sentence of the draft (four words and twenty characters at least)" % (n, cols[0]))
             if cols[0] in ("append-grammar", "append-longhand", "append-reset", "alias-property"):

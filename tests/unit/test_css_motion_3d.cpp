@@ -204,7 +204,7 @@ TEST(CssGrouping, EachGroupingPropertyValueIsABitAndFlattensPreserve3d) {
 /* Paint containment "has no effect if ... the element does not generate a principal box ... its principal box is an internal table box other than table-cell ... an internal ruby box or a
    non-atomic inline-level box" (CSS Containment 2); a replaced element's inline box is atomic, and a layout-internal `display` of one "is handled as having a used value of inline". */
 TEST(CssGrouping, PaintContainmentCountsWhereItTakesEffect) {
-  for (const char * d : {"block", "inline-block", "flow-root", "flex", "inline-grid", "table", "table-cell", "table-caption", "list-item", "inline flow-root"}) {
+  for (const char * d : {"block", "inline-block", "flow-root", "flex", "inline-grid", "inline grid-lanes", "table", "table-cell", "table-caption", "list-item", "inline flow-root"}) {
     EXPECT_EQ(Grouped(std::string("contain: paint; display: ") + d).grouping(), GMARK_CSS_GROUPING_PAINT_CONTAINMENT) << d;
   }
   for (const char * d : {"none", "contents", "inline", "ruby", "table-row", "table-row-group", "table-column", "ruby-text", "ruby-base-container"}) {

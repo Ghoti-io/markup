@@ -448,9 +448,9 @@ TEST(CssRegistryTypes, GlobalAndScopedAndNative) {
   EXPECT_NE(t.flags & GMARK_CSS_TYPE_SCOPED, 0u);
   EXPECT_EQ(str(t.grammar), "rect( <top>, <right>, <bottom>, <left> ) | rect( <top> <right> <bottom> <left> )") << "Masking 1, Appendix A: separation without commas is allowed (consolidate.tsv)";
   EXPECT_FALSE(gmark_css_registry_find_type("rect()", 6, find(r, "width"), &t) && t.scope != 0) << "no definition of the name is scoped to width";
-  // CSS Layout API 1 adds layout(<ident>) to <display-inside> (consolidate.tsv, append-grammar); the pin lacks the specification
+  // CSS Layout API 1 adds layout(<ident>) to <display-inside> (consolidate.tsv, append-grammar); the pin lacks the specification. grid-lanes is an inner display type, as grid is
   ASSERT_TRUE(gmark_css_registry_find_type("display-inside", 14, 0, &t));
-  EXPECT_NE(str(t.grammar).find("layout( <ident> )"), std::string::npos) << str(t.grammar);
+  EXPECT_NE(str(t.grammar).find("| layout( <ident> ) | grid-lanes"), std::string::npos) << str(t.grammar);
   // the Compatibility Standard makes the four prefixed gradients aliases of the unprefixed ones (consolidate.tsv, append-grammar); the pin lists the six unprefixed
   ASSERT_TRUE(gmark_css_registry_find_type("gradient", 8, 0, &t));
   EXPECT_NE(str(t.grammar).find("<legacy-gradient()>"), std::string::npos) << str(t.grammar);

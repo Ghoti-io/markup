@@ -1223,6 +1223,26 @@ TEST(CssomComputed, InlinificationFollowsAChangeOfTheBoxAbove) {
   EXPECT_EQ(get(leaf.d, "display"), "block");
 }
 
+/* `grid-lanes` and `inline-grid-lanes` (Grid 3) in the two words that `grid` and `inline-grid` have (Display 3): in either order they compute to the one word, the shortest form, and are
+   blockified and make items as it is. */
+TEST(CssomComputed, AGridLanesContainerHasItsTwoKeywordForms) {
+  const struct { const char * specified; const char * computed; } rows[] = {{"grid-lanes", "grid-lanes"}, {"block grid-lanes", "grid-lanes"}, {"grid-lanes block", "grid-lanes"},
+      {"inline-grid-lanes", "inline-grid-lanes"}, {"inline grid-lanes", "inline-grid-lanes"}, {"grid-lanes inline", "inline-grid-lanes"}};
+  for (const auto & row : rows) {
+    SCOPED_TRACE(row.specified);
+    Cs m(std::string("<!DOCTYPE html><html><body><div id=a style='display:") + row.specified + "'><span id=b></span></div><p id=c style='float:left;display:" + row.specified +
+         "'></p><p id=d style='position:absolute;display:" + row.specified + "'></p></body></html>");
+    EXPECT_EQ(m.value("#a", "display"), row.computed);
+    EXPECT_EQ(m.value("#b", "display"), "block");
+    EXPECT_EQ(m.value("#c", "display"), "grid-lanes");
+    EXPECT_EQ(m.value("#d", "display"), "grid-lanes");
+  }
+  for (const char * bad : {"grid-lanes grid", "grid-lanes grid-lanes", "grid-lanes list-item", "inline-grid-lanes block", "inline block grid-lanes", "inline inline-grid-lanes"}) {
+    Cs m(std::string("<!DOCTYPE html><html><body><div id=a style='display:flex;display:") + bad + "'></div></body></html>");
+    EXPECT_EQ(m.value("#a", "display"), "flex") << bad;
+  }
+}
+
 /* Grid 3: "Grid items are formed and blockified exactly the same as in a regular grid container". Neither browser has `grid-lanes`. */
 TEST(CssomComputed, TheItemsOfAGridLanesContainerAreBlockified) {
   Cs m("<!DOCTYPE html><html><body><div style='display:grid-lanes'><span id=a></span><span id=b style='display:inline-grid-lanes'></span><span style='display:contents'><span id=c></span></span></div>"

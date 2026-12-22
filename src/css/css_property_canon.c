@@ -1555,12 +1555,12 @@ static bool rule_display(cb * out, const sp * t, size_t n) {
       outside = eq(t[i], "block") ? "block" : eq(t[i], "inline") ? "inline" : "run-in";
     }
     else if (eq(t[i], "flow") || eq(t[i], "flow-root") || eq(t[i], "table") || eq(t[i], "flex") || eq(t[i], "grid") ||
-        eq(t[i], "ruby") || eq(t[i], "math")) {
+        eq(t[i], "grid-lanes") || eq(t[i], "ruby") || eq(t[i], "math")) {
       if (inside) {
         return false;
       }
       inside = eq(t[i], "flow") ? "flow" : eq(t[i], "flow-root") ? "flow-root" : eq(t[i], "table") ? "table" : eq(t[i], "flex") ? "flex"
-          : eq(t[i], "grid") ? "grid" : eq(t[i], "math") ? "math" : "ruby";
+          : eq(t[i], "grid") ? "grid" : eq(t[i], "grid-lanes") ? "grid-lanes" : eq(t[i], "math") ? "math" : "ruby";
     }
     else if (eq(t[i], "list-item")) {
       if (item) {
@@ -1618,10 +1618,10 @@ static bool rule_display(cb * out, const sp * t, size_t n) {
   else if (inl && (strcmp(inside, "ruby") == 0 || strcmp(inside, "math") == 0)) {
     cb_puts(out, inside);
   }
-  else if (block && (strcmp(inside, "table") == 0 || strcmp(inside, "flex") == 0 || strcmp(inside, "grid") == 0)) {
+  else if (block && (strcmp(inside, "table") == 0 || strcmp(inside, "flex") == 0 || strcmp(inside, "grid") == 0 || strcmp(inside, "grid-lanes") == 0)) {
     cb_puts(out, inside);
   }
-  else if (inl && (strcmp(inside, "table") == 0 || strcmp(inside, "flex") == 0 || strcmp(inside, "grid") == 0)) {
+  else if (inl && (strcmp(inside, "table") == 0 || strcmp(inside, "flex") == 0 || strcmp(inside, "grid") == 0 || strcmp(inside, "grid-lanes") == 0)) {
     cb_puts(out, "inline-");
     cb_puts(out, inside);
   }

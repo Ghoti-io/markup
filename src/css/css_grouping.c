@@ -94,8 +94,8 @@ static bool paint_containment_applies(const GMARK_CSS_Computed_Style * style, bo
   }
   /* a non-atomic inline-level box: `display: inline` (and `inline flow`, `ruby`, `inline ruby`) of an element that is not replaced; a replaced element's inline box is atomic */
   const bool inline_outer = has_keyword(d, "inline") || is_keyword(d, "ruby");
-  const bool atomic_inner = has_keyword(d, "flow-root") || has_keyword(d, "flex") || has_keyword(d, "grid") || has_keyword(d, "table") || has_keyword(d, "inline-block") ||
-                            has_keyword(d, "inline-flex") || has_keyword(d, "inline-grid") || has_keyword(d, "inline-table") || has_keyword(d, "math");
+  const bool atomic_inner = has_keyword(d, "flow-root") || has_keyword(d, "flex") || has_keyword(d, "grid") || has_keyword(d, "grid-lanes") || has_keyword(d, "table") ||
+                            has_keyword(d, "inline-block") || has_keyword(d, "inline-flex") || has_keyword(d, "inline-grid") || has_keyword(d, "inline-grid-lanes") || has_keyword(d, "inline-table") || has_keyword(d, "math");
   if (inline_outer && !atomic_inner && !replaced) {
     return false;
   }
