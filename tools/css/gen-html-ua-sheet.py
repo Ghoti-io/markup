@@ -88,7 +88,7 @@ EXPECTED = {"standard": 19, "quirks": 5, "iso-8859-8": 1, "presentational-hints"
 
 MODULES_ENUM = "GMARK_CSS_HTML_UA_CSS_MODULES"
 MODULES_NAMESPACES = '@namespace html "http://www.w3.org/1999/xhtml";\n@namespace svg "http://www.w3.org/2000/svg";\n@namespace math "http://www.w3.org/1998/Math/MathML";\n'
-DISPOSITIONS = ("sheet", "sheet-table", "informative", "not-a-rule", "unstated", "open-issue", "in-html-sheet", "predefined-data", "not-implemented", "unvetted")
+DISPOSITIONS = ("sheet", "sheet-table", "sheet-print", "informative", "not-a-rule", "unstated", "open-issue", "in-html-sheet", "predefined-data", "not-implemented", "unvetted")
 
 # A line of a draft that speaks of a user agent's style sheet: the denominator of the inventory.
 UA_SHEET_LINE = re.compile(
@@ -120,6 +120,22 @@ REWRITES = {
     ),
     "css-transforms-1.bs": (("*:not(svg), *:not(foreignObject) > svg", "svg|*:not(svg|svg), svg|*:not(svg|foreignObject) > svg|svg"),),
 }
+
+
+# The one rule of a block that is in the sheet, and only while printing (the disposition `sheet-print`): the rule as the draft writes it and as the sheet has it.
+PRINT_RULES = {
+    "css-tables-3.bs": ("thead, tfoot { break-inside: avoid }", "@media print {\n  html|thead, html|tfoot { break-inside: avoid }\n}\n"),
+}
+
+
+def print_rule(name, css):
+    """The rule of PRINT_RULES out of the block that holds it once."""
+    if name not in PRINT_RULES:
+        raise Refusal("%s: no rule for print is named (PRINT_RULES)" % name)
+    written, meant = PRINT_RULES[name]
+    if css.split("\n").count(written) != 1:
+        raise Refusal("%s: the rule %r is not in the block once as it was read" % (name, written))
+    return meant
 
 
 def draft_pins():
@@ -390,7 +406,7 @@ def modules_sheet(drafts, rows, mathml=None):
             raise Refusal("a row of the inventory claims no line: %s %r" % (r["draft"], r["anchor"]))
     bodies = []
     for r, n in zip(rows, claimed):
-        if r["disposition"] not in ("sheet", "sheet-table"):
+        if r["disposition"] not in ("sheet", "sheet-table", "sheet-print"):
             continue
         if n != 1:
             raise Refusal("the anchor of a rule is not one line: %s %r" % (r["draft"], r["anchor"]))
@@ -398,7 +414,9 @@ def modules_sheet(drafts, rows, mathml=None):
         lines = text.split("\n")
         index = next(i for i, l in enumerate(lines) if r["anchor"] in " ".join(l.split()))
         after = len("\n".join(lines[:index + 1]))
-        css = block_after(r["draft"], text, after) if r["disposition"] == "sheet" else table_after(r["draft"], text, after)
+        css = table_after(r["draft"], text, after) if r["disposition"] == "sheet-table" else block_after(r["draft"], text, after)
+        if r["disposition"] == "sheet-print":
+            css = print_rule(r["draft"], css)
         for written, meant in REWRITES.get(r["draft"], ()):
             if css.count(written) != 1:
                 raise Refusal("%s: the selector %r is not in the block as it was read" % (r["draft"], written))
@@ -850,6 +868,8 @@ def controls(source):
     expect("a margin table whose head changed", lambda: with_draft("css-page-3.bs", "<th>'vertical-align'", "<th>vertical alignment"), "head of the margin table")
     expect("a margin table with a cell that is no keyword", lambda: with_draft("css-page-3.bs", '<td><a href="#top-center-box-def">top-center</a>\n\t\t\t\t<td>center', '<td><a href="#top-center-box-def">top-center</a>\n\t\t\t\t<td>center (see below)'), "a keyword for each property")
     expect("a margin table that no longer follows its sentence", lambda: with_draft("css-page-3.bs", '<table id="margin-values" class="data">', '<div id="margin-values">'), "no table follows")
+    expect("a rule for print that the draft changed", lambda: with_draft("css-tables-3.bs", "thead, tfoot { break-inside: avoid }", "thead { break-inside: avoid }"), "is not in the block once")
+    expect("a rule for print that is not named", lambda: modules_sheet(drafts, [dict(r, disposition="sheet-print") if r["draft"] == "css-lists-3.bs" and r["disposition"] == "sheet" else r for r in rows]), "no rule for print")
     expect("an inventory row with nothing to claim", lambda: modules_sheet(drafts, rows + [{"draft": "css-lists-3.bs", "anchor": "no such words", "disposition": "not-a-rule", "note": ""}]), "claims no line")
     expect("an inventory with a rule left out", lambda: modules_sheet(drafts, [r for r in rows if r["draft"] != "css-inline-3.bs"]), "claim it, not one")
 

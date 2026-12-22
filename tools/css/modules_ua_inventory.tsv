@@ -4,7 +4,7 @@
 # GMARK_CSS_HTML_UA_CSS_MODULES, in the order of the rows; for `sheet-table` the rows of the first table after it are (css-page-3's Table 2: an `@page` rule with a margin rule for
 # each page-margin box, which takes the value of each property the head names).
 #
-# Dispositions: sheet (in the sheet); sheet-table (in the sheet, written from a table); informative (an appendix or sample the draft marks informative); not-a-rule (prose that states no rule of its own); unstated (the draft asks
+# Dispositions: sheet (in the sheet); sheet-table (in the sheet, written from a table); sheet-print (one rule of the block is in the sheet, in `@media print`: PRINT_RULES of the generator); informative (an appendix or sample the draft marks informative); not-a-rule (prose that states no rule of its own); unstated (the draft asks
 # for rules and writes none); open-issue (an issue of the draft, not a requirement); in-html-sheet (the HTML Standard's sheet has it); predefined-data (the rules are not style
 # rules of the sheet: the library has them as the predefined counter styles tools/css/gen-counter-styles.py writes); not-implemented (a part of a module the library does not implement); unvetted (a rule of a section that the draft itself says is not vetted, and that the browsers contradict).
 css-lists-3.bs	UAs must add the following rule to their default style sheet:	sheet	::marker
@@ -63,7 +63,7 @@ css-ruby-1.bs	<dt>Added <a href="#default-stylesheet">	not-a-rule	a changelog
 css-shadow-1.bs	Default Styles for Custom Elements	not-a-rule	an API of authors
 css-shadow-1.bs	They must be interpreted as user agent stylesheets	not-a-rule	an API of authors
 css-shadow-1.bs	via a rule in the <a>UA origin</a>	in-html-sheet	`slot { display: contents }`
-css-tables-3.bs	The default style sheet for HTML4 illustrates	informative	an illustration; the Rendering section has the table rules
+css-tables-3.bs	The default style sheet for HTML4 illustrates	sheet-print	the header and footer of a table avoid a break inside, while printing only; the rest of the block is an illustration, and the Rendering section has those rules
 css-text-4.bs	Assuming a UA style sheet of	not-a-rule	an example
 css-text-4.bs	<h2 class="no-num" id="default-stylesheet">	informative	Appendix: informative
 css-text-4.bs	Default UA Stylesheet</h2>	informative	Appendix: informative

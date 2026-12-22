@@ -126,7 +126,7 @@ TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_DETAILS_SHADOW), 1u);
   // tools/css/modules_ua_inventory.tsv: the rows of the CSS drafts that are in the sheet
-  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 14u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 15u);
 }
 
 /* css-page-3, "Page-margin boxes and default values": "user agents must behave as though the values in the following table were established by rules in the UA default style sheet". The
@@ -227,10 +227,10 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
 }
 
 /* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 290, 9, 49, 203,
-   21, 2 and 91 (the seventh the sheet of the CSS modules, 36 of them MathML Core's), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+   21, 2 and 93 (the seventh the sheet of the CSS modules, 36 of them MathML Core's), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {290, 9, 49, 203, 21, 2, 91};
+  const size_t selectors[] = {290, 9, 49, 203, 21, 2, 93};
   const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
@@ -385,6 +385,52 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas)
   EXPECT_EQ(m.value("#li", "forced-color-adjust"), "auto");
   ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
   gmark_css_sheet_free(sheet);
+}
+
+/* CSS Tables 3 has `thead, tfoot { break-inside: avoid }` in its sheet for every medium. On screen both browsers compute `auto`, and while printing Chromium 159 computes `avoid` (Firefox 162
+   `auto`), so the sheet has it for print alone. The medium changes under a live document, and no sheet is compiled again for it. */
+TEST(CssHtmlUa, TheHeaderAndFooterOfATableAvoidABreakInsideWhilePrintingUnlessTheAuthorSaysAuto) {
+  Cs m("<!DOCTYPE html><html><head><style>#h2, #f2 { break-inside: auto }</style></head><body><table><thead id=h><tr><th>a</th></tr></thead><tbody id=b><tr id=r><td>x</td></tr></tbody>"
+       "<tfoot id=f><tr><td>c</td></tr></tfoot></table><table><thead id=h2><tr><th>a</th></tr></thead><tfoot id=f2><tr><td>c</td></tr></tfoot></table></body></html>");
+  auto medium = [&](GMARK_CSS_Medium which) {
+    GMARK_CSS_Media_Environment env = gmark_css_media_environment_default(nullptr);
+    env.medium = which;
+    GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
+    co.media = &env;
+    GMARK_CSS_Conditions * conditions = nullptr;
+    ASSERT_EQ(gmark_css_conditions_new(R(), &co, &conditions), GMARK_CSS_OK);
+    ASSERT_EQ(gmark_cssom_document_set_conditions(m.d(), conditions, nullptr), GMARK_CSS_OK);
+    gmark_css_conditions_free(conditions);
+  };
+  GMARK_CSS_Sheet * standard = nullptr;
+  GMARK_CSS_Sheet * modules = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, &standard, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &modules, nullptr), GMARK_CSS_OK);
+  Decl live = m.computed("#h");
+  for (const char * id : {"#h", "#f", "#h2", "#f2", "#b", "#r"}) {
+    EXPECT_EQ(m.value(id, "break-inside"), "auto") << id << " on screen, the document's first medium";
+  }
+  for (int again = 0; again < 2; again++) {
+    medium(GMARK_CSS_MEDIUM_PRINT);
+    EXPECT_EQ(m.value("#h", "break-inside"), "avoid");
+    EXPECT_EQ(m.value("#f", "break-inside"), "avoid");
+    EXPECT_EQ(get(live.d, "break-inside"), "avoid") << "a declaration taken on screen is live";
+    for (const char * id : {"#h2", "#f2"}) {
+      EXPECT_EQ(m.value(id, "break-inside"), "auto") << id << ": the author's";
+    }
+    for (const char * id : {"#b", "#r"}) {
+      EXPECT_EQ(m.value(id, "break-inside"), "auto") << id << ": neither a header nor a footer, and the property does not inherit";
+    }
+    medium(GMARK_CSS_MEDIUM_SCREEN);
+    for (const char * id : {"#h", "#f", "#h2", "#f2"}) {
+      EXPECT_EQ(m.value(id, "break-inside"), "auto") << id << " on screen again";
+    }
+    EXPECT_EQ(get(live.d, "break-inside"), "auto");
+  }
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), modules, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), standard, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(modules);
+  gmark_css_sheet_free(standard);
 }
 
 /* CSS Positioned Layout 4: "User agents should contain the following rules in a UA-level style sheet: ::backdrop { position: fixed; inset: 0; }" and "User agents must have the following rule

@@ -150,6 +150,7 @@ it (the draft of CSS Transforms writes `*:not(svg), *:not(foreignObject) > svg` 
 | MathML Core, appendix "User Agent Stylesheet" | the whole sheet: `font-size: math` and `display: block math` on every MathML element and `writing-mode: horizontal-tb !important`; the `math` root's font, `direction`, `display` (`inline math`, `block math` for `display="block"`) and `math-style`; `none` for all but the first child of `maction` and `semantics`; the border and background of `merror`; `visibility: hidden` for `mphantom`; `text-transform: math-auto` for `mi`; `mtable`, `mtr` and `mtd` as tables, with `mtd`'s alignment and padding; and the `math-depth`, `math-style` and `math-shift` of the children of fractions, radicals and scripts, with `font-size: inherit` for accents | the appendix, with the files of `user-agent-stylesheet/` that it includes |
 | CSS Paged Media 3 | an `@page` rule with a margin rule for each of the sixteen page-margin boxes, giving it the `text-align` and `vertical-align` of the draft's Table 2 (`@top-left-corner { text-align: right; vertical-align: middle; }` and so on) | "user agents must behave as though the values in the following table were established by rules in the UA default style sheet"; written from the table |
 | CSS Ruby 1, Appendix A.1 | the ruby elements as ruby boxes (below) | informative; "a UA that supports ruby layout should provide these by default" |
+| CSS Tables 3 | `@media print { thead, tfoot { break-inside: avoid } }` | the rule is in its default style sheet for every medium; Chromium 159 has it while printing and `auto` on screen, Firefox 162 `auto` in both, so it is for print alone |
 | CSS Positioned Layout 4 | `::backdrop { position: fixed; inset: 0 }` and `* { overlay: none !important }` | "User agents should contain", "User agents must have" |
 | CSS Overflow 5 | `::scroll-marker-group { contain: size !important }` | "recommended" |
 
@@ -175,8 +176,8 @@ a sample for authors and is not in the sheet. The `display`, inlinification and 
 Firefox 158 gives these values (and makes a zh-TW `rt` inside an `rtc` smaller again, which the draft does not); Chromium 156 has the font size of `rt` alone.
 
 **The inventory.** Every line of the pinned drafts that speaks of a user-agent style sheet is claimed by one row of `tools/css/modules_ua_inventory.tsv` with a disposition, and
-`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 104 lines in 96
-rows: 12 rows are the rules above (one written from a table, whose head must name the box and the properties and whose rows must be the sixteen boxes in order); 14 are informative appendices and samples (CSS Color, Forms, Lists, Tables, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
+`make check-css-html-ua` fails on a line no row claims, a row that claims none, a rule whose code block is gone and a selector that changed. For the pinned drafts it is 105 lines in 97
+rows: 14 rows are the rules above (one written from a table, whose head must name the box and the properties and whose rows must be the sixteen boxes in order; one, of CSS Tables, is one rule of an illustration, for print); 13 are informative appendices and samples (CSS Color, Forms, Lists, Text, Text Decoration, UI and others); 4 are rules the HTML sheet has
 (`list-item` counters, `::details-content`, `slot`); 6 are open issues; 1 asks for rules and writes none (CSS UI, widgets with `appearance: none`); 51 state no rule (definitions,
 examples, changelogs); 2 are the predefined counter styles, which the library has as data; and what is not in the sheet for another reason is:
 
