@@ -511,9 +511,16 @@ GMARK_INTERNAL_API size_t css_cssom_number(double v, bool integer, char * out);
 /// for smaller numbers than the others do (css_shown_decimals()).
 size_t css_cssom_number_small(double v, char * out);
 
+/// css_cssom_number() of a number the page wrote as one, which has an exponent below 1e-9 (css_shown_tiny()); not of the result of a calculation.
+GMARK_INTERNAL_API size_t css_cssom_number_written(double v, char * out);
+
 /// The decimals a number is shown with. `digits` are its `count` digits from the first that is not zero, `point` of them
 /// before the decimal point (negative: that many zeros follow the point first).
 int css_shown_decimals(const char * digits, size_t count, int64_t point, bool small);
+
+/// The text a number below 1e-9 is shown with (`1.23457e-10`), into `out` (at least 16 bytes); its length, or 0 for a number
+/// that is not one of those. The digits are as css_shown_decimals() has them. Not for a color, an easing or path data.
+size_t css_shown_tiny(const char * digits, size_t count, int64_t point, bool negative, char * out);
 
 /// @name The pieces of SVG path data and number lists (css_grammar_match.c)
 /// @{

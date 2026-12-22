@@ -135,6 +135,16 @@ static void put_number(vwriter * w, double v, bool integer) {
   put(w, b, w->easing_nest && !integer ? css_cssom_number_small(v, b) : css_cssom_number(v, integer, b));
 }
 
+/// The number of `v`, which has another form below 1e-9 where the page wrote it than where a calculation gave it.
+static void put_quantity(vwriter * w, const GMARK_CSS_Value * v, double number) {
+  char b[330];
+  if (w->easing_nest || !(v->flags & GMARK_CSS_VFLAG_WRITTEN_SMALL)) {
+    put_number(w, number, false);
+    return;
+  }
+  put(w, b, css_cssom_number_written(number, b));
+}
+
 static void put_hex(vwriter * w, uint32_t v) {
   static const char hex[] = "0123456789ABCDEF";
   char d[8], b[8];
@@ -226,17 +236,17 @@ static bool open_value(vwriter * w, const GMARK_CSS_Value * v) {
     put_string(w, &v->text);
     return true;
   case GMARK_CSS_VAL_NUMBER:
-    put_number(w, v->number, false);
+    put_quantity(w, v, v->number);
     return false;
   case GMARK_CSS_VAL_INTEGER:
     put_number(w, v->number, true);
     return false;
   case GMARK_CSS_VAL_PERCENTAGE:
-    put_number(w, v->number, false);
+    put_quantity(w, v, v->number);
     puts_(w, "%");
     return false;
   case GMARK_CSS_VAL_DIMENSION: {
-    put_number(w, v->number, false);
+    put_quantity(w, v, v->number);
     const char * name = gmark_css_unit_name(v->unit);
     if (name) {
       puts_(w, name);
@@ -251,9 +261,9 @@ static bool open_value(vwriter * w, const GMARK_CSS_Value * v) {
     if (v->child_count == 2) {
       return true; /* the walk writes the two, with " / " between (see put_separator) */
     }
-    put_number(w, v->number, false);
+    put_quantity(w, v, v->number);
     puts_(w, " / ");
-    put_number(w, v->number2, false);
+    put_quantity(w, v, v->number2);
     return false;
   case GMARK_CSS_VAL_ZERO:
     puts_(w, "0");

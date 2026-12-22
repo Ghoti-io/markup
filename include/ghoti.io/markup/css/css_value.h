@@ -373,6 +373,9 @@ typedef enum {
  *  there with its value all the same: a consumer of the typed value reads it as any other. Set on the third item of a computed `transform-origin` whose depth is the length zero
  *  (Transforms 1: "If one or two values are specified, the third value is assumed to be 0px"). */
 #define GMARK_CSS_VFLAG_OMITTABLE 0x1000u
+/** A number near zero that the page wrote as a number, and not the result of a calculation (`calc(0.1 + 0.2 - 0.3)`), which may be no more than the rounding of the arithmetic: below 1e-9
+ *  the written one is shown with an exponent (`1.5e-10`), and the other as `0`. Kept when the value is computed. */
+#define GMARK_CSS_VFLAG_WRITTEN_SMALL 0x2000u
 /** @} */
 
 /** @brief A typed value (the struct below). */

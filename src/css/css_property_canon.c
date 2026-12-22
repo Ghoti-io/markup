@@ -366,6 +366,14 @@ static bool dec_put(cb * b, const dec * d, int shift, dec_digits keep) {
     while (first < nd && digits[first] == '0') {
       first++;
     }
+    if (keep == DEC_SHOWN) {
+      char tiny[16];
+      const size_t n = css_shown_tiny(digits + first, nd - first, (int64_t)point - (int64_t)first, d->neg, tiny);
+      if (n) {
+        cb_put(b, tiny, n);
+        return true;
+      }
+    }
     max_dec = (size_t)css_shown_decimals(digits + first, nd - first, (int64_t)point - (int64_t)first, keep == DEC_SHOWN_SMALL);
   }
   if (nd - point > max_dec) {

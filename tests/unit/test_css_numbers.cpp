@@ -45,6 +45,7 @@
 
 #include <ghoti.io/markup/css.h>
 
+#include "../cssom_computed_test_support.h"
 #include "../css_compute_test_support.h"
 #include "../css_test_support.h"
 
@@ -735,6 +736,46 @@ TEST(CssNumbers, ASmallNumberOfAColorAnEasingFunctionOrAPathHasSixDigits) {
   EXPECT_EQ(cmp::Block(cmp::R(), "transition-timing-function: cubic-bezier(0.0000123456789, 0, 1, 1)").css(), "transition-timing-function: cubic-bezier(0.0000123457, 0, 1, 1);");
   EXPECT_EQ(cmp::Block(cmp::R(), "clip-path: path(\"M 0.0000123456789 1234.5678 L 1 1\")").css(), "clip-path: path(\"M 0.0000123457 1234.57 L 1 1\");");
   EXPECT_EQ(cmp::Block(cmp::R(), "width: 0.0000123456789px").css(), "width: 0.000012px;");
+}
+
+/* Below 1e-9 both browsers write an exponent and six digits, and they write it alike from two digits of exponent on. Only a number the page wrote is shown so: what a calculation
+   is left with is `0`, as the text has it (`calc(sin(180deg))` is `0` in both browsers, `calc(0.1 + 0.2 - 0.3)` in one of them). */
+TEST(CssNumbers, ANumberBelowABillionthThatThePageWroteHasAnExponent) {
+  const auto shown = [](const std::string & declaration) {
+    return cmp::Block(cmp::R(), declaration.c_str()).css();
+  };
+  const struct {
+    const char *written, *shown;
+  } ROWS[] = {
+      {"1e-10", "1e-10"}, {"1.23456789e-10", "1.23457e-10"}, {"0.00000000012345678", "1.23457e-10"}, {"-2.5e-20", "-2.5e-20"}, {"9.9999996e-12", "1e-11"}, {"9.876545e-38", "9.87655e-38"}, {"1e-38", "1e-38"},
+      {"9.999994e-10", "9.99999e-10"},
+      {"9.9999996e-10", "0"},   // 1e-9, of which one browser writes `1e-09`
+      {"1e-9", "0"}, {"9.9e-39", "0"}, {"1e-60", "0"}, {"-1e-300", "0"},
+  };
+  for (const auto & r : ROWS) {
+    const std::string w = r.written, x = r.shown;
+    EXPECT_EQ(shown("margin-left: " + w + "px"), "margin-left: " + x + "px;");
+    EXPECT_EQ(shown("margin-left: " + w + "%"), "margin-left: " + x + "%;");
+    EXPECT_EQ(shown("scale: " + w), "scale: " + x + ";");
+    EXPECT_EQ(shown("transform: translateX(" + w + "px)"), "transform: translateX(" + x + "px);");
+  }
+  EXPECT_EQ(shown("aspect-ratio: 1.5e-10"), "aspect-ratio: 1.5e-10 / 1;");
+  EXPECT_EQ(shown("opacity: 1.5e-10"), "opacity: 1.5e-10;");
+  EXPECT_EQ(shown("margin-left: calc(0.1px + 0.2px - 0.3px)"), "margin-left: calc(0px);");
+  EXPECT_EQ(shown("color: color(srgb 1e-10 0.5 0)"), "color: color(srgb 0 0.5 0);") << "a color: one browser writes 1.00000e-10";
+  EXPECT_EQ(shown("transition-timing-function: cubic-bezier(0.5, 1e-10, 1, 1)"), "transition-timing-function: cubic-bezier(0.5, 0, 1, 1);");
+  /* the computed values */
+  const struct {
+    const char *name, *written, *shown;
+  } COMPUTED[] = {
+      {"opacity", "1.5e-10", "1.5e-10"}, {"opacity", "1.5e-8%", "1.5e-10"}, {"scale", "1.5e-10", "1.5e-10 1.5e-10 1"}, {"margin-left", "1.5e-10px", "1.5e-10px"}, {"margin-left", "1e-12cm", "3.77953e-11px"},
+      {"flex-grow", "1.5e-10", "1.5e-10"}, {"rotate", "1.5e-10deg", "1.5e-10deg"}, {"opacity", "calc(0.1 + 0.2 - 0.3)", "0"}, {"scale", "calc(cos(90deg))", "0"}, {"margin-left", "calc(sin(180deg) * 1px)", "0px"},
+      {"flex-grow", "calc(sin(180deg))", "0"}, {"transition-duration", "calc(0.1s + 0.2s - 0.3s)", "0s"},
+  };
+  for (const auto & r : COMPUTED) {
+    cc::Cs m(std::string("<p id=p style='") + r.name + ": " + r.written + "'></p>");
+    EXPECT_EQ(m.value("#p", r.name), r.shown) << r.name << ": " << r.written;
+  }
 }
 
 /* The canonical rewriting of a percentage as a number (an `<alpha-value>` written as one is a number) rounds to the six digits that are shown, and in an exact scope rounds nothing. */

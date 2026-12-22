@@ -139,7 +139,7 @@ static GMARK_CSS_Status emit_dimension(css_state * st, double number, GMARK_CSS_
   return ab_close(&a, v, NULL, NULL, out);
 }
 
-static GMARK_CSS_Status emit_number(css_state * st, double number, bool integer, GMARK_CSS_Value_Set ** out) {
+static GMARK_CSS_Status emit_flagged_number(css_state * st, double number, bool integer, uint32_t flags, GMARK_CSS_Value_Set ** out) {
   ab a;
   GMARK_CSS_Status s = ab_open(&a, st);
   if (s != GMARK_CSS_OK) {
@@ -153,8 +153,13 @@ static GMARK_CSS_Status emit_number(css_state * st, double number, bool integer,
     else {
       css_v_number(v, number);
     }
+    v->flags |= flags;
   }
   return ab_close(&a, v, NULL, NULL, out);
+}
+
+static GMARK_CSS_Status emit_number(css_state * st, double number, bool integer, GMARK_CSS_Value_Set ** out) {
+  return emit_flagged_number(st, number, integer, 0, out);
 }
 
 static GMARK_CSS_Status emit_percentage(css_state * st, double number, GMARK_CSS_Value_Set ** out) {
@@ -1381,6 +1386,7 @@ static GMARK_CSS_Status algo_opacity(css_state * st, GMARK_CSS_Property_Id id, c
     return s;
   }
   const GMARK_CSS_Value * b = gmark_css_value_set_root(bt);
+  const uint32_t written = b ? b->flags & GMARK_CSS_VFLAG_WRITTEN_SMALL : 0;
   double n;
   if (is_pct(b)) {
     n = b->number / 100.0;
@@ -1398,7 +1404,7 @@ static GMARK_CSS_Status algo_opacity(css_state * st, GMARK_CSS_Property_Id id, c
   }
   gmark_css_value_set_free(bt);
   n = gmark_css_math_clamp(n, 0.0, 1.0);
-  return emit_number(st, n, false, out);
+  return emit_flagged_number(st, n, false, written, out);
 }
 
 /* Text 3: the computed value of `word-spacing` is "an absolute length", and `normal` is no additional spacing, which is zero. */
@@ -3064,6 +3070,9 @@ static GMARK_CSS_Status build_scale(css_state * st, ab * a, const GMARK_CSS_Valu
   }
   for (size_t i = 0; i < 3; i++) {
     css_v_number(&kids[i], v[i]);
+    if (i < n || n == 1) {
+      kids[i].flags |= leaves[n == 1 ? 0 : i]->flags & GMARK_CSS_VFLAG_WRITTEN_SMALL;
+    }
   }
   css_v_list(list, kids, 3, GMARK_CSS_SEP_SPACE);
   *out_root = list;

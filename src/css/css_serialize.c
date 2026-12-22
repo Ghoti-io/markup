@@ -531,7 +531,7 @@ bool css_exact_numbers_active(void) {
    number so, and a page reads what they write (csswg-drafts issue 7416). They agree on the numbers from 1e-4 to 1e6, and
    for a color, an easing function and path data from 1e-6. Outside of that one of them writes an exponent and the other
    digits, or both an exponent in different places, and what the text says stands: no exponent, and six decimals. A number
-   that rounds up to 1e6 is one of those. */
+   that rounds up to 1e6 is one of those. Below 1e-9 they agree again (css_shown_tiny()). */
 int css_shown_decimals(const char * digits, size_t count, int64_t point, bool small) {
   enum { SIGNIFICANT = 6 };
   if (point > SIGNIFICANT || point < (small ? -5 : -3)) {
@@ -541,6 +541,56 @@ int css_shown_decimals(const char * digits, size_t count, int64_t point, bool sm
     return 6;
   }
   return (int)(SIGNIFICANT - point);
+}
+
+/* A number below 1e-9 has an exponent and six significant digits in both browsers (`1.23457e-10`), where the text says
+   neither: from two digits of exponent on they write it alike (`1e-09` is `1e-9` in the other). They do so down to 1e-38;
+   past it each has its own idea of the smallest number, and the text stands, which is `0`. In a color, an easing function
+   and path data one of them pads the digits (`1.00000e-10`), so those are as the text says at every size. So is what a
+   calculation is left with: `calc(0.1 + 0.2 - 0.3)` and `calc(sin(180deg))` are `0` in one of them or in both, and of a
+   size of their own in the other, so only a number the page wrote has this form (css_cssom_number_written()). */
+size_t css_shown_tiny(const char * digits, size_t count, int64_t point, bool negative, char * out) {
+  enum { SIGNIFICANT = 6, LEAST = 38 };
+  if (point > -9 || point <= -LEAST || !count || digits[0] == '0') {
+    return 0;
+  }
+  char kept[SIGNIFICANT];
+  size_t n = count < SIGNIFICANT ? count : SIGNIFICANT;
+  memcpy(kept, digits, n);
+  int64_t down = 1 - point; /* the exponent is the negative of this */
+  if (count > SIGNIFICANT && digits[SIGNIFICANT] >= '5') {
+    while (n && kept[n - 1] == '9') {
+      n--;
+    }
+    if (n) {
+      kept[n - 1]++;
+    }
+    else {
+      kept[n++] = '1';
+      down--;
+    }
+  }
+  if (down < 10) { /* it rounds up to 1e-9 */
+    return 0;
+  }
+  while (n > 1 && kept[n - 1] == '0') {
+    n--;
+  }
+  size_t len = 0;
+  if (negative) {
+    out[len++] = '-';
+  }
+  out[len++] = kept[0];
+  if (n > 1) {
+    out[len++] = '.';
+    memcpy(out + len, kept + 1, n - 1);
+    len += n - 1;
+  }
+  out[len++] = 'e';
+  out[len++] = '-';
+  out[len++] = (char)('0' + down / 10);
+  out[len++] = (char)('0' + down % 10);
+  return len;
 }
 
 static size_t shown_number(double v, bool integer, bool small, char * out) {
@@ -648,6 +698,19 @@ static size_t shown_number(double v, bool integer, bool small, char * out) {
 
 size_t css_cssom_number(double v, bool integer, char * out) {
   return shown_number(v, integer, false, out);
+}
+
+size_t css_cssom_number_written(double v, char * out) {
+  if (!exact_numbers_depth && v > -1e-8 && v < 1e-8 && v != 0) {
+    GMATH_Decimal d;
+    if (gmath_decimal_shortest(v, &d) == GMATH_OK) {
+      const size_t tiny = css_shown_tiny(d.digits, d.length, (int64_t)d.length + d.exponent, d.negative, out);
+      if (tiny) {
+        return tiny;
+      }
+    }
+  }
+  return shown_number(v, false, false, out);
 }
 
 size_t css_cssom_number_small(double v, char * out) {

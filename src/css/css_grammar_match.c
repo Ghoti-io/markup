@@ -2560,6 +2560,9 @@ static void number_flags(GMARK_CSS_Value * v, const GMARK_CSS_Component_Value * 
   if (cv->flags & GMARK_CSS_FLAG_NUMBER_INEXACT) {
     v->flags |= GMARK_CSS_VFLAG_INEXACT;
   }
+  if (cv->number > -1e-6 && cv->number < 1e-6 && cv->number != 0) {   /* a percentage is a hundredth of itself where it is computed to a number */
+    v->flags |= GMARK_CSS_VFLAG_WRITTEN_SMALL;
+  }
 }
 
 static bool span_cover(GMARK_CSS_Value * v, const GMARK_CSS_Component_Value * a, const GMARK_CSS_Component_Value * b) {
@@ -2979,10 +2982,12 @@ static bool terminal_value(builder * B, uint32_t node, uint32_t pos, uint32_t en
     out->number = v->number;
     out->number2 = 1.0;
     out->interp = GMARK_CSS_INTERP_NUMBER;
+    number_flags(out, v);
     const GMARK_CSS_Component_Value * den = end == pos + 3 ? m->items[pos + 2].cv : NULL;
     if (den) {
       out->number2 = den->number;
       out->flags |= GMARK_CSS_VFLAG_RATIO_DENOMINATOR;
+      number_flags(out, den);
       span_cover(out, v, den);
     }
     if (v->kind == GMARK_CSS_VALUE_FUNCTION || (den && den->kind == GMARK_CSS_VALUE_FUNCTION)) {
