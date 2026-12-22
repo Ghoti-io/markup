@@ -302,8 +302,10 @@ parsec: not a unit
 ## Writing a value
 
 `gmark_css_serialize_value()` writes a specified value as CSSOM does: a number by
-the shortest digits that round to it, laid out in base ten with at most six
-decimals; identifiers and strings through the serializers of the syntax layer;
+the shortest digits that round to it, laid out in base ten and rounded to six
+significant digits (`1234.5678px` is `1234.57px`; see the table of readings in
+[css.md](css.md)), or with every digit when `GMARK_CSS_NUMBERS_EXACT` asks for text
+that is read again; identifiers and strings through the serializers of the syntax layer;
 `url("...")`; `", "` and `" / "` between list items. A unit and a keyword the grammar
 names are written in lower case (Values 4: "Units are ASCII case-insensitive and
 serialize as lowercase, for example 1Q serializes as 1q"; the keywords `linearRGB`

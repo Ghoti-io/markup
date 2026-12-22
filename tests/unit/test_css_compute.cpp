@@ -625,8 +625,8 @@ TEST(CssCompute, FontSizeKeywordsLargerSmallerAndPercentagesFollowTheTable) {
 TEST(CssCompute, TheAbsoluteSizeKeywordsAreTheBrowsersSizesAtEveryDefaultFontSize) {
   const char * words[] = {"xx-small", "x-small", "small", "medium", "large", "x-large", "xx-large", "xxx-large"};
   const struct { double medium; const char * sizes[8]; } rows[] = {
-    {6, {"3.6px", "4.5px", "5.333333px", "6px", "7.2px", "9px", "12px", "18px"}},
-    {8, {"4.8px", "6px", "7.111111px", "8px", "9.6px", "12px", "16px", "24px"}},
+    {6, {"3.6px", "4.5px", "5.33333px", "6px", "7.2px", "9px", "12px", "18px"}},
+    {8, {"4.8px", "6px", "7.11111px", "8px", "9.6px", "12px", "16px", "24px"}},
     {9, {"9px", "9px", "9px", "9px", "11px", "14px", "18px", "27px"}},
     {10, {"9px", "9px", "9px", "10px", "12px", "15px", "20px", "30px"}},
     {11, {"9px", "9px", "10px", "11px", "13px", "17px", "22px", "33px"}},
@@ -635,8 +635,8 @@ TEST(CssCompute, TheAbsoluteSizeKeywordsAreTheBrowsersSizesAtEveryDefaultFontSiz
     {14, {"9px", "10px", "12px", "14px", "17px", "21px", "28px", "42px"}},
     {15, {"9px", "10px", "13px", "15px", "18px", "23px", "30px", "45px"}},
     {16, {"9px", "10px", "13px", "16px", "18px", "24px", "32px", "48px"}},
-    {17, {"10.2px", "12.75px", "15.111111px", "17px", "20.4px", "25.5px", "34px", "51px"}},
-    {20, {"12px", "15px", "17.777778px", "20px", "24px", "30px", "40px", "60px"}},
+    {17, {"10.2px", "12.75px", "15.1111px", "17px", "20.4px", "25.5px", "34px", "51px"}},
+    {20, {"12px", "15px", "17.7778px", "20px", "24px", "30px", "40px", "60px"}},
     {13.5, {"8.1px", "10.125px", "12px", "13.5px", "16.2px", "20.25px", "27px", "40.5px"}},
   };
   for (const auto & row : rows) {

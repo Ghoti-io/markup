@@ -383,7 +383,7 @@ static bool sputs(sbuf * b, const char * s) {
 
 static bool snum(sbuf * b, double v) {
   char t[340];
-  return sput(b, t, css_cssom_number(v, false, t));
+  return sput(b, t, css_cssom_number_small(v, t));
 }
 
 GMARK_CSS_Status gmark_css_easing_serialize_buffer(const GMARK_CSS_Easing * e, const GMARK_Allocator * allocator, char ** out,

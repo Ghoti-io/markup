@@ -819,6 +819,7 @@ static bool anchor_operand(mbuilder * mb, const GMARK_CSS_Math_Context * ctx, co
       }
       GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
       so.allocator = &mb->alloc;
+      so.numbers = GMARK_CSS_NUMBERS_CSSOM;
       char * buf = NULL;
       size_t len = 0;
       const GMARK_CSS_Status st = gmark_css_serialize_values_buffer(v, 1, &so, &buf, &len);

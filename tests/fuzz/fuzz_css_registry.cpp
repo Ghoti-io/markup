@@ -204,7 +204,7 @@ void check_property(const std::string & name, const std::string & value, const G
     fail("a written value does not parse as the same kind of result", first.text, input);
   }
   if (second.text != first.text) {
-    // One normalization is allowed, and only one: a number below the six decimals CSSOM writes is `0`, and `0` read again is a length where the
+    // One normalization is allowed, and only one: a number below the six decimals that are written is `0`, and `0` read again is a length where the
     // grammar has one before <number> (`stroke-width: 0.0000001` is `0`, then `0px`), which is the standard's rounding and not a defect of the
     // writer. What is written after that must be the same again, or the writing does not settle.
     bool oom3 = false;

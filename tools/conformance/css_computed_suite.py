@@ -17,7 +17,8 @@ as the harness asserts.
   twenty characters at least): `draft-newer` (the standard has changed since the page), `wpt-tentative` (the page is named tentative), `needs-environment` (the answer
   depends on something the library is not given), `wpt-wrong` (the page contradicts its own specification), `resolved-value` (CSSOM's resolved value is not the computed
   value: used values, layout), `browsers-differ` (the text is silent and the two pinned browsers answer differently: both are named, and the gate checks that they differ), `served-text` (a quoted sentence of the served text entails the library's answer and not the page's, and the recorded answers of both pinned
-  browsers are named: `[record: *]`, tools/conformance/css_browser_answers.jsonl). CSS_COMPUTED_DEFECTS holds the cases where the page is right and the library is not: an owner and what the library lacks, under a
+  browsers are named: `[record: *]`, tools/conformance/css_browser_answers.jsonl), `follows-browsers` (the page has what the quoted sentence says, both pinned browsers answer otherwise, and the library
+  gives their answer: the gate checks that the recorded answers of both are the library's). CSS_COMPUTED_DEFECTS holds the cases where the page is right and the library is not: an owner and what the library lacks, under a
   ceiling that only goes down (CSS_COMPUTED_MAX_DEFECTS). In both lists the library must give exactly the answer listed. A failure in neither is "UNEXPLAINED
   FAILURES"; a listed case that passes, does not exist or answers otherwise is "STALE EXCEPTIONS"; the scored count has a floor (CSS_COMPUTED_MIN_SCORED).
 * The depth ledger is not changed: the `computes` column is what the classification says (check-css-compute); this gate refines nothing in it, and a property whose
@@ -30,7 +31,7 @@ import re
 import subprocess
 import sys
 
-CLASSES = ('draft-newer', 'wpt-tentative', 'needs-environment', 'wpt-wrong', 'resolved-value', 'served-text', 'browsers-differ')
+CLASSES = ('draft-newer', 'wpt-tentative', 'needs-environment', 'wpt-wrong', 'resolved-value', 'served-text', 'browsers-differ', 'follows-browsers')
 BROWSER_RECORD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'css_browser_answers.jsonl')
 STAGES = ('compute',)
 
@@ -176,6 +177,8 @@ def main():
             problems.append('%s: the reason quotes no sentence of the served text (a quotation of four words and twenty characters at least)' % ident)
         if f[5] in ('served-text', 'wpt-tentative'):
             problems += record_problems(ident, f[6], record, f[1], False, f[2].replace('\\t', '\t').replace('\\n', '\n').replace('\\\\', '\\'))
+        elif f[5] == 'follows-browsers':
+            problems += record_problems(ident, f[6], record, f[1], False, unescape(f[2]), answer=unescape(f[4]))
         elif f[5] == 'browsers-differ':
             problems += record_problems(ident, f[6], record, f[1], True, f[2].replace('\\t', '\t').replace('\\n', '\n').replace('\\\\', '\\'))
     defects, p = load_table(defects_path, 7, 'not <id> TAB <property> TAB <value> TAB <stage> TAB <answer> TAB <owner> TAB <what the library lacks>')

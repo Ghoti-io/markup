@@ -486,8 +486,8 @@ GMARK_API GMARK_CSS_Status gmark_css_has_arbitrary_substitution(
  * @brief Write a value as CSSOM writes a specified value.
  *
  * - numbers by the shortest digits that round to the value, laid out as CSSOM's
- *   `<number>` is (base ten, no exponent, six decimals at most), through the math
- *   library; a percentage adds `%`, a dimension the unit in its canonical
+ *   `<number>` is (base ten, no exponent, six significant digits as browsers write
+ *   them: GMARK_CSS_NUMBERS_CSSOM), through the math library; a percentage adds `%`, a dimension the unit in its canonical
  *   spelling (gmark_css_unit_name()) and an unknown unit as it was written;
  * - identifiers by CSSOM's "serialize an identifier" and strings by "serialize a
  *   string", through the serializers of css_serialize.h; a keyword in the

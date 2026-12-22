@@ -24,7 +24,7 @@
  * Element-owned declarations (css_cssom_decl.h): the document's weak map from an element to its declaration, the validation of a declaration against the
  * element's `style` attribute by content, and the write-back.
  *
- * The attribute is the declaration's only storage of text, and the text has at most six decimals of a number (CSSOM). The block the declaration holds keeps the number it was given, as a browser
+ * The attribute is the declaration's only storage of text, and the text has at most six significant digits of a number (css_shown_decimals()). The block the declaration holds keeps the number it was given, as a browser
  * does, and the style of the element is computed from the block's text with every digit when that differs (css_inline_cascade_text()), so that the attribute is what CSSOM shows and the style is
  * what the page set. The declaration remembers the exact string it last parsed or wrote, and each call that reads or edits it
  * validates once: by the attribute's version when the binding has one, by nothing when the caller's tree has not moved since, else by comparing the attribute

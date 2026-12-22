@@ -309,7 +309,7 @@ TEST(HtmlHints, LinkColorsOfTheDocument) {
   Hinted m("<style>#q{color:LinkText;background-color:color-mix(in srgb, VisitedText, VisitedText);border-top-color:activetext}</style>"
            "<body link=#010203 vlink=#040506 alink=#070809><div id=q>x</div>");
   EXPECT_EQ(m.value("#q", "color"), "rgb(1, 2, 3)");
-  EXPECT_EQ(m.value("#q", "background-color"), "color(srgb 0.015686 0.019608 0.023529)");
+  EXPECT_EQ(m.value("#q", "background-color"), "color(srgb 0.0156863 0.0196078 0.0235294)");
   EXPECT_EQ(m.value("#q", "border-top-color"), "rgb(7, 8, 9)");
   ASSERT_EQ(gmark_cssom_document_unregister_html_presentational_hints(m.d(), nullptr), GMARK_CSS_OK);
   EXPECT_EQ(m.value("#q", "color"), "linktext");

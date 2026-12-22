@@ -157,13 +157,13 @@ TEST(CssMathSerialize, TheChildrenOfASumAreSortedNumberPercentageDimensionsByUni
   // wpt css/css-values/calc-serialization.html
   check({{"calc(10px + 1vmin + 10%)", "calc(10% + 10px + 1vmin)"}, {"calc(10px + 1vmin)", "calc(10px + 1vmin)"},
       {"calc(10px + 1em)", "calc(1em + 10px)"}, {"calc(1vmin - 10px)", "calc(-10px + 1vmin)"}, {"calc(-10px + 1em)", "calc(1em - 10px)"},
-      {"calc(-10px)", "calc(-10px)"}, {"calc(100% / 3 - 2 * 1em - 2 * 1px)", "calc(33.333333% - 2em - 2px)"}});
+      {"calc(-10px)", "calc(-10px)"}, {"calc(100% / 3 - 2 * 1em - 2 * 1px)", "calc(33.3333% - 2em - 2px)"}});
   // the dimensions are sorted ASCII case-insensitively: Q is converted, so the test uses two relative ones
   check({{"calc(1vh + 1ex + 1ch + 1em)", "calc(1ch + 1em + 1ex + 1vh)"}});
 }
 
 TEST(CssMathSerialize, AbsoluteUnitsAreConvertedToTheCanonicalOne) {
-  check({{"calc(1in)", "calc(96px)"}, {"calc(1cm)", "calc(37.795276px)"}, {"calc(1pt)", "calc(1.333333px)"}, {"calc(1pc)", "calc(16px)"},
+  check({{"calc(1in)", "calc(96px)"}, {"calc(1cm)", "calc(37.7953px)"}, {"calc(1pt)", "calc(1.33333px)"}, {"calc(1pc)", "calc(16px)"},
       {"calc(1turn)", "calc(360deg)"}, {"calc(100grad)", "calc(90deg)"}, {"calc(1ms)", "calc(0.001s)"}, {"calc(1khz)", "calc(1000hz)"},
       {"calc(96dpi)", "calc(1dppx)"}, {"calc(1x)", "calc(1dppx)"}});
 }
@@ -221,7 +221,7 @@ TEST(CssMathSerialize, AnUnresolvedProductKeepsItsShape) {
       {"calc(1em * 1em / 1px)", "calc(1em * 1em / 1px)"}, {"calc(2em / 3em)", "calc(2em / 3em)"}});
 }
 
-TEST(CssMathSerialize, NumbersAreCssomsShortestSixDecimalForm) {
+TEST(CssMathSerialize, ANumberHasSixSignificantDigitsAndNoExponent) {
   check({{"calc(0.1 + 0.2)", "calc(0.3)"}, {"calc(1 / 3)", "calc(0.333333)"}, {"calc(1e3)", "calc(1000)"}, {"calc(1000000000)", "calc(1000000000)"},
       {"calc(0.0000001)", "calc(0)"}});
 }
@@ -278,8 +278,8 @@ TEST(CssMathSyntax, RoundTakesItsStrategyFirstAndOnlyThere) {
 }
 
 TEST(CssMathSyntax, ConstantsAreNumbers) {
-  check({{"calc(e)", "calc(2.718282)"}, {"calc(pi)", "calc(3.141593)"}, {"calc(PI)", "calc(3.141593)"}, {"calc(pi * 1px)", "calc(3.141593px)"},
-      {"calc(e + 1)", "calc(3.718282)"}, {"calc(infinity * -1)", "calc(-infinity)"}});
+  check({{"calc(e)", "calc(2.71828)"}, {"calc(pi)", "calc(3.14159)"}, {"calc(PI)", "calc(3.14159)"}, {"calc(pi * 1px)", "calc(3.14159px)"},
+      {"calc(e + 1)", "calc(3.71828)"}, {"calc(infinity * -1)", "calc(-infinity)"}});
 }
 
 TEST(CssMathSyntax, UnknownUnitsAndNonCalculationFunctionsAreRefused) {
@@ -448,8 +448,8 @@ TEST(CssMathFunctions, Atan2TakesTheQuadrantIntoAccount) {
 }
 
 TEST(CssMathFunctions, ExponentialFunctions) {
-  check({{"pow(2, 10)", "calc(1024)"}, {"pow(2, -1)", "calc(0.5)"}, {"sqrt(16)", "calc(4)"}, {"sqrt(2)", "calc(1.414214)"}, {"exp(0)", "calc(1)"},
-      {"exp(1)", "calc(2.718282)"}, {"log(1)", "calc(0)"}, {"log(e)", "calc(1)"}, {"log(8, 2)", "calc(3)"}, {"log(100, 10)", "calc(2)"}, {"hypot(30px, 40px)", "calc(50px)"},
+  check({{"pow(2, 10)", "calc(1024)"}, {"pow(2, -1)", "calc(0.5)"}, {"sqrt(16)", "calc(4)"}, {"sqrt(2)", "calc(1.41421)"}, {"exp(0)", "calc(1)"},
+      {"exp(1)", "calc(2.71828)"}, {"log(1)", "calc(0)"}, {"log(e)", "calc(1)"}, {"log(8, 2)", "calc(3)"}, {"log(100, 10)", "calc(2)"}, {"hypot(30px, 40px)", "calc(50px)"},
       {"hypot(3, 4)", "calc(5)"}, {"hypot(-5px)", "calc(5px)"}, {"hypot(1px, 1s)", "invalid"}, {"pow(1px, 2)", "invalid"}, {"sqrt(1px)", "invalid"},
       {"hypot(2em, 3em)", "hypot(2em, 3em)"}, {"hypot(1, 2, 2)", "calc(3)"}, {"log(1px)", "invalid"}, {"exp(1%)", "invalid"}, {"pow(2)", "invalid"}});
 }

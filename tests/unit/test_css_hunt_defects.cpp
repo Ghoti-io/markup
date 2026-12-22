@@ -439,7 +439,7 @@ TEST(CssHuntFontStyle, OnlyAZeroAngleInDegreesIsNormal) {
 TEST(CssHuntColor, AnOriginWithAMissingComponentKeepsNone) {
   EXPECT_EQ(P("color", "alpha(from rgb(0 none 0) / alpha)"), "valid:alpha(from rgb(0 none 0) / alpha)");
   EXPECT_EQ(P("color", "alpha(from rgb(none none none) / alpha)"), "valid:alpha(from rgb(none none none) / alpha)");
-  EXPECT_EQ(P("color", "rgb(none 2 3)"), "valid:color(srgb none 0.007843 0.011765)");
+  EXPECT_EQ(P("color", "rgb(none 2 3)"), "valid:color(srgb none 0.00784314 0.0117647)");
 }
 
 /* Values 5 (served 2026-11-01): "the shorthand property must serialize to that original (arbitrary substitution function-containing) value"; the text of a value that holds a

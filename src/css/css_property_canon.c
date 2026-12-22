@@ -335,13 +335,16 @@ static bool dec_exceeds(const dec * d, unsigned limit) {
   return false;
 }
 
+/// How the digits of a number are kept: all of them, or as the serializer shows a number (css_cssom_number(), css_cssom_number_small()).
+typedef enum { DEC_ALL, DEC_SHOWN, DEC_SHOWN_SMALL } dec_digits;
+
 /** A number in the CSSOM spelling: no plus, no trailing zeros, a leading 0 before a point kept (`0.5`), `-0` as `0`. `shift` moves the point left;
- * `max_dec` (when above 0) rounds, half away from zero, to that many decimals, the way the serializer writes a number, so that the text is
- * what the serializer writes back. False, with nothing written, when the digits are more than the fixed buffer holds: the caller then
- * leaves the value as it is rather than lose a sign or a fraction. */
-static bool dec_put(cb * b, const dec * d, int shift, int max_dec) {
+ * `keep` rounds, half away from zero, the way the serializer rounds a number, so that the text is what the serializer writes back. False, with
+ * nothing written, when the digits are more than the fixed buffer holds: the caller then leaves the value as it is rather than lose a sign or a
+ * fraction. */
+static bool dec_put(cb * b, const dec * d, int shift, dec_digits keep) {
   if (css_exact_numbers_active()) {
-    max_dec = 0;   /* an exact scope (css_internal.h) writes the number with every digit it has: nothing is rounded to the six decimals CSSOM shows */
+    keep = DEC_ALL;   /* an exact scope (css_shorthand_internal.h) writes the number with every digit it has */
   }
   char digits[512];
   size_t nd = 0, point;
@@ -357,9 +360,17 @@ static bool dec_put(cb * b, const dec * d, int shift, int max_dec) {
   point = nd - (size_t)shift;
   memcpy(digits + nd, d->fp.p, d->fp.n);
   nd += d->fp.n;
-  if (max_dec > 0 && nd - point > (size_t)max_dec) {
-    const bool up = digits[point + (size_t)max_dec] >= '5';
-    nd = point + (size_t)max_dec;
+  size_t max_dec = nd - point;
+  if (keep != DEC_ALL) {
+    size_t first = 0;
+    while (first < nd && digits[first] == '0') {
+      first++;
+    }
+    max_dec = (size_t)css_shown_decimals(digits + first, nd - first, (int64_t)point - (int64_t)first, keep == DEC_SHOWN_SMALL);
+  }
+  if (nd - point > max_dec) {
+    const bool up = digits[point + max_dec] >= '5';
+    nd = point + max_dec;
     if (up) {
       size_t i = nd;
       while (i > 0 && digits[i - 1] == '9') {
@@ -417,7 +428,7 @@ static bool num_norm(cb * owner, sp t, char * out, size_t cap) {
     return false;
   }
   cb tmp = {owner->a, NULL, 0, 0, false, &owner->fail};
-  const bool wrote = dec_put(&tmp, &d, 0, 6);
+  const bool wrote = dec_put(&tmp, &d, 0, DEC_SHOWN);
   const bool ok = wrote && !tmp.fail && tmp.n < cap;
   if (ok) {
     memcpy(out, tmp.d, tmp.n + 1);
@@ -480,7 +491,7 @@ static bool percent_to_number(cb * b, sp t) {
   if (!dec_parse((sp){t.p, t.n - 1}, &d)) {
     return false;
   }
-  return dec_put(b, &d, 2, 6);
+  return dec_put(b, &d, 2, DEC_SHOWN);
 }
 
 /* ---- walking the items of a list ----------------------------------------------------------------------------------------- */
@@ -2072,7 +2083,7 @@ static bool normalize_path_data(cb * out, sp str) {
       return false;
     }
     cb_putc(&tmp, ' ');
-    if (!dec_put(&tmp, &d, 0, 0)) {
+    if (!dec_put(&tmp, &d, 0, DEC_SHOWN_SMALL)) {
       gmark_allocator_free(out->a, tmp.d);
       return false;
     }

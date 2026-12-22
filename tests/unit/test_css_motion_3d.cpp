@@ -113,7 +113,7 @@ TEST(CssMotion, TheComputedValuesOfTheMotionAnd3dProperties) {
       {"offset-rotate", "reverse 1turn", "auto 540deg"},
       {"offset-rotate", "0.5turn", "180deg"},
       // both browsers write six significant digits, 67.2958deg
-      {"offset-rotate", "calc(1rad + 10deg)", "67.29578deg"},
+      {"offset-rotate", "calc(1rad + 10deg)", "67.2958deg"},
       {"offset-rotate", "reverse 0deg", "auto 180deg"},
       {"offset-anchor", "auto", "auto"},
       {"offset-anchor", "left top", "0% 0%"},

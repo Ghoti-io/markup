@@ -593,7 +593,11 @@ exact-scope-writes-six-decimals	css_serialize.c	  if (exact_numbers_depth && !in
 exact-scope-writes-an-integer-with-an-exponent	css_serialize.c	  if (exact_numbers_depth && !integer) {	  if (exact_numbers_depth) {	numbers
 var-of-a-registered-property-has-every-digit	css_substitute.c	    status = css_rope_from_text(&sub->alloc, shown.data ? shown.data : "", shown.len, tainted, out);	    status = css_rope_from_text(&sub->alloc, exact.data ? exact.data : "", exact.len, tainted, out);	computed
 registered-value-is-compared-as-it-is-shown	css_substitute.c	  if (status == GMARK_CSS_OK && !css_rope_set_exact(	  if (0 && status == GMARK_CSS_OK && !css_rope_set_exact(	computed
-exact-scope-rounds-a-percentage-that-becomes-a-number	css_property_canon.c	  if (css_exact_numbers_active()) {\n    max_dec = 0;	  if (0) {\n    max_dec = 0;	numbers
+exact-scope-rounds-a-percentage-that-becomes-a-number	css_property_canon.c	  if (css_exact_numbers_active()) {\n    keep = DEC_ALL;	  if (0) {\n    keep = DEC_ALL;	numbers
+shown-numbers-have-six-decimals	css_serialize.c	  return (int)(SIGNIFICANT - point);	  return 6;	numbers
+shown-numbers-past-a-million-have-six-digits	css_serialize.c	  if (point > SIGNIFICANT || point <	  if (point <	numbers
+shown-numbers-round-up-to-a-million	css_serialize.c	digits[SIGNIFICANT] >= '5' && memcmp(	digits[SIGNIFICANT] > '9' && memcmp(	numbers
+shown-small-numbers-of-a-color-have-six-decimals	css_serialize.c	  return shown_number(v, false, true, out);	  return shown_number(v, false, false, out);	numbers
 exact-scope-is-not-the-threads	css_serialize.c	static _Thread_local unsigned exact_numbers_depth;	static unsigned exact_numbers_depth;	numbers
 text-decoration-inset-equal-pair-kept	css_property_canon.c	  R("text-decoration-inset", rule_pair, MODE_WHOLE),		canon
 grid-lanes-container-is-not-a-grid-container	cssom_resolved.c	 || text_is(t, n, "grid-lanes") ||\n        text_is(t, n, "inline-grid-lanes"));	);	computed

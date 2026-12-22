@@ -54,6 +54,7 @@ typedef struct {
   GMARK_Tree_Sink inner; ///< The sink handed to the identifier and string serializers: it counts.
   bool in_param;           ///< Inside the arguments of a param() (Link Parameters 1): its colon attaches to the name before it, as a comma does.
   size_t param_nest;       ///< The functions open inside that param(), the colon of which is not its own.
+  size_t easing_nest;      ///< The functions open from an easing function on: its numbers are written with css_cssom_number_small().
 } vwriter;
 
 static GMARK_Tree_Status counting_write(void * user, const char * bytes, size_t len) {
@@ -131,7 +132,7 @@ static void put_string(vwriter * w, const GMARK_CSS_String * s) {
 
 static void put_number(vwriter * w, double v, bool integer) {
   char b[330];
-  put(w, b, css_cssom_number(v, integer, b));
+  put(w, b, w->easing_nest && !integer ? css_cssom_number_small(v, b) : css_cssom_number(v, integer, b));
 }
 
 static void put_hex(vwriter * w, uint32_t v) {
@@ -179,6 +180,10 @@ static bool begins_with_colon(const vwriter * w, const GMARK_CSS_Value * c) {
     c = &c->children[0];
   }
   return is_colon_token(c);
+}
+
+static bool is_easing_function(const GMARK_CSS_Value * v) {
+  return css_ascii_ieq(&v->text, "cubic-bezier") || css_ascii_ieq(&v->text, "linear");
 }
 
 static bool is_param_function(const GMARK_CSS_Value * v) {
@@ -282,6 +287,9 @@ static bool open_value(vwriter * w, const GMARK_CSS_Value * v) {
     else if (w->in_param) {
       w->param_nest++;
     }
+    if (w->easing_nest || is_easing_function(v)) {
+      w->easing_nest++;
+    }
     put_ident(w, &v->text);
     puts_(w, "(");
     return true;
@@ -348,6 +356,9 @@ static void close_value(vwriter * w, const GMARK_CSS_Value * v) {
     }
     else if (w->in_param && w->param_nest) {
       w->param_nest--;
+    }
+    if (w->easing_nest) {
+      w->easing_nest--;
     }
     puts_(w, ")");
     break;

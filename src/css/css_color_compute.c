@@ -799,7 +799,7 @@ static void put_channel(wbuf * b, double v, bool none, const char * suffix) {
     return;
   }
   char num[352];
-  const size_t l = css_cssom_number(v, false, num);
+  const size_t l = css_cssom_number_small(v, num);
   num[l] = '\0';
   put_str(b, num);
   if (suffix) {

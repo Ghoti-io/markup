@@ -310,7 +310,7 @@ TEST(CssProperty, FillAndStrokeTakeAColorAndAnImageWithAFallbackColorThoughThePi
 }
 
 TEST(CssProperty, ANumberBelowSixDecimalsIsWrittenAsZeroAndReadAgainAsALength) {
-  // CSSOM writes at most six decimals, so a tiny <number> is `0`; and a literal `0` is the <number> where the grammar offers both (Values 4, 6.1), so it is settled at once.
+  // a number this small is written with at most six decimals, so a tiny <number> is `0`; and a literal `0` is the <number> where the grammar offers both (Values 4, 6.1), so it is settled at once.
   const GMARK_CSS_Registry * r = R();
   EXPECT_EQ(parse(r, "stroke-width", "0.0000001"), "valid:0");
   EXPECT_EQ(parse(r, "stroke-width", "0"), "valid:0");

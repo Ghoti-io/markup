@@ -48,8 +48,8 @@ typedef struct {
   char * start; size_t ls;
   char * end; size_t le;
   char * rasv; size_t lr;     ///< the reversing-adjusted start value
-  char * timing; size_t lt;   ///< the matching timing function, serialized as CSSOM shows it (at most six decimals of a number)
-  char * texact; size_t lte;  ///< the same with every digit of every number, which is what the progress is computed from; NULL when it is the same text (the page gave at most six decimals)
+  char * timing; size_t lt;   ///< the matching timing function, serialized as CSSOM shows it (six significant digits of a number)
+  char * texact; size_t lte;  ///< the same with every digit of every number, which is what the progress is computed from; NULL when it is the same text (the page gave no more digits)
   double start_time, end_time, rsf;
   double p_before;            ///< the output of the timing function in the delay phase (the effect has a fill of both: progress 0 with the before flag set), which is not 0 for a few functions (`linear(0.5, 1)`)
   double p_start;             ///< its output at the first instant of the active phase (progress 0 with the flag clear): 0.5 for `steps(2, start)`, the jump that applies as the transition starts
@@ -1356,7 +1356,7 @@ static GMARK_CSS_Status step_key(upd_t * u, pkey k, long m) {
       so2.allocator = al;
       st = gmark_css_serialize_value_buffer(&timings.items[mi % timings.n], &so2, &timing, &lt);
       if (st == GMARK_CSS_OK) {
-        /* what the progress is computed from is the number the page gave: the same function written with every digit (a number of seven decimals is not the curve of its six-decimal text) */
+        /* what the progress is computed from is the number the page gave: the same function written with every digit (a number of seven digits is not the curve of its six-digit text) */
         css_exact_numbers_enter();
         st = gmark_css_serialize_value_buffer(&timings.items[mi % timings.n], &so2, &texact, &lte);
         css_exact_numbers_leave();

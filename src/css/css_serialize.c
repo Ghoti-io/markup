@@ -473,8 +473,8 @@ static void put_url(writer * w, const char * text, size_t len) {
    shortest form possible, using "." to separate decimals (if any), rounding the value if
    necessary to not produce more than 6 decimals, preceded by "-" if it is negative", with
    "scientific notation is not used". The digits are the math library's shortest decimal
-   that rounds back to the value, laid out here; where there are more than six decimals the
-   spelling is rounded to six, half away from zero, on those digits. That is a rule of this
+   that rounds back to the value, laid out here, and rounded half away from zero on those
+   digits to the decimals css_shown_decimals() gives. That is a rule of this
    library's and not of CSSOM's, which says nothing about a tie, and it is the same on every
    host because it reads no host: no printf, no locale, no rounding mode.
 
@@ -493,7 +493,7 @@ enum { CSSOM_MAX_DIGITS = 17, CSSOM_MAX_TEXT = 330 };
 
 /* The bound on the spelling, which the buffer below and the copies into it rest on. The shortest digits of a double are
    at most CSSOM_MAX_DIGITS (17). A value is below 1.8e308, so an integer spelling has at most 309 digits (DBL_MAX is 17
-   digits and 292 zeros), and a sign makes it 310. A fraction keeps at most six decimals, so it is a sign, at most 17
+   digits and 292 zeros), and a sign makes it 310. A fraction keeps at most eleven decimals, so it is a sign, at most 17
    digits and a point, or "0." and at most five zeros before the digits: 26 at most. Rounding up can add one digit
    (99.9 -> 100), which digits[] has room for (CSSOM_MAX_DIGITS + 2). Nothing is ever cut short: the guard on the zeros
    below is a guard and not a truncation, and testCssNumbers writes DBL_MAX, DBL_TRUE_MIN and 1e-300. */
@@ -527,7 +527,23 @@ bool css_exact_numbers_active(void) {
   return exact_numbers_depth != 0;
 }
 
-size_t css_cssom_number(double v, bool integer, char * out) {
+/* Six significant digits (`1234.5678` is `1234.57`), where the text above says six decimals: both pinned browsers write a
+   number so, and a page reads what they write (csswg-drafts issue 7416). They agree on the numbers from 1e-4 to 1e6, and
+   for a color, an easing function and path data from 1e-6. Outside of that one of them writes an exponent and the other
+   digits, or both an exponent in different places, and what the text says stands: no exponent, and six decimals. A number
+   that rounds up to 1e6 is one of those. */
+int css_shown_decimals(const char * digits, size_t count, int64_t point, bool small) {
+  enum { SIGNIFICANT = 6 };
+  if (point > SIGNIFICANT || point < (small ? -5 : -3)) {
+    return 6;
+  }
+  if (point == SIGNIFICANT && count > SIGNIFICANT && digits[SIGNIFICANT] >= '5' && memcmp(digits, "999999", SIGNIFICANT) == 0) {
+    return 6;
+  }
+  return (int)(SIGNIFICANT - point);
+}
+
+static size_t shown_number(double v, bool integer, bool small, char * out) {
   if (v != v) {
     out[0] = '0';
     return 1;
@@ -551,7 +567,7 @@ size_t css_cssom_number(double v, bool integer, char * out) {
   size_t n = d.length;
   memcpy(digits, d.digits, n);
   int64_t tens = d.exponent; /* the value is the digits times ten to this */
-  const int64_t keep = integer ? 0 : 6; /* decimals allowed */
+  const int64_t keep = integer ? 0 : css_shown_decimals(digits, n, (int64_t)n + tens, small);
   if (-tens > keep) {
     const int64_t drop = -tens - keep; /* digits to remove from the right */
     if (drop > (int64_t)n) { /* below half of the last place kept */
@@ -628,6 +644,14 @@ size_t css_cssom_number(double v, bool integer, char * out) {
     len += n;
   }
   return len;
+}
+
+size_t css_cssom_number(double v, bool integer, char * out) {
+  return shown_number(v, integer, false, out);
+}
+
+size_t css_cssom_number_small(double v, char * out) {
+  return shown_number(v, false, true, out);
 }
 
 static void put_cssom_number(writer * w, double v, bool integer) {

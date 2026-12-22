@@ -28,7 +28,7 @@ def load_record():
     return have
 
 
-def record_problems(ident, reason, record, prop=None, differ=False, value=None, specified=False):
+def record_problems(ident, reason, record, prop=None, differ=False, value=None, specified=False, answer=None):
     """A `served-text` or `wpt-tentative` exception quotes the sentence (checked as for the other classes) and names the recorded answers of both browsers: `[record: *]` is this vector's
     own case in the record (CSS_COMPUTED_DEFECTS:<vector>, CSS_PROPERTY_DEFECTS:<vector> or, once the line is an exception, CSS_COMPUTED_EXCEPTIONS:<vector> or CSS_PROPERTY_EXCEPTIONS:<vector>), or ids of hand cases are listed after `record:` separated by semicolons."""
     m = re.search(r'\[record: ([^\]]+)\]', reason)
@@ -50,4 +50,6 @@ def record_problems(ident, reason, record, prop=None, differ=False, value=None, 
             out.append('%s: the record case %r lacks an answer of %s' % (ident, i, ', '.join(sorted({'chromium', 'firefox'} - set(record[i])))))
         elif differ and prop is not None and record[i]['chromium'].get(prop) == record[i]['firefox'].get(prop) and not (specified and SPECIFIED.get(i, {}).get('chromium') != SPECIFIED.get(i, {}).get('firefox')):
             out.append('%s: the class is browsers-differ and the record case %r has the same answer in both browsers for %s' % (ident, i, prop))
+        elif answer is not None and any(record[i][e].get(prop) != answer for e in ('chromium', 'firefox')):
+            out.append('%s: the class is follows-browsers and the answer listed is not the one both browsers have in the record case %r' % (ident, i))
     return out

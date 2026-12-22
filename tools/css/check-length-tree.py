@@ -36,7 +36,7 @@ probe: it is outside its population), `collapsed`, `wrong` or `err`; the gate fa
 `@property` rule, directly and inherited, is given each probe as `--x: <probe>`; the computed value of `--x` is read as text and declared as `margin-left` where the probe is
 judged as for a property of the registry (the rows named `--x(<syntax>, registered|@property[, inherited])`). A computed value that has lost the percentage or the size of the
 declaration is `collapsed`. Three kinds of row are not `ok`, each named below with its reason, and each fails the gate when it stops being what it is named (a stale entry):
-`<length>` does not take a percentage, and no registered syntax takes `anchor-size()` or `calc-size()` (REGISTERED_REJECTED); and a number of more than six decimals is
+`<length>` does not take a percentage, and no registered syntax takes `anchor-size()` or `calc-size()` (REGISTERED_REJECTED); and a number of more than six digits is
 written with six, because "registered custom properties substitute as their computed value" and the computed value is serialized as CSSOM writes a number (REGISTERED_ROUNDED:
 the probes `fold-percent` and `fold-length`, whose control on `margin-left` itself is exact).
 
@@ -85,7 +85,7 @@ SYMBOL_PROBES = {"anchor-size", "calc-size"}
 # syntax -> the probes it rejects: `<length>` has no percentage; no registered syntax has a function that waits for a layout size (the box is not the custom property's)
 REGISTERED_REJECTED = {"<length>": PERCENT_PROBES | SYMBOL_PROBES, "<length-percentage>": SYMBOL_PROBES}
 # The probes whose answer is rounded by the specification: Properties and Values API 1 ("Substitution via var()"): registered custom properties substitute as their computed value,
-# the tokens of its serialization, and CSSOM writes a <number> with at most six decimals (6.7.2); `fold-length` is a third of a px (0.333333px), `fold-percent` an eleventh of 100%.
+# the tokens of its serialization, and a <number> is written with six significant digits; `fold-length` is a third of a px (0.333333px), `fold-percent` an eleventh of 100%.
 REGISTERED_ROUNDED = {"fold-percent", "fold-length"}
 # ok rows of the registered routes (4 routes: registered and @property, directly and inherited, a syntax each) and of the control: measured; raise, never lower
 FLOOR_REGISTERED_OK = 30
@@ -128,7 +128,7 @@ def check_registered(rows):
             if rejected and probe in REGISTERED_REJECTED.get(syntax, ()):
                 continue
             if verdict != "wrong":
-                failures.append("%s: %s is %s, the specification rounds it to six decimals (REGISTERED_ROUNDED is stale?) %s" % (prop, probe, verdict, detail))
+                failures.append("%s: %s is %s, the specification rounds it to the digits that are shown (REGISTERED_ROUNDED is stale?) %s" % (prop, probe, verdict, detail))
             continue
         if probe in REGISTERED_REJECTED.get(syntax, ()):
             if not rejected:

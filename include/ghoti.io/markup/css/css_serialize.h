@@ -66,7 +66,9 @@ typedef enum {
    *  and the sign. The default, and the mode the round trip is for. */
   GMARK_CSS_NUMBERS_SOURCE = 0,
   /** As CSSOM serializes a `<number>` (and an `<integer>`): base ten, no
-   *  exponent, at most six decimals, a `-` only for a negative value. The
+   *  exponent, a `-` only for a negative value, and rounded as browsers round
+   *  one: six significant digits from 1e-4 to 1e6 (`1234.5678` is `1234.57`),
+   *  at most six decimals outside of that, and every digit of an integer. The
    *  type flag and a `+` sign are not kept, so the text may read back as a
    *  different token (`1.0` is written `1`, which is an integer). */
   GMARK_CSS_NUMBERS_CSSOM,

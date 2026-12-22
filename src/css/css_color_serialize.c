@@ -116,7 +116,7 @@ static bool put_num(obuf * b, double v) {
     v = 0.0;
   }
   char t[340];
-  return put(b, t, css_cssom_number(v, false, t));
+  return put(b, t, css_cssom_number_small(v, t));
 }
 
 static double clamp01(double v) {

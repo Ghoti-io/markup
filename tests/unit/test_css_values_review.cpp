@@ -1076,7 +1076,7 @@ TEST(CssColorAlpha, AnEightBitAlphaIsWrittenByTheTwoStepsOfTheDraft) {
       }
     }
     if (p_found >= 0) {
-      // p / 100 as a number: shortest, at most six decimals
+      // p / 100 as a number: the shortest digits
       const std::string want = std::string("rgba(255, 0, 0, ") + (p_found == 100 ? "1" : "0." + std::string(p_found < 10 ? "0" : "") + std::to_string(p_found)) + ")";
       std::string w = want;
       while (w.size() > 3 && w[w.size() - 2] == '0' && w.find('.') != std::string::npos && w.back() == ')') {

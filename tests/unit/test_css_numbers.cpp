@@ -404,16 +404,16 @@ const CssomRow kCssomRows[] = {
     {"1e400", "340282346638528860000000000000000000000"},
     {"-1e400", "-340282346638528860000000000000000000000"},
     {"0.30000000000000004", "0.3"},
-    {"3.14159265358979", "3.141593"},
-    {"2.718281828", "2.718282"},
-    {"1234.5678912", "1234.567891"},
+    {"3.14159265358979", "3.14159"},
+    {"2.718281828", "2.71828"},
+    {"1234.5678912", "1234.57"},
     {"0.1234565", "0.123457"},
     {"0.1234575", "0.123458"},
     {"0.1234555", "0.123456"},
     {"100", "100"},
     {"1e2", "100"},
     {"12345678901234567", "12345678901234568"},
-    {"0.000123456789", "0.000123"},
+    {"0.000123456789", "0.000123457"},
     {"04448e-9", "0.000004"},
     {"69e-5", "0.00069"},
     {"491077e2", "49107700"},
@@ -434,9 +434,9 @@ const CssomRow kCssomRows[] = {
     {"4e-3", "0.004"},
     {"5753200e-1", "575320"},
     {"7e-3", "0.007"},
-    {"2756147e-5", "27.56147"},
-    {"95413e-8", "0.000954"},
-    {"258478e-8", "0.002585"},
+    {"2756147e-5", "27.5615"},
+    {"95413e-8", "0.00095413"},
+    {"258478e-8", "0.00258478"},
     {"4741e12", "4741000000000000"},
     {"62320344e6", "62320344000000"},
     {"19770495204e7", "197704952040000000"},
@@ -446,16 +446,16 @@ const CssomRow kCssomRows[] = {
     {"48e-6", "0.000048"},
     {"540e-7", "0.000054"},
     {"85800e9", "85800000000000"},
-    {"16214313e-7", "1.621431"},
+    {"16214313e-7", "1.62143"},
     {"4622e-5", "0.04622"},
-    {"832273251e-10", "0.083227"},
+    {"832273251e-10", "0.0832273"},
     {"3e11", "300000000000"},
     {"885750806e8", "88575080600000000"},
     {"059e1", "590"},
-    {"264552685759e-8", "2645.526858"},
-    {"3277999e-3", "3277.999"},
+    {"264552685759e-8", "2645.53"},
+    {"3277999e-3", "3278"},
     {"68576952e-8", "0.68577"},
-    {"93147370e-2", "931473.7"},
+    {"93147370e-2", "931474"},
     {"5e7", "50000000"},
     {"2617181e4", "26171810000"},
     {"4800e3", "4800000"},
@@ -467,10 +467,10 @@ const CssomRow kCssomRows[] = {
     {"42e4", "420000"},
     {"9310e3", "9310000"},
     {"0e-9", "0"},
-    {"898379272e-12", "0.000898"},
+    {"898379272e-12", "0.000898379"},
     {"2968e6", "2968000000"},
     {"3551e6", "3551000000"},
-    {"2644415e-4", "264.4415"},
+    {"2644415e-4", "264.442"},
     {"038e10", "380000000000"},
     {"511165061e10", "5111650610000000000"},
     {"18e-10", "0"},
@@ -478,9 +478,9 @@ const CssomRow kCssomRows[] = {
     {"09e5", "900000"},
     {"12e-11", "0"},
     {"06e-2", "0.06"},
-    {"62894980976e-10", "6.289498"},
-    {"7274791577e-12", "0.007275"},
-    {"60702872e-3", "60702.872"},
+    {"62894980976e-10", "6.2895"},
+    {"7274791577e-12", "0.00727479"},
+    {"60702872e-3", "60702.9"},
     {"670e8", "67000000000"},
     {"70787e4", "707870000"},
     {"27874e-9", "0.000028"},
@@ -489,11 +489,30 @@ const CssomRow kCssomRows[] = {
     {"4881e5", "488100000"},
     {"654569831e1", "6545698310"},
     {"127899e-1", "12789.9"},
-    {"8344621361e-9", "8.344621"},
+    {"8344621361e-9", "8.34462"},
     {"99e3", "99000"},
-    {"850738869e-12", "0.000851"},
+    {"850738869e-12", "0.000850739"},
     {"68998121735e8", "6899812173500000000"},
     {"77722064e-1", "7772206.4"},
+    // Six significant digits at the ends of the range the two browsers agree on, and the text (six decimals) past them.
+    {"1234.5678", "1234.57"},
+    {"1234567.8", "1234567.8"},
+    {"999999.4", "999999"},
+    {"999999.5", "999999.5"},
+    {"999999.7", "999999.7"},
+    {"99999.95", "100000"},
+    {"99999.949", "99999.9"},
+    {"0.0001", "0.0001"},
+    {"0.000123456", "0.000123456"},
+    {"0.00012345650", "0.000123457"},
+    {"0.0000999999", "0.0001"},
+    {"0.00009999995", "0.0001"},
+    {"0.000099", "0.000099"},
+    {"1234.565", "1234.57"},
+    {"1234.575", "1234.58"},
+    {"-1234.5678", "-1234.57"},
+    {"1234567", "1234567"},
+    {"-0.0001234565", "-0.000123457"},
 };
 
 uint64_t bits_of(double d) {
@@ -612,7 +631,7 @@ std::string cssom_written(const std::string & css) {
   return serialize(p.tree, &so);
 }
 
-TEST(CssNumbers, CssomWritesTheShortestDigitsInFixedNotationRoundedToSixDecimals) {
+TEST(CssNumbers, CssomWritesTheShortestDigitsInFixedNotationRoundedToSixDigits) {
   for (const CssomRow & row : kCssomRows) {
     EXPECT_EQ(cssom_written(row.spelling), row.written) << row.spelling;
   }
@@ -640,8 +659,8 @@ TEST(CssNumbers, CssomWritesTheLargestAndSmallestNumbersWithinItsBuffer) {
   EXPECT_EQ(cssom_written("5e-7"), "0.000001") << "half away from zero";
   EXPECT_EQ(cssom_written("-5e-7"), "-0.000001");
   // The longest fractions: seventeen digits and a point, or "0." with its zeros and the digits.
-  EXPECT_EQ(cssom_written("12345678901.234567"), "12345678901.234568") << "the shortest digits that round back to the double";
-  EXPECT_EQ(cssom_written("0.000123456789"), "0.000123");
+  EXPECT_EQ(cssom_written("12345678901.234567"), "12345678901.234568") << "six decimals of the shortest digits that round back to the double";
+  EXPECT_EQ(cssom_written("0.000123456789"), "0.000123457");
   EXPECT_EQ(cssom_written("99999999999999.9999999"), "100000000000000");
   EXPECT_EQ(cssom_written("1e22"), "1" + std::string(22, '0'));
   EXPECT_EQ(cssom_written("123456789012345678"), "123456789012345680") << "the shortest digits that round back, then zeros";
@@ -660,12 +679,12 @@ TEST(CssNumbers, CssomPercentagesAndDimensionsAndTheSpellingsItHasToChoose) {
   EXPECT_EQ(inf.size(), 39u);
   EXPECT_EQ(cssom_written("-1e400"), "-" + inf);
   EXPECT_EQ(cssom_written(inf), inf) << "parse and write again";
-  // A second serialization of the written text reads back as the same number to six decimals.
+  // A second serialization of the written text reads back as the same number to six digits.
   EXPECT_EQ(cssom_written(cssom_written("0.1234565")), cssom_written("0.1234565"));
 }
 
 /* An exact scope (css_exact_numbers_enter()) is for the text a value is *kept* in: the shortest digits that read back, whatever their number, with an exponent where the value is very large or very
-   small. Outside it CSSOM's six decimals stand; the scope nests, belongs to its thread, and a leave with no enter changes nothing. */
+   small. Outside it a number has six significant digits; the scope nests, belongs to its thread, and a leave with no enter changes nothing. */
 /* the library's internal functions, which the header that declares them cannot be included here for (it is not C++) */
 extern "C" {
 GMARK_INTERNAL_API size_t css_cssom_number(double v, bool integer, char * out);
@@ -681,7 +700,7 @@ std::string cssom_number(double v) {
 
 TEST(CssNumbers, AnExactScopeWritesEveryDigitTheValueHas) {
   const double b = 11.0 / 6.0;
-  EXPECT_EQ(cssom_number(b), "1.833333");
+  EXPECT_EQ(cssom_number(b), "1.83333");
   EXPECT_FALSE(css_exact_numbers_active());
   css_exact_numbers_enter();
   EXPECT_TRUE(css_exact_numbers_active());
@@ -702,15 +721,23 @@ TEST(CssNumbers, AnExactScopeWritesEveryDigitTheValueHas) {
     there = cssom_number(b);
   }).join();
   EXPECT_FALSE(other) << "the scope is the thread's";
-  EXPECT_EQ(there, "1.833333");
+  EXPECT_EQ(there, "1.83333");
   css_exact_numbers_leave();
   EXPECT_FALSE(css_exact_numbers_active());
   css_exact_numbers_leave();
   EXPECT_FALSE(css_exact_numbers_active()) << "a leave with no enter changes nothing";
-  EXPECT_EQ(cssom_number(b), "1.833333");
+  EXPECT_EQ(cssom_number(b), "1.83333");
 }
 
-/* The canonical rewriting of a percentage as a number (an `<alpha-value>` written as one is a number) rounds to the six decimals CSSOM shows, and in an exact scope rounds nothing. */
+/* The channels of a color, the numbers of an easing function and path data have six significant digits from 1e-6 on, as both pinned browsers write them; every other number from 1e-4 on. */
+TEST(CssNumbers, ASmallNumberOfAColorAnEasingFunctionOrAPathHasSixDigits) {
+  EXPECT_EQ(cmp::Block(cmp::R(), "color: color(srgb 0.0000123456789 0.000099 0.1234567)").css(), "color: color(srgb 0.0000123457 0.000099 0.123457);");
+  EXPECT_EQ(cmp::Block(cmp::R(), "transition-timing-function: cubic-bezier(0.0000123456789, 0, 1, 1)").css(), "transition-timing-function: cubic-bezier(0.0000123457, 0, 1, 1);");
+  EXPECT_EQ(cmp::Block(cmp::R(), "clip-path: path(\"M 0.0000123456789 1234.5678 L 1 1\")").css(), "clip-path: path(\"M 0.0000123457 1234.57 L 1 1\");");
+  EXPECT_EQ(cmp::Block(cmp::R(), "width: 0.0000123456789px").css(), "width: 0.000012px;");
+}
+
+/* The canonical rewriting of a percentage as a number (an `<alpha-value>` written as one is a number) rounds to the six digits that are shown, and in an exact scope rounds nothing. */
 TEST(CssNumbers, AnExactScopeRoundsNoPercentageThatBecomesANumber) {
   cmp::Block block(cmp::R(), "opacity: 12.34567891%");
   EXPECT_EQ(block.css(), "opacity: 0.123457;");

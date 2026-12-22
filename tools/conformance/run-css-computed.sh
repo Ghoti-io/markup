@@ -185,6 +185,9 @@ if awk -F'\t' '!/^#/ && $6 == "served-text" { found = 1 } END { exit !found }' "
 	expect served-text-without-record "SUITE PROBLEMS" gate "$vectors" "$scratch/norecord" "$defects" "$unscored"
 	awk -F'\t' 'BEGIN { OFS = "\t"; done = 0 } /^#/ || NF < 7 || done || $6 != "served-text" { print; next } { gsub(/\[record: [^]]*\]/, "[record: no-such-case]", $7); done = 1 } { print }' "$exceptions" > "$scratch/badrecord"
 	expect served-text-unknown-record "SUITE PROBLEMS" gate "$vectors" "$scratch/badrecord" "$defects" "$unscored"
+	# An answer that is not the browsers' does not follow them.
+	awk -F'\t' 'BEGIN { OFS = "\t"; done = 0 } /^#/ || NF < 7 || done || $6 != "served-text" { print; next } { $6 = "follows-browsers"; done = 1 } { print }' "$exceptions" > "$scratch/follows"
+	expect follows-browsers-that-answer-otherwise "SUITE PROBLEMS" gate "$vectors" "$scratch/follows" "$defects" "$unscored"
 fi
 { cat "$defects"; [ "$defects_empty" = yes ] && printf '%s\n' "$sample_defect"; } | awk -F'\t' 'BEGIN { OFS = "\t"; done = 0 } /^#/ || NF < 7 || done { print; next } { $6 = ""; done = 1 } { print }' > "$scratch/owner"
 expect defect-without-owner "SUITE PROBLEMS" gate "$vectors" "$exceptions" "$scratch/owner" "$unscored"

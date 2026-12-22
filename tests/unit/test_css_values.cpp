@@ -540,12 +540,12 @@ void check_serialization(const std::vector<SerRow> & rows, Defs * d = nullptr) {
   }
 }
 
-TEST(CssValueSerialize, NumbersAreCssomsShortestSixDecimalForm) {
+TEST(CssValueSerialize, ANumberHasSixSignificantDigitsAndNoExponent) {
   check_serialization({
       {"<number>", "1.50", "1.5"}, {"<number>", "+5", "5"}, {"<number>", "1e3", "1000"}, {"<number>", ".5", "0.5"},
       {"<number>", "-0", "0"}, {"<number>", "1e-7", "0"}, {"<number>", "0.1234567", "0.123457"},
       {"<number>", "1e21", "1000000000000000000000"}, {"<number>", "-.25", "-0.25"}, {"<number>", "0.0000005", "0.000001"},
-      {"<number>", "123456.789012345", "123456.789012"}, {"<integer>", "+7", "7"}, {"<integer>", "-0", "0"},
+      {"<number>", "123456.789012345", "123457"}, {"<number>", "1234567.891012345", "1234567.891012"}, {"<integer>", "+7", "7"}, {"<integer>", "-0", "0"},
       {"<percentage>", "50.0%", "50%"}, {"<percentage>", "+1e1%", "10%"},
       {"<length>", "1.0px", "1px"}, {"<length>", "-.5em", "-0.5em"}, {"<number>", "0.30000000000000004", "0.3"},
       {"<ratio>", "16 / 9", "16 / 9"}, {"<ratio>", "2", "2 / 1"}, {"<ratio>", "1.5/2", "1.5 / 2"},

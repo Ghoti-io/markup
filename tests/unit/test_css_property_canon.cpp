@@ -331,11 +331,16 @@ const Row kRows[] = {
     {"rotate", "0 0 -1 10deg", "-10deg"},
     {"rotate", "-1 0 0 -0deg", "x 0deg"},
     {"rotate", "0 -1 0 30deg", "y -30deg"},
-    // a percentage is written as the number the serializer writes, to six decimals, so that the text is its own fixed point
+    // a percentage is written as the number the serializer writes, to six significant digits, so that the text is its own fixed point
     {"opacity", "12.345678%", "0.123457"},
     {"opacity", "99.99999999%", "1"},
+    {"opacity", "0.12345678%", "0.00123457"},
+    {"scale", "12345.678%", "123.457"},
+    // a million percent and more is written with every digit before the point, which are too many for the number it is
+    {"scale", "1234567%", "12345.7"},
+    {"scale", "-1234567%", "-12345.7"},
     {"opacity", "12.5%", "0.125"},
-    {"scale", "123.4567891% 50%", "1.234568 0.5"},
+    {"scale", "123.4567891% 50%", "1.23457 0.5"},
     {"margin-trim", "block-end block-start", "block"},
     // Fonts 4: a family written as a string is the identifiers it spells, unless that is one keyword
     {"font-family", "\"New Century Schoolbook\", serif", "New Century Schoolbook, serif"},

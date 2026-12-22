@@ -1191,10 +1191,10 @@ TEST(CssomTransitionPseudo, AFlushOfTheLowestElementIsTheFlushOfTheChainFromTheT
   EXPECT_EQ(low.width("#c", nullptr, "color"), "rgb(25, 0, 0)");
 }
 
-/* CSSOM writes a number into the `style` attribute with at most six decimals; the declaration object keeps the number it was given, as a browser does, and the style an element is computed with
+/* CSSOM writes a number into the `style` attribute with six significant digits; the declaration object keeps the number it was given, as a browser does, and the style an element is computed with
    is the declaration's and not the attribute's text. The timing function `cubic-bezier(0, b, 1, b)` with b = 11/6 (the interpolation harness's easing for a progress of 1.5 at the middle) is a
-   progress of 0.75 b + 0.125 there: exactly 1.5 for the number as given, 1.49999975 for the number at six decimals, and a width snapped to a pixel lands a millionth below it. The attribute is what
-   CSSOM says it is (six decimals) in both. */
+   progress of 0.75 b + 0.125 there: exactly 1.5 for the number as given, 1.4999975 for the number at six digits. The width goes from 10px to 610px, so that the difference is in
+   the six digits a width is shown with (910px, and 909.998px or 909.999px). The attribute is what CSSOM shows (six digits) in both. */
 TEST(CssomTransition, AnInlineDeclarationKeepsTheNumbersItWasGivenForTheStyleItIsComputedWith) {
   Tr t(page("#t { width: 10px }"));
   GMARK_Tree_Node * e = t.m.el("#t");
@@ -1211,13 +1211,13 @@ TEST(CssomTransition, AnInlineDeclarationKeepsTheNumbersItWasGivenForTheStyleItI
   ASSERT_EQ(set(d, "transition-property", "width").st, GMARK_CSS_OK);
   ASSERT_EQ(set(d, "transition-timing-function", "cubic-bezier(0, 1.8333333333333333, 1, 1.8333333333333333)").st, GMARK_CSS_OK);
   t.flush("#t");
-  ASSERT_EQ(set(d, "width", "80px").st, GMARK_CSS_OK);
+  ASSERT_EQ(set(d, "width", "610px").st, GMARK_CSS_OK);
   t.flush("#t");
-  EXPECT_EQ(t.width("#t"), "115px") << "10px + 70px * 1.5: the number was not rounded to six decimals on its way to the style";
-  EXPECT_EQ(get(d, "transition-timing-function"), "cubic-bezier(0, 1.833333, 1, 1.833333)") << "what CSSOM shows is of six decimals";
+  EXPECT_EQ(t.width("#t"), "910px") << "10px + 600px * 1.5: the number was not rounded to six digits on its way to the style";
+  EXPECT_EQ(get(d, "transition-timing-function"), "cubic-bezier(0, 1.83333, 1, 1.83333)") << "what CSSOM shows is of six digits";
   GMARK_Tree_Attribute attr;
   ASSERT_TRUE(gmark_tree_element_get_attribute(e, nullptr, "style", &attr));
-  EXPECT_NE(std::string(attr.value, attr.value_length).find("cubic-bezier(0, 1.833333, 1, 1.833333)"), std::string::npos) << "and so is the attribute";
+  EXPECT_NE(std::string(attr.value, attr.value_length).find("cubic-bezier(0, 1.83333, 1, 1.83333)"), std::string::npos) << "and so is the attribute";
 }
 
 /* Two values are the same when the numbers are, and not when their text is: both browsers start a transition between two lengths that are shown with the same digits. */

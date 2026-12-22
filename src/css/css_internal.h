@@ -503,9 +503,17 @@ GMARK_INTERNAL_API GMARK_CSS_Status gmark_css_serialize_work(const GMARK_CSS_Tre
 GMARK_INTERNAL_API size_t gmark_css_encode_cp(uint32_t cp, char * out);
 
 /// CSSOM's spelling of a <number> (or an <integer>) into `out`, which must hold 330 bytes: the shortest digits
-/// that round back, base ten, no exponent, at most six decimals; a NaN is "0" and an infinity the largest
-/// double. Not NUL-terminated; returns the length.
+/// that round back, base ten, no exponent, rounded as css_shown_decimals() says; a NaN is "0" and an infinity the
+/// largest double. An integer has every digit. Not NUL-terminated; returns the length.
 GMARK_INTERNAL_API size_t css_cssom_number(double v, bool integer, char * out);
+
+/// css_cssom_number() of a number of a color, of an easing function or of path data, which keep six significant digits
+/// for smaller numbers than the others do (css_shown_decimals()).
+size_t css_cssom_number_small(double v, char * out);
+
+/// The decimals a number is shown with. `digits` are its `count` digits from the first that is not zero, `point` of them
+/// before the decimal point (negative: that many zeros follow the point first).
+int css_shown_decimals(const char * digits, size_t count, int64_t point, bool small);
 
 /// @name The pieces of SVG path data and number lists (css_grammar_match.c)
 /// @{

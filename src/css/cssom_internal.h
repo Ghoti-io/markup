@@ -363,7 +363,7 @@ struct GMARK_CSSOM_Decl {
   uint64_t validated_epoch, validated_tree;
   bool stale;                          ///< gmark_cssom_inline_style_attribute_changed() was called.
   /* what the cascade reads in place of the attribute (css_inline_cascade_text()): the block's text with every digit of every number, kept for the block and the version it was made for; none when the
-     attribute's text, which has at most six decimals, says the same */
+     attribute's text, which has at most six digits of a number, says the same */
   char * exact;
   size_t exact_length;
   const GMARK_CSS_Declaration_Block * exact_block;
@@ -399,8 +399,8 @@ GMARK_CSS_Status css_decl_set_property_as(GMARK_CSSOM_Decl * decl, const char * 
     const char * priority, size_t priority_length, bool authored, GMARK_CSSOM_Outcome * outcome);
 
 /// What the cascade reads as an element's `style` attribute when the element has a declaration object (css_style.h, GMARK_CSS_Style_Options::style_attribute_text). CSSOM writes the attribute
-/// with at most six decimals, and a browser keeps the number the page gave: the declaration object does too, and a style computed from the attribute's text alone loses it (a timing function
-/// of `cubic-bezier(0, 1.8333333333333333, 1, 1.8333333333333333)` is another curve at six decimals, and a width that was snapped to a pixel lands a millionth below it). `*text` is the
+/// with at most six digits of a number, and a browser keeps the number the page gave: the declaration object does too, and a style computed from the attribute's text alone loses it (a timing function
+/// of `cubic-bezier(0, 1.8333333333333333, 1, 1.8333333333333333)` is another curve at six digits, and a width that was snapped to a pixel lands a millionth below it). `*text` is the
 /// block's text with every digit (owned by the declaration; valid until its next change), or NULL when the element has no declaration object or the attribute's text says the same.
 /// The declaration is validated first, so that an attribute changed behind its back is read again.
 /// `*block` is the declaration's block (GMARK_CSS_Style_Options::style_attribute_block) when its text says less than it holds (css_block_text_lost()), else NULL.
