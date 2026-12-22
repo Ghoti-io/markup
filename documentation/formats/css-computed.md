@@ -752,7 +752,8 @@ time: "the used value of a CSS property ... is pre-multiplied (before any other 
 always its effective zoom". So **computed lengths are unscaled**. `gmark_css_computed_effective_zoom()` gives the element's effective zoom, "the product of its computed value of 'zoom'
 and all flat tree ancestors' computed values of 'zoom'" (the inheritance parent is the flat tree parent; a pseudo-element's is its originating element, and a highlight has its originating
 element's), kept a positive finite number. A layout multiplies every absolute length of the computed style by it before using it, leaves `auto` and percentages alone, and scales the natural
-size of replaced elements, background images and nested frames by it.
+size of replaced elements, background images and nested frames by it. A layout that works in device pixels multiplies by `gmark_css_computed_device_pixel_ratio()` as well, the device pixel
+ratio of the environment the style was computed in: the ratio at which its snapped border widths are whole.
 
 Since the computed px are unscaled, `em`, `rem`, `lh`, `rlh`, the viewport units and an inherited length need no correction: a `zoom: 2` element whose font size is 10px has `1em` = 10px
 and draws 20px, and a child that inherits a `width` of 50px computes 50px. Chromium 156 and Firefox 158 report the same unscaled values (the values of `getComputedStyle()` "that are non-auto

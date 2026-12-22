@@ -565,6 +565,14 @@ GMARK_API GMARK_CSS_Flow gmark_css_computed_flow(const GMARK_CSS_Computed_Style 
  */
 GMARK_API double gmark_css_computed_effective_zoom(const GMARK_CSS_Computed_Style * style);
 
+/**
+ * @brief The device pixel ratio a style was computed at (css_element.h, GMARK_CSS_Environment::device_pixel_ratio); 1 for NULL.
+ *
+ * A border width of the style is a whole number of device pixels at this ratio and at no other, so a layout that works in device pixels multiplies the lengths of the style by it, times
+ * gmark_css_computed_effective_zoom(), and has those widths whole again.
+ */
+GMARK_API double gmark_css_computed_device_pixel_ratio(const GMARK_CSS_Computed_Style * style);
+
 /** @brief The grouping property values of a computed style (CSS Transforms 2, "Grouping property values"): a bit for each that is present (gmark_css_computed_grouping()). */
 typedef enum {
   GMARK_CSS_GROUPING_OVERFLOW = 1u << 0,           ///< `overflow-x` or `overflow-y` other than `visible` or `clip`.

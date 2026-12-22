@@ -2861,6 +2861,10 @@ double gmark_css_computed_effective_zoom(const GMARK_CSS_Computed_Style * style)
   return style ? style->effective_zoom : 1.0;
 }
 
+double gmark_css_computed_device_pixel_ratio(const GMARK_CSS_Computed_Style * style) {
+  return style ? style->cc->env.device_pixel_ratio : 1.0;
+}
+
 /* ---- the flow and the root ----------------------------------------------------------------------------- */
 
 static void read_flow(css_state * st) {

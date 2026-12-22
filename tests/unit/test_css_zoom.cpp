@@ -105,6 +105,23 @@ TEST(CssZoom, TheEffectiveZoomIsTheProductDownTheTree) {
   EXPECT_EQ(zoom_of({"zoom: 0.5", "", "zoom: 4"}), 2.0);
 }
 
+TEST(CssZoom, AStyleSaysTheDevicePixelRatioItsBorderWidthsAreWholeAt) {
+  EXPECT_EQ(gmark_css_computed_device_pixel_ratio(nullptr), 1.0);
+  for (double ratio : {1.0, 1.25, 1.5, 2.25, 3.0}) {
+    SCOPED_TRACE(ratio);
+    GMARK_CSS_Environment env = gmark_css_environment_default();
+    env.device_pixel_ratio = ratio;
+    const Chain c({"zoom: 2", "zoom: 1.5; border-left: 5.3px solid"}, &env);
+    const GMARK_CSS_Computed_Style * s = c.styles.back()->s;
+    EXPECT_EQ(gmark_css_computed_device_pixel_ratio(s), ratio) << "the context's, whatever the zoom";
+    const GMARK_CSS_Value * w = gmark_css_computed_root(s, gmark_css_registry_find_property(R(), "border-left-width", 17));
+    ASSERT_NE(w, nullptr);
+    EXPECT_NEAR(w->number * gmark_css_computed_effective_zoom(s) * ratio, std::floor(5.3 * 3 * ratio), 1e-9);
+  }
+  const Chain c({""});
+  EXPECT_EQ(gmark_css_computed_device_pixel_ratio(c.styles.back()->s), 1.0) << "the default environment's";
+}
+
 TEST(CssZoom, TheEffectiveZoomStaysAPositiveFiniteNumber) {
   EXPECT_EQ(zoom_of({"zoom: 1e300", "zoom: 1e300"}), DBL_MAX) << "the product is kept in range, so a layout can divide by it";
   EXPECT_EQ(zoom_of({"zoom: 1e-300", "zoom: 1e-300"}), DBL_MIN);
