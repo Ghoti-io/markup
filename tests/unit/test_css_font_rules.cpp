@@ -85,6 +85,25 @@ TEST(CssFontRules, AFormatStringHasTheEffectOfItsKeyword) {
   }
 }
 
+TEST(CssFontRules, FontStretchIsTheOldNameOfFontWidth) {
+  // css-fonts-4 #font-stretch-desc: a legacy name alias; of the two names the one declared last counts.
+  const struct {
+    const char * block;
+    double lo, hi;
+  } rows[] = {{"font-stretch: condensed", 75, 75}, {"font-stretch: 150% 50%", 50, 150}, {"font-width: expanded; font-stretch: condensed", 75, 75},
+      {"font-stretch: condensed; font-width: expanded", 125, 125}, {"FONT-STRETCH: 90%", 90, 90}};
+  for (const auto & row : rows) {
+    Rule r(std::string("@font-face { font-family: f; src: url(a); ") + row.block + " }");
+    GMARK_CSS_Font_Face * f = nullptr;
+    ASSERT_EQ(gmark_css_font_face_from_atrule(r.a, &f), GMARK_CSS_OK);
+    EXPECT_TRUE(f->present & GMARK_CSS_FACE_HAS_WIDTH) << row.block;
+    EXPECT_FALSE(f->width_auto) << row.block;
+    EXPECT_EQ(f->width_min, row.lo) << row.block;
+    EXPECT_EQ(f->width_max, row.hi) << row.block;
+    gmark_css_font_face_free(f);
+  }
+}
+
 TEST(CssFontRules, FaceDescriptors) {
   Rule r("@font-face { font-family: \"My Font\"; src: url(a.woff2) format(woff2) tech(variations), local(\"A b\"); font-weight: 400 700; font-style: oblique 10deg 20deg; "
          "unicode-range: U+25-FF, U+4??, U+30-40; font-feature-settings: \"liga\" 1, \"kern\"; font-variation-settings: \"wght\" 300; font-display: swap; "

@@ -405,9 +405,11 @@ GMARK_CSS_Status gmark_css_font_face_from_atrule(const GMARK_CSS_Atrule * rule, 
   }
   gmark_css_tree_free(t);
   t = NULL;
-  /* font-weight, font-width: auto, or one or two values (a closed range) */
+  /* font-weight, font-width: auto, or one or two values (a closed range). `font-stretch` is a legacy name alias of font-width
+     (css-fonts-4 #font-stretch-desc), so of the two the one declared last counts. */
+  const char * width_name = css_atrule_find_index(rule, "font-stretch", 12) > css_atrule_find_index(rule, "font-width", 10) ? "font-stretch" : "font-width";
   for (int pass = 0; pass < 2 && st == GMARK_CSS_OK; pass++) {
-    if ((st = css_atrule_tokens(rule, pass ? "font-width" : "font-weight", &t)) == GMARK_CSS_OK && t) {
+    if ((st = css_atrule_tokens(rule, pass ? width_name : "font-weight", &t)) == GMARK_CSS_OK && t) {
       f->present |= pass ? GMARK_CSS_FACE_HAS_WIDTH : GMARK_CSS_FACE_HAS_WEIGHT;
       size_t i = 0;
       const GMARK_CSS_Component_Value * a = next_sig(t->values, t->value_count, &i);
