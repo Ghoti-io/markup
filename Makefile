@@ -215,10 +215,13 @@ CFLAGS := -pedantic-errors -Wall -Wextra -Werror -Wfloat-conversion -fstrict-ali
 # A 32-bit x86 target does its double arithmetic on the x87 stack by default, in 80 bits, so a color converted there is not the color every other target computes
 # (the same mixing of rounding and extended precision, one bit in the last place, which the powerless-hue and tolerance tests then read as a difference). SSE2
 # arithmetic is IEEE double, as everywhere else, and every x86 CPU that runs 32-bit code today has it.
-FP_TARGET := $(shell $(CC) -dumpmachine 2>/dev/null)
-ifneq (,$(filter i386-% i486-% i586-% i686-%,$(FP_TARGET)))
-CFLAGS += -msse2 -mfpmath=sse
-CXXFLAGS += -msse2 -mfpmath=sse
+# The compiler is asked what it builds for, not the machine it runs on: a cross
+# compiler and `CC="gcc -m32"` on a 64-bit host need the flags too
+# (tools/check-arch-flags.sh).
+ARCH_FP_FLAGS := $(if $(shell $(CC) $(EXTRA_CFLAGS) -dM -E -x c /dev/null 2>/dev/null | grep -w __i386__),-msse2 -mfpmath=sse)
+ifneq (,$(ARCH_FP_FLAGS))
+CFLAGS += $(ARCH_FP_FLAGS)
+CXXFLAGS += $(ARCH_FP_FLAGS)
 endif
 # Library-specific compile flags (export symbols on Windows, PIC on Linux)
 # GMARK_BUILD enables DLL export on Windows (checked by GMARK_API macro)
@@ -595,7 +598,7 @@ MARKUPLIBRARY := -Wl,--whole-archive $(APP_DIR)/$(STATIC_TARGET) -Wl,--no-whole-
 # this: --coverage links the gcov runtime, which exports mangle_path, and
 # check-symbols is right to reject that in a shipping build but it is not a
 # defect in an instrumented one.
-ALL_TEST_GATES := check-symbols check-flag-stamp check-aliasing check-allocators check-allocator-callees check-headers \
+ALL_TEST_GATES := check-symbols check-arch-flags check-flag-stamp check-aliasing check-allocators check-allocator-callees check-headers \
 	check-fuzz-harnesses \
 	check-oracle-env \
 	check-html-tables check-xhtml-test-data check-foreign-tables \
@@ -1616,6 +1619,13 @@ endif
 
 test-ubsan: ## Alias for test-asan (ASan+UBSan are run together)
 test-ubsan: test-asan
+
+.PHONY: check-arch-flags print-arch-fp-flags
+print-arch-fp-flags:
+	@echo '$(ARCH_FP_FLAGS)'
+
+check-arch-flags: ## Fail unless the SSE flags follow the compiler's target, not the build machine
+	@CC='$(CC)' EXTRA_CFLAGS='$(EXTRA_CFLAGS)' MAKE='$(MAKE_COMMAND)' tools/check-arch-flags.sh
 
 # The sanitizer trees are built with their own flags (-O1 and the
 # instrumentation), and with -Werror a warning that only those flags raise
