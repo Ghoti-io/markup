@@ -1086,6 +1086,7 @@
 #define gmark_css_style_options_default GHOTIIO_MARKUP(gmark_css_style_options_default)
 #define gmark_css_style_compute GHOTIIO_MARKUP(gmark_css_style_compute)
 #define gmark_css_computed_retain GHOTIIO_MARKUP(gmark_css_computed_retain)
+#define gmark_css_computed_with_inherited GHOTIIO_MARKUP(gmark_css_computed_with_inherited)
 #define gmark_css_computed_get GHOTIIO_MARKUP(gmark_css_computed_get)
 #define gmark_css_computed_get_by_name GHOTIIO_MARKUP(gmark_css_computed_get_by_name)
 #define gmark_css_computed_next GHOTIIO_MARKUP(gmark_css_computed_next)

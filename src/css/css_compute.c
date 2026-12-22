@@ -1498,6 +1498,18 @@ GMARK_CSS_Status css_computed_first_line_parent(const GMARK_CSS_Computed_Style *
   return GMARK_CSS_OK;
 }
 
+GMARK_CSS_Status gmark_css_computed_with_inherited(const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Computed_Style * inherited, GMARK_CSS_Computed_Style ** out) {
+  if (!style || !inherited || !out || style->cc != inherited->cc) {
+    return GMARK_CSS_E_INVALID;
+  }
+  GMARK_CSS_Computed_Style * made = NULL;
+  const GMARK_CSS_Status st = css_computed_first_line_parent(style, inherited, &made);
+  if (st == GMARK_CSS_OK) {
+    *out = made;
+  }
+  return st;
+}
+
 /* ---- is a computed value its initial value ----------------------------------------------------------------- */
 
 /// Whether two computed values are equal, by what they serialize to (the equality of same_value(), with a failure to serialize told apart from a difference).

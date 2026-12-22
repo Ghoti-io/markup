@@ -346,6 +346,24 @@ GMARK_API void gmark_css_computed_free(GMARK_CSS_Computed_Style * style);
 GMARK_API GMARK_CSS_Computed_Style * gmark_css_computed_retain(GMARK_CSS_Computed_Style * style);
 
 /**
+ * @brief A style with the inherited properties of one style and everything else of another.
+ *
+ * Every inherited property but `writing-mode`, `direction` and `text-orientation` (what CSS Pseudo-Elements 4 has a box on a first formatted line inherit from the `::first-line`) has the
+ * value of `inherited`; those three, every other property, the custom properties, the flow, the zoom and the root are `style`'s. The values are computed already, so nothing is resolved
+ * again: a length that `style` gave in `em` stays what it came to at `style`'s own font size. Its use is an atomic inline on a first formatted line, whose font and other inherited
+ * properties are the line's while its widths, padding and margins stay what they are off the line, as browsers have it; to compute those against the line too, use
+ * gmark_cssom_document_computed_style_with_parents() alone.
+ *
+ * The result has no cascade of its own (gmark_css_computed_cascaded() is NULL) and no diagnostics; marks of assumed metrics go with the values.
+ *
+ * @param style The style everything else is taken from. Not NULL. @param inherited The style the inherited properties are taken from. Not NULL.
+ * @param out Receives the style, one owner; written only on success. Not NULL.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL argument, or styles of two compute contexts); GMARK_CSS_E_OOM.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_computed_with_inherited(const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Computed_Style * inherited,
+    GMARK_CSS_Computed_Style ** out);
+
+/**
  * @brief The computed value of a property.
  *
  * @param style The style. Not NULL.

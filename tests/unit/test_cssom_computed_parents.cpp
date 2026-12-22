@@ -371,6 +371,78 @@ TEST(CssomComputedParents, NothingIsCachedAndTheDocumentVersionIsTheOneThatInval
   EXPECT_EQ(of(p.with("#b", nullptr, nullptr, &again), "color"), "rgb(8, 8, 8)");
 }
 
+/* The inherited properties of one style over another: what is not inherited keeps the value it was computed to, an em of the other font size included. */
+TEST(CssomComputedParents, InheritedPropertiesOfOneStyleAndTheRestOfAnother) {
+  Page p("#p { font-size: 10px; --c: block; writing-mode: vertical-rl }"
+         "#p::first-line { color: rgb(3, 3, 3); font-size: 20px }"
+         "#a { margin-left: 2em; border-top: 1em solid; letter-spacing: 1em; line-height: 2em; direction: rtl; --c: own }",
+      kBlock);
+  const Style line = p.read("#p", "::first-line"), off = p.read("#a"), on = p.with("#a", nullptr, nullptr, &line);
+  Style made;
+  ASSERT_EQ(gmark_css_computed_with_inherited(off.s, on.s, &made.s), GMARK_CSS_OK);
+  EXPECT_EQ(of(made, "font-size"), "20px");
+  EXPECT_EQ(of(made, "color"), "rgb(3, 3, 3)");
+  EXPECT_EQ(of(made, "letter-spacing"), "20px");
+  EXPECT_EQ(of(made, "line-height"), "40px");
+  EXPECT_EQ(of(on, "margin-left"), "40px");
+  EXPECT_EQ(of(made, "margin-left"), "20px");
+  EXPECT_EQ(of(made, "border-top-width"), "10px");
+  EXPECT_EQ(of(made, "writing-mode"), "vertical-rl");
+  EXPECT_EQ(of(made, "direction"), "rtl");
+  EXPECT_EQ(custom(made, "--c"), "own");
+  EXPECT_EQ(gmark_css_computed_cascaded(made.s), nullptr);
+  const GMARK_CSS_Value_Set * used = nullptr;
+  const GMARK_CSS_Value_Set * want = nullptr;
+  ASSERT_EQ(gmark_css_computed_used_color(made.s, &used), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_css_computed_used_color(on.s, &want), GMARK_CSS_OK);
+  EXPECT_EQ(used, want);
+  /* and it is a style like another to inherit from */
+  const Style b = p.with("#b", nullptr, &made, nullptr);
+  EXPECT_EQ(of(b, "font-size"), "20px");
+  EXPECT_EQ(custom(b, "--c"), "own");
+
+  GMARK_CSS_Computed_Style * kept = off.s;
+  EXPECT_EQ(gmark_css_computed_with_inherited(nullptr, on.s, &kept), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_computed_with_inherited(off.s, nullptr, &kept), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(gmark_css_computed_with_inherited(off.s, on.s, nullptr), GMARK_CSS_E_INVALID);
+  Page q("", kBlock);
+  const Style other = q.read("#a");
+  EXPECT_EQ(gmark_css_computed_with_inherited(off.s, other.s, &kept), GMARK_CSS_E_INVALID) << "of another context";
+  EXPECT_EQ(kept, off.s) << "written only on success";
+}
+
+TEST(CssomComputedParents, WithInheritedEveryAllocationIsFailedInTurn) {
+  size_t failed_runs = 0;
+  for (size_t n = 1; n < 100; n++) {
+    FaultAllocator fa;
+    bool fired = false;
+    {
+      Cs m("<!DOCTYPE html><html><head><style>#p::first-line { letter-spacing: 1ex } #a { width: 1ex }</style></head><body>" + std::string(kBlock) + "</body></html>", nullptr, &fa.alloc);
+      Style line, span;
+      ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#p"), "::first-line", 12, &line.s), GMARK_CSS_OK);
+      ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#a"), nullptr, 0, &span.s), GMARK_CSS_OK);
+      GMARK_CSS_Computed_Style * out = nullptr;
+      fa.arm(n);
+      const GMARK_CSS_Status st = gmark_css_computed_with_inherited(span.s, line.s, &out);
+      fired = fa.failed;
+      fa.disarm();
+      if (st == GMARK_CSS_OK) {
+        gmark_css_computed_free(out);
+      }
+      else {
+        EXPECT_EQ(st, GMARK_CSS_E_OOM) << n;
+        EXPECT_EQ(out, nullptr) << n;
+        failed_runs++;
+      }
+    }
+    EXPECT_TRUE(fa.live.empty() && !fa.bad_frees) << n;
+    if (!fired) {
+      break;
+    }
+  }
+  EXPECT_GT(failed_runs, 0u);
+}
+
 TEST(CssomComputedParents, TheRefusals) {
   Page p("#a::selection { color: red } #p::before { content: 'x'; display: list-item }", kBlock);
   const Style block = p.read("#p");
