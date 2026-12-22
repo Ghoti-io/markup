@@ -33,11 +33,13 @@ border-image-width	algorithm	BOX4	exact	-	four values, each either a number, the
 border-inline-end-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
 border-inline-start-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
 border-left-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
+border-limit	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length
 border-right-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
 border-shape	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-shapes-1/: All <basic-shape-rect> functions compute to the equivalent inset() function.
 border-spacing	algorithm	PAIR_DUP	exact	-	two absolute lengths
 border-top-width	algorithm	BORDER_WIDTH	exact	-	absolute length, snapped as a border width
 caret-color	algorithm	CARET_COLOR	exact	-	draft:https://drafts.csswg.org/css-ui-4/: If the second value is omitted, the behavior is the same as if auto had been specified.
+clip	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length
 clip-path	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-shapes-1/: All <basic-shape-rect> functions compute to the equivalent inset() function.
 color	algorithm	COLOR	exact	-	computed color, see resolving color values
 column-rule-inset-cap-end	by-type	-	exact	-	draft:https://drafts.csswg.org/css-values-4/: The computed value of a length is the specified length resolved to an absolute length

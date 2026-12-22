@@ -602,6 +602,12 @@ TEST(CssComputedCompletionClip, RectWithoutCommasIsWrittenWithThem) {
   EXPECT_EQ(specified_text("rect(1px 2px, 3px, 4px)", "clip"), "<invalid>") << "commas between some of the offsets only are not a value";
 }
 
+/* Masking 1 and Borders 4 say "as specified", and Values 4: "The computed value of a length is the specified length resolved to an absolute length". */
+TEST(CssComputedCompletionClip, TheOffsetsOfRectComputeToPixels) {
+  EXPECT_EQ(root_computed("clip: rect(7.5pt, 2em, calc(1em + 2px), auto); font-size: 20px", "clip"), "rect(10px, 40px, 22px, auto)");
+  EXPECT_EQ(root_computed("border-limit: sides 2em; font-size: 20px", "border-limit"), "sides 40px");
+}
+
 /* Easing 2, 2.1: "linear() = linear( [ <number> && <percentage>{0,2} ] # )" has no minimum number of control points, and 2.1.2 step 2 handles "a single item": linear(1) is a
    value, though both pinned browsers refuse it (case linear.17; the text decides). */
 TEST(CssComputedCompletionEasing, ASingleControlPointIsAValue) {

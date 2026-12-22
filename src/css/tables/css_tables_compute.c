@@ -233,7 +233,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {4, 0, 7, 0, 0, 0, 0}, /* border-left-radius */
   {1, 0, 0, 0, 0, 0, 0}, /* border-left-style */
   {3, 7, 0, 0, 0, 0, 0}, /* border-left-width */
-  {1, 0, 0, 0, 0, 0, 0}, /* border-limit */
+  {2, 0, 0, 0, 0, 0, 0}, /* border-limit */
   {4, 0, 7, 0, 0, 0, 0}, /* border-radius */
   {4, 0, 3, 0, 0, 0, 0}, /* border-right */
   {2, 0, 0, 0, 0, 0, 0}, /* border-right-clip */
@@ -274,7 +274,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {3, 39, 0, 1, 0, 0, 0}, /* caret-color */
   {1, 0, 0, 1, 0, 0, 0}, /* caret-shape */
   {1, 0, 0, 0, 0, 0, 0}, /* clear */
-  {1, 0, 0, 0, 0, 0, 0}, /* clip */
+  {2, 0, 0, 0, 0, 0, 0}, /* clip */
   {3, 42, 0, 1, 0, 0, 0}, /* clip-path */
   {1, 0, 0, 1, 0, 0, 0}, /* clip-rule */
   {3, 12, 0, 1, 0, 0, 0}, /* color */
