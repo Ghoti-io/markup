@@ -270,14 +270,16 @@ GMARK_API bool gmark_css_color_srgb(const GMARK_CSS_Color * color, double rgba[4
  *
  * @param color The color. Not NULL.
  * @param dark Whether `light-dark()` takes its second argument.
- * @param alloc The allocator, or NULL for gmark_allocator_default().
+ * @param options NULL for the defaults; only its allocator and its style of numbers are read. The numbers are those a page is shown (six significant
+ *   digits) unless the style is GMARK_CSS_NUMBERS_EXACT, which is for a caller that reads the color from the text: every channel and the alpha then
+ *   read back as the doubles that were computed (a channel of `rgb()` as 255 times it).
  * @param out Receives the text, NUL-terminated; at least GMARK_CSS_COLOR_COMPUTED_TEXT_MAX + 1 bytes. Not NULL.
  * @param length Receives the length of the text, 0 when the color cannot be computed from itself (a `currentcolor` or a system color
  *   inside it, a custom color space, a unit that needs an element); `out` is then empty. Not NULL.
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM.
  */
 GMARK_API GMARK_CSS_Status gmark_css_color_compute_text(const GMARK_CSS_Color * color, bool dark,
-    const GMARK_Allocator * alloc, char * out, size_t * length);
+    const GMARK_CSS_Serialize_Options * options, char * out, size_t * length);
 
 /** @brief The name of a color space as `color()` and `in` write it ("srgb", "display-p3", "xyz-d65" ...). Static. */
 GMARK_API const char * gmark_css_color_space_name(GMARK_CSS_Color_Space space);

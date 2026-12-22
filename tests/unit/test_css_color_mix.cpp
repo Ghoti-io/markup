@@ -26,6 +26,7 @@
  */
 
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -234,6 +235,32 @@ TEST(CssColorMix, TheWorkOfANestedMixIsLinearAndTheDepthIsNotTheStacks) {
   EXPECT_LE(work[1], work[0] * 2 + 8);
   EXPECT_LE(work[2], work[1] * 2 + 8);
   EXPECT_GE(work[2], work[1] * 3 / 2);
+}
+
+/* The text of a computed color has the digits a page is shown, or on request those that read back as what was computed. */
+TEST(CssColorMix, TheComputedTextHasEveryDigitWhenItIsAskedFor) {
+  gc::Color c;
+  gc::read(c, "color-mix(in srgb, rgb(255 0 0 / 0.1) 30%, rgb(0 0 255 / 0.7))");
+  ASSERT_EQ(c.status, GMARK_CSS_OK);
+  ASSERT_TRUE(c.valid);
+  auto text = [&](const GMARK_CSS_Serialize_Options * o) {
+    char out[GMARK_CSS_COLOR_COMPUTED_TEXT_MAX + 1];
+    size_t length = 0;
+    EXPECT_EQ(gmark_css_color_compute_text(c.color, false, o, out, &length), GMARK_CSS_OK);
+    return std::string(out, length);
+  };
+  const std::string shown = "color(srgb 0.0576923 0 0.942308 / 0.52)";
+  EXPECT_EQ(text(nullptr), shown);
+  GMARK_CSS_Serialize_Options o = gmark_css_serialize_options_default();
+  EXPECT_EQ(text(&o), shown);
+  o.numbers = GMARK_CSS_NUMBERS_EXACT;
+  double red = 0, green = 0, blue = 0, alpha = 0;
+  const std::string exact = text(&o);
+  ASSERT_EQ(std::sscanf(exact.c_str(), "color(srgb %lf %lf %lf / %lf)", &red, &green, &blue, &alpha), 4) << exact;
+  EXPECT_NEAR(red, 0.03 / 0.52, 1e-15) << exact;
+  EXPECT_NEAR(blue, 0.49 / 0.52, 1e-15) << exact;
+  EXPECT_NEAR(alpha, 0.52, 1e-15) << exact;
+  EXPECT_EQ(text(nullptr), shown) << "the digits asked for once are not kept for the next text";
 }
 
 /* hsl() mixed in sRGB is converted with its lightness unclamped (Color 4): at 1e300 and 100% saturation the red channel is exactly 1 (l + (1 - l)), which the

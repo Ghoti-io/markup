@@ -41,6 +41,7 @@
 #include "css_color_compute.h"
 #include "css_color_internal.h"
 #include "css_internal.h"
+#include "css_shorthand_internal.h"
 
 typedef GMARK_CSS_Color color_t;
 typedef GMARK_CSS_Color_Component comp_t;
@@ -874,7 +875,7 @@ size_t css_color_value_text(const css_cc_value * v, char * out, css_cs * written
   return b.n;
 }
 
-GMARK_CSS_Status gmark_css_color_compute_text(const GMARK_CSS_Color * color, bool dark, const GMARK_Allocator * alloc, char * out, size_t * length) {
+GMARK_CSS_Status gmark_css_color_compute_text(const GMARK_CSS_Color * color, bool dark, const GMARK_CSS_Serialize_Options * options, char * out, size_t * length) {
   if (!color || !out || !length) {
     return GMARK_CSS_E_INVALID;
   }
@@ -882,7 +883,7 @@ GMARK_CSS_Status gmark_css_color_compute_text(const GMARK_CSS_Color * color, boo
   out[0] = '\0';
   css_color_ctx cx;
   memset(&cx, 0, sizeof cx);
-  cx.alloc = alloc ? alloc : gmark_allocator_default();
+  cx.alloc = options && options->allocator ? options->allocator : gmark_allocator_default();
   cx.scheme = dark ? GMARK_CSS_SCHEME_DARK : GMARK_CSS_SCHEME_LIGHT;
   css_cc_value v;
   bool done = false;
@@ -890,8 +891,15 @@ GMARK_CSS_Status gmark_css_color_compute_text(const GMARK_CSS_Color * color, boo
   if (s != GMARK_CSS_OK || !done) {
     return s;
   }
+  const bool exact = options && options->numbers == GMARK_CSS_NUMBERS_EXACT;
+  if (exact) {
+    css_exact_numbers_enter();
+  }
   css_cs written;
   *length = css_color_value_text(&v, out, &written);
+  if (exact) {
+    css_exact_numbers_leave();
+  }
   return GMARK_CSS_OK;
 }
 

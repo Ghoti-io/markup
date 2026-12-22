@@ -282,6 +282,7 @@ originating element's). A `currentcolor` inside a mix or a relative color stays 
 10.2: the computed value is the function with its arguments computed individually). The *resolved* value that `getComputedStyle()` asks for is the used value (CSSOM, "Resolved Values"), in which
 `currentcolor` is the element's color; a caller that resolves a value puts the element's color in its place in the text and then asks
 `gmark_css_color_compute_text()` for the text the color computes to (`color(srgb 0 0.5 0.5)` for `color-mix(in srgb, rgb(0 255 0), blue)`).
+The text has the numbers a page is shown; a caller that reads the color from it asks for every digit with `GMARK_CSS_NUMBERS_EXACT` in the options.
 
 **Colors in a filter.** Filter Effects 1 says "The values in a <filter-function> are computed as specified, with these exceptions: Omitted values are included and compute to their
 defaults. drop-shadow() starts with the computed value of <color> followed by the computed value of the <length> values." and that to serialize one is to "serialize as per their individual
