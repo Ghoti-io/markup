@@ -99,6 +99,11 @@ Not covered:
 
 * **gmark_css_compute_element()** computes from a caller's declaration source and element interface alone; it knows no pseudo-element and so no content slot.
 
+## The rule that is left out
+
+The Standard makes the borders of a table with `rules` or `frame`, and of its cells, black. Chromium 159 and Firefox 162 both draw them in the color of the text, so the generator leaves that
+one rule out of the standard sheet, and refuses a source in which it is not there exactly once.
+
 ## Rules the Standard states in prose
 
 Some user-agent rules of the section are sentences, not CSS:

@@ -74,6 +74,9 @@ Compared with Chromium 156 and Firefox 158; the library follows the pinned Stand
 * **`background`**: the library has no URL parser. The text is trimmed as a URL parser trims it and written as `url()`, which the computed value resolves with the context's base URL
   and `resolve_url`; a string a URL parser would refuse is not told apart.
 * **Browsers compute vendor values** for `align` of `div`, `p`, headings and cells (`-webkit-center`, `-moz-center`); the computed value here is `center`.
+* **What both browsers have for tables and the Standard does not** is here too (Chromium 159, Firefox 162): the `width` of `colgroup` as that of `col`; `align` of `col` and
+  `colgroup` as `text-align`, and their `valign` as `vertical-align` (cells do not inherit them); a border of 1px for a `frame` that draws a line on a table with no `border`; and `bordercolor` on the cells of a table whose
+  `rules` (`rows`, `cols`, `all`) or `border` gives them borders. Chromium alone maps `height`, `bgcolor` and `background` of `col` and `colgroup`, which are not here.
 * **`table bordercolor` and `frame`**: Chromium also forces a solid style; the Standard's `outset` and `inset` stay. **`hr color`** sets `color` (Chromium does not).
   **`align=bottom`** of an image is `vertical-align: bottom` (both browsers say `baseline`).
 

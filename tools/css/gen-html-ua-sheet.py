@@ -633,6 +633,17 @@ def input_text_state_rule(text):
             "input[dir=auto i]:not(%s) {\n  unicode-bidi: plaintext;\n}\n" % others)
 
 
+BLACK_BORDERS = re.compile(r"table\[rules=none i\][^{}]*\{\s*border-color: black;\s*\}\n*")
+
+
+def without_black_borders(css):
+    """The sheet without the rule that makes the borders of a table with `rules` or `frame`, and of its cells, black: both browsers draw them in the text's color."""
+    css, count = BLACK_BORDERS.subn("", css)
+    if count != 1:
+        raise Refusal("the rule of black borders is there %d times and not once" % count)
+    return css
+
+
 def sheets(blocks, content_rules, text_state_rule):
     out = {}
     for c in CLASSES:
@@ -663,6 +674,7 @@ def sheets(blocks, content_rules, text_state_rule):
             out[c] = "\n".join(bodies), len(bodies)
         else:
             out[c] = NAMESPACE + "\n\n" + "\n".join(bodies), len(bodies)
+    out["standard"] = without_black_borders(out["standard"][0]), out["standard"][1]
     return out
 
 
@@ -775,6 +787,7 @@ def controls(source):
     expect("a th centering sentence that changed", lambda: render(commit, digest, blocks, text.replace("matches <code>th</code> elements that have a parent", "matches <code>td</code> elements that have a parent", 1)), "conditional rules were written from")
     expect("a Text state sentence that changed", lambda: render(commit, digest, blocks, text.replace("property to 'plaintext'.</p>", "property to 'isolate'.</p>", 1)), "Text state is not there")
     expect("a table of input keywords gone", lambda: render(commit, digest, blocks, text.replace('<table id="attr-input-type-keywords">', "<table>", 1)), "input type keywords")
+    expect("a rule of black borders that changed", lambda: render(commit, digest, extract(text.replace("border-color: black;", "border-color: gray;", 1)), text), "black borders")
     expect("no Rendering heading", lambda: extract(text.replace(SECTION_START, "<h2>", 1)), "exactly once")
 
     def hashed():

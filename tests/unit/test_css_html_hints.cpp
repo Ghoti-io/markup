@@ -523,6 +523,38 @@ TEST(HtmlHints, TableCellsOfNestedTables) {
   EXPECT_EQ(m.value("#inner", "border-top-width"), "0px");
 }
 
+/* What both browsers do with the attributes of tables and the Standard does not say, or says otherwise. */
+TEST(HtmlHints, TablesAsBothBrowsersHaveThem) {
+  const struct {
+    const char *table, *colgroup, *col;
+    const char *what, *property, *expected;
+  } rows[] = {
+      {"", "width=50", "", "#g", "width", "50px"}, {"", "width=0", "", "#g", "width", "0px"}, {"", "width=25%", "", "#g", "width", "25%"}, {"", "width=x", "", "#g", "width", "auto"},
+      {"", "width=50", "", "#k", "width", "auto"}, {"", "", "width=0", "#k", "width", "0px"},
+      {"", "align=center", "", "#g", "text-align", "center"}, {"", "align=right", "", "#k", "text-align", "right"}, {"", "", "align=ABSMIDDLE", "#k", "text-align", "center"}, {"", "", "align=char", "#k", "text-align", "start"},
+      {"", "", "align=right", "#c", "text-align", "start"},
+      {"", "valign=TOP", "", "#g", "vertical-align", "top"}, {"", "valign=top", "", "#k", "vertical-align", "baseline"}, {"", "", "valign=middle", "#k", "vertical-align", "middle"},
+      {"", "", "valign=bottom", "#k", "vertical-align", "bottom"}, {"", "", "valign=center", "#k", "vertical-align", "baseline"}, {"valign=top", "", "", "#t", "vertical-align", "baseline"},
+      {"frame=box", "", "", "#t", "border-top-width", "1px"}, {"frame=ABOVE", "", "", "#t", "border-top-width", "1px"}, {"frame=above", "", "", "#t", "border-left-width", "0px"},
+      {"frame=box border=4", "", "", "#t", "border-top-width", "4px"}, {"frame=box border=0", "", "", "#t", "border-top-width", "0px"}, {"frame=boxes border=2", "", "", "#t", "border-top-width", "2px"},
+      {"border=2 bordercolor=red", "", "", "#c", "border-top-color", "rgb(255, 0, 0)"}, {"border=x bordercolor=red", "", "", "#c", "border-top-color", "rgb(255, 0, 0)"},
+      {"rules=all bordercolor=red", "", "", "#c", "border-left-color", "rgb(255, 0, 0)"}, {"rules=ROWS bordercolor=red", "", "", "#c", "border-left-color", "rgb(255, 0, 0)"},
+      {"rules=cols border=0 bordercolor=red", "", "", "#c", "border-left-color", "rgb(255, 0, 0)"},
+      {"border=0 bordercolor=red", "", "", "#c", "border-top-color", "rgb(0, 128, 0)"}, {"bordercolor=red", "", "", "#c", "border-top-color", "rgb(0, 128, 0)"},
+      {"border=2 rules=none bordercolor=red", "", "", "#c", "border-top-color", "rgb(0, 128, 0)"}, {"rules=groups bordercolor=red", "", "", "#c", "border-top-color", "rgb(0, 128, 0)"},
+      {"border=2 bordercolor=transparent", "", "", "#c", "border-top-color", "rgb(0, 128, 0)"},
+      {"rules=all", "", "", "#c", "border-top-color", "rgb(0, 128, 0)"}, {"frame=box", "", "", "#t", "border-top-color", "rgb(0, 128, 0)"},   // the text's color, and not black
+  };
+  for (const auto & r : rows) {
+    Hinted m(std::string("<div style='color:green;display:none'><table id=t ") + r.table + "><colgroup id=g " + r.colgroup + "><col id=k " + r.col + "></colgroup><tr><td id=c>x</td></tr></table></div>", true);
+    EXPECT_EQ(m.value(r.what, r.property), r.expected) << r.what << ' ' << r.property << " of <table " << r.table << "><colgroup " << r.colgroup << "><col " << r.col << ">";
+  }
+  /* an inner table's cells do not have the outer one's color */
+  Hinted m("<table border=1 bordercolor=red><tr><td id=outer><table border=1 style='color:green'><tr><td id=inner>x</td></tr></table></td></tr></table>", true);
+  EXPECT_EQ(m.value("#outer", "border-top-color"), "rgb(255, 0, 0)");
+  EXPECT_EQ(m.value("#inner", "border-top-color"), "rgb(0, 128, 0)");
+}
+
 TEST(HtmlHints, QuirksNowrapWithAWidth) {
   const char * body = "<table><tr><td id=a nowrap width=100>x</td><td id=b nowrap width=50%>x</td><td id=c nowrap width=0>x</td><td id=d nowrap>x</td></tr></table>";
   Hinted quirks(body, false, nullptr, "");

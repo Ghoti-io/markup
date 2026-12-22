@@ -182,6 +182,8 @@ TEST(CssHtmlUa, EachKindHoldsTheRulesTheStandardSaysAreExpectedForIt) {
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_STANDARD, "details::details-content { display: block; }\ndetails:not([open])::details-content { content-visibility: hidden; }"));
   EXPECT_FALSE(has(GMARK_CSS_HTML_UA_STANDARD, "pre[wrap]")) << "a presentational hint is not a user-agent rule";
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_PRESENTATIONAL_HINTS, "pre[wrap] { white-space: pre-wrap; }"));
+  EXPECT_FALSE(has(GMARK_CSS_HTML_UA_STANDARD, "border-color: black")) << "the borders of a table with `rules` have the text's color in both browsers";
+  EXPECT_TRUE(has(GMARK_CSS_HTML_UA_STANDARD, "thead, tbody, tfoot, tr { border-color: inherit; }"));
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_QUIRKS, "form { margin-block-end: 1em; }"));
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_QUIRKS, "li { list-style-position: inside; }"));
   EXPECT_TRUE(has(GMARK_CSS_HTML_UA_ISO_8859_8, "unicode-bidi: bidi-override;"));
@@ -224,11 +226,11 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
   }
 }
 
-/* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 344, 9, 49, 203,
+/* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 290, 9, 49, 203,
    21, 2 and 91 (the seventh the sheet of the CSS modules, 36 of them MathML Core's), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {344, 9, 49, 203, 21, 2, 91};
+  const size_t selectors[] = {290, 9, 49, 203, 21, 2, 91};
   const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;

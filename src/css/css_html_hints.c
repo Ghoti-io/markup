@@ -764,7 +764,7 @@ static void ol(hx * h, GMARK_CSS_Element_Handle e) {
   give(h, "counter-reset", text, integer ? "start" : "reversed");
 }
 
-/** A cell's table, for `cellpadding`: the table whose rows hold it ("elements that have corresponding cells in the table"). */
+/** A cell's table, for `cellpadding` and `bordercolor`: the table whose rows hold it ("elements that have corresponding cells in the table"). */
 static GMARK_CSS_Element_Handle cell_table(hx * h, GMARK_CSS_Element_Handle cell) {
   char name[NAME_MAX_BYTES];
   GMARK_CSS_Element_Handle row = parent_of(h, cell);
@@ -785,6 +785,17 @@ static GMARK_CSS_Element_Handle cell_table(hx * h, GMARK_CSS_Element_Handle cell
   return p && html_name(h, p, name) && !strcmp(name, "table") ? p : NULL;
 }
 
+/** The values of `frame` that draw a line. */
+static bool is_frame(const GMARK_CSS_String * v) {
+  static const char * const FRAMES[] = {"above", "below", "hsides", "lhs", "rhs", "vsides", "box", "border"};
+  for (size_t i = 0; i < sizeof FRAMES / sizeof FRAMES[0]; i++) {
+    if (eq(v->data, v->length, FRAMES[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static void table(hx * h, GMARK_CSS_Element_Handle e) {
   static const char * const SPACING[] = {"border-spacing"};
   pixel_length(h, e, "cellspacing", SPACING, 1);
@@ -803,6 +814,41 @@ static void table(hx * h, GMARK_CSS_Element_Handle e) {
     const size_t len = put_px(text, n, false);
     give_each(h, BORDER_WIDTHS, 4, text, len, "border");
   }
+  else if (lookup(h, e, "frame", &v) && is_frame(&v)) {
+    /* both browsers, and not in the Standard: a frame with no `border` is a line of 1px and not of `medium` */
+    give_each(h, BORDER_WIDTHS, 4, "1px", 3, "frame");
+  }
+}
+
+/** Whether the attributes of table `t` give its cells borders: `rules` where it has one of its values, and else a `border` that is not zero. */
+static bool cells_have_borders(hx * h, GMARK_CSS_Element_Handle t) {
+  GMARK_CSS_String v = {NULL, 0};
+  int32_t n = 0;
+  if (attr_is(h, t, "rules", "none") || attr_is(h, t, "rules", "groups")) {
+    return false;
+  }
+  if (attr_is(h, t, "rules", "rows") || attr_is(h, t, "rules", "cols") || attr_is(h, t, "rules", "all")) {
+    return true;
+  }
+  return lookup(h, t, "border", &v) && (!gmark_css_html_parse_non_negative_integer(v.data, v.length, &n) || n != 0);
+}
+
+/** `col` and `colgroup`. The Standard has the `width` of `col` alone; both browsers have the rest. */
+static void column(hx * h, GMARK_CSS_Element_Handle e) {
+  const char * align = NULL;
+  dimension_property(h, e, "width", false, WIDTH, 1);
+  if (text_align(h, e, &align) != GMARK_CSS_HTML_ALIGN_NONE) {
+    give(h, "text-align", align, "align");
+  }
+  else if (attr_is(h, e, "align", "absmiddle")) {
+    give(h, "text-align", "center", "align");
+  }
+  static const char * const VALIGN[] = {"top", "middle", "bottom", "baseline"};
+  for (size_t i = 0; i < sizeof VALIGN / sizeof VALIGN[0]; i++) {
+    if (attr_is(h, e, "valign", VALIGN[i])) {
+      give(h, "vertical-align", VALIGN[i], "valign");
+    }
+  }
 }
 
 /** `thead`, `tbody`, `tfoot`, `tr`, `td`, `th`. */
@@ -814,6 +860,9 @@ static void table_part(hx * h, GMARK_CSS_Element_Handle e, const char * name, bo
     GMARK_CSS_Element_Handle t = cell_table(h, e);
     if (t) {
       pixel_length(h, t, "cellpadding", PADDINGS, 4);
+      if (cells_have_borders(h, t)) {
+        legacy_color(h, t, "bordercolor", BORDER_COLORS, 4);   /* both browsers, and not in the Standard */
+      }
     }
   }
   const char * align = NULL;
@@ -930,8 +979,8 @@ GMARK_CSS_Status css_html_hints_element(const GMARK_CSS_Element_Interface * ifac
     else if (!strcmp(name, "table")) {
       table(&h, element);
     }
-    else if (!strcmp(name, "col")) {
-      dimension_property(&h, element, "width", false, WIDTH, 1);
+    else if (one_of(name, "col colgroup")) {
+      column(&h, element);
     }
     else if (one_of(name, "thead tbody tfoot tr td th")) {
       table_part(&h, element, name, quirks);
