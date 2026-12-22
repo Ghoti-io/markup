@@ -17,7 +17,7 @@ row	mi-mathvariant	implemented	text:The mathvariant attribute, if present, must 
 probe	mi-mathvariant	text-transform	none	ua:<math><mi id=x mathvariant=Normal>x</mi></math>
 row	width	implemented	text:If the width attribute is present, valid and not a percentage then that attribute is used as a presentational hint	The width of mspace, and in the same words the width of mpadded (one anchor finds both): width, when a valid <length-percentage> with no percentage in it
 probe	width	width	12px	<math><mspace id=x width=12px></mspace></math>
-probe	width	width	30px	<math><mpadded id=x width="calc(10px + 20px)"><mn>1</mn></mpadded></math>
+probe	width	width	30px	<math><mpadded id=x width="30px"><mn>1</mn></mpadded></math>
 row	mspace-height-depth	implemented	text:If both the height and depth attributes are present, valid and not a percentage	The height and depth of mspace: height, calc(height + depth) or the one given
 probe	mspace-height-depth	height	8px	<math><mspace id=x height=5px depth=3px></mspace></math>
 probe	mspace-height-depth	height	3px	<math><mspace id=x height=10% depth=3px></mspace></math>

@@ -92,11 +92,11 @@ Core's) alone. Registering the HTML hints applies none of them.
 | `displaystyle` | any | `math-style` | `true` is `normal`, `false` is `compact`, ASCII case-insensitive |
 | `scriptlevel` | any | `math-depth` | `+U` is `add(U)`, `-U` is `add(-U)`, `U` is `U`; U is ASCII digits |
 | `mathvariant` | `mi` | `text-transform` | `normal`, ASCII case-insensitive, is `none`; any other value nothing |
-| `width` | `mspace`, `mpadded` | `width` | a `<length-percentage>` that is not a percentage |
-| `height`, `depth` | `mspace` | `height` | `calc(height + depth)`, or the one valid |
+| `width` | `mspace`, `mpadded` | `width` | a `<length>`, with no math function |
+| `height`, `depth` | `mspace` | `height` | `calc(height + depth)` of two `<length>`s with no math function, or the one valid |
 
 An attribute's text is the value: a CSS-wide keyword or `var()` in it is no value of the property, and a value the property refuses is a diagnostic of source
-`GMARK_CSS_STYLE_SOURCE_MATHML_HINT`. A calculation with a percentage in it is "a percentage", as Chromium 156 reads it. Firefox 158 differs in four places, and the library follows the
+`GMARK_CSS_STYLE_SOURCE_MATHML_HINT`. A math function in `width`, `height` or `depth` is no value of the attribute: MathML Core has any `<length-percentage>`, and Chromium and Firefox both refuse `calc(10px)` there. Firefox 158 differs in four places, and the library follows the
 text: it reads `mathcolor` as an HTML legacy color, accepts `scriptlevel` with white space around it, ignores a `mathsize` with `calc()`, and gives `text-transform: none` for any
 `mathvariant` of `mi`. The `height` and `depth` of `mpadded` and its other attributes are its layout's (MathML Core's "requested" sizes), not hints.
 

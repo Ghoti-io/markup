@@ -188,12 +188,24 @@ TEST(MathmlHints, TheAttributesOfOneElement) {
   }
   EXPECT_EQ(of("mpadded", "width=7px", "width"), "7px");
   EXPECT_EQ(of("mspace", "height=5px depth=3px", "height"), "8px");
-  EXPECT_EQ(of("mspace", "height=1em depth='calc(2px + 1px)'", "height"), "13px");
+  EXPECT_EQ(of("mspace", "height=1em depth=3px", "height"), "13px");
   EXPECT_EQ(of("mspace", "height=5px", "height"), "5px");
   EXPECT_EQ(of("mspace", "depth=3px", "height"), "3px");
   EXPECT_EQ(of("mspace", "height=10% depth=3px", "height"), "3px");
   EXPECT_EQ(of("mspace", "height=5px depth=small", "height"), "5px");
   EXPECT_EQ(of("mspace", "height=-5px depth=3px", "height"), "0px") << "calc(-5px + 3px) is a valid height, whose -2px is clamped to the range of height";
+  /* a math function in width, height and depth is invalid in both browsers, though it is a <length-percentage>; of mathsize one of them takes it, as the text does */
+  for (const char * no : {"calc(10px)", "calc(5px + 5px)", "CALC(10px)", "min(10px, 20px)", "clamp(1px, 10px, 20px)", "abs(-10px)", "hypot(6px, 8px)"}) {
+    const std::string v = std::string("'") + no + "'";
+    EXPECT_EQ(of("mspace", "width=" + v, "width"), "auto") << no;
+    EXPECT_EQ(of("mpadded", "width=" + v, "width"), "auto") << no;
+    EXPECT_EQ(of("mspace", "height=" + v, "height"), "auto") << no;
+    EXPECT_EQ(of("mspace", "depth=" + v, "height"), "auto") << no;
+    EXPECT_EQ(of("mspace", "height=" + v + " depth=6px", "height"), "6px") << no << ": as absent";
+    EXPECT_EQ(of("mspace", "height=4px depth=" + v, "height"), "4px") << no << ": as absent";
+    EXPECT_EQ(of("mrow", "mathsize=" + v, "font-size"), "10px") << no;
+  }
+  EXPECT_EQ(of("mrow", "mathsize='calc(1em + 7px)'", "font-size"), "17px");
   EXPECT_EQ(of("mpadded", "height=5px depth=3px", "height"), "auto") << "mpadded's height is layout's (its requested height), no hint";
   EXPECT_EQ(of("mrow", "width=5px height=5px", "width"), "auto") << "an mrow's width is no hint";
 }

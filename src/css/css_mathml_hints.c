@@ -139,10 +139,10 @@ static void give(mx * m, const char * property, const char * value, size_t lengt
   }
 }
 
-/** Whether `text` is a valid `<length-percentage>` (the grammar of `offset-distance` is exactly that; a CSS-wide keyword and a substitution function are not one), and whether it has a
- *  percentage: a `<percentage>`, or a calculation with one in it. */
-static bool length_percentage(mx * m, const char * text, size_t length, bool * percent) {
-  *percent = false;
+/** Whether `text` is a valid `<length-percentage>` (the grammar of `offset-distance` is exactly that; a CSS-wide keyword and a substitution function are not one), and whether it is a
+ *  `<length>` written as one: neither a percentage nor a math function. */
+static bool length_percentage(mx * m, const char * text, size_t length, bool * plain_length) {
+  *plain_length = false;
   if (m->status != GMARK_CSS_OK) {
     return false;
   }
@@ -162,7 +162,7 @@ static bool length_percentage(mx * m, const char * text, size_t length, bool * p
     const GMARK_CSS_Value * v = gmark_css_value_set_root(pv.set);
     ok = v != NULL;
     if (ok) {
-      *percent = v->kind == GMARK_CSS_VAL_PERCENTAGE || (v->math && v->math->has_percent);
+      *plain_length = v->kind != GMARK_CSS_VAL_PERCENTAGE && !v->math;
     }
   }
   gmark_css_property_value_free(&pv);
@@ -206,10 +206,10 @@ static void global_attributes(mx * m, GMARK_CSS_Element_Handle e) {
   }
   done(m, &a);
   /* "The mathsize attribute, if present, must have a value that is a valid <length-percentage>. In that case ... setting the element's font-size property to the corresponding value":
-     a keyword of font-size is no <length-percentage> */
+     a keyword of font-size is no <length-percentage>, and a math function is one (Chromium takes it here, Firefox does not) */
   a = get(m, e, "mathsize");
-  bool percent = false;
-  if (a.data && length_percentage(m, a.data, a.length, &percent)) {
+  bool plain = false;
+  if (a.data && length_percentage(m, a.data, a.length, &plain)) {
     give(m, "font-size", a.data, a.length, "mathsize", true);
   }
   done(m, &a);
@@ -259,11 +259,12 @@ static void global_attributes(mx * m, GMARK_CSS_Element_Handle e) {
 /* ---- the attributes of one element ---------------------------------------------------------------------------------- */
 
 /** The `width` of `mspace` and `mpadded`: "If the width attribute is present, valid and not a percentage then that attribute is used as a presentational hint setting the element's width
- *  property to the corresponding value." A calculation with a percentage in it is a percentage too (Chromium 156 gives `calc(10% + 5px)` no width). */
+ *  property to the corresponding value." The text takes any <length-percentage>, and both browsers have the attribute with a math function in it (`calc(10px)`, `min(1px, 2px)`) as invalid, which
+ *  the web-platform-tests ask for too; so it is here, and for `height` and `depth`. */
 static void width_hint(mx * m, GMARK_CSS_Element_Handle e) {
   attr a = get(m, e, "width");
-  bool percent = false;
-  if (a.data && length_percentage(m, a.data, a.length, &percent) && !percent) {
+  bool plain = false;
+  if (a.data && length_percentage(m, a.data, a.length, &plain) && plain) {
     give(m, "width", a.data, a.length, "width", true);
   }
   done(m, &a);
@@ -275,9 +276,9 @@ static void width_hint(mx * m, GMARK_CSS_Element_Handle e) {
 static void mspace_height(mx * m, GMARK_CSS_Element_Handle e) {
   attr h = get(m, e, "height");
   attr d = get(m, e, "depth");
-  bool hp = false, dp = false;
-  const bool hv = h.data && length_percentage(m, h.data, h.length, &hp) && !hp;
-  const bool dv = d.data && length_percentage(m, d.data, d.length, &dp) && !dp;
+  bool hl = false, dl = false;
+  const bool hv = h.data && length_percentage(m, h.data, h.length, &hl) && hl;
+  const bool dv = d.data && length_percentage(m, d.data, d.length, &dl) && dl;
   if (hv && dv) {
     const size_t n = 5 + h.length + 3 + d.length + 1;
     char * text = gmark_allocator_malloc(&m->alloc, n + 1);
