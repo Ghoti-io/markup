@@ -77,8 +77,6 @@ TEST(CssMotion, TheComputedValuesOfTheMotionAnd3dProperties) {
       {"offset-path", "ray(45deg at left top)", "ray(45deg at 0% 0%)"},
       {"offset-path", "ray(45deg at 1em 50%)", "ray(45deg at 10px 50%)"},
       {"offset-path", "path(\"M 0 0 L 10 10\")", "path(\"M 0 0 L 10 10\")"},
-      // both browsers refuse a fill rule here; <offset-path> takes any <basic-shape>, and path() takes one
-      {"offset-path", "path(evenodd, \"M 0 0 L 10 10\")", "path(evenodd, \"M 0 0 L 10 10\")"},
       {"offset-path", "url(#p)", "url(\"#p\")"},
       // both browsers drop the <coord-box>; the value is "<offset-path> || <coord-box>" and computes "as specified"
       {"offset-path", "url(#p) border-box", "url(\"#p\") border-box"},

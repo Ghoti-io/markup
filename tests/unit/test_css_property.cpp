@@ -1136,6 +1136,15 @@ TEST(CssProperty, APathStringIsSvgPathDataAndNotEmpty) {
   EXPECT_EQ(parse(r, "clip-path", "path(evenodd, 'not-a-path')"), "invalid");
   EXPECT_EQ(parse(r, "shape-outside", "path('')"), "invalid");
   EXPECT_EQ(parse(r, "offset-path", "path(\"M 20 30 A 60 70 80\")"), "invalid") << "an arc has seven arguments";
+  /* a path that is followed has no fill rule: both pinned browsers drop the declaration, and take the rule where a path is filled */
+  for (const char * rule : {"nonzero", "evenodd"}) {
+    const std::string path = std::string("path(") + rule + ", \"M 0 0 H 100\")";
+    EXPECT_EQ(parse(r, "offset-path", path.c_str()), "invalid") << path;
+    EXPECT_NE(parse(r, "clip-path", path.c_str()), "invalid") << path;
+    EXPECT_NE(parse(r, "shape-outside", path.c_str()), "invalid") << path;
+  }
+  EXPECT_NE(parse(r, "offset-path", "path(\"M 0 0 H 100\") content-box"), "invalid");
+  EXPECT_NE(parse(r, "offset-path", "polygon(evenodd, 0 0, 1px 1px, 2px 0)"), "invalid");
   EXPECT_EQ(parse(r, "clip-path", "path(\"L 1 2\")"), "invalid") << "the first command is a moveto";
   EXPECT_EQ(parse(r, "clip-path", "path(\"M 1,2,\")"), "invalid") << "a trailing comma";
   EXPECT_EQ(parse(r, "clip-path", "path(\"M0 0a1 1 0 21 5 5\")"), "invalid") << "an arc flag is 0 or 1";

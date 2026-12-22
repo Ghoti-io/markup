@@ -634,7 +634,7 @@ property	object-view-box	1	1	1	1
 property	offset	1	1	1	1	
 property	offset-anchor	1	1	1	1	
 property	offset-distance	1	1	1	1	
-property	offset-path	1	1	1	0	
+property	offset-path	1	1	1	1	
 property	offset-position	1	1	1	1	
 property	offset-rotate	1	1	1	1	
 property	opacity	1	1	1	0	
