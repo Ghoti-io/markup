@@ -412,6 +412,14 @@ def build(model):
             for t in row[k]:
                 if t not in props:
                     die("%s lists %s %s, which the pin does not define" % (n, k[:-1], t))
+    # a property named without its axis sets both axes: where the pin has `column-X` and `row-X` beside `X`, the longhands of `X` are both (`gap`, and the
+    # `rule` family of CSS Gaps 1, for some of which the pin lists the column one alone; consolidate.tsv, append-longhand, gives the other)
+    for n, row in props.items():
+        axes = [axis + n for axis in ("column-", "row-")]
+        if not row["alias_of"] and all(x in props for x in axes):
+            for x in axes:
+                if x not in row["longhands"]:
+                    die("%s does not list %s among its longhands, and the pin has both %s and %s (consolidate.tsv, append-longhand)" % ((n, x) + tuple(axes)))
     # an alias of an alias is followed at run time; a cycle is not allowed
     for n in props:
         seen, cur = set(), n

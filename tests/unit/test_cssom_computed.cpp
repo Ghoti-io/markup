@@ -859,6 +859,70 @@ TEST(CssomComputed, TheBidirectionalGapShorthandsAreWrittenFromBothAxesAndEmptyW
   EXPECT_EQ(m.value("#b", "rule-inset"), "3px");
 }
 
+/* Every shorthand of CSS Gaps 1 that sets the column and the row property "to the same value" (or `gap`, which sets one of each), a value for it, and what it sets: the longhands of the
+ * columns with the value of each, the rows having the same under `row-`. */
+struct AxisShorthand {
+  const char * name;
+  const char * value;
+  std::vector<std::pair<const char *, const char *>> longhands; /* without the axis */
+};
+
+const std::vector<AxisShorthand> & axis_shorthands() {
+  static const std::vector<AxisShorthand> all = {
+      {"gap", "4px", {{"gap", "4px"}}},
+      {"rule", "2px solid rgb(1, 2, 3)", {{"rule-width", "2px"}, {"rule-style", "solid"}, {"rule-color", "rgb(1, 2, 3)"}}},
+      {"rule-width", "11px", {{"rule-width", "11px"}}},
+      {"rule-style", "dotted", {{"rule-style", "dotted"}}},
+      {"rule-color", "rgb(4, 5, 6)", {{"rule-color", "rgb(4, 5, 6)"}}},
+      {"rule-break", "intersection", {{"rule-break", "intersection"}}},
+      {"rule-visibility-items", "around", {{"rule-visibility-items", "around"}}},
+      {"rule-inset", "1px 2px / 3px 4px",
+          {{"rule-inset-cap-start", "1px"}, {"rule-inset-cap-end", "2px"}, {"rule-inset-junction-start", "3px"}, {"rule-inset-junction-end", "4px"}}},
+      {"rule-inset-start", "5px", {{"rule-inset-cap-start", "5px"}, {"rule-inset-junction-start", "5px"}}},
+      {"rule-inset-end", "6px", {{"rule-inset-cap-end", "6px"}, {"rule-inset-junction-end", "6px"}}},
+      {"rule-inset-cap", "7px 8px", {{"rule-inset-cap-start", "7px"}, {"rule-inset-cap-end", "8px"}}},
+      {"rule-inset-junction", "9px 10px", {{"rule-inset-junction-start", "9px"}, {"rule-inset-junction-end", "10px"}}}};
+  return all;
+}
+
+TEST(CssomComputed, AGapShorthandSetsTheColumnsAndTheRows) {
+  for (const AxisShorthand & s : axis_shorthands()) {
+    const std::string name = s.name;
+    Cs m("<!DOCTYPE html><html><head><style>p{column-rule-style:solid;row-rule-style:solid} #a{" + name + ":" + s.value + "} #b{" + name + ":" + s.value + ";row-" +
+         s.longhands[0].first + ":initial}</style></head><body><p id=a>x</p><p id=b>y</p></body></html>");
+    for (const auto & l : s.longhands) {
+      for (const char * axis : {"column-", "row-"}) {
+        EXPECT_EQ(m.value("#a", std::string(axis) + l.first), l.second) << name << " sets " << axis << l.first;
+      }
+    }
+    EXPECT_EQ(m.value("#a", name), s.value) << name;
+    if (name != "gap") { /* which can say two values */
+      EXPECT_EQ(m.value("#b", name), "") << name << " of a column and a row that differ";
+    }
+  }
+}
+
+/* The same through CSSOM's setter and the block's text. */
+TEST(CssomComputed, AGapShorthandSetByScriptSetsAndRemovesTheColumnsAndTheRows) {
+  for (const AxisShorthand & s : axis_shorthands()) {
+    const std::string name = s.name;
+    Doc doc;
+    Decl d(doc);
+    ASSERT_EQ(set(d.d, name, s.value).st, GMARK_CSS_OK) << name;
+    EXPECT_EQ(length(d.d), 2 * s.longhands.size()) << name;
+    for (const auto & l : s.longhands) {
+      EXPECT_EQ(get(d.d, std::string("column-") + l.first), l.second) << name;
+      EXPECT_EQ(get(d.d, std::string("row-") + l.first), l.second) << name;
+    }
+    EXPECT_EQ(text_of(d.d), name + ": " + s.value + ";");
+    EXPECT_EQ(remove(d.d, std::string("row-") + s.longhands[0].first).st, GMARK_CSS_OK) << name;
+    EXPECT_EQ(get(d.d, name), "") << name << " with one row property removed";
+    ASSERT_EQ(set(d.d, name, s.value).st, GMARK_CSS_OK) << name;
+    EXPECT_EQ(remove(d.d, name).st, GMARK_CSS_OK) << name;
+    EXPECT_EQ(length(d.d), 0u) << name;
+  }
+}
+
 /* Gaps 1 "Serialization": the rule shorthands are written from lists that are "repeater aligned" (the Gaps page gap-decorations-rule-shorthand-from-longhands.tentative.html). */
 TEST(CssomComputed, ARuleShorthandIsWrittenFromAlignedListsOfItsLonghands) {
   Cs m("<!DOCTYPE html><html><head><style>"
