@@ -1202,6 +1202,104 @@ TEST(AnimEffectCssView, TheKeyframeOfATransitionToTheGuaranteedInvalidValueIsEmp
   gmark_anim_keyframes_free(k);
 }
 
+/* getKeyframes() shows six significant digits of a number, as both browsers do, and the value of the animation is computed from the number the page gave: the font size below is 1.23456789px, so that
+   100000em less 123456px is 0.789px (it is 1px of the six digits). So it is of an `@keyframes` rule, of script's keyframes and of a copy of either, and the easing functions have their digits too. */
+TEST(AnimEffectKeyframes, TheDigitsThatAreNotShownAreInTheValue) {
+  const std::string bezier = "cubic-bezier(0.12345678, 0, 1, 1)", shown = "cubic-bezier(0.123457, 0, 1, 1)";
+  Ew w("<style>@keyframes k { from, to { font-size: 1.23456789px; animation-timing-function: " + bezier + " } } div { width: calc(100000em - 123456px) } #k { animation: k 100s " + bezier +
+      " } #t { font-size: 0px; transition: font-size 100s } #t.go { font-size: 1.23456789px }</style><div id=k></div><div id=a></div><div id=b></div><div id=c></div><div id=t></div>");
+  w.at(0);
+  w.flush("#k");
+  w.flush("#t");
+  const auto frames = [](GMARK_Anim_Effect * e) {
+    GMARK_Anim_Keyframes * k = nullptr;
+    EXPECT_EQ(gmark_anim_effect_get_keyframes(e, &k), GMARK_ANIM_OK);
+    const std::string out = frames_text(k);
+    gmark_anim_keyframes_free(k);
+    return out;
+  };
+  const auto css_effect = [&w](const char * selector) {
+    GMARK_Anim_List * l = nullptr;
+    EXPECT_EQ(gmark_anim_world_get_animations(w.world, w.h(selector), nullptr, 0, false, &l), GMARK_ANIM_OK);
+    GMARK_Anim_Info info{};
+    EXPECT_TRUE(gmark_anim_list_at(l, 0, &info));
+    GMARK_Anim_Animation * an = nullptr;
+    EXPECT_EQ(gmark_anim_world_control(w.world, info.kind, info.id, &an), GMARK_ANIM_OK);
+    gmark_anim_list_free(l);
+    GMARK_Anim_Effect * e = nullptr;
+    EXPECT_EQ(gmark_anim_world_effect_of(w.world, an, &e), GMARK_ANIM_OK);
+    return e;
+  };
+  /* an effect like `from` on another element, playing */
+  const auto play_copy = [&w](const GMARK_Anim_Effect * from, const char * selector) {
+    GMARK_Anim_Effect * copy = nullptr;
+    EXPECT_EQ(gmark_anim_world_effect_copy(w.world, from, &copy), GMARK_ANIM_OK);
+    EXPECT_EQ(gmark_anim_effect_set_target(copy, w.h(selector)), GMARK_ANIM_OK);
+    uint64_t id = 0;
+    GMARK_Anim_Animation * an = nullptr;
+    EXPECT_EQ(gmark_anim_world_animation_new(w.world, copy, GMARK_ANIM_TIMELINE_DOCUMENT, &id, &an), GMARK_ANIM_OK);
+    EXPECT_EQ(gmark_anim_animation_play(an, {true, 0}), GMARK_ANIM_OK);
+    return copy;
+  };
+  const auto curve = [](GMARK_Anim_Effect * e) {
+    GMARK_Anim_Effect_Timing t;
+    GMARK_CSS_String text;
+    EXPECT_EQ(gmark_anim_effect_get_timing(e, &t, &text), GMARK_ANIM_OK);
+    return std::make_pair(t.easing ? t.easing->x1 : -1.0, std::string(text.data, text.length));
+  };
+  GMARK_Anim_Effect * css = css_effect("#k");
+  const std::string rule = "0.000000/0 " + shown + " fontSize=1.23457px | 1.000000/1 " + shown + " fontSize=1.23457px";
+  EXPECT_EQ(frames(css), rule);
+  EXPECT_EQ(w.v("#k", "width"), "0.789px") << "an @keyframes rule";
+  EXPECT_EQ(frames(play_copy(css, "#b")), rule) << "a copy of the effect of a CSS animation";
+  Arg a;
+  a.frame({{"fontSize", "1.23456789px"}}, NAN, bezier).frame({{"fontSize", "1.23456789px"}});
+  GMARK_Anim_Effect_Options o = duration(100000);
+  o.easing = a.t(bezier);
+  o.timing.present |= GMARK_ANIM_TIMING_EASING;
+  GMARK_Anim_Effect * mine = gmark_anim_animation_effect(w.animate("#a", a, 100000, nullptr, &o));
+  ASSERT_NE(mine, nullptr);
+  const std::string script = "null/0 " + shown + " fontSize=1.23457px | null/1 linear fontSize=1.23457px";
+  EXPECT_EQ(frames(mine), script);
+  GMARK_Anim_Effect * again = play_copy(mine, "#c");
+  EXPECT_EQ(frames(again), script);
+  EXPECT_EQ(curve(again), std::make_pair(0.12345678, shown)) << "the curve of a copied effect is the curve of its source";
+  w.frame();
+  EXPECT_EQ(w.v("#a", "width"), "0.789px") << "script's keyframes";
+  EXPECT_EQ(w.v("#b", "width"), "0.789px") << "a copy of the effect of a CSS animation";
+  EXPECT_EQ(w.v("#c", "width"), "0.789px") << "a copy of script's effect";
+  ASSERT_EQ(gmark_tree_element_set_attribute(w.m.el("#t"), nullptr, nullptr, "class", "go", 2), GMARK_TREE_OK);
+  w.flush("#t");
+  EXPECT_EQ(frames(css_effect("#t")), "0.000000/0 linear fontSize=0px | 1.000000/1 linear fontSize=1.23457px") << "a transition";
+}
+
+/* The keyframes of a copied effect of a CSS animation have the timing functions of its rule: the copy at a quarter of `steps(2)` holds the first value. */
+TEST(AnimEffectObject, ACopyOfACssAnimationsEffectHasTheEasingsOfItsKeyframes) {
+  Ew w("<style>@keyframes k { from { opacity: 0; animation-timing-function: steps(2) } to { opacity: 1 } } #k { animation: k 100s linear }</style><div id=k></div><div id=b></div>");
+  w.at(0);
+  w.flush("#k");
+  GMARK_Anim_List * l = nullptr;
+  ASSERT_EQ(gmark_anim_world_get_animations(w.world, w.h("#k"), nullptr, 0, false, &l), GMARK_ANIM_OK);
+  GMARK_Anim_Info info{};
+  ASSERT_TRUE(gmark_anim_list_at(l, 0, &info));
+  GMARK_Anim_Animation * an = nullptr;
+  ASSERT_EQ(gmark_anim_world_control(w.world, info.kind, info.id, &an), GMARK_ANIM_OK);
+  gmark_anim_list_free(l);
+  GMARK_Anim_Effect *e = nullptr, *copy = nullptr;
+  ASSERT_EQ(gmark_anim_world_effect_of(w.world, an, &e), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_world_effect_copy(w.world, e, &copy), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_effect_set_target(copy, w.h("#b")), GMARK_ANIM_OK);
+  uint64_t id = 0;
+  GMARK_Anim_Animation * other = nullptr;
+  ASSERT_EQ(gmark_anim_world_animation_new(w.world, copy, GMARK_ANIM_TIMELINE_DOCUMENT, &id, &other), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_play(other, {true, 0}), GMARK_ANIM_OK);
+  w.frame();
+  w.at(25000);
+  w.frame();
+  EXPECT_EQ(w.v("#k", "opacity"), "0");
+  EXPECT_EQ(w.v("#b", "opacity"), "0") << "linear between the keyframes gives 0.25";
+}
+
 /* Web Animations 2, "Effect accumulation": "the property value on the final keyframe in property-specific keyframes" is the value the composite operation made of it when that keyframe is the endpoint being processed. With a
    composite operation of add, underlying 10px, keyframes of 1px and 2px and the second iteration at its middle: the first endpoint accumulates the raw final keyframe (2px, then 11px) to 13px, the final endpoint (12px)
    accumulates itself to 24px, and the middle is 18.5px (not 13.5px, which a raw final keyframe gives). */

@@ -134,8 +134,8 @@ GMARK_CSS_Status gmark_css_keyframes_from_atrule(const GMARK_CSS_Atrule * rule, 
       p.property = ds->prop;
       p.name.data = ds->name;
       p.name.length = ds->name_len;
-      p.text.data = ds->text;
-      p.text.length = ds->text_len;
+      p.text.data = ds->exact ? ds->exact : ds->text;
+      p.text.length = ds->exact ? ds->exact_len : ds->text_len;
       p.set = ds->pv.set;
       p.shorthand = ds->pv.pending_from;
       for (size_t q = 0; q < np; q++) {
@@ -191,8 +191,8 @@ GMARK_CSS_Status gmark_css_keyframes_from_atrule(const GMARK_CSS_Atrule * rule, 
         p.property = ds->prop;
         p.name.data = ds->name;
         p.name.length = ds->name_len;
-        p.text.data = ds->text;
-        p.text.length = ds->text_len;
+        p.text.data = ds->exact ? ds->exact : ds->text;
+        p.text.length = ds->exact ? ds->exact_len : ds->text_len;
         p.set = ds->pv.set;
         p.shorthand = ds->pv.pending_from;
         /* a later declaration of a property replaces the earlier one, and takes the place of the later: where a shorthand and a longhand overlap, the order of the declarations decides */

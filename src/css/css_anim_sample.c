@@ -361,26 +361,18 @@ typedef struct {
   size_t n;
 } group;
 
-/// The easing function as it is shown (`exact` false), or with every digit of its numbers, to compare it with another.
-static char * easing_written(sampler * s, const GMARK_CSS_Easing * easing, bool exact, size_t * length) {
+/// The easing function with every digit of its numbers, to compare it with another and to make it again.
+static char * easing_key(sampler * s, const GMARK_CSS_Easing * easing, size_t * length) {
   char * text = NULL;
   size_t n = 0;
-  if (exact) {
-    css_exact_numbers_enter();
-  }
+  css_exact_numbers_enter();
   const GMARK_CSS_Status st = gmark_css_easing_serialize_buffer(easing, &s->al, &text, &n);
-  if (exact) {
-    css_exact_numbers_leave();
-  }
+  css_exact_numbers_leave();
   if (st != GMARK_CSS_OK) {
     return NULL;
   }
   *length = n;
   return text;
-}
-
-static char * easing_key(sampler * s, const GMARK_CSS_Easing * easing, size_t * length) {
-  return easing_written(s, easing, true, length);
 }
 
 /// The timeline an effect is on, as far as the keyframes that are attached to its named ranges need it ("Named Timeline Range Keyframe Selectors"): the measured timeline and where the animation's attachment range
@@ -2066,7 +2058,7 @@ static GMARK_CSS_Status run_probe(sampler * s, GMARK_CSS_Keyframes_Probe * pr, c
           gmark_allocator_free(al, props);
           continue;   /* a keyframe with no animatable property (only a timing function, or non-animatable properties, or nothing) is not a keyframe of the effect */
         }
-        char * et = st == GMARK_CSS_OK ? easing_written(s, e.ease[idx] ? e.ease[idx] : ef.easing, false, &k->easing_length) : NULL;
+        char * et = st == GMARK_CSS_OK ? easing_key(s, e.ease[idx] ? e.ease[idx] : ef.easing, &k->easing_length) : NULL;
         if (st == GMARK_CSS_OK && !et) {
           st = GMARK_CSS_E_OOM;
         }
@@ -2106,7 +2098,7 @@ static GMARK_CSS_Status run_probe(sampler * s, GMARK_CSS_Keyframes_Probe * pr, c
           continue;   /* "If initial keyframe's keyframe values is not empty, prepend it": it is empty */
         }
         k->offset = initial ? 0.0 : 1.0;
-        char * et = easing_written(s, ef.easing, false, &k->easing_length);
+        char * et = easing_key(s, ef.easing, &k->easing_length);
         k->easing = et ? dup_text(al, et, k->easing_length) : NULL;
         gmark_allocator_free(&s->al, et);
         k->composite = (int)ef.composite;

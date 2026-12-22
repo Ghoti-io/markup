@@ -212,7 +212,8 @@ GMARK_API bool gmark_anim_keyframes_at(const GMARK_Anim_Keyframes * keyframes, s
 
 /**
  * @brief Property `property` of keyframe `index`: the animation property name as a CSS property (`margin-left`, a custom property's name), the IDL attribute name `getKeyframes()` defines it under
- * ("animation property name to IDL attribute name": `marginLeft`, `cssFloat`, `cssOffset`) and its value, serialized.
+ * ("animation property name to IDL attribute name": `marginLeft`, `cssFloat`, `cssOffset`) and its value, serialized as getKeyframes() shows it
+ * (six significant digits of a number; the keyframe itself keeps every digit).
  * @return false past the end of either.
  */
 GMARK_API bool gmark_anim_keyframes_property_at(const GMARK_Anim_Keyframes * keyframes, size_t index, size_t property, GMARK_CSS_String * name, GMARK_CSS_String * idl_name, GMARK_CSS_String * value);

@@ -32,6 +32,7 @@
 #include <ghoti.io/markup/css/css_cssom_decl.h>
 #include <ghoti.io/markup/css/css_keyframes.h>
 
+#include "../css/css_shorthand_internal.h"
 #include "animation_internal.h"
 #include "world_internal.h"
 
@@ -44,8 +45,10 @@ typedef struct {
   size_t idl_length;
   char * input;                         ///< The name the object had it under (the sort key of the properties of a keyframe-like object).
   size_t input_length;
-  char * value;                         ///< The value: as it was read, then (after the parse) serialized.
+  char * value;                         ///< The value: as it was read, then (after the parse) serialized with every digit of its numbers. It is what the keyframe is computed from.
   size_t value_length;
+  char * shown;                         ///< The value as getKeyframes() shows it (six significant digits of a number); NULL when it is the same text.
+  size_t shown_length;
   uint32_t assumed;                     ///< The assumed font metrics behind a computed value (GMARK_CSS_Assumed_Metric): of a CSS animation's or transition's keyframes, and of their copy; 0 for script's text.
 } kprop;
 
@@ -88,6 +91,7 @@ static void kprop_free(const GMARK_Allocator * a, kprop * p) {
   gmark_allocator_free(a, p->idl);
   gmark_allocator_free(a, p->input);
   gmark_allocator_free(a, p->value);
+  gmark_allocator_free(a, p->shown);
 }
 
 static void kframe_free(const GMARK_Allocator * a, kframe * f) {
@@ -181,7 +185,7 @@ bool gmark_anim_keyframes_property_at(const GMARK_Anim_Keyframes * k, size_t ind
     *idl_name = (GMARK_CSS_String){p->idl, p->idl_length};
   }
   if (value) {
-    *value = (GMARK_CSS_String){p->value, p->value_length};
+    *value = p->shown ? (GMARK_CSS_String){p->shown, p->shown_length} : (GMARK_CSS_String){p->value, p->value_length};
   }
   return true;
 }
@@ -382,6 +386,75 @@ static GMARK_Anim_Status keyframe_easing(const GMARK_Anim_World * w, const GMARK
   return GMARK_ANIM_OK;
 }
 
+/// The text of an easing function with every digit of its numbers, to make the same function again (the text that is shown has six).
+static char * easing_exact(const GMARK_Allocator * a, const GMARK_CSS_Easing * easing, size_t * length) {
+  char * text = NULL;
+  css_exact_numbers_enter();
+  const GMARK_CSS_Status st = gmark_css_easing_serialize_buffer(easing, a, &text, length);
+  css_exact_numbers_leave();
+  return st == GMARK_CSS_OK ? text : NULL;
+}
+
+/// The two texts of a parsed value: the exact one, which it is computed from, and the one that is shown (NULL when it is the same text). GMARK_CSS_E_OOM on memory.
+static GMARK_CSS_Status value_texts(const GMARK_Allocator * a, const GMARK_CSS_Property_Value * pv, char ** exact, size_t * exact_length, char ** shown, size_t * shown_length) {
+  char * made[2] = {NULL, NULL};
+  size_t n[2] = {0, 0};
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (int i = 0; i < 2 && st == GMARK_CSS_OK; i++) {
+    GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+    so.allocator = a;
+    if (i == 0) {
+      so.numbers = GMARK_CSS_NUMBERS_EXACT;
+    }
+    char * text = NULL;
+    st = gmark_css_property_value_serialize_buffer(pv, &so, &text, &n[i]);
+    if (st == GMARK_CSS_OK) {
+      made[i] = dup_bytes(a, text, n[i]);
+      gmark_css_serialize_buffer_free(&so, text);
+      st = made[i] ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
+    }
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_allocator_free(a, made[0]);
+    gmark_allocator_free(a, made[1]);
+    return st;
+  }
+  if (n[0] == n[1] && memcmp(made[0], made[1], n[0]) == 0) {
+    gmark_allocator_free(a, made[1]);
+    made[1] = NULL;
+    n[1] = 0;
+  }
+  *exact = made[0];
+  *exact_length = n[0];
+  *shown = made[1];
+  *shown_length = n[1];
+  return GMARK_CSS_OK;
+}
+
+/// The shown text of a pair whose value is a computed one with every digit (a CSS animation's or transition's keyframe). A value the parser does not write again as it was given keeps its one text.
+static GMARK_Anim_Status show_computed(const GMARK_Anim_World * w, kprop * p) {
+  GMARK_CSS_Property_Value pv;
+  GMARK_CSS_Property_Options po;
+  memset(&po, 0, sizeof po);
+  po.allocator = &w->alloc;
+  const GMARK_CSS_Status ps = gmark_css_parse_property_text(anim_world_registry(w), p->name, p->name_length, p->value, p->value_length, &po, &pv);
+  GMARK_CSS_Status st = ps == GMARK_CSS_E_OOM ? ps : GMARK_CSS_OK;
+  if (ps == GMARK_CSS_OK && pv.outcome == GMARK_CSS_PROP_RESULT_VALID) {
+    char *exact = NULL, *shown = NULL;
+    size_t ne = 0, ns = 0;
+    st = value_texts(&w->alloc, &pv, &exact, &ne, &shown, &ns);
+    if (st == GMARK_CSS_OK && shown && ne == p->value_length && memcmp(exact, p->value, ne) == 0) {
+      p->shown = shown;
+      p->shown_length = ns;
+      shown = NULL;
+    }
+    gmark_allocator_free(&w->alloc, exact);
+    gmark_allocator_free(&w->alloc, shown);
+  }
+  gmark_css_property_value_free(&pv);
+  return st == GMARK_CSS_E_OOM ? GMARK_ANIM_OOM : GMARK_ANIM_OK;
+}
+
 /// "For each property-value pair in frame, parse the property value using the syntax specified for that property. If the property value is invalid according to the syntax for the property, discard the
 /// property-value pair." The value of a pair that stays is serialized as CSSOM serializes a specified value.
 static GMARK_Anim_Status finish_props(const GMARK_Anim_World * w, kframe * f) {
@@ -403,23 +476,17 @@ static GMARK_Anim_Status finish_props(const GMARK_Anim_World * w, kframe * f) {
       keep = true;   /* a property the engine cannot judge: its text stands */
     }
     else if (ps == GMARK_CSS_OK && (pv.outcome == GMARK_CSS_PROP_RESULT_VALID || pv.outcome == GMARK_CSS_PROP_RESULT_WIDE || pv.outcome == GMARK_CSS_PROP_RESULT_PENDING)) {
-      char * text = NULL;
-      size_t n = 0;
-      GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
-      so.allocator = &w->alloc;
-      const GMARK_CSS_Status ss = gmark_css_property_value_serialize_buffer(&pv, &so, &text, &n);
+      char *exact = NULL, *shown = NULL;
+      size_t ne = 0, ns = 0;
+      const GMARK_CSS_Status ss = value_texts(&w->alloc, &pv, &exact, &ne, &shown, &ns);
       if (ss == GMARK_CSS_OK) {
-        char * copy = dup_bytes(&w->alloc, text, n);
-        gmark_css_serialize_buffer_free(&so, text);
-        if (copy) {
-          gmark_allocator_free(&w->alloc, p->value);
-          p->value = copy;
-          p->value_length = n;
-          keep = true;
-        }
-        else {
-          result = GMARK_ANIM_OOM;
-        }
+        gmark_allocator_free(&w->alloc, p->value);
+        gmark_allocator_free(&w->alloc, p->shown);
+        p->value = exact;
+        p->value_length = ne;
+        p->shown = shown;
+        p->shown_length = ns;
+        keep = true;
       }
       else if (ss == GMARK_CSS_E_OOM) {
         result = GMARK_ANIM_OOM;
@@ -1065,8 +1132,11 @@ GMARK_Anim_Status gmark_anim_world_effect_copy(GMARK_Anim_World * w, const GMARK
     st = gmark_anim_effect_get_timing(src, &t, &easing_text);
   }
   if (st == GMARK_ANIM_OK) {
-    GMARK_Anim_Text text = {easing_text.data, easing_text.length};
-    st = parse_timing_easing(w, &text, &e->easing, &e->easing_text, &e->easing_length);
+    size_t n = 0;
+    char * exact = t.easing ? easing_exact(&w->alloc, t.easing, &n) : NULL;
+    GMARK_Anim_Text text = {exact ? exact : easing_text.data, exact ? n : easing_text.length};
+    st = t.easing && !exact ? GMARK_ANIM_OOM : parse_timing_easing(w, &text, &e->easing, &e->easing_text, &e->easing_length);
+    gmark_allocator_free(&w->alloc, exact);
     e->timing = t;
     e->timing.easing = e->easing;
   }
@@ -1383,11 +1453,14 @@ static GMARK_Anim_Keyframes * kf_clone(GMARK_Anim_World * w, const GMARK_Anim_Ke
       st = c->easing_text ? GMARK_ANIM_OK : GMARK_ANIM_OOM;
     }
     if (st == GMARK_ANIM_OK && f->easing) {
-      /* the easing function is made again from its serialization: the text the call serializes it to is the one that is held already */
-      GMARK_Anim_Text t = {f->easing_text, f->easing_length};
+      /* the easing function is made again from its serialization with every digit: the text the call serializes it to is the one that is held already */
+      GMARK_Anim_Text t = {NULL, 0};
+      char * exact = easing_exact(&w->alloc, f->easing, &t.length);
+      t.data = exact;
       char * again = NULL;
       size_t again_length = 0;
-      st = keyframe_easing(w, &t, &c->easing, &again, &again_length);
+      st = exact ? keyframe_easing(w, &t, &c->easing, &again, &again_length) : GMARK_ANIM_OOM;
+      gmark_allocator_free(&w->alloc, exact);
       gmark_allocator_free(&w->alloc, again);
     }
     for (size_t j = 0; j < f->nprops && st == GMARK_ANIM_OK; j++) {
@@ -1400,8 +1473,10 @@ static GMARK_Anim_Keyframes * kf_clone(GMARK_Anim_World * w, const GMARK_Anim_Ke
       p.input_length = f->props[j].input_length;
       p.value = dup_bytes(&w->alloc, f->props[j].value, f->props[j].value_length);
       p.value_length = f->props[j].value_length;
+      p.shown = f->props[j].shown ? dup_bytes(&w->alloc, f->props[j].shown, f->props[j].shown_length) : NULL;
+      p.shown_length = f->props[j].shown_length;
       p.assumed = f->props[j].assumed;
-      if (!p.name || !p.idl || !p.input || !p.value || !kframe_add_prop(&w->alloc, c, &p)) {
+      if (!p.name || !p.idl || !p.input || !p.value || (f->props[j].shown && !p.shown) || !kframe_add_prop(&w->alloc, c, &p)) {
         kprop_free(&w->alloc, &p);
         st = GMARK_ANIM_OOM;
       }
@@ -1458,6 +1533,9 @@ static GMARK_Anim_Status transition_keyframes(GMARK_Anim_Effect * e, GMARK_Anim_
     else {
       st = idl_from_property(w, p.name, p.name_length, &p.idl, &p.idl_length);
     }
+    if (st == GMARK_ANIM_OK) {
+      st = show_computed(w, &p);
+    }
     if (st == GMARK_ANIM_OK && !kframe_add_prop(&w->alloc, f, &p)) {
       st = GMARK_ANIM_OOM;
     }
@@ -1511,12 +1589,9 @@ static GMARK_Anim_Status animation_keyframes(GMARK_Anim_Effect * e, GMARK_Anim_K
     f->has_range = ck->has_range;
     f->range_name = ck->range_name;
     f->range_percent = ck->range_percent;
-    f->easing_text = dup_bytes(&w->alloc, ck->easing, ck->easing_length);
-    f->easing_length = ck->easing_length;
+    const GMARK_Anim_Text easing = {ck->easing, ck->easing_length};
+    st = keyframe_easing(w, &easing, &f->easing, &f->easing_text, &f->easing_length);
     f->composite = ck->composite < 0 ? GMARK_ANIM_KF_COMPOSITE_AUTO : (GMARK_Anim_Keyframe_Composite)(GMARK_ANIM_KF_COMPOSITE_REPLACE + ck->composite);
-    if (!f->easing_text) {
-      st = GMARK_ANIM_OOM;
-    }
     for (size_t j = 0; j < ck->property_count && st == GMARK_ANIM_OK; j++) {
       kprop p = {0};
       p.name = dup_bytes(&w->alloc, ck->properties[j].name, ck->properties[j].name_length);
@@ -1530,6 +1605,9 @@ static GMARK_Anim_Status animation_keyframes(GMARK_Anim_Effect * e, GMARK_Anim_K
       }
       else {
         st = idl_from_property(w, p.name, p.name_length, &p.idl, &p.idl_length);
+      }
+      if (st == GMARK_ANIM_OK) {
+        st = show_computed(w, &p);
       }
       if (st == GMARK_ANIM_OK && !kframe_add_prop(&w->alloc, f, &p)) {
         st = GMARK_ANIM_OOM;

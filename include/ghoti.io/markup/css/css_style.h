@@ -151,7 +151,7 @@ typedef struct {
 typedef struct {
   char * name;                                   ///< The property's name (owned).
   size_t name_length;
-  char * value;                                  ///< The computed value serialized (owned).
+  char * value;                                  ///< The computed value serialized, with every digit of its numbers (owned).
   size_t value_length;
   uint32_t assumed;                              ///< The assumed font metrics behind the value (GMARK_CSS_Assumed_Metric, css_computed.h), which the text does not show: 0 when it rests on none.
 } GMARK_CSS_Computed_Keyframe_Property;
@@ -159,7 +159,7 @@ typedef struct {
 /** @brief One keyframe of the keyframes of a CSS animation as KeyframeEffect.getKeyframes() has them (CSS Animations 2, "Processing Keyframes"). */
 typedef struct {
   double offset;                                 ///< The offset, 0 to 1 (a CSS animation's keyframes have an offset, which is their computed offset). For a keyframe attached to a named timeline range (`has_range`) the computed offset the timeline gives it, outside 0 to 1 where it is outside the animation's interval, and NaN where there is none (the effect is on the document timeline, or its timeline is not measured).
-  char * easing;                                 ///< The keyframe's timing function serialized (the animation's where it declares none) (owned).
+  char * easing;                                 ///< The keyframe's timing function serialized, with every digit of its numbers (the animation's where it declares none) (owned).
   size_t easing_length;
   bool has_range;                                ///< The keyframe is attached to a point of a named timeline range (`entry 20%`), after the keyframes that have an offset, in the order they are written.
   int range_name;                                ///< With `has_range`: a GMARK_CSS_Anim_Range_Name other than `NONE`.
