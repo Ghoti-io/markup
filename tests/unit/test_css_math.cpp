@@ -802,10 +802,11 @@ bool compute(const Family & f, double * out) {
 }
 
 /// The most units in the last place the library may be from the correctly rounded value, for each function: what was measured over the
-/// family (CSS_MATH_REPORT=1 prints it), and no more. The functions that are exact are held to exactly that; cos, asin, acos, atan2,
-/// log with a base and hypot of three are one unit off at their worst. A change that makes one of them worse than it is fails here.
+/// family (CSS_MATH_REPORT=1 prints it), and no more. The functions that are exact are held to exactly that; asin, acos, log with
+/// a base and hypot of three, where this library computes around the math library's call, are one unit off at their worst. A change
+/// that makes one of them worse than it is fails here.
 int64_t bound_of(const std::string & fn) {
-  if (fn == "cos" || fn == "asin" || fn == "acos" || fn == "atan2" || fn == "log2" || fn == "hypot3") return 1;
+  if (fn == "asin" || fn == "acos" || fn == "log2" || fn == "hypot3") return 1;
   return 0;
 }
 
