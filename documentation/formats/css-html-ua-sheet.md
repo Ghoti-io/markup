@@ -99,10 +99,13 @@ Not covered:
 
 * **gmark_css_compute_element()** computes from a caller's declaration source and element interface alone; it knows no pseudo-element and so no content slot.
 
-## The rule that is left out
+## What is left out
 
 The Standard makes the borders of a table with `rules` or `frame`, and of its cells, black. Chromium 159 and Firefox 162 both draw them in the color of the text, so the generator leaves that
 one rule out of the standard sheet, and refuses a source in which it is not there exactly once.
+
+The Standard gives `sub` and `sup` a `line-height` of `normal`. In both browsers they have the line height of the text around them, so the rule here is `sub, sup { font-size: smaller; }`.
+The generator refuses a source in which the rule reads otherwise.
 
 ## Rules the Standard states in prose
 

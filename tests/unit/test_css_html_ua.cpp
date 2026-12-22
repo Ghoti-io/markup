@@ -389,6 +389,25 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesMakesWhatTheDraftsSayAUserAgentsSheetHas)
 
 /* CSS Tables 3 has `thead, tfoot { break-inside: avoid }` in its sheet for every medium. On screen both browsers compute `auto`, and while printing Chromium 159 computes `avoid` (Firefox 162
    `auto`), so the sheet has it for print alone. The medium changes under a live document, and no sheet is compiled again for it. */
+/* The Standard's sheet says `sub, sup { line-height: normal; font-size: smaller; }`. In Chromium 159 and Firefox 162 a sub or sup has the line height of the text around it, so the rule here has the
+   font size alone. */
+TEST(CssHtmlUa, ASubscriptOrSuperscriptInheritsTheLineHeightAndHasASmallerFont) {
+  Cs m("<!DOCTYPE html><html><head><style>#d { font-size: 20px; line-height: 10px } #n { line-height: 1.5 } #a sub { line-height: normal }</style></head><body>"
+       "<div id=d>x<sub id=b>2</sub><sup id=p>2</sup></div><div id=n>x<sub id=c>2</sub></div><div id=a>x<sub id=e>2</sub></div><div>x<sup id=f>2</sup></div></body></html>");
+  GMARK_CSS_Sheet * standard = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, &standard, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#b", "line-height"), "10px");
+  EXPECT_EQ(m.value("#p", "line-height"), "10px");
+  EXPECT_NE(m.value("#c", "line-height"), "normal") << "a number is inherited as a number";
+  EXPECT_EQ(m.value("#e", "line-height"), "normal") << "the author's";
+  EXPECT_EQ(m.value("#f", "line-height"), "normal") << "the initial value, inherited";
+  EXPECT_NE(m.value("#b", "font-size"), "20px") << "font-size: smaller stays";
+  EXPECT_EQ(m.value("#b", "vertical-align"), "sub");
+  EXPECT_EQ(m.value("#p", "vertical-align"), "super");
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), standard, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(standard);
+}
+
 TEST(CssHtmlUa, TheHeaderAndFooterOfATableAvoidABreakInsideWhilePrintingUnlessTheAuthorSaysAuto) {
   Cs m("<!DOCTYPE html><html><head><style>#h2, #f2 { break-inside: auto }</style></head><body><table><thead id=h><tr><th>a</th></tr></thead><tbody id=b><tr id=r><td>x</td></tr></tbody>"
        "<tfoot id=f><tr><td>c</td></tr></tfoot></table><table><thead id=h2><tr><th>a</th></tr></thead><tfoot id=f2><tr><td>c</td></tr></tfoot></table></body></html>");

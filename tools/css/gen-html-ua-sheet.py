@@ -662,6 +662,17 @@ def without_black_borders(css):
     return css
 
 
+SUB_SUP = ("sub, sup { line-height: normal; font-size: smaller; }", "sub, sup { font-size: smaller; }")
+
+
+def without_sub_sup_line_height(css):
+    """The sheet without the `line-height: normal` of `sub` and `sup`: in both browsers they inherit the line height of the text around them."""
+    written, meant = SUB_SUP
+    if css.split("\n").count(written) != 1:
+        raise Refusal("the rule of sub and sup is not there once as it was read: %r" % written)
+    return css.replace(written, meant)
+
+
 def sheets(blocks, content_rules, text_state_rule):
     out = {}
     for c in CLASSES:
@@ -692,7 +703,7 @@ def sheets(blocks, content_rules, text_state_rule):
             out[c] = "\n".join(bodies), len(bodies)
         else:
             out[c] = NAMESPACE + "\n\n" + "\n".join(bodies), len(bodies)
-    out["standard"] = without_black_borders(out["standard"][0]), out["standard"][1]
+    out["standard"] = without_sub_sup_line_height(without_black_borders(out["standard"][0])), out["standard"][1]
     return out
 
 
@@ -805,6 +816,7 @@ def controls(source):
     expect("a th centering sentence that changed", lambda: render(commit, digest, blocks, text.replace("matches <code>th</code> elements that have a parent", "matches <code>td</code> elements that have a parent", 1)), "conditional rules were written from")
     expect("a Text state sentence that changed", lambda: render(commit, digest, blocks, text.replace("property to 'plaintext'.</p>", "property to 'isolate'.</p>", 1)), "Text state is not there")
     expect("a table of input keywords gone", lambda: render(commit, digest, blocks, text.replace('<table id="attr-input-type-keywords">', "<table>", 1)), "input type keywords")
+    expect("a rule of sub and sup that changed", lambda: render(commit, digest, extract(text.replace("sub, sup { line-height: normal;", "sub, sup { line-height: 1;", 1)), text), "sub and sup")
     expect("a rule of black borders that changed", lambda: render(commit, digest, extract(text.replace("border-color: black;", "border-color: gray;", 1)), text), "black borders")
     expect("no Rendering heading", lambda: extract(text.replace(SECTION_START, "<h2>", 1)), "exactly once")
 
