@@ -100,6 +100,7 @@ TEST(CssShapeCompute, EveryPropertyThatTakesABasicShapeRectComputesItToInset) {
       {"object-view-box", "none", "none"},
       {"shape-inside", "rect(1px 2px 3px 4px)", "inset(1px calc(100% - 2px) calc(100% - 3px) 4px)"},
       {"shape-inside", "xywh(1px 2px 3px 4px round 2px)", "inset(2px calc(100% - 4px) calc(100% - 6px) 1px round 2px)"},
+      {"shape-inside", "border-box inset(1em)", "inset(16px) border-box"},
       {"border-shape", "rect(10px auto 20px 30px)", "inset(10px 0% calc(100% - 20px) 30px)"},
       {"border-shape", "xywh(1px 2px 3px 4px) content-box", "inset(2px calc(100% - 4px) calc(100% - 6px) 1px) content-box"},
   });

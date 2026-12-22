@@ -306,6 +306,14 @@ TEST(CssHuntEquivalents, TheValueThatIsTheDefaultOrTheSameIsNotWritten) {
   EXPECT_EQ(P("shape-outside", "circle() margin-box"), "valid:circle()");
   EXPECT_EQ(P("shape-outside", "margin-box polygon(evenodd, 0px 0px, 1px 1px, 2px 0px)"), "valid:polygon(evenodd, 0px 0px, 1px 1px, 2px 0px)");
   EXPECT_EQ(P("shape-outside", "circle() content-box"), "valid:circle() content-box");
+  /* Shapes 2 writes the box of shape-inside as the word `shape-box`, its brackets lost: a box is one of <shape-box>, as in shape-outside, and none is left out */
+  EXPECT_EQ(P("shape-inside", "inset(0px) border-box"), "valid:inset(0px) border-box");
+  EXPECT_EQ(P("shape-inside", "half-border-box circle()"), "valid:circle() half-border-box");
+  EXPECT_EQ(P("shape-inside", "circle() margin-box"), "valid:circle() margin-box");
+  EXPECT_EQ(P("shape-inside", "content-box"), "valid:content-box");
+  EXPECT_EQ(P("shape-inside", "shape-box"), "invalid");
+  EXPECT_EQ(P("shape-inside", "circle() shape-box"), "invalid");
+  EXPECT_EQ(P("shape-inside", "outside-shape"), "valid:outside-shape");
   EXPECT_EQ(P("border-start-end-radius", "1dvh 1dvh"), "valid:1dvh");
   EXPECT_EQ(P("border-top-left-radius", "1px 1px"), "valid:1px");
   EXPECT_EQ(P("border-top-left-radius", "1px 2px"), "valid:1px 2px");
