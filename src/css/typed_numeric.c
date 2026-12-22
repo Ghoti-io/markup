@@ -87,6 +87,7 @@ void gmark_typed_release(GMARK_Typed_Value * value) {
   GMARK_Allocator a = value->alloc;
   gmark_allocator_free(&a, value->items);
   gmark_allocator_free(&a, value->text);
+  gmark_allocator_free(&a, value->exact);
   gmark_allocator_free(&a, value->property);
   gmark_allocator_free(&a, value->matrix);
   gmark_allocator_free(&a, value);
@@ -147,6 +148,25 @@ GMARK_CSS_Status gmark_typed_keyword_set_value(GMARK_Typed_Value * value, const 
   memcpy(copy, text, length);
   copy[length] = '\0';
   gmark_allocator_free(&value->alloc, value->text);
+  value->text = copy;
+  value->text_length = length;
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status typed_set_shown(GMARK_Typed_Value * value, const char * shown, size_t length) {
+  if (value->exact || (value->text_length == length && (!length || memcmp(value->text, shown, length) == 0))) {
+    return GMARK_CSS_OK;
+  }
+  char * copy = gmark_allocator_malloc(&value->alloc, length + 1);
+  if (!copy) {
+    return GMARK_CSS_E_OOM;
+  }
+  if (length) {
+    memcpy(copy, shown, length);
+  }
+  copy[length] = '\0';
+  value->exact = value->text;
+  value->exact_length = value->text_length;
   value->text = copy;
   value->text_length = length;
   return GMARK_CSS_OK;
@@ -1409,7 +1429,9 @@ GMARK_CSS_Status gmark_typed_to_string(const GMARK_Typed_Value * value, char ** 
     sb_identifier(&b, value->text, value->text_length);
   }
   else if (value->kind == GMARK_TYPED_STYLE || value->kind == GMARK_TYPED_IMAGE) {
-    sb_put(&b, value->text, value->text_length);
+    /* what is shown rounds its numbers; a declaration is made of the text with every digit */
+    const bool exact = value->exact && css_exact_numbers_active();
+    sb_put(&b, exact ? value->exact : value->text, exact ? value->exact_length : value->text_length);
   }
   else {
     serialize_node(value, false, false, &b);

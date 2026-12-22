@@ -37,6 +37,7 @@
 #include <string.h>
 
 #include "css_math_internal.h"
+#include "css_shorthand_internal.h"
 
 typedef struct {
   GMARK_Allocator alloc;
@@ -99,6 +100,40 @@ static bool put_number(obuf * b, double v) {
   char t[340];
   const size_t n = css_cssom_number(v, false, t);
   return put(b, t, n);
+}
+
+/// One operand of an anchor function.
+static bool put_operand(obuf * b, const mnode * n) {
+  char * text = NULL;
+  size_t len = 0;
+  const GMARK_CSS_Status st = css_math_node_text(n, &b->alloc, b->max, &text, &len);
+  if (st != GMARK_CSS_OK) {
+    b->status = st;
+    return false;
+  }
+  const bool ok = put(b, text, len);
+  gmark_allocator_free(&b->alloc, text);
+  return ok;
+}
+
+/// A leaf that is its text: a keyword, or a function that is not resolved. The text of an anchor function has the numbers that are shown, so an exact scope writes the function again from
+/// its parts (as mk_anchor() does; a fallback that is an anchor function too is a C call, which the budget of the parser bounds).
+static bool put_leaf_text(obuf * b, const mnode * n) {
+  const GMARK_CSS_Anchor_Function * a = n->anchor;
+  if (n->op != GMARK_CSS_MATH_UNRESOLVED || !a || !css_exact_numbers_active()) {
+    return put(b, n->text.data, n->text.length);
+  }
+  bool ok = puts_(b, a->is_size ? "anchor-size(" : "anchor(") && put(b, a->name.data, a->name.length);
+  bool any = a->name.length != 0;
+  const char * word = css_math_anchor_word(a);
+  if (a->side_calculation || word) {
+    ok = ok && (!any || puts_(b, " ")) && (a->side_calculation ? put_operand(b, a->side_calculation) : puts_(b, word));
+    any = true;
+  }
+  if (a->fallback) {
+    ok = ok && (!any || puts_(b, ", ")) && put_operand(b, a->fallback);
+  }
+  return ok && puts_(b, ")");
 }
 
 /// A numeric leaf: `12px`, `5%`, `3`, or when it is infinite or NaN `infinity * 1px`.
@@ -220,7 +255,7 @@ static bool start(obuf * b, sstack * st, const mnode * n, bool paren) {
   case GMARK_CSS_MATH_NUMBER: case GMARK_CSS_MATH_DIMENSION: case GMARK_CSS_MATH_PERCENT:
     return put_leaf(b, n, paren);
   case GMARK_CSS_MATH_SYMBOL: case GMARK_CSS_MATH_UNRESOLVED:
-    return put(b, n->text.data, n->text.length);
+    return put_leaf_text(b, n);
   default:
     break;
   }
@@ -396,7 +431,7 @@ static GMARK_CSS_Status serialize_ex(const GMARK_CSS_Math * math, const GMARK_Al
     ok = ok && puts_(&b, ")");
   }
   else if (root->op == GMARK_CSS_MATH_UNRESOLVED) {
-    ok = put(&b, root->text.data, root->text.length);
+    ok = put_leaf_text(&b, root);
   }
   else if (css_math_is_numeric(root) || root->op == GMARK_CSS_MATH_SYMBOL || root->op == GMARK_CSS_MATH_SUM || root->op == GMARK_CSS_MATH_PRODUCT ||
            root->op == GMARK_CSS_MATH_NEGATE || root->op == GMARK_CSS_MATH_INVERT) {
@@ -439,7 +474,15 @@ GMARK_CSS_Status gmark_css_math_serialize_buffer(const GMARK_CSS_Math * math, co
   }
   const GMARK_Allocator * a = options && options->allocator ? options->allocator : gmark_allocator_default();
   const size_t max = options && options->max_output_bytes ? options->max_output_bytes : (size_t)256 << 20;
-  return css_math_serialize_to(math, a, max, out, out_length);
+  const bool exact = options && options->numbers == GMARK_CSS_NUMBERS_EXACT;
+  if (exact) {
+    css_exact_numbers_enter();
+  }
+  const GMARK_CSS_Status st = css_math_serialize_to(math, a, max, out, out_length);
+  if (exact) {
+    css_exact_numbers_leave();
+  }
+  return st;
 }
 
 GMARK_CSS_Status gmark_css_math_serialize(const GMARK_CSS_Math * math, const GMARK_CSS_Serialize_Options * options,
@@ -457,4 +500,20 @@ GMARK_CSS_Status gmark_css_math_serialize(const GMARK_CSS_Math * math, const GMA
   const GMARK_Allocator * a = options && options->allocator ? options->allocator : gmark_allocator_default();
   gmark_allocator_free(a, buf);
   return wrote ? GMARK_CSS_OK : GMARK_CSS_E_WRITE;
+}
+
+GMARK_CSS_Status css_math_node_text(const mnode * n, const GMARK_Allocator * alloc, size_t max_bytes, char ** out, size_t * out_len) {
+  GMARK_CSS_Math m;
+  memset(&m, 0, sizeof m);
+  m.root = n;
+  m.type = n->type;
+  m.category = css_math_type_category(&n->type);
+  return serialize_ex(&m, alloc, max_bytes, css_math_is_numeric(n) || n->op == GMARK_CSS_MATH_UNRESOLVED, out, out_len);
+}
+
+GMARK_CSS_Status css_math_kept_text(const GMARK_CSS_Math * math, bool bare, const GMARK_Allocator * alloc, size_t max_bytes, char ** out, size_t * out_len) {
+  const unsigned depth = css_exact_numbers_suspend();
+  const GMARK_CSS_Status st = serialize_ex(math, alloc, max_bytes, bare, out, out_len);
+  css_exact_numbers_resume(depth);
+  return st;
 }

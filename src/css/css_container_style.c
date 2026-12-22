@@ -201,6 +201,7 @@ static GMARK_CSS_Status custom_equal(css_cq_ctx * cq, const GMARK_CSS_Computed_S
   }
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = &cq->c->alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char *ta = NULL, *tb = NULL;
   size_t la = 0, lb = 0;
   GMARK_CSS_Status st = gmark_css_custom_value_text(va, &so, &ta, &la);
@@ -252,6 +253,7 @@ static GMARK_CSS_Status prop_equal(css_cq_ctx * cq, const GMARK_CSS_Computed_Sty
   cq->assumed |= (uint16_t)(gmark_css_computed_assumed(a, p) | gmark_css_computed_assumed(b, p));
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = &cq->c->alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   text_buf ba = {&cq->c->alloc, NULL, 0, 0, false}, bb = {&cq->c->alloc, NULL, 0, 0, false};
   GMARK_Tree_Sink sa = {buf_write, &ba}, sb = {buf_write, &bb};
   GMARK_CSS_Status st = gmark_css_computed_serialize(a, p, &so, &sa);
@@ -412,6 +414,7 @@ GMARK_CSS_Status css_cq_substitute(css_cq_ctx * cq, const char * text, size_t le
   if (gmark_css_computed_custom_find(child, name, nlen, &cv)) {
     GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
     so.allocator = &cq->c->alloc;
+    so.numbers = GMARK_CSS_NUMBERS_EXACT;
     st = gmark_css_custom_value_text(cv, &so, out, out_length);
     *known = st == GMARK_CSS_OK;
   }
@@ -443,6 +446,7 @@ static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t 
     }
     GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
     so.allocator = &cq->c->alloc;
+    so.numbers = GMARK_CSS_NUMBERS_EXACT;
     char * t = NULL;
     size_t tl = 0;
     st = gmark_css_custom_value_text(cv, &so, &t, &tl);
@@ -466,6 +470,7 @@ static GMARK_CSS_Status read_operand(css_cq_ctx * cq, const char * text, size_t 
   if (gmark_css_computed_custom_find(child, carrier, carrier_length, &cv)) {
     GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
     so.allocator = &cq->c->alloc;
+    so.numbers = GMARK_CSS_NUMBERS_EXACT;
     char * t = NULL;
     size_t tl = 0;
     st = gmark_css_custom_value_text(cv, &so, &t, &tl);

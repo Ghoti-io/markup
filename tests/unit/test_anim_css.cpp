@@ -406,6 +406,17 @@ TEST(AnimCssSet, UpdateTimingTakesOverTheMembersItNamesAndNoOthers) {
   EXPECT_EQ(gmark_anim_css_set_update_timing(r.set, nullptr, id, &in, nullptr, 0), GMARK_ANIM_INVALID);
 }
 
+/* Two easings that are shown alike are two easings when they differ in a digit that is not shown: the animation takes the new one. */
+TEST(AnimCssSet, AnEasingIsComparedByItsNumbersAndNotByWhatIsShown) {
+  Rig r;
+  ASSERT_EQ(r.update("animation: a 1s cubic-bezier(0.12345611, 0, 1, 1)", 0), GMARK_CSS_OK);
+  ASSERT_EQ(r.update("animation: a 1s cubic-bezier(0.12345612, 0, 1, 1)", 0), GMARK_CSS_OK);
+  const GMARK_Anim_Css_Info i = r.info(0, 0);
+  EXPECT_EQ(std::string(i.easing.data, i.easing.length), "cubic-bezier(0.123456, 0, 1, 1)");
+  ASSERT_NE(i.timing.easing, nullptr);
+  EXPECT_EQ(i.timing.easing->x1, 0.12345612);
+}
+
 /* "Relevant animations": the effect is current or in effect. A running animation, one in its delay, and one that fills forwards are relevant; one that is over with no fill is not. */
 TEST(AnimCssSet, RelevanceIsCurrentOrInEffect) {
   Rig r;

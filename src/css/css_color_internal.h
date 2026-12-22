@@ -74,6 +74,13 @@ GMARK_CSS_Status css_color_serialize_opts_to(const GMARK_CSS_Color * color, cons
 GMARK_CSS_Status css_color_serialize_to(const GMARK_CSS_Color * color, const GMARK_Allocator * alloc, size_t max_bytes,
     char ** out, size_t * out_len);
 
+/// Whether an alpha is left out as 1. Both pinned browsers keep an alpha as a single-precision float, so one that is nearer to 1 than such a float can be is 1 (a mix of two opaque colors
+/// may be a rounding error below it), and one a little further off is written ` / 1`. In an exact scope only 1 is.
+bool css_color_alpha_is_one(double alpha);
+
+/// The text a value keeps of its color (GMARK_CSS_Value::text): what is shown, also when it is made in an exact scope. Where every digit is needed the color itself is written.
+GMARK_CSS_Status css_color_kept_text(const GMARK_CSS_Color * color, const GMARK_Allocator * alloc, size_t max_bytes, char ** out, size_t * out_len);
+
 /// A named color: its value as 0xRRGGBB and its canonical (lower case) spelling.
 bool css_color_named_lookup(const char * name, size_t length, uint32_t * rgb, const char ** canonical);
 /// The default palette color (light, or dark for a dark color scheme) of a system or deprecated system color given in lower case (see css_color_names.c): r, g, b in 0 to 255; false for any other word.

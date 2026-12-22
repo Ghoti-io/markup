@@ -315,6 +315,7 @@ GMARK_CSS_Status css_interp_repeatable(const GMARK_Allocator * alloc, css_blend_
     GMARK_CSS_Serialize_Options so;
     memset(&so, 0, sizeof so);
     so.allocator = alloc;
+    so.numbers = GMARK_CSS_NUMBERS_EXACT;
     return gmark_css_serialize_value_buffer(pick, &so, text, length);
   }
   *text = tb_take(&g.out, length);
@@ -398,6 +399,7 @@ GMARK_CSS_Status css_interp_tracks(const GMARK_Allocator * alloc, css_blend_op o
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   tracks ta = {alloc, NULL, NULL, 0, 0, NULL, false, false}, tb = {alloc, NULL, NULL, 0, 0, NULL, false, false};
   if (a->kind == GMARK_CSS_VAL_LIST && b->kind == GMARK_CSS_VAL_LIST) {
     tracks_walk(&ta, a, 0);

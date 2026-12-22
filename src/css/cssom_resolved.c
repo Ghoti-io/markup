@@ -134,7 +134,9 @@ static char * computed_text(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Pr
     return NULL;
   }
   char * out = NULL;
-  *status = gmark_css_serialize_value_buffer(root, NULL, &out, length);
+  GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;   /* the text is read again, not shown */
+  *status = gmark_css_serialize_value_buffer(root, &so, &out, length);
   return *status == GMARK_CSS_OK ? out : NULL;
 }
 
@@ -397,6 +399,7 @@ static GMARK_CSS_Status use_color_leaf(rctx * r, css_vb * vb, const GMARK_CSS_Va
   *out = *src;
   out->text.data = text;
   out->text.length = rl;
+  out->color = NULL;   /* the text is the value: the color is the computed one */
   out->flags &= ~(uint32_t)GMARK_CSS_VFLAG_COLOR_UNRESOLVED;
   *changed = true;
   return GMARK_CSS_OK;
@@ -1129,6 +1132,7 @@ static GMARK_CSS_Status resolve_one(rctx * r, const GMARK_CSS_Property_Info * in
 }
 
 /* ---- the block ------------------------------------------------------------------------------------------------------------------------------------- */
+
 
 GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_Computed_Style * style, GMARK_CSS_Declaration_Block ** out_block, uint8_t ** out_origins,
     size_t * out_norigins, char ** out_untimed_custom,

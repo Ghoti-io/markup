@@ -29,6 +29,7 @@
 #include "cssom_computed_internal.h"
 #include "cssom_internal.h"
 #include "typed_internal.h"
+#include "css_shorthand_internal.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -116,7 +117,9 @@ static GMARK_CSS_Status declared(GMARK_CSSOM_Decl * decl, const prop * p, char *
   *text = NULL;
   *length = 0;
   *present = false;
+  css_exact_numbers_enter();   /* a value is made from the text: it has the number that was declared, and not the digits that are shown */
   GMARK_CSS_Status st = gmark_cssom_decl_get_property_value(decl, p->name, p->length, text, length);
+  css_exact_numbers_leave();
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -238,6 +241,18 @@ static GMARK_CSS_Status reify_text(const prop * p, const GMARK_Allocator * alloc
   return gmark_typed_parse(allocator, p->registry, p->name, p->length, text, length, multiple, out, count);
 }
 
+/// A CSSStyleValue of the whole text declared() read: what it is shown as is the text the declaration shows.
+static GMARK_CSS_Status show_as_declared(GMARK_CSSOM_Decl * decl, const prop * p, GMARK_Typed_Value * value) {
+  char * shown = NULL;
+  size_t length = 0;
+  GMARK_CSS_Status st = gmark_cssom_decl_get_property_value(decl, p->name, p->length, &shown, &length);
+  if (st == GMARK_CSS_OK) {
+    st = typed_set_shown(value, shown, length);
+    gmark_cssom_buffer_free(p->a, shown);
+  }
+  return st;
+}
+
 GMARK_CSS_Status gmark_typed_map_get_all(const GMARK_Allocator * allocator, GMARK_CSSOM_Decl * decl, const char * property, size_t property_length, GMARK_Typed_Value *** out, size_t * count) {
   if (!out || !count) {
     return GMARK_CSS_E_INVALID;
@@ -268,6 +283,10 @@ GMARK_CSS_Status gmark_typed_map_get_all(const GMARK_Allocator * allocator, GMAR
       if (whole_list || is == AS_STYLE || is == AS_STYLE_SPECIFIED || (is == AS_STYLE_UNLESS_IDENT && (*count > 1 || first->kind != GMARK_TYPED_KEYWORD))) {
         st = as_style_value(allocator, &p, text, length, out, count);
       }
+    }
+    GMARK_Typed_Value * whole = st == GMARK_CSS_OK && *count == 1 && (*out)[0]->kind == GMARK_TYPED_STYLE ? (*out)[0] : NULL;
+    if (whole && !whole->exact && whole->text_length == length && memcmp(whole->text, text, length) == 0) {
+      st = show_as_declared(decl, &p, whole);
     }
     if (st != GMARK_CSS_OK) {
       gmark_typed_list_free(allocator, *out, *count);
@@ -399,7 +418,9 @@ static GMARK_CSS_Status internal_text(const prop * p, const GMARK_Typed_Map_Arg 
   const GMARK_Typed_Value * v = arg->value;
   char * s = NULL;
   size_t n = 0;
+  css_exact_numbers_enter();   /* a declaration is made of the text */
   GMARK_CSS_Status st = v->kind >= GMARK_TYPED_TRANSFORM && v->kind <= GMARK_TYPED_MATRIX ? typed_transform_serialize_decl(v, true, &s, &n) : gmark_typed_to_string(v, &s, &n);
+  css_exact_numbers_leave();
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -710,9 +731,19 @@ GMARK_CSS_Status gmark_typed_computed_get_all(const GMARK_Allocator * allocator,
       /* "every longhand" is in the map: a shorthand is a base CSSStyleValue of the text the declaration reads from the computed longhands */
       char * text = NULL;
       size_t length = 0;
+      css_exact_numbers_enter();   /* as in declared() */
       st = gmark_cssom_decl_get_property_value(decl, p.name, p.length, &text, &length);
+      css_exact_numbers_leave();
       if (st == GMARK_CSS_OK && length) {
         st = gmark_typed_parse(a, p.registry, p.name, p.length, text, length, true, out, count);
+        if (st == GMARK_CSS_OK && *count == 1 && (*out)[0]->kind == GMARK_TYPED_STYLE && !(*out)[0]->exact && (*out)[0]->text_length == length && memcmp((*out)[0]->text, text, length) == 0) {
+          st = show_as_declared(decl, &p, (*out)[0]);
+          if (st != GMARK_CSS_OK) {
+            gmark_typed_list_free(a, *out, *count);
+            *out = NULL;
+            *count = 0;
+          }
+        }
       }
       gmark_cssom_buffer_free(p.a, text);
     }
@@ -733,12 +764,21 @@ GMARK_CSS_Status gmark_typed_computed_get_all(const GMARK_Allocator * allocator,
           /* the text of the computed value, not of getComputedStyle()'s resolved value: `currentcolor` computes to itself (Color 4), where the resolved value is the used color */
           GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
           so.allocator = a;
+          so.numbers = GMARK_CSS_NUMBERS_EXACT;
           char * text = NULL;
           size_t length = 0;
           st = gmark_css_serialize_value_buffer(gmark_css_value_set_root(set), &so, &text, &length);
           if (st == GMARK_CSS_OK) {
             st = as_style_value(a, &p, text, length, out, count);
             gmark_css_serialize_buffer_free(&so, text);
+          }
+          if (st == GMARK_CSS_OK) {
+            so.numbers = GMARK_CSS_NUMBERS_SOURCE;
+            st = gmark_css_serialize_value_buffer(gmark_css_value_set_root(set), &so, &text, &length);
+            if (st == GMARK_CSS_OK) {
+              st = typed_set_shown((*out)[0], text, length);
+              gmark_css_serialize_buffer_free(&so, text);
+            }
           }
           if (st != GMARK_CSS_OK) {
             gmark_typed_list_free(a, *out, *count);

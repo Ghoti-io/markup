@@ -1164,14 +1164,23 @@ GMARK_CSS_Status gmark_cssom_decl_set_css_text(GMARK_CSSOM_Decl * decl, const ch
   css_block_delta diff;
   memset(&diff, 0, sizeof diff);
   bool have_diff = false;
+  /* what changed is asked of the values, with every digit, and not of the text that is shown, which `1.2345671px` and `1.2345674px` share */
+  tbuf now;
+  tb_init(&now, &core->alloc);
+  css_exact_numbers_enter();
   st = css_block_text(decl->block, &before);
+  if (st == GMARK_CSS_OK) {
+    st = css_block_text(neu, &now);
+  }
+  css_exact_numbers_leave();
   if (st == GMARK_CSS_OK) {
     st = css_block_text(neu, &after);
   }
   if (st == GMARK_CSS_OK && (before.len > core->config.max_output_bytes || after.len > core->config.max_output_bytes)) {
     st = GMARK_CSS_E_LIMIT_OUTPUT;
   }
-  const bool changed = st == GMARK_CSS_OK && (before.len != after.len || (after.len && memcmp(before.data, after.data, after.len) != 0));
+  const bool changed = st == GMARK_CSS_OK && (before.len != now.len || (now.len && memcmp(before.data, now.data, now.len) != 0));
+  tb_free(&now);
   if (st == GMARK_CSS_OK && changed) {
     st = css_block_diff(decl->block, neu, &diff);
     have_diff = st == GMARK_CSS_OK;

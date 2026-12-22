@@ -47,7 +47,8 @@
  *
  *   a status is OK, E_UNSUPPORTED, or a limit - never E_INTERNAL; **an allocation that fails is E_OOM**, with no style returned and nothing leaked or freed that the
  *   allocator did not make; a failed computation returns no style;
- *   a style computed twice from the same inputs dumps the same text and hashes the same, and the hash is the SHA-256 of the dump;
+ *   a style computed twice from the same inputs dumps the same text and hashes the same, and the hash is the SHA-256 of the dump
+ *   with every digit of its numbers (css_exact_numbers_enter());
  *   **the dump is one line a property**: the number of its line feeds is the number of properties the style iterates, plus the custom properties, plus two;
  *   **the order the entries are given in does not matter** (their keys are distinct): the entries reversed give the same dump;
  *   **an attribute and a declaration are one thing**: with the spellings that only attributes have off, `name="value"` and `style="name: value"` compute to the same
@@ -444,6 +445,12 @@ size_t count_lines(const std::string & s) {
   return n;
 }
 
+/* the library's internal functions, whose header is not C++ */
+extern "C" {
+GMARK_INTERNAL_API void css_exact_numbers_enter(void);
+GMARK_INTERNAL_API void css_exact_numbers_leave(void);
+}
+
 void check_dump(const GMARK_CSS_Computed_Style * s, const std::string & dump, const std::string & input) {
   size_t props = 0, cursor = 0;
   while (gmark_css_computed_next(s, &cursor, nullptr, nullptr)) {
@@ -453,9 +460,12 @@ void check_dump(const GMARK_CSS_Computed_Style * s, const std::string & dump, co
   if (count_lines(dump) != want) {
     fail("the dump is not one line a property", std::to_string(count_lines(dump)) + " lines, " + std::to_string(want) + " expected\n" + dump, input);
   }
+  css_exact_numbers_enter();
+  const std::string exact = dump_of(s, input);
+  css_exact_numbers_leave();
   unsigned char h[32], w[32];
-  if (gmark_css_computed_hash(s, h) != GMARK_CSS_OK || gsec_sha256(dump.data(), dump.size(), w) != GSEC_OK || std::memcmp(h, w, 32) != 0) {
-    fail("the hash of a style is not the SHA-256 of its dump", "", input);
+  if (gmark_css_computed_hash(s, h) != GMARK_CSS_OK || gsec_sha256(exact.data(), exact.size(), w) != GSEC_OK || std::memcmp(h, w, 32) != 0) {
+    fail("the hash of a style is not the SHA-256 of its exact dump", "", input);
   }
 }
 

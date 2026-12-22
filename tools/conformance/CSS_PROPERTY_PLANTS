@@ -8,7 +8,7 @@
 range-is-ignored	css_grammar_match.c	  return v >= g->lo && v <= g->hi;	  return true;
 unit-range-is-ignored	css_grammar_match.c	    return c >= g->lo && c <= g->hi;	    return true;
 keywords-are-case-sensitive	css_grammar_match.c	  return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;	  return c;
-alpha-is-dropped	css_color_serialize.c	    const double v = clamp01(a->value);\n    return v == 1.0 || (puts_(b, " / ") && put_num(b, v));	    return true;
+alpha-is-dropped	css_color_serialize.c	    const double v = clamp01(a->value);\n    return css_color_alpha_is_one(v) || (puts_(b, " / ") && put_num(b, v));	    return true;
 css-wide-keywords-are-not-recognized	css_property.c	  if (wide != GMARK_CSS_WIDE_NONE) {	  if (0) {
 substitution-syntax-is-not-checked	css_grammar_match.c	    if (status == GMARK_CSS_OK && syntax) {	    if (status == GMARK_CSS_OK) {
 calc-size-size-is-not-a-length	css_grammar_match.c	  mctx.keyword_count = allow_size ? 1 : 0;	  mctx.keyword_count = 0;

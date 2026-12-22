@@ -41,6 +41,9 @@
 
 #include "css_internal.h"
 #include "css_value_internal.h"
+#include "css_color_internal.h"
+#include "css_math_internal.h"
+#include "css_shorthand_internal.h"
 
 typedef struct {
   const GMARK_Tree_Sink * sink;
@@ -182,6 +185,20 @@ static bool is_param_function(const GMARK_CSS_Value * v) {
   return v->kind == GMARK_CSS_VAL_FUNCTION && !v->math && css_ascii_ieq(&v->text, "param");
 }
 
+/// The calculation or the color of a value written again with every digit of its numbers: the text the value keeps has those that are shown.
+static void put_exact(vwriter * w, const GMARK_CSS_Value * v) {
+  char * text = NULL;
+  size_t length = 0;
+  const GMARK_CSS_Status st = !v->math ? css_color_serialize_to(v->color, &w->alloc, w->max, &text, &length)
+                              : (v->flags & GMARK_CSS_VFLAG_MATH_BARE) ? css_math_serialize_bare_to(v->math, &w->alloc, w->max, &text, &length)
+                                                                      : css_math_serialize_to(v->math, &w->alloc, w->max, &text, &length);
+  take_status(w, st);
+  if (st == GMARK_CSS_OK) {
+    put(w, text, length);
+    gmark_allocator_free(&w->alloc, text);
+  }
+}
+
 /// What is written for `v` before its children; false if it has none to write after.
 static bool open_value(vwriter * w, const GMARK_CSS_Value * v) {
   switch (v->kind) {
@@ -249,8 +266,13 @@ static bool open_value(vwriter * w, const GMARK_CSS_Value * v) {
     return false;
   case GMARK_CSS_VAL_FUNCTION:
     if (v->math) {
-      /* a math function is written as its specified value is (the simplified calculation): that text is kept */
-      put(w, v->text.data, v->text.length);
+      /* a math function is written as its specified value is (the simplified calculation): that text is kept, with the numbers that are shown */
+      if (css_exact_numbers_active()) {
+        put_exact(w, v);
+      }
+      else {
+        put(w, v->text.data, v->text.length);
+      }
       return false;
     }
     if (is_param_function(v)) {
@@ -264,7 +286,12 @@ static bool open_value(vwriter * w, const GMARK_CSS_Value * v) {
     puts_(w, "(");
     return true;
   case GMARK_CSS_VAL_COLOR:
-    put(w, v->text.data, v->text.length);
+    if (v->color && css_exact_numbers_active()) {
+      put_exact(w, v);
+    }
+    else {
+      put(w, v->text.data, v->text.length);
+    }
     return false;
   case GMARK_CSS_VAL_BLOCK:
     put(w, v->text.data, v->text.length);
@@ -357,7 +384,7 @@ static void put_separator(vwriter * w, const GMARK_CSS_Value * parent, const GMA
   puts_(w, " ");
 }
 
-GMARK_CSS_Status gmark_css_serialize_value(const GMARK_CSS_Value * value, const GMARK_CSS_Serialize_Options * options,
+static GMARK_CSS_Status serialize_value(const GMARK_CSS_Value * value, const GMARK_CSS_Serialize_Options * options,
     const GMARK_Tree_Sink * sink) {
   if (!value || !sink || !sink->write) {
     return GMARK_CSS_E_INVALID;
@@ -427,6 +454,17 @@ GMARK_CSS_Status gmark_css_serialize_value(const GMARK_CSS_Value * value, const 
     return oom;
   }
   return w.status;
+}
+
+GMARK_CSS_Status gmark_css_serialize_value(const GMARK_CSS_Value * value, const GMARK_CSS_Serialize_Options * options,
+    const GMARK_Tree_Sink * sink) {
+  if (!options || options->numbers != GMARK_CSS_NUMBERS_EXACT) {
+    return serialize_value(value, options, sink);
+  }
+  css_exact_numbers_enter();
+  const GMARK_CSS_Status st = serialize_value(value, options, sink);
+  css_exact_numbers_leave();
+  return st;
 }
 
 typedef struct {

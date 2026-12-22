@@ -44,11 +44,12 @@
 
 #include "css_compute_internal.h"
 #include "css_internal.h"
+#include "css_shorthand_internal.h"
 #include "cssom_computed_internal.h"
 
 #define SVG_NS "http://www.w3.org/2000/svg"
 
-/// The longest spelling css_cssom_number() writes, with its NUL.
+/// Room for the longest spelling css_exact_number() writes, with its NUL.
 #define NUMBER_MAX 330
 
 typedef struct {
@@ -103,7 +104,7 @@ static void put_number(shape_ctx * c, double v) {
     v = (double)FLT_MAX;
   }
   char text[NUMBER_MAX];
-  const size_t length = css_cssom_number(v, false, text);
+  const size_t length = css_exact_number(v, text); /* a layout reads the path: no digit is dropped */
   put(c, " ", 1);
   put(c, text, length);
 }

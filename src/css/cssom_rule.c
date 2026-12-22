@@ -403,6 +403,7 @@ GMARK_CSS_Status css_rule_build_style(css_rule * r) {
       for (size_t i = 0; i < ndescs; i++) {
         gmark_allocator_free(&a, descs[i].name);
         gmark_allocator_free(&a, descs[i].text);
+        gmark_allocator_free(&a, descs[i].exact);
       }
       gmark_allocator_free(&a, descs);
     }

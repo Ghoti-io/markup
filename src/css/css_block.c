@@ -711,10 +711,12 @@ static GMARK_CSS_Status item_same(const GMARK_CSS_Declaration_Block * b, const b
   char *a = NULL, *c = NULL;
   size_t al = 0, cl = 0;
   const GMARK_Allocator * da = &b->alloc;
+  css_exact_numbers_enter();   /* two values are the same by what they are, not by the digits they are shown with */
   GMARK_CSS_Status st = css_item_text(b->registry, da, it->property, it->outcome, it->wide, it->set, &a, &al);
   if (st == GMARK_CSS_OK) {
     st = css_item_text(b->registry, da, it->property, outcome, wide, set, &c, &cl);
   }
+  css_exact_numbers_leave();
   if (st == GMARK_CSS_OK) {
     *same = al == cl && memcmp(a, c, al) == 0;
   }

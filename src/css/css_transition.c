@@ -1101,6 +1101,7 @@ static GMARK_CSS_Status value_text(const GMARK_CSS_Computed_Style * style, pkey 
     }
     GMARK_CSS_Serialize_Options co = gmark_css_serialize_options_default();
     co.allocator = a;
+    co.numbers = GMARK_CSS_NUMBERS_EXACT;
     *tainted = gmark_css_custom_value_tainted(cv);
     return gmark_css_custom_value_text(cv, &co, text, length);
   }
@@ -1110,6 +1111,7 @@ static GMARK_CSS_Status value_text(const GMARK_CSS_Computed_Style * style, pkey 
   }
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = a;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   return gmark_css_serialize_value_buffer(root, &so, text, length);
 }
 

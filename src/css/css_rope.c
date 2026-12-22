@@ -43,6 +43,8 @@ struct css_rope {
   css_rope * a;       ///< A concatenation's first half (owned), else NULL.
   css_rope * b;       ///< Its second half (owned).
   css_rope * link;    ///< The worklist of a release in progress.
+  char * exact;       ///< A leaf's text with every digit of its numbers (owned), when that is not `data`; else NULL.
+  size_t exact_length;
   uint64_t tokens;
   uint64_t bytes;
   size_t length;      ///< A leaf's bytes in `data`.
@@ -216,6 +218,7 @@ void css_rope_release(css_rope * r) {
     work = n->link;
     css_rope * kids[2] = {n->a, n->b};
     GMARK_Allocator a = n->alloc;
+    gmark_allocator_free(&a, n->exact);
     gmark_allocator_free(&a, n);
     for (int k = 0; k < 2; k++) {
       css_rope * c = kids[k];
@@ -225,6 +228,46 @@ void css_rope_release(css_rope * r) {
       }
     }
   }
+}
+
+bool css_rope_set_exact(css_rope * r, const char * text, size_t length) {
+  if (r->kind != KIND_LEAF || (r->length == length && (!length || memcmp(r->data, text, length) == 0))) {
+    return true;
+  }
+  char * copy = gmark_allocator_malloc(&r->alloc, length + 1);
+  if (!copy) {
+    return false;
+  }
+  memcpy(copy, text, length);
+  copy[length] = '\0';
+  r->exact = copy;
+  r->exact_length = length;
+  return true;
+}
+
+/// The leaf a rope is, or is a tainted form of; else NULL.
+static const css_rope * only_leaf(const css_rope * r) {
+  while (r && r->kind == KIND_CAT && !r->b) {
+    r = r->a;
+  }
+  return r && r->kind == KIND_LEAF ? r : NULL;
+}
+
+const char * css_rope_exact(const css_rope * r, size_t * length) {
+  const css_rope * leaf = only_leaf(r);
+  if (!leaf || !leaf->exact) {
+    return NULL;
+  }
+  *length = leaf->exact_length;
+  return leaf->exact;
+}
+
+css_rope * css_rope_as_shown(const GMARK_Allocator * alloc, css_rope * r) {
+  const css_rope * leaf = only_leaf(r);
+  if (!leaf || !leaf->exact) {
+    return css_rope_retain(r);
+  }
+  return css_rope_leaf(alloc, leaf->data, leaf->length, (css_tokclass)leaf->first, (css_tokclass)leaf->last, leaf->tokens, css_rope_has_taint(r));
 }
 
 uint64_t css_rope_tokens(const css_rope * r) {
@@ -497,5 +540,24 @@ GMARK_CSS_Status css_cv_count_tokens(const GMARK_Allocator * alloc, const GMARK_
   }
   gmark_allocator_free((GMARK_Allocator *)alloc, st);
   *tokens = total;
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_rope_flatten_exact(const GMARK_Allocator * alloc, const css_rope * r, size_t max_bytes, char ** out, size_t * length, size_t * work) {
+  size_t n = 0;
+  const char * exact = css_rope_exact(r, &n);
+  if (!exact) {
+    return css_rope_flatten(alloc, r, max_bytes, out, length, NULL, NULL, work);
+  }
+  if (n > max_bytes) {
+    return GMARK_CSS_E_LIMIT_OUTPUT;
+  }
+  char * copy = gmark_allocator_malloc((GMARK_Allocator *)alloc, n + 1);
+  if (!copy) {
+    return GMARK_CSS_E_OOM;
+  }
+  memcpy(copy, exact, n + 1);
+  *out = copy;
+  *length = n;
   return GMARK_CSS_OK;
 }

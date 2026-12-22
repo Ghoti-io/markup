@@ -26,6 +26,7 @@
  */
 
 #include "css_compute_internal.h"
+#include "css_shorthand_internal.h"
 
 #include <ghoti.io/security/sha256.h>
 #include <ghoti.io/markup/css/css_registry.h>
@@ -218,7 +219,9 @@ GMARK_CSS_Status gmark_css_computed_hash(const GMARK_CSS_Computed_Style * style,
   memset(&sink, 0, sizeof sink);
   sink.user = &h;
   sink.write = hash_write;
+  css_exact_numbers_enter();   /* two styles that differ in a digit the dump does not show have two hashes */
   const GMARK_CSS_Status st = dump_to(style, &sink, true);
+  css_exact_numbers_leave();
   if (st != GMARK_CSS_OK) {
     return st == GMARK_CSS_E_WRITE ? GMARK_CSS_E_INTERNAL : st;
   }
@@ -247,7 +250,9 @@ GMARK_CSS_Status css_style_version_hash(const GMARK_CSS_Computed_Style * style, 
   memset(&sink, 0, sizeof sink);
   sink.user = &h;
   sink.write = hash_write;
+  css_exact_numbers_enter();
   st = dump_to(style, &sink, false);
+  css_exact_numbers_leave();
   if (st != GMARK_CSS_OK) {
     return st == GMARK_CSS_E_WRITE ? GMARK_CSS_E_INTERNAL : st;
   }

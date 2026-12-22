@@ -188,18 +188,37 @@ static bool test_value(typed_test test, const char * arg, const GMARK_CSS_Value 
 
 /* ---- the actions ---------------------------------------------------------------------------------------------------------------------------------- */
 
+/// Give `*out`, made of the text of `v` with every digit of its numbers, the text it is shown as. On failure `*out` is released.
+static GMARK_CSS_Status show(const GMARK_Allocator * a, const GMARK_CSS_Value * v, GMARK_Typed_Value ** out) {
+  char * text = NULL;
+  size_t n = 0;
+  GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+  so.allocator = a;
+  GMARK_CSS_Status st = gmark_css_serialize_value_buffer(v, &so, &text, &n);
+  if (st == GMARK_CSS_OK) {
+    st = typed_set_shown(*out, text, n);
+    gmark_css_serialize_buffer_free(&so, text);
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_typed_release(*out);
+    *out = NULL;
+  }
+  return st;
+}
+
 static GMARK_CSS_Status style_value(const GMARK_Allocator * a, const char * property, size_t plen, const GMARK_CSS_Value * v, GMARK_Typed_Value ** out) {
   char * text = NULL;
   size_t n = 0;
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = a;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   const GMARK_CSS_Status st = gmark_css_serialize_value_buffer(v, &so, &text, &n);
   if (st != GMARK_CSS_OK) {
     return st;
   }
   const GMARK_CSS_Status made = gmark_typed_style_new(a, property, plen, text, n, out);
   gmark_css_serialize_buffer_free(&so, text);
-  return made;
+  return made == GMARK_CSS_OK ? show(a, v, out) : made;
 }
 
 bool typed_shorthand_is_style_value(const char * property, size_t length) {
@@ -250,13 +269,14 @@ static GMARK_CSS_Status image_value(const GMARK_Allocator * a, const GMARK_CSS_V
   size_t n = 0;
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = a;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   const GMARK_CSS_Status st = gmark_css_serialize_value_buffer(v, &so, &text, &n);
   if (st != GMARK_CSS_OK) {
     return st;
   }
   const GMARK_CSS_Status made = gmark_typed_image_new(a, text, n, out);
   gmark_css_serialize_buffer_free(&so, text);
-  return made;
+  return made == GMARK_CSS_OK ? show(a, v, out) : made;
 }
 
 /// "reify a numeric value".

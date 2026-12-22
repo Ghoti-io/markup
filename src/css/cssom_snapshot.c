@@ -50,6 +50,7 @@
 #include "cssom_doc_internal.h"
 #include "cssom_rule_internal.h"
 #include "cssom_typed.h"
+#include "css_shorthand_internal.h"
 
 #define CANON_UNKNOWN 0u
 #define CANON_YES 1u
@@ -284,7 +285,9 @@ static GMARK_CSS_Status reparse(snap_ctx * c, css_rule * r, GMARK_CSS_Rule_Sourc
   size_t length = 0;
   css_lost_list pending;
   css_lost_init(&pending, &core->alloc);
+  css_exact_numbers_enter();   /* the text is read again and not shown: a number the page gave keeps every digit */
   GMARK_CSS_Status st = css_rule_text_pending(r, &text, &length, &pending);
+  css_exact_numbers_leave();
   if (st != GMARK_CSS_OK) {
     css_lost_free(&pending);
     return st;

@@ -49,6 +49,7 @@
 #include "css_compute_internal.h"
 #include "css_exact.h"
 #include "css_substitute_internal.h"
+#include "css_shorthand_internal.h"
 
 typedef struct {
   const GMARK_CSS_Value * src;  ///< The node being walked.
@@ -223,7 +224,7 @@ static GMARK_CSS_Status leaf_url(cv_walk * w, const GMARK_CSS_Value * src, GMARK
 static GMARK_CSS_Status color_text(cv_walk * w, const GMARK_CSS_Color * c, GMARK_CSS_String * out) {
   char * buf = NULL;
   size_t len = 0;
-  GMARK_CSS_Status st = css_color_serialize_to(c, &w->st->cc->alloc, (size_t)1 << 20, &buf, &len);
+  GMARK_CSS_Status st = css_color_kept_text(c, &w->st->cc->alloc, (size_t)1 << 20, &buf, &len);
   if (st != GMARK_CSS_OK) {
     return css_st_fail(w->st, st, NULL, NULL);
   }
@@ -721,52 +722,37 @@ static const GMARK_CSS_Math_Node * mr_with_lo(const GMARK_CSS_Math_Node * n, dou
 
 static const GMARK_CSS_Math_Node * mr_tree(cv_walk * w, mrebuild * r, const GMARK_CSS_Math_Node * root);
 
-/// The text of a node as it is written inside an anchor function: a quantity or an anchor function alone, a calculation in its calc().
-static GMARK_CSS_Status mr_node_text(const GMARK_CSS_Math_Node * n, const GMARK_Allocator * alloc, char ** text, size_t * len) {
-  GMARK_CSS_Math m;
-  memset(&m, 0, sizeof m);
-  m.root = n;
-  m.type = n->type;
-  m.category = css_math_type_category(&n->type);
-  return css_math_is_numeric(n) || n->op == GMARK_CSS_MATH_UNRESOLVED ? css_math_serialize_bare_to(&m, alloc, (size_t)1 << 24, text, len)
-                                                                    : css_math_serialize_to(&m, alloc, (size_t)1 << 24, text, len);
-}
-
 /// An anchor function that stays for the layout, made again with what of it is computed: the fallback (`fallback`, the rebuilt operand, NULL when it has none) and the percentage of its side,
 /// with their lengths absolute as every computed length is.
 static const GMARK_CSS_Math_Node * mr_anchor(cv_walk * w, mrebuild * r, const GMARK_CSS_Math_Node * n, const GMARK_CSS_Math_Node * fallback) {
-  static const char * const sides[] = {"inside", "outside", "top", "left", "right", "bottom", "start", "end", "self-start", "self-end", "center"};
-  static const char * const sizes[] = {"width", "height", "block", "inline", "self-block", "self-inline"};
   const GMARK_Allocator * alloc = &w->st->cc->alloc;
   GMARK_CSS_Anchor_Function parts = *n->anchor;
   const char * word = NULL;
   char * side_text = NULL, * fallback_text = NULL;
   size_t word_len = 0, fallback_len = 0, side_len = 0;
   GMARK_CSS_Status status = GMARK_CSS_OK;
+  const unsigned depth = css_exact_numbers_suspend();   /* the text of the leaf is what is shown (put_leaf_text(), css_math_serialize.c) */
   if (parts.side_calculation) {
     const bool saw = r->mb.saw_percent; /* a percentage of the side is none of the property's */
     const GMARK_CSS_Math_Node * side = mr_tree(w, r, parts.side_calculation);
     r->mb.saw_percent = saw;
     if (!side) {
+      css_exact_numbers_resume(depth);
       return NULL;
     }
     parts.side_calculation = side;
     parts.side_percentage = side->op == GMARK_CSS_MATH_PERCENT ? side->value : gmath_nan("");
-    status = mr_node_text(side, alloc, &side_text, &side_len);
+    status = css_math_node_text(side, alloc, (size_t)1 << 24, &side_text, &side_len);
     word = side_text;
     word_len = side_len;
   }
-  else if (parts.side >= GMARK_CSS_ANCHOR_SIDE_INSIDE) {
-    word = sides[parts.side - GMARK_CSS_ANCHOR_SIDE_INSIDE];
-    word_len = strlen(word);
-  }
-  else if (parts.size != GMARK_CSS_ANCHOR_SIZE_OMITTED) {
-    word = sizes[parts.size - GMARK_CSS_ANCHOR_SIZE_WIDTH];
+  else if ((word = css_math_anchor_word(&parts)) != NULL) {
     word_len = strlen(word);
   }
   if (status == GMARK_CSS_OK && fallback) {
-    status = mr_node_text(fallback, alloc, &fallback_text, &fallback_len);
+    status = css_math_node_text(fallback, alloc, (size_t)1 << 24, &fallback_text, &fallback_len);
   }
+  css_exact_numbers_resume(depth);
   const GMARK_CSS_Math_Node * made = NULL;
   if (status == GMARK_CSS_OK) {
     made = mk_anchor(&r->mb, &parts, parts.name.data, parts.name.length, word, word_len, fallback_text, fallback_len, fallback);
@@ -1021,8 +1007,7 @@ static GMARK_CSS_Status leaf_math(cv_walk * w, const GMARK_CSS_Value * src, GMAR
   nm->node_count = r.mb.nodes;
   char * text = NULL;
   size_t tl = 0;
-  GMARK_CSS_Status status = (src->flags & GMARK_CSS_VFLAG_MATH_BARE) ? css_math_serialize_bare_to(nm, &alloc, (size_t)1 << 24, &text, &tl)
-                                                      : css_math_serialize_to(nm, &alloc, (size_t)1 << 24, &text, &tl);
+  GMARK_CSS_Status status = css_math_kept_text(nm, (src->flags & GMARK_CSS_VFLAG_MATH_BARE) != 0, &alloc, (size_t)1 << 24, &text, &tl);
   if (status != GMARK_CSS_OK) {
     return css_st_fail(st, status, NULL, NULL);
   }

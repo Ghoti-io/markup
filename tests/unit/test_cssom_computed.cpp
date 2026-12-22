@@ -488,6 +488,49 @@ TEST(CssomComputed, ACustomPropertyKeepsTheBlankThatSubstitutionLeavesAtAnEnd) {
   EXPECT_EQ(get(d.d, "--empty"), "");
 }
 
+/* A number is shown with fewer digits than it has, and nothing that is computed is computed from what is shown: here the digits that are not shown are the whole of the answer. */
+TEST(CssomComputed, WhatIsComputedKeepsTheDigitsThatAreNotShown) {
+  Cs m("<!DOCTYPE html><html><head><style id=s>"
+       "#a { font-size: 1px }"
+       "@property --w { syntax: '<length>'; inherits: true; initial-value: 0px }"
+       "#c { --w: 1.23456789px; text-indent: calc((var(--w) - 1px) * 1000000); --i: if(style(--w: 1.23456781px): wrong; style(--w: 1.23456789px): right) }"
+       "@container style(--w: 1.23456781px) { #d { color: red } }"
+       "@container style(--w: 1.23456789px) { #d { text-align: right } }"
+       "</style></head><body><p id=a>x</p><div id=c><p id=d>x</p></div></body></html>");
+  GMARK_CSS_Container_Interface ci;
+  ASSERT_EQ(gmark_cssom_document_container_interface(m.d(), &ci), GMARK_CSS_OK);
+  GMARK_CSS_Conditions_Options co = gmark_css_conditions_options_default();
+  co.element_interface = gmark_css_markup_interface(m.page->adapter);
+  co.container = &ci;
+  GMARK_CSS_Conditions * conditions = nullptr;
+  ASSERT_EQ(gmark_css_conditions_new(R(), &co, &conditions), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_document_set_conditions(m.d(), conditions, nullptr), GMARK_CSS_OK);
+  gmark_css_conditions_free(conditions);
+  EXPECT_EQ(m.value("#c", "--i"), "right");
+  EXPECT_NE(m.value("#d", "color"), "rgb(255, 0, 0)") << "two lengths that are shown alike are not the same length";
+  EXPECT_EQ(m.value("#d", "text-align"), "right");
+
+  /* Except where the specification says so. Properties and Values API 1, "Substitution via var()": a var() that references a registered custom property is replaced with "the token sequence
+     that would have been produced by serializing the computed value, and tokenizing the resulting string" */
+  const std::string shown = m.value("#c", "--w");
+  EXPECT_NE(shown, "1.23456789px") << "shown with the digits of any other value";
+
+  /* a rule changed by a script is read again from its text */
+  const GMARK_CSSOM_Rule_List * list = nullptr;
+  ASSERT_EQ(gmark_cssom_sheet_rules(m.sheet(m.el("#s")), &list), GMARK_CSS_OK);
+  Decl d = style_of(gmark_cssom_rule_list_at(list, 0));
+  ASSERT_NE(d.d, nullptr);
+  ASSERT_EQ(set(d.d, "text-indent", "calc((" + shown + " - 1px) * 1000000)").st, GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#c", "text-indent"), m.value("#a", "text-indent"));
+  ASSERT_EQ(set(d.d, "text-indent", "calc((1em - 10px) * 100000000)").st, GMARK_CSS_OK);
+  ASSERT_EQ(set(d.d, "font-size", "10.00000004px").st, GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#a", "text-indent"), "4px");
+  /* and a text that is shown alike is a change all the same */
+  const std::string text = "text-indent: calc((1em - 10px) * 100000000); font-size: 10.00000002px";
+  ASSERT_EQ(gmark_cssom_decl_set_css_text(d.d, text.data(), text.size(), nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#a", "text-indent"), "2px");
+}
+
 /* Anchor Positioning 1, "Resolution of anchor()" and "Resolution of anchor-size()": "An anchor() function is a resolvable anchor function only if all the following conditions are true:
    It's applied to an absolutely positioned box ... There is a target anchor element for the box it's used on, and the <anchor-name> value specified in the function. If any of these
    conditions are false, the anchor() function computes to its specified fallback value. If no fallback value is specified, it makes the declaration referencing it invalid at

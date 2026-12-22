@@ -34,6 +34,7 @@
 #include <string.h>
 
 #include "css_private_internal.h"
+#include "css_shorthand_internal.h"
 #include "css_substitute_internal.h"
 
 /* ---- a value ----------------------------------------------------------------------------------------- */
@@ -153,6 +154,9 @@ GMARK_CSS_Status gmark_css_custom_value_text(const GMARK_CSS_Custom_Value * v, c
   }
   const GMARK_Allocator * a = options && options->allocator ? options->allocator : gmark_allocator_default();
   const size_t max = options && options->max_output_bytes ? options->max_output_bytes : ((size_t)256 << 20);
+  if (options && options->numbers == GMARK_CSS_NUMBERS_EXACT) {
+    return css_rope_flatten_exact(a, v->rope, max, out, out_length, NULL);
+  }
   return css_rope_flatten(a, v->rope, max, out, out_length, NULL, NULL, NULL);
 }
 
@@ -273,7 +277,7 @@ GMARK_CSS_Status css_rope_from_list(const GMARK_Allocator * alloc, const GMARK_C
   return st;
 }
 
-GMARK_CSS_Status css_ereg_initial(css_state * st, const css_creg * creg, GMARK_CSS_Custom_Value ** out) {
+static GMARK_CSS_Status ereg_initial(css_state * st, const css_creg * creg, GMARK_CSS_Custom_Value ** out) {
   *out = NULL;
   if (!creg->has_initial) {
     return GMARK_CSS_OK;
@@ -325,6 +329,13 @@ GMARK_CSS_Status css_ereg_initial(css_state * st, const css_creg * creg, GMARK_C
   *out = css_cval_new(alloc, rope);
   css_rope_release(rope);
   return *out ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
+}
+
+GMARK_CSS_Status css_ereg_initial(css_state * st, const css_creg * creg, GMARK_CSS_Custom_Value ** out) {
+  css_exact_numbers_enter();   /* as in the computation of a style: the value is read again from text on the way */
+  const GMARK_CSS_Status status = ereg_initial(st, creg, out);
+  css_exact_numbers_leave();
+  return status;
 }
 
 struct css_regvals {
@@ -599,6 +610,11 @@ static GMARK_CSS_Status value_hash(const GMARK_CSS_Custom_Value * value, uint32_
   const GMARK_CSS_Status st = gmark_css_custom_value_write(value, &sink);
   if (st != GMARK_CSS_OK) {
     return st == GMARK_CSS_E_WRITE ? GMARK_CSS_E_INTERNAL : st;
+  }
+  size_t el = 0;
+  const char * exact = css_rope_exact(value->rope, &el);
+  if (exact && (gsec_sha256_update(&ctx, "", 1) != GSEC_OK || gsec_sha256_update(&ctx, exact, el) != GSEC_OK)) {
+    return GMARK_CSS_E_INTERNAL;   /* (after a zero byte, which no text of a value has) */
   }
   unsigned char hash[GSEC_SHA256_DIGEST_LEN];
   if (gsec_sha256_final(&ctx, hash) != GSEC_OK) {

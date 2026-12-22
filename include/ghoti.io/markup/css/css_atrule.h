@@ -219,6 +219,7 @@ typedef struct {
   GMARK_CSS_String text;             ///< The value as canonical text (always set).
   GMARK_CSS_Id declaration;          ///< The id of the declaration in the syntax tree.
   GMARK_CSS_Span span;
+  GMARK_CSS_String exact_text;       ///< `text` with every digit of its numbers (GMARK_CSS_NUMBERS_EXACT), for a caller that reads the value again; `text` rounds them. Always set.
 } GMARK_CSS_Atrule_Descriptor;
 
 /** @brief How many valid descriptors and declarations the rule holds, in the order written (a later one of a name replaces the earlier and takes its place at the end, as CSSOM's declaration block does). */

@@ -245,6 +245,7 @@ static char * value_text(const GMARK_Allocator * alloc, const GMARK_CSS_Value * 
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char * out = NULL;
   size_t n = 0;
   if (gmark_css_serialize_value_buffer(v, &so, &out, &n) != GMARK_CSS_OK) {
@@ -405,23 +406,29 @@ static const GMARK_CSS_Value * color_node(bctx * c, const GMARK_CSS_Value * a, c
   num_text(pa, sizeof pa, (1.0 - p) * 100.0);
   num_text(pb, sizeof pb, p * 100.0);
   const char * head = "color-mix(in oklab, ";
-  char * big = gmark_allocator_malloc(&c->vb.alloc, a->text.length + b->text.length + 160);
+  size_t la = 0, lb = 0;
+  char * ta = value_text(&c->vb.alloc, a, &la), * tb = value_text(&c->vb.alloc, b, &lb);
+  char * big = ta && tb ? gmark_allocator_malloc(&c->vb.alloc, la + lb + 160) : NULL;
   if (!big) {
+    free_text(&c->vb.alloc, ta);
+    free_text(&c->vb.alloc, tb);
     css_vb_fail(&c->vb, GMARK_CSS_E_OOM);
     return NULL;
   }
   size_t at = 0;
 #define PUT(s, n) (memcpy(big + at, (s), (n)), at += (n))
   PUT(head, strlen(head));
-  PUT(a->text.data, a->text.length);
+  PUT(ta, la);
   PUT(" ", 1);
   PUT(pa, strlen(pa));
   PUT("%, ", 3);
-  PUT(b->text.data, b->text.length);
+  PUT(tb, lb);
   PUT(" ", 1);
   PUT(pb, strlen(pb));
   PUT("%)", 2);
 #undef PUT
+  free_text(&c->vb.alloc, ta);
+  free_text(&c->vb.alloc, tb);
   GMARK_CSS_Value * v = text_node(c, big, at);
   gmark_allocator_free(&c->vb.alloc, big);
   return v;
@@ -806,6 +813,7 @@ static GMARK_CSS_Status finish(const GMARK_Allocator * alloc, const GMARK_CSS_Va
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   return gmark_css_serialize_value_buffer(v, &so, text, length);
 }
 
@@ -932,6 +940,7 @@ GMARK_CSS_Status css_interp_palette(const GMARK_Allocator * alloc, css_blend_op 
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char *ta = NULL, *tb = NULL;
   size_t na = 0, nb = 0;
   GMARK_CSS_Status st = gmark_css_serialize_value_buffer(a, &so, &ta, &na);
@@ -957,7 +966,7 @@ GMARK_CSS_Status css_interp_palette(const GMARK_Allocator * alloc, css_blend_op 
   }
   /* the percentages are written by the library's own number writer (no host printf: the text is the same on every host) */
   char pct_b[330], pct_a[330];
-  const size_t lb = css_cssom_number(p * 100.0, false, pct_b), la = css_cssom_number(100.0 - p * 100.0, false, pct_a);
+  const size_t lb = css_exact_number(p * 100.0, pct_b), la = css_exact_number(100.0 - p * 100.0, pct_a);
   static const char head[] = "palette-mix(in oklab, ";
   const size_t need = (sizeof head - 1) + na + 1 + la + 3 + nb + 1 + lb + 2;
   char * out = gmark_allocator_malloc(alloc, need + 1);

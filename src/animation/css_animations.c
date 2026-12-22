@@ -170,6 +170,21 @@ static GMARK_CSS_Easing * easing_clone(const GMARK_Allocator * a, const GMARK_CS
   return e;
 }
 
+/// Whether two easings of one serialization have the same numbers too: the serialization does not have every digit.
+static bool easing_same_numbers(const GMARK_CSS_Easing * a, const GMARK_CSS_Easing * b) {
+  if (!a || !b || a->kind != b->kind) {
+    return true;
+  }
+  if (a->kind == GMARK_CSS_EASING_CUBIC_BEZIER) {
+    return a->x1 == b->x1 && a->y1 == b->y1 && a->x2 == b->x2 && a->y2 == b->y2;
+  }
+  bool same = a->point_count == b->point_count;
+  for (size_t i = 0; same && i < a->point_count; i++) {
+    same = a->points[i].input == b->points[i].input && a->points[i].output == b->points[i].output;
+  }
+  return same;
+}
+
 /// The serialization of an easing (`linear` for none), owned.
 static char * easing_text(const GMARK_Allocator * a, const GMARK_CSS_Easing * e, size_t * length) {
   if (!e) {
@@ -453,14 +468,14 @@ static void plan_discard(const GMARK_Allocator * a, plan_t * p, size_t n) {
   }
 }
 
-/// Give a planned animation the easing of an effect, if its text differs from the one it has (or it has none): a clone and its text, both new.
+/// Give a planned animation the easing of an effect, if it differs from the one it has (or it has none): a clone and its text, both new.
 static GMARK_CSS_Status plan_easing(const GMARK_Allocator * a, plan_t * p, const GMARK_CSS_Easing * easing, bool have) {
   size_t len = 0;
   char * text = easing_text(a, easing, &len);
   if (!text) {
     return GMARK_CSS_E_OOM;
   }
-  if (have && len == p->c.letext && memcmp(text, p->c.etext, len) == 0) {
+  if (have && len == p->c.letext && memcmp(text, p->c.etext, len) == 0 && easing_same_numbers(easing, p->c.easing)) {
     gmark_allocator_free((GMARK_Allocator *)a, text);
     return GMARK_CSS_OK;
   }

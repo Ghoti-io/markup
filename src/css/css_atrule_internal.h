@@ -48,8 +48,10 @@ typedef struct {
   bool property;
   bool important;
   GMARK_CSS_Property_Value pv;
-  char * text;
+  char * text;       ///< The value as it is shown.
   size_t text_len;
+  char * exact;      ///< The value with every digit of its numbers, for what reads it again; `text` itself when that has them.
+  size_t exact_len;
   GMARK_CSS_Id decl;
   GMARK_CSS_Span span;
 } atrule_desc;

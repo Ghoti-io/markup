@@ -725,7 +725,8 @@ GMARK_API GMARK_CSS_Status gmark_css_computed_dump(const GMARK_CSS_Computed_Styl
 #define GMARK_CSS_COMPUTED_HASH_LENGTH 32u
 
 /**
- * @brief The SHA-256 of the text gmark_css_computed_dump() writes (through the security library), for a document dump that wants one number for a style.
+ * @brief The SHA-256 of the text gmark_css_computed_dump() writes, with every number in it exact (GMARK_CSS_NUMBERS_EXACT), so that two styles whose dumps differ only in digits that are
+ * not shown have two hashes (through the security library): for a document dump that wants one number for a style.
  * @param hash Receives GMARK_CSS_COMPUTED_HASH_LENGTH bytes. Not NULL.
  * @return OK, E_INVALID or E_OOM.
  */

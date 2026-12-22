@@ -64,6 +64,7 @@
 #include "css_style_range.h"
 #include "css_position_try_internal.h"
 #include "css_substitute_internal.h"
+#include "css_shorthand_internal.h"
 
 #define DEFAULT_MAX_TOKENS ((uint64_t)1048576)
 #define LIMIT_MAX_TOKENS ((uint64_t)1 << 40)
@@ -1203,6 +1204,15 @@ static void fn_finish(css_sub * sub, size_t fi, css_rope * r /* taken */, bool g
       css_rope_release(r);
       r = NULL;
       gi = true;
+    }
+  }
+  if (!gi && r) {
+    /* what a function is replaced by is the text of a value (registered_rope()): the digits that are not in it stay behind */
+    css_rope * shown = css_rope_as_shown(&sub->alloc, r);
+    css_rope_release(r);
+    r = shown;
+    if (!r) {
+      SUB_FAIL(sub, GMARK_CSS_E_OOM);
     }
   }
   f->out = r;
@@ -3583,20 +3593,40 @@ static GMARK_CSS_Status registered_text(css_sub * sub, const GMARK_CSS_Value * r
   return out->failed ? GMARK_CSS_E_OOM : GMARK_CSS_OK;
 }
 
+/// The rope of the computed value of a registered property. Properties and Values API 1, "Substitution via var()": it substitutes as the "token sequence that would have been produced by
+/// serializing the computed value, and tokenizing the resulting string", so its bytes are the text that is shown (Chromium does this; Firefox substitutes the number); the text with
+/// every digit goes with it, for a comparison and an animation, which are of the values.
+static GMARK_CSS_Status registered_rope(css_sub * sub, const GMARK_CSS_Value * root, bool tainted, css_rope ** out) {
+  dbuf shown, exact;
+  dbuf_init(&shown, &sub->alloc);
+  dbuf_init(&exact, &sub->alloc);
+  const unsigned depth = css_exact_numbers_suspend();
+  GMARK_CSS_Status status = registered_text(sub, root, &shown);
+  css_exact_numbers_enter();
+  if (status == GMARK_CSS_OK) {
+    status = registered_text(sub, root, &exact);
+  }
+  css_exact_numbers_resume(depth);
+  if (status == GMARK_CSS_OK) {
+    status = css_rope_from_text(&sub->alloc, shown.data ? shown.data : "", shown.len, tainted, out);
+  }
+  if (status == GMARK_CSS_OK && !css_rope_set_exact(*out, exact.data ? exact.data : "", exact.len)) {
+    css_rope_release(*out);
+    *out = NULL;
+    status = GMARK_CSS_E_OOM;
+  }
+  dbuf_free(&shown);
+  dbuf_free(&exact);
+  return status;
+}
+
 GMARK_CSS_Status css_registered_rope(css_state * st, const GMARK_Allocator * alloc, const GMARK_CSS_Value * root, bool tainted, css_rope ** out) {
   css_sub tmp;
   memset(&tmp, 0, sizeof tmp);
   tmp.st = st;
   tmp.cc = st->cc;
   tmp.alloc = *alloc;
-  dbuf rt;
-  dbuf_init(&rt, &tmp.alloc);
-  GMARK_CSS_Status status = registered_text(&tmp, root, &rt);
-  if (status == GMARK_CSS_OK) {
-    status = css_rope_from_text(alloc, rt.data ? rt.data : "", rt.len, tainted, out);
-  }
-  dbuf_free(&rt);
-  return status;
+  return registered_rope(&tmp, root, tainted, out);
 }
 
 /// Whether a matched value holds a <url>, or a function that takes one (`image-set()`, `src()` ...), anywhere in it. Walked with a stack of its own: a value nests as deep as
@@ -3711,13 +3741,7 @@ static GMARK_CSS_Status compute_typed(css_sub * sub, const css_creg * creg, cons
     if (st == GMARK_CSS_OK && !*cycle) {
       const GMARK_CSS_Value * root = computed ? gmark_css_value_set_root(computed) : NULL;
       if (root) {
-        dbuf rt;
-        dbuf_init(&rt, &sub->alloc);
-        st = registered_text(sub, root, &rt);
-        if (st == GMARK_CSS_OK) {
-          st = css_rope_from_text(&sub->alloc, rt.data ? rt.data : "", rt.len, tainted, out);
-        }
-        dbuf_free(&rt);
+        st = registered_rope(sub, root, tainted, out);
       }
       else {
         /* identifiers of the syntax (one, a list of them, alternatives): their canonical form, spaced as a computed value is */
@@ -3866,7 +3890,7 @@ static int range_operand(css_sub * sub, size_t fi, cleaf * leaf, unsigned i) {
       return STEP_DONE;
     }
     leaf->tainted = leaf->tainted || css_rope_has_taint(f->res[2].rope);
-    st = css_rope_flatten(&sub->alloc, f->res[2].rope, sub->max_bytes, &text, &tl, NULL, NULL, &sub->work);
+    st = css_rope_flatten_exact(&sub->alloc, f->res[2].rope, sub->max_bytes, &text, &tl, &sub->work);
     if (st == GMARK_CSS_E_LIMIT_OUTPUT) {
       leaf->dead = true;
       return STEP_DONE;
@@ -4010,10 +4034,10 @@ static int style_leaf(css_sub * sub, size_t fi, cleaf * leaf) {
   char *vt = NULL, *it = NULL;
   size_t vl = 0, il = 0;
   if (value) {
-    st = css_rope_flatten(&sub->alloc, value, sub->max_bytes, &vt, &vl, NULL, NULL, &sub->work);
+    st = css_rope_flatten_exact(&sub->alloc, value, sub->max_bytes, &vt, &vl, &sub->work);
   }
   if (st == GMARK_CSS_OK && initial) {
-    st = css_rope_flatten(&sub->alloc, initial, sub->max_bytes, &it, &il, NULL, NULL, &sub->work);
+    st = css_rope_flatten_exact(&sub->alloc, initial, sub->max_bytes, &it, &il, &sub->work);
   }
   if (st == GMARK_CSS_E_LIMIT_OUTPUT) {
     st = GMARK_CSS_OK;
@@ -4085,7 +4109,7 @@ static int style_leaf(css_sub * sub, size_t fi, cleaf * leaf) {
         else {
           char * ot = NULL;
           size_t ol = 0;
-          st = css_rope_flatten(&sub->alloc, other, sub->max_bytes, &ot, &ol, NULL, NULL, &sub->work);
+          st = css_rope_flatten_exact(&sub->alloc, other, sub->max_bytes, &ot, &ol, &sub->work);
           if (st == GMARK_CSS_OK) {
             bool same = false;
             st = same_tokens(sub, vt, vl, ot, ol, &same);
@@ -4105,7 +4129,7 @@ static int style_leaf(css_sub * sub, size_t fi, cleaf * leaf) {
         if (st == GMARK_CSS_OK && cr && !cycle) {
           char * ct = NULL;
           size_t cl = 0;
-          st = css_rope_flatten(&sub->alloc, cr, sub->max_bytes, &ct, &cl, NULL, NULL, &sub->work);
+          st = css_rope_flatten_exact(&sub->alloc, cr, sub->max_bytes, &ct, &cl, &sub->work);
           if (st == GMARK_CSS_OK) {
             bool same = false;
             st = same_tokens(sub, vt, vl, ct, cl, &same);

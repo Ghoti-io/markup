@@ -34,6 +34,7 @@
 
 #include "css_internal.h"
 #include "cssom_typed.h"
+#include "css_shorthand_internal.h"
 
 bool css_typed_kind(GMARK_CSSOM_Rule_Kind kind) {
   switch (kind) {
@@ -59,6 +60,7 @@ static void descs_free(css_core * core, css_desc * d, size_t n) {
   for (size_t i = 0; i < n; i++) {
     gmark_allocator_free(&a, d[i].name);
     gmark_allocator_free(&a, d[i].text);
+    gmark_allocator_free(&a, d[i].exact);
   }
   gmark_allocator_free(&a, d);
 }
@@ -83,7 +85,7 @@ const css_desc * css_typed_desc_find(const GMARK_CSSOM_Decl * decl, const char *
 }
 
 static GMARK_CSS_Status descs_push(css_core * core, css_desc ** list, size_t * n, size_t * cap, const char * name, size_t name_length, const char * text, size_t text_length,
-    bool important) {
+    const GMARK_CSS_String * exact, bool important) {
   if (*n == *cap) {
     const size_t ncap = *cap ? *cap * 2 : 4;
     GMARK_Allocator a = core->alloc;
@@ -97,14 +99,17 @@ static GMARK_CSS_Status descs_push(css_core * core, css_desc ** list, size_t * n
   css_desc * d = &(*list)[*n];
   d->name = css_core_dup(core, name, name_length);
   d->text = css_core_dup(core, text, text_length);
-  if (!d->name || !d->text) {
+  d->exact = css_core_dup(core, exact->data, exact->length);
+  if (!d->name || !d->text || !d->exact) {
     GMARK_Allocator a = core->alloc;
     gmark_allocator_free(&a, d->name);
     gmark_allocator_free(&a, d->text);
+    gmark_allocator_free(&a, d->exact);
     return GMARK_CSS_E_OOM;
   }
   d->name_length = name_length;
   d->text_length = text_length;
+  d->exact_length = exact->length;
   d->important = important;
   (*n)++;
   return GMARK_CSS_OK;
@@ -144,7 +149,7 @@ static GMARK_CSS_Status view_from_typed(css_core * core, const GMARK_CSS_Atrule 
     GMARK_CSS_Atrule_Descriptor d;
     gmark_css_atrule_descriptor_at(a, i, &d);
     if (!d.property) {
-      st = descs_push(core, &v->descs, &v->ndescs, &v->capdescs, d.name, d.name_length, d.text.data, d.text.length, d.important);
+      st = descs_push(core, &v->descs, &v->ndescs, &v->capdescs, d.name, d.name_length, d.text.data, d.text.length, &d.exact_text, d.important);
       continue;
     }
     /* a list of declarations is read as CSSOM's declaration block is: a later one of a property replaces the earlier in its place (a shorthand its longhands), and an important one is not
@@ -158,7 +163,7 @@ static GMARK_CSS_Status view_from_typed(css_core * core, const GMARK_CSS_Atrule 
     }
     GMARK_CSS_Property_Value pv;
     memset(&pv, 0, sizeof pv);
-    GMARK_CSS_Status add = gmark_css_parse_property_text(core->registry, d.name, d.name_length, d.text.data, d.text.length, &po, &pv);
+    GMARK_CSS_Status add = gmark_css_parse_property_text(core->registry, d.name, d.name_length, d.exact_text.data, d.exact_text.length, &po, &pv);
     if (add == GMARK_CSS_OK && pv.outcome != GMARK_CSS_PROP_RESULT_UNKNOWN && pv.outcome != GMARK_CSS_PROP_RESULT_INVALID) {
       if (d.name_length >= 2 && d.name[0] == '-' && d.name[1] == '-') {
         add = css_custom_name_ok(d.name, d.name_length) ? css_block_set_custom_ex(v->block, d.name, d.name_length, &pv, d.important, true, NULL) : GMARK_CSS_OK;
@@ -294,9 +299,10 @@ bool css_typed_idl_name(const char * attribute, size_t length, char * buf, size_
 /* ---- candidate text ------------------------------------------------------------------------------------------------------------------- */
 
 GMARK_CSS_Status css_typed_desc_text(const GMARK_CSSOM_Decl * decl, tbuf * out) {
+  const bool exact = css_exact_numbers_active();
   for (size_t i = 0; i < decl->ndescs; i++) {
     const css_desc * d = &decl->descs[i];
-    if ((out->len && !tb_puts(out, " ")) || !tb_put(out, d->name, d->name_length) || !tb_puts(out, ": ") || !tb_put(out, d->text, d->text_length) ||
+    if ((out->len && !tb_puts(out, " ")) || !tb_put(out, d->name, d->name_length) || !tb_puts(out, ": ") || !tb_put(out, exact ? d->exact : d->text, exact ? d->exact_length : d->text_length) ||
         !tb_puts(out, d->important ? " !important;" : ";")) {
       return GMARK_CSS_E_OOM;
     }
@@ -311,18 +317,20 @@ static bool same_view(css_core * core, GMARK_CSS_Declaration_Block * a, const cs
     return false;
   }
   for (size_t i = 0; i < na; i++) {
-    if (da[i].name_length != db[i].name_length || da[i].text_length != db[i].text_length || da[i].important != db[i].important || memcmp(da[i].name, db[i].name, da[i].name_length) ||
-        memcmp(da[i].text, db[i].text, da[i].text_length)) {
+    if (da[i].name_length != db[i].name_length || da[i].exact_length != db[i].exact_length || da[i].important != db[i].important || memcmp(da[i].name, db[i].name, da[i].name_length) ||
+        memcmp(da[i].exact, db[i].exact, da[i].exact_length)) {
       return false;
     }
   }
   tbuf x, y;
   tb_init(&x, &core->alloc);
   tb_init(&y, &core->alloc);
+  css_exact_numbers_enter();
   *st = css_block_text(a, &x);
   if (*st == GMARK_CSS_OK) {
     *st = css_block_text(b, &y);
   }
+  css_exact_numbers_leave();
   const bool same = *st == GMARK_CSS_OK && x.len == y.len && (x.len == 0 || memcmp(x.data, y.data, x.len) == 0);
   tb_free(&x);
   tb_free(&y);
@@ -381,10 +389,12 @@ GMARK_CSS_Status css_typed_commit_block(GMARK_CSSOM_Decl * decl, GMARK_CSS_Decla
   tb_init(&body, &core->alloc);
   css_lost_list lost;
   css_lost_init(&lost, &core->alloc);
+  css_exact_numbers_enter();   /* the rule is read again from this text */
   GMARK_CSS_Status st = css_block_text_pending(work, &body, &lost);
   if (st == GMARK_CSS_OK) {
     st = css_typed_desc_text(decl, &body);
   }
+  css_exact_numbers_leave();
   if (st == GMARK_CSS_OK && body.oom) {
     st = GMARK_CSS_E_OOM;
   }
@@ -433,13 +443,15 @@ GMARK_CSS_Status css_typed_set_descriptor(GMARK_CSSOM_Decl * decl, const char * 
   tb_init(&body, &core->alloc);
   css_lost_list lost;
   css_lost_init(&lost, &core->alloc);
+  css_exact_numbers_enter();   /* the rule is read again from this text */
   GMARK_CSS_Status st = css_block_text_pending(decl->block, &body, &lost);
+  css_exact_numbers_leave();
   bool placed = false;
   for (size_t i = 0; st == GMARK_CSS_OK && i < decl->ndescs; i++) {
     const css_desc * d = &decl->descs[i];
     const bool same = d->name_length == length && memcmp(d->name, lower, length) == 0;
     placed = placed || same;
-    if ((body.len && !tb_puts(&body, " ")) || !tb_put(&body, d->name, d->name_length) || !tb_puts(&body, ": ") || !tb_put(&body, same ? value : d->text, same ? value_length : d->text_length) ||
+    if ((body.len && !tb_puts(&body, " ")) || !tb_put(&body, d->name, d->name_length) || !tb_puts(&body, ": ") || !tb_put(&body, same ? value : d->exact, same ? value_length : d->exact_length) ||
         !tb_puts(&body, (same ? important : d->important) ? " !important;" : ";")) {
       st = GMARK_CSS_E_OOM;
     }
@@ -507,13 +519,15 @@ GMARK_CSS_Status css_typed_remove_descriptor(GMARK_CSSOM_Decl * decl, const char
   tb_init(&body, &core->alloc);
   css_lost_list lost;
   css_lost_init(&lost, &core->alloc);
+  css_exact_numbers_enter();   /* the rule is read again from this text */
   GMARK_CSS_Status st = css_block_text_pending(decl->block, &body, &lost);
+  css_exact_numbers_leave();
   for (size_t i = 0; st == GMARK_CSS_OK && i < decl->ndescs; i++) {
     const css_desc * d = &decl->descs[i];
     if (d->name_length == length && memcmp(d->name, lower, length) == 0) {
       continue;
     }
-    if ((body.len && !tb_puts(&body, " ")) || !tb_put(&body, d->name, d->name_length) || !tb_puts(&body, ": ") || !tb_put(&body, d->text, d->text_length) ||
+    if ((body.len && !tb_puts(&body, " ")) || !tb_put(&body, d->name, d->name_length) || !tb_puts(&body, ": ") || !tb_put(&body, d->exact, d->exact_length) ||
         !tb_puts(&body, d->important ? " !important;" : ";")) {
       st = GMARK_CSS_E_OOM;
     }
@@ -609,7 +623,9 @@ GMARK_CSS_Status css_typed_set_css_text(GMARK_CSSOM_Decl * decl, const char * te
     GMARK_CSS_Declaration_Block * parsed = NULL;
     st = block_of_text(core, rule, text, length, &parsed);
     if (st == GMARK_CSS_OK) {
+      css_exact_numbers_enter();   /* the rule is read again from this text */
       st = css_block_text(parsed, &canon);
+      css_exact_numbers_leave();
     }
     gmark_css_block_free(parsed);
     if (st == GMARK_CSS_OK && canon.oom) {

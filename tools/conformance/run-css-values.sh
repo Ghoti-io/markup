@@ -130,7 +130,7 @@ plant() {
 }
 plant sum-terms-are-not-sorted css_math_serialize.c 'if (n->kids\[i\]->op == GMARK_CSS_MATH_NUMBER) {' 'if (0) {'
 plant hsl-is-not-rounded css_color_serialize.c 'return gmath_floor(v + 0.5 + 1e-9);' 'return v;'
-plant alpha-one-is-written css_color_serialize.c 'return v == 1.0 || (puts_(b, " / ") \&\& put_num(b, v));' 'return puts_(b, " / ") \&\& put_num(b, v);'
+plant alpha-one-is-written css_color_serialize.c 'return css_color_alpha_is_one(v) || (puts_(b, " / ") \&\& put_num(b, v));' 'return puts_(b, " / ") \&\& put_num(b, v);'
 plant rgb-is-not-clamped css_color.c 'c->value = clamp_to(c->value, ch->lo, ch->hi);' '(void)0;'
 plant type-sum-is-unchecked css_math_simplify.c 'if (exps_equal(\&t1, \&t2)) {' 'if (1) {'
 plant pow-is-zero css_math_simplify.c 'return gmath_pow(A, B);' 'return 0.0;'

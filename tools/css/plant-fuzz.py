@@ -384,8 +384,8 @@ CUSTOM_PLANTS = {
                                                                  "reproducer-universal-registration-invalid-declaration.seed"),
     "cascade-takes-any-custom-name": ("css_cascade.c", "name[1] == '-' && !css_custom_name_ok(name, name_length)) {\n    /* a name written as text", "name[1] == '-' && 0) {\n    /* a name written as text",
                                       "reproducer-custom-name-with-a-space-7e867aea.seed"),
-    "rope-release-leaks-its-leaves": ("css_rope.c", "    css_rope * kids[2] = {n->a, n->b};\n    GMARK_Allocator a = n->alloc;\n    gmark_allocator_free(&a, n);\n",
-                                      "    css_rope * kids[2] = {n->a, n->b};\n    GMARK_Allocator a = n->alloc;\n    if (n->a) {\n      gmark_allocator_free(&a, n);\n    }\n",
+    "rope-release-leaks-its-leaves": ("css_rope.c", "    css_rope * kids[2] = {n->a, n->b};\n    GMARK_Allocator a = n->alloc;\n    gmark_allocator_free(&a, n->exact);\n    gmark_allocator_free(&a, n);\n",
+                                      "    css_rope * kids[2] = {n->a, n->b};\n    GMARK_Allocator a = n->alloc;\n    gmark_allocator_free(&a, n->exact);\n    if (n->a) {\n      gmark_allocator_free(&a, n);\n    }\n",
                                       "own-chain.seed"),
     # two edits: the budget of a join and the budget of a value that is complete (either alone is held by the other)
     "budget-lets-sixteen-times-through": ("css_substitute.c", ["  if (tokens > sub->max_tokens || bytes > sub->max_bytes) {\n    sub->limited++;",

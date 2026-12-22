@@ -316,7 +316,7 @@ static GMARK_CSS_Status write_body(css_rule * rule, map_view * v, const edit * e
   for (size_t i = 0; i < nd && st == GMARK_CSS_OK; i++) {
     GMARK_CSS_Atrule_Descriptor d;
     gmark_css_atrule_descriptor_at(v->atrule, i, &d);
-    if (!tb_put(out, d.name, d.name_length) || !tb_puts(out, ": ") || !tb_put(out, d.text.data, d.text.length) || !tb_puts(out, d.important ? " !important; " : "; ")) {
+    if (!tb_put(out, d.name, d.name_length) || !tb_puts(out, ": ") || !tb_put(out, d.exact_text.data, d.exact_text.length) || !tb_puts(out, d.important ? " !important; " : "; ")) {
       st = GMARK_CSS_E_OOM;
     }
   }

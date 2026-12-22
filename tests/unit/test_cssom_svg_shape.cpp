@@ -137,6 +137,11 @@ TEST(CssomSvgShape, ARectangle) {
   EXPECT_EQ(path_of("<rect id=p />", "#p { x: 1em; y: calc(10% + 2px); width: 2em; height: calc(50% - 1em) }", 400, 300), "M 16 32 H 48 V 166 H 16 V 32 Z");
 }
 
+/* a layout reads the path: what is written is the number and not the digits that are shown of one */
+TEST(CssomSvgShape, APathKeepsEveryDigitOfItsNumbers) {
+  EXPECT_EQ(path_of("<rect id=p x=1234.56789012 y=0.0000012345 width=1 height=1 />").substr(0, 28), "M 1234.56789012 0.0000012345");
+}
+
 TEST(CssomSvgShape, ACircleAndAnEllipseStartAtTheRightAndGoClockwise) {
   const char * circle = "M 140 60 A 40 40 0 0 1 100 100 A 40 40 0 0 1 60 60 A 40 40 0 0 1 100 20 A 40 40 0 0 1 140 60 Z";
   each({

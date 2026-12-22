@@ -39,6 +39,7 @@
 #include "css_fndef.h"
 #include "css_registry_internal.h"
 #include "css_readings.h"
+#include "css_shorthand_internal.h"
 
 #define DEF_DESCRIPTORS ((size_t)4096)
 #define DEF_CHILDREN ((size_t)65536)
@@ -273,6 +274,8 @@ static void fill_desc(const atrule_desc * d, GMARK_CSS_Atrule_Descriptor * out) 
   out->set = d->pv.set;
   out->text.data = d->text;
   out->text.length = d->text_len;
+  out->exact_text.data = d->exact ? d->exact : d->text;
+  out->exact_text.length = d->exact ? d->exact_len : d->text_len;
   out->declaration = d->decl;
   out->span = d->span;
 }
@@ -310,7 +313,7 @@ GMARK_CSS_Status css_atrule_tokens(const GMARK_CSS_Atrule * a, const char * name
   po.allocator = &a->alloc;
   GMARK_CSS_Result pr;
   memset(&pr, 0, sizeof pr);
-  const GMARK_CSS_Status st = gmark_css_parse_component_values(a->ds[i].text, a->ds[i].text_len, &po, tree, &pr);
+  const GMARK_CSS_Status st = gmark_css_parse_component_values(a->ds[i].exact ? a->ds[i].exact : a->ds[i].text, a->ds[i].exact ? a->ds[i].exact_len : a->ds[i].text_len, &po, tree, &pr);
   gmark_css_result_free(&pr);
   return st;
 }
@@ -1438,8 +1441,26 @@ static bool read_descriptor(ctx * c, const char * at_name, const GMARK_CSS_Decla
       return false;
     }
     ad.text = css_arena_strdup(&c->a->arena, buf, bl);
-    gmark_css_serialize_buffer_free(&so, buf);
     ad.text_len = bl;
+    char * every = NULL;
+    size_t el = 0;
+    if (ad.text) {
+      css_exact_numbers_enter();
+      ss = gmark_css_property_value_serialize_buffer(&ad.pv, &so, &every, &el);
+      css_exact_numbers_leave();
+      if (ss == GMARK_CSS_OK && (el != bl || memcmp(every, buf, bl) != 0)) {
+        ad.exact = css_arena_strdup(&c->a->arena, every, el);
+        ad.exact_len = el;
+        ss = ad.exact ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
+      }
+      gmark_css_serialize_buffer_free(&so, every);
+    }
+    gmark_css_serialize_buffer_free(&so, buf);
+    if (ss != GMARK_CSS_OK) {
+      gmark_css_property_value_free(&ad.pv);
+      fail(c, ss, &d->span, NULL);
+      return false;
+    }
   }
   else {
     ad.text = text_in_arena(c, d->value, d->value_count, &ad.text_len);
@@ -2703,6 +2724,16 @@ static void put_string(outp * o, const char * s, size_t n) {
   }
 }
 
+/// The value of a descriptor or declaration: as it is shown, or in an exact scope with every digit of its numbers.
+static void put_value(outp * o, const atrule_desc * d) {
+  if (d->exact && css_exact_numbers_active()) {
+    put(o, d->exact, d->exact_len);
+  }
+  else {
+    put(o, d->text, d->text_len);
+  }
+}
+
 /// `name: value;` joined by a single space, in order ("serialize a CSS declaration block").
 static void put_declarations(outp * o, const GMARK_CSS_Atrule * a) {
   for (size_t i = 0; i < a->nds; i++) {
@@ -2724,7 +2755,7 @@ static void put_declarations(outp * o, const GMARK_CSS_Atrule * a) {
       }
     }
     else {
-      put(o, a->ds[i].text, a->ds[i].text_len);
+      put_value(o, &a->ds[i]);
     }
     putz(o, a->ds[i].important ? " !important;" : ";");
   }
@@ -2747,7 +2778,7 @@ static void put_feature_values_rule(outp * o, const GMARK_CSS_Atrule * a) {
   const int di = css_atrule_find_index(a, "font-display", 12);
   if (di >= 0) {
     putz(o, " font-display: ");
-    put(o, a->ds[di].text, a->ds[di].text_len);
+    put_value(o, &a->ds[di]);
     putz(o, ";");
   }
   GMARK_CSS_Feature_Values * model = NULL;

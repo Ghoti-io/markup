@@ -35,6 +35,7 @@
 #include "css_readings.h"
 #include "css_registry_internal.h"
 #include "css_value_internal.h"
+#include "css_shorthand_internal.h"
 
 #define PROP_NAME_STACK 4096u
 
@@ -1206,7 +1207,7 @@ static GMARK_CSS_Status serialize_canonical(const GMARK_CSS_Property_Value * val
   return st;
 }
 
-GMARK_CSS_Status gmark_css_property_value_serialize(const GMARK_CSS_Property_Value * value, const GMARK_CSS_Serialize_Options * options,
+static GMARK_CSS_Status property_value_serialize(const GMARK_CSS_Property_Value * value, const GMARK_CSS_Serialize_Options * options,
     const GMARK_Tree_Sink * sink) {
   if (!value || !sink || !sink->write) {
     return GMARK_CSS_E_INVALID;
@@ -1241,6 +1242,17 @@ GMARK_CSS_Status gmark_css_property_value_serialize(const GMARK_CSS_Property_Val
   default:
     return GMARK_CSS_E_INVALID;
   }
+}
+
+GMARK_CSS_Status gmark_css_property_value_serialize(const GMARK_CSS_Property_Value * value, const GMARK_CSS_Serialize_Options * options,
+    const GMARK_Tree_Sink * sink) {
+  if (!options || options->numbers != GMARK_CSS_NUMBERS_EXACT) {
+    return property_value_serialize(value, options, sink);
+  }
+  css_exact_numbers_enter();   /* the canonical form is made from the text: no digit is dropped there either */
+  const GMARK_CSS_Status st = property_value_serialize(value, options, sink);
+  css_exact_numbers_leave();
+  return st;
 }
 
 GMARK_CSS_Status gmark_css_property_value_serialize_buffer(const GMARK_CSS_Property_Value * value,

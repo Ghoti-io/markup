@@ -249,6 +249,7 @@ GMARK_CSS_Status gmark_css_counter_style_from_symbols(const GMARK_CSS_Value * va
       else {
         GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
         so.allocator = al;
+        so.numbers = GMARK_CSS_NUMBERS_EXACT;   /* a layout reads the image */
         char * buf = NULL;
         size_t length = 0;
         symbols[i].image = true;

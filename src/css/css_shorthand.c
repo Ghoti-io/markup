@@ -250,7 +250,9 @@ static bool exact_leaf(tbuf * b, const GMARK_CSS_Value * v) {
   }
   char * s = NULL;
   size_t n = 0;
-  if (gmark_css_serialize_value_buffer(v, NULL, &s, &n) != GMARK_CSS_OK) {
+  GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
+  if (gmark_css_serialize_value_buffer(v, &so, &s, &n) != GMARK_CSS_OK) {
     b->oom = true;
     return false;
   }

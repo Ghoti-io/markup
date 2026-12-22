@@ -49,6 +49,7 @@
 #include "css_compute_internal.h"
 #include "css_creg.h"
 #include "css_pseudo_apply.h"
+#include "css_shorthand_internal.h"
 #include "css_substitute_internal.h"
 
 /// The iteration count of `infinite`, made by arithmetic on a volatile zero as the rest of the library does (no <math.h>).
@@ -352,7 +353,7 @@ typedef struct {
   bool has_range;           ///< Attached to a named timeline range (`range_name`, `range_percent`): `offset` is where the timeline puts it, NaN until placed.
   int range_name;
   double range_percent;
-  char * easing;            ///< The easing function the keyframes of the group have, serialized (the effect's when they declare none).
+  char * easing;            ///< The easing function the keyframes of the group have, as easing_key() writes it (the effect's when they declare none).
   size_t easing_length;
   int comp;                 ///< The composite operation they declare, -1 for none.
   int effective;            ///< The one they have: the declared, or the effect's.
@@ -360,14 +361,26 @@ typedef struct {
   size_t n;
 } group;
 
-static char * easing_key(sampler * s, const GMARK_CSS_Easing * easing, size_t * length) {
+/// The easing function as it is shown (`exact` false), or with every digit of its numbers, to compare it with another.
+static char * easing_written(sampler * s, const GMARK_CSS_Easing * easing, bool exact, size_t * length) {
   char * text = NULL;
   size_t n = 0;
-  if (gmark_css_easing_serialize_buffer(easing, &s->al, &text, &n) != GMARK_CSS_OK) {
+  if (exact) {
+    css_exact_numbers_enter();
+  }
+  const GMARK_CSS_Status st = gmark_css_easing_serialize_buffer(easing, &s->al, &text, &n);
+  if (exact) {
+    css_exact_numbers_leave();
+  }
+  if (st != GMARK_CSS_OK) {
     return NULL;
   }
   *length = n;
   return text;
+}
+
+static char * easing_key(sampler * s, const GMARK_CSS_Easing * easing, size_t * length) {
+  return easing_written(s, easing, true, length);
 }
 
 /// The timeline an effect is on, as far as the keyframes that are attached to its named ranges need it ("Named Timeline Range Keyframe Selectors"): the measured timeline and where the animation's attachment range
@@ -858,6 +871,7 @@ static GMARK_CSS_Status val_of_style(sampler * s, const GMARK_CSS_Computed_Style
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = &s->al;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   GMARK_CSS_Status st = gmark_css_custom_value_text(cv, &so, &text, &n);
   if (st != GMARK_CSS_OK) {
     return st;
@@ -986,6 +1000,7 @@ static GMARK_CSS_Status pad_filter_lists(sampler * s, const key * k, val * a, va
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = &s->al;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char * head = NULL;
   size_t nh = 0;
   GMARK_CSS_Status st = ns ? gmark_css_serialize_value_buffer(short_root, &so, &head, &nh) : GMARK_CSS_OK;
@@ -1186,6 +1201,7 @@ static GMARK_CSS_Status combine_values(sampler * s, const key * k, css_blend_op 
     GMARK_CSS_Serialize_Options so;
     memset(&so, 0, sizeof so);
     so.allocator = &s->al;
+    so.numbers = GMARK_CSS_NUMBERS_EXACT;
     char *ta = NULL, *tb = NULL;
     size_t na = 0, nb = 0;
     st = gmark_css_serialize_value_buffer(ra, &so, &ta, &na);
@@ -1310,6 +1326,7 @@ static GMARK_CSS_Status val_ensure_text(sampler * s, val * v) {
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = &s->al;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char * text = NULL;
   size_t n = 0;
   GMARK_CSS_Status st = gmark_css_serialize_value_buffer(root, &so, &text, &n);
@@ -2049,7 +2066,7 @@ static GMARK_CSS_Status run_probe(sampler * s, GMARK_CSS_Keyframes_Probe * pr, c
           gmark_allocator_free(al, props);
           continue;   /* a keyframe with no animatable property (only a timing function, or non-animatable properties, or nothing) is not a keyframe of the effect */
         }
-        char * et = st == GMARK_CSS_OK ? easing_key(s, e.ease[idx] ? e.ease[idx] : ef.easing, &k->easing_length) : NULL;
+        char * et = st == GMARK_CSS_OK ? easing_written(s, e.ease[idx] ? e.ease[idx] : ef.easing, false, &k->easing_length) : NULL;
         if (st == GMARK_CSS_OK && !et) {
           st = GMARK_CSS_E_OOM;
         }
@@ -2089,8 +2106,9 @@ static GMARK_CSS_Status run_probe(sampler * s, GMARK_CSS_Keyframes_Probe * pr, c
           continue;   /* "If initial keyframe's keyframe values is not empty, prepend it": it is empty */
         }
         k->offset = initial ? 0.0 : 1.0;
-        k->easing = dup_text(al, def, def_len);
-        k->easing_length = def_len;
+        char * et = easing_written(s, ef.easing, false, &k->easing_length);
+        k->easing = et ? dup_text(al, et, k->easing_length) : NULL;
+        gmark_allocator_free(&s->al, et);
         k->composite = (int)ef.composite;
         if (!k->easing && st == GMARK_CSS_OK) {
           st = GMARK_CSS_E_OOM;

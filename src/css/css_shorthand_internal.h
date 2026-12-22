@@ -23,7 +23,7 @@
  * @file
  *
  * What the shorthand files share: the declaration block, the text buffer, the exact writing of a typed value (every number as the shortest
- * digits that read back, not CSSOM's six decimals, because a longhand made from a shorthand's text must keep what was written), and the
+ * digits that read back, not the six CSSOM's text shows, because a longhand made from a shorthand's text must keep what was written), and the
  * parse of a longhand's text. Private.
  */
 
@@ -72,12 +72,16 @@ bool css_exact_text(tbuf * b, const GMARK_CSS_Value * v);
 /// A number written exactly (at least 64 bytes of `out`); returns the length.
 size_t css_exact_number(double v, char * out);
 
-/// An exact scope: while one is open on the calling thread, css_cssom_number() writes the shortest digits that read back to the same value (no limit of six decimals; an exponent for a value
+/// An exact scope: while one is open on the calling thread, css_cssom_number() writes the shortest digits that read back to the same value (nothing is rounded; an exponent for a value
 /// below 1e-6 or from 1e21), and the canonical rewriting of a percentage as a number (css_property_canon.c) rounds nothing. It is the text a value is *kept* in (the cascade's reading of
-/// an element's inline declaration, cssom_inline.c) and not the text CSSOM shows (`cssText`, the `style` attribute), which is of six decimals. Scopes nest; every enter has a leave.
+/// an element's inline declaration, cssom_inline.c) and not the text CSSOM shows (`cssText`, the `style` attribute). Scopes nest; every enter has a leave.
 GMARK_INTERNAL_API void css_exact_numbers_enter(void);
 GMARK_INTERNAL_API void css_exact_numbers_leave(void);
 GMARK_INTERNAL_API bool css_exact_numbers_active(void);
+
+/// Leave every scope that is open, for a text inside of one that is shown after all; the value returned is given to css_exact_numbers_resume().
+unsigned css_exact_numbers_suspend(void);
+void css_exact_numbers_resume(unsigned depth);
 
 /// The class row of a property in the generated table (css_compute.c), following an override to the property of the same name in the pin.
 const css_tbl_compute * css_compute_row(const GMARK_CSS_Registry * registry, GMARK_CSS_Property_Id id, GMARK_CSS_Property_Id * generated_id);

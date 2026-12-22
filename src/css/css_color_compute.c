@@ -862,7 +862,7 @@ size_t css_color_value_text(const css_cc_value * v, char * out, css_cs * written
     }
     put_channel(&b, c.c[i] * scale[i], c.none[i], suffix[i]);
   }
-  if (c.none[3] || c.alpha != 1.0) {
+  if (c.none[3] || !css_color_alpha_is_one(c.alpha)) {
     put_str(&b, " / ");
     put_channel(&b, c.alpha, c.none[3], NULL);
   }

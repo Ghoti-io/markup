@@ -45,9 +45,14 @@ struct GMARK_Typed_Value {
   bool from_cssom;                   ///< A value reified from a declaration, not made by a constructor: it serializes as the CSSOM writes its value where the draft's constructor rules differ.
   double * matrix;                   ///< A `CSSMatrixComponent`: sixteen numbers in DOMMatrix order.
   size_t text_length;
+  char * exact;                      ///< A plain CSSStyleValue or an image: the text with every digit of its numbers, which a declaration made of it is read from; NULL when `text` has them.
+  size_t exact_length;
   GMARK_Typed_Value ** items;        ///< The operands of a math value.
   size_t count;
 };
+
+/// Give a value made of text with every digit (`text`) the text it is shown as; the first is kept as `exact`. Nothing happens when they are the same.
+GMARK_INTERNAL_API GMARK_CSS_Status typed_set_shown(GMARK_Typed_Value * value, const char * shown, size_t length);
 
 /// "Rectify a numberish value": a retained numeric value (a number is a unit value `number`); GMARK_CSS_E_TYPE_ERROR for a value that is not numeric (typed_numeric.c).
 GMARK_INTERNAL_API GMARK_CSS_Status typed_rectify(const GMARK_Allocator * allocator, const GMARK_Typed_Numberish * n, GMARK_Typed_Value ** out);

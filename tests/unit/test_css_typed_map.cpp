@@ -182,6 +182,24 @@ TEST(TypedMap, Get) {
   EXPECT_EQ(k.get("display"), "CSSKeywordValue(inherit)");
 }
 
+/* The value of a declaration is the number it was given; the digits CSSOM shows are for its text only. A value that is text (a shorthand's, an image's) shows those digits, and is still the
+   declaration's value when it is set on another element. */
+TEST(TypedMap, AValueHasTheNumberThatWasDeclaredAndNotTheDigitsThatAreShown) {
+  Map m("width: 1.23456789px; margin: 1.23456789px 2px");
+  EXPECT_EQ(m.get("width"), "CSSUnitValue(1.23456789px)");
+  const std::string shown = cot::get(m.decl.d, "margin");
+  EXPECT_NE(shown, "1.23456789px 2px");
+  EXPECT_EQ(m.get("margin"), "CSSStyleValue(" + shown + ")");
+  V v = nullptr;
+  ASSERT_EQ(gmark_typed_map_get(nullptr, m.decl.d, "margin", 6, &v), GMARK_CSS_OK);
+  Hold hold;
+  Map to;
+  ASSERT_EQ(set(to, "margin", {value(hold(v))}), "ok");
+  EXPECT_EQ(to.get("margin-top"), "CSSUnitValue(1.23456789px)");
+  ASSERT_EQ(set(to, "width", {value(hold(px(9.87654321)))}), "ok");
+  EXPECT_EQ(to.get("width"), "CSSUnitValue(9.87654321px)");
+}
+
 TEST(TypedMap, GetAllAndHas) {
   Map w("width: 10px; --foo: auto; transition-duration: 1s, 2s");
   EXPECT_EQ(w.all("transition-duration"), "[CSSUnitValue(1s), CSSUnitValue(2s)]");

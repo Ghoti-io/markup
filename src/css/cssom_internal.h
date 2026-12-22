@@ -336,6 +336,8 @@ typedef struct {
   size_t name_length;
   char * text;
   size_t text_length;
+  char * exact;        ///< The value with every digit of its numbers, which the rule is read again from (`text` is what is shown).
+  size_t exact_length;
   bool important;
 } css_desc;
 

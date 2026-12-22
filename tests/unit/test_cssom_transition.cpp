@@ -1220,6 +1220,19 @@ TEST(CssomTransition, AnInlineDeclarationKeepsTheNumbersItWasGivenForTheStyleItI
   EXPECT_NE(std::string(attr.value, attr.value_length).find("cubic-bezier(0, 1.833333, 1, 1.833333)"), std::string::npos) << "and so is the attribute";
 }
 
+/* Two values are the same when the numbers are, and not when their text is: both browsers start a transition between two lengths that are shown with the same digits. */
+TEST(CssomTransition, ATransitionStartsBetweenTwoNumbersThatAreShownAlike) {
+  Tr t(page("#t { transition: text-indent 1s linear; font-size: 10px; text-indent: 1.23456781px } #t.on { text-indent: 1.23456789px }"));
+  t.at(0);
+  t.flush("#t");
+  t.set_class("#t", "on");
+  t.flush("#t");
+  GMARK_CSSOM_Transition_Events * ev = nullptr;
+  ASSERT_EQ(gmark_cssom_transition_tracker_events(t.tracker, &ev), GMARK_CSS_OK);
+  EXPECT_GT(gmark_cssom_transition_events_count(ev), 0u);
+  gmark_cssom_transition_events_free(ev);
+}
+
 /* A page of nested and sibling elements with everything an event deals with: inherited transitions, a starting style, an animation, `display: none`, generated pseudo-elements, a list item, a
    `details`. */
 const char * kMany =

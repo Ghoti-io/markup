@@ -1166,7 +1166,7 @@ static GMARK_CSS_Status said_base(css_core * core, css_cmps * cs, const GMARK_CS
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = &core->alloc;
-  so.numbers = GMARK_CSS_NUMBERS_CSSOM;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   GMARK_CSS_Status st = GMARK_CSS_OK;
   for (size_t i = 0; st == GMARK_CSS_OK && i < sizeof names / sizeof *names; i++) {
     const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(registry, names[i], strlen(names[i]));

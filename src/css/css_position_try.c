@@ -249,7 +249,7 @@ static void put_anchor_side(try_buf * b, const move * m, const char * w, size_t 
       v = scale > 0 ? v / scale : v;
       v = w[0] == '-' ? -v : v;
       char number[340];
-      try_put(b, number, css_cssom_number(100.0 - v, false, number));
+      try_put(b, number, css_exact_number(100.0 - v, number));
       try_puts(b, "%");
     }
     else {
@@ -598,7 +598,7 @@ GMARK_CSS_Status css_try_apply(const GMARK_CSS_Compute_Context * cc, const css_t
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = &cc->alloc;
-  so.numbers = GMARK_CSS_NUMBERS_CSSOM;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   GMARK_CSS_Status status = GMARK_CSS_OK;
   for (size_t q = 0; status == GMARK_CSS_OK && q < F_COUNT; q++) {
     /* the property the value of `FLIPPED[q]` moves to */
@@ -730,6 +730,7 @@ GMARK_CSS_Status css_position_entry_read(const GMARK_CSS_Computed_Style * style,
     GMARK_CSS_Serialize_Options so;
     memset(&so, 0, sizeof so);
     so.allocator = alloc;
+    so.numbers = GMARK_CSS_NUMBERS_EXACT;
     return gmark_css_serialize_value_buffer(entry, &so, &out->position_area, &out->position_area_length);
   }
   return GMARK_CSS_OK;

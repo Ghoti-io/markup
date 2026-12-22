@@ -37,6 +37,7 @@
 
 #include "css_color_internal.h"
 #include "css_readings.h"
+#include "css_shorthand_internal.h"
 
 typedef GMARK_CSS_Color color_t;
 typedef GMARK_CSS_Color_Component comp_t;
@@ -158,6 +159,10 @@ static bool put_channel(obuf * b, const comp_t * c, double ref) {
   }
 }
 
+bool css_color_alpha_is_one(double alpha) {
+  return css_exact_numbers_active() ? alpha == 1.0 : (float)alpha == 1.0f;
+}
+
 /// An alpha: nothing when it is 1; ` / a` otherwise (`none`, a math function and a keyword always).
 static bool put_alpha(obuf * b, const color_t * c, bool percent_as_written) {
   const comp_t * a = &c->alpha;
@@ -172,7 +177,7 @@ static bool put_alpha(obuf * b, const color_t * c, bool percent_as_written) {
   case GMARK_CSS_COMP_SYMBOL: return puts_(b, " / ") && put_ident(b, a->text.data, a->text.length);
   case GMARK_CSS_COMP_PERCENT: {
     const double v = a->value < 0.0 ? 0.0 : a->value > 100.0 ? 100.0 : a->value;
-    if (v == 100.0) {
+    if (css_color_alpha_is_one(v / 100.0)) {
       return true;
     }
     if (percent_as_written) {
@@ -182,7 +187,7 @@ static bool put_alpha(obuf * b, const color_t * c, bool percent_as_written) {
   }
   default: {
     const double v = clamp01(a->value);
-    return v == 1.0 || (puts_(b, " / ") && put_num(b, v));
+    return css_color_alpha_is_one(v) || (puts_(b, " / ") && put_num(b, v));
   }
   }
 }
@@ -461,11 +466,11 @@ static bool ser_srgb(obuf * b, const color_t * c, bool as_origin) {
     return false;
   }
   const double a = alpha_value(c);
-  if (!puts_(b, a == 1.0 ? "rgb(" : "rgba(") || !put_num(b, rgb[0]) || !puts_(b, ", ") || !put_num(b, rgb[1]) || !puts_(b, ", ") ||
+  if (!puts_(b, css_color_alpha_is_one(a) ? "rgb(" : "rgba(") || !put_num(b, rgb[0]) || !puts_(b, ", ") || !put_num(b, rgb[1]) || !puts_(b, ", ") ||
       !put_num(b, rgb[2])) {
     return false;
   }
-  if (a != 1.0 && (!puts_(b, ", ") || !put_legacy_alpha(b, a))) {
+  if (!css_color_alpha_is_one(a) && (!puts_(b, ", ") || !put_legacy_alpha(b, a))) {
     return false;
   }
   return puts_(b, ")");
@@ -791,6 +796,13 @@ done:
   return st;
 }
 
+GMARK_CSS_Status css_color_kept_text(const GMARK_CSS_Color * color, const GMARK_Allocator * alloc, size_t max_bytes, char ** out, size_t * out_len) {
+  const unsigned depth = css_exact_numbers_suspend();
+  const GMARK_CSS_Status st = css_color_serialize_to(color, alloc, max_bytes, out, out_len);
+  css_exact_numbers_resume(depth);
+  return st;
+}
+
 GMARK_CSS_Status gmark_css_color_serialize_buffer(const GMARK_CSS_Color * color, const GMARK_CSS_Serialize_Options * options,
     char ** out, size_t * out_length) {
   if (!color || !out || !out_length) {
@@ -798,7 +810,15 @@ GMARK_CSS_Status gmark_css_color_serialize_buffer(const GMARK_CSS_Color * color,
   }
   const GMARK_Allocator * a = options && options->allocator ? options->allocator : gmark_allocator_default();
   const size_t max = options && options->max_output_bytes ? options->max_output_bytes : (size_t)256 << 20;
-  return css_color_serialize_to(color, a, max, out, out_length);
+  const bool exact = options && options->numbers == GMARK_CSS_NUMBERS_EXACT;
+  if (exact) {
+    css_exact_numbers_enter();
+  }
+  const GMARK_CSS_Status st = css_color_serialize_to(color, a, max, out, out_length);
+  if (exact) {
+    css_exact_numbers_leave();
+  }
+  return st;
 }
 
 GMARK_CSS_Status gmark_css_color_serialize(const GMARK_CSS_Color * color, const GMARK_CSS_Serialize_Options * options,

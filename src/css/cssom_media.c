@@ -31,6 +31,7 @@
 
 #include "css_internal.h"
 #include "cssom_typed.h"
+#include "css_shorthand_internal.h"
 
 struct GMARK_CSSOM_Media_List {
   css_obj obj;
@@ -774,7 +775,9 @@ static GMARK_CSS_Status store(GMARK_CSSOM_Media_List * list, const char * canon,
   }
   else {
     GMARK_CSS_Atrule * a = NULL;
+    css_exact_numbers_enter();   /* the rule is read again from its prelude */
     st = css_rule_typed(core, r, true, &a);
+    css_exact_numbers_leave();
     if (st != GMARK_CSS_OK) {
       tb_free(&header);
       css_media_read_free(core, read);

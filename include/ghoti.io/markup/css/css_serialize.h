@@ -69,7 +69,14 @@ typedef enum {
    *  exponent, at most six decimals, a `-` only for a negative value. The
    *  type flag and a `+` sign are not kept, so the text may read back as a
    *  different token (`1.0` is written `1`, which is an integer). */
-  GMARK_CSS_NUMBERS_CSSOM
+  GMARK_CSS_NUMBERS_CSSOM,
+  /** For text that is read again or compared, and not shown: in the writers of
+   *  typed values (gmark_css_serialize_value(), gmark_css_computed_serialize()),
+   *  the shortest digits that read back as the same double, with an exponent
+   *  below 1e-6 and from 1e21. They round every number in the other styles, so
+   *  two values may have one text there and never here. In the writers of
+   *  tokens it is GMARK_CSS_NUMBERS_SOURCE, which loses nothing. */
+  GMARK_CSS_NUMBERS_EXACT
 } GMARK_CSS_Number_Style;
 
 /**

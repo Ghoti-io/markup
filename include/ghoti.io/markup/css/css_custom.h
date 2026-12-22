@@ -112,7 +112,8 @@ GMARK_API GMARK_CSS_Status gmark_css_custom_value_write(const GMARK_CSS_Custom_V
  * @brief Write the value to a new buffer, NUL-terminated (the NUL is not counted in `out_length`).
  *
  * @param value The value. Not NULL.
- * @param options NULL for the defaults; its allocator makes the buffer and its `max_output_bytes` bounds it.
+ * @param options NULL for the defaults; its allocator makes the buffer and its `max_output_bytes` bounds it. With GMARK_CSS_NUMBERS_EXACT the computed value of a registered
+ *   property is written with every digit of its numbers, for a comparison or for text that is read again; otherwise it is the text that is shown, which is also what `var()` substitutes.
  * @param out Receives the text; release it with gmark_css_serialize_buffer_free(). Written only on success.
  * @param out_length Receives its length. Not NULL.
  * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM; GMARK_CSS_E_LIMIT_OUTPUT (the value is longer than `max_output_bytes`).

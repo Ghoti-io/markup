@@ -121,6 +121,17 @@ css_rope * css_rope_retain(css_rope * r);
 /// One owner fewer; the last frees the nodes nobody else holds. NULL is ignored.
 void css_rope_release(css_rope * r);
 
+/// Give a leaf that is the computed value of a registered custom property that value's text with every digit of its numbers. The bytes of the leaf are what is
+/// shown and what `var()` substitutes; two values are compared, and one is interpolated, by this text. Nothing is kept when it is the same as the bytes. Called
+/// before the rope is shared. False when memory ran out.
+bool css_rope_set_exact(css_rope * r, const char * text, size_t length);
+
+/// That text (borrowed), or NULL when the bytes of the rope are all there is.
+const char * css_rope_exact(const css_rope * r, size_t * length);
+
+/// The rope without that text, as `var()` substitutes it: `r` retained when it has none. NULL when memory ran out (or `r` is NULL).
+css_rope * css_rope_as_shown(const GMARK_Allocator * alloc, css_rope * r);
+
 /// The number of tokens the rope holds (saturating), counting a shared part once for each time it is in the rope.
 uint64_t css_rope_tokens(const css_rope * r);
 
@@ -145,6 +156,9 @@ typedef struct {
 /// nodes visited. GMARK_CSS_OK, GMARK_CSS_E_OOM or GMARK_CSS_E_LIMIT_OUTPUT.
 GMARK_CSS_Status css_rope_flatten(const GMARK_Allocator * alloc, const css_rope * r, size_t max_bytes, char ** out, size_t * length, css_range ** taint,
     size_t * ntaint, size_t * work);
+
+/// css_rope_flatten() of the text with every digit where the rope has one (css_rope_exact()), without the tainted ranges.
+GMARK_CSS_Status css_rope_flatten_exact(const GMARK_Allocator * alloc, const css_rope * r, size_t max_bytes, char ** out, size_t * length, size_t * work);
 
 /// Hand the bytes of the rope to a callback in pieces, in order. The callback returns false to stop (the status is then GMARK_CSS_E_WRITE).
 typedef bool (*css_rope_sink)(void * user, const char * bytes, size_t length);

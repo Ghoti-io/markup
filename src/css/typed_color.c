@@ -26,6 +26,7 @@
 
 #include "css_internal.h"
 #include "typed_internal.h"
+#include "css_shorthand_internal.h"
 
 #include <string.h>
 
@@ -466,10 +467,25 @@ static GMARK_CSS_Status style_of_color(const GMARK_Allocator * a, const GMARK_CS
   size_t n = 0;
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = a;
+  css_exact_numbers_enter();
   GMARK_CSS_Status st = gmark_css_color_serialize_buffer(c, &so, &text, &n);
+  css_exact_numbers_leave();
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  st = gmark_typed_style_new(a, "", 0, text, n, out);
+  gmark_css_serialize_buffer_free(&so, text);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  st = gmark_css_color_serialize_buffer(c, &so, &text, &n);
   if (st == GMARK_CSS_OK) {
-    st = gmark_typed_style_new(a, "", 0, text, n, out);
+    st = typed_set_shown(*out, text, n);
     gmark_css_serialize_buffer_free(&so, text);
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_typed_release(*out);
+    *out = NULL;
   }
   return st;
 }

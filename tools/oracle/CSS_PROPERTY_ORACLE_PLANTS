@@ -9,4 +9,4 @@
 accept-a-negative-length	css_grammar_match.c	    return c >= g->lo && c <= g->hi;	    return true;
 ignore-a-range	css_grammar_match.c	  return v >= g->lo && v <= g->hi;	  return true;
 skip-lowercasing	css_grammar_match.c	  return (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;	  return c;
-drop-alpha	css_color_serialize.c	    const double v = clamp01(a->value);\n    return v == 1.0 || (puts_(b, " / ") && put_num(b, v));	    return true;
+drop-alpha	css_color_serialize.c	    const double v = clamp01(a->value);\n    return css_color_alpha_is_one(v) || (puts_(b, " / ") && put_num(b, v));	    return true;

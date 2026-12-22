@@ -781,6 +781,7 @@ static GMARK_Anim_Status style_value_text(GMARK_Anim_World * w, const GMARK_CSS_
   *present = false;
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = &w->alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char * text = NULL;
   size_t n = 0;
   GMARK_CSS_Status st;

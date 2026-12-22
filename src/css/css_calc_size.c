@@ -161,6 +161,7 @@ static void put_value(buf * b, const GMARK_CSS_Value * v) {
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = b->al;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char * t = NULL;
   size_t n = 0;
   if (gmark_css_serialize_value_buffer(v, &so, &t, &n) != GMARK_CSS_OK) {
@@ -297,7 +298,16 @@ static bool prepare(const GMARK_CSS_Value * v, side_kind kind, prepared * p) {
     const GMARK_CSS_Value *inner_basis = NULL, *inner_calc = NULL;
     if (calc_size_args(basis, &inner_basis, &inner_calc)) {
       /* "The calc-size basis of the outer function is replaced with that of the inner function, and the inner function's calc-size calculation is substituted into the outer function's" */
-      substitute(p, inner_calc->text.data, inner_calc->text.length, false);
+      buf inner = {p->calc.al, NULL, 0, 0, false, false};
+      put_value(&inner, inner_calc);
+      if (inner.failed || inner.over) {
+        p->calc.failed = p->calc.failed || inner.failed;
+        p->calc.over = p->calc.over || inner.over;
+        buf_free(&inner);
+        return false;
+      }
+      substitute(p, inner.s, inner.n, false);
+      buf_free(&inner);
       basis = inner_basis;
       continue;
     }

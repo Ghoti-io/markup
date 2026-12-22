@@ -876,12 +876,14 @@ static bool same_value(const GMARK_CSS_Value_Set * a, const GMARK_CSS_Value_Set 
   if (!ra || !rb) {
     return ra == rb;
   }
+  GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char *sa = NULL, *sb = NULL;
   size_t la = 0, lb = 0;
-  if (gmark_css_serialize_value_buffer(ra, NULL, &sa, &la) != GMARK_CSS_OK) {
+  if (gmark_css_serialize_value_buffer(ra, &so, &sa, &la) != GMARK_CSS_OK) {
     return false;
   }
-  if (gmark_css_serialize_value_buffer(rb, NULL, &sb, &lb) != GMARK_CSS_OK) {
+  if (gmark_css_serialize_value_buffer(rb, &so, &sb, &lb) != GMARK_CSS_OK) {
     gmark_css_serialize_buffer_free(NULL, sa);
     return false;
   }
@@ -915,7 +917,10 @@ static GMARK_CSS_Status probe_style(GMARK_CSS_Compute_Context * cc, const GMARK_
     gmark_css_computed_free(style);
     return GMARK_CSS_E_OOM;
   }
+  /* text a computation writes is read again by it, and is never shown: every number keeps its digits */
+  css_exact_numbers_enter();
   GMARK_CSS_Status status = run_pipeline(&st);
+  css_exact_numbers_leave();
   css_sub_free(st.sub);
   gmark_allocator_free(&cc->alloc, st.done);
   gmark_allocator_free(&cc->alloc, st.busy);
@@ -1514,6 +1519,7 @@ static GMARK_CSS_Status sets_equal(const GMARK_CSS_Compute_Context * cc, const G
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = &cc->alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char *sa = NULL, *sb = NULL;
   size_t la = 0, lb = 0;
   GMARK_CSS_Status status = gmark_css_serialize_value_buffer(ra, &so, &sa, &la);
@@ -1676,7 +1682,9 @@ GMARK_CSS_Status css_computed_value_of(const GMARK_CSS_Computed_Style * style, G
   st.current = property;
   const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, of_pseudo});
   GMARK_CSS_Value_Set * made = NULL;
+  css_exact_numbers_enter();   /* as in compute_style_with() */
   const GMARK_CSS_Status status = compute_value(&st, property, src, true, &made);
+  css_exact_numbers_leave();
   css_cq_subject_set(was);
   css_sub_free(st.sub);
   if (status != GMARK_CSS_OK) {
@@ -1710,7 +1718,9 @@ GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * sty
   const css_cq_subject was = css_cq_subject_set((css_cq_subject){element, of_pseudo});
   /* the one querying is the container, not the pseudo-element a style is being made of */
   const css_cq_style_pseudo outer = css_cq_style_pseudo_set((css_cq_style_pseudo){NULL, NULL});
+  css_exact_numbers_enter();   /* as in compute_style_with() */
   const GMARK_CSS_Status status = css_sub_range_value(&st, text, length, op, ok);
+  css_exact_numbers_leave();
   css_cq_style_pseudo_set(outer);
   css_cq_subject_set(was);
   *assumed |= st.assumed;
@@ -3127,7 +3137,10 @@ static GMARK_CSS_Status compute_style_with(const GMARK_CSS_Compute_Context * con
   if (query) {
     outer = css_cq_style_pseudo_set(outer);
   }
+  /* text a computation writes is read again by it, and is never shown: every number keeps its digits */
+  css_exact_numbers_enter();
   GMARK_CSS_Status status = run_pipeline(&st);
+  css_exact_numbers_leave();
   if (query) {
     css_cq_style_pseudo_set(outer);
   }

@@ -79,6 +79,7 @@
 #include "css_color_internal.h"
 #include "css_value_internal.h"
 #include "css_readings.h"
+#include "css_shorthand_internal.h"
 
 /* ---- limits and counters ---------------------------------------------- */
 
@@ -2629,7 +2630,7 @@ static bool math_value(builder * B, uint32_t node, const GMARK_CSS_Component_Val
   }
   char * buf = NULL;
   size_t len = 0;
-  const GMARK_CSS_Status ss = css_math_serialize_to(mp, &m->alloc, m->max_text, &buf, &len);
+  const GMARK_CSS_Status ss = css_math_kept_text(mp, false, &m->alloc, m->max_text, &buf, &len);
   if (ss != GMARK_CSS_OK) {
     if (m->status == GMARK_CSS_OK) {
       m->status = ss;
@@ -2668,7 +2669,7 @@ static bool color_value(builder * B, uint32_t node, const GMARK_CSS_Component_Va
   out->color = c;
   char * buf = NULL;
   size_t len = 0;
-  const GMARK_CSS_Status ss = css_color_serialize_to(c, &m->alloc, m->max_text, &buf, &len);
+  const GMARK_CSS_Status ss = css_color_kept_text(c, &m->alloc, m->max_text, &buf, &len);
   if (ss != GMARK_CSS_OK) {
     if (m->status == GMARK_CSS_OK) {
       m->status = ss;
@@ -2707,7 +2708,7 @@ static bool calc_run_value(builder * B, uint32_t node, const GMARK_CSS_Component
   out->range_hi = 1.0 / 0.0;
   char * buf = NULL;
   size_t len = 0;
-  const GMARK_CSS_Status ss = css_math_serialize_bare_to(mp, &m->alloc, m->max_text, &buf, &len);
+  const GMARK_CSS_Status ss = css_math_kept_text(mp, true, &m->alloc, m->max_text, &buf, &len);
   if (ss != GMARK_CSS_OK) {
     if (m->status == GMARK_CSS_OK) {
       m->status = ss;

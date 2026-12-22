@@ -85,7 +85,7 @@ bool is_hard_limit(GMARK_CSS_Status s) {
   return s == GMARK_CSS_E_LIMIT_DEPTH || s == GMARK_CSS_E_LIMIT_MATH_NODES || s == GMARK_CSS_E_LIMIT_COLOR_NESTING || s == GMARK_CSS_E_LIMIT_OUTPUT;
 }
 
-/// Equal, or equal as a number is written (at most six decimals: CSSOM's rule, which loses the rest). (Not `near`: a macro of <windows.h>.)
+/// Equal, but for the rounding of a conversion of units or color spaces; the texts compared have every digit. (Not `near`: a macro of <windows.h>.)
 bool same_as_written(double a, double b) {
   // a finite number is written no larger than the largest single-precision float (the number writer's limit: CSS Values 4, 9.1 "extremely large values ... will clamp")
   const double limit = 3.4028234663852886e38;
@@ -99,10 +99,12 @@ bool same_as_written(double a, double b) {
   return d <= 1e-6 + 1e-9 * m;
 }
 
-std::string written(const GMARK_CSS_Math * m, const std::string & input) {
+std::string written(const GMARK_CSS_Math * m, const std::string & input, bool exact = false) {
+  GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+  so.numbers = exact ? GMARK_CSS_NUMBERS_EXACT : so.numbers;
   char * buf = nullptr;
   size_t len = 0;
-  if (gmark_css_math_serialize_buffer(m, nullptr, &buf, &len) != GMARK_CSS_OK) {
+  if (gmark_css_math_serialize_buffer(m, exact ? &so : nullptr, &buf, &len) != GMARK_CSS_OK) {
     fail("a calculation could not be written", "", input);
   }
   std::string s(buf, len);
@@ -110,10 +112,12 @@ std::string written(const GMARK_CSS_Math * m, const std::string & input) {
   return s;
 }
 
-std::string written(const GMARK_CSS_Color * c, const std::string & input) {
+std::string written(const GMARK_CSS_Color * c, const std::string & input, bool exact = false) {
+  GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+  so.numbers = exact ? GMARK_CSS_NUMBERS_EXACT : so.numbers;
   char * buf = nullptr;
   size_t len = 0;
-  const GMARK_CSS_Status st = gmark_css_color_serialize_buffer(c, nullptr, &buf, &len);
+  const GMARK_CSS_Status st = gmark_css_color_serialize_buffer(c, exact ? &so : nullptr, &buf, &len);
   if (st != GMARK_CSS_OK) {
     fail("a color could not be written", gmark_css_status_string(st), input);
   }
@@ -162,33 +166,36 @@ void check_math(const GMARK_CSS_Component_Value & v, const GMARK_CSS_Math_Option
     fail("reading a math function twice gave two answers", text, input);
   }
   gmark_css_math_free(m2);
-  // the fixed point
-  GMARK_CSS_Tree * back = nullptr;
-  if (gmark_css_parse_component_values(text.data(), text.size(), &po, &back, nullptr) == GMARK_CSS_OK) {
-    const GMARK_CSS_Component_Value * bv = single(back);
-    GMARK_CSS_Math * m3 = nullptr;
-    bool valid3 = false;
-    GMARK_CSS_Math_Options big = gmark_css_math_options_default();
-    big.max_depth = 4096;
-    big.max_nodes = (size_t)1 << 22;
-    if (!bv || gmark_css_math_parse(bv, nullptr, &big, &valid3, &m3, nullptr) != GMARK_CSS_OK || !valid3) {
-      fail("a written math function is not read again", text, input);
+  // the text that is shown is written again as it is, and the one with every digit reads back as the same number
+  for (const bool exact : {false, true}) {
+    const std::string read = exact ? written(m, input, true) : text;
+    GMARK_CSS_Tree * back = nullptr;
+    if (gmark_css_parse_component_values(read.data(), read.size(), &po, &back, nullptr) == GMARK_CSS_OK) {
+      const GMARK_CSS_Component_Value * bv = single(back);
+      GMARK_CSS_Math * m3 = nullptr;
+      bool valid3 = false;
+      GMARK_CSS_Math_Options big = gmark_css_math_options_default();
+      big.max_depth = 4096;
+      big.max_nodes = (size_t)1 << 22;
+      if (!bv || gmark_css_math_parse(bv, nullptr, &big, &valid3, &m3, nullptr) != GMARK_CSS_OK || !valid3) {
+        fail("a written math function is not read again", read, input);
+      }
+      double v1 = 0, v3 = 0;
+      GMARK_CSS_Unit u1 = GMARK_CSS_UNIT_NONE, u3 = GMARK_CSS_UNIT_NONE;
+      bool p1 = false, p3 = false;
+      const bool n1 = gmark_css_math_numeric(m, &v1, &u1, &p1), n3 = gmark_css_math_numeric(m3, &v3, &u3, &p3);
+      // an infinite length is written in the canonical unit of its type (Values 4, 10.13: `calc(infinity * 1px)`), whatever unit it came from (`1ex / 0`)
+      const bool infinite = v1 != v1 || v1 > 1.7976931348623157e308 || v1 < -1.7976931348623157e308;
+      if (n1 != n3 || (n1 && ((u1 != u3 && !infinite) || p1 != p3 || (exact && !same_as_written(v1, v3))))) {
+        fail("a written calculation reads back as another number", read, input);
+      }
+      if ((!exact && written(m3, input) != text) || m3->category != m->category) {
+        fail("a written math function is not written again as the same text", text + "\n" + written(m3, input), input);
+      }
+      gmark_css_math_free(m3);
     }
-    double v1 = 0, v3 = 0;
-    GMARK_CSS_Unit u1 = GMARK_CSS_UNIT_NONE, u3 = GMARK_CSS_UNIT_NONE;
-    bool p1 = false, p3 = false;
-    const bool n1 = gmark_css_math_numeric(m, &v1, &u1, &p1), n3 = gmark_css_math_numeric(m3, &v3, &u3, &p3);
-    // an infinite length is written in the canonical unit of its type (Values 4, 10.13: `calc(infinity * 1px)`), whatever unit it came from (`1ex / 0`)
-    const bool infinite = v1 != v1 || v1 > 1.7976931348623157e308 || v1 < -1.7976931348623157e308;
-    if (n1 != n3 || (n1 && ((u1 != u3 && !infinite) || p1 != p3 || !same_as_written(v1, v3)))) {
-      fail("a written calculation reads back as another number", text, input);
-    }
-    if (written(m3, input) != text || m3->category != m->category) {
-      fail("a written math function is not written again as the same text", text + "\n" + written(m3, input), input);
-    }
-    gmark_css_math_free(m3);
+    gmark_css_tree_free(back);
   }
-  gmark_css_tree_free(back);
   // the node bound is exact
   if (r.nodes > 1) {
     GMARK_CSS_Math_Options at = mo;
@@ -285,29 +292,33 @@ void check_color(const GMARK_CSS_Component_Value & v, const GMARK_CSS_Color_Opti
     return;
   }
   const std::string text = written(c, input);
-  GMARK_CSS_Tree * back = nullptr;
-  if (gmark_css_parse_component_values(text.data(), text.size(), &po, &back, nullptr) == GMARK_CSS_OK) {
-    const GMARK_CSS_Component_Value * bv = single(back);
-    GMARK_CSS_Color * c2 = nullptr;
-    bool valid2 = false;
-    GMARK_CSS_Color_Options big = gmark_css_color_options_default();
-    big.max_nesting = 4096;
-    big.max_math_depth = 4096;
-    big.max_math_nodes = (size_t)1 << 22;
-    if (!bv || gmark_css_color_parse(bv, &big, &valid2, &c2, nullptr) != GMARK_CSS_OK || !valid2) {
-      fail("a written color is not read again", text, input);
+  // as for a calculation
+  for (const bool exact : {false, true}) {
+    const std::string read = exact ? written(c, input, true) : text;
+    GMARK_CSS_Tree * back = nullptr;
+    if (gmark_css_parse_component_values(read.data(), read.size(), &po, &back, nullptr) == GMARK_CSS_OK) {
+      const GMARK_CSS_Component_Value * bv = single(back);
+      GMARK_CSS_Color * c2 = nullptr;
+      bool valid2 = false;
+      GMARK_CSS_Color_Options big = gmark_css_color_options_default();
+      big.max_nesting = 4096;
+      big.max_math_depth = 4096;
+      big.max_math_nodes = (size_t)1 << 22;
+      if (!bv || gmark_css_color_parse(bv, &big, &valid2, &c2, nullptr) != GMARK_CSS_OK || !valid2) {
+        fail("a written color is not read again", read, input);
+      }
+      double s1[4], s2[4];
+      const bool k1 = gmark_css_color_srgb(c, s1), k2 = gmark_css_color_srgb(c2, s2);
+      if (k1 != k2 || (exact && k1 && (!same_as_written(s1[0], s2[0]) || !same_as_written(s1[1], s2[1]) || !same_as_written(s1[2], s2[2]) || !(s1[3] - s2[3] < 0.002 && s2[3] - s1[3] < 0.002)))) {
+        fail("a written color reads back as another color", read, input);
+      }
+      if (!exact && written(c2, input) != text) {
+        fail("a written color is not written again as the same text", text + "\n" + written(c2, input), input);
+      }
+      gmark_css_color_free(c2);
     }
-    double s1[4], s2[4];
-    const bool k1 = gmark_css_color_srgb(c, s1), k2 = gmark_css_color_srgb(c2, s2);
-    if (k1 != k2 || (k1 && (!same_as_written(s1[0], s2[0]) || !same_as_written(s1[1], s2[1]) || !same_as_written(s1[2], s2[2]) || !(s1[3] - s2[3] < 0.002 && s2[3] - s1[3] < 0.002)))) {
-      fail("a written color reads back as another color", text, input);
-    }
-    if (written(c2, input) != text) {
-      fail("a written color is not written again as the same text", text + "\n" + written(c2, input), input);
-    }
-    gmark_css_color_free(c2);
+    gmark_css_tree_free(back);
   }
-  gmark_css_tree_free(back);
   double rgba[4];
   if (gmark_css_color_srgb(c, rgba)) {
     (void)rgba;

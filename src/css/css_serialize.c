@@ -513,6 +513,16 @@ void css_exact_numbers_leave(void) {
   }
 }
 
+unsigned css_exact_numbers_suspend(void) {
+  const unsigned depth = exact_numbers_depth;
+  exact_numbers_depth = 0;
+  return depth;
+}
+
+void css_exact_numbers_resume(unsigned depth) {
+  exact_numbers_depth = depth;
+}
+
 bool css_exact_numbers_active(void) {
   return exact_numbers_depth != 0;
 }
@@ -528,7 +538,7 @@ size_t css_cssom_number(double v, bool integer, char * out) {
   else if (v < -CSS_NUMBER_LIMIT) {
     v = -CSS_NUMBER_LIMIT;
   }
-  if (exact_numbers_depth) {
+  if (exact_numbers_depth && !integer) {
     /* the shortest digits that read back, with an exponent where the value is very large or very small: the same value when it is read again (css_exact_number()) */
     return css_exact_number(v, out);
   }

@@ -42,6 +42,7 @@
 
 #include "css_exact.h"
 #include "css_math_internal.h"
+#include "css_shorthand_internal.h"
 
 #define DEFAULT_MAX_DEPTH ((size_t)256)
 #define DEFAULT_MAX_NODES ((size_t)65536)
@@ -725,6 +726,13 @@ static const char * const ANCHOR_SIDES[] = {"inside", "outside", "top", "left", 
 static const char * const ANCHOR_SIZES[] = {"width", "height", "block", "inline", "self-block", "self-inline"};
 #define ANCHOR_NEST_BUDGET 64
 
+const char * css_math_anchor_word(const GMARK_CSS_Anchor_Function * a) {
+  if (a->side >= GMARK_CSS_ANCHOR_SIDE_INSIDE) {
+    return ANCHOR_SIDES[a->side - GMARK_CSS_ANCHOR_SIDE_INSIDE];
+  }
+  return a->size != GMARK_CSS_ANCHOR_SIZE_OMITTED ? ANCHOR_SIZES[a->size - GMARK_CSS_ANCHOR_SIZE_WIDTH] : NULL;
+}
+
 static bool anchor_word(const GMARK_CSS_String * s, const char * const * list, size_t n) {
   for (size_t i = 0; i < n; i++) {
     if (name_is(s, list[i])) {
@@ -890,7 +898,7 @@ static bool anchor_operand(mbuilder * mb, const GMARK_CSS_Math_Context * ctx, co
   return false;
 }
 
-static const mnode * anchor_leaf(mbuilder * mb, const GMARK_CSS_Math_Context * ctx, const GMARK_CSS_Component_Value * fn) {
+static const mnode * anchor_leaf_shown(mbuilder * mb, const GMARK_CSS_Math_Context * ctx, const GMARK_CSS_Component_Value * fn) {
   const bool is_size = name_is(&fn->value, "anchor-size");
   const GMARK_CSS_Component_Value * name = NULL;
   const GMARK_CSS_Component_Value * word = NULL;       /* the side or the size */
@@ -1002,6 +1010,14 @@ static const mnode * anchor_leaf(mbuilder * mb, const GMARK_CSS_Math_Context * c
   }
   gmark_allocator_free(&mb->alloc, w.d);
   gmark_allocator_free(&mb->alloc, f.d);
+  return leaf;
+}
+
+/* The text of the leaf is what is shown, also in an exact scope, which writes the function from its parts (put_leaf_text(), css_math_serialize.c). */
+static const mnode * anchor_leaf(mbuilder * mb, const GMARK_CSS_Math_Context * ctx, const GMARK_CSS_Component_Value * fn) {
+  const unsigned depth = css_exact_numbers_suspend();
+  const mnode * leaf = anchor_leaf_shown(mb, ctx, fn);
+  css_exact_numbers_resume(depth);
   return leaf;
 }
 

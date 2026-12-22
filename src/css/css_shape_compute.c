@@ -2734,6 +2734,7 @@ GMARK_CSS_Status css_algo_shape(css_state * st, GMARK_CSS_Property_Id id, const 
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = &alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char * text = NULL;
   size_t text_len = 0;
   s = gmark_css_serialize_value_buffer(root, &so, &text, &text_len);

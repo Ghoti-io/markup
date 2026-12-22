@@ -145,6 +145,15 @@ GMARK_CSS_Status css_math_build(css_arena * arena, const GMARK_Allocator * scrat
 GMARK_CSS_Status css_math_serialize_bare_to(const GMARK_CSS_Math * math, const GMARK_Allocator * alloc, size_t max_bytes,
     char ** out, size_t * out_len);
 
+/// One node as it is written inside an anchor function: a quantity or an anchor function alone, a calculation in its calc().
+GMARK_CSS_Status css_math_node_text(const mnode * n, const GMARK_Allocator * alloc, size_t max_bytes, char ** out, size_t * out_len);
+
+/// The text a value keeps of its calculation (GMARK_CSS_Value::text): what is shown, also when it is made in an exact scope. Where every digit is needed the calculation itself is written.
+GMARK_CSS_Status css_math_kept_text(const GMARK_CSS_Math * math, bool bare, const GMARK_Allocator * alloc, size_t max_bytes, char ** out, size_t * out_len);
+
+/// The keyword of the side of an anchor() or of the size of an anchor-size(); NULL when it has none.
+const char * css_math_anchor_word(const GMARK_CSS_Anchor_Function * a);
+
 /// Serialize a calculation into a growable byte buffer; false on OOM or the limit (status says).
 GMARK_CSS_Status css_math_serialize_to(const GMARK_CSS_Math * math, const GMARK_Allocator * alloc, size_t max_bytes,
     char ** out, size_t * out_len);

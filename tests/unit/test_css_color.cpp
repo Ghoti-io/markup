@@ -169,6 +169,12 @@ TEST(CssColorKeywords, TransparentCurrentcolorAndTheSystemColors) {
   check({{"notacolor", "invalid"}, {"none", "invalid"}, {"from", "invalid"}, {"inherit", "invalid"}, {"Canvasx", "invalid"}, {"", "invalid"}});
 }
 
+TEST(CssColor, AnAlphaIsLeftOutWhenItIsOneInSinglePrecision) {
+  // Chromium 159 and Firefox 162
+  check({{"color(srgb 0 0 0 / 0.99999999)", "color(srgb 0 0 0)"}, {"oklab(0.5 0 0 / 0.999999999)", "oklab(0.5 0 0)"}, {"rgb(0 0 0 / 0.99999999)", "rgb(0, 0, 0)"},
+      {"color(srgb 0 0 0 / 0.9999999)", "color(srgb 0 0 0 / 1)"}, {"oklab(0.5 0 0 / 99.99999%)", "oklab(0.5 0 0 / 1)"}});
+}
+
 // ---- hex colors ------------------------------------------------------------------------------------------------------
 
 TEST(CssColorHex, ThreeFourSixAndEightDigits) {

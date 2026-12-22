@@ -758,7 +758,7 @@ static GMARK_CSS_Status add_position_option(build * b, const GMARK_CSS_Position_
     GMARK_CSS_Atrule_Descriptor d;
     if (gmark_css_atrule_descriptor_at(option->rule, i, &d) && d.property) {
       keys.declaration = (uint32_t)i;
-      st = gmark_css_candidates_add_text(b->set, &keys, d.name, d.name_length, d.text.data ? d.text.data : "", d.text.length, &po, &outcome, &cr);
+      st = gmark_css_candidates_add_text(b->set, &keys, d.name, d.name_length, d.exact_text.data ? d.exact_text.data : "", d.exact_text.length, &po, &outcome, &cr);
     }
   }
   return st == GMARK_CSS_OK ? st : fail_cascade(b, st, &cr);
@@ -1371,6 +1371,7 @@ GMARK_CSS_Status css_computed_anim_underlying(const GMARK_CSS_Computed_Style * s
   const css_anim_untimed * u = &style->anim_applied;
   GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
   so.allocator = alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   if (id) {
     for (size_t i = 0; u->id_under && i < u->nids; i++) {
       const GMARK_CSS_Value * root = u->ids[i] == id && u->id_under[i] ? gmark_css_value_set_root(u->id_under[i]) : NULL;

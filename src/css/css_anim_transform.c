@@ -1408,6 +1408,7 @@ static char * value_text(const GMARK_Allocator * alloc, const GMARK_CSS_Value * 
   GMARK_CSS_Serialize_Options so;
   memset(&so, 0, sizeof so);
   so.allocator = alloc;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
   char * out = NULL;
   size_t n = 0;
   if (gmark_css_serialize_value_buffer(v, &so, &out, &n) != GMARK_CSS_OK) {

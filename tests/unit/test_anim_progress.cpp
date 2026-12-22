@@ -618,6 +618,35 @@ TEST(AnimProgress, GetKeyframesReportsTheKeyframesAttachedToNamedRanges) {
   EXPECT_EQ(keyframes("#u"), "0 0.5 range1/100=null range1/0=null 1") << "the generated final keyframe stays last (Animations 2: ranged ones follow the percentage keyframes other than a generated final keyframe)";
 }
 
+/* Two blocks with one offset are one keyframe when their easings are one, which is asked of the numbers and not of the text that is shown of them. */
+TEST(AnimProgress, KeyframesWithEasingsThatAreShownAlikeAreTwoKeyframes) {
+  for (const bool same : {true, false}) {
+    const std::string css = std::string("@keyframes k { 0% { opacity: 0 } 50% { opacity: 0.5; animation-timing-function: cubic-bezier(0.12345611, 0, 1, 1) } 50% { top: 5px; animation-timing-function: cubic-bezier(") +
+        (same ? "0.12345611" : "0.12345612") + ", 0, 1, 1) } 100% { opacity: 1 } } #t { animation: k 1s linear both }";
+    Pw w(page(css, "<div id=t></div>"));
+    w.at(0);
+    w.flush("#t");
+    w.frame();
+    GMARK_Anim_Animation * an = nullptr;
+    ASSERT_EQ(gmark_anim_world_control(w.world, GMARK_ANIM_KIND_CSS_ANIMATION, w.first("#t").id, &an), GMARK_ANIM_OK);
+    GMARK_Anim_Effect * e = nullptr;
+    ASSERT_EQ(gmark_anim_world_effect_of(w.world, an, &e), GMARK_ANIM_OK);
+    GMARK_Anim_Keyframes * k = nullptr;
+    ASSERT_EQ(gmark_anim_effect_get_keyframes(e, &k), GMARK_ANIM_OK);
+    size_t half = 0;
+    for (size_t i = 0; i < gmark_anim_keyframes_count(k); i++) {
+      GMARK_Anim_Keyframe_Info f{};
+      ASSERT_TRUE(gmark_anim_keyframes_at(k, i, &f));
+      if (f.computed_offset == 0.5) {
+        half++;
+        EXPECT_EQ(std::string(f.easing.data, f.easing.length), "cubic-bezier(0.123456, 0, 1, 1)");
+      }
+    }
+    EXPECT_EQ(half, same ? 1u : 2u);
+    gmark_anim_keyframes_free(k);
+  }
+}
+
 /* Several effects of one element: each on its own timeline, in the order of the list. */
 TEST(AnimProgress, EffectsOfOneElementEachHaveTheirOwnTimeline) {
   Pw w(page("@keyframes a { from { opacity: 0 } to { opacity: 1 } } @keyframes b { from { width: 0px } to { width: 100px } } @keyframes c { from { height: 0px } to { height: 40px } } "

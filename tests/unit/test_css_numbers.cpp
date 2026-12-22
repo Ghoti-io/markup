@@ -720,4 +720,27 @@ TEST(CssNumbers, AnExactScopeRoundsNoPercentageThatBecomesANumber) {
   EXPECT_EQ(block.css(), "opacity: 0.123457;");
 }
 
+/* GMARK_CSS_NUMBERS_EXACT is the scope for one call, for a caller that reads the text again. */
+TEST(CssNumbers, TheExactStyleOfATypedValueWritesEveryDigitTheValueHas) {
+  GMARK_CSS_Property_Value pv;
+  std::memset(&pv, 0, sizeof pv);
+  ASSERT_EQ(gmark_css_parse_property_text(cmp::R(), "width", 5, "1.23456789px", 12, nullptr, &pv), GMARK_CSS_OK);
+  GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
+  char * text = nullptr;
+  size_t n = 0;
+  ASSERT_EQ(gmark_css_serialize_value_buffer(gmark_css_value_set_root(pv.set), &so, &text, &n), GMARK_CSS_OK);
+  EXPECT_EQ(std::string(text, n), "1.23456789px");
+  gmark_css_serialize_buffer_free(&so, text);
+  EXPECT_FALSE(css_exact_numbers_active()) << "the scope is closed with the call";
+  ASSERT_EQ(gmark_css_serialize_value_buffer(gmark_css_value_set_root(pv.set), nullptr, &text, &n), GMARK_CSS_OK);
+  EXPECT_NE(std::string(text, n), "1.23456789px");
+  gmark_css_serialize_buffer_free(nullptr, text);
+  gmark_css_property_value_free(&pv);
+  css_exact_numbers_enter();
+  char out[340];
+  EXPECT_EQ(std::string(out, css_cssom_number(1e22, true, out)), "1" + std::string(22, '0')) << "an integer keeps its digits in a scope: with an exponent it would not be one";
+  css_exact_numbers_leave();
+}
+
 } // namespace

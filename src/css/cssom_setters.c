@@ -33,6 +33,7 @@
 #include "css_internal.h"
 #include "cssom_kind_tables.h"
 #include "cssom_typed.h"
+#include "css_shorthand_internal.h"
 
 /* ---- reading a candidate -------------------------------------------------------------------------------------------------------------------- */
 
@@ -149,7 +150,7 @@ static GMARK_Tree_Status keys_write(void * user, const char * bytes, size_t n) {
   return tb_put(user, bytes, n) ? GMARK_TREE_OK : GMARK_TREE_E_OOM;
 }
 
-GMARK_CSS_Status css_rule_header_text(css_rule * rule, tbuf * out) {
+static GMARK_CSS_Status header_text(css_rule * rule, tbuf * out) {
   css_core * core = rule->obj.core;
   if (rule->kind == GMARK_CSSOM_RULE_STYLE) {
     return css_rule_selector_text(rule, out);
@@ -182,6 +183,14 @@ GMARK_CSS_Status css_rule_header_text(css_rule * rule, tbuf * out) {
   return st;
 }
 
+/* the rule is read again from its header, which is not shown: `@media (width > 100.1234567px)` keeps its number */
+GMARK_CSS_Status css_rule_header_text(css_rule * rule, tbuf * out) {
+  css_exact_numbers_enter();
+  const GMARK_CSS_Status st = header_text(rule, out);
+  css_exact_numbers_leave();
+  return st;
+}
+
 /// The declarations of a typed rule's own block as text: `name: value;` each, from the typed model.
 static GMARK_CSS_Status own_body(css_rule * rule, tbuf * out, css_lost_list * lost) {
   if (rule->kind == GMARK_CSSOM_RULE_FONT_FEATURE_VALUES) {
@@ -200,10 +209,10 @@ static GMARK_CSS_Status own_body(css_rule * rule, tbuf * out, css_lost_list * lo
     GMARK_CSS_Atrule_Descriptor d;
     gmark_css_atrule_descriptor_at(a, i, &d);
     const GMARK_CSS_Property_Value * pending = css_atrule_pending_value(a, i);
-    if (pending && !css_lost_add(lost, pending->property, pending->pending_from, d.text.data, d.text.length)) {
+    if (pending && !css_lost_add(lost, pending->property, pending->pending_from, d.exact_text.data, d.exact_text.length)) {
       st = GMARK_CSS_E_OOM;
     }
-    else if (!tb_put(out, d.name, d.name_length) || !tb_puts(out, ": ") || (!pending && !tb_put(out, d.text.data, d.text.length)) || !tb_puts(out, d.important ? " !important; " : "; ")) {
+    else if (!tb_put(out, d.name, d.name_length) || !tb_puts(out, ": ") || (!pending && !tb_put(out, d.exact_text.data, d.exact_text.length)) || !tb_puts(out, d.important ? " !important; " : "; ")) {
       st = GMARK_CSS_E_OOM;
     }
   }
@@ -400,7 +409,7 @@ GMARK_CSS_Status gmark_cssom_rule_key_text(GMARK_CSSOM_Rule * rule, char ** out,
   }
   tbuf b;
   tb_init(&b, &rule->obj.core->alloc);
-  GMARK_CSS_Status st = css_rule_header_text(rule, &b);
+  GMARK_CSS_Status st = header_text(rule, &b);
   if (st != GMARK_CSS_OK) {
     tb_free(&b);
     return st;
@@ -1024,8 +1033,8 @@ GMARK_CSS_Status gmark_cssom_rule_set_attribute(GMARK_CSSOM_Rule * rule, const c
       GMARK_CSS_Atrule_Descriptor d;
       gmark_css_atrule_descriptor_at(a, i, &d);
       const bool same = d.name_length == dl && memcmp(d.name, row->desc, dl) == 0;
-      const char * t = same ? value : d.text.data;
-      const size_t tl = same ? value_length : d.text.length;
+      const char * t = same ? value : d.exact_text.data;
+      const size_t tl = same ? value_length : d.exact_text.length;
       placed = placed || same;
       if (!tb_put(&body, d.name, d.name_length) || !tb_puts(&body, ": ") || !tb_put(&body, t, tl) || !tb_puts(&body, d.important && !same ? " !important; " : "; ")) {
         st = GMARK_CSS_E_OOM;

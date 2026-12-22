@@ -37,6 +37,7 @@
 
 #include "css_compute_internal.h"
 #include "css_exact.h"
+#include "css_shorthand_internal.h"
 
 static GMARK_CSS_Status emit_keyword(css_state * st, const char * word, GMARK_CSS_Value_Set ** out) {
   return css_algo_emit_keyword(st, word, out);
@@ -2032,7 +2033,7 @@ static GMARK_CSS_Status emit_mnode(css_state * st, ab * a, mbuilder * mb, const 
   char * text = NULL;
   size_t tl = 0;
   GMARK_Allocator alloc = st->cc->alloc;
-  GMARK_CSS_Status s = css_math_serialize_to(nm, &alloc, (size_t)1 << 24, &text, &tl);
+  GMARK_CSS_Status s = css_math_kept_text(nm, false, &alloc, (size_t)1 << 24, &text, &tl);
   if (s != GMARK_CSS_OK) {
     return css_st_fail(st, s, NULL, NULL);
   }
