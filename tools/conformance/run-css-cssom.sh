@@ -135,17 +135,25 @@ scratch=$(mktemp -d)
 log=$(mktemp)
 trap 'rm -rf "$scratch" "$log"' EXIT
 
-expect() {
+# A control is queued here and run by run_queued, side by side with the others (tools/conformance/run_controls.py): it may read only what is
+# there when it is queued and is not changed after. The runner is given the same program by most of them, and its answers to one program are
+# kept in CSSOM_RUNNER_ANSWERS for this run, so that a control costs the judgement it is a control of and not the suite again.
+CSSOM_RUNNER_ANSWERS=$scratch/answers
+export CSSOM_RUNNER_ANSWERS
+mkdir -p "$scratch/answers" "$scratch/queue"
+queued=100
+queue() { # name, what it has to say, what it must not say, command
+	queued=$((queued + 1))
+	printf '%s\0' "$@" > "$scratch/queue/$queued"
+}
+expect() { # name, what it has to say, command
 	what=$1 want=$2
 	shift 2
-	status=0
-	"$@" </dev/null >"$log" 2>&1 || status=$?
-	if [ "$status" = 0 ] || ! grep -q "$want" "$log"; then
-		echo "control $what: the gate exited $status and did not say '$want'" >&2
-		tail -30 "$log" >&2
-		exit 1
-	fi
-	echo "control $what: caught"
+	queue "$what" "$want" "" "$@"
+}
+run_queued() {
+	python3 -I "$root/tools/conformance/run_controls.py" "$scratch/queue" || exit 1
+	rm -f "$scratch"/queue/*
 }
 
 python3 -I "$suite_py" "$vectors" "$runner" "$exceptions" "$unscored" >"$log" 2>&1 || {
@@ -239,6 +247,7 @@ ledger_expect reason-code-outside-set "REASON CODE" "$vectors" "$elsewhere" "$ce
 # a class that moved: a pin that differs from what the gate finds (a count that shrinks or grows is a move)
 awk -F'\t' 'BEGIN { OFS = "\t" } /^helper:computed-testcommon\t/ { $4 = $4 + 1 } { print }' "$codes" > "$scratch/codes-moved"
 ledger_expect class-moved "MOVED" "$vectors" "$elsewhere" "$census" "$scratch/codes-moved"
+run_queued
 # the scoring interpreter's gate, seen to fail: each plant edits a copy of one input
 script_expect() { # name message vectors exceptions layout record [env assignments are in the environment]
 	expect "$1" "$2" python3 -I "$script_py" "$3" "$script_runner" "$4" "$5" --record "$6" --replay "$replayrecord" --served "$served" --fixtures "$fixtures" --wpt "$wpt"
@@ -405,10 +414,8 @@ if [ -n "$first" ]; then
 	printf '%s\t%s\tserved-text\tno sentence here; chromium passes, firefox passes\n' "$id" "$msg" > "$scratch/served-noquote"
 	expect served-line-without-a-quoted-sentence "quotes a sentence of the served draft" python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$scratch/served-noquote" --fixtures "$fixtures" --wpt "$wpt"
 	printf '%s\t%s\tserved-text\tplanted css-forms-1: "base puts that control in the basic appearance state" and no answers\n' "$id" "$msg" > "$scratch/served-noanswers"
-	expect served-line-without-the-answers "must give the recorded answer" python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$scratch/served-noanswers" --fixtures "$fixtures" --wpt "$wpt"
-	# a genuine sentence of a pinned draft is accepted (the line is still refused for its missing answers, but not for its quote)
-	! grep -q 'QUOTE' "$log" || { echo "control served-genuine-quote: a sentence of css-forms-1 was refused" >&2; cat "$log" >&2; exit 1; }
-	echo "control served-genuine-quote: accepted"
+	# and a genuine sentence of a pinned draft is accepted: the line is refused for its missing answers and not for its quote
+	queue served-line-without-the-answers "must give the recorded answer" QUOTE python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$scratch/served-noanswers" --fixtures "$fixtures" --wpt "$wpt"
 	# a sentence the named draft does not say, a sentence of another draft, a draft that is not pinned, and a draft that does not hash as pinned
 	printf '%s\t%s\tserved-text\tplanted css-forms-1: "base puts that control in the invented appearance state"; chromium passes, firefox passes\n' "$id" "$msg" > "$scratch/served-invented"
 	expect served-sentence-the-draft-does-not-say "QUOTE.*does not say it" python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$scratch/served-invented" --fixtures "$fixtures" --wpt "$wpt"
@@ -420,6 +427,7 @@ if [ -n "$first" ]; then
 	expect served-draft-hash-differs "does not hash as pinned" python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$scratch/served-noanswers" --drafts-manifest "$scratch/drafts-bad" --fixtures "$fixtures" --wpt "$wpt"
 fi
 [ "$(grep -c '	ua-default	' "$script_exceptions")" = 0 ] || expect script-ua-ceiling "above the ceiling" env CSS_CSSOM_SCRIPT_MAX_UA=0 python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$served" --fixtures "$fixtures" --wpt "$wpt"
+run_queued
 # the evaluator's own corpus, and the evaluator seen to fail
 python3 -I "$root/tools/css/check-cssom-eval.py" --controls >"$log" 2>&1 || { echo "the evaluator corpus controls failed" >&2; cat "$log" >&2; exit 1; }
 echo "control evaluator-defects: caught"

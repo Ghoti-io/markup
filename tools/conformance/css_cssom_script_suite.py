@@ -56,6 +56,7 @@ sentence that does not occur in the draft it names ("QUOTE"), a draft that does 
 Floors and ceilings (environment; they only move the right way): CSS_CSSOM_SCRIPT_MIN_SCORED, CSS_CSSOM_SCRIPT_MIN_PAGES, CSS_CSSOM_SCRIPT_MAX_DEFECTS, CSS_CSSOM_SCRIPT_MAX_LAYOUT,
 CSS_CSSOM_SCRIPT_MAX_TIMELINE, CSS_CSSOM_SCRIPT_MAX_UA.
 """
+import hashlib
 import json
 import os
 import re
@@ -95,6 +96,21 @@ def jobs():
     if n:
         return max(1, int(n))
     return max(1, min(8, (os.cpu_count() or 2) - 2))
+
+
+def kept_answers(runner, program, env):
+    """The file with what the runner says of ``program``, or None when none are kept. CSSOM_RUNNER_ANSWERS names a directory of one run of the gate's controls: they
+    judge the same answers against a planted list or record, most of them, and the runner takes minutes to give them. The name is the hash of all the answers
+    follow from: the runner's own bytes, the program, and every CSSOM_RUNNER_ variable but the number of its processes and this one."""
+    where = env.get('CSSOM_RUNNER_ANSWERS')
+    if not where:
+        return None
+    h = hashlib.sha256()
+    for part in [open(runner, 'rb').read(), program] + [('%s=%s' % kv).encode('utf-8', 'surrogateescape') for kv in sorted(env.items())
+                                                        if kv[0].startswith('CSSOM_RUNNER_') and kv[0] not in ('CSSOM_RUNNER_JOBS', 'CSSOM_RUNNER_ANSWERS')]:
+        h.update(b'%d:' % len(part))
+        h.update(part)
+    return os.path.join(where, h.hexdigest())
 
 
 def split_for_jobs(program, n):
@@ -286,6 +302,9 @@ def main():
         env.pop('CSSOM_RUNNER_UA', None)
         if ua:
             env['CSSOM_RUNNER_UA'] = ua
+        kept = kept_answers(runner, program, env)
+        if kept and os.path.exists(kept):
+            return parse(open(kept, 'rb').read())
         # The programs are independent (each opens a world of its own), so they are run by several processes of the runner, the largest first, and the results are one set: a page of five hundred
         # tests takes minutes, and the whole file would take hours in one.
         chunks = split_for_jobs(program, jobs())
@@ -308,14 +327,21 @@ def main():
             t.join()
         if failed:
             return None, None
+        said = b''.join(outs)
+        if kept:
+            with open('%s.%d' % (kept, os.getpid()), 'wb') as f:
+                f.write(said)
+            os.replace(f.name, kept)
+        return parse(said)
+
+    def parse(said):
         res, errs = {}, []
-        for out in outs:
-            for line in out.decode('utf-8', 'surrogateescape').split('\n')[:-1]:
-                f = line.split('\t')
-                if f[0] == 'R':
-                    res[(f[1], int(f[2]))] = (f[3], unesc(f[4]) if len(f) > 4 else '')
-                elif f[0] == 'E':
-                    errs.append(line)
+        for line in said.decode('utf-8', 'surrogateescape').split('\n')[:-1]:
+            f = line.split('\t')
+            if f[0] == 'R':
+                res[(f[1], int(f[2]))] = (f[3], unesc(f[4]) if len(f) > 4 else '')
+            elif f[0] == 'E':
+                errs.append(line)
         return res, errs
     results, errors = run_all()
     if results is None:
