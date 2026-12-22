@@ -1426,8 +1426,17 @@ check-fuzz-harnesses: | $(LIBVER_GEN)
 	fi; \
 	printf "check-fuzz-harnesses: %s harnesses parse\n" "$$(ls tests/fuzz/*.cpp | wc -l)"
 
+# The programs are a target beside the gates, not the recipe of `test`: make does not run the recipe of a target one of
+# whose prerequisites failed, with -k either, so one failing gate used to leave every test program unrun. With `make -k
+# test` the programs now run whatever a gate does, and `test` fails if either does. .WAIT keeps them after the gates under
+# -j, when the machine is free for the ones that measure time; a make older than 4.4 takes it for the empty target it is here.
+.PHONY: run-tests .WAIT
+.WAIT:
+
 test: ## Make and run the unit tests
-test: $(APP_DIR)/$(TARGET) $(TEST_EXECUTABLES) $(TEST_GATES)
+test: $(APP_DIR)/$(TARGET) $(TEST_EXECUTABLES) $(TEST_GATES) .WAIT run-tests
+
+run-tests: $(APP_DIR)/$(TARGET) $(TEST_EXECUTABLES)
 # A failing program fails the target; a loop that discarded the status would
 # report a failing suite as green.
 	@failed=""; \
