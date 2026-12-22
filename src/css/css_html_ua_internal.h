@@ -62,9 +62,9 @@ typedef GMARK_CSS_Status (*css_html_ua_emit)(void * user, const char * property,
 
 /**
  * The rules of the Rendering section no selector can say, for `element`, whose inheritance parent has the style `parent` (NULL: none): the centering of `th` (with the standard sheet in `kinds`)
- * and the margin collapsing quirks (with the quirks sheet). A callback the element interface lacks and a rule needs is GMARK_CSS_E_UNSUPPORTED, `*callback` its name.
+ * and, with the quirks sheet, the margin collapsing quirks and the color of a `table`, which is the used `color` of `body` (the style of the document's body element; NULL: there is none, and the color is the initial value). A callback the element interface lacks and a rule needs is GMARK_CSS_E_UNSUPPORTED, `*callback` its name.
  */
 GMARK_CSS_Status css_html_ua_prose_rules(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_Registry * registry,
-    const GMARK_CSS_Computed_Style * parent, unsigned kinds, css_html_ua_emit emit, void * user, const char ** callback);
+    const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * body, const GMARK_Allocator * allocator, unsigned kinds, css_html_ua_emit emit, void * user, const char ** callback);
 
 #endif /* GHOTI_IO_GMARK_CSS_HTML_UA_INTERNAL_H */

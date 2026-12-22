@@ -1082,17 +1082,16 @@ GMARK_CSS_Status gmark_css_html_alignment(const GMARK_CSS_Element_Interface * if
 
 /* ---- link colors ----------------------------------------------------------------------------------------------- */
 
-GMARK_CSS_Status css_html_hints_link_colors(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_Allocator * allocator, css_html_link_colors * out,
-    const char ** callback) {
-  hx h = {iface, *allocator, NULL, NULL, NULL, GMARK_CSS_OK};
-  memset(out, 0, sizeof *out);
+/// The body element of the document `element` is in: the first `body` or `frameset` child of its root element, `*is_body` whether it is a `body`. NULL where there is none.
+static GMARK_CSS_Element_Handle document_body(hx * h, GMARK_CSS_Element_Handle element, bool * is_body) {
+  *is_body = false;
   /* the root: up the parents, and out of any shadow tree */
   GMARK_CSS_Element_Handle root = element;
-  while (root && h.status == GMARK_CSS_OK) {
-    GMARK_CSS_Element_Handle up = parent_of(&h, root);
-    if (!up && gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {
+  while (root && h->status == GMARK_CSS_OK) {
+    GMARK_CSS_Element_Handle up = parent_of(h, root);
+    if (!up && gmark_css_element_has(h->iface, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {
       GMARK_CSS_Element_Result er;
-      if (gmark_css_element_get_containing_host(iface, root, &up, &er) != GMARK_CSS_OK) {
+      if (gmark_css_element_get_containing_host(h->iface, root, &up, &er) != GMARK_CSS_OK) {
         up = NULL;
       }
     }
@@ -1102,32 +1101,49 @@ GMARK_CSS_Status css_html_hints_link_colors(const GMARK_CSS_Element_Interface * 
     root = up;
   }
   GMARK_CSS_Element_Handle e = NULL;
-  if (root && h.status == GMARK_CSS_OK) {
+  if (root && h->status == GMARK_CSS_OK) {
     GMARK_CSS_Element_Result er;
-    const GMARK_CSS_Status st = gmark_css_element_get_first_child(iface, root, &e, &er);
+    const GMARK_CSS_Status st = gmark_css_element_get_first_child(h->iface, root, &e, &er);
     if (st != GMARK_CSS_OK) {
-      hx_fail(&h, st, er.callback ? er.callback : "first_child");
+      hx_fail(h, st, er.callback ? er.callback : "first_child");
     }
   }
-  while (e && h.status == GMARK_CSS_OK) {
+  while (e && h->status == GMARK_CSS_OK) {
     char name[NAME_MAX_BYTES];
-    if (html_name(&h, e, name) && one_of(name, "body frameset")) {
-      if (!strcmp(name, "body")) {
-        static const char * const ATTRIBUTES[3] = {"link", "vlink", "alink"};
-        for (int k = 0; k < 3; k++) {
-          GMARK_CSS_String v = {NULL, 0};
-          out->has[k] = lookup(&h, e, ATTRIBUTES[k], &v) && gmark_css_html_parse_legacy_color(v.data, v.length, out->rgb[k]);
-        }
-      }
-      break;
+    if (html_name(h, e, name) && one_of(name, "body frameset")) {
+      *is_body = !strcmp(name, "body");
+      return e;
     }
     GMARK_CSS_Element_Result er;
     GMARK_CSS_Element_Handle next = NULL;
-    const GMARK_CSS_Status st = gmark_css_element_get_next_sibling(iface, e, &next, &er);
+    const GMARK_CSS_Status st = gmark_css_element_get_next_sibling(h->iface, e, &next, &er);
     if (st != GMARK_CSS_OK) {
-      hx_fail(&h, st, er.callback ? er.callback : "next_sibling");
+      hx_fail(h, st, er.callback ? er.callback : "next_sibling");
     }
     e = next;
+  }
+  return NULL;
+}
+
+GMARK_CSS_Status css_html_document_body(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_Allocator * allocator, GMARK_CSS_Element_Handle * body,
+    const char ** callback) {
+  hx h = {iface, *allocator, NULL, NULL, NULL, GMARK_CSS_OK};
+  bool is_body = false;
+  *body = document_body(&h, element, &is_body);
+  *callback = h.callback;
+  return h.status;
+}
+
+GMARK_CSS_Status css_html_hints_link_colors(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_Allocator * allocator, css_html_link_colors * out,
+    const char ** callback) {
+  hx h = {iface, *allocator, NULL, NULL, NULL, GMARK_CSS_OK};
+  memset(out, 0, sizeof *out);
+  bool is_body = false;
+  const GMARK_CSS_Element_Handle body = document_body(&h, element, &is_body);
+  for (int k = 0; body && is_body && k < 3; k++) {
+    static const char * const ATTRIBUTES[3] = {"link", "vlink", "alink"};
+    GMARK_CSS_String v = {NULL, 0};
+    out->has[k] = lookup(&h, body, ATTRIBUTES[k], &v) && gmark_css_html_parse_legacy_color(v.data, v.length, out->rgb[k]);
   }
   if (callback) {
     *callback = h.callback;

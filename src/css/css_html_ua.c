@@ -27,6 +27,7 @@
 #include <ghoti.io/markup/css/css_html_ua.h>
 
 #include "css_html_ua_internal.h"
+#include "css_compute_internal.h"
 #include "css_sheet_internal.h"
 #include "cssom_internal.h"
 
@@ -185,8 +186,29 @@ static GMARK_CSS_Status margin_quirks(const GMARK_CSS_Element_Interface * iface,
   return st;
 }
 
+/// "The tables inherit color from body quirk" (Quirks Mode Standard): the used color of the body element, where the `table` has no color of its own (and the
+/// initial value in a document with no body element, the last step of the algorithm).
+static GMARK_CSS_Status table_color(const GMARK_CSS_Computed_Style * body, const GMARK_Allocator * allocator, css_html_ua_emit emit, void * user) {
+  const GMARK_CSS_Value_Set * color = NULL;
+  GMARK_CSS_Status st = gmark_css_computed_used_color(body, &color);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+  so.allocator = allocator;
+  so.numbers = GMARK_CSS_NUMBERS_EXACT;
+  char * text = NULL;
+  size_t length = 0;
+  st = gmark_css_serialize_value_buffer(gmark_css_value_set_root(color), &so, &text, &length);
+  if (st == GMARK_CSS_OK) {
+    st = emit(user, "color", text, 0, 1);
+  }
+  gmark_css_serialize_buffer_free(&so, text);
+  return st;
+}
+
 GMARK_CSS_Status css_html_ua_prose_rules(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_Registry * registry,
-    const GMARK_CSS_Computed_Style * parent, unsigned kinds, css_html_ua_emit emit, void * user, const char ** callback) {
+    const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * body, const GMARK_Allocator * allocator, unsigned kinds, css_html_ua_emit emit, void * user, const char ** callback) {
   const bool standard = (kinds & (1u << GMARK_CSS_HTML_UA_STANDARD)) != 0;
   const bool quirks = (kinds & (1u << GMARK_CSS_HTML_UA_QUIRKS)) != 0;
   if ((!standard && !quirks) || !iface || !element || !gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_LOCAL_NAME) ||
@@ -201,6 +223,9 @@ GMARK_CSS_Status css_html_ua_prose_rules(const GMARK_CSS_Element_Interface * ifa
   }
   if (standard && is(&name, "th")) {
     return th_center(registry, parent, emit, user);
+  }
+  if (quirks && is(&name, "table")) {
+    return !body ? emit(user, "color", "initial", 0, 1) : table_color(body, allocator, emit, user);
   }
   for (size_t i = 0; quirks && gmark_css_tbl_html_default_margin_elements[i]; i++) {
     if (is(&name, gmark_css_tbl_html_default_margin_elements[i])) {

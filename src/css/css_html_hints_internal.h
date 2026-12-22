@@ -70,6 +70,10 @@ typedef struct {
   uint8_t rgb[3][3];
 } css_html_link_colors;
 
+/// The body element of the document `element` is in (HTML, "The body element"): the first `body` or `frameset` child of its root element, NULL when there is none. `*callback` names what failed.
+GMARK_CSS_Status css_html_document_body(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_Allocator * allocator, GMARK_CSS_Element_Handle * body,
+    const char ** callback);
+
 /// The link colors of the document `element` is in: those of the first `body` or `frameset` child of its root element, if that is a `body`.
 GMARK_CSS_Status css_html_hints_link_colors(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_Allocator * allocator, css_html_link_colors * out,
     const char ** callback);

@@ -52,6 +52,7 @@
 #include "cssom_doc_internal.h"
 #include "css_element_internal.h"
 #include "css_fndef.h"
+#include "css_html_hints_internal.h"
 #include "css_html_ua_internal.h"
 
 #define DEFAULT_MAX_CACHED_STYLES 65536u
@@ -1230,6 +1231,134 @@ static GMARK_CSS_Status choice_find(css_core * core, css_cmps * cs, const void *
   return GMARK_CSS_OK;
 }
 
+static GMARK_CSS_Status parent_of(css_core * core, const void * element, const void ** parent);
+static GMARK_CSS_Status is_html_element(css_core * core, const void * element, const char * name, bool * yes);
+static GMARK_CSS_Status compute_one(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Computed_Style ** out);
+
+/// A chain this unit allocated, and the one it stands in for.
+typedef struct {
+  css_pass pass;
+  css_pass * outer;
+  const void ** elements;
+  bool installed;
+} css_chain;
+
+static void chain_free(css_core * core, css_chain * c) {
+  for (size_t i = 0; i < c->pass.n; i++) {
+    gmark_css_computed_free(c->pass.style ? c->pass.style[i] : NULL);
+    gmark_css_computed_free(c->pass.content ? c->pass.content[i] : NULL);
+  }
+  gmark_allocator_free(&core->alloc, (void *)c->elements);
+  gmark_allocator_free(&core->alloc, c->pass.style);
+  gmark_allocator_free(&core->alloc, c->pass.content);
+  memset(c, 0, sizeof *c);
+}
+
+static void chain_release(css_core * core, css_cmps * cs, css_chain * c) {
+  if (c->installed) {
+    cs->pass = c->outer;
+  }
+  chain_free(core, c);
+}
+
+/// The element and its ancestors to the root, with room for their styles. `c` is zeroed.
+static GMARK_CSS_Status chain_walk(css_core * core, const void * element, css_chain * c) {
+  size_t n = 0, cap = 0;
+  for (const void * e = element; e;) {
+    if (n == cap) {
+      const size_t grown = cap ? cap * 2 : 16;
+      const void ** bigger = gmark_allocator_realloc(&core->alloc, (void *)c->elements, grown * sizeof *bigger);
+      if (!bigger) {
+        return GMARK_CSS_E_OOM;
+      }
+      c->elements = bigger;
+      cap = grown;
+    }
+    if (n >= MAX_CHAIN) {
+      return GMARK_CSS_E_LIMIT_ELEMENTS;
+    }
+    c->elements[n++] = e;
+    const void * up = NULL;
+    const GMARK_CSS_Status st = parent_of(core, e, &up);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+    e = up;
+  }
+  c->pass.element = c->elements;
+  c->pass.style = gmark_allocator_calloc(&core->alloc, n ? n : 1, sizeof *c->pass.style);
+  c->pass.content = gmark_allocator_calloc(&core->alloc, n ? n : 1, sizeof *c->pass.content);
+  if (!c->pass.style || !c->pass.content) {
+    return GMARK_CSS_E_OOM;
+  }
+  c->pass.n = n;
+  return GMARK_CSS_OK;
+}
+
+/// The style of the document's body element, for a `table` in quirks mode (GMARK_CSS_Style_Options::body_style): `*out` has one count of the caller's, or is NULL where the rule is not in force,
+/// `element` is no HTML `table` or there is no body element. The body is nearly always an ancestor, whose style is at hand; for a table that is not in it the styles from the root to the body
+/// are made for this computation alone, in the mode of it (with or without transitions).
+static GMARK_CSS_Status body_style_for(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, GMARK_CSS_Computed_Style ** out) {
+  *out = NULL;
+  const GMARK_CSS_Element_Interface * iface = core->config.element_interface;
+  bool table = false;
+  if (!iface || !index || !(css_rule_index_html_ua_kinds(index) & (1u << GMARK_CSS_HTML_UA_QUIRKS))) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Status st = is_html_element(core, element, "table", &table);
+  if (st != GMARK_CSS_OK || !table) {
+    return st;
+  }
+  const char * callback = NULL;
+  GMARK_CSS_Element_Handle body = NULL;
+  st = css_html_document_body(iface, element, &core->alloc, &body, &callback);
+  if (st != GMARK_CSS_OK) {
+    css_computed_note_failure(core, st, callback ? callback : "body", callback ? strlen(callback) : 4, 0);
+    return st;
+  }
+  if (!body) {
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_Computed_Style * held = held_style(cs, body, GMARK_CSS_CONTAINER_NO_PSEUDO);
+  if (held) {
+    *out = gmark_css_computed_retain((GMARK_CSS_Computed_Style *)(uintptr_t)held);
+    return GMARK_CSS_OK;
+  }
+  css_chain c;
+  memset(&c, 0, sizeof c);
+  st = chain_walk(core, body, &c);
+  for (size_t i = 0; i < c.pass.n; i++) {
+    if (c.elements[i] == element) {   /* (an inheritance parent of the caller's that puts the body inside the table) */
+      chain_free(core, &c);
+      return st;
+    }
+  }
+  /* what is asked of the style being made (its starting style, the keyframes it names, the value under its animations) is not asked of these */
+  const bool starting = core->starting_apply;
+  GMARK_CSS_Keyframes_Probe * const probe = core->kf_probe;
+  const struct css_before_change_request * const before = core->before_change;
+  core->starting_apply = false;
+  core->kf_probe = NULL;
+  core->before_change = NULL;
+  if (st == GMARK_CSS_OK) {
+    c.outer = cs->pass;
+    c.installed = true;
+    cs->pass = &c.pass;
+  }
+  for (size_t i = c.pass.n; st == GMARK_CSS_OK && i-- > 0;) {
+    st = compute_one(core, cs, index, c.elements[i], i + 1 < c.pass.n ? c.pass.style[i + 1] : NULL, NULL, &c.pass.style[i]);
+  }
+  if (st == GMARK_CSS_OK) {
+    *out = gmark_css_computed_retain(c.pass.style[0]);
+  }
+  chain_release(core, cs, &c);
+  core->starting_apply = starting;
+  core->kf_probe = probe;
+  core->before_change = before;
+  return st;
+}
+
 /// The style with the recorded option applied over the base style made from the same: the base itself where the option is one no more (the box is not absolutely positioned, or the entry at its
 /// place says something else).
 static GMARK_CSS_Status compute_chosen(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
@@ -1351,6 +1480,14 @@ static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK
       return is;
     }
   }
+  GMARK_CSS_Computed_Style * body = NULL;
+  if (!pseudo) {
+    const GMARK_CSS_Status bs = body_style_for(core, cs, index, element, &body);
+    if (bs != GMARK_CSS_OK) {
+      return bs;
+    }
+    so.body_style = body;
+  }
   cs->anim_failed = false;
   GMARK_CSS_Compute_Result res;
   memset(&res, 0, sizeof res);
@@ -1358,6 +1495,7 @@ static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK
   const css_cq_resolver * const was = css_computed_cq_begin(core);
   const GMARK_CSS_Status st = gmark_css_style_compute(cs->ctx, element, parent, NULL, 0, &so, out, &res);
   css_cq_resolver_set(was);
+  gmark_css_computed_free(body);
   if (st != GMARK_CSS_OK) {
     if (cs->anim_failed) {
       css_computed_note_failure(core, st, "animation_time", 14, 0);
@@ -1428,7 +1566,6 @@ static GMARK_CSS_String highlight_argument(const GMARK_CSS_Selector_List * pseud
   return s->string_count ? s->strings[0] : none;
 }
 
-static GMARK_CSS_Status parent_of(css_core * core, const void * element, const void ** parent);
 static GMARK_CSS_Status parse_pseudo(css_core * core, const char * text, size_t length, bool chains, GMARK_CSS_Selector_List ** list, bool * null_obj);
 static GMARK_CSS_Status style_of(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, GMARK_CSS_Computed_Style ** out);
 static GMARK_CSS_Status in_details_content(css_core * core, const void * element, const void * parent, bool * yes);
@@ -1832,66 +1969,6 @@ static GMARK_CSS_Status inheritance_style(css_core * core, css_cmps * cs, const 
 #define AC_ANCESTOR 8u      ///< The style is made for what inherits from it: whether the element is rendered is not asked.
 
 /* ---- the chain of a computation ---------------------------------------------------------------------------------------------------------------------- */
-
-/// A chain this unit allocated, and the one it stands in for.
-typedef struct {
-  css_pass pass;
-  css_pass * outer;
-  const void ** elements;
-  bool installed;
-} css_chain;
-
-static void chain_free(css_core * core, css_chain * c) {
-  for (size_t i = 0; i < c->pass.n; i++) {
-    gmark_css_computed_free(c->pass.style ? c->pass.style[i] : NULL);
-    gmark_css_computed_free(c->pass.content ? c->pass.content[i] : NULL);
-  }
-  gmark_allocator_free(&core->alloc, (void *)c->elements);
-  gmark_allocator_free(&core->alloc, c->pass.style);
-  gmark_allocator_free(&core->alloc, c->pass.content);
-  memset(c, 0, sizeof *c);
-}
-
-static void chain_release(css_core * core, css_cmps * cs, css_chain * c) {
-  if (c->installed) {
-    cs->pass = c->outer;
-  }
-  chain_free(core, c);
-}
-
-/// The element and its ancestors to the root, with room for their styles. `c` is zeroed.
-static GMARK_CSS_Status chain_walk(css_core * core, const void * element, css_chain * c) {
-  size_t n = 0, cap = 0;
-  for (const void * e = element; e;) {
-    if (n == cap) {
-      const size_t grown = cap ? cap * 2 : 16;
-      const void ** bigger = gmark_allocator_realloc(&core->alloc, (void *)c->elements, grown * sizeof *bigger);
-      if (!bigger) {
-        return GMARK_CSS_E_OOM;
-      }
-      c->elements = bigger;
-      cap = grown;
-    }
-    if (n >= MAX_CHAIN) {
-      return GMARK_CSS_E_LIMIT_ELEMENTS;
-    }
-    c->elements[n++] = e;
-    const void * up = NULL;
-    const GMARK_CSS_Status st = parent_of(core, e, &up);
-    if (st != GMARK_CSS_OK) {
-      return st;
-    }
-    e = up;
-  }
-  c->pass.element = c->elements;
-  c->pass.style = gmark_allocator_calloc(&core->alloc, n ? n : 1, sizeof *c->pass.style);
-  c->pass.content = gmark_allocator_calloc(&core->alloc, n ? n : 1, sizeof *c->pass.content);
-  if (!c->pass.style || !c->pass.content) {
-    return GMARK_CSS_E_OOM;
-  }
-  c->pass.n = n;
-  return GMARK_CSS_OK;
-}
 
 /// Hold every style from the root to `element` for the computations that follow, making and caching the ones the cache does not have, until chain_release(). `c` is zeroed.
 static GMARK_CSS_Status chain_hold(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, css_chain * c) {

@@ -677,6 +677,96 @@ TEST(CssHtmlUa, TheQuirksSheetIsAnotherUserAgentSheetThatTheCallerRegistersForAD
   gmark_css_sheet_free(quirks);
 }
 
+// "The tables inherit color from body quirk" (Quirks Mode Standard, 3.12): both browsers show these colors in quirks mode, and the parent's in standards mode.
+TEST(CssHtmlUa, InQuirksModeATableHasTheColorOfTheBodyElement) {
+  const std::string red = "rgb(255, 0, 0)", green = "rgb(0, 128, 0)", purple = "rgb(128, 0, 128)";
+  struct {
+    const char * root, * body, * wrapper, * table;
+    std::string quirks;
+  } const cases[] = {
+      {"", "style='color:red'", "color:green", "", red},
+      {"", "text=red", "color:green", "", red},
+      {"style='color:purple'", "", "color:green", "", purple},
+      {"style='color:purple'", "style='color:currentcolor'", "color:green", "", purple},
+      {"style='color-scheme:dark'", "style='color:light-dark(blue,red)'", "color:green", "", red},
+      {"", "style='color:red'", "color:green", "style='color:orange'", "rgb(255, 165, 0)"},
+      {"", "style='color:red'", "color:green", "style='color:inherit'", green},
+      {"", "style='color:red'", "color:green", "style='color:unset'", green},
+      {"", "style='color:red'", "color:green", "style='color:currentcolor'", green},
+      {"", "style='color:red'", "color:green", "style='color:revert'", red},
+      {"", "style='color:red'", "color:green", "style='color:revert-layer'", red},
+      {"", "style='color:red'", "color:green", "style='color:initial'", "canvastext"},
+      {"", "style='color:color(srgb 0.123456789 0.2 0.3)'", "color:green", "", "color(srgb 0.123457 0.2 0.3)"},
+  };
+  for (const bool in_quirks : {false, true}) {
+    for (const auto & c : cases) {
+      Cs m(std::string("<html ") + c.root + "><body " + c.body + "><div style='" + c.wrapper + "'><table id=t " + c.table +
+               "><tr><td id=c style='border-top:1px solid'>x<table id=n><tr><td>y</td></tr></table></td></tr></table><i id=i style='display:table'>z</i></div></body></html>",
+          [](GMARK_CSSOM_Config & config) { config.quirks = true; });
+      ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, nullptr, nullptr), GMARK_CSS_OK);
+      ASSERT_EQ(gmark_cssom_document_register_html_presentational_hints(m.d(), nullptr, nullptr), GMARK_CSS_OK);
+      if (in_quirks) {
+        ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_QUIRKS, nullptr, nullptr), GMARK_CSS_OK);
+      }
+      const std::string label = std::string(c.root) + "|" + c.body + "|" + c.table;
+      if (in_quirks) {
+        EXPECT_EQ(m.value("#t", "color"), c.quirks) << label;
+        EXPECT_EQ(m.value("#c", "border-top-color"), c.quirks == "canvastext" ? "currentcolor" : c.quirks) << label;
+        EXPECT_EQ(m.value("#n", "color"), m.value("body", "color")) << "a nested table asks the body again: " << label;
+      }
+      else if (!*c.table) {
+        EXPECT_EQ(m.value("#t", "color"), green) << label;
+        EXPECT_EQ(m.value("#n", "color"), green) << label;
+      }
+      EXPECT_EQ(m.value("#i", "color"), green) << "`display: table` is no table element: " << label;
+    }
+  }
+}
+
+TEST(CssHtmlUa, InQuirksModeATableFollowsTheBodyElementWhenItChanges) {
+  Cs m("<html><body style='color:red'><div style='color:green'><table id=t><tr><td id=c>x</td></tr></table></div></body></html>");
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, nullptr, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Sheet * quirks = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_QUIRKS, &quirks, nullptr), GMARK_CSS_OK);
+  Decl cell = m.computed("#c");
+  uint64_t before = 0, after = 0;
+  EXPECT_EQ(get(cell.d, "color"), "rgb(255, 0, 0)");
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#t"), nullptr, 0, &before), GMARK_CSS_OK);
+  set_attr(m.el("body"), "style", "color:teal");
+  EXPECT_EQ(get(cell.d, "color"), "rgb(0, 128, 128)") << "though nothing between the body and the table changed";
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#t"), nullptr, 0, &after), GMARK_CSS_OK);
+  EXPECT_NE(before, after) << "a layout that asks for the version styles the table again";
+  /* the after-change style is made from the body's after-change style, in the body and out of it */
+  const auto after_change = [&] {
+    GMARK_CSS_Computed_Style * style = nullptr;
+    EXPECT_EQ(gmark_cssom_document_after_change_style(m.d(), m.handle("#t"), nullptr, 0, &style), GMARK_CSS_OK);
+    const GMARK_CSS_Value_Set * color = nullptr;
+    EXPECT_EQ(gmark_css_computed_used_color(style, &color), GMARK_CSS_OK);
+    char * text = nullptr;
+    size_t length = 0;
+    EXPECT_EQ(gmark_css_serialize_value_buffer(gmark_css_value_set_root(color), nullptr, &text, &length), GMARK_CSS_OK);
+    const std::string out(text ? text : "", length);
+    gmark_css_serialize_buffer_free(nullptr, text);
+    gmark_css_computed_free(style);
+    return out;
+  };
+  EXPECT_EQ(after_change(), "rgb(0, 128, 128)");
+  /* outside the body: the styles down to it are made for the table */
+  GMARK_Tree_Node * const wrapper = m.el("div");
+  ASSERT_EQ(gmark_tree_remove(wrapper), GMARK_TREE_OK);
+  ASSERT_EQ(gmark_tree_append_child(m.el("html"), wrapper), GMARK_TREE_OK);
+  EXPECT_EQ(m.value("#t", "color"), "rgb(0, 128, 128)");
+  EXPECT_EQ(after_change(), "rgb(0, 128, 128)");
+  /* and no body at all: the last step of the algorithm, the initial value */
+  GMARK_Tree_Node * const body = m.el("body");
+  ASSERT_EQ(gmark_tree_remove(body), GMARK_TREE_OK);
+  EXPECT_EQ(m.value("#t", "color"), "canvastext");
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), quirks, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#t", "color"), "rgb(0, 128, 0)");
+  gmark_css_sheet_free(quirks);
+  gmark_tree_node_free(body);
+}
+
 TEST(CssHtmlUa, TheEncodingSheetIsRegisteredLikeTheOthers) {
   Cs m("<!DOCTYPE html><html><body><div id=d><p id=p>x</p></div></body></html>");
   ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_STANDARD, nullptr, nullptr), GMARK_CSS_OK);

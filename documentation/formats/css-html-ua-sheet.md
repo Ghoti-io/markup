@@ -112,9 +112,10 @@ Some user-agent rules of the section are sentences, not CSS:
 |---|---|---|
 | A `th` whose parent's `text-align` is its initial value has `text-align: center`. | standard | A user-agent declaration the cascade makes for the element. "Initial" is asked of `text-align-all`, as both browsers do: what the last line does is not asked. |
 | In quirks mode, the margin collapsing quirks: an element with default margins that begins a `body`, `td` or `th` has `margin-block-start: 0`, and four related cases. | quirks | The same. The element interface answers `substantial_siblings` and `child_content`; a table that cannot is GMARK_CSS_E_UNSUPPORTED naming the callback, for the elements the rules are of. |
+| In quirks mode, a `table` with no color of its own has the used `color` of the document's body element, whatever is between the two, and the initial value when there is no body element (Quirks Mode Standard, "The tables inherit color from body quirk"). | quirks | The same, as `color` on the `table`: `color: inherit` on it takes the parent's. A caller of gmark_css_style_compute() gives the body's style as `body_style`; the CSSOM computed style finds it, and needs `first_child` and `next_sibling` for it. |
 | An `input` in the Text state with `dir=auto` has `unicode-bidi: plaintext`. | standard | A rule of the sheet's text, written by the generator: its selector excludes every `type` keyword of another state, so a missing or unknown `type` is the Text state. |
 
-The first two hold when the library's sheet of that kind is in the user-agent origin of the rule index, and go when it is unregistered. A sheet compiled by gmark_css_html_ua_sheet_new() or
+The first three hold when the library's sheet of that kind is in the user-agent origin of the rule index, and go when it is unregistered. A sheet compiled by gmark_css_html_ua_sheet_new() or
 gmark_cssom_document_register_html_ua_sheet() carries them; the same text compiled by the caller does not. They are not rules of the sheet: gmark_css_html_ua_sheet_text() does not
 have them. The generator refuses a source in which one of the sentences has changed.
 

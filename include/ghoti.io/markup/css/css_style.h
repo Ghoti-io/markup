@@ -357,6 +357,10 @@ typedef struct {
   /** The position option to apply (GMARK_CSS_Position_Option), or NULL. Not copied; it must outlive the call. GMARK_CSS_E_INVALID: a tactic that is not one, a `position_area` with a rule or a
    *  tactic, or a `position_area` that is not a `<position-area>`. Appended after the fields above. */
   const GMARK_CSS_Position_Option * position_option;
+  /** The style of the body element of the element's document, or NULL when the document has none. An HTML `table` takes its color from it where the quirks sheet of the
+   *  library (GMARK_CSS_HTML_UA_QUIRKS) is among `rules` and no author or user declaration gives it one ("The tables inherit color from body quirk" of the Quirks Mode Standard), and has the initial color with NULL; nothing else
+   *  reads it. The computed style of a CSSOM document finds it itself. It must come from the same context. Not copied. Appended after the fields above. */
+  const GMARK_CSS_Computed_Style * body_style;
 } GMARK_CSS_Style_Options;
 
 /** @brief The defaults, spelled out: both attribute sources, every attribute-only spelling, no quirks. */

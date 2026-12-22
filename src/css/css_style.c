@@ -802,7 +802,7 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
     }
     if (!options->pseudo) {
       const char * callback = NULL;
-      st = css_html_ua_prose_rules(iface, element, context->registry, parent, css_rule_index_html_ua_kinds(options->rules), add_ua_prose, b, &callback);
+      st = css_html_ua_prose_rules(iface, element, context->registry, parent, options->body_style, &context->alloc, css_rule_index_html_ua_kinds(options->rules), add_ua_prose, b, &callback);
       if (st != GMARK_CSS_OK && callback) {
         st = fail(b, st, callback, strlen(callback), "the element interface lacks a callback the user-agent rules of the HTML Standard need");
       }
