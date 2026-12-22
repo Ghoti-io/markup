@@ -664,9 +664,46 @@ TEST(CssComputedCompletionGrid, SpanIsNoLineNameAndItsIntegerIsPositive) {
   // the line-number alternative keeps the union of its two ranges
   EXPECT_EQ(root_computed("grid-row-start: calc(3)", "grid-row-start"), "3");
   EXPECT_EQ(root_computed("grid-row-start: calc(-2) foo", "grid-row-start"), "-2 foo");
+  EXPECT_EQ(root_computed("grid-row-start: span calc(0) foo", "grid-row-start"), "span foo") << "one is the default count";
+  EXPECT_EQ(root_computed("grid-row-start: foo calc(1em / 1em) span", "grid-row-start"), "span foo");
+  EXPECT_EQ(root_computed("grid-row-start: span calc(2) foo", "grid-row-start"), "span 2 foo");
   // <line-names>: "the <custom-ident> in the <line-names> production excludes the keywords span and auto"
   EXPECT_EQ(root_computed("grid-template-columns: [span] 1fr", "grid-template-columns"), "none");
   EXPECT_EQ(root_computed("grid-template-columns: [a b] 1fr", "grid-template-columns"), "[a b] 1fr");
+}
+
+/* Grid 2, 8.3: the line number is `<integer [-inf,-1]> | <integer [1,inf]>`; Values 4: numeric functions "returning out-of-range values never cause a declaration to become invalid". So the
+   declaration of a zero stays, and its line is auto (every browser), with a name or without. */
+TEST(CssComputedCompletionGrid, AConstantZeroLineIsAuto) {
+  for (const char * p : {"grid-row-start", "grid-row-end", "grid-column-start", "grid-column-end"}) {
+    for (const char * zero : {"calc(0)", "calc(-0)", "calc(1 - 1)", "calc(0.4)", "calc(-0.5)", "min(0, 2)", "calc(0 / 0)", "calc(1px / 1px - 1)", "calc(0) foo", "foo calc(0)"}) {
+      EXPECT_EQ(root_computed(std::string(p) + ": 3; " + p + ": " + zero, p), "auto") << p << ": " << zero;
+    }
+    EXPECT_EQ(root_computed(std::string(p) + ": calc(0.5)", p), "1") << "a half is rounded up";
+    EXPECT_EQ(root_computed(std::string(p) + ": calc(-0.6)", p), "-1");
+    EXPECT_EQ(root_computed(std::string(p) + ": 3; " + p + ": 0", p), "3") << "a literal zero is invalid";
+  }
+  EXPECT_EQ(root_computed("grid-row: calc(0)", "grid-row-start"), "auto");
+  EXPECT_EQ(root_computed("grid-row: 2 / calc(0)", "grid-row-start"), "2");
+  EXPECT_EQ(root_computed("grid-row: 2 / calc(0)", "grid-row-end"), "auto");
+  EXPECT_EQ(root_computed("grid-column: calc(0) / 3", "grid-column-start"), "auto");
+  EXPECT_EQ(root_computed("grid-column: calc(0) / 3", "grid-column-end"), "3");
+  EXPECT_EQ(root_computed("grid-area: 2 / calc(0) / 4 / calc(0)", "grid-column-start"), "auto");
+  EXPECT_EQ(root_computed("grid-area: 2 / calc(0) / 4 / calc(0)", "grid-column-end"), "auto");
+  EXPECT_EQ(root_computed("grid-area: 2 / calc(0) / 4 / calc(0)", "grid-row-end"), "4");
+}
+
+/* Grid 2, 7.2.3: the count of a repeat() is `<integer [1,inf]>`, and a calculation is clamped to it; so is the count of the gap decorations' repeat() (Gaps 1). */
+TEST(CssComputedCompletionGrid, ACalculatedRepeatCountIsAtLeastOne) {
+  EXPECT_EQ(root_computed("grid-template-columns: repeat(calc(0), 10px)", "grid-template-columns"), "repeat(1, 10px)");
+  EXPECT_EQ(root_computed("grid-template-columns: repeat(calc(-2), 10px)", "grid-template-columns"), "repeat(1, 10px)");
+  EXPECT_EQ(root_computed("grid-template-columns: repeat(calc(1.5), 10px)", "grid-template-columns"), "repeat(2, 10px)");
+  EXPECT_EQ(root_computed("grid-template-columns: repeat(calc(0 / 0), 10px)", "grid-template-columns"), "repeat(1, 10px)");
+  EXPECT_EQ(root_computed("grid-template-rows: subgrid repeat(calc(0), [a] []) [b]", "grid-template-rows"), "subgrid repeat(1, [a] []) [b]");
+  EXPECT_EQ(root_computed("grid: repeat(calc(0), 10px) / none", "grid-template-rows"), "repeat(1, 10px)");
+  EXPECT_EQ(root_computed("grid-template-columns: 5px; grid-template-columns: repeat(0, 10px)", "grid-template-columns"), "5px") << "a literal zero is invalid";
+  EXPECT_EQ(root_computed("column-rule-width: repeat(calc(0), 1px)", "column-rule-width"), "repeat(1, 1px)");
+  EXPECT_EQ(root_computed("column-count: calc(0)", "column-count"), "1");
 }
 
 /* View Transitions 2: "The values none, auto, and match-element are excluded from <custom-ident>" and "also accepts an auto keyword"; a keyword is ASCII case-insensitive and

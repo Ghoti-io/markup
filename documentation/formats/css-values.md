@@ -713,5 +713,6 @@ conversion of any color to another space, interpolation and the computed value o
 like are parsed and kept, never evaluated here.
 
 A calculation that stands for an integer of a grammar of more than one range of the same type (the grid line is `<integer [-∞,-1]> | <integer [1,∞]>`, an integer that is not zero) is clamped, when the style is
-computed, to the union of the ranges: `grid-row-start: calc(3)` computes to `3`, `calc(-2)` to `-2`, and a value in the gap, `calc(0)`, to the nearest bound of the union, a tie to the lower
-one (`-1`). `GMARK_CSS_Value::range_set` holds the ranges.
+computed, to the union of the ranges: `grid-row-start: calc(3)` computes to `3`, `calc(-2)` to `-2`, and a value in the gap to the nearest bound of the union, a tie to the higher
+one: `calc(sibling-index() - 1)` on a first child to `1`. A grid line whose text alone makes its number zero (`calc(0)`, `calc(1 - 1) foo`) computes to `auto` instead, as in every
+browser; the declaration stays valid, so in `grid-row: 2 / calc(0)` the start line is `2`. After `span` and in `repeat()` the range is `[1,∞]`, and zero is `1`. `GMARK_CSS_Value::range_set` holds the ranges.

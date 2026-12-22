@@ -761,3 +761,4 @@ kept-text-closes-nothing	css_property.c	  for (size_t i = open.depth; i > 0; i--
 kept-text-keeps-a-backslash-at-the-end	css_property.c	  const size_t kept = length - (open.lone || open.dangling ? 1 : 0);	  const size_t kept = length;	shorthand
 kept-text-url-is-a-function	css_property.c	        if (url && after < n && s[after] == '(' && opens_url_token(s, n, after)) {	        if (0 && url && after < n && s[after] == '(' && opens_url_token(s, n, after)) {	shorthand
 a-comment-is-read-inside-a-url	css_property.c	        else if (url && after < len && t[after] == '(' && opens_url_token(t, len, after)) {	        else if (0) {	shorthand
+constant-zero-grid-line-is-clamped	css_compute_algo.c	    zero = constant_zero_line(leaves[i]);	    zero = false && constant_zero_line(leaves[i]);	completion

@@ -1416,8 +1416,8 @@ TEST(CssBlockCustomNames, AnyNameOfTwoDashesAndMoreIsAProperty) {
 }
 
 /* Values 4, "calc()": a calculation is clamped to the range its slot allows when it is computed, and the grid line is `<integer [-inf,-1]> | <integer [1,inf]>` in
-   the pin, an integer that is not zero: the slot is the union of the two ranges, so calc(3) is 3, calc(-2) is -2, and a value in the gap (0) goes to the nearest bound
-   of the union, a tie to the lower one (both browsers compute 3 and 3 foo; the tie is recorded as the lower bound). */
+   the pin, an integer that is not zero: the slot is the union of the two ranges, so calc(3) is 3, calc(-2) is -2, and a zero that the text alone decides makes the
+   line auto (every browser), while one that only the element decides goes to the nearest bound of the union, a tie to the higher one. */
 TEST(CssStyleComputedCompletion, ACalculationInAGridLineIsClampedToTheUnionOfItsRanges) {
   Doc d("<div id=\"a\" style=\"grid-row-start: calc(3) foo\"></div><div id=\"b\" style=\"grid-row-start: calc(3)\"></div>"
         "<div id=\"c\" style=\"grid-row-start: calc(-2)\"></div><div id=\"e\" style=\"grid-row-start: calc(0)\"></div>"
@@ -1426,8 +1426,19 @@ TEST(CssStyleComputedCompletion, ACalculationInAGridLineIsClampedToTheUnionOfIts
   EXPECT_EQ(d.value("a", "grid-row-start"), "3 foo");
   EXPECT_EQ(d.value("b", "grid-row-start"), "3");
   EXPECT_EQ(d.value("c", "grid-row-start"), "-2");
-  EXPECT_EQ(d.value("e", "grid-row-start"), "-1");
+  EXPECT_EQ(d.value("e", "grid-row-start"), "auto");
   EXPECT_EQ(d.value("g", "grid-row-start"), "10 bar");
+}
+
+/* The zero that depends on the element: the second child's index less two, and the same rounded (Values 4: "rounded to the nearest integer", a half towards positive infinity). */
+TEST(CssStyleComputedCompletion, AGridLineTheElementMakesZeroIsTheFirst) {
+  Doc d("<div id=\"z\"></div><div id=\"a\" style=\"grid-row-start: calc(sibling-index() - 2); grid-row-end: calc(sibling-index() - 2) foo; "
+        "grid-column-start: calc(sibling-index() - 2.5); grid-column-end: calc(sibling-index() - 2.6)\"></div>", true);
+  ASSERT_EQ(d.status, GMARK_CSS_OK);
+  EXPECT_EQ(d.value("a", "grid-row-start"), "1");
+  EXPECT_EQ(d.value("a", "grid-row-end"), "1 foo");
+  EXPECT_EQ(d.value("a", "grid-column-start"), "1");
+  EXPECT_EQ(d.value("a", "grid-column-end"), "-1");
 }
 
 /* Easing 2, 2.3: "steps() = steps( <integer>, <step-position>? )" says nothing of the form of the integer; a tree-counting function is an integer (Values 5), so the

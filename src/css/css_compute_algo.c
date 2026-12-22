@@ -251,7 +251,7 @@ double css_value_clamp(const GMARK_CSS_Value * src, double v) {
     const double cand[2] = {lo, hi};
     for (int k = 0; k < 2; k++) {
       const double d = v > cand[k] ? v - cand[k] : cand[k] - v;
-      if (!have || d < best_d || (d == best_d && cand[k] < best)) {
+      if (!have || d < best_d || (d == best_d && cand[k] > best)) {
         best = cand[k];
         best_d = d;
         have = true;
@@ -1786,7 +1786,6 @@ static GMARK_CSS_Status algo_wrap_flow(css_state * st, GMARK_CSS_Property_Id id,
   return GMARK_CSS_OK;
 }
 
-
 /* ---- shapes of values --------------------------------------------------------------------------------------- */
 
 #define FLAT_MAX 64u
@@ -1829,6 +1828,71 @@ static GMARK_CSS_Status flatten(css_state * st, const GMARK_CSS_Value * root, co
     }
   }
   return GMARK_CSS_OK;
+}
+
+/// Whether `v` is the line number of a `<grid-line>` (the slot of two ranges with a gap between them: the count of a `span` has one range) written as a calculation of constants that is
+/// zero once it is rounded. A NaN is "censored into a zero value" (Values 4, "Infinities, NaN, and Signed Zero").
+static bool constant_zero_line(const GMARK_CSS_Value * v) {
+  if (!(v->flags & GMARK_CSS_VFLAG_MATH) || !v->math || !v->range_set || v->math->root->op != GMARK_CSS_MATH_NUMBER) {
+    return false;
+  }
+  const double n = v->math->root->value;
+  return n != n || gmath_floor(n + 0.5) == 0.0;
+}
+
+/* Grid 2, 8.3: a line number is `<integer [-inf,-1]> | <integer [1,inf]>`, and "An <integer> value of zero makes the declaration invalid." Values 4, "Numeric Functions": those "returning
+   out-of-range values never cause a declaration to become invalid. Instead, the value of a numeric function is clamped to the range allowed in the context it is used", and does not say to
+   which of the two ranges a zero between them goes. Every browser makes the line of `calc(0)` `auto`, so a zero that the text of the value decides is that, with a name beside it or
+   without. A zero that depends on the element (`calc(sibling-index() - 1)`, `calc(1em / 1px - 16)`) is clamped as other values are, to line 1 (css_value_clamp()). A count of 1 that a
+   calculation gives a named span (`span calc(0) foo`) is the default and is not written, as the canonical form of `span 1 foo` has it. */
+static GMARK_CSS_Status algo_grid_line(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  const GMARK_CSS_Value * leaves[FLAT_MAX];
+  size_t n = 0;
+  GMARK_CSS_Status s = flatten(st, gmark_css_value_set_root(src), leaves, &n);
+  bool zero = false;
+  for (size_t i = 0; s == GMARK_CSS_OK && !zero && i < n; i++) {
+    zero = constant_zero_line(leaves[i]);
+  }
+  if (s != GMARK_CSS_OK || zero) {
+    return zero ? emit_keyword(st, "auto", out) : s;
+  }
+  s = css_cv_by_type_ex(st, src, id, CV_MATH_NUMBERS_ONLY, out);
+  if (s != GMARK_CSS_OK || n != 3) {
+    return s;
+  }
+  s = flatten(st, gmark_css_value_set_root(*out), leaves, &n);
+  const GMARK_CSS_Value * span = NULL, * name = NULL;
+  bool one = false;
+  for (size_t i = 0; s == GMARK_CSS_OK && i < n; i++) {
+    if (leaves[i]->kind == GMARK_CSS_VAL_INTEGER || leaves[i]->kind == GMARK_CSS_VAL_NUMBER) {
+      one = leaves[i]->number == 1.0;
+    }
+    else if (kw(leaves[i], "span")) {
+      span = leaves[i];
+    }
+    else {
+      name = leaves[i];
+    }
+  }
+  if (!span || !name || !one) {
+    return s;
+  }
+  GMARK_CSS_Value_Set * whole = *out;
+  *out = NULL;
+  ab a;
+  s = ab_open(&a, st);
+  if (s == GMARK_CSS_OK) {
+    GMARK_CSS_Value * kids = css_vb_values(&a.vb, 2);
+    GMARK_CSS_Value * pair = css_vb_value(&a.vb);
+    if (kids && pair) {
+      kids[0] = *span;
+      kids[1] = *name;
+      css_v_list(pair, kids, 2, GMARK_CSS_SEP_SPACE);
+    }
+    s = ab_close(&a, pair, whole, NULL, out);
+  }
+  gmark_css_value_set_free(whole);
+  return s;
 }
 
 static GMARK_CSS_Status run_build(css_state * st, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * src, unsigned bytype_flags,
@@ -3197,6 +3261,7 @@ GMARK_CSS_Status css_algo_compute(css_state * st, GMARK_CSS_Property_Id id, cons
   case GMARK_CSS_ALGO_CARET_COLOR: return run_build(st, id, src, 0, build_caret_color, m, out);
   case GMARK_CSS_ALGO_TEXT_COMBINE: return run_build(st, id, src, CV_REJECT_RANGE, build_text_combine, m, out);
   case GMARK_CSS_ALGO_SHAPE: return css_algo_shape(st, id, m, src, out);
+  case GMARK_CSS_ALGO_GRID_LINE: return algo_grid_line(st, id, src, out);
   case GMARK_CSS_ALGO_KEYWORD_ALIAS: return run_build(st, id, src, 0, build_align_keyword, m, out);
   case GMARK_CSS_ALGO_DASHARRAY: return run_build(st, id, src, CV_NUMBERS_TO_PX, build_dasharray, m, out);
   case GMARK_CSS_ALGO_NUMBER_LENGTH: return css_cv_by_type_ex(st, src, id, CV_NUMBERS_TO_PX, out);

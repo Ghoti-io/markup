@@ -410,7 +410,7 @@ struct GMARK_CSS_Value {
   const GMARK_CSS_Color * color;    ///< A `<color>` (GMARK_CSS_VAL_COLOR): the color (css_color.h); `text` is its serialization.
   const double * range_set;         ///< For a math function whose slot is one of several ranges of the same type (`<integer [-inf,-1]> | <integer
                                     ///< [1,inf]>`): the ranges, as `range_set_count` pairs of (lower, upper), starting with the one that matched, or NULL. The value is
-                                    ///< clamped to the nearest bound of the union, a tie to the lower one, instead of to `range_lo`/`range_hi`.
+                                    ///< clamped to the nearest bound of the union, a tie to the higher one, instead of to `range_lo`/`range_hi`.
   size_t range_set_count;           ///< The number of pairs in `range_set`.
   double number_lo;                 ///< A computed percentage that a calculation folded: `number + number_lo` is its exact value (an unevaluated sum of two
                                     ///< doubles, `number` being the sum rounded), so that a percentage such as `calc(100% / 9)` is rounded once, where it is resolved

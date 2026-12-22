@@ -116,7 +116,7 @@ void css_vb_fail(css_vb * vb, GMARK_CSS_Status status);
 void css_v_keyword(css_vb * vb, GMARK_CSS_Value * v, const char * text);
 void css_v_number(GMARK_CSS_Value * v, double number);
 void css_v_integer(GMARK_CSS_Value * v, double number);
-/** The value `v` of a calculation clamped to the range of its slot (the union of ranges when `src` has a `range_set`: the nearest bound, a tie to the lower). */
+/** The value `v` of a calculation clamped to the range of its slot (the union of ranges when `src` has a `range_set`: the nearest bound, a tie to the higher). */
 double css_value_clamp(const GMARK_CSS_Value * src, double v);
 void css_v_percentage(GMARK_CSS_Value * v, double number);
 /// A percentage whose exact value is `number + remainder` (GMARK_CSS_Value::number_lo): what a calculation that folded to one percentage leaves.

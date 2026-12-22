@@ -170,6 +170,7 @@ typedef enum {
   GMARK_CSS_ALGO_TEXT_COMBINE,     ///< `text-combine-upright`: `digits` without its integer computes to `digits 2`.
   GMARK_CSS_ALGO_SHAPE,            ///< `clip-path`, `shape-outside`, `shape-inside`, `offset-path`, `border-shape`, `object-view-box`, `filter`, `backdrop-filter` (filter functions: omitted arguments written, percentages as numbers, amounts clamped) and the image properties (`background-image`, `mask-image`, `border-image-source`, `list-style-image`, `content`): gradients drop their defaults, write positions as percentages and expand double-position stops; `rect()` and `xywh()` are the equivalent `inset()`, positions are percentages, a ray's angle is in degrees, path data is absolute, and a default is not written.
   GMARK_CSS_ALGO_BIDI,             ///< `unicode-bidi`: on a ruby container and on an internal ruby box (a `display` of `ruby`, `ruby-base`, `ruby-text` or one of the two containers), `normal` and `embed` are `isolate` and `bidi-override` is `isolate-override`.
+  GMARK_CSS_ALGO_GRID_LINE,        ///< `grid-row-start` and the other three grid lines: a calculation that is zero, which is no line number, makes the line `auto`; one that only the element's environment makes zero is line 1.
   GMARK_CSS_ALGO_CUSTOM,           ///< `--*`.
   GMARK_CSS_ALGO_COUNT             ///< The number of algorithms; not one.
 } GMARK_CSS_Compute_Algorithm;

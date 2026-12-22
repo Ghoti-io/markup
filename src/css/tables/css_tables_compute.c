@@ -39,7 +39,7 @@ const size_t gmark_css_tbl_compute_count = 824;
 /* one row for each property of the pin in the order of its ids: class, algorithm, shorthand kind, flags, position in the order of computation (0: none),
    and the initial value override (length, offset into the pool) */
 const css_tbl_compute gmark_css_tbl_compute[824] = {
-  {6, 44, 0, 1, 0, 0, 0}, /* --* */
+  {6, 45, 0, 1, 0, 0, 0}, /* --* */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-content */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-items */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-self */
@@ -438,14 +438,14 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* grid-auto-flow */
   {2, 0, 0, 0, 0, 0, 0}, /* grid-auto-rows */
   {4, 0, 10, 0, 0, 0, 0}, /* grid-column */
-  {1, 0, 0, 0, 0, 0, 0}, /* grid-column-end */
+  {3, 44, 0, 0, 0, 0, 0}, /* grid-column-end */
   {5, 0, 0, 0, 0, 0, 0}, /* grid-column-gap */
-  {1, 0, 0, 0, 0, 0, 0}, /* grid-column-start */
+  {3, 44, 0, 0, 0, 0, 0}, /* grid-column-start */
   {5, 0, 0, 0, 0, 0, 0}, /* grid-gap */
   {4, 0, 10, 0, 0, 0, 0}, /* grid-row */
-  {1, 0, 0, 0, 0, 0, 0}, /* grid-row-end */
+  {3, 44, 0, 0, 0, 0, 0}, /* grid-row-end */
   {5, 0, 0, 0, 0, 0, 0}, /* grid-row-gap */
-  {1, 0, 0, 0, 0, 0, 0}, /* grid-row-start */
+  {3, 44, 0, 0, 0, 0, 0}, /* grid-row-start */
   {4, 0, 15, 0, 0, 0, 0}, /* grid-template */
   {3, 42, 0, 0, 0, 0, 0}, /* grid-template-areas */
   {2, 0, 0, 0, 0, 0, 0}, /* grid-template-columns */
