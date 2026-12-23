@@ -227,6 +227,7 @@ TEST(CssCascadeFixes, TheLayerRegistryOfAContextIsGivenBeforeItsCandidatesAndMus
   s.add("width", "1px", K().ctx(3).layer(a));
   EXPECT_EQ(s.status, GMARK_CSS_OK) << "a context with no registry of its own uses the default";
   EXPECT_EQ(gmark_css_candidates_use_layers(s.s, 3, other.frozen()), GMARK_CSS_E_INVALID) << "after the context's first candidate";
+  EXPECT_EQ(gmark_css_candidates_use_layers(s.s, 3, l.r), GMARK_CSS_OK) << "the registry its candidates were keyed by";
   EXPECT_EQ(gmark_css_candidates_use_layers(s.s, 4, other.r), GMARK_CSS_OK);
   Layers unfrozen;
   EXPECT_EQ(gmark_css_candidates_use_layers(s.s, 5, unfrozen.r), GMARK_CSS_E_INVALID);

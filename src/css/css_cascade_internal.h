@@ -75,6 +75,7 @@ enum {
 #define TIER_IMPORTANT_USER 8u
 #define TIER_IMPORTANT_UA 9u
 #define TIER_TRANSITION 10u
+#define TIER_FRAGMENT 16u          ///< Added to each of the above for a declaration of a fragment box, which is over every one that is not.
 
 typedef enum { CAND_PROPERTY = 0, CAND_ALL, CAND_CUSTOM } cand_kind;
 
@@ -97,6 +98,7 @@ typedef struct {
   uint8_t origin, level;           ///< The origin; and its level for `revert`: 0 user-agent, 1 user, 2 author, animation and transition.
   uint8_t kind, outcome, wide;
   bool important, hint, attached, scoped;
+  bool fragment;                   ///< Of a fragment box (GMARK_CSS_Cascade_Entry::fragment).
 } cand;
 
 typedef struct {
@@ -150,13 +152,14 @@ static inline int cand_key_cmp(const uint32_t * a, const uint32_t * b) {
 
 /// The tier of the normal level that a candidate's layer belongs to (a hint's own, else its origin's).
 static inline uint32_t cand_normal_tier(const cand * c) {
+  const uint32_t box = c->fragment ? TIER_FRAGMENT : 0u;
   if (c->hint) {
-    return TIER_HINT;
+    return box + TIER_HINT;
   }
   if (c->origin == GMARK_CSS_ORIGIN_POSITION_FALLBACK) {
-    return TIER_POSITION_FALLBACK;
+    return box + TIER_POSITION_FALLBACK;
   }
-  return c->origin == GMARK_CSS_ORIGIN_USER_AGENT ? TIER_NORMAL_UA : c->origin == GMARK_CSS_ORIGIN_USER ? TIER_NORMAL_USER : TIER_NORMAL_AUTHOR;
+  return box + (c->origin == GMARK_CSS_ORIGIN_USER_AGENT ? TIER_NORMAL_UA : c->origin == GMARK_CSS_ORIGIN_USER ? TIER_NORMAL_USER : TIER_NORMAL_AUTHOR);
 }
 
 static inline bool cand_rolls(const cand * c) {
@@ -204,6 +207,19 @@ GMARK_CSS_Status css_block_add_pending(GMARK_CSS_Declaration_Block * block, GMAR
 /// of an inner one, through `::part()`, counts nothing of the inner tree's). Set by whoever made the block from a cascade; 0, the document's, for any other; copied by gmark_css_block_clone().
 void css_block_set_tree_context(GMARK_CSS_Declaration_Block * block, uint32_t context);
 uint32_t css_block_tree_context(const GMARK_CSS_Declaration_Block * block);
+
+/// The block is of a fragment box of an element whose own style is `style`, which must outlive the block; NULL (any other block). Copied by gmark_css_block_clone().
+void css_block_set_fragment_element(GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * style);
+const GMARK_CSS_Computed_Style * css_block_fragment_element(const GMARK_CSS_Declaration_Block * block);
+
+/// Mark the most recently added declaration as one of the fragment box's own (its rule has `::nth-fragment()`), and whether the last declaration of a property (or custom property, by name)
+/// is one: what the animations and transitions of the element do not override. A clone copies the mark.
+void css_block_mark_last_fragment(GMARK_CSS_Declaration_Block * block);
+bool css_block_fragment_declares(const GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id property, const char * name, size_t name_length);
+
+/// Put the fragment box's own declarations of `base` back over whatever `sampled` (a copy of it that the animations or the transitions of the element were declared in) has for their
+/// properties, in their order: "declarations in ::nth-fragment() pseudo-elements override declarations in rules without the pseudo-element" (Overflow 5).
+GMARK_CSS_Status css_block_restore_fragment(GMARK_CSS_Declaration_Block * sampled, const GMARK_CSS_Declaration_Block * base);
 
 /// The tree context of the content slot of a `details` (`::details-content`): an element of the user-agent shadow tree of the `details`, a tree below every tree a style sheet is in, so a
 /// tree-counting function of any rule that reaches it is a reference that fails to match (css_st_sibling_in()).

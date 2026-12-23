@@ -143,7 +143,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 ::highlight()	element	name-or-star	-	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-highlight-highlight-name-selector	pin
 ::interest-button	element	none	-	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-interest-button	pin
 ::marker	element	none	-	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-marker	pin
-::nth-fragment()	element	anb	-	user	-	-	-	element	pseudo	implemented		css-overflow-5.json	https://drafts.csswg.org/css-overflow-5/#selectordef-nth-fragment	pin
+::nth-fragment()	element	anb	-	user	-	-	-	class	pseudo	implemented	its specificity is a pseudo-class's (css-overflow-5, "Styling of fragments"); a combinator may follow it (css_selector_parse.c)	css-overflow-5.json	https://drafts.csswg.org/css-overflow-5/#selectordef-nth-fragment	pin
 ::part()	element	part-idents	-	nontree	*shadow	-	-	element	pseudo	implemented		css-shadow.json	https://drafts.csswg.org/css-shadow-1/#selectordef-part	pin
 ::picker()	element	enum:select	-	user	before,after,marker,placeholder,picker	-	-	element	pseudo	implemented		css-forms.json	https://drafts.csswg.org/css-forms-1/#selectordef-picker	pin
 ::picker-icon	element	none	-	user	-	-	-	element	pseudo	implemented		css-forms.json	https://drafts.csswg.org/css-forms-1/#selectordef-picker-icon	pin

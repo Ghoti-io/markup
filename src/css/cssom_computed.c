@@ -1397,9 +1397,13 @@ static GMARK_CSS_Status compute_chosen(css_core * core, css_cmps * cs, const GMA
   return st;
 }
 
-static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
-    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, const GMARK_CSS_Computed_Style * first_line,
-    const GMARK_CSS_Position_Option * option, GMARK_CSS_Computed_Style ** out) {
+/// compute_from() with `boxes` taken from the core. A fragment box (`request` is `::nth-fragment(n)`) is styled as its element is, from the same parent and with everything that is the element's
+/// (css_style.h, GMARK_CSS_Style_Options::fragment_element), so `pseudo` is NULL for it as for the element.
+static GMARK_CSS_Status compute_from_in(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    const GMARK_CSS_Selector_List * request, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, const GMARK_CSS_Computed_Style * first_line,
+    const GMARK_CSS_Position_Option * option, const struct css_in_fragments * boxes, GMARK_CSS_Computed_Style ** out) {
+  const GMARK_CSS_Selector_List * const box = css_fragment_requested(request) ? request : NULL;
+  const GMARK_CSS_Selector_List * const pseudo = box ? NULL : request;
   if (option == &NO_POSITION_OPTION) {
     option = NULL;
   }
@@ -1410,7 +1414,8 @@ static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK
       return found;
     }
     if (chosen) {
-      return compute_chosen(core, cs, index, element, parent, pseudo, first_line, chosen, out);
+      core->in_fragments = *boxes;
+      return compute_chosen(core, cs, index, element, parent, request, first_line, chosen, out);
     }
   }
   GMARK_CSS_Style_Options so = gmark_css_style_options_default();
@@ -1424,6 +1429,10 @@ static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK
   so.container_call = &cs->call;
   so.starting_style = core->starting_apply;
   so.tree_context = element_tree_context(core, element);
+  so.pseudo = box;
+  so.fragments = boxes->places;
+  so.fragment_count = boxes->count;
+  so.fragment_element = boxes->of_element;
   const GMARK_CSS_Status ls = refresh_link_colors(core, cs, element);
   if (ls != GMARK_CSS_OK) {
     return ls;
@@ -1507,6 +1516,16 @@ static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK
       css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
     }
   }
+  return st;
+}
+
+static GMARK_CSS_Status compute_from(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * parent,
+    const GMARK_CSS_Selector_List * pseudo, bool highlight, const GMARK_CSS_Computed_Style * highlight_parent, const GMARK_CSS_Computed_Style * first_line,
+    const GMARK_CSS_Position_Option * option, GMARK_CSS_Computed_Style ** out) {
+  const struct css_in_fragments boxes = core->in_fragments;
+  memset(&core->in_fragments, 0, sizeof core->in_fragments);
+  const GMARK_CSS_Status st = compute_from_in(core, cs, index, element, parent, pseudo, highlight, highlight_parent, first_line, option, &boxes, out);
+  core->in_fragments = boxes;
   return st;
 }
 
@@ -1701,6 +1720,20 @@ static void highlight_keep(css_core * core, css_cmps * cs, const void * element,
   r->highlights = h;
 }
 
+/// The parents a caller gives for one computation (gmark_cssom_document_computed_style_with_parents()).
+typedef struct {
+  const GMARK_CSS_Computed_Style * parent;       ///< What the style is made from, or NULL for what the document would take.
+  const GMARK_CSS_Computed_Style * first_line;   ///< What it inherits from on a first formatted line, or NULL.
+  const GMARK_CSS_Position_Option * option;      ///< The position option applied (gmark_cssom_document_position_option_style()), NO_POSITION_OPTION, or NULL for the recorded one.
+  bool undeclared;                               ///< Without animations and transitions: the computed base style.
+  const GMARK_CSS_Declaration_Block * block;     ///< The declarations to compute instead of the element's cascade (gmark_cssom_document_block_style()), or NULL.
+  const GMARK_CSS_Fragment_Place * places;       ///< The fragment boxes the styled part lives in (gmark_cssom_document_computed_style_in_fragments()), or NULL.
+  size_t place_count;
+} css_given_parents;
+
+static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * of_element,
+    const GMARK_CSS_Selector_List * list, const css_given_parents * given, GMARK_CSS_Computed_Style ** out);
+
 /// The style of a pseudo-element of an element. A pseudo-element of a pseudo-element (`::before::marker`) is made from the style of the one it is on, which is its originating element
 /// and its inheritance parent (css_style.h), and that one in the same way from the element's. A highlight pseudo-element inherits from the same pseudo-element of the parent element (css_style.h, GMARK_CSS_Style_Options::highlight), which
 /// inherits from its parent's: the styles are made from the nearest element above whose highlight is kept (else the root) down, each from the one above, and each is kept with the element's
@@ -1753,6 +1786,10 @@ static GMARK_CSS_Status pseudo_style_of(css_core * core, css_cmps * cs, const GM
     gmark_css_selector_list_free(prefix);
     gmark_css_selector_buffer_free(&core->alloc, text);
     return st;
+  }
+  if (css_fragment_requested(pseudo)) {
+    const css_given_parents none = {NULL, NULL, NULL, false, NULL, NULL, 0};
+    return style_with_parents(core, cs, index, element, of_element, pseudo, &none, out);
   }
   if (!is_highlight_pseudo(pseudo)) {
     return compute_one(core, cs, index, element, of_element, pseudo, out);
@@ -2944,15 +2981,6 @@ static void read_end(css_core * core) {
   }
 }
 
-/// The parents a caller gives for one computation (gmark_cssom_document_computed_style_with_parents()).
-typedef struct {
-  const GMARK_CSS_Computed_Style * parent;       ///< What the style is made from, or NULL for what the document would take.
-  const GMARK_CSS_Computed_Style * first_line;   ///< What it inherits from on a first formatted line, or NULL.
-  const GMARK_CSS_Position_Option * option;      ///< The position option applied (gmark_cssom_document_position_option_style()), NO_POSITION_OPTION, or NULL for the recorded one.
-  bool undeclared;                               ///< Without animations and transitions: the computed base style.
-  const GMARK_CSS_Declaration_Block * block;     ///< The declarations to compute instead of the element's cascade (gmark_cssom_document_block_style()), or NULL.
-} css_given_parents;
-
 /// The style `block` gives a box inside the one of `parent`, its container-relative units read as the element's.
 static GMARK_CSS_Status style_of_block(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Declaration_Block * block,
     GMARK_CSS_Computed_Style ** out) {
@@ -2977,7 +3005,8 @@ static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const
   }
   GMARK_CSS_Computed_Style * natural = NULL;   /* what the document would make the style from */
   GMARK_CSS_Status st = GMARK_CSS_OK;
-  if (!list) {
+  const bool box = css_fragment_requested(list) != 0;   /* a fragment box is a box in the place of the element's: it inherits from what the element does */
+  if (!list || box) {
     const css_resolve_in in = {core, cs, element, NULL, index, NULL};
     st = css_computed_parent_style(&in, &natural);
     if (st == GMARK_CSS_OK && !natural && (given->parent || given->first_line)) {
@@ -3002,7 +3031,9 @@ static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const
     const bool animations = core->no_animations, transitions = core->no_transitions;
     core->no_animations = animations || given->undeclared;
     core->no_transitions = transitions || given->undeclared;
+    core->in_fragments = (struct css_in_fragments){given->places, given->place_count, box ? of_element : NULL};
     st = compute_from(core, cs, index, element, given->parent ? given->parent : natural, list, false, NULL, given->first_line, given->option, out);
+    memset(&core->in_fragments, 0, sizeof core->in_fragments);
     core->no_animations = animations;
     core->no_transitions = transitions;
   }
@@ -3114,7 +3145,15 @@ GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * docu
 
 GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
     const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out) {
-  if (!parent && !first_line_parent) {
+  return gmark_cssom_document_computed_style_in_fragments(document, element, pseudo, pseudo_length, NULL, 0, parent, first_line_parent, out);
+}
+
+GMARK_CSS_Status gmark_cssom_document_computed_style_in_fragments(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
+    const GMARK_CSS_Fragment_Place * places, size_t place_count, const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out) {
+  if (!places && place_count) {
+    return GMARK_CSS_E_INVALID;
+  }
+  if (!parent && !first_line_parent && !place_count) {
     return gmark_cssom_document_computed_style(document, element, pseudo, pseudo_length, out);
   }
   css_core * core = NULL;
@@ -3130,7 +3169,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Do
   }
   GMARK_CSS_Computed_Style * style = NULL;
   if (st == GMARK_CSS_OK && !none) {
-    const css_given_parents given = {parent, first_line_parent, NULL, false, NULL};
+    const css_given_parents given = {parent, first_line_parent, NULL, false, NULL, places, place_count};
     core->computing++;
     st = read_cached_style(core, cs, element, list, &given, &style);
     read_end(core);
@@ -3155,7 +3194,7 @@ GMARK_CSS_Status gmark_cssom_document_block_style(GMARK_CSSOM_Document * documen
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  const css_given_parents given = {parent, NULL, NULL, false, block};
+  const css_given_parents given = {parent, NULL, NULL, false, block, NULL, 0};
   GMARK_CSS_Computed_Style * style = NULL;
   core->computing++;
   st = read_cached_style(core, cs, element, NULL, &given, &style);
@@ -3169,7 +3208,7 @@ GMARK_CSS_Status gmark_cssom_document_block_style(GMARK_CSSOM_Document * documen
 /// The style of the element or pseudo-element (`list`) with the position option `option`, made from the cached styles above it and not kept.
 static GMARK_CSS_Status style_with_option(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Position_Option * option, bool undeclared,
     GMARK_CSS_Computed_Style ** out) {
-  const css_given_parents given = {NULL, NULL, option, undeclared, NULL};
+  const css_given_parents given = {NULL, NULL, option, undeclared, NULL, NULL, 0};
   core->computing++;
   const GMARK_CSS_Status st = read_cached_style(core, cs, element, list, &given, out);
   read_end(core);

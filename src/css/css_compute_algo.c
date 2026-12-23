@@ -35,6 +35,7 @@
 
 #include <ghoti.io/math/math.h>
 
+#include "css_cascade_internal.h"
 #include "css_compute_internal.h"
 #include "css_exact.h"
 #include "css_shorthand_internal.h"
@@ -1316,7 +1317,7 @@ static GMARK_CSS_Status make_static_display(css_state * st, const GMARK_CSS_Valu
   return status;
 }
 
-static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+static GMARK_CSS_Status display_box(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
   GMARK_CSS_Status status = display_type(st, src, false, out);
   if (status == GMARK_CSS_OK && !st->read_only) {
     status = make_static_display(st, src, *out);
@@ -1331,6 +1332,94 @@ static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set *
     st->style->annotations_vertical = turn;
   }
   return status;
+}
+
+/* Overflow 5, "Styling of fragments": "Specifying other values of display, position, or float is permitted, but is not allowed to change the inner display type. (Since continue only
+   applies to block containers, flex containers, and grid containers). Issue: Need to specify exactly how this works". What a rule of the fragment box says is read for its outer type; the inner one, and
+   whether it is a list item, are the element's (css_style.h, GMARK_CSS_Style_Options::fragment_element, has the reading). `*made` is the value to go on with. */
+static GMARK_CSS_Status display_of_fragment(css_state * st, const GMARK_CSS_Value_Set * src, const GMARK_CSS_Value_Set * of_element, GMARK_CSS_Value_Set ** made) {
+  static const struct { const char * w; const char * as_inline; const char * as_block; } boxes[] = {
+    {"block", "inline-block", "block"}, {"flow-root", "inline-block", "flow-root"}, {"inline-block", "inline-block", "flow-root"}, {"flex", "inline-flex", "flex"},
+    {"inline-flex", "inline-flex", "flex"}, {"grid", "inline-grid", "grid"}, {"inline-grid", "inline-grid", "grid"}, {"grid-lanes", "inline-grid-lanes", "grid-lanes"},
+    {"inline-grid-lanes", "inline-grid-lanes", "grid-lanes"}, {"-webkit-box", "-webkit-inline-box", "-webkit-box"}, {"-webkit-inline-box", "-webkit-inline-box", "-webkit-box"},
+  };
+  static const char * const no_outer[] = {"contents", "run-in", "table-row-group", "table-header-group", "table-footer-group", "table-row", "table-cell", "table-column-group", "table-column",
+      "table-caption", "ruby-base", "ruby-text", "ruby-base-container", "ruby-text-container"};
+  const char * said[3] = {NULL, NULL, NULL}, * own[3] = {NULL, NULL, NULL};
+  size_t ns = 0, no = 0;
+  *made = gmark_css_value_set_retain(of_element);
+  if (!display_words(gmark_css_value_set_root(src), said, &ns) || !display_words(gmark_css_value_set_root(of_element), own, &no)) {
+    return GMARK_CSS_OK;
+  }
+  bool in_line = false, block = false, item = false;
+  for (size_t i = 0; i < ns; i++) {
+    if (strcmp(said[i], "none") == 0) {
+      gmark_css_value_set_free(*made);
+      *made = gmark_css_value_set_retain(src);
+      return GMARK_CSS_OK;
+    }
+    if (name_among(&(GMARK_CSS_String){said[i], strlen(said[i])}, no_outer, sizeof no_outer / sizeof *no_outer)) {
+      return GMARK_CSS_OK;
+    }
+    block = block || strcmp(said[i], "block") == 0;
+    in_line = in_line || strncmp(said[i], "inline", 6) == 0 || strncmp(said[i], "-webkit-inline", 14) == 0;
+    item = item || (ns == 1 && (strcmp(said[i], "ruby") == 0 || strcmp(said[i], "math") == 0));   /* the two whose outer type is `inline` when none is said */
+  }
+  in_line = !block && (in_line || item);
+  const char * as = NULL;
+  if (no == 1) {
+    for (size_t i = 0; i < sizeof boxes / sizeof *boxes && !as; i++) {
+      as = strcmp(own[0], boxes[i].w) == 0 ? (in_line ? boxes[i].as_inline : boxes[i].as_block) : NULL;
+    }
+  }
+  bool list_item = false;
+  for (size_t i = 0; i < no; i++) {
+    list_item = list_item || strcmp(own[i], "list-item") == 0;
+  }
+  if (!as && !list_item) {
+    return GMARK_CSS_OK;   /* a table, a ruby or math box, or no box: `continue` does not apply to it */
+  }
+  gmark_css_value_set_free(*made);
+  *made = NULL;
+  if (as) {
+    return emit_keyword(st, as, made);
+  }
+  bool root = in_line;   /* an inline list item is a block container only with the inner type `flow-root` */
+  for (size_t i = 0; i < no; i++) {
+    root = root || strcmp(own[i], "flow-root") == 0;
+  }
+  if (!in_line && !root) {
+    return emit_keyword(st, "list-item", made);
+  }
+  ab a;
+  const GMARK_CSS_Status s = ab_open(&a, st);
+  if (s != GMARK_CSS_OK) {
+    return s;
+  }
+  GMARK_CSS_Value * kids = css_vb_values(&a.vb, 3);
+  GMARK_CSS_Value * list = css_vb_value(&a.vb);
+  if (kids && list) {
+    css_v_keyword(&a.vb, &kids[0], in_line ? "inline" : "block");
+    css_v_keyword(&a.vb, &kids[1], "flow-root");
+    css_v_keyword(&a.vb, &kids[2], "list-item");
+    css_v_list(list, kids, 3, GMARK_CSS_SEP_SPACE);
+  }
+  return ab_close(&a, list, NULL, NULL, made);
+}
+
+static GMARK_CSS_Status algo_display(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  const GMARK_CSS_Property_Id display = st->cc->pid[CSS_P_DISPLAY];
+  const GMARK_CSS_Computed_Style * of_element = display ? css_block_fragment_element(st->block) : NULL;
+  if (of_element && of_element->vals[display - 1] && css_block_fragment_declares(st->block, display, NULL, 0)) {
+    GMARK_CSS_Value_Set * made = NULL;
+    GMARK_CSS_Status fs = display_of_fragment(st, src, of_element->vals[display - 1], &made);
+    if (fs == GMARK_CSS_OK) {
+      fs = display_box(st, made, out);
+    }
+    gmark_css_value_set_free(made);
+    return fs;
+  }
+  return display_box(st, src, out);
 }
 
 /* Ruby 1, "Bidi Reordering": "Bidi isolation is forced on all internal ruby boxes and the ruby container: the normal and embed values of unicode-bidi compute to isolate, and bidi-override

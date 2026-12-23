@@ -170,7 +170,7 @@ static const SelectorProbe selector_probes[] = {
   {"::highlight()", "::highlight(x)", "::highlight(x)", 0, 0, 1},
   {"::interest-button", "::interest-button", "::interest-button", 0, 0, 1},
   {"::marker", "::marker", "::marker", 0, 0, 1},
-  {"::nth-fragment()", "::nth-fragment(2n)", "::nth-fragment(2n)", 0, 0, 1},
+  {"::nth-fragment()", "::nth-fragment(2n)", "::nth-fragment(2n)", 0, 1, 0},
   {"::part()", "::part(a b)", "::part(a b)", 0, 0, 1},
   {"::picker()", "::picker(select)", "::picker(select)", 0, 0, 1},
   {"::picker-icon", "::picker-icon", "::picker-icon", 0, 0, 1},

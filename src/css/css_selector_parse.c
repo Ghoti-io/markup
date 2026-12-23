@@ -283,7 +283,7 @@ static void trim(const V * v, size_t * lo, size_t * hi) {
 #define REF_GRAMMAR "Selectors 4, 18 (grammar): the selector does not match the grammar"
 #define REF_UNKNOWN "Selectors 4, 3.1: an unknown pseudo-class or pseudo-element makes the selector invalid"
 #define REF_FORGIVING "Selectors 4, 18.2: a forgiving selector list drops the entries that are not valid selectors"
-#define REF_PE_LAST "Selectors 4, 3.6.1: a pseudo-element ends its complex selector (or is followed by the pseudo-elements and pseudo-classes it allows)"
+#define REF_PE_LAST "Selectors 4, 3.6.1: a pseudo-element ends its complex selector (or is followed by the pseudo-elements and pseudo-classes it allows; only ::nth-fragment() by a combinator)"
 #define REF_NOT_IN "Selectors 4, 4.3 and 4.4: :not(), :is() and :has() take no pseudo-element, and :has() does not nest"
 #define REF_PREFIX "Selectors 4, 6.3: a namespace prefix must be declared"
 #define REF_ARG "Selectors 4, 3 and 18: the argument is not what the pseudo-class takes"
@@ -1225,11 +1225,11 @@ static bool parse_complex(P * p, const V * v, size_t lo, size_t hi, bool relativ
     p->compounds.len = cbase;
     return false;
   }
-  bool has_pe = false;
+  bool has_pe = false, ends = false, fragment_ancestor = false;
   for (;;) {
     GMARK_CSS_Compound cmp;
     memset(&cmp, 0, sizeof cmp);
-    if (has_pe) {
+    if (ends) {
       // a pseudo-element must be the last: here is a combinator and a compound after it
       diag(p, GMARK_CSS_SELDIAG_NOT_ALLOWED, v[pos].span, REF_PE_LAST);
       p->compounds.len = cbase;
@@ -1240,7 +1240,10 @@ static bool parse_complex(P * p, const V * v, size_t lo, size_t hi, bool relativ
       p->compounds.len = cbase;
       return false;
     }
+    fragment_ancestor = fragment_ancestor || has_pe;
     has_pe = cmp.first_pseudo_element < cmp.simple_count;
+    /* Overflow 5: "the ::nth-fragment() pseudo-element can be applied to parts of the selector other than the subject" */
+    ends = has_pe && cmp.simples && cmp.simples[cmp.first_pseudo_element].pseudo != GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN;
     if (c->restrict_kind && comb != GMARK_CSS_COMBINATOR_NONE && !(relative && p->compounds.len == cbase)) {
       if (!c->restrict_forgive) {
         diag(p, GMARK_CSS_SELDIAG_NOT_ALLOWED, cmp.span, REF_AFTER_PART);
@@ -1303,6 +1306,7 @@ static bool parse_complex(P * p, const V * v, size_t lo, size_t hi, bool relativ
   cx.relative = relative;
   cx.never = never;
   cx.has_pseudo_element = has_pe;
+  cx.fragment_ancestor = fragment_ancestor;
   cx.compounds = take(p, &p->compounds, sizeof(GMARK_CSS_Compound), cbase);
   if (p->status != GMARK_CSS_OK) {
     return false;

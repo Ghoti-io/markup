@@ -89,6 +89,7 @@ void gmark_css_selector_match_context_free(GMARK_CSS_Selector_Match_Context * ct
   gmark_allocator_free(&a, ctx->bloom);
   gmark_allocator_free(&a, ctx->path);
   gmark_allocator_free(&a, ctx->pathv);
+  gmark_allocator_free(&a, ctx->fragments);
   gmark_allocator_free(&a, ctx);
 }
 
@@ -107,6 +108,38 @@ void gmark_css_selector_match_set_scope(GMARK_CSS_Selector_Match_Context * ctx, 
   ctx->scope = scope;
   ctx->tree_scope = tree_scope;
   css_memo_clear(ctx);
+}
+
+GMARK_CSS_Status gmark_css_selector_match_set_fragments(GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Fragment_Place * places, size_t count) {
+  if (!ctx || (!places && count)) {
+    return GMARK_CSS_E_INVALID;
+  }
+  bool same = count == ctx->fragment_kept;
+  for (size_t i = 0; i < count; i++) {
+    if (!places[i].element || !places[i].index) {
+      return GMARK_CSS_E_INVALID;
+    }
+    same = same && places[i].element == ctx->fragments[i].element && places[i].index == ctx->fragments[i].index;
+  }
+  if (same || !count) {
+    ctx->fragment_count = count;   /* with none, no answer is asked for, and the last ones named are likely to be named again */
+    return GMARK_CSS_OK;
+  }
+  if (count > ctx->fragment_cap) {
+    if (count > SIZE_MAX / sizeof *places) {
+      return GMARK_CSS_E_OOM;
+    }
+    GMARK_CSS_Fragment_Place * bigger = gmark_allocator_realloc(&ctx->alloc, ctx->fragments, count * sizeof *places);
+    if (!bigger) {
+      return GMARK_CSS_E_OOM;
+    }
+    ctx->fragments = bigger;
+    ctx->fragment_cap = count;
+  }
+  memmove(ctx->fragments, places, count * sizeof *places);
+  ctx->fragment_count = ctx->fragment_kept = count;
+  ctx->fragment_run++;
+  return GMARK_CSS_OK;
 }
 
 GMARK_CSS_Selector_Match_Counters gmark_css_selector_match_counters(const GMARK_CSS_Selector_Match_Context * ctx) {
@@ -746,7 +779,7 @@ bool css_match_any(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CS
   }
   for (size_t i = 0; i < list->count; i++) {
     const GMARK_CSS_Complex * cx = &list->complex[i];
-    if (cx->never || cx->raw.data || cx->has_pseudo_element) {
+    if (cx->never || cx->raw.data || cx->has_pseudo_element || cx->fragment_ancestor) {
       continue; // a pseudo-element in the list a `&` stands for represents nothing (CSS Nesting 1); no other list that is matched this way holds one
     }
     if (css_match_chain(ctx, list, cx, cx->compound_count - 1, element)) {
@@ -822,20 +855,75 @@ static const void * memo_aux_for(struct GMARK_CSS_Selector_Match_Context * ctx, 
 static bool exists_above(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Complex * cx, size_t j, El el,
     bool siblings, const void * aux);
 
+/// The answers of a chain, kept: those of a selector with a `::nth-fragment()` before its subject are for the places they were made for, and one of another set of places is no answer (it is
+/// written over, so that a tree of many fragment boxes does not fill the memo).
+static bool chain_get(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Complex * cx, uint16_t kind, uint32_t step, El e,
+    const void * aux, bool * answer) {
+  css_memo_ent m;
+  if (!css_memo_get(ctx, list->uid, kind, step, e, aux, &m) || (cx->fragment_ancestor && (((uint64_t)m.b << 32) | m.a) != ctx->fragment_run)) {
+    return false;
+  }
+  *answer = m.val == 2;
+  return true;
+}
+
+static bool chain_put(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Complex * cx, uint16_t kind, uint32_t step, El e,
+    const void * aux, bool answer) {
+  const uint64_t run = cx->fragment_ancestor ? ctx->fragment_run : 0;
+  return css_memo_put(ctx, list->uid, kind, step, e, aux, answer ? 2 : 1, (uint32_t)run, (uint32_t)(run >> 32));
+}
+
+/// Whether the part being matched lives in a fragment box of `e` that the `::nth-fragment()` of a compound that is not the subject says, and the pseudo-classes after it hold for that box.
+static bool in_fragment_of(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Compound * cmp, El e) {
+  const GMARK_CSS_Simple * pe = &cmp->simples[cmp->first_pseudo_element];
+  bool in = false;
+  for (size_t i = 0; i < ctx->fragment_count && !in && ctx->status == GMARK_CSS_OK; i++) {
+    const GMARK_CSS_Fragment_Place * p = &ctx->fragments[i];
+    if (p->element != e || !css_anb_has(pe->anb_a, pe->anb_b, p->index)) {
+      continue;
+    }
+    in = true;
+    if (cmp->first_pseudo_element + 1 < cmp->simple_count) {
+      /* `::nth-fragment(1):hover b`: the state is the box's, asked for as that of the pseudo-element a request names is */
+      css_fragment_request box;
+      css_fragment_request_init(&box, p->index);
+      const GMARK_CSS_Selector_List * const saved_list = ctx->request_list;
+      const size_t saved_links = ctx->pseudo_links;
+      const uint8_t saved_backed = ctx->backed;
+      const bool saved_memo = ctx->opt.disable_memo;
+      ctx->request_list = &box.list;
+      ctx->pseudo_links = 1;
+      ctx->backed = 0;
+      ctx->opt.disable_memo = true;
+      for (size_t k = cmp->first_pseudo_element + 1; k < cmp->simple_count && in; k++) {
+        in = !cmp->simples[k].never && eval_simple(ctx, &cmp->simples[k], e);
+      }
+      ctx->request_list = saved_list;
+      ctx->pseudo_links = saved_links;
+      ctx->backed = saved_backed;
+      ctx->opt.disable_memo = saved_memo;
+    }
+  }
+  return in && ctx->status == GMARK_CSS_OK;
+}
+
 bool css_match_chain(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Complex * cx, size_t index, El element) {
   const GMARK_CSS_Compound * cmp = &cx->compounds[index];
-  const size_t limit = index == cx->compound_count - 1 ? cmp->first_pseudo_element : cmp->simple_count;
+  const size_t limit = cmp->first_pseudo_element;
   if (cx->compound_count == 1) {
     // a selector of one compound has nothing to the left to share: the answer is as cheap to find again as to look up, and keeping it would cost an entry for each
     // (selector, element) pair, which a list of ten thousand class selectors over a few hundred elements turns into the memo limit
     return css_match_compound(ctx, cmp, element, limit) && ctx->status == GMARK_CSS_OK;
   }
   const void * aux = memo_aux_for(ctx, cx);
-  css_memo_ent m;
-  if (css_memo_get(ctx, list->uid, MK_M, (uint32_t)cmp->id, element, aux, &m)) {
-    return m.val == 2;
+  bool known;
+  if (chain_get(ctx, list, cx, MK_M, (uint32_t)cmp->id, element, aux, &known)) {
+    return known;
   }
   bool ok = css_match_compound(ctx, cmp, element, limit);
+  if (ok && index < cx->compound_count - 1 && limit < cmp->simple_count) {
+    ok = in_fragment_of(ctx, cmp, element);
+  }
   if (ok && index > 0) {
     switch (cmp->combinator) {
     case GMARK_CSS_COMBINATOR_CHILD: {
@@ -859,7 +947,7 @@ bool css_match_chain(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_
   if (ctx->status != GMARK_CSS_OK) {
     return false;
   }
-  css_memo_put(ctx, list->uid, MK_M, (uint32_t)cmp->id, element, aux, ok ? 2 : 1, 0, 0);
+  chain_put(ctx, list, cx, MK_M, (uint32_t)cmp->id, element, aux, ok);
   return ok && ctx->status == GMARK_CSS_OK;
 }
 
@@ -873,9 +961,9 @@ static bool exists_above(struct GMARK_CSS_Selector_Match_Context * ctx, const GM
     bool siblings, const void * aux) {
   const uint16_t kind = siblings ? MK_S : MK_D;
   const uint32_t step = (uint32_t)cx->compounds[j].id;
-  css_memo_ent m;
-  if (css_memo_get(ctx, list->uid, kind, step, el, aux, &m)) {
-    return m.val == 2;
+  bool known;
+  if (chain_get(ctx, list, cx, kind, step, el, aux, &known)) {
+    return known;
   }
   bool result = false;
   El stop = NULL; // the element whose own answer is not known: the first climbed past that matched
@@ -896,8 +984,8 @@ static bool exists_above(struct GMARK_CSS_Selector_Match_Context * ctx, const GM
     if (ctx->status != GMARK_CSS_OK) {
       return false;
     }
-    if (css_memo_get(ctx, list->uid, kind, step, p, aux, &m)) {
-      result = m.val == 2;
+    if (chain_get(ctx, list, cx, kind, step, p, aux, &known)) {
+      result = known;
       stop = p; // its answer is kept, and what is above it is not this climb's to say
       break;
     }
@@ -905,7 +993,7 @@ static bool exists_above(struct GMARK_CSS_Selector_Match_Context * ctx, const GM
   }
   // the second climb: every element from `el` up to the stop gets the answer
   for (El x = el; x && x != stop;) {
-    if (!css_memo_put(ctx, list->uid, kind, step, x, aux, result ? 2 : 1, 0, 0)) {
+    if (!chain_put(ctx, list, cx, kind, step, x, aux, result)) {
       return false;
     }
     x = step_up(ctx, x, siblings, &cx->compounds[j]);
@@ -959,6 +1047,35 @@ unsigned css_pe_effective(const GMARK_CSS_Simple * s) {
   return s->pseudo;
 }
 
+void css_fragment_request_init(css_fragment_request * r, uint64_t index) {
+  memset(r, 0, sizeof *r);
+  r->simple.id = 1;
+  r->simple.kind = GMARK_CSS_SIMPLE_PSEUDO_ELEMENT;
+  r->simple.pseudo = GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN;
+  r->simple.name.data = "nth-fragment";
+  r->simple.name.length = 12;
+  r->simple.functional = true;
+  r->simple.anb_b = index > INT64_MAX ? INT64_MAX : (int64_t)index;
+  r->compound.id = 2;
+  r->compound.simples = &r->simple;
+  r->compound.simple_count = 1;
+  r->complex.id = 3;
+  r->complex.compounds = &r->compound;
+  r->complex.compound_count = 1;
+  r->complex.has_pseudo_element = true;
+  r->list.id = 4;
+  r->list.complex = &r->complex;
+  r->list.count = 1;
+}
+
+uint64_t css_fragment_requested(const GMARK_CSS_Selector_List * pseudo) {
+  if (!pseudo || pseudo->count != 1 || pseudo->complex[0].compound_count != 1 || pseudo->complex[0].compounds[0].simple_count != 1) {
+    return 0;
+  }
+  const GMARK_CSS_Simple * s = &pseudo->complex[0].compounds[0].simples[0];
+  return s->kind == GMARK_CSS_SIMPLE_PSEUDO_ELEMENT && s->pseudo == GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN && s->anb_a == 0 && s->anb_b > 0 ? (uint64_t)s->anb_b : 0;
+}
+
 static bool same_pe(const struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * a, const GMARK_CSS_Simple * b) {
   if (css_pe_effective(a) == GMARK_CSS_SEL_PE_PLACEHOLDER && css_pe_effective(b) == GMARK_CSS_SEL_PE_PLACEHOLDER && (a->pseudo != b->pseudo || a->name.length != b->name.length)) {
     return a->string_count == b->string_count;   /* the alias and the name it stands for: the same pseudo-element */
@@ -971,6 +1088,10 @@ static bool same_pe(const struct GMARK_CSS_Selector_Match_Context * ctx, const G
       return true;   /* `*`: all four buttons (and the request that says `*`) */
     }
     return b->anb_a != 1 && sa >= 0 && sa == sb;
+  }
+  if (a->pseudo == GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN && b->pseudo == a->pseudo && b->anb_a == 0 && b->anb_b > 0) {
+    /* Overflow 5: the argument "has the same meaning [as that of :nth-child()] except that the number is relative to fragment boxes generated by the element"; the request is one box */
+    return css_anb_has(a->anb_a, a->anb_b, (uint64_t)b->anb_b);
   }
   if (sel_rows[a->pseudo].arg == SELARG_PT_NAME && a->pseudo == b->pseudo && a->string_count && b->string_count) {
     /* css-view-transitions-2: a named view transition pseudo-element selector "only matches a corresponding pseudo-element if its <pt-name-selector> matches that pseudo-element's view
@@ -1006,7 +1127,7 @@ static bool same_pe(const struct GMARK_CSS_Selector_Match_Context * ctx, const G
 
 bool css_match_complex_full(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Complex * cx, El element,
     const GMARK_CSS_Complex * request, El slot, El host) {
-  if (cx->never || cx->raw.data || cx->relative) {
+  if (cx->never || cx->raw.data || cx->relative || (cx->fragment_ancestor && !ctx->fragment_count)) {
     return false;
   }
   const size_t n = cx->compound_count;

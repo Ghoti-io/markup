@@ -186,6 +186,11 @@ highest of the complex selectors of the rule that match), and `sheet` and `rule`
 `options` (NULL for the defaults) says whether the records under `@starting-style` take part (`starting_style`: compute the style once without and once with, as Transitions 2 defines the starting style) and gives the call context of the container queries. `GMARK_CSS_Style_Options::rules` and `::match` do the whole chain in `gmark_css_style_compute()` (\ref format_css_style "css-style.md"), and `::pseudo` gives the style of a
 pseudo-element's entries.
 
+**Fragment boxes.** With `::nth-fragment(n)` for `pseudo` the call adds the declarations of that box's rules, marked `fragment` (css-cascade.md); the style of the box is made from them and the
+element's own rules together, so both are collected into one set. `GMARK_CSS_Rules_Collect_Options::fragments` names the boxes the styled part lives in, for selectors with `::nth-fragment()` before
+their subject. A rule that matched only by such a selector gives the properties that apply to `::first-letter`, and custom properties, and no others (CSS Overflow 5, "Styling inside fragments");
+one that matched by another of its selectors too gives the rest with that selector's specificity.
+
 ## What the specifications leave open, and what the library decides
 
 **The context number (Cascade 5, 6.1).** An entry's `context` is the number of the **tree scope of the sheet that owns the rule**, whatever element matched. A sheet is

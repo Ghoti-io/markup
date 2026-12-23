@@ -162,7 +162,8 @@ GMARK_API void gmark_css_selector_match_counters_reset(GMARK_CSS_Selector_Match_
  * @param ctx The context. Not NULL.
  * @param element The subject. Not NULL.
  * @param pseudo NULL for the element itself, or a list of one complex selector made only of pseudo-elements (`::before`, `::before::marker`) that is the pseudo-element
- *   asked for: only a selector that ends in exactly that chain matches. A pseudo-element never matches in a query.
+ *   asked for: only a selector that ends in exactly that chain matches. A pseudo-element never matches in a query. `::nth-fragment(3)` asks for the third fragment box, which every
+ *   `::nth-fragment()` matches whose argument has 3 among its numbers (`2n + 1`, `odd`, `3`); a request with a step (`::nth-fragment(2n)`) names no one box and is matched by the same argument.
  * @param result NULL, or filled.
  * @return GMARK_CSS_OK (whether it matched is `result->matched`); GMARK_CSS_E_INVALID; GMARK_CSS_E_UNSUPPORTED (a callback is absent: the result names it);
  *   GMARK_CSS_E_LIMIT_MATCH_MEMO; GMARK_CSS_E_LIMIT_MATCH_WORK; GMARK_CSS_E_OOM.
@@ -183,6 +184,30 @@ GMARK_API GMARK_CSS_Status gmark_css_selector_match(const GMARK_CSS_Selector_Lis
  */
 GMARK_API GMARK_CSS_Status gmark_css_selector_match_in_flow(const GMARK_CSS_Selector_List * list, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_Selector_List * pseudo, const GMARK_CSS_Flow * flow, GMARK_CSS_Selector_Match_Result * result);
+
+/** @brief A fragment box: the `index`th (from 1) of the boxes that an element with `continue: fragments` is made of (Overflow 5, "Fragment overflow"). */
+typedef struct {
+  GMARK_CSS_Element_Handle element; ///< The element that generates the fragment boxes.
+  uint64_t index;                   ///< Which of them, from 1.
+} GMARK_CSS_Fragment_Place;
+
+/**
+ * @brief Say which fragment boxes the part of the tree being matched is in, for the selectors that ask it: `.a::nth-fragment(1) b`.
+ *
+ * Which part of an element is in which fragment box is known to a layout alone, and an element that is split between two fragment boxes has a style for each of its parts. So the caller
+ * names, before it matches (or collects the rules for) one such part, the fragment boxes the part lives in: one for each element above it that has them. A selector with `::nth-fragment()` on a
+ * compound that is not its subject matches when the element that compound matches is one of these and its number is one that the argument says: "for each removed ::nth-fragment()
+ * pseudo-element, the fragment lives within a fragment box of the element associated in that association with the selector that the pseudo-element was attached to, and whose index matches the
+ * pseudo-element" (Overflow 5, "Styling inside fragments"). With none named (the state of a new context) no such selector matches.
+ *
+ * The state stays until the next call. What was matched for another set of places is not reused, so naming the same ones for one part after another costs least when they are visited together.
+ *
+ * @param ctx The context. Not NULL.
+ * @param places The fragment boxes, copied. NULL with a count of 0.
+ * @param count Their number.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL argument, a place with no element or an index of 0); GMARK_CSS_E_OOM (the places are then the ones before).
+ */
+GMARK_API GMARK_CSS_Status gmark_css_selector_match_set_fragments(GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Fragment_Place * places, size_t count);
 
 /** @brief Called by gmark_css_selector_match_walk() for each element, in document order. Return false to stop. */
 typedef bool (*GMARK_CSS_Walk_Fn)(void * user, GMARK_CSS_Element_Handle element);

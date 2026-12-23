@@ -300,9 +300,24 @@ GMARK_CSS_Status cascade_resolve(cascade_run * run, const uint32_t * own, size_t
   }
   const size_t room = nown + (use_all ? run->nall : 0);
   uint32_t x = merged_next(&m, work);
+  bool fragment = x != CASCADE_NONE && C[x].fragment;
   while (x != CASCADE_NONE) {
     const cand * c = &C[x];
     (*work)++;
+    if (fragment && !c->fragment) {
+      /* what the declarations of a fragment box rolled back is theirs: from here on it is the element's own cascade (css_cascade.h, "Fragment boxes") */
+      fragment = false;
+      max_level = 2;
+      skip_animation = false;
+      run->skip_gen++;
+      run->skip_used = 0;
+      if (run->skip_gen == 0) {
+        if (run->skip) {
+          memset(run->skip, 0, run->skip_cap * sizeof(skip_ent));
+        }
+        run->skip_gen = 1;
+      }
+    }
     if (c->level > max_level || (skip_animation && (c->origin == GMARK_CSS_ORIGIN_ANIMATION || c->origin == GMARK_CSS_ORIGIN_POSITION_FALLBACK)) ||
         (run->skip_used && (skip_has(run, 0, c) || (c->attached && !c->important && skip_has(run, 1, c))))) {
       x = merged_next(&m, work);
@@ -323,8 +338,14 @@ GMARK_CSS_Status cascade_resolve(cascade_run * run, const uint32_t * own, size_t
     case GMARK_CSS_WIDE_REVERT:
       /* the cascaded value of the earlier origin: nothing of this origin or a later one is read; from the user-agent origin it is `unset` */
       if (c->level == 0) {
-        *winner = CASCADE_NONE;
-        return GMARK_CSS_OK;
+        while (fragment && x != CASCADE_NONE && C[x].fragment) {
+          x = merged_next(&m, work);
+        }
+        if (!fragment || x == CASCADE_NONE) {
+          *winner = CASCADE_NONE;
+          return GMARK_CSS_OK;
+        }
+        break;
       }
       max_level = c->level - 1u;
       x = merged_next(&m, work);

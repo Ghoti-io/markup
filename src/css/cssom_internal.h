@@ -154,6 +154,13 @@ struct css_core {
     size_t length;
     uint16_t assumed;                  ///< The assumed font metrics behind `text`.
   } * before_change;
+  /** What the one style being made is of (compute_from() takes it, so nothing it computes on the way sees it): the fragment boxes the styled part lives in, and for the style of a fragment box, the
+   *  style of its element. All zero for every other style. */
+  struct css_in_fragments {
+    const GMARK_CSS_Fragment_Place * places;
+    size_t count;
+    const GMARK_CSS_Computed_Style * of_element;
+  } in_fragments;
   unsigned in_finalizer;               ///< Inside a finalizer: nesting depth.
   unsigned computing;                  ///< Computed-style reads running (cssom_computed.c): the caller's tree and layout callbacks run inside them.
   bool computed_teardown_pending;      ///< The document handle was released during such a read: the computed state goes when the read ends.

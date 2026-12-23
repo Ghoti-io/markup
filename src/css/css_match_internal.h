@@ -67,7 +67,7 @@ typedef struct {
   uint32_t step;    ///< The node's id (or the node's id and the step of a chain).
   uint16_t kind;
   uint16_t val;     ///< 0 empty, 1 false, 2 true, 3 positions known.
-  uint32_t a, b;    ///< NTH: the positions.
+  uint32_t a, b;    ///< NTH: the positions. M, D and S of a selector with a `::nth-fragment()` before its subject: the `fragment_run` the answer is of.
 } css_memo_ent;
 
 struct GMARK_CSS_Selector_Match_Context {
@@ -97,6 +97,10 @@ struct GMARK_CSS_Selector_Match_Context {
   const GMARK_CSS_Flow * request_flow; ///< The flow of the originating element of the pseudo-element asked for, for `::scroll-button()`; NULL: the initial one. Set by the call.
   const GMARK_CSS_Selector_List * request_list; ///< The pseudo-element asked for, as the caller gave it (the `pseudo_state` callback is given it), or NULL. Set by the call.
   size_t pseudo_links;               ///< Not 0: the pseudo-classes being matched follow the first this many pseudo-elements of `request_list`, which are no element, and are their state (`pseudo_state`).
+  GMARK_CSS_Fragment_Place * fragments; ///< The fragment boxes the part being matched lives in (gmark_css_selector_match_set_fragments()).
+  size_t fragment_count, fragment_cap;
+  size_t fragment_kept;              ///< The places `fragments` still holds from the last time some were named: naming the same ones again is the same run.
+  uint64_t fragment_run;             ///< Counts the changes of `fragments`: an answer kept in another run is not one of this.
   /* the ancestor filter */
   uint8_t * bloom;
   bool bloom_live;
@@ -144,6 +148,21 @@ bool css_match_compound(struct GMARK_CSS_Selector_Match_Context * ctx, const GMA
 
 /// Whether `element` matches the compound of a complex selector at `index` and the chain to its left (a memoized M).
 bool css_match_chain(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Complex * cx, size_t index, El element);
+
+/// Whether A n + B = pos has a solution n >= 0, exactly, whatever the sizes (css_match_nth.c).
+bool css_anb_has(int64_t a, int64_t b, uint64_t pos);
+
+/// The request `::nth-fragment(n)` built in place, for a caller that has the number and no text to parse. It must not move once made.
+typedef struct {
+  GMARK_CSS_Simple simple;
+  GMARK_CSS_Compound compound;
+  GMARK_CSS_Complex complex;
+  GMARK_CSS_Selector_List list;
+} css_fragment_request;
+void css_fragment_request_init(css_fragment_request * r, uint64_t index);
+
+/// The number of the fragment box a request names: `::nth-fragment(3)` alone is 3. 0 for any other request (and for a step, which names no one box).
+uint64_t css_fragment_requested(const GMARK_CSS_Selector_List * pseudo);
 
 /// The `:nth-*` pseudo-classes (css_match_nth.c): the positions are counted once for each parent.
 bool css_match_nth(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * s, El element);

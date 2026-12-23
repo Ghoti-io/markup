@@ -216,7 +216,9 @@ typedef struct {
  * @brief A compound selector and the combinator before it.
  *
  * The simple selectors are in the order written, a type or universal selector first. The pseudo-element chain of a complex selector (`::part(a)::before`)
- * is in its **last compound**, from `first_pseudo_element` on; before it is the originating element's compound.
+ * is in its **last compound**, from `first_pseudo_element` on; before it is the originating element's compound. One pseudo-element may be on a compound that is not the last: "Unlike the
+ * ::first-line and ::first-letter pseudo-elements, the ::nth-fragment() pseudo-element can be applied to parts of the selector other than the subject" (Overflow 5, "Styling inside
+ * fragments"; GMARK_CSS_Complex::fragment_ancestor).
  */
 typedef struct {
   GMARK_CSS_Id id;                  ///< Unique in the list.
@@ -247,6 +249,9 @@ typedef struct {
   bool anchor_dependent;            ///< Mentions `:scope` or `&`, which `:has()` ties to its anchor: not memoized across anchors.
   GMARK_CSS_Specificity specificity; ///< The specificity, with `&` as `:scope` (see the file's description).
   uint32_t dependencies;            ///< GMARK_CSS_DEP_* of the whole selector.
+  /// A compound other than the last has a `::nth-fragment()` (`.a::nth-fragment(1) b`): the selector is about what is inside a fragment box, and its declarations are only for the properties that
+  /// apply to `::first-letter` (Overflow 5, "Styling inside fragments"). Appended after the fields above.
+  bool fragment_ancestor;
 } GMARK_CSS_Complex;
 
 /** @struct GMARK_CSS_Selector_List @brief A list of complex selectors: the compiled form. Immutable and reference counted. */

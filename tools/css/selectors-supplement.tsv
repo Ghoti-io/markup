@@ -160,7 +160,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 ::grammar-error	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::highlight()	element	name-or-star	-	user	-	-	-	element	pseudo	implemented	
 ::interest-button	element	none	-	user	-	-	-	element	pseudo	implemented	
-::nth-fragment()	element	anb	-	user	-	-	-	element	pseudo	implemented	
+::nth-fragment()	element	anb	-	user	-	-	-	class	pseudo	implemented	its specificity is a pseudo-class's (css-overflow-5, "Styling of fragments"); a combinator may follow it (css_selector_parse.c)
 ::part()	element	part-idents	-	nontree	*shadow	-	-	element	pseudo	implemented	
 ::picker()	element	enum:select	-	user	before,after,marker,placeholder,picker	-	-	element	pseudo	implemented	
 ::picker-icon	element	none	-	user	-	-	-	element	pseudo	implemented	

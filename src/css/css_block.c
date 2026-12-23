@@ -551,6 +551,45 @@ void css_block_set_tree_context(GMARK_CSS_Declaration_Block * block, uint32_t co
   }
 }
 
+void css_block_set_fragment_element(GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * style) {
+  if (block) {
+    block->fragment_element = style;
+  }
+}
+
+const GMARK_CSS_Computed_Style * css_block_fragment_element(const GMARK_CSS_Declaration_Block * block) {
+  return block ? block->fragment_element : NULL;
+}
+
+void css_block_mark_last_fragment(GMARK_CSS_Declaration_Block * block) {
+  if (block && block->count) {
+    block->items[block->count - 1].fragment = true;
+  }
+}
+
+bool css_block_fragment_declares(const GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id property, const char * name, size_t name_length) {
+  const size_t at = block ? block_lookup(block, property, name, name_length) : 0;
+  return at && block->items[at - 1].fragment;
+}
+
+GMARK_CSS_Status css_block_restore_fragment(GMARK_CSS_Declaration_Block * sampled, const GMARK_CSS_Declaration_Block * base) {
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t i = 0; i < base->count && st == GMARK_CSS_OK; i++) {
+    const blk_item * it = &base->items[i];
+    if (it->dead || !it->fragment) {
+      continue;
+    }
+    st = gmark_css_block_remove(sampled, it->property, it->custom_name, it->custom_length, NULL);
+    if (st == GMARK_CSS_OK) {
+      st = css_block_push(sampled, it->property, it->custom_name, it->custom_length, it->important, it->outcome, it->wide, it->set, it->shorthand, it->declaration, it->context);
+    }
+    if (st == GMARK_CSS_OK) {
+      css_block_mark_last_fragment(sampled);
+    }
+  }
+  return st;
+}
+
 size_t css_block_mark(const GMARK_CSS_Declaration_Block * block) {
   return block ? block->count : 0;
 }
@@ -1286,9 +1325,11 @@ GMARK_CSS_Status gmark_css_block_clone(const GMARK_CSS_Declaration_Block * block
       c->items[c->count - 1].tainted = it->tainted;
       c->items[c->count - 1].assumed = it->assumed;
       c->items[c->count - 1].computed = it->computed;
+      c->items[c->count - 1].fragment = it->fragment;
     }
   }
   c->tree_context = block->tree_context;
+  c->fragment_element = block->fragment_element;
   if (st != GMARK_CSS_OK) {
     gmark_css_block_free(c);
     return st;

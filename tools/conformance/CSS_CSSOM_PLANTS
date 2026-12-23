@@ -748,7 +748,7 @@ position-option-tactics-are-not-composed	css_position_try.c	out->sides[s] = step
 position-option-base-has-the-animations	css_style.c	  base.animation = NULL;\n	  \n	computed
 position-option-anchor-size-keeps-its-axis	css_position_try.c	for (size_t k = 0; m->t->swap && k < 3; k++) {	for (size_t k = 0; 0 && m->t->swap && k < 3; k++) {	computed
 position-option-alignment-is-not-turned	css_position_try.c	    const bool turned = turns(m, &m->t->containing);\n	    const bool turned = false;\n	computed
-position-record-is-not-applied	cssom_computed.c	    if (chosen) {\n      return compute_chosen(	    if (0 && chosen) {\n      return compute_chosen(	computed
+position-record-is-not-applied	cssom_computed.c	    if (chosen) {\n      core->in_fragments = *boxes;	    if (0 && chosen) {\n      core->in_fragments = *boxes;	computed
 position-record-applies-another-entry	cssom_computed.c	applies = st == GMARK_CSS_OK && !r.none && said.n == choice->entry_length	applies = st == GMARK_CSS_OK && !r.none; (void)said.n; if (0) applies = said.n == choice->entry_length	computed
 position-record-applies-to-a-static-box	cssom_computed.c	bool applies = at && (css_val_is_keyword(at, "absolute") || css_val_is_keyword(at, "fixed")) && 	bool applies = at && 	computed
 position-record-repeated-is-a-change	cssom_computed.c	      if (moved) {\n        gmark_cssom_document_containers_changed	      if (moved || 1) {\n        gmark_cssom_document_containers_changed	computed
@@ -776,3 +776,31 @@ a-comment-is-read-inside-a-url	css_property.c	        else if (url && after < le
 constant-zero-grid-line-is-clamped	css_compute_algo.c	    zero = constant_zero_line(leaves[i]);	    zero = false && constant_zero_line(leaves[i]);	completion
 block-style-asks-no-container	cssom_computed.c	const css_cq_resolver * const was = css_computed_cq_begin(core);\n  const GMARK_CSS_Status st = gmark_css_compute_style(	const css_cq_resolver * const was = css_cq_resolver_set(NULL);\n  const GMARK_CSS_Status st = gmark_css_compute_style(	containerunits
 block-style-ignores-the-given-parent	cssom_computed.c	given->parent ? given->parent : of_element, given->block, out	of_element, given->block, out	containerunits
+fragment-request-compares-the-arguments	css_match.c	return css_anb_has(a->anb_a, a->anb_b, (uint64_t)b->anb_b);	return a->anb_a == b->anb_a && a->anb_b == b->anb_b;	fragmentboxes
+fragment-place-of-any-element	css_match.c	if (p->element != e || !css_anb_has(	if (!css_anb_has(	fragmentboxes
+fragment-place-of-any-number	css_match.c	if (p->element != e || !css_anb_has(pe->anb_a, pe->anb_b, p->index)) {	if (p->element != e) {	fragmentboxes
+fragment-ancestor-asks-nothing	css_match.c	    ok = in_fragment_of(ctx, cmp, element);	    ok = true;	fragmentboxes
+fragment-answers-kept-over-places	css_match.c	(cx->fragment_ancestor && (((uint64_t)m.b << 32) | m.a) != ctx->fragment_run)	false	fragmentboxes
+fragment-ancestor-matches-with-no-places	css_match.c	(cx->fragment_ancestor && !ctx->fragment_count)	false	fragmentboxes
+fragment-state-of-the-element	css_match.c	      ctx->pseudo_links = 1;\n      ctx->backed = 0;	      ctx->pseudo_links = 0;\n      ctx->backed = 0;	fragmentboxes
+nesting-selector-stands-for-a-fragment-rule	css_match.c	cx->has_pseudo_element || cx->fragment_ancestor	cx->has_pseudo_element	fragmentboxes
+fragment-places-left-after-the-call	css_rule_index.c	    (void)gmark_css_selector_match_set_fragments(ctx, NULL, 0);	    (void)0;	fragmentboxes
+fragment-contents-take-every-property	css_rule_index.c	whole != i && !css_pseudo_applies(GMARK_CSS_SEL_PE_FIRST_LETTER, &pi, false)	0	fragmentboxes
+fragment-contents-take-the-other-specificity	css_rule_index.c	      k.specificity = w.hits[by].spec;	      k.specificity = w.hits[i].spec;	fragmentboxes
+fragment-box-is-one-more-pseudo-class	css_rule_index.c	      k.fragment = of_box;	      k.fragment = false;	fragmentboxes
+fragment-box-takes-content	css_pseudo_apply.c	if (pseudo == GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN && info	if (0 && info	fragmentboxes
+fragment-revert-leaves-no-value	css_revert.c	        if (!fragment || x == CASCADE_NONE) {	        if (1) {	fragmentboxes
+fragment-revert-reaches-the-element	css_revert.c	      fragment = false;\n      max_level = 2;	      fragment = false;	fragmentboxes
+fragment-layer-reverts-past-the-box	css_revert.c	        bound[CK_TIER] = cand_normal_tier(c);	        bound[CK_TIER] = cand_normal_tier(c) & 15u;	fragmentboxes
+fragment-box-without-the-elements-rules	css_style.c	    of_box.pseudo = NULL;	    (void)0;	fragmentboxes
+fragment-box-under-the-animation	css_style.c	        st = css_block_restore_fragment(animated, block);	        st = GMARK_CSS_OK;	fragmentboxes
+fragment-box-over-its-own-animation	css_style.c	if (box && !css_block_fragment_declares(block, context->pid[CSS_P_ANIMATION_NAME], NULL, 0)) {	if (box) {	fragmentboxes
+fragment-box-under-the-transition	css_style.c	        st = css_block_restore_fragment(transitioned, block);	        st = GMARK_CSS_OK;	fragmentboxes
+fragment-display-taken-whole	css_compute_algo.c	of_element && of_element->vals[display - 1] && css_block_fragment_declares	0 && css_block_fragment_declares	fragmentboxes
+fragment-display-none-ignored	css_compute_algo.c	    if (strcmp(said[i], "none") == 0) {\n      gmark_css_value_set_free(*made);	    if (0) {\n      gmark_css_value_set_free(*made);	fragmentboxes
+fragment-display-contents-is-an-outer-type	css_compute_algo.c	no_outer, sizeof no_outer / sizeof *no_outer)	no_outer, 0)	fragmentboxes
+fragment-inline-list-item-flows	css_compute_algo.c	  bool root = in_line;   /*	  bool root = false; in_line = false;   /*	fragmentboxes
+fragment-box-inherits-from-the-element	cssom_computed.c	  if (!list || box) {	  if (!list) {	fragmentboxes
+fragment-box-without-the-style-attribute	cssom_computed.c	const pseudo = box ? NULL : request;	const pseudo = request;	fragmentboxes
+fragment-places-not-given	cssom_computed.c	  so.fragment_count = boxes->count;	  so.fragment_count = 0;	fragmentboxes
+combinator-after-any-pseudo-element	css_selector_parse.c	    ends = has_pe && cmp.simples && cmp.simples[cmp.first_pseudo_element].pseudo != GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN;	    ends = false;	fragmentboxes

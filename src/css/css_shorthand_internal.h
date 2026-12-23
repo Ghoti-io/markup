@@ -104,6 +104,7 @@ typedef struct {
   bool tainted;                ///< A custom property declared with an attr()-tainted value (css_block_mark_last_tainted()): its computed value is tainted as a whole, as if an attr() had made it.
   bool computed;               ///< The value is a computed value already (css_block_mark_last_computed()): it is taken as it is.
   uint16_t assumed;            ///< The assumed metrics (GMARK_CSS_Assumed_Metric) behind a value an animation or a transition made (css_block_mark_last_assumed()); 0 for a declaration.
+  bool fragment;               ///< The winner is a declaration of the fragment box the block is of (css_block_mark_last_fragment()).
   bool dead;                   ///< Removed (gmark_css_block_remove()): a slot that every reader skips until the next compaction. Its set and name are released.
   size_t prev;                 ///< With the index: the slot + 1 of the previous item of the same property or custom name (0: none); the chain is what a removal kills whole.
 } blk_item;
@@ -117,6 +118,7 @@ struct GMARK_CSS_Declaration_Block {
   size_t live;                 ///< Slots that are not dead: what gmark_css_block_count() answers.
   size_t next_declaration;
   uint32_t tree_context;       ///< The context of the tree scope the element the block is for is in (css_block_set_tree_context()); 0 for the document's.
+  const GMARK_CSS_Computed_Style * fragment_element; ///< The style of the element itself, for the block of one of its fragment boxes (css_block_set_fragment_element()). Borrowed.
   /* The index (css_block.c): open addressing over the property id, or the case-sensitive name of a custom property, to the last item of that key. It is built by the first
      operation that needs it (set, remove, find on a mutable block) and kept from then on, so a block that only adds and is read (the cascade's) pays nothing for it. */
   size_t * index;              ///< NULL, or `index_cap` entries: 0 empty, SIZE_MAX a tombstone, else the slot + 1 of the last item of a key.

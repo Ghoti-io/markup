@@ -236,6 +236,26 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMAR
     const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out);
 
 /**
+ * @brief gmark_cssom_document_computed_style_with_parents() for an element, a pseudo-element or a fragment box that lives in fragment boxes: what a layout asks for the contents of an element
+ * with `continue: fragments` (Overflow 5, "Fragment overflow").
+ *
+ * The boxes of such an element are made from its style and the `::nth-fragment()` rules: the `n`th is this function (or gmark_cssom_document_computed_style()) with `pseudo` `"::nth-fragment(n)"`,
+ * whose `parent`, if one is given, is what the *element* inherits from, and not the element. A fragment box whose `continue` is not `fragments` is the last one, and one whose `display` is `none`
+ * is not generated and is counted all the same. What is in a box "must inherit from the fragment box's style (i.e., the pseudo-element style) rather than directly from the element", so the style of a child in
+ * the `n`th box has `parent` that style; and rules with `::nth-fragment()` before their subject (`.a::nth-fragment(1) :link`) apply to it for the box it is in, which `places` names. A part of
+ * an element in another box is another call, with another style.
+ *
+ * @param document The document. @param element The element. @param pseudo The pseudo-element, a chain, a fragment box, or NULL. @param pseudo_length Its length.
+ * @param places The fragment boxes the styled part is in, one for each element above it that has them (gmark_css_selector_match_set_fragments()). Not kept. NULL with a count of 0: none.
+ * @param place_count Their number.
+ * @param parent As there. @param first_line_parent As there.
+ * @param out As there.
+ * @return As there; GMARK_CSS_E_INVALID also for a place with no element or an index of 0.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_in_fragments(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,
+    const GMARK_CSS_Fragment_Place * places, size_t place_count, const GMARK_CSS_Computed_Style * parent, const GMARK_CSS_Computed_Style * first_line_parent, GMARK_CSS_Computed_Style ** out);
+
+/**
  * @brief The style that declarations of the caller's give a box inside the box of an element, with the document's answers to the container query lengths: for a value that is written in no
  * declaration of the element, such as a length in an attribute of MathML (`<mspace width="10cqw">`), and for an anonymous box.
  *

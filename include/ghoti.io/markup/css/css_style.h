@@ -310,7 +310,7 @@ typedef struct {
   const GMARK_CSS_Rule_Index * rules;
   /** The match context for `rules`. Required with `rules`; must be made for the element interface of the compute context. */
   GMARK_CSS_Selector_Match_Context * match;
-  /** The pseudo-element the style is of (gmark_css_rules_collect()), or NULL for the element. */
+  /** The pseudo-element the style is of (gmark_css_rules_collect()), or NULL for the element. A fragment box, `::nth-fragment(2)`, is given here too: see `fragment_element`. */
   const GMARK_CSS_Selector_List * pseudo;
   /** With `pseudo`: the flow of its originating element, which says which button of a scroll container `::scroll-button(up)` is (gmark_css_selector_match_in_flow(); gmark_css_computed_flow()
    *  of the originating element's style). NULL: `horizontal-tb`, `ltr`. Not copied. */
@@ -369,6 +369,21 @@ typedef struct {
    *  library (GMARK_CSS_HTML_UA_QUIRKS) is among `rules` and no author or user declaration gives it one ("The tables inherit color from body quirk" of the Quirks Mode Standard), and has the initial color with NULL; nothing else
    *  reads it. The computed style of a CSSOM document finds it itself. It must come from the same context. Not copied. Appended after the fields above. */
   const GMARK_CSS_Computed_Style * body_style;
+  /** The fragment boxes that what is styled lives in, for the rules with `::nth-fragment()` before their subject (GMARK_CSS_Rules_Collect_Options::fragments). NULL with a count of 0: none.
+   *  Not copied. Appended after the fields above. */
+  const GMARK_CSS_Fragment_Place * fragments;
+  size_t fragment_count;
+  /** With `pseudo` a fragment box (`::nth-fragment()` with a number, `::nth-fragment(2)`): the style of the element itself, made without it; required there, and read nowhere else. Not copied.
+   *
+   *  A fragment box is no pseudo-element in its element: it *is* the element, or a part of it, and Overflow 5 makes its style from "the rules that match the element" and those of its
+   *  pseudo-element together. So with such a `pseudo` everything else is given and read as for the element: `parent_style` is the style of the element's own inheritance parent (NULL for the
+   *  root), and the `style` attribute, the hints, `position_option`, the animations and the transitions are the element's. An animation or a transition of the element stands under the
+   *  declarations of the fragment box, as every declaration of the element does; one that the fragment box names itself (`animation-name` in a rule of its own) stands over them.
+   *
+   *  `display` in a rule of the fragment box gives the outer type alone ("is not allowed to change the inner display type"; how is an open issue there). **Decided**: `none` is `none`; a value with
+   *  the outer type `block` or `inline` gives that and the element's own inner type (`inline` with an inner type of `flow` is `inline-block`, which stays the block container the element is); every
+   *  other value, and any value where the element is none of the boxes that can have fragment boxes, is the element's own `display`. Appended after the fields above. */
+  const GMARK_CSS_Computed_Style * fragment_element;
 } GMARK_CSS_Style_Options;
 
 /** @brief The defaults, spelled out: both attribute sources, every attribute-only spelling, no quirks. */

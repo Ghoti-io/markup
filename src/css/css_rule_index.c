@@ -1041,6 +1041,7 @@ typedef struct {
   uint32_t ei;
   uint32_t dist;
   bool scoped;
+  bool in_fragment;   ///< The selector has `::nth-fragment()` before its subject: only what applies to `::first-letter` is taken from it.
 } hit;
 
 typedef struct {
@@ -1202,6 +1203,7 @@ static bool add_hit(walk * w, const placed * pl, uint32_t ei, const sheet_record
   h->ei = ei;
   h->dist = dist;
   h->scoped = scoped;
+  h->in_fragment = r->list->complex[r->cx].fragment_ancestor;
   return true;
 }
 
@@ -1555,9 +1557,18 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     const GMARK_CSS_Compound * pc = &w.request->compounds[0];
     asked = css_pe_effective(&pc->simples[pc->simple_count - 1]);
   }
+  const bool of_box = css_fragment_requested(pseudo) != 0;
   for (size_t i = 0; i < w.nhits && st == GMARK_CSS_OK; i++) {
     if (i > 0 && w.hits[i].number == w.hits[i - 1].number && w.hits[i].run == w.hits[i - 1].run) {
       continue; // the same rule by another of its complex selectors: the most specific was first
+    }
+    /* the selector that gives the declarations of the properties that do not apply to `::first-letter`: the most specific with no `::nth-fragment()` before its subject, if there is one */
+    size_t whole = i;
+    while (whole < w.nhits && w.hits[whole].number == w.hits[i].number && w.hits[whole].run == w.hits[i].run && w.hits[whole].in_fragment) {
+      whole++;
+    }
+    if (whole == w.nhits || w.hits[whole].number != w.hits[i].number || w.hits[whole].run != w.hits[i].run) {
+      whole = w.nhits;
     }
     const entry * e = &x->all[w.hits[i].ei];
     const placed * pl = x->pls[e->pl];
@@ -1565,11 +1576,20 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     const sheet_run * run = &pl->sheet->runs[r->run];
     for (size_t j = 0; j < run->ndecl && st == GMARK_CSS_OK; j++) {
       const sheet_decl * d = &run->decls[j];
-      if (asked && !d->custom) {
+      size_t by = i;
+      if ((asked || whole != i) && !d->custom) {
         GMARK_CSS_Property_Info pi;
-        if (gmark_css_registry_property_info(x->registry, d->pv.property, &pi) && !css_pseudo_applies(asked, &pi, marker_inside)) {
-          continue;
+        if (gmark_css_registry_property_info(x->registry, d->pv.property, &pi)) {
+          if (asked && !css_pseudo_applies(asked, &pi, marker_inside)) {
+            continue;
+          }
+          if (whole != i && !css_pseudo_applies(GMARK_CSS_SEL_PE_FIRST_LETTER, &pi, false)) {
+            by = whole;
+          }
         }
+      }
+      if (by == w.nhits) {
+        continue;
       }
       GMARK_CSS_Cascade_Entry k;
       memset(&k, 0, sizeof k);
@@ -1577,9 +1597,10 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       k.important = d->important;
       k.layer = r->layer < pl->lmap_n ? pl->lmap[r->layer] : 0;
       k.context = pl->g->context;
-      k.scoped = w.hits[i].scoped;
-      k.scope_distance = w.hits[i].dist;
-      k.specificity = w.hits[i].spec;
+      k.scoped = w.hits[by].scoped;
+      k.scope_distance = w.hits[by].dist;
+      k.specificity = w.hits[by].spec;
+      k.fragment = of_box;
       k.sheet = pl->number;
       k.rule = r->run;
       k.declaration = (uint32_t)j;
@@ -1634,7 +1655,21 @@ GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_C
   /* the container reads of the conditions of the rules are the element's (and the pseudo-element's) in the call's dependency report; inside gmark_css_style_compute() that frame is already open */
   css_cq_frame frame;
   css_cq_frame_begin(&frame, options ? options->call : NULL, element, pseudo);
-  GMARK_CSS_Status st = rules_collect(x, ctx, element, pseudo, set, options, res);
+  const bool placed_here = ctx && options && options->fragment_count;
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  if (placed_here) {
+    st = gmark_css_selector_match_set_fragments(ctx, options->fragments, options->fragment_count);
+    if (st != GMARK_CSS_OK) {
+      ires_init(res);
+      ires(res, st, "fragments", "the fragment boxes given could not be set");
+    }
+  }
+  if (st == GMARK_CSS_OK) {
+    st = rules_collect(x, ctx, element, pseudo, set, options, res);
+  }
+  if (placed_here) {
+    (void)gmark_css_selector_match_set_fragments(ctx, NULL, 0);
+  }
   if (!css_cq_frame_end(&frame) && st == GMARK_CSS_OK) {
     st = ires(res, GMARK_CSS_E_OOM, "container reads", "a container read could not be kept in the dependency report");
   }

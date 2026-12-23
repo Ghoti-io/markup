@@ -59,6 +59,7 @@ GMARK_CSS_Style_Options gmark_css_style_options_default(void) {
 typedef struct {
   const GMARK_CSS_Compute_Context * cc;
   const GMARK_CSS_Style_Options * options;
+  const GMARK_CSS_Selector_List * box; ///< The fragment box the style is of (`::nth-fragment(n)`), or NULL: its rules are collected beside the element's.
   GMARK_CSS_Compute_Result * res;
   GMARK_CSS_Candidates * set;
   css_style_diag * diag;
@@ -803,8 +804,14 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
     ro.call = options->container_call;
     ro.flow = options->pseudo_flow;
     ro.marker_inside = css_computed_marker_inside(parent, context->pid[CSS_P_LIST_STYLE_POSITION]);
+    ro.fragments = options->fragments;
+    ro.fragment_count = options->fragment_count;
     st = gmark_css_rules_collect(options->rules, options->match, element, options->pseudo, b->set, &ro, &rr);
     b->work += rr.work;
+    if (st == GMARK_CSS_OK && b->box) {
+      st = gmark_css_rules_collect(options->rules, options->match, element, b->box, b->set, &ro, &rr);
+      b->work += rr.work;
+    }
     if (st != GMARK_CSS_OK) {
       gmark_css_candidates_free(b->set);
       b->set = NULL;
@@ -914,6 +921,7 @@ static uint32_t block_tree_context(const GMARK_CSS_Style_Options * options, cons
 typedef struct {
   const GMARK_CSS_Compute_Context * cc;
   const GMARK_CSS_Style_Options * options;
+  const GMARK_CSS_Selector_List * box;
   GMARK_CSS_Element_Handle element;
   const GMARK_CSS_Element_Interface * iface;
   const GMARK_CSS_Computed_Style * parent;
@@ -927,6 +935,7 @@ static GMARK_CSS_Status style_roll_back(void * user, const char * name, size_t n
   memset(&rb, 0, sizeof rb);
   rb.cc = r->cc;
   rb.options = r->options;
+  rb.box = r->box;
   bool early = false;
   GMARK_CSS_Status st = fill_candidates(&rb, r->element, r->iface, r->parent, r->entries, r->count, &early);
   GMARK_CSS_Tree * tree = NULL;
@@ -1040,7 +1049,7 @@ static GMARK_CSS_Status style_add_picks(const GMARK_CSS_Compute_Context * contex
 
 static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_Computed_Style * parent_style, const GMARK_CSS_Style_Entry * entries, size_t count, const GMARK_CSS_Style_Options * options,
-    style_picks * picks, bool final, bool * again, const css_try * try_, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+    const GMARK_CSS_Selector_List * box, style_picks * picks, bool final, bool * again, const css_try * try_, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
   *again = false;
   if (result) {
     memset(result, 0, sizeof *result);
@@ -1055,6 +1064,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
   memset(&b, 0, sizeof b);
   b.cc = context;
   b.options = options;
+  b.box = box;
   b.res = result;
   if (!context || !out || (!entries && count)) {
     return fail(&b, GMARK_CSS_E_INVALID, NULL, 0, "a NULL argument");
@@ -1072,6 +1082,9 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
   }
   if (options->sources != 0 && !element) {
     return fail(&b, GMARK_CSS_E_INVALID, NULL, 0, "attributes are read, and there is no element");
+  }
+  if (box && (!options->fragment_element || options->fragment_element->cc != context)) {
+    return fail(&b, GMARK_CSS_E_INVALID, NULL, 0, "the style of a fragment box is asked for with no style of its element, or one made for another context");
   }
   const GMARK_CSS_Element_Interface * iface = context->has_iface ? &context->iface : NULL;
   if (options->sources != 0 && !iface) {
@@ -1116,6 +1129,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
     }
     else {
       css_block_set_tree_context(block, block_tree_context(options, iface, element));
+      css_block_set_fragment_element(block, box ? options->fragment_element : NULL);
     }
   }
   if (st == GMARK_CSS_OK && try_ && try_->source) {
@@ -1133,7 +1147,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
     GMARK_CSS_Declaration_Block * animated = NULL;
     GMARK_CSS_Compute_Result sampled;
     memset(&sampled, 0, sizeof sampled);
-    style_roll roll = {context, options, element, iface, parent_style, entries, count};
+    style_roll roll = {context, options, box, element, iface, parent_style, entries, count};
     css_anim_rollback rollback = {style_roll_back, &roll};
     st = css_anim_sample(context, options, element, parent_style, block, &rollback, &animated, &untimed, &applied_by_animation, &sampled);
     if (st != GMARK_CSS_OK) {
@@ -1145,6 +1159,12 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
       }
     }
     else if (animated) {
+      if (box && !css_block_fragment_declares(block, context->pid[CSS_P_ANIMATION_NAME], NULL, 0)) {
+        st = css_block_restore_fragment(animated, block);
+        if (st != GMARK_CSS_OK) {
+          fail(&b, st, NULL, 0, "the declarations of the fragment box could not be put over the animations of its element");
+        }
+      }
       gmark_css_block_free(block);
       block = animated;
     }
@@ -1164,6 +1184,12 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
       }
     }
     else if (transitioned) {
+      if (box) {
+        st = css_block_restore_fragment(transitioned, block);
+        if (st != GMARK_CSS_OK) {
+          fail(&b, st, NULL, 0, "the declarations of the fragment box could not be put over the transitions of its element");
+        }
+      }
       gmark_css_block_free(block);
       block = transitioned;
     }
@@ -1245,6 +1271,14 @@ static GMARK_CSS_Status style_compute_once(const GMARK_CSS_Compute_Context * con
   style_picks picks;
   memset(&picks, 0, sizeof picks);
   GMARK_CSS_Status st;
+  /* a fragment box is styled as its element, by the element's rules and its own (GMARK_CSS_Style_Options::fragment_element) */
+  const GMARK_CSS_Selector_List * const box = options && css_fragment_requested(options->pseudo) ? options->pseudo : NULL;
+  GMARK_CSS_Style_Options of_box;
+  if (box) {
+    of_box = *options;
+    of_box.pseudo = NULL;
+    options = &of_box;
+  }
   GMARK_CSS_Computed_Style * line = NULL;   /* what a box on a first line inherits from (GMARK_CSS_Style_Options::first_line_parent) */
   if (options && options->first_line_parent) {
     const char * detail = NULL;
@@ -1269,14 +1303,14 @@ static GMARK_CSS_Status style_compute_once(const GMARK_CSS_Compute_Context * con
   /* the container-query dependency report (css_condition.h): the reads of the rules' conditions and of the units are this element's and this pseudo-element's, and a read that could not
      be kept fails the computation, so that no style is handed out whose report is missing a line */
   css_cq_frame frame;
-  css_cq_frame_begin(&frame, options ? options->container_call : NULL, element, options ? options->pseudo : NULL);
+  css_cq_frame_begin(&frame, options ? options->container_call : NULL, element, box ? box : options ? options->pseudo : NULL);
   /* and who a size query of this computation is asked for, by name (GMARK_CSS_Container_Interface::box_contains) */
   const css_cq_style_pseudo outer_pseudo = css_cq_style_pseudo_set((css_cq_style_pseudo){options && options->pseudo ? element : NULL, options ? options->pseudo : NULL});
   GMARK_CSS_Computed_Style * held = NULL;
   GMARK_CSS_Computed_Style ** target = frame.ci && out ? &held : out;
   for (unsigned pass = 1;; pass++) {
     bool again = false;
-    st = style_compute_pass(context, element, parent_style, entries, count, options, &picks, pass >= MAX_ROLL_PASSES, &again, try_, target, result);
+    st = style_compute_pass(context, element, parent_style, entries, count, options, box, &picks, pass >= MAX_ROLL_PASSES, &again, try_, target, result);
     if (st != GMARK_CSS_OK || !again) {
       break;
     }

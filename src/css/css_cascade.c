@@ -196,6 +196,7 @@ static void entry_fill(const GMARK_CSS_Candidates * s, const cand * c, size_t in
   e->important = c->important;
   e->presentational_hint = c->hint;
   e->element_attached = c->attached;
+  e->fragment = c->fragment;
   e->layer = c->layer;
   e->context = c->context;
   e->names_context = c->names;
@@ -363,7 +364,8 @@ GMARK_CSS_Status gmark_css_candidates_use_layers(GMARK_CSS_Candidates * set, uin
   }
   const ctx_entry * seen = ctx_find(set, context);
   if (seen && seen->used) {
-    return GMARK_CSS_E_INVALID; /* its candidates were keyed by the ranks of another registry */
+    /* its candidates were keyed by the ranks of the registry it has; that one may be given again (the rules of a fragment box are collected after the element's) */
+    return layers_for(set, context) == layers ? GMARK_CSS_OK : GMARK_CSS_E_INVALID;
   }
   ctx_entry * e = ctx_get(set, context);
   if (!e) {
@@ -429,7 +431,8 @@ static GMARK_CSS_Status make_base(GMARK_CSS_Candidates * s, const GMARK_CSS_Casc
   if (distance == UINT32_MAX) {
     distance = UINT32_MAX - 1;
   }
-  c->k[CK_TIER] = tier;
+  c->k[CK_TIER] = tier + (k->fragment ? TIER_FRAGMENT : 0u);
+  c->fragment = k->fragment;
   c->k[CK_CONTEXT] = k->important ? k->context : UINT32_MAX - k->context;
   c->k[CK_ATTACHED] = k->element_attached ? 1u : 0u;
   c->layer_normal = k->presentational_hint ? 0u : (uint32_t)rank + 1u;
@@ -1446,6 +1449,9 @@ GMARK_CSS_Status gmark_css_cascaded_to_block(const GMARK_CSS_Cascaded * c, const
     st = css_block_push(block, property, k->kind == CAND_CUSTOM ? cand_name(c->set, k) : NULL, k->kind == CAND_CUSTOM ? k->name_len : 0, k->important,
         (GMARK_CSS_Property_Outcome)k->outcome, (GMARK_CSS_Wide_Keyword)k->wide, k->set, k->kind == CAND_ALL && k->outcome == GMARK_CSS_PROP_RESULT_PENDING ? c->set->all_id : k->shorthand,
         k->group, k->names);
+    if (st == GMARK_CSS_OK && k->fragment) {
+      css_block_mark_last_fragment(block);
+    }
   }
   if (st != GMARK_CSS_OK) {
     gmark_css_block_free(block);
@@ -1545,6 +1551,9 @@ static GMARK_CSS_Status dump_to_buffer(const GMARK_CSS_Cascaded * c, dbuf * b) {
     }
     if (k->attached) {
       dputs(b, " attached");
+    }
+    if (k->fragment) {
+      dputs(b, " fragment");
     }
     if (k->kind == CAND_ALL) {
       dputs(b, " all");

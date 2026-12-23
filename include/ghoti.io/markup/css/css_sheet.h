@@ -444,6 +444,10 @@ typedef struct {
    *  `list-style-position` is not `inside` is left out of the candidates. false (the default) is the initial value, `outside`. gmark_css_style_compute() sets it from the style of
    *  the originating element. */
   bool marker_inside;
+  /** The fragment boxes the part the rules are collected for lives in (gmark_css_selector_match_set_fragments()): the match context has them for the call alone, and
+   *  none after it. NULL with a count of 0 leaves the context as it is. Not copied. Appended after the fields above. */
+  const GMARK_CSS_Fragment_Place * fragments;
+  size_t fragment_count;
 } GMARK_CSS_Rules_Collect_Options;
 
 /**
@@ -451,7 +455,9 @@ typedef struct {
  *
  * Every entry has the keys the cascade defines: `origin`, `important` (the declaration's), `layer` (in the registry of the entry's context, which the call gives the set),
  * `context`, `scoped` and `scope_distance`, `specificity` (the highest of the complex selectors of the rule that match), `sheet` and `rule` (the order of appearance), and
- * `declaration`. The result does not depend on the order the sheets were added in beyond the order of appearance they define.
+ * `declaration`. A declaration of a fragment box (`pseudo` is `::nth-fragment()` with a number) has `fragment` too: its style is made from these rules and the element's together, so a caller
+ * that makes it collects both into one set. A rule that reached the element only by a selector with `::nth-fragment()` before its subject gives the declarations of the properties that apply to
+ * `::first-letter` and no others ("the only CSS properties applied by rules with such selectors are those that apply to the ::first-letter pseudo-element", Overflow 5). The result does not depend on the order the sheets were added in beyond the order of appearance they define.
  *
  * @param index A frozen index. Not NULL.
  * @param match The match context (css_match.h) of the element interface and the options (`html_document`, `quirks`, `visited`) the document is read with. Not NULL; the call sets and

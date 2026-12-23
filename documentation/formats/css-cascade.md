@@ -114,6 +114,11 @@ Specificity components are 32 bits and **saturate**: `gmark_css_specificity_make
 so a selector with 2^32 ids is not weaker than one with none. Cascade 6 states proximity in prose as applying "regardless of specificity or order of
 appearance" and lists it after specificity in the sorting order; this follows the list.
 
+**Fragment boxes.** `GMARK_CSS_Cascade_Entry::fragment` marks a declaration of a rule whose subject is `::nth-fragment()` (CSS Overflow 5), and is compared before everything above: "declarations
+in `::nth-fragment()` pseudo-elements override declarations in rules without the pseudo-element. The relative priority within such declarations is determined by normal cascading order". So a normal
+declaration of the box wins over an important one of the element. `revert`, `revert-layer` and `revert-rule` in one go back among the declarations of the box, and where none of those is left, to what
+the element's own come to; the text leaves that open.
+
 ## Layers
 
 `GMARK_CSS_Layer_Registry` (css_layer.h) holds the layers of the origins that have them (user-agent, user and author) in the order of their **first

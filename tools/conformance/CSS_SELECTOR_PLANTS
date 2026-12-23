@@ -10,7 +10,7 @@ nesting-specificity-is-summed	css_selector_specificity.c	  case GMARK_CSS_SIMPLE
 host-function-forgets-its-argument	css_selector_specificity.c	  case SELSPEC_HOSTFN: return gmark_css_specificity_add(gmark_css_specificity_make(0, 1, 0), list_spec(s->list, nesting));	  case SELSPEC_HOSTFN: return gmark_css_specificity_make(0, 1, 0);	selector
 nth-of-s-ignores-s	css_selector_specificity.c	s->has_of ? list_spec(s->list, nesting) : spec_zero()	spec_zero()	selector
 has-may-nest	css_selector_parse.c	    if (canon->arg == SELARG_RELATIVE && c->in_has) {	    if (0) {	selector
-pseudo-element-may-be-followed-by-a-combinator	css_selector_parse.c	    if (has_pe) {\n      // a pseudo-element must be the last	    if (0) {\n      // a pseudo-element must be the last	selector
+pseudo-element-may-be-followed-by-a-combinator	css_selector_parse.c	    if (ends) {\n      // a pseudo-element must be the last	    if (0) {\n      // a pseudo-element must be the last	selector
 part-takes-structural-pseudo-classes	css_selector_parse.c	      case PCLASS_NONTREE: ok = !(canon->flags & SELF_TREE); break;	      case PCLASS_NONTREE: ok = true; break;	selector
 fuzz-serialization-drops-the-nesting-selector	css_selector_serialize.c	  case GMARK_CSS_SIMPLE_NESTING: puts_(w, "&"); break;	  case GMARK_CSS_SIMPLE_NESTING: break;	selector-seeds
 fuzz-class-is-written-as-a-type	css_selector_serialize.c	    puts_(w, ".");\n    put_ident(w, &s->name);\n    break;\n  case GMARK_CSS_SIMPLE_ATTRIBUTE: {	    put_ident(w, &s->name);\n    break;\n  case GMARK_CSS_SIMPLE_ATTRIBUTE: {	selector-seeds
@@ -53,7 +53,7 @@ fuzz-sheet-index-skips-the-id-bucket	css_rule_index.c	  if (g->ids.nb) {	  if (0
 fuzz-sheet-index-drops-the-rules-with-no-key	css_rule_index.c	  return test_list(w, &g->other, NULL, NULL, g->scope);	  return true;	sheet-seeds
 fuzz-forgiving-entry-leaves-its-simple-selectors-behind	css_selector_parse.c	        p->simples.len = ssave;\n		selector,selector-seeds
 sheet-the-host-is-not-the-parent-of-its-shadow-tree	css_match.c	  return ctx->iface.containing_host(ctx->iface.user, e);\n}	  return NULL;\n}	sheet
-sheet-a-pseudo-element-parent-is-everything	css_match.c	    if (cx->never || cx->raw.data || cx->has_pseudo_element) {	    if (cx->never || cx->raw.data) {	sheet
+sheet-a-pseudo-element-parent-is-everything	css_match.c	    if (cx->never || cx->raw.data || cx->has_pseudo_element || cx->fragment_ancestor) {	    if (cx->never || cx->raw.data || cx->fragment_ancestor) {	sheet
 sheet-a-nested-scope-is-not-inside-the-outer-root	css_sheet.c	st = css_sheet_selector_prelude(alloc, options, map, sv, sn, relative, in_scope, &start);	st = css_sheet_selector_prelude(alloc, options, map, sv, sn, false, false, &start);	sheet
 fuzz-selector-compound-list-reads-past-the-tokens	css_selector_parse.c	v[b > a ? b - 1 : a - 1].span	v[b - (b > a ? 1 : 0)].span	selector
 sheet-the-host-is-not-featureless	css_match.c	  return ctx->tree_scope && !ctx->host_arg && HAVE(ctx, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE) && ctx->iface.shadow_scope(ctx->iface.user, element) == ctx->tree_scope;	  return false;	sheet

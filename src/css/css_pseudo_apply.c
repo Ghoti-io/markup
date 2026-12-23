@@ -241,6 +241,11 @@ bool css_pseudo_applies(unsigned pseudo, const GMARK_CSS_Property_Info * info, b
   if (pseudo && info && info->name && !(info->flags & GMARK_CSS_PROP_CUSTOM) && element_only(info->name, info->name_length)) {
     return false;
   }
+  if (pseudo == GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN && info && info->name && info->name_length == 7 && memcmp(info->name, "content", 7) == 0) {
+    /* Overflow 5: "Styling an ::nth-fragment() pseudo-element with the content property has no effect; the computed value of content for the fragment box remains the same as the computed
+       value of content for the element." */
+    return false;
+  }
   const unsigned kind = kind_of(pseudo);
   if (!kind || !info || !info->name || (info->flags & GMARK_CSS_PROP_CUSTOM)) {
     return true;

@@ -62,6 +62,15 @@
  * entry flag puts a normal hint above the normal user and user-agent declarations and below every normal author declaration, in any context and layer (the origin is
  * compared before the context), and its specificity is zero; `revert` takes it out with the author origin and `revert-layer` rolls back to it.
  *
+ * ## Fragment boxes
+ *
+ * The style of a fragment box (Overflow 5, "Styling of fragments") is made from the rules of the element and those of its `::nth-fragment()`, which "cascade together", and "declarations in
+ * ::nth-fragment() pseudo-elements override declarations in rules without the pseudo-element. The relative priority within such declarations is determined by normal cascading order". So
+ * GMARK_CSS_Cascade_Entry::fragment is compared before all of the above, as a declaration of a pseudo-element inside the element would win: an important declaration of the element does not
+ * stand against a normal one of its fragment box. The text does not say what a rolling keyword of such a declaration goes back to. **Decided**, by the model the sentence gives for its own
+ * reason ("To match the model for other pseudo-elements where the pseudo-elements live inside their corresponding element"): it goes back among the declarations of the fragment box, and where
+ * none of them is left, to what the element's own come to.
+ *
  * ## Rolling back
  *
  * `revert`, `revert-layer` and `revert-rule` are resolved here, so the computed-value layer (css_computed.h) never sees one. `revert` "rolls back the cascade to
@@ -177,6 +186,9 @@ typedef struct {
   size_t group;                        ///< The declaration it came from: equal for the longhands of one shorthand, in the order the declarations were added.
   bool from_all;                       ///< Declared by `all`.
   size_t index;                        ///< Its position in the candidate set, in the order added.
+  /// The key of a declaration of a fragment box: the rule's subject is `::nth-fragment()`. Such a declaration wins over every one without it, whatever their origins, importance and layers,
+  /// and what rolls back from it rolls back within them, then to the ones without (see "Fragment boxes" in the file's description). Appended after the fields above.
+  bool fragment;
 } GMARK_CSS_Cascade_Entry;
 
 /** @brief What a candidate or cascade call reports. Plain data; filled whatever happens. */
@@ -230,7 +242,7 @@ GMARK_API GMARK_CSS_Status gmark_css_candidates_new(const GMARK_CSS_Registry * r
  * @param context The context.
  * @param layers A frozen registry. Not NULL; it must outlive the set.
  * @return GMARK_CSS_OK (a context given another registry before gets this one); GMARK_CSS_E_INVALID (a NULL argument, a registry that is not frozen, a sealed set, or a
- *   context that already has a candidate); GMARK_CSS_E_OOM.
+ *   context that already has a candidate, unless the registry is the one it has); GMARK_CSS_E_OOM.
  */
 GMARK_API GMARK_CSS_Status gmark_css_candidates_use_layers(GMARK_CSS_Candidates * set, uint32_t context, const GMARK_CSS_Layer_Registry * layers);
 

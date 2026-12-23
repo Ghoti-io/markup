@@ -278,7 +278,7 @@ static bool positions_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e, in
 }
 
 /// Whether A n + B = pos has a solution n >= 0, exactly, whatever the sizes (magnitudes in unsigned 64 bits).
-static bool anb_has(int64_t a, int64_t b, uint64_t pos) {
+bool css_anb_has(int64_t a, int64_t b, uint64_t pos) {
   // d = pos - b, as a sign and a magnitude
   bool dneg;
   uint64_t dmag;
@@ -317,7 +317,7 @@ bool css_match_nth(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CS
   if (!p.member) {
     return false;
   }
-  return anb_has(s->anb_a, s->anb_b, from_end ? p.last : p.first);
+  return css_anb_has(s->anb_a, s->anb_b, from_end ? p.last : p.first);
 }
 
 bool css_match_of_type(struct GMARK_CSS_Selector_Match_Context * ctx, uint16_t row, El element) {
