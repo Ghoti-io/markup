@@ -229,6 +229,38 @@ TEST(CssLengthPercentage, ASumOfFoldedLeavesAndAProductOfFoldedNumbersKeepTheirR
   }
 }
 
+// Where a percentage is a length, `100% / 10px` is a number: the functions that take a <number> alone take it.
+TEST(CssLengthPercentage, APercentageOverALengthIsANumberOfAFunction) {
+  const struct {
+    const char * text;
+    double of_40;
+  } cases[] = {
+      {"calc(100% / round(up, 100% / 11px))", 10},
+      {"calc(1px * round(100% / 11px))", 4},
+      {"calc(1px * round(11px * 11px / (100% * 1px)))", 3},
+      {"calc(1px * pow(100% / 10px, 2))", 16},
+      {"calc(1px * pow(2, 100% / 10px))", 16},
+      {"calc(1px * sqrt(100% / 10px))", 2},
+      {"calc(1px * log(100% / 5px, 2))", 3},
+      {"calc(1px * exp(100% / 1px - 40))", 1},
+      {"calc(1px * tan(atan(100% / 10px)))", 4},
+      {"calc(1px * cos(100% / 1px - 40))", 1},
+      {"calc(1px * mod(100% / 10px, 3))", 1},
+  };
+  for (const auto & k : cases) {
+    Computed c(k.text);
+    ASSERT_NE(c.root, nullptr) << k.text;
+    ASSERT_TRUE(c.root->flags & GMARK_CSS_VFLAG_MATH) << k.text;
+    EXPECT_NEAR(resolve_math(c.root, 40), k.of_40, 1e-9) << k.text;
+  }
+  // Alone and over a square it is not one.
+  for (const char * text : {"calc(1px * round(100%))", "calc(1px * sqrt(100% / (1px * 1px)))"}) {
+    Computed c(text);
+    ASSERT_NE(c.root, nullptr) << text;
+    EXPECT_FALSE(c.root->flags & GMARK_CSS_VFLAG_MATH) << text;
+  }
+}
+
 TEST(CssLengthPercentage, ATreeThatKeepsAFoldedLeafResolvesItExactly) {
   for (const char * text : {"min(100% / 11, 1000000000px)", "max(100% / 11, -1000000000px)", "calc(100% / 11 + 0px)", "calc(100% / 11 + 1px - 1px)", "clamp(0px, 100% / 11, 1000000000px)"}) {
     Computed c(text);

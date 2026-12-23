@@ -1417,6 +1417,36 @@ done:
   return result;
 }
 
+/// Whether an argument of type `t` is a <number>: also where it is one once its percentages are of the base type it has as often
+/// divided by, as `100% / 10px` is where a percentage is a length. `out` (may be NULL) takes the percent hint that makes it one.
+static bool is_number_arg(const GMARK_CSS_Math_Type * t, GMARK_CSS_Math_Type * out) {
+  if (css_math_type_is_number(t)) {
+    if (out && t->percent_hint) {
+      out->percent_hint = t->percent_hint;
+    }
+    return true;
+  }
+  if (t->exponent[B_PERCENT] == 0 || t->percent_hint) {
+    return false;
+  }
+  for (int k = 0; k < B_PERCENT; k++) {
+    GMARK_CSS_Math_Type h = *t;
+    if (t->exponent[k] != 0) {
+      if (!apply_hint(&h, k) || !css_math_type_is_number(&h)) {
+        return false;
+      }
+      if (out) {
+        if (out->percent_hint && out->percent_hint != h.percent_hint) {
+          return false;
+        }
+        out->percent_hint = h.percent_hint;
+      }
+      return true;
+    }
+  }
+  return false;
+}
+
 const mnode * mk_fn(mbuilder * mb, GMARK_CSS_Math_Op op, const mnode * const * args, size_t n, const mfn_opts * opts) {
   static const mfn_opts none = {GMARK_CSS_MATH_ROUND_NEAREST, false, false, NULL, 0};
   if (!opts) {
@@ -1465,12 +1495,14 @@ const mnode * mk_fn(mbuilder * mb, GMARK_CSS_Math_Op op, const mnode * const * a
     break;
   case GMARK_CSS_MATH_ROUND:
     if (n == 1) {
-      const GMARK_CSS_Math_Category c = css_math_type_category(&args[0]->type);
-      if (round == GMARK_CSS_MATH_ROUND_LINE_WIDTH ? c != GMARK_CSS_MATH_CAT_LENGTH : c != GMARK_CSS_MATH_CAT_NUMBER) {
+      if (round == GMARK_CSS_MATH_ROUND_LINE_WIDTH ? css_math_type_category(&args[0]->type) != GMARK_CSS_MATH_CAT_LENGTH
+                                                   : !is_number_arg(&args[0]->type, &type)) {
         mb_invalid(mb);
         return NULL;
       }
-      type = args[0]->type;
+      if (round == GMARK_CSS_MATH_ROUND_LINE_WIDTH) {
+        type = args[0]->type;
+      }
     }
     else if (n == 2) {
       if (!consistent(args, 2, &type) || css_math_type_category(&type) == GMARK_CSS_MATH_CAT_NONE ||
@@ -1495,19 +1527,18 @@ const mnode * mk_fn(mbuilder * mb, GMARK_CSS_Math_Op op, const mnode * const * a
       mb_invalid(mb);
       return NULL;
     }
-    const GMARK_CSS_Math_Category c = css_math_type_category(&args[0]->type);
-    if (c != GMARK_CSS_MATH_CAT_NUMBER && c != GMARK_CSS_MATH_CAT_ANGLE) {
+    if (!is_number_arg(&args[0]->type, &type) && css_math_type_category(&args[0]->type) != GMARK_CSS_MATH_CAT_ANGLE) {
       mb_invalid(mb);
       return NULL;
     }
     break;
   }
   case GMARK_CSS_MATH_ASIN: case GMARK_CSS_MATH_ACOS: case GMARK_CSS_MATH_ATAN:
-    if (n != 1 || css_math_type_category(&args[0]->type) != GMARK_CSS_MATH_CAT_NUMBER) {
+    if (n != 1 || !is_number_arg(&args[0]->type, &type)) {
       mb_invalid(mb);
       return NULL;
     }
-    type = gmark_css_math_category_type(GMARK_CSS_MATH_CAT_ANGLE);
+    type.exponent[GMARK_CSS_MATH_BASE_ANGLE] = 1;
     break;
   case GMARK_CSS_MATH_ATAN2: {
     GMARK_CSS_Math_Type t;
@@ -1519,21 +1550,19 @@ const mnode * mk_fn(mbuilder * mb, GMARK_CSS_Math_Op op, const mnode * const * a
     break;
   }
   case GMARK_CSS_MATH_POW:
-    if (n != 2 || css_math_type_category(&args[0]->type) != GMARK_CSS_MATH_CAT_NUMBER ||
-        css_math_type_category(&args[1]->type) != GMARK_CSS_MATH_CAT_NUMBER) {
+    if (n != 2 || !is_number_arg(&args[0]->type, &type) || !is_number_arg(&args[1]->type, &type)) {
       mb_invalid(mb);
       return NULL;
     }
     break;
   case GMARK_CSS_MATH_SQRT: case GMARK_CSS_MATH_EXP:
-    if (n != 1 || css_math_type_category(&args[0]->type) != GMARK_CSS_MATH_CAT_NUMBER) {
+    if (n != 1 || !is_number_arg(&args[0]->type, &type)) {
       mb_invalid(mb);
       return NULL;
     }
     break;
   case GMARK_CSS_MATH_LOG:
-    if ((n != 1 && n != 2) || css_math_type_category(&args[0]->type) != GMARK_CSS_MATH_CAT_NUMBER ||
-        (n == 2 && css_math_type_category(&args[1]->type) != GMARK_CSS_MATH_CAT_NUMBER)) {
+    if ((n != 1 && n != 2) || !is_number_arg(&args[0]->type, &type) || (n == 2 && !is_number_arg(&args[1]->type, &type))) {
       mb_invalid(mb);
       return NULL;
     }
