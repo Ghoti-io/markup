@@ -234,6 +234,7 @@ TEST(CssSerializeNumbers, CssomNumbersAreBaseTenWithAtMostSixDecimals) {
   EXPECT_EQ(values_text("1.0 .1 +5 1e3 0.1234567 -0.0000001 -1.5 1e21 12.5%", GMARK_CSS_NUMBERS_CSSOM),
       "1 0.1 5 1000 0.123457 0 -1.5 1000000000000000000000 12.5%");
   EXPECT_EQ(values_text("1.0px 2e1em", GMARK_CSS_NUMBERS_CSSOM), "1px 20em");
+  EXPECT_EQ(values_text("1.0px 2e1em", GMARK_CSS_NUMBERS_EXACT), "1.0px 2e1em") << "a token's own text loses nothing";
 }
 
 // ---- rules and declarations ---------------------------------------------------------------------

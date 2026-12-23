@@ -1073,6 +1073,9 @@ static bool writer_init(writer * w, const GMARK_CSS_Serialize_Options * options,
   w->numbers = options ? options->numbers : GMARK_CSS_NUMBERS_SOURCE;
   w->max = options && options->max_output_bytes ? options->max_output_bytes : DEFAULT_MAX_OUTPUT;
   w->alloc = *(options && options->allocator ? options->allocator : gmark_allocator_default());
+  if (w->numbers == GMARK_CSS_NUMBERS_EXACT) {
+    w->numbers = GMARK_CSS_NUMBERS_SOURCE; /* a token's own text loses nothing */
+  }
   return w->numbers == GMARK_CSS_NUMBERS_SOURCE || w->numbers == GMARK_CSS_NUMBERS_CSSOM;
 }
 
