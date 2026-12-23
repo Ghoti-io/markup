@@ -22,7 +22,14 @@ scope_placements_confused	css/css_rule_index.c	p->uid = gcu_atomic_size_fetch_ad
 depth_not_kept	tree/tree_document.c	  doc->depth_node = asked;\n	  doc->depth_node = NULL;\n	tree
 depth_survives_a_move	tree/tree_document.c	  node->next = NULL;\n  parent->doc->depth_node = NULL;	  node->next = NULL;	tree
 version_digests_not_kept	css/css_digest.c	  gcu_atomic_int_store(&cache->state, KEPT);	  gcu_atomic_int_store(&cache->state, EMPTY);	computed,cmap
-version_without_the_customs	css/css_dump.c	    tail[8 + i] = (unsigned char)(customs.lane[i / 4] >> (24 - 8 * (i % 4)));	    tail[8 + i] = 0;	version
+version_without_the_customs	css/css_dump.c	  lanes_out(own.lane, tail + 8 * CSS_DIGEST_LANES);	  (void)own;	version,versionhash
+version_without_the_names	css/css_dump.c	  lanes_out(names, tail);	  (void)names;	versionhash
+version_without_the_box_before_blockification	css/css_dump.c	    lanes_out(lane, at + 10);	    (void)lane;	versionhash
+version_without_the_clamp	css/css_dump.c	  at[8] = style->legacy_clamp;	  at[8] = 0;	versionhash
+version_values_not_kept	css/css_dump.c	  css_digest_cache_put((css_digest_cache *)cache, lane);	  (void)cache;	versionhash
+version_of_values_in_any_order	css/css_digest.c	times(digest->lane[i], power[0][i]) + lane[i]	digest->lane[i] % PRIME + lane[i]	versionhash
+version_in_the_shown_digits	css/css_dump.c	  css_exact_numbers_enter();   /* two styles that differ in a digit the dump does not show have two versions */	  css_exact_numbers_enter();\n  css_exact_numbers_leave();	versionhash
+version_in_the_order_registered	css/css_dump.c	  qsort(props, count, sizeof *props, by_name);	  (void)by_name;	versionhash
 # (the powers in css_digest_append() are not planted: with each name once and in order, a sum without them differs for the same inputs; they are against collisions chosen on purpose)
 digest_without_a_part	css/css_cmap.c	      css_digest_append(out, &tail);	      (void)out;	cmap
 order_lifts_one_at_a_time	css/css_markup.c	    *deeper = far && far != *deeper && depth_of(a, far) >= level ? far : gmark_tree_node_parent(*deeper);	    *deeper = gmark_tree_node_parent(*deeper);	walks

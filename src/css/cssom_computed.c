@@ -148,7 +148,7 @@ static void rec_unlink_free(css_core * core, css_cmps * cs, css_rec * r) {
   gmark_allocator_free(&core->alloc, r);
 }
 
-/// The value version of one element or pseudo-element: the SHA-256 of the dump of the style it was last seen with, and the version that stands for that value.
+/// The value version of one element or pseudo-element: the hash (css_style_version_hash()) of the style it was last seen with, and the version that stands for that value.
 typedef struct css_ver {
   struct css_ver * next;
   char * key;                                   ///< The pseudo-element as css_pseudo_target() names it, "" for the element (NULL for the element).
@@ -3739,10 +3739,11 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
   }
   unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH];
   if (st == GMARK_CSS_OK && style) {
-    size_t digested = 0;
+    size_t customs = 0, values = 0;
     core->counters.computed_version_hashes++;
-    st = css_style_version_hash(style, hash, &digested);
-    core->counters.computed_version_digests += digested;
+    st = css_style_version_hash(style, hash, &customs, &values);
+    core->counters.computed_version_digests += customs;
+    core->counters.computed_version_values += values;
   }
   if (st == GMARK_CSS_OK && ask.version) {
     result = ask.version;

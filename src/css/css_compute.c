@@ -769,6 +769,7 @@ void gmark_css_compute_context_free(GMARK_CSS_Compute_Context * cc) {
   gmark_allocator_free(&a, cc->meta);
   gmark_allocator_free(&a, cc->groups);
   gmark_allocator_free(&a, cc->order);
+  gmark_allocator_free(&a, cc->by_name);
   gmark_allocator_free(&a, cc->base_url);
   gmark_allocator_free(&a, cc->language);
   css_ctx_free_regs(cc);
@@ -1174,6 +1175,10 @@ GMARK_CSS_Status gmark_css_compute_context_new(const GMARK_CSS_Registry * regist
     }
   }
   gmark_allocator_free(&alloc, seen);
+  if (!css_context_order_names(cc)) {
+    gmark_css_compute_context_free(cc);
+    return result_done(result, GMARK_CSS_E_OOM);
+  }
 
   /* the initial values: parsed, then computed in a probe style of a root, then in two more: one in the other color scheme and one below it */
   for (size_t i = 0; i < cc->nprops; i++) {

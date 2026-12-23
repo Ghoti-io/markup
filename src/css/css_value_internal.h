@@ -33,6 +33,7 @@
 #include <ghoti.io/markup/css.h>
 #include <ghoti.io/markup/macros.h>
 
+#include "css_digest.h"
 #include "css_internal.h"
 
 #ifdef __cplusplus
@@ -51,6 +52,7 @@ struct GMARK_CSS_Value_Set {
   size_t depcap;                   ///< Allocated entries of `deps`.
   const GMARK_CSS_Value_Set ** depidx; ///< An open-addressed index of `deps` (a power-of-two table, NULL for an empty slot), so that the "each retained once" check stays constant time when a value depends on many sets; NULL while `deps` is short enough to scan.
   size_t depidxcap;                ///< Slots of `depidx`; 0 when there is none.
+  css_digest_cache digest;         ///< Of the root as it is written with every digit of its numbers, once a version of a style has asked for it (css_dump.c): nothing changes a set that is in a style.
   bool authored;                   ///< The value was set as a Typed OM object (css_typed.h): it is written as it is, without the canonical rewriting of a specified value (css_property_canon.c).
 };
 

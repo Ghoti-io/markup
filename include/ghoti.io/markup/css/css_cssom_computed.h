@@ -374,14 +374,19 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_document_version(
  * same value, and a new one if it does not. So an invalidation that changes nothing for this element (a change to a sibling, a rebuilt cache, an eviction followed by a recompute) leaves it alone, and a
  * change to the element, or to something it inherits, always moves it. Versions are never repeated for the document, so a version seen for one element or handle is never the version of another value later.
  *
- * **How it is decided.** The version stands for a SHA-256 (the security library's) of the value, held for each element and pseudo-element a version was asked for (32 bytes, kept until the
+ * **How it is decided.** The version stands for a hash of the value, held for each element and pseudo-element a version was asked for (32 bytes, kept until the
  * element handle is released or the document is) and compared at the first call after anything a style is made from may have moved; until then a call gives the version found, and makes no style. The cache does not hold it, so an eviction does not forget it: a style evicted and made again with the same value has the same
- * version. What is hashed is the dump of the style without its custom properties, a digest of those, and the marks. A custom property is inherited by every element below the one that declares it,
- * so their digest is made from the digests of parts that styles share: eight sums modulo 2^31 - 1 over a SHA-256 of each name and value, weighted by powers of a number the system's generator gives
- * once in a process. A hash is not a proof of equality: two different sets of n custom properties collide with a probability below (n / 2^31)^8 (under 2^-128 for 32,000 of them), and otherwise
- * two different styles of one element have the same version only by a collision of SHA-256. The cost of a call is a read of the style (gmark_cssom_document_computed_style(): O(1) amortised in a
- * parent-first walk, subject to the cache bound explained there), the number of properties of the registry, and the custom properties that have not been digested: those the element declares, and
- * the logarithm of the number it has for each. It does not grow with what the element inherits.
+ * version. Styles share most of their values (the initial ones, and those inherited), so a value is hashed once, with SHA-256 (the security library's), and keeps its digest; a style's hash is made from
+ * the digests of its values in the order of their names, those of its custom properties, and the marks. A sequence of digests is eight sums modulo 2^31 - 1, weighted by the powers of a number the
+ * system's generator gives once in a process and nothing gives out.
+ *
+ * A hash is not a proof of equality. Two different sequences of n values have one hash with a probability below (n / 2^31)^8, over the draw of that number: under 2^-170 for the properties of the
+ * registry, under 2^-128 for 32,000 custom properties. That holds for sequences chosen by the author of a page too, who does not know the number and cannot search for a collision of the sums; what can be
+ * searched for is two values with one digest, a collision of 248 bits of SHA-256 (some 2^124 steps).
+ *
+ * The cost of a call is a read of the style (gmark_cssom_document_computed_style(): O(1) amortised in a
+ * parent-first walk, subject to the cache bound explained there), a few steps for each property of the registry, and the values that have not been digested: those the element declares or computes anew, and for
+ * a custom property the logarithm of the number it has. It does not grow with what the element inherits.
  *
  * Version 0 means no style (the element is not rendered, or `pseudo` is not a pseudo-element selector): the call succeeds, and what was held for the element is dropped, so an element that is rendered again
  * has a new version even if its style is the one it had.

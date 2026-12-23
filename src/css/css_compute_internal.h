@@ -184,6 +184,9 @@ struct GMARK_CSS_Compute_Context {
   GMARK_CSS_Property_Id pid[CSS_P_COUNT];   ///< The properties the algorithms read by name; 0 where the registry has none.
   GMARK_CSS_Property_Id * order;            ///< The properties computed first (ids), then all the others.
   size_t norder;
+  uint32_t * by_name;                       ///< The properties a style shows (not a shorthand or an alias, nor one that a caller overrode: the name is the override's), as indexes from 0 in the order of their names.
+  size_t nby_name;
+  css_digest_cache names;                   ///< Of the names of `by_name`, once a version of a style has asked for it.
   size_t nfirst;                            ///< How many of `order` come from the table.
   bool building;                            ///< The initial values are being made (single thread, inside gmark_css_compute_context_new()).
   char * base_url;                          ///< A copy of the environment's base URL, or NULL.
@@ -430,9 +433,13 @@ GMARK_CSS_Status css_style_custom_digest(const GMARK_CSS_Computed_Style * style,
 /// The union of the marks of those same values.
 uint16_t css_style_custom_assumed(const GMARK_CSS_Computed_Style * style);
 
+/// Make css_compute_context::by_name, when the properties of the context are known. False when memory ran out (css_dump.c).
+bool css_context_order_names(GMARK_CSS_Compute_Context * cc);
+
 /// What the version of a document's computed style is compared by: a hash of the value (what gmark_css_computed_dump() writes) and the marks of assumed metrics, made in the work of what the
-/// style does not share with a style hashed before. Only comparable within one process.
-GMARK_CSS_Status css_style_version_hash(const GMARK_CSS_Computed_Style * style, unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH], size_t * work);
+/// style does not share with a style hashed before and a few steps for each property. Only comparable within one process. `customs` and `values` are increased by the custom properties' values and nodes, and by
+/// the value sets, that were digested.
+GMARK_CSS_Status css_style_version_hash(const GMARK_CSS_Computed_Style * style, unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH], size_t * customs, size_t * values);
 
 /// Whether anything of the style may carry a mark; a style for which this is false has none.
 bool css_style_may_be_assumed(const GMARK_CSS_Computed_Style * style);

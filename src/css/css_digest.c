@@ -101,6 +101,14 @@ void css_digest_entry(const unsigned char hash[32], css_digest * out) {
   out->n = 1;
 }
 
+void css_digest_push(css_digest * digest, const uint32_t lane[CSS_DIGEST_LANES]) {
+  for (int i = 0; i < CSS_DIGEST_LANES; i++) {
+    const uint32_t sum = times(digest->lane[i], power[0][i]) + lane[i]; /* both below 2^31: no overflow */
+    digest->lane[i] = sum >= PRIME ? sum - PRIME : sum;
+  }
+  digest->n++;
+}
+
 void css_digest_append(css_digest * digest, const css_digest * tail) {
   for (int i = 0; i < CSS_DIGEST_LANES; i++) {
     uint32_t v = digest->lane[i];

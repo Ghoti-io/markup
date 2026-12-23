@@ -24,7 +24,8 @@
  *
  * The digest of a *sequence* that can be made from the digests of its parts. Private.
  *
- * A style of an element deep in a tree has its ancestors' custom properties, so to hash them all anew for each element costs the square of the depth. The custom properties are a persistent map
+ * What styles share is digested once: a value set (css_value_internal.h) keeps its digest for every style that holds it, and the digest of a style's values is a sequence of those
+ * (css_style_version_hash()). A style of an element deep in a tree has its ancestors' custom properties, so to hash them all anew for each element costs the square of the depth. The custom properties are a persistent map
  * (css_cmap.h) whose subtrees are shared between a style and its parent's; a digest that a node can keep for its subtree, and that its parent's digest is made from, is made once for each node.
  * A cryptographic hash does not concatenate, and a tree hash over the map would depend on the map's shape (hidden names, the seed of its priorities), which is not part of the value.
  *
@@ -32,6 +33,11 @@
  * e1 x^(n-1) + e2 x^(n-2) + .. + en modulo that prime, x a number drawn from the system's generator once in a process and never given out. Two sequences joined are
  * `digest(a b) = digest(a) x^length(b) + digest(b)`, whatever tree they were read from. Two different sequences of up to n entries give the same number in one of the eight for at most n - 1
  * values of x, so for all eight with a probability below (n / 2^31)^8: under 2^-128 for 32,000 entries.
+ *
+ * The same holds against someone who chooses the sequences. A sum whose weights are public, or that has none, is open to a generalized birthday search: with some hundreds of positions and a
+ * free choice of what stands in each, sums of 256 bits collide in far fewer than 2^128 steps, and only a sum of thousands of bits would do. Here the weights are the powers of x, which is not
+ * known: the bound is over the draw of x for any two sequences fixed before it, no search helps to find them, and nothing that is given out (a version is a count) tells of x or of a sum. What is
+ * left to search for is two entries with one digest, that is a collision of SHA-256 cut to eight numbers below 2^31 - 1: about 2^124 steps.
  */
 
 #ifndef GHOTI_IO_GMARK_SRC_CSS_CSS_DIGEST_H
@@ -81,6 +87,9 @@ GMARK_CSS_Status css_digest_ready(void);
 
 /// A sequence of one entry, from the 32 bytes of a SHA-256 of it.
 void css_digest_entry(const unsigned char hash[32], css_digest * out);
+
+/// Append one entry, its eight numbers in `lane`, each below the prime (css_digest_entry()): css_digest_append() of a sequence of one.
+void css_digest_push(css_digest * digest, const uint32_t lane[CSS_DIGEST_LANES]);
 
 /// Append the sequence `tail` to `digest`.
 void css_digest_append(css_digest * digest, const css_digest * tail);

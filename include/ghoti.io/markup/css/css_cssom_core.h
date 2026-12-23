@@ -363,6 +363,7 @@ typedef struct {
   size_t property_unapplied;        ///< Of `property_registrations`, the ones not applied because GMARK_CSSOM_Config::compute_context (or gmark_cssom_document_set_compute_context()) supplies the context: the caller's keeps its own registrations.
   uint64_t computed_version_digests;///< Custom property values and nodes of their maps digested by gmark_cssom_document_computed_style_version(): each once, however many styles inherit it.
   uint64_t computed_version_hashes; ///< Styles gmark_cssom_document_computed_style_version() hashed: one for each element and pseudo-element asked about in each state of the document, however often it is asked.
+  uint64_t computed_version_values; ///< Values of properties gmark_cssom_document_computed_style_version() digested: each value object once, however many styles share it.
   uint64_t computed_pseudo_probes;  ///< Walks of the rules gmark_cssom_document_pseudo_element_declared() made: for `::before`, `::after`, `::first-line` and `::first-letter` one for each element in each state of the document.
   uint64_t svg_reference_steps;     ///< Elements gmark_cssom_document_svg_shape() walked to find what a url() refers to: to the top of a tree, and through a tree to list its ids.
   uint64_t transition_entry_steps;  ///< Entries and index slots a transition tracker looked at to find what it holds of an element: a few for each question, however many elements it holds.

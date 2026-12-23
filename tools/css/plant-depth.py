@@ -33,7 +33,7 @@ import plant_lists   # noqa: E402
 
 PROGRAMS = {"walks": "test_css_markup_walks.cpp", "computed": "test_cssom_computed_depth.cpp", "tree": "test_tree_depth_memo.cpp",
             "sheet": "test_css_sheet.cpp",
-            "version": "test_cssom_computed_version.cpp", "cmap": "test_css_custom_map.cpp",
+            "version": "test_cssom_computed_version.cpp", "cmap": "test_css_custom_map.cpp", "versionhash": "test_css_version_hash.cpp",
             "svg": "test_cssom_svg_shape.cpp", "anim_world": "test_anim_world.cpp",
             "transition": "test_cssom_transition.cpp"}
 
