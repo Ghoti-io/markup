@@ -463,4 +463,33 @@ TEST(CssomFragmentBoxes, WhatIsNoPlaceIsRefused) {
   EXPECT_EQ(p.in({{"#t", 1}}, "#b", "color"), "rgb(255, 0, 0)") << "and the next call is right";
 }
 
+/* Which boxes the rules with the pseudo-element before their subject tell from one another: 1, 4, 7, ... and 2 here, 0 being no box. */
+TEST(CssomFragmentBoxes, TheIndexSaysWhichBoxesTheRulesForTheirContentsTellApart) {
+  const auto alike = [](const char * css, uint64_t one, uint64_t other) {
+    Page p(css);
+    const GMARK_CSS_Rule_Index * index = nullptr;
+    EXPECT_EQ(gmark_cssom_document_index(p.m.d(), &index), GMARK_CSS_OK);
+    const bool is = gmark_css_rule_index_fragments_alike(index, one, other);
+    EXPECT_EQ(is, gmark_css_rule_index_fragments_alike(index, other, one));
+    return is;
+  };
+  const char * const css = ".a::nth-fragment(3n+1) b { color: red } @media all { #o { .a::nth-fragment(2) > b { color: blue } } }";
+  EXPECT_TRUE(alike(css, 1, 4));
+  EXPECT_TRUE(alike(css, 3, 5));
+  EXPECT_TRUE(alike(css, 3, 0));
+  EXPECT_FALSE(alike(css, 1, 0));
+  EXPECT_FALSE(alike(css, 1, 2)) << "a rule for each, and not the same one";
+  EXPECT_FALSE(alike(css, 2, 0));
+  EXPECT_FALSE(alike(css, 1, 3));
+  /* A rule of the box itself is not of what is in it. */
+  EXPECT_TRUE(alike(".a::nth-fragment(1) { color: red } b { color: red }", 1, 0));
+  /* The state of one box is not that of another. */
+  EXPECT_FALSE(alike(".a::nth-fragment(n):hover b { color: red }", 1, 2));
+  EXPECT_TRUE(alike(".a::nth-fragment(n):hover b { color: red }", 2, 2));
+  EXPECT_TRUE(alike(".a::nth-fragment(2):hover b { color: red }", 1, 3));
+  EXPECT_FALSE(alike(".a::nth-fragment(n) b { color: red }", 1, 0));
+  EXPECT_TRUE(alike(".a::nth-fragment(n) b { color: red }", 1, 9));
+  EXPECT_TRUE(gmark_css_rule_index_fragments_alike(nullptr, 1, 2));
+}
+
 }  // namespace

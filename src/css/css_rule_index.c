@@ -112,6 +112,12 @@ struct req_slot {
   uint32_t mask;
 };
 
+/// The `::nth-fragment()` of a compound that is not a rule's subject.
+typedef struct {
+  int64_t a, b;
+  bool more;   ///< Pseudo-classes come after it: which boxes they hold for is not of the number alone.
+} fragment_rule;
+
 struct GMARK_CSS_Rule_Index {
   GCU_Atomic_Int refs;               ///< Owners: 1 when made; gmark_css_rule_index_retain() adds one, gmark_css_rule_index_free() releases one.
   const GMARK_CSS_Registry * registry;
@@ -138,6 +144,8 @@ struct GMARK_CSS_Rule_Index {
   bool has_part; ///< some sheet, a document's too, has a rule ending in `::part()`: it reaches into shadow trees whether or not one has a sheet of its own
   unsigned html_ua; ///< the kinds of the HTML Standard's sheets held in the user-agent origin, bits `1u << kind` (css_rule_index_html_ua_kinds())
   bool has_pseudo_subject; ///< some rule has a pseudo-element in the compound that is its subject (gmark_css_rule_index_has_pseudo_element_rules())
+  fragment_rule * fragments; ///< of every rule in a bucket (gmark_css_rule_index_fragments_alike())
+  size_t nfragments, capfragments;
 };
 
 GMARK_CSS_Rule_Index_Options gmark_css_rule_index_options_default(void) {
@@ -356,6 +364,7 @@ void gmark_css_rule_index_free(GMARK_CSS_Rule_Index * x) {
   gmark_allocator_free(&a, x->pls);
   gmark_allocator_free(&a, x->groups);
   gmark_allocator_free(&a, x->gslots);
+  gmark_allocator_free(&a, x->fragments);
   gmark_allocator_free(&a, x->all);
   gmark_allocator_free(&a, x);
 }
@@ -838,6 +847,18 @@ static GMARK_CSS_Status bucket_record(GMARK_CSS_Rule_Index * x, group * g, uint3
   const GMARK_CSS_Complex * cx = &r->list->complex[r->cx];
   const GMARK_CSS_Compound * last = &cx->compounds[cx->compound_count - 1];
   const GMARK_Allocator * a = &x->alloc;
+  for (size_t i = 0; cx->fragment_ancestor && i + 1 < cx->compound_count; i++) {
+    const GMARK_CSS_Compound * cp = &cx->compounds[i];
+    if (cp->first_pseudo_element < cp->simple_count) {
+      const GMARK_CSS_Simple * pe = &cp->simples[cp->first_pseudo_element];
+      void * grown = x->fragments;
+      if (!vgrow(a, &grown, &x->capfragments, x->nfragments + 1, sizeof *x->fragments)) {
+        return GMARK_CSS_E_OOM;
+      }
+      x->fragments = grown;
+      x->fragments[x->nfragments++] = (fragment_rule){pe->anb_a, pe->anb_b, cp->first_pseudo_element + 1 < cp->simple_count};
+    }
+  }
   if (last->first_pseudo_element < last->simple_count || (r->flags & (REC_SLOTTED | REC_PART))) {
     x->has_pseudo_subject = true;   // a slotted or part subject reaches an element through a pseudo-element of its own kind
   }
@@ -1023,6 +1044,16 @@ bool gmark_css_rule_index_has_starting_style(const GMARK_CSS_Rule_Index * x) {
 
 bool gmark_css_rule_index_has_pseudo_element_rules(const GMARK_CSS_Rule_Index * x) {
   return x && x->has_pseudo_subject;
+}
+
+bool gmark_css_rule_index_fragments_alike(const GMARK_CSS_Rule_Index * x, uint64_t one, uint64_t other) {
+  bool alike = true;
+  for (size_t i = 0; x && alike && one != other && i < x->nfragments; i++) {
+    const fragment_rule * f = &x->fragments[i];
+    const bool in_one = one && css_anb_has(f->a, f->b, one), in_other = other && css_anb_has(f->a, f->b, other);
+    alike = in_one == in_other && !(f->more && in_one);
+  }
+  return alike;
 }
 
 size_t gmark_css_rule_index_sheet_count(const GMARK_CSS_Rule_Index * x) {

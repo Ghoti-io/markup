@@ -423,6 +423,13 @@ GMARK_API bool gmark_css_rule_index_has_starting_style(const GMARK_CSS_Rule_Inde
  * `transition-*` or `animation-*`) can skip them. Valid once the index is frozen. NULL is false. */
 GMARK_API bool gmark_css_rule_index_has_pseudo_element_rules(const GMARK_CSS_Rule_Index * index);
 
+/** @brief Whether the rules with `::nth-fragment()` before their subject (`.a::nth-fragment(1) b`; Overflow 5, "Styling inside fragments") are the same ones for what is in fragment box number `one`
+ * of an element as for what is in number `other` of it, whatever the element: true where every such rule names both or neither. 0 is no box at all, which none of them names. So a layout makes the styles
+ * of the contents once for all boxes that are alike, where the boxes' own styles give them the same to inherit, and with `other` 0 it is told that the contents have the styles they have without the box.
+ * A rule with a pseudo-class after the pseudo-element (`::nth-fragment(n):hover b`) that names both makes them unlike, since their states may differ. A rule counts whether or not its
+ * container conditions hold. The cost is that of a test for each such rule. Valid once the index is frozen. NULL has no rules. */
+GMARK_API bool gmark_css_rule_index_fragments_alike(const GMARK_CSS_Rule_Index * index, uint64_t one, uint64_t other);
+
 /** @brief The font metrics that the media conditions of the index's sheets (`@media`, the media of `@import`, `media()` of `@when`) were answered from without the media environment's
  * callbacks (GMARK_CSS_Assumed_Metric, css_computed.h; GMARK_CSS_Condition_Call::media_assumed of the call the index evaluates them with): which rules apply may rest on a guess when it is not 0.
  * The conditions are evaluated as the sheets are added, so this is complete once the index is frozen. NULL is 0. */

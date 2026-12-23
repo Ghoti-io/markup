@@ -788,6 +788,9 @@ fragment-places-left-after-the-call	css_rule_index.c	    (void)gmark_css_selecto
 fragment-contents-take-every-property	css_rule_index.c	whole != i && !css_pseudo_applies(GMARK_CSS_SEL_PE_FIRST_LETTER, &pi, false)	0	fragmentboxes
 fragment-contents-take-the-other-specificity	css_rule_index.c	      k.specificity = w.hits[by].spec;	      k.specificity = w.hits[i].spec;	fragmentboxes
 fragment-box-is-one-more-pseudo-class	css_rule_index.c	      k.fragment = of_box;	      k.fragment = false;	fragmentboxes
+fragments-are-alike-whatever-the-rules	css_rule_index.c	    alike = in_one == in_other && !(f->more && in_one);	    (void)in_other;    alike = !(f->more && in_one);	fragmentboxes
+fragments-are-alike-whatever-their-state	css_rule_index.c	    alike = in_one == in_other && !(f->more && in_one);	    alike = in_one == in_other;	fragmentboxes
+no-fragment-is-one-of-a-number	css_rule_index.c	    const bool in_one = one && css_anb_has(f->a, f->b, one), in_other = other && css_anb_has(f->a, f->b, other);	    const bool in_one = css_anb_has(f->a, f->b, one), in_other = css_anb_has(f->a, f->b, other);	fragmentboxes
 fragment-box-takes-content	css_pseudo_apply.c	if (pseudo == GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN && info	if (0 && info	fragmentboxes
 fragment-revert-leaves-no-value	css_revert.c	        if (!fragment || x == CASCADE_NONE) {	        if (1) {	fragmentboxes
 fragment-revert-reaches-the-element	css_revert.c	      fragment = false;\n      max_level = 2;	      fragment = false;	fragmentboxes
