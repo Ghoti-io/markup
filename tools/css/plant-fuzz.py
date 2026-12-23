@@ -412,7 +412,7 @@ STYLE_PLANTS = {
                                             "own-attribute-red.seed"),
     "entries-take-the-order-they-are-given": ("css_style.c", "    keys.presentational_hint = false;\n    keys.element_attached = false;\n",
                                               "    keys.presentational_hint = false;\n    keys.element_attached = false;\n    keys.rule = (uint32_t)i;\n", "own-entries-equal-specificity.seed"),
-    "dump-loses-a-property": ("css_dump.c", "  while (st == GMARK_CSS_OK && (pi < count || ci < customs)) {", "  while (st == GMARK_CSS_OK && (pi + 1 < count || ci < customs)) {", "own-attribute-red.seed"),
+    "dump-loses-a-property": ("css_dump.c", "    if (pi >= cc->nby_name && ci >= customs) {", "    if (pi + 1 >= cc->nby_name && ci >= customs) {", "own-attribute-red.seed"),
     "hash-ignores-the-last-byte": ("css_dump.c", "  if (gsec_sha256_update(&h->ctx, data, n) != GSEC_OK) {", "  if (gsec_sha256_update(&h->ctx, data, n > 1 ? n - 1 : n) != GSEC_OK) {",
                                    "own-attribute-red.seed"),
     "diagnostic-names-leak": ("css_compute.c", "    gmark_allocator_free(&a, style->diag[i].name_copy);\n", "    (void)a;\n", "own-diagnostic-leak.seed"),
