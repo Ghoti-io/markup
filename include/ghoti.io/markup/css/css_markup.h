@@ -31,7 +31,7 @@
  *
  * ## States
  *
- * The states that the HTML Standard defines from the markup alone are derived: `:link` and `:any-link` (`a` and `area` with `href`), `:checked` and `:default` (a checked
+ * The states that the HTML Standard defines from the markup alone are derived: `:link` and `:any-link` (`a` and `area` with `href`, and the `a` of SVG and of MathML with one), `:checked` and `:default` (a checked
  * checkbox or radio button, a selected option), `:disabled` and `:enabled` (including a descendant of a disabled `fieldset`), `:required` and `:optional`, `:read-only` and
  * `:read-write`, `:placeholder-shown`, `:indeterminate` (a `progress` without a value), `:open` (`details` and `dialog` with `open`) and `:defined` (an element whose name is
  * not a valid custom element name, as no custom element is upgraded in a static tree). The content slot of a `details`, which `::details-content` stands for and the tree does not hold

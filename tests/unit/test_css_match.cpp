@@ -441,6 +441,16 @@ TEST_F(CssMatch, VisitedNeverMatchesAndLinkDoes) {
   EXPECT_EQ(all(x, "a:not(:visited)"), "a n");
 }
 
+/* MathML Core, "Linking <a>": the `href` of an `a`; "it was possible to make any element linkable via href or xlink:href attributes [...] not available in MathML Core".
+   Chromium 159 has no MathML links; Firefox 162 matches the `mrow` too. */
+TEST_F(CssMatch, TheLinksOfMathMLAreItsAElementsWithAnHref) {
+  Doc x;
+  ASSERT_TRUE(x.html("<!DOCTYPE html><math><a id=\"a\" href=\"/x\"><mi>x</mi></a><a id=\"e\" href=\"\"></a><a id=\"n\"></a><a id=\"l\" xlink:href=\"/x\"></a>"
+                     "<mrow id=\"r\" href=\"/x\"></mrow></math>"));
+  EXPECT_EQ(all(x, ":link"), "a e");
+  EXPECT_EQ(all(x, ":any-link"), "a e");
+}
+
 TEST_F(CssMatch, TheIndexOptionsOfAnAdapterAreTheMatchOptionsAndAContextThatFoldsOtherwiseIsRefused) {
   Doc q, n;
   ASSERT_TRUE(q.html("<p class=\"Foo\">x</p>"));   // no doctype: quirks mode

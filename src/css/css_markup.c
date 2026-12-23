@@ -1062,6 +1062,12 @@ static uint64_t derive_state(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
       st |= GMARK_CSS_STATE_LINK;
     }
   }
+  else if (strcmp(local, "a") == 0 && in_ns(el, GMARK_TREE_NS_MATHML)) {
+    /* MathML Core, "Linking <a>": `href` alone, with no namespace, and on no other element (MathML 3 let every element have one) */
+    if (has_attr(el, "href")) {
+      st |= GMARK_CSS_STATE_LINK;
+    }
+  }
   if (a->opt.state) {
     st |= a->opt.state(a->opt.user, el);
   }

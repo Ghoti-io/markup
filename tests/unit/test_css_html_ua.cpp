@@ -227,10 +227,10 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
 }
 
 /* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 290, 9, 49, 203,
-   21, 2 and 93 (the seventh the sheet of the CSS modules, 36 of them MathML Core's), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+   21, 2 and 99 (the seventh the sheet of the CSS modules, 36 of them MathML Core's and 6 of its links), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {290, 9, 49, 203, 21, 2, 93};
+  const size_t selectors[] = {290, 9, 49, 203, 21, 2, 99};
   const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
@@ -562,6 +562,22 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesHasMathMLCoresFontSizesLevelsStylesAndThe
   ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
   gmark_css_sheet_free(sheet);
   EXPECT_EQ(m.value("#num", "font-size"), "100px");
+}
+
+/* No text gives a MathML link a color. Firefox 162 gives it the link color and the pointer and no underline; Chromium 159 has no MathML links. */
+TEST(CssHtmlUa, TheSheetOfTheCssModulesGivesAMathMLLinkTheColorAndTheCursorOfALink) {
+  Cs m("<!DOCTYPE html><html><body><math><a id=a href='/x'><mi id=i>x</mi></a><a id=n><mi>y</mi></a><mrow id=r href='/x'></mrow></math><a id=h href='/x'>z</a></body></html>");
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#a", "color"), "linktext");
+  EXPECT_EQ(m.value("#i", "color"), "linktext");
+  EXPECT_EQ(m.value("#a", "cursor"), "pointer");
+  EXPECT_EQ(m.value("#a", "text-decoration-line"), "none");
+  EXPECT_EQ(m.value("#n", "color"), "canvastext");
+  EXPECT_EQ(m.value("#r", "color"), "canvastext");
+  EXPECT_EQ(m.value("#h", "color"), "canvastext") << "an HTML link is the standard sheet's";
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(sheet);
 }
 
 /* MathML Core's appendix "User Agent Stylesheet" (its includes universal.css, math.css, semantics.css, maction.css, mtable.css, mtr.css and mtd.css): `block math` for every MathML element,

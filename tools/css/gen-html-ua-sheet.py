@@ -47,7 +47,7 @@ line of the drafts that speaks of such a sheet, each with a disposition; the `sh
 selector that changed are refused. The sheet ends with MathML Core's appendix "User Agent Stylesheet", the files of user-agent-stylesheet/ it includes put in its place
 and its selectors written in the MathML namespace that its default namespace rule names (the sheet has prefixes for three namespaces, so it cannot have that default). Every file the page
 includes is classified by its directory or as one of MATHML_NOT_IN_SHEET; an include that is not pinned or not classified, a pin nothing includes, and a rule the prefixing was not written
-for are refused.
+for are refused. After the appendix come the rules of a MathML link (MATHML_LINK), which no text states.
 
 --check fails unless the committed table is what this writes. --controls shows each refusal fail on a planted defect. --list prints what was read.
 
@@ -327,6 +327,24 @@ def mathml_prefix(selector):
     return "".join(out)
 
 
+# MathML Core's `a` with an `href` is a hyperlink, and neither its appendix nor the Standard, whose sheet is for HTML elements, says what a user agent's sheet gives it. These are
+# the Standard's colors of a link and its pointer, without its underline, as Firefox 162 draws one; Chromium 159 has no MathML links.
+MATHML_LINK = """/* the links of MathML Core: the colors and the cursor of the Standard's links */
+math|a:link {
+  color: LinkText;
+}
+math|a:visited {
+  color: VisitedText;
+}
+math|a:link:active, math|a:visited:active {
+  color: ActiveText;
+}
+math|a:link, math|a:visited {
+  cursor: pointer;
+}
+"""
+
+
 def mathml_rules(m):
     """The appendix "User Agent Stylesheet" of MathML Core with its includes in place and its selectors in the MathML namespace (the modules sheet has prefixes for three namespaces and so no
     default one)."""
@@ -384,7 +402,7 @@ def mathml_rules(m):
                 raise Refusal("MathML Core: the appendix has a rule that is not a selector and a block: %r" % css[i:i + 60])
             out.append(mathml_prefix(css[i:j].rstrip()) + " " + css[j:k + 1])
             i = k + 1
-    return ("/* mathml-core: the appendix User Agent Stylesheet, its includes in place, its selectors in the MathML namespace that its default namespace rule names */\n" + "".join(out).strip("\n") + "\n")
+    return ("/* mathml-core: the appendix User Agent Stylesheet, its includes in place, its selectors in the MathML namespace that its default namespace rule names */\n" + "".join(out).strip("\n") + "\n\n" + MATHML_LINK)
 
 
 def modules_sheet(drafts, rows, mathml=None):
