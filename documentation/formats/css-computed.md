@@ -451,7 +451,7 @@ not.
 grouping property value is present (CSS Transforms 2, "Grouping property values"), and every one of those is a computed-value matter:
 
 - `gmark_css_computed_grouping()` returns which are present: `overflow`, `opacity`, `filter`, `clip`, `clip-path`, `isolation`, `mask-image`, `mask-border-source`, `mix-blend-mode`,
-  and paint containment from `contain` or `content-visibility`, where paint containment takes effect.
+  a `view-transition-name` (CSS View Transitions 1), and paint containment from `contain` or `content-visibility`, where paint containment takes effect.
 - `gmark_css_computed_used_preserve_3d()` returns whether the used value is still `preserve-3d`, the condition for making or extending a 3D rendering context.
 
 Both take whether the element is replaced, which the style cannot know. A replaced element's `display: inline` box is atomic, so paint containment applies to it.

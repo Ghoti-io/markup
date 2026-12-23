@@ -135,6 +135,10 @@ uint32_t gmark_css_computed_grouping(const GMARK_CSS_Computed_Style * style, boo
   if (other_than(root_of(style, "mask-image"), "none")) {
     g |= GMARK_CSS_GROUPING_MASK_IMAGE;
   }
+  /* CSS View Transitions 1, "Rendering Consolidation": an element "whose 'view-transition-name' computed value is not none (at any time)" is flattened in 3D transforms */
+  if (other_than(root_of(style, "view-transition-name"), "none")) {
+    g |= GMARK_CSS_GROUPING_VIEW_TRANSITION_NAME;
+  }
   if (other_than(root_of(style, "mask-border-source"), "none")) {
     g |= GMARK_CSS_GROUPING_MASK_BORDER_SOURCE;
   }

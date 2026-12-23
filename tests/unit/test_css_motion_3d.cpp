@@ -172,6 +172,8 @@ TEST(CssGrouping, EachGroupingPropertyValueIsABitAndFlattensPreserve3d) {
       {"mask-image: none, linear-gradient(red, blue)", GMARK_CSS_GROUPING_MASK_IMAGE},
       {"mask-border-source: linear-gradient(red, blue)", GMARK_CSS_GROUPING_MASK_BORDER_SOURCE},
       {"mix-blend-mode: multiply", GMARK_CSS_GROUPING_MIX_BLEND_MODE},
+      {"view-transition-name: x", GMARK_CSS_GROUPING_VIEW_TRANSITION_NAME},
+      {"view-transition-name: match-element", GMARK_CSS_GROUPING_VIEW_TRANSITION_NAME},
       {"contain: paint", GMARK_CSS_GROUPING_PAINT_CONTAINMENT},
       {"contain: layout paint", GMARK_CSS_GROUPING_PAINT_CONTAINMENT},
       {"contain: strict", GMARK_CSS_GROUPING_PAINT_CONTAINMENT},
@@ -185,7 +187,7 @@ TEST(CssGrouping, EachGroupingPropertyValueIsABitAndFlattensPreserve3d) {
     EXPECT_FALSE(g.preserve()) << c.decl;
   }
   for (const char * decl : {"overflow: visible", "overflow: clip", "opacity: 1", "filter: none", "clip: auto", "clip-path: none", "isolation: auto", "mask-image: none, none",
-           "mask-border-source: none", "mix-blend-mode: normal", "contain: layout style size", "contain: inline-size", "content-visibility: visible", "transform: rotate(1deg)",
+           "mask-border-source: none", "view-transition-name: none", "mix-blend-mode: normal", "contain: layout style size", "contain: inline-size", "content-visibility: visible", "transform: rotate(1deg)",
            "perspective: 10px", "will-change: opacity"}) {
     const Grouped g(std::string("display: block; transform-style: preserve-3d; ") + decl);
     EXPECT_EQ(g.grouping(), 0u) << decl;

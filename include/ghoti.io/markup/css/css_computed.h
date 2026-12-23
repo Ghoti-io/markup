@@ -586,7 +586,8 @@ typedef enum {
   GMARK_CSS_GROUPING_MASK_IMAGE = 1u << 6,         ///< A layer of `mask-image` other than `none`.
   GMARK_CSS_GROUPING_MASK_BORDER_SOURCE = 1u << 7, ///< `mask-border-source` other than `none`.
   GMARK_CSS_GROUPING_MIX_BLEND_MODE = 1u << 8,     ///< `mix-blend-mode` other than `normal`.
-  GMARK_CSS_GROUPING_PAINT_CONTAINMENT = 1u << 9   ///< Paint containment that takes effect: `contain: paint`, `strict` or `content`, or `content-visibility: auto` or `hidden`.
+  GMARK_CSS_GROUPING_PAINT_CONTAINMENT = 1u << 9,  ///< Paint containment that takes effect: `contain: paint`, `strict` or `content`, or `content-visibility: auto` or `hidden`.
+  GMARK_CSS_GROUPING_VIEW_TRANSITION_NAME = 1u << 10 ///< `view-transition-name` other than `none` (CSS View Transitions 1, "Rendering Consolidation": such an element is "flattened in 3D transforms", "at any time").
 } GMARK_CSS_Grouping;
 
 /**
