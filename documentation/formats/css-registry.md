@@ -535,7 +535,9 @@ grammar returns that limit's status, naming the longhand (@ref format_css_comput
 
 ## Not implemented
 
-Computed values, shorthand expansion and serialization, inheritance and the cascade; `@property` and
-custom-property registration; registering a type or a selector; the canonical (shortest) serialization of
-the values the rules of `css_property_canon.c` do not yet reach. Each is a later
-piece of work; the registry's shapes are made for them.
+Registering a type or a selector; the canonical (shortest) serialization of the values that the rules of
+`css_property_canon.c` do not reach.
+
+Computed values and shorthand expansion and serialization are in \ref format_css_computed "css-computed.md",
+inheritance and the cascade in \ref format_css_cascade "css-cascade.md", and `@property` in
+\ref format_css_variables "css-variables.md".

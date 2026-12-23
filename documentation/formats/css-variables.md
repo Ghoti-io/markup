@@ -564,8 +564,7 @@ are listed with the reason in `tools/css/UNEXTRACTED_VARIABLES`; the cases it fa
 
 ## Not here
 
-The evaluation of a custom function (`--name()`: the definitions are read, see above); `first-valid()`; the animation and transition of custom properties; the used
-value of anything; `revert` resolved after a substitution; the `CSS` object of a browser (the registry builder and the `@property` set are what it
+The used value of anything; `revert` resolved after a substitution; the `CSS` object of a browser (the registry builder and the `@property` set are what it
 would call). Of `@property`: an `@property` inside the body of an `@function` or a `@mixin` (the draft does not place one there: a function body "accepts conditional group rules ... the result descriptor ... custom
 properties"). The CSSOM of a prelude that lists names follows the CSSWG's resolution of 2026-08-06 (w3c/csswg-drafts#14227): "if single @property has multiple names, it will be represented in CSSOM as a single
 object with a `names` array and not expand into multiple objects and return empty string for the `name` in that case". So `@property --a, --b { ... }` is one rule (`cssRules.length` counts it once, `deleteRule()`

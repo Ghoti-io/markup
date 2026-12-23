@@ -8,9 +8,9 @@ CSS Syntax Module Level 3 says a browser does**, from decoded text, and
 as text that reads back as the same tree. CSS has no malformed input: **every
 input has a tree**, the mistakes in it are parse errors with positions, and what
 the standard drops is dropped and reported. A parse fails only for an argument,
-memory or a limit, and each limit is its own status. This is the syntax layer:
-values (\ref format_css_values "css-values.md"), the property registry with property-level parsing (\ref format_css_registry "css-registry.md"), computed values, shorthands and logical properties (\ref format_css_computed "css-computed.md"), the computed value of mixed, relative and contrasting colors (\ref format_css_color_computation "css-color-computation.md"), the cascade and cascade layers (\ref format_css_cascade "css-cascade.md"), custom properties, substitution and `@property` (\ref format_css_variables "css-variables.md"), the computed style of an element with its presentation attributes (\ref format_css_style "css-style.md"), the animation effects of an element (\ref format_css_animations "css-animations.md"), the running transitions of an element (\ref format_css_transitions "css-transitions.md"), Typed OM numeric and keyword values (\ref format_css_typed "css-typed.md"), the Web Animations model: timing, the CSS animations of an element and the animations of a document (\ref format_web_animations "web-animations.md"), the compiled selectors and their matching (\ref format_css_selectors "css-selectors.md"), the style sheets and the rule index (\ref format_css_sheets "css-sheets.md"); selectors are built on it; the typed values, the grammar engine, the registry, the computed-value layer, the cascade, the substitution of `var()` and the call from an element to its computed style are there, the rest is not here
-yet (see "Not implemented"). Back to \ref markup_format_references "Formats".
+memory or a limit, and each limit is its own status. This page is the syntax
+layer. The layers built on it have pages of their own:
+values (\ref format_css_values "css-values.md"), the property registry with property-level parsing (\ref format_css_registry "css-registry.md"), computed values, shorthands and logical properties (\ref format_css_computed "css-computed.md"), the computed value of mixed, relative and contrasting colors (\ref format_css_color_computation "css-color-computation.md"), the cascade and cascade layers (\ref format_css_cascade "css-cascade.md"), custom properties, substitution and `@property` (\ref format_css_variables "css-variables.md"), the computed style of an element with its presentation attributes (\ref format_css_style "css-style.md"), the animation effects of an element (\ref format_css_animations "css-animations.md"), the running transitions of an element (\ref format_css_transitions "css-transitions.md"), Typed OM numeric and keyword values (\ref format_css_typed "css-typed.md"), the Web Animations model: timing, the CSS animations of an element and the animations of a document (\ref format_web_animations "web-animations.md"), the compiled selectors and their matching (\ref format_css_selectors "css-selectors.md"), the style sheets and the rule index (\ref format_css_sheets "css-sheets.md"), the at-rules (\ref format_css_atrules "css-atrules.md"), media queries, `@supports` and container queries (\ref format_css_conditions "css-conditions.md") and the CSS Object Model (\ref format_css_cssom "css-cssom.md"). Back to \ref markup_format_references "Formats".
 
 Include `<ghoti.io/markup/css.h>`.
 
@@ -782,10 +782,9 @@ value, CSS 2.1's match tokens, and unicode-range tokens everywhere.
 
 ## Not implemented
 
-- **Values, properties, the cascade, selectors, at-rule semantics, CSSOM**:
-  the layers after it. The validity callback and the grammar hooks are where they
-  attach; the tree's identities and spans are what CSSOM and invalidation will
-  key on.
+- **Used values, layout and painting**: nothing here lays out a page.
+- What each layer above the syntax leaves out is on that layer's page (the list
+  at the top of this one).
 
 ---
 Back to \ref markup_format_references "Formats".

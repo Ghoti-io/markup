@@ -523,6 +523,6 @@ leaves nothing behind when an allocation fails, including the buffers a presenta
 
 ## What is not here
 
-Conditional rules (the filter that says which `@media`, `@supports` and `@container` apply is the environment's, and not here), used values and layout, animations and
-transitions. A caller that is an SVG consumer registers the grammars of `fill` and `stroke`, which the registry's pin leaves unresolved, as `vector` does
+Used values and layout. Which `@media`, `@supports` and `@container` rules apply is in \ref format_css_conditions "css-conditions.md", animations are in
+\ref format_css_animations "css-animations.md" and transitions in \ref format_css_transitions "css-transitions.md". A caller that is an SVG consumer registers the grammars of `fill` and `stroke`, which the registry's pin leaves unresolved, as `vector` does
 (\ref format_css_registry "css-registry.md").
