@@ -26,7 +26,7 @@
  * cannot pass on a value that was there anyway; the values each attribute refuses; the place of the hints in the cascade; their separation from HTML's; the registration; and the style
  * computation without a document, every allocation of which can fail.
  *
- * And the `selection` of MathML 4's `maction` (gmark_cssom_document_set_mathml_extensions(), GMARK_CSS_STYLE_MATHML_ACTION_SELECTION), which is none of MathML Core's hints.
+ * And the `selection` of MathML 4's `maction` and the style of its `mscarries` (gmark_cssom_document_set_mathml_extensions()), which are none of MathML Core's hints.
  *
  * A probe's page may begin `ua:` (the CSS modules user-agent sheet, which holds MathML Core's, is registered in both runs).
  */
@@ -518,4 +518,67 @@ TEST(MathmlSelection, TheStyleComputationReadsItWhenAsked) {
     gmark_css_computed_free(style);
     gmark_css_compute_context_free(cc);
   }
+}
+
+/* ---- the carries of elementary math ---- */
+
+namespace {
+
+/// `math-style, math-depth, font-size` of an `mscarries` with `attributes` in text of 20px at `math-depth` 1.
+std::string carries(const std::string & attributes, unsigned extensions = GMARK_CSS_STYLE_MATHML_CARRIES, const std::string & element = "mscarries") {
+  Mathed m("<math style='font-size: 20px; math-depth: 1; math-style: normal'><" + element + " id=x " + attributes + "></" + element + "></math>", true, true);
+  EXPECT_EQ(gmark_cssom_document_set_mathml_extensions(m.d(), extensions, nullptr), GMARK_CSS_OK);
+  return m.value("#x", "math-style") + ", " + m.value("#x", "math-depth") + ", " + m.value("#x", "font-size");
+}
+
+}  // namespace
+
+TEST(MathmlCarries, AreSmallerWhereTheyAreAskedFor) {
+  EXPECT_EQ(carries(""), "compact, 2, 12px");
+  EXPECT_EQ(carries("", 0), "normal, 1, 20px") << "MathML Core";
+  EXPECT_EQ(carries("", GMARK_CSS_STYLE_MATHML_ACTION_SELECTION), "normal, 1, 20px");
+  EXPECT_EQ(carries("", GMARK_CSS_STYLE_MATHML_CARRIES, "mscarry"), "normal, 1, 20px");
+  for (const auto & [value, size] : std::vector<std::pair<std::string, std::string>>{{"0.5", "10px"}, {".25", "5px"}, {"2.", "40px"}, {"1", "20px"}, {"007", "140px"}}) {
+    EXPECT_EQ(carries("scriptsizemultiplier=" + value), "compact, 2, " + size) << value;
+  }
+  for (const char * no : {"", ".", "-1", "+1", "1e1", "50%", "1.2.3", " 1", "x", "1) + (1"}) {
+    EXPECT_EQ(carries(std::string("scriptsizemultiplier='") + no + "'"), "compact, 2, 12px") << no;
+  }
+}
+
+TEST(MathmlCarries, TheAttributesOfTheElementWin) {
+  EXPECT_EQ(carries("displaystyle=true"), "normal, 2, 12px");
+  EXPECT_EQ(carries("scriptlevel=5"), "compact, 5, 12px");
+  EXPECT_EQ(carries("mathsize=30px"), "compact, 2, 30px");
+  EXPECT_EQ(carries("style='font-size: 9px'"), "compact, 2, 9px");
+}
+
+TEST(MathmlCarries, EveryAllocationCanFail) {
+  synth::Tree t;
+  const int x = t.add(t.add(0, "math"), "mscarries");
+  for (synth::El & e : t.e) {
+    e.ns = MATHML;
+  }
+  t.e[x].attrs = {{"scriptsizemultiplier", "0.5"}};
+  FaultAllocator fa;
+  GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
+  co.elements = &t.table;
+  co.allocator = &fa.alloc;
+  GMARK_CSS_Compute_Context * cc = nullptr;
+  ASSERT_EQ(gmark_css_compute_context_new(R(), nullptr, &co, &cc, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Style_Options so = gmark_css_style_options_default();
+  so.sources |= GMARK_CSS_STYLE_MATHML_CARRIES;
+  size_t failures = 0;
+  for (bool failed = true; failed;) {
+    GMARK_CSS_Computed_Style * style = nullptr;
+    fa.arm(++failures);
+    const GMARK_CSS_Status st = gmark_css_style_compute(cc, synth::Tree::H(x), nullptr, nullptr, 0, &so, &style, nullptr);
+    failed = fa.failed;
+    fa.disarm();
+    EXPECT_EQ(st, failed ? GMARK_CSS_E_OOM : GMARK_CSS_OK) << failures;
+    gmark_css_computed_free(style);
+  }
+  EXPECT_GT(failures, 3u);
+  gmark_css_compute_context_free(cc);
+  EXPECT_EQ(fa.live.size(), 0u);
 }

@@ -109,5 +109,10 @@ of 2 or more that is a child's number is two hints: `display: none` on the first
 wins over both. A value that is no positive integer (ASCII digits, not all zeros, no white space) or is beyond the last child is an error in MathML 4, which would have an error message in place of the
 expression and gives no text for one; the library shows the first child there.
 
+**`mscarries`** is the bit `GMARK_CSS_STYLE_MATHML_CARRIES` of the same call. MathML 4: it "sets displaystyle to false, and increments scriptlevel by 1", and the factor of the size of its text is 0.6
+by default. The hints are `math-style: compact`, `math-depth: add(1)` and `font-size: 60%`, or the element's own `scriptsizemultiplier` as a percentage. They come before those of Core's attributes,
+so that `displaystyle`, `scriptlevel` and `mathsize` on the element win. MathML 4 also has a `scriptsizemultiplier` that an ancestor gives win over the 0.6; it is not read, as the library has the
+attribute nowhere else.
+
 `tools/css/mathml_hints_inventory.tsv` claims each paragraph of the pinned MathML Core that speaks of a presentational hint exactly once (`make check-css-mathml-hints`), and its probes
 (`tests/unit/test_css_mathml_hints.cpp`) give a value that differs without the hints.

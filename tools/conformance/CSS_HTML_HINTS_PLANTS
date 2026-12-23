@@ -18,3 +18,7 @@ selection-leaves-the-first	css_mathml_hints.c	const char * display = before ? ow
 selected-table-is-a-row	css_mathml_hints.c	return "inline-table";	return "block math";	mathml
 selection-wraps	css_mathml_hints.c	n = n > (SIZE_MAX - digit) / 10u ? SIZE_MAX : n * 10u + digit;	n = n * 10u + digit;	mathml
 selection-of-any-parent	css_mathml_hints.c	!mathml_name(m, parent, name) || strcmp(name, "maction")	!mathml_name(m, parent, name)	mathml
+carries-of-the-size-around	css_mathml_hints.c	give(m, "font-size", "60%", 3,	give(m, "font-size", "100%", 4,	mathml
+carries-keep-the-level	css_mathml_hints.c	"add(1)", 6	"add(0)", 6	mathml
+carries-win-over-attributes	css_style.c	options->sources & GMARK_CSS_STYLE_MATHML_EXTENSIONS) && !options->pseudo	options->sources & GMARK_CSS_STYLE_MATHML_EXTENSIONS) && false	mathml
+carries-take-a-negative-factor	css_mathml_hints.c	return digits && points < 2 && digits + points == length;	return digits;	mathml

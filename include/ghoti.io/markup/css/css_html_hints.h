@@ -172,6 +172,10 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_unregister_mathml_presentational
  * expression. It gives no message, and here the first child is shown, as Core does; so it is with a value that is not ASCII digits (no white space is taken off it) or is zero. What changes the
  * attribute (a `toggle` that is clicked) is the caller's: gmark_cssom_document_tree_changed(), as for any attribute.
  *
+ * `GMARK_CSS_STYLE_MATHML_CARRIES`: `mscarries`, the row of carries in elementary math, "sets displaystyle to false, and increments scriptlevel by 1", and its text is 0.6 of the size around it,
+ * or its `scriptsizemultiplier` of it (a number, with no `-`; one on an ancestor is not read). They are `math-style: compact`, `math-depth: add(1)` and a percentage as `font-size`, in the author
+ * presentational hint origin, and the `displaystyle`, `scriptlevel` and `mathsize` of the element win over them. In MathML Core it is an unknown element with no style of its own.
+ *
  * It is separate from gmark_cssom_document_register_mathml_presentational_hints() and does not need it. A caller with no CSSOM document passes the same bits to gmark_css_style_compute(). One
  * `SHEET_ADDED` event with no sheet object is delivered, or `SHEET_REMOVED` where nothing was added; none where nothing changes.
  *

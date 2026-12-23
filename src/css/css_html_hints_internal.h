@@ -47,10 +47,11 @@ GMARK_CSS_Status css_html_hints_element(const GMARK_CSS_Element_Interface * ifac
 GMARK_CSS_Status css_mathml_hints_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_Registry * registry, const GMARK_Allocator * allocator,
     css_html_hint_sink sink, void * user, const char ** callback);
 
-/// The hint `display` of a child of MathML 4's `maction` whose `selection` is another child than the first: `none` for the first, its own `display` for the selected one, nothing for the others.
+/// The hints of MathML 4 that are none of Core's, those `extensions` (of GMARK_CSS_STYLE_MATHML_EXTENSIONS) has. The `display` of a child of `maction` whose `selection` is another child than the first: `none` for the first, its own `display` for the selected one, nothing for the others. And the
+/// `math-style`, `math-depth` and `font-size` of `mscarries`, which Core's hints, given after them, override.
 /// On GMARK_CSS_E_UNSUPPORTED `*callback` names the callback of the table that is absent.
-GMARK_CSS_Status css_mathml_selection_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_Allocator * allocator, css_html_hint_sink sink, void * user,
-    const char ** callback);
+GMARK_CSS_Status css_mathml_extension_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, unsigned extensions, const GMARK_Allocator * allocator,
+    css_html_hint_sink sink, void * user, const char ** callback);
 
 /// "Rules marked 'only if border is not equivalent to zero' ... apply only if the border attribute ... is not only present but, when parsed using the rules for parsing non-negative
 /// integers, is also found to have a value other than zero or to generate an error": whether the nearest `table` that is `element` or an ancestor of it has such a `border`.

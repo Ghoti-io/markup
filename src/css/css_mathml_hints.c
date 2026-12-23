@@ -19,9 +19,12 @@
  */
 
 /* The presentational hints of MathML Core: the attributes of MathML elements that "the user agent is expected to treat ... as a presentational hint". Every sentence of the pinned
-   specification that says so is a row of tools/css/mathml_hints_inventory.tsv. And, beyond Core and asked for by itself, the `selection` of MathML 4's `maction`. */
+   specification that says so is a row of tools/css/mathml_hints_inventory.tsv. And, beyond Core and each asked for by itself, the `selection` of MathML 4's `maction` and the size of its
+   `mscarries`. */
 
 #include "css_html_hints_internal.h"
+
+#include <ghoti.io/markup/css/css_style.h>
 
 #include <string.h>
 
@@ -381,10 +384,60 @@ static void action_selection(mx * m, GMARK_CSS_Element_Handle e) {
   }
 }
 
-GMARK_CSS_Status css_mathml_selection_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_Allocator * allocator, css_html_hint_sink sink, void * user,
-    const char ** callback) {
+/* ---- the carries of elementary math (MathML 4) -------------------------------------------------------------------------- */
+
+/** A "number" of MathML 4 with no `-` before it: "an optional prefix of '-', followed by an unsigned number", which is digits with at most one `.` among them, not alone. */
+static bool unsigned_number(const char * text, size_t length) {
+  size_t digits = 0, points = 0;
+  for (size_t i = 0; i < length; i++) {
+    digits += text[i] >= '0' && text[i] <= '9';
+    points += text[i] == '.';
+  }
+  return digits && points < 2 && digits + points == length;
+}
+
+/** "The mscarries element sets displaystyle to false, and increments scriptlevel by 1", and "the default value, inside mscarries, should be 0.6" of the factor its size changes by, which its own
+ *  `scriptsizemultiplier` has otherwise. (One inherited from an ancestor is not read: Core has no such attribute, and nothing else here does.) */
+static void carries(mx * m, GMARK_CSS_Element_Handle e) {
+  char name[NAME_MAX_BYTES];
+  if (!mathml_name(m, e, name) || strcmp(name, "mscarries")) {
+    return;
+  }
+  give(m, "math-style", "compact", 7, "displaystyle", false);
+  give(m, "math-depth", "add(1)", 6, "scriptlevel", false);
+  attr a = get(m, e, "scriptsizemultiplier");
+  if (a.data && unsigned_number(a.data, a.length)) {
+    char * text = gmark_allocator_malloc(&m->alloc, a.length + 16);
+    if (!text) {
+      mx_fail(m, GMARK_CSS_E_OOM, NULL);
+    }
+    else {
+      memcpy(text, "calc(100% * 0", 13); /* (a CSS number begins with a digit or has one after its point: `2.` has none) */
+      memcpy(text + 13, a.data, a.length);
+      size_t n = 13 + a.length;
+      if (text[n - 1] == '.') {
+        text[n++] = '0';
+      }
+      text[n++] = ')';
+      give(m, "font-size", text, n, "scriptsizemultiplier", false);
+      gmark_allocator_free(&m->alloc, text);
+    }
+  }
+  else {
+    give(m, "font-size", "60%", 3, "scriptsizemultiplier", false);
+  }
+  done(m, &a);
+}
+
+GMARK_CSS_Status css_mathml_extension_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, unsigned extensions, const GMARK_Allocator * allocator,
+    css_html_hint_sink sink, void * user, const char ** callback) {
   mx m = {iface, NULL, *allocator, sink, user, NULL, GMARK_CSS_OK};
-  action_selection(&m, element);
+  if (extensions & GMARK_CSS_STYLE_MATHML_ACTION_SELECTION) {
+    action_selection(&m, element);
+  }
+  if (extensions & GMARK_CSS_STYLE_MATHML_CARRIES) {
+    carries(&m, element);
+  }
   if (callback) {
     *callback = m.callback;
   }
