@@ -59,7 +59,8 @@ Each `_from_atrule()` reads the canonical text of the descriptors and returns an
 the `@page` rules that match a page, or of their margin rules of one name, to a candidate set (css_cascade.h) with the origin, importance, layer, specificity and place of each, so that
 `gmark_css_cascade()` applies the same rules it applies to elements: `!important`, the reversal of origins and layers it brings, shorthands and the CSS-wide keywords included. Make the candidate
 set with `gmark_css_atrule_set_layers()`. The descriptors that are not properties (`size`, `page-orientation`, `marks`, `bleed`, `page-margin-safety`) are cascaded by the same keys with
-`gmark_css_atrule_set_page_descriptor()`.
+`gmark_css_atrule_set_page_descriptor()`. A margin at-rule has one descriptor, `page-margin-safety`,
+which that function gives by the name of the margin box.
 
 **Base URLs.** `gmark_css_atrule_set_set_base_url()` names the base URL of the trees added after it, and `GMARK_CSS_Atrule_Entry::base_url` gives it back: what a `url()` in the rule is relative to.
 

@@ -251,17 +251,20 @@ GMARK_API GMARK_CSS_Status gmark_css_atrule_set_page_candidates(const GMARK_CSS_
     GMARK_CSS_Candidates * candidates, GMARK_CSS_Cascade_Result * result);
 
 /**
- * @brief The cascaded descriptor of a name (`size`, `page-orientation`, `marks`, `bleed`) for a page: the winner among the `@page` rules that match, by importance, origin, layer, specificity and
- *   place, as a property would be.
+ * @brief The cascaded descriptor of a name (`size`, `page-orientation`, `marks`, `bleed`, `page-margin-safety`) for a page, or for one of its margin boxes, which has `page-margin-safety` alone:
+ *   the winner among the `@page` rules that match, by importance, origin, layer, specificity and place, as a property would be.
  *
  * @param set A frozen set. Not NULL.
  * @param page The page. Not NULL.
+ * @param margin The name of a margin box (`top-left`; ASCII case-insensitive), or NULL for the page context.
+ * @param margin_length Its length.
  * @param name The descriptor's name (ASCII case-insensitive). Not NULL.
  * @param length Its length.
  * @param out Receives the descriptor; its pointers are owned by the set. Not NULL.
  * @return Whether one was written.
  */
-GMARK_API bool gmark_css_atrule_set_page_descriptor(const GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Page_Context * page, const char * name, size_t length, GMARK_CSS_Atrule_Descriptor * out);
+GMARK_API bool gmark_css_atrule_set_page_descriptor(const GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Page_Context * page, const char * margin, size_t margin_length, const char * name,
+    size_t length, GMARK_CSS_Atrule_Descriptor * out);
 
 #ifdef __cplusplus
 }

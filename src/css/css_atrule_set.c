@@ -1629,8 +1629,9 @@ static bool page_outranks(bool important, const entry * x, GMARK_CSS_Page_Specif
   return c ? c > 0 : x->order >= y->order;
 }
 
-bool gmark_css_atrule_set_page_descriptor(const GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Page_Context * page, const char * name, size_t length, GMARK_CSS_Atrule_Descriptor * out) {
-  if (!s || !s->frozen || !page || !name || !out) {
+bool gmark_css_atrule_set_page_descriptor(const GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Page_Context * page, const char * margin, size_t margin_length, const char * name, size_t length,
+    GMARK_CSS_Atrule_Descriptor * out) {
+  if (!s || !s->frozen || !page || (!margin && margin_length) || !name || !out) {
     return false;
   }
   const entry * best = NULL;
@@ -1643,19 +1644,23 @@ bool gmark_css_atrule_set_page_descriptor(const GMARK_CSS_Atrule_Set * s, const 
     if (!gmark_css_page_matches(e->rule->sels, e->rule->nsels, page, &sp)) {
       continue;
     }
-    for (size_t d = 0; d < gmark_css_atrule_descriptor_count(e->rule); d++) {
-      GMARK_CSS_Atrule_Descriptor one;
-      if (!gmark_css_atrule_descriptor_at(e->rule, d, &one) || one.property || one.name_length != length) {
-        continue;
-      }
-      bool same = true;
-      for (size_t k = 0; same && k < length; k++) {
-        same = one.name[k] == (name[k] >= 'A' && name[k] <= 'Z' ? (char)(name[k] + 32) : name[k]);
-      }
-      if (same && (!best || page_outranks(one.important, e, sp, won.important, best, best_sp))) {
-        best = e;
-        best_sp = sp;
-        won = one;
+    const size_t blocks = margin ? e->rule->nkids : 1;
+    for (size_t b = 0; b < blocks; b++) {
+      const GMARK_CSS_Atrule * block = margin ? margin_child(e->rule, b, margin, margin_length) : e->rule;
+      for (size_t d = 0; block && d < gmark_css_atrule_descriptor_count(block); d++) {
+        GMARK_CSS_Atrule_Descriptor one;
+        if (!gmark_css_atrule_descriptor_at(block, d, &one) || one.property || one.name_length != length) {
+          continue;
+        }
+        bool same = true;
+        for (size_t k = 0; same && k < length; k++) {
+          same = one.name[k] == (name[k] >= 'A' && name[k] <= 'Z' ? (char)(name[k] + 32) : name[k]);
+        }
+        if (same && (!best || page_outranks(one.important, e, sp, won.important, best, best_sp))) {
+          best = e;
+          best_sp = sp;
+          won = one;
+        }
       }
     }
   }

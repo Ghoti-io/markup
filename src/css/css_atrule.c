@@ -1380,7 +1380,7 @@ static bool read_descriptor(ctx * c, const char * at_name, const GMARK_CSS_Decla
   }
   const bool wide_ok = !did; /* a descriptor takes no CSS-wide keyword and no substitution */
   if (pv.outcome == GMARK_CSS_PROP_RESULT_INVALID || (!wide_ok && (pv.outcome == GMARK_CSS_PROP_RESULT_WIDE || pv.outcome == GMARK_CSS_PROP_RESULT_PENDING)) ||
-      (did && d->important && c->a->kind != GMARK_CSS_ATRULE_PAGE)) {
+      (did && d->important && c->a->kind != GMARK_CSS_ATRULE_PAGE && c->a->kind != GMARK_CSS_ATRULE_PAGE_MARGIN)) {
     gmark_css_property_value_free(&pv);
     return diag(c, did ? GMARK_CSS_ATRULE_DIAG_INVALID_DESCRIPTOR : GMARK_CSS_ATRULE_DIAG_INVALID_VALUE, d->span,
         did ? "Fonts 4, 4.3 (and the other descriptor rules): a descriptor whose value is not valid for it is ignored, and a descriptor takes no !important" : "CSS Cascading 4: an invalid declaration is dropped");
@@ -1604,7 +1604,11 @@ static bool read_block(ctx * c, const GMARK_CSS_Rule * rule, block_mode mode, co
         break;
       case BLOCK_PROPERTIES:
       case BLOCK_KEYFRAME: {
-        if (!css_atrule_property_taken(mode == BLOCK_KEYFRAME ? "keyframes" : (c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN ? "page-margin" : at_name), d->name.data, d->name.length)) {
+        if (c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN && css_ascii_ieq(&d->name, "page-margin-safety")) {
+          /* the one descriptor of a margin at-rule: the "For" field of its definition "should also include the at-rules @top-left-corner, @top-left" and the others */
+          ok = read_descriptor(c, "page", d, true);
+        }
+        else if (!css_atrule_property_taken(mode == BLOCK_KEYFRAME ? "keyframes" : (c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN ? "page-margin" : at_name), d->name.data, d->name.length)) {
           ok = diag(c, GMARK_CSS_ATRULE_DIAG_NOT_ALLOWED, d->span, mode == BLOCK_KEYFRAME ? "Animations 1, 3.1: the animation properties are ignored in a keyframe" :
                                                                    c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN ? "Paged Media 3, 4.3: the margin at-rules can only contain page-margin properties (Appendix A)" :
                                                                    "Anchor Positioning 1, 6.4: @position-try only accepts the accepted @position-try properties");

@@ -563,7 +563,7 @@ void pipeline(const std::string & input, FaultAllocator & fa) {
       }
       for (const char * name : {"size", "marks", "bleed"}) {
         GMARK_CSS_Atrule_Descriptor d;
-        if (gmark_css_atrule_set_page_descriptor(set, &pc, name, std::strlen(name), &d) && (pn == 0 || d.property)) {
+        if (gmark_css_atrule_set_page_descriptor(set, &pc, nullptr, 0, name, std::strlen(name), &d) && (pn == 0 || d.property)) {
           fail("a page descriptor is given that no matching page rule has", name, input);
         }
       }

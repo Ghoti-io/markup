@@ -254,7 +254,11 @@ bool css_typed_is_descriptor(const GMARK_CSSOM_Decl * decl, const char * name, s
   }
   const css_rule * rule = decl_rule(decl);
   char at[64];
-  const char * kind = css_kind((GMARK_CSSOM_Rule_Kind)rule->kind)->name;
+  const bool margin = rule->kind == GMARK_CSSOM_RULE_PAGE_MARGIN; /* its one descriptor is of @page in the registry */
+  const char * kind = margin ? "page" : css_kind((GMARK_CSSOM_Rule_Kind)rule->kind)->name;
+  if (margin && length != 18) {
+    return false;
+  }
   const size_t kl = strlen(kind);
   if (kl + 2 > sizeof at) {
     return false;
@@ -268,6 +272,9 @@ bool css_typed_is_descriptor(const GMARK_CSSOM_Decl * decl, const char * name, s
   char lower[48];
   for (size_t i = 0; i < length; i++) {
     lower[i] = (char)(name[i] >= 'A' && name[i] <= 'Z' ? name[i] + 32 : name[i]);
+  }
+  if (margin && memcmp(lower, "page-margin-safety", length) != 0) {
+    return false;
   }
   const GMARK_CSS_Descriptor_Id did = gmark_css_registry_find_descriptor(id, lower, length);
   GMARK_CSS_Descriptor_Info info;

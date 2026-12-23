@@ -173,9 +173,9 @@ struct Cascade {
   }
 };
 
-std::string descriptor(const GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Page_Context & page, const char * name) {
+std::string descriptor(const GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Page_Context & page, const char * name, const char * margin = nullptr) {
   GMARK_CSS_Atrule_Descriptor d;
-  return gmark_css_atrule_set_page_descriptor(set, &page, name, std::strlen(name), &d) ? std::string(d.text.data, d.text.length) : std::string("-");
+  return gmark_css_atrule_set_page_descriptor(set, &page, margin, margin ? std::strlen(margin) : 0, name, std::strlen(name), &d) ? std::string(d.text.data, d.text.length) : std::string("-");
 }
 
 }  // namespace
@@ -506,6 +506,19 @@ TEST(CssomResourceRules, TheMarginBoxesCascadeOnTheirOwn) {
   EXPECT_EQ(Cascade(set, page_of(nullptr, true), "bottom-left").value("content"), "\"c\"");
   EXPECT_EQ(Cascade(set, page_of(), "bottom-left").value("content"), "-");
   EXPECT_EQ(Cascade(set, page_of(), nullptr).value("content"), "-") << "a margin box's declarations are not the page's";
+}
+
+TEST(CssomResourceRules, AMarginBoxHasTheDescriptorOfItsSafetyAlone) {
+  Dox w("@page { page-margin-safety: add; @top-left { page-margin-safety: clamp !important; size: a4 } @top-left { page-margin-safety: none } @top-right { page-margin-safety: 1px } }"
+        "@page :first { @TOP-LEFT { PAGE-MARGIN-SAFETY: add } @top-right { page-margin-safety: Clamp } }");
+  const GMARK_CSS_Atrule_Set * set = w.rules();
+  ASSERT_NE(set, nullptr);
+  EXPECT_EQ(descriptor(set, page_of(nullptr, true), "page-margin-safety"), "add") << "the page's own";
+  EXPECT_EQ(descriptor(set, page_of(), "page-margin-safety", "top-left"), "clamp");
+  EXPECT_EQ(descriptor(set, page_of(nullptr, true), "page-margin-safety", "Top-Left"), "clamp") << "!important";
+  EXPECT_EQ(descriptor(set, page_of(), "page-margin-safety", "top-right"), "-") << "an invalid value is dropped";
+  EXPECT_EQ(descriptor(set, page_of(nullptr, true), "page-margin-safety", "top-right"), "clamp");
+  EXPECT_EQ(descriptor(set, page_of(), "size", "top-left"), "-");
 }
 
 TEST(CssomResourceRules, RunningOutOfMemoryIsAStatusAndLeaksNothing) {

@@ -514,6 +514,20 @@ TEST(CssomSetters, APageBlockIsEditedThroughTheRule) {
   EXPECT_EQ(set_text(st.d, "margin-top: 1px; size: jis-b5 landscape;").o.kind, GMARK_CSSOM_UNCHANGED);
 }
 
+TEST(CssomSetters, AMarginBoxTakesTheDescriptorOfItsSafety) {
+  Doc doc;
+  Sheet s(doc, "@page { @top-left { color: red; page-margin-safety: add } }");
+  Rule box = path(s, {0, 0});
+  Decl st = style_of(box.r);
+  EXPECT_EQ(get(st.d, "page-margin-safety"), "add");
+  EXPECT_EQ(set(st.d, "page-margin-safety", "clamp").o.kind, GMARK_CSSOM_CHANGED);
+  EXPECT_EQ(set(st.d, "page-margin-safety", "1px").o.kind, GMARK_CSSOM_IGNORED_INVALID_VALUE);
+  EXPECT_EQ(get(st.d, "page-margin-safety"), "clamp");
+  set(st.d, "size", "a4");
+  EXPECT_EQ(get(st.d, "size"), "") << "the page's descriptors are not the box's";
+  EXPECT_EQ(css(box.r), "@top-left { color: red; page-margin-safety: clamp; }");
+}
+
 TEST(CssomSetters, APageTakesPagePropertiesOnly) {
   Doc doc;
   Sheet s(doc, "@page { margin-top: 10px; transform: scale(1); float: left; color: red; --x: 1 }");
