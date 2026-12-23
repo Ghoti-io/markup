@@ -232,6 +232,8 @@ typedef struct {
   bool has_root_scheme;              ///< Whether `root_scheme` is given. False (the default): the page's color scheme is the used scheme of the topmost style of the chain (the root).
   GMARK_CSS_Color_Scheme root_scheme; ///< For a subtree computed without its ancestors: the used color scheme of the page, which an element with `color-scheme: normal` (or none) uses
                                      ///< (Color Adjust 1: "the element color scheme is the same as the page color scheme"). Read only when `has_root_scheme`. A topmost style that declares a scheme of its own uses its own.
+  bool html_document;               ///< The elements are of an HTML document: `attr()` finds an attribute of an HTML element whatever the case its name is written in, as an attribute selector does. False
+                                    ///< (the default): names are compared as they are.
 } GMARK_CSS_Compute_Options;
 
 /** @brief The defaults, spelled out. */

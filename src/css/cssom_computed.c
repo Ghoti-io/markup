@@ -773,6 +773,7 @@ static GMARK_CSS_Status document_context(css_core * core, const GMARK_CSS_Size *
   GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
   co.allocator = &core->alloc;
   co.elements = core->config.element_interface;
+  co.html_document = core->has_match && core->match.html_document;
   /* the registrations of the document's `@property` rules (cssom_index.c keeps them current with the index; a read makes the index current before it asks for the context) */
   co.property_rules = core->props;
   co.function_rules = core->fns;

@@ -2703,6 +2703,16 @@ static int attr_read_args(css_sub * sub, size_t fi, const css_rope * r) {
   return result;
 }
 
+/** Whether an element of an HTML document is an HTML element: one whose namespace the table does not give is taken as one, as in a selector. */
+static bool element_is_html(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
+  static const char html[] = "http://www.w3.org/1999/xhtml";
+  GMARK_CSS_String ns = {NULL, 0};
+  if (!gmark_css_element_has(iface, GMARK_CSS_ELEMENT_CB_NAMESPACE_URI) || !iface->namespace_uri(iface->user, element, &ns) || !ns.data || !ns.length) {
+    return true;
+  }
+  return ns.length == sizeof html - 1 && memcmp(ns.data, html, ns.length) == 0;
+}
+
 static int step_attr(css_sub * sub, size_t fi) {
   int pre = fn_prelude(sub, fi);
   if (pre) {
@@ -2756,7 +2766,21 @@ static int step_attr(css_sub * sub, size_t fi) {
     GMARK_CSS_String nm = {f->u.n.name, f->u.n.name_len};
     GMARK_CSS_String value = {NULL, 0};
     bool found = false;
+    char * lowered = NULL;
+    if (!f->has_ns && sub->st->cc->options.html_document && element_is_html(iface, sub->st->element)) {
+      /* The names of an HTML element's attributes are ASCII lowercase in an HTML document (HTML, "Elements"), and so is the one asked for. */
+      if (!(lowered = gmark_allocator_malloc(&sub->alloc, nm.length + 1))) {
+        SUB_FAIL(sub, GMARK_CSS_E_OOM);
+        return STEP_ERROR;
+      }
+      for (size_t i = 0; i < nm.length; i++) {
+        lowered[i] = nm.data[i] >= 'A' && nm.data[i] <= 'Z' ? (char)(nm.data[i] + 32) : nm.data[i];
+      }
+      lowered[nm.length] = '\0';
+      nm.data = lowered;
+    }
     st = gmark_css_element_get_attribute(iface, sub->st->element, f->has_ns ? &ns : NULL, &nm, &value, &found, NULL);
+    gmark_allocator_free(&sub->alloc, lowered);
     if (st != GMARK_CSS_OK) {
       SUB_FAIL(sub, st);
       return STEP_ERROR;

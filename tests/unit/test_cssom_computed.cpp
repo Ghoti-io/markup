@@ -1071,6 +1071,19 @@ TEST(CssomComputed, ARegisteredUrlPropertyGivenAnAttrTaintedValueIsItsInitialVal
   EXPECT_EQ(m.value("#c", "--r"), "url(\"https://x.test/404.png\")") << "an unregistered custom property is not a url context";
 }
 
+/* The names of an HTML element's attributes are lowercase in an HTML document, whatever case they are written in, so attr() finds one whatever case it names it in, as an attribute
+ * selector does; only ASCII letters have a case there. */
+TEST(CssomComputed, AttrNamesAnAttributeOfAnHtmlElementInAnyCase) {
+  Cs m("<!DOCTYPE html><html><head><style>"
+       "#a{color:attr(DaTa-C type(<color>), red)} #b{color:attr(C\xC3\x98 type(<color>), green)} #c{color:attr(C\xC3\x98 type(<color>), red)}"
+       "svg{color:attr(viewbox type(<color>), green)}"
+       "</style></head><body><div id=a data-C=green></div><div id=b c\xC3\xB8=red></div><div id=c C\xC3\x98=green></div><svg id=s viewBox=red></svg></body></html>");
+  EXPECT_EQ(m.value("#a", "color"), "rgb(0, 128, 0)");
+  EXPECT_EQ(m.value("#b", "color"), "rgb(0, 128, 0)");
+  EXPECT_EQ(m.value("#c", "color"), "rgb(0, 128, 0)");
+  EXPECT_EQ(m.value("#s", "color"), "rgb(0, 128, 0)") << "an SVG element's names keep their case";
+}
+
 /* Display 3, 2.7: the children of a grid or flex container are blockified, and an element with `display: contents` generates no box, so what it has as children are the container's
  * items (the Display pages display-contents-blockify-dynamic.html and display-contents-computed-style.html; Chromium 156.0.8078.47 and Firefox 158.0.1 agree on all of this): the
  * grandchild of a grid whose child is `display: contents` is blockified, through any number of them, a `contents` itself stays `contents` (under a grid, a float, absolutely positioned),
