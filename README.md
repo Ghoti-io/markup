@@ -1,40 +1,113 @@
 # Ghoti.io Markup
 
-The document model, in C: CSS with its object model and Typed OM, HTML, XML,
-the tree HTML and XML both build, the Web Animations model, and the Encoding
-Standard that decodes and encodes their bytes. The parsers and engines have
-stated limits, and what a call allocates for the caller goes through the
-allocator it was given.
+Read, query, change and write HTML and XML from C, and work out what CSS says
+about them. Markup parses HTML the way browsers do, builds a tree you can search
+with CSS selectors, and computes the style of each element. It can also clean
+up HTML that came from a stranger.
 
-## Modules
+It does not draw anything or run scripts. For drawing pages, see
+[Ghoti.io Layout](https://github.com/Ghoti-io/layout).
 
-- **CSS** (`<ghoti.io/markup/css.h>`). CSS Syntax Level 3 from bytes or text;
-  the values and units of Values 4 and 5 with the Value Definition Syntax; the
-  property registry generated from the W3C's `webref` data; selectors and their
-  matching; style sheets with layers, `@scope`, nesting and the conditional
-  rules; the cascade, computed values and the style of an element; custom
-  properties, `@property`, custom functions and mixins; transitions and
-  animations; the CSS Object Model and the Typed OM. Each draft is pinned.
-- **HTML** (`<ghoti.io/markup/html.h>`). The WHATWG HTML Standard's parsing -
-  encoding sniffing, tokenization, tree construction, fragments, incremental
-  input - its serializer, and a sanitizer.
-- **XML** (`<ghoti.io/markup/xml.h>`). XML 1.0 (Fifth Edition) and 1.1 with
-  Namespaces, a tree parser and an event parser, DTDs (off by default; read
-  through a resolver the caller allows), validation and a writer.
-- **Tree** (`<ghoti.io/markup/tree.h>`). The document model HTML and XML share:
-  nodes, attributes and namespaces, the DOM Standard's validity checks,
-  escaping, and selector queries.
-- **Animation** (`<ghoti.io/markup/animation.h>`). Web Animations as a model
-  with an explicit clock: timing, the Animation state machine, keyframe effects,
-  scroll and view timelines, and the CSS animations and transitions of an
-  element.
-- **Encoding** (`<ghoti.io/markup/encoding.h>`). The WHATWG Encoding Standard:
-  every encoding it names, decoding and encoding, streaming, the error modes.
+It is written in C17, works from C++, and is part of the
+[Ghoti.io suite](https://github.com/Ghoti-io/suite). For JSON, CSV, YAML, TOML
+and INI, see [Ghoti.io Text](https://github.com/Ghoti-io/text).
 
-`documentation/formats/formats.md` lists, per module, the specification and
-version implemented and the page that says where the module stops.
+**Contents:** [A first look](#a-first-look) · [Get it](#get-it) · [What's in the box](#whats-in-the-box) · [More examples](#more-examples) · [Good to know](#good-to-know) · [Learn more](#learn-more) · [Platforms](#platforms-and-status) · [Working on Markup](#working-on-markup)
 
-## Example
+## A first look
+
+This program, `links.c`, prints where every link in a page goes:
+
+```c
+#include <ghoti.io/markup/html.h>
+#include <ghoti.io/markup/tree.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+  const char * page = "<!DOCTYPE html><title>Links</title>"
+                      "<p>See <a href='/docs'>the docs</a>"
+                      "<p>or <a href='https://example.com/'>the site</a>.";
+
+  GMARK_Tree_Document * doc = NULL;
+  GMARK_HTML_Status status =
+      gmark_html_parse(page, strlen(page), NULL, &doc, NULL);
+  if (status != GMARK_HTML_OK) {
+    fprintf(stderr, "not parsed: %s\n", gmark_html_status_string(status));
+    return 1;
+  }
+
+  // Selectors are given with their length: "a[href]" is 7 bytes.
+  GMARK_Tree_Node ** links = NULL;
+  size_t count = 0;
+  if (gmark_tree_query_selector_all(gmark_tree_document_root(doc), "a[href]", 7,
+          NULL, &links, &count, NULL) == GMARK_TREE_OK) {
+    for (size_t i = 0; i < count; i++) {
+      GMARK_Tree_Attribute href;
+      if (gmark_tree_element_get_attribute(links[i], NULL, "href", &href)) {
+        printf("%.*s\n", (int)href.value_length, href.value);
+      }
+    }
+    gmark_tree_query_free(NULL, links);
+  }
+
+  gmark_tree_document_free(doc);
+  return 0;
+}
+```
+
+It prints:
+
+```
+/docs
+https://example.com/
+```
+
+## Get it
+
+Markup comes with the Ghoti.io suite. Follow the
+[suite's instructions](https://github.com/Ghoti-io/suite) to build and install
+the libraries, then compile your program with:
+
+```bash
+cc -o links links.c $(pkg-config --cflags --libs ghoti.io-markup-0)
+```
+
+The suite's "Use a library in your program" section covers the setup this
+command needs.
+
+## What's in the box
+
+| Part | Header | What it does |
+| --- | --- | --- |
+| HTML | [`html.h`](include/ghoti.io/markup/html.h) | Reads whole pages, fragments (like `innerHTML`) and input that arrives in pieces. Writes HTML, and cleans untrusted HTML. |
+| XML | [`xml.h`](include/ghoti.io/markup/xml.h) | Reads XML 1.0 and 1.1 with namespaces, as a tree or as a stream of events. Writes XML and XHTML. DTDs are an option. |
+| Tree | [`tree.h`](include/ghoti.io/markup/tree.h) | The document that HTML and XML both produce: walk it, search it, change it, or build one yourself. |
+| CSS | [`css.h`](include/ghoti.io/markup/css.h) | Reads style sheets, matches selectors, runs the cascade, and computes styles. Includes the CSS Object Model that scripts use. |
+| Animation | [`animation.h`](include/ghoti.io/markup/animation.h) | Web Animations, CSS animations and transitions. You supply the clock. |
+| Encoding | [`encoding.h`](include/ghoti.io/markup/encoding.h) | Converts text between UTF-8 and the encodings used on the web, such as Shift_JIS and windows-1252. |
+
+Or include [`markup.h`](include/ghoti.io/markup/markup.h) for all of them.
+
+### Common tasks
+
+| I want to... | Start with |
+| --- | --- |
+| Read an HTML file | `gmark_html_parse_file()` |
+| Read HTML that arrives in pieces | `gmark_html_parser_new()` |
+| Make untrusted HTML safe to put in a page | `gmark_html_sanitize_buffer()` |
+| Turn a tree back into HTML | `gmark_html_serialize_buffer()` |
+| Read an XML file into a tree | `gmark_xml_parse_file()` |
+| Read XML without building a tree | `gmark_xml_stream_new()` (it calls you) or `gmark_xml_reader_new()` (you call it) |
+| Save a tree as XML | `gmark_xml_write_file()` |
+| Find elements with a CSS selector | `gmark_tree_query_selector()`, `gmark_tree_query_selector_all()` |
+| Read the text inside an element | `gmark_tree_node_text_content()` |
+| Look up an element's computed style | `gmark_cssom_computed_style()` |
+| Decode text in an old encoding | `gmark_encoding_for_label()`, then `gmark_encoding_decode_buffer()` |
+
+## More examples
+
+### Clean up untrusted HTML
 
 ```c
 #include <ghoti.io/markup/html.h>
@@ -42,148 +115,169 @@ version implemented and the page that says where the module stops.
 #include <string.h>
 
 int main(void) {
-  const char * text = "<!DOCTYPE html><title>Hi</title><p class=a>one<p>two</b>";
-  GMARK_Tree_Document * doc = NULL;
-  GMARK_HTML_Result result;
+  const char * comment = "<p onclick='steal()'>Hello <b>there</b>"
+                         "<script>steal()</script>"
+                         "<a href='javascript:steal()'>click me</a>";
 
-  if (gmark_html_parse(text, strlen(text), NULL, &doc, &result) != GMARK_HTML_OK) {
-    fprintf(stderr, "not parsed: %s\n", result.message);
-    gmark_html_result_free(&result);
+  char * safe = NULL;
+  size_t length = 0;
+  GMARK_HTML_Status status = gmark_html_sanitize_buffer(
+      comment, strlen(comment), NULL, &safe, &length, NULL);
+  if (status != GMARK_HTML_OK) {
+    fprintf(stderr, "not cleaned: %s\n", gmark_html_status_string(status));
     return 1;
   }
-  printf("%zu parse errors, read as %s\n",
-      gmark_html_result_error_count(&result), result.encoding);
 
-  /* The title is the text of the first element of that name. */
-  const GMARK_Tree_Node * root = gmark_tree_document_root(doc);
-  for (const GMARK_Tree_Node * n = gmark_tree_node_next_in_order(root, root, false); n;
-       n = gmark_tree_node_next_in_order(root, n, false)) {
-    if (gmark_tree_node_kind(n) == GMARK_TREE_KIND_ELEMENT
-        && gmark_tree_element_is(n, GMARK_TREE_NS_HTML, "title")) {
-      char * title = NULL;
-      if (gmark_tree_node_text_content(n, NULL, &title, NULL) == GMARK_TREE_OK) {
-        printf("title: %s\n", title);
-        gmark_tree_string_free(NULL, title);
-      }
-      break;
-    }
+  printf("%.*s\n", (int)length, safe);
+  gmark_html_sanitize_buffer_free(safe);
+  return 0;
+}
+```
+
+It prints:
+
+```html
+<p>Hello <b>there</b><a>click me</a></p>
+```
+
+The result is meant for one place only: the body of an HTML page. It is not
+meant for use inside an attribute, a script or a style sheet. The
+[HTML guide](documentation/formats/html.md) lists what is kept.
+
+### Read an XML file
+
+Given this `books.xml`:
+
+```xml
+<library>
+  <book id="b1"><title>Dune</title></book>
+  <book id="b2"><title>Emma</title></book>
+</library>
+```
+
+```c
+#include <ghoti.io/markup/tree.h>
+#include <ghoti.io/markup/xml.h>
+#include <stdio.h>
+
+static bool print_title(void * user, const GMARK_Tree_Node * title) {
+  (void)user;
+  char * text = NULL;
+  if (gmark_tree_node_text_content(title, NULL, &text, NULL)
+      == GMARK_TREE_OK) {
+    printf("%s\n", text);
+    gmark_tree_string_free(NULL, text);
+  }
+  return true;  // Keep going.
+}
+
+int main(void) {
+  GMARK_Tree_Document * doc = NULL;
+  GMARK_XML_Error err = {0};
+  if (gmark_xml_parse_file("books.xml", NULL, &doc, &err) != GMARK_XML_OK) {
+    fprintf(stderr, "books.xml:%zu:%zu: %s\n", err.line, err.column,
+        err.message);
+    return 1;
   }
 
-  gmark_html_result_free(&result);   /* the result and the document are separate */
+  gmark_tree_query_selector_each(gmark_tree_document_root(doc), "book > title",
+      12, NULL, print_title, NULL, NULL);
+
   gmark_tree_document_free(doc);
   return 0;
 }
 ```
 
-The same program is `tests/doc-snippets/html/quick-start.c`, which the tests
-compile and run, so the example cannot drift from the library.
+It prints `Dune` and `Emma`.
 
-## Compile and link
+Each guide under [Learn more](#learn-more) has further programs, and
+[`examples/`](examples/README.md) has a longer one for XML with a DTD.
 
-Once the library is installed, pkg-config carries the include path, the
-library and its dependencies:
+## Good to know
 
-```bash
-cc -o show show.c $(pkg-config --cflags --libs ghoti.io-markup-0)
-```
+- **HTML never has a syntax error.** Like a browser, the parser makes a tree out
+  of anything. The mistakes it noticed are listed in the `GMARK_HTML_Result`, if
+  you pass one. XML is the opposite: one mistake and there is no tree.
+- **Start a result at zero, and free it.** Set a `GMARK_HTML_Result` to
+  zero before its first use and call `gmark_html_result_free()` before using it
+  again. It is separate from the document, which you free on its own.
+- **The document owns its nodes.** Nodes and attribute values are valid until you
+  change or free the document. Strings you are handed to keep, such as text
+  content, have their own free function.
+- **Parsing does not make HTML safe.** Only the sanitizer does that, and changing
+  its result means cleaning it again.
+- **Everything has a limit.** `NULL` options, or a zero in a field, mean the
+  defaults: 64 MiB of input, and 512 open elements for HTML or 256 levels for XML.
+  Going over is an error, never a cut-off document.
+- **Nothing is fetched.** The library does not load linked style sheets, images
+  or scripts. XML ignores DTDs unless you turn them on, and reads external
+  ones only through a function you supply.
+- **Threads.** Use a document from one thread at a time. Separate documents can
+  be used in parallel. A compiled style sheet and a CSS property registry can be shared.
 
-The module name ends in the major version, `-0` for this release, so two
-majors can be installed side by side.
+## Learn more
 
-## Building the library
-
-The library is C17; its tests are C++20 and use GoogleTest. Its dependencies
-are found through pkg-config and in no other way, and a dependency pkg-config
-cannot find is a hard error naming the fix:
-
-- [cutil](https://github.com/Ghoti-io/cutil) - the allocator, the file module,
-  the atomics and the mutex.
-- [unicode](https://github.com/Ghoti-io/unicode) - case folding and character
-  properties for CSS.
-- [security](https://github.com/Ghoti-io/security) - SHA-256, for the
-  fingerprint of an external DTD snapshot and the digests of the CSS dumps.
-- [math](https://github.com/Ghoti-io/math) - CSS numbers, read and written
-  without the host's locale or rounding mode, and the color, unit and
-  animation arithmetic, the same bits on every target.
-
-The tests also need [text](https://github.com/Ghoti-io/text), whose JSON and
-CSV readers some of them use to read the standards' own data. The library does
-not link it, and `make` and `make install` build without it.
-
-```bash
-make PREFIX=/path/to/prefix
-make test PREFIX=/path/to/prefix
-make install PREFIX=/path/to/prefix
-```
-
-`PREFIX` is where the dependencies are looked up and where `install` puts the
-library. `make test` runs every test program and the gates that need no network
-and no container (`TEST_GATES` in the Makefile names them); several of the gates
-read pinned third-party data that a clone does not carry, and fail, naming the
-script that fetches it, until `tools/*/fetch.sh` has run. `make help` lists the
-other targets. The ones that reach outside this repository:
-
-| Target | What it does |
+| Part | Guide |
 | --- | --- |
-| `make conformance-all` | XML, the HTML tokenizer, tree builder, encoding choice and serializer, and CSS Syntax against their pinned suites |
-| `make conformance-xml` | XML against the W3C XML Conformance Test Suite |
-| `make check-xml-oracle` | The XML parser against libxml2 and expat, every disagreement listed, and the gate shown to fail |
-| `make conformance-html-tree` | The HTML tree builder, and the public HTML API over it, against the web-platform-tests tree-construction vectors |
-| `make conformance-html-serializer` | The HTML serializer against html5lib-tests' serializer vectors and the round trip of the tree-construction vectors |
-| `make check-html-oracle` | The XHTML write mode, the HTML tokenizer and the HTML tree builder against html5lib and parse5 |
-| `make check-html-quadratic` | The quadratic-nesting suite: the work counters of every listed shape held to a ratio bound at n, 4n and 16n |
-| `make conformance-css-syntax` | CSS Syntax against the pinned css-parsing-tests and the WPT `css/css-syntax` tables |
-| `make conformance-css-values`, `-property`, `-variables`, `-mixins`, `-computed`, `-selectors`, `-selector-queries`, `-conditions`, `-atrules`, `-cssom` | The CSS layers against the pinned web-platform-tests pages, every failure listed with its reason, each gate shown to fail |
-| `make check-css-oracle` | CSS Syntax against tinycss2, cssparser and csstree in pinned containers |
-| `make check-css-property-oracle`, `check-css-style-oracle`, `check-css-forced-oracle` (forced colors mode, Chromium only), `check-css-sheet-oracle`, `check-css-cssom-oracle` | The CSS layers against Chromium and Firefox in a pinned container |
-| `make check-encoding-oracle` | The Encoding module against the standard's own `encoding/` suite and against Node's and CPython's codecs |
-| `make check-css-script-plants`, `check-html-quadratic-plants`, `check-*-fuzz-plants` | Defects planted in a copy of the library, each shown to fail the gate meant to see it |
-| `make fuzz` | Build and run every fuzzer for `FUZZ_TIME` seconds |
-| `make docs` | The Doxygen manual, into `./docs` |
+| HTML | [HTML](documentation/formats/html.md) |
+| XML | [XML](documentation/formats/xml.md) |
+| Tree | [Tree](documentation/formats/tree.md) |
+| CSS | [Syntax](documentation/formats/css.md), [selectors](documentation/formats/css-selectors.md), [style sheets](documentation/formats/css-sheets.md), [the cascade](documentation/formats/css-cascade.md), [computed style](documentation/formats/css-style.md), [the object model](documentation/formats/css-cssom.md) |
+| Animation | [Web Animations](documentation/formats/web-animations.md) |
+| Encoding | [Encoding](documentation/formats/encoding.md) |
 
-Some of the CSS gates take hours (`conformance-css-cssom` and
-`check-css-script-plants` above all); the Makefile says what each costs.
+[Formats](documentation/formats/formats.md) lists every guide, the standard and
+version each part follows, and where each stops. For the full reference, run
+`make docs` and open `docs/html/index.html`.
 
-## The API
+## Platforms and status
 
-Everything is prefixed `gmark_` / `GMARK_`, and each module's functions carry
-its name: `gmark_css_*`, `gmark_cssom_*`, `gmark_typed_*`, `gmark_html_*`,
-`gmark_xml_*`, `gmark_tree_*`, `gmark_anim_*`, `gmark_encoding_*`. Each module
-has an umbrella header, and `<ghoti.io/markup/markup.h>` includes them all.
+Markup has not had its first release, so its API can still change.
 
-**Allocation.** Pass a `GMARK_Allocator` (cutil's `GCU_Allocator` under this
-library's name) or `NULL` for the default. What a call allocates for the caller
-goes through the allocator it was given and is released by the matching
-`_free`.
+| Platform | State |
+| --- | --- |
+| Linux | The main platform, tested with every change |
+| Windows | Built with MinGW and tested under Wine, less often than Linux |
+| macOS | Has build support, but it has not been tried |
 
-**Limits.** Every parser and every engine caps what it counts - nesting, sizes,
-the work a document can make it do - with a default, and a limit that is met is
-an error that says which, never a truncation.
+## Working on Markup
 
-**Threads.** A library object is used from one thread at a time unless its
-header says otherwise. The headers that say otherwise (a parsed style sheet,
-the property registry, a sheet's snapshot) say exactly what may be shared, and the
-`*_threads` test programs hold them to it under ThreadSanitizer
-(`make test-tsan`, which needs a cutil built with ThreadSanitizer, and
-`make check-tsan-plants`, which shows the gate report a race planted in the
-library).
+Markup needs [CUtil](https://github.com/Ghoti-io/cutil) (memory, files and
+threads), [Unicode](https://github.com/Ghoti-io/unicode) (letter case and
+character properties), [Security](https://github.com/Ghoti-io/security)
+(SHA-256 fingerprints) and [Math](https://github.com/Ghoti-io/math) (numbers
+that come out the same on every machine). The suite installs them for you. The
+tests also need [Text](https://github.com/Ghoti-io/text) and
+[GoogleTest](https://github.com/google/googletest), and the fuzzers need Clang.
 
-`GMARK_Result` and `gmark_result_string()` are the suite's shared result
-vocabulary; each module returns its own status type, which its header
-documents.
+From the directory that holds `suite/` and `libs/`, after a local install:
 
-## Documentation
+```bash
+export PKG_CONFIG_PATH="$PWD/.local/share/pkgconfig"
+make -C libs/markup test PREFIX="$PWD/.local"
+```
 
-The manual is `make docs`. `documentation/formats/` holds a page per module,
-the authority for what a given input does; the headers document every call.
+Some tests read published test files that are not in the repository. If one is
+missing, the test fails and names the `tools/*/fetch.sh` script that downloads it.
 
-## Status
+| Command | What it does |
+| --- | --- |
+| `make test` | Runs the tests |
+| `make test-asan` | Runs them with memory and undefined-behavior checks |
+| `make test-tsan` | Runs them with a data-race checker (needs a CUtil built the same way) |
+| `make conformance-all` | Runs the HTML, XML and CSS syntax parsers against published test suites |
+| `make check-html-oracle` | Compares the HTML parser with html5lib and parse5 (needs containers) |
+| `make check-css-style-oracle` | Compares computed styles with Chromium and Firefox (needs containers) |
+| `make fuzz` | Builds and runs the fuzzers |
+| `make help` | Lists everything else |
 
-Version 0.0.0, before the suite's first release, so nothing here is a stable
-interface yet. Linux is the platform it is built and tested on; the Windows
-sources are compiled by a cross build (`make check-windows-cross`) and the
-macOS branch of the Makefile has not been run.
+A few of the CSS checks take hours. The Makefile says which.
 
 ## License
 
-LGPL-3.0-only. See [COPYING.LESSER](COPYING.LESSER) and [COPYING](COPYING).
+LGPL-3.0-only. See [COPYING.LESSER](COPYING.LESSER) for the license, and
+[COPYING](COPYING) for the GPL text it is written as additional permissions
+on top of.
+
+Contributions are not being accepted at this time; see
+[CONTRIBUTING.md](CONTRIBUTING.md) for what is useful instead.
