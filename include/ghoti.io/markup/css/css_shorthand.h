@@ -208,6 +208,7 @@ typedef struct {
   uint32_t context;                    ///< The tree scope whose names the declaration refers to (`@function`; GMARK_CSS_Cascade_Entry::names_context): the context of the rule's sheet, 0 for the document's and for a declaration that never came from a cascade.
   bool opaque;                         ///< A declaration the library cannot judge (gmark_css_block_set_opaque()): `outcome` and `set` mean nothing, `raw` is its value, and `property` may be a shorthand.
   GMARK_CSS_String raw;                ///< For an opaque declaration, its value as it was written (trimmed, owned by the block); else empty.
+  const char * base_url;               ///< The base URL a relative `url()` of the declaration is resolved against (GMARK_CSS_Cascade_Entry::base_url), or NULL for the environment's.
 } GMARK_CSS_Declaration_Item;
 
 /**

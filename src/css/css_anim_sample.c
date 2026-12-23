@@ -46,6 +46,7 @@
 #include "css_cq_unit.h"
 #include "css_anim_internal.h"
 #include "css_cascade_internal.h"
+#include "css_counter_style_internal.h"
 #include "css_compute_internal.h"
 #include "css_creg.h"
 #include "css_pseudo_apply.h"
@@ -80,6 +81,7 @@ typedef struct {
 typedef struct {
   GMARK_CSS_Anim_Effect effect;
   const GMARK_CSS_Keyframes * kf;
+  const char * kf_base;              ///< The base URL of its sheet, or NULL.
   uint32_t kf_context;               ///< The tree scope whose `@keyframes` rule `kf` is: what its declarations refer to by name (a `--f()` in a keyframe is that tree scope's function).
   GMARK_CSS_Anim_Timing timing;
   int * cover;                       ///< By frame and key: the declaration of the frame that sets the key (the last one wins), -1 for none.
@@ -739,6 +741,9 @@ static GMARK_CSS_Status frame_style(sampler * s, entry * e, size_t f, const GMAR
     }
     else {
       st = add_declaration(s, b, p->name.data, p->name.length, p->text.data, p->text.length, &outcome);
+    }
+    for (size_t at = mark; st == GMARK_CSS_OK && e->kf_base && at < css_block_mark(b); at++) {
+      st = css_block_set_base(b, at, e->kf_base);
     }
     css_block_set_context_since(b, mark, e->kf_context);   /* the declarations of a keyframe refer to the names of the tree scope of the `@keyframes` rule */
     css_block_mark_assumed_since(b, mark, (uint16_t)p->assumed);   /* a computed value copied into script's keyframes keeps what it rested on */
@@ -1929,7 +1934,8 @@ static GMARK_CSS_Status run_probe(sampler * s, GMARK_CSS_Keyframes_Probe * pr, c
     have = gmark_css_anim_list_at(list, i, &ef) && ef.index == pr->index;
   }
   uint32_t kf_context = 0;
-  const GMARK_CSS_Keyframes * kf = have ? gmark_css_atrule_set_keyframes_in(rules, ef.name.data, ef.name.length, &kf_context) : NULL;
+  const char * kf_base = NULL;
+  const GMARK_CSS_Keyframes * kf = have ? css_atrule_set_keyframes_from(rules, ef.name.data, ef.name.length, &kf_context, &kf_base) : NULL;
   if (!kf) {
     return GMARK_CSS_OK;
   }
@@ -1938,6 +1944,7 @@ static GMARK_CSS_Status run_probe(sampler * s, GMARK_CSS_Keyframes_Probe * pr, c
   e.effect = ef;
   e.kf = kf;
   e.kf_context = kf_context;
+  e.kf_base = kf_base;
   /* the timeline the effect is on, where it has one, for the offsets of the keyframes that are attached to its named ranges */
   placer pl;
   memset(&pl, 0, sizeof pl);
@@ -2203,7 +2210,8 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
     GMARK_CSS_Anim_Effect ef;
     gmark_css_anim_list_at(list, i, &ef);
     uint32_t kf_context = 0;
-    const GMARK_CSS_Keyframes * kf = gmark_css_atrule_set_keyframes_in(kfs, ef.name.data, ef.name.length, &kf_context);
+    const char * kf_base = NULL;
+    const GMARK_CSS_Keyframes * kf = css_atrule_set_keyframes_from(kfs, ef.name.data, ef.name.length, &kf_context, &kf_base);
     if (!kf || (!ef.timeline_auto && ef.timeline_kind != GMARK_CSS_ANIM_TIMELINE_NONE && !an->progress)) {
       continue;   /* an effect on a progress-based timeline needs the caller's measure of it */
     }
@@ -2274,6 +2282,7 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
     e->effect = ef;
     e->kf = kf;
     e->kf_context = kf_context;
+    e->kf_base = kf_base;
     e->sort_class = 2;
     e->sort_index = 2 * ef.index + 1;
     gmark_css_anim_timing(&ef, ms, &e->timing);

@@ -1657,6 +1657,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       k.declaration_id = d->id;
       k.span = d->span;
       k.presentational_hint = pl->hint;
+      k.base_url = pl->sheet->base_url;
       GMARK_CSS_Cascade_Result cr;
       memset(&cr, 0, sizeof cr);
       st = d->custom ? gmark_css_candidates_add_custom(set, &k, d->name, d->name_len, &d->pv, &cr) : gmark_css_candidates_add(set, &k, &d->pv, &cr);

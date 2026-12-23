@@ -557,7 +557,7 @@ simplified (Values 5, 9.4.1: `element-scoped ua-width-1` for the key of the firs
 | Class | What it does |
 |---|---|
 | identity | the computed value is the specified value |
-| by type | each value type computes as Values 4 says: absolute lengths to `px`, font-relative lengths against the element's computed `font-size` (`rem` against the root's), viewport lengths against the environment, angles to `deg`, times to `s`, frequencies to `Hz`, resolutions to `dppx`; percentages kept; math functions simplified and clamped to their slot; `light-dark()` resolved from the color scheme; `currentcolor` kept; relative URLs resolved against the base URL; lists item by item |
+| by type | each value type computes as Values 4 says: absolute lengths to `px`, font-relative lengths against the element's computed `font-size` (`rem` against the root's), viewport lengths against the environment, angles to `deg`, times to `s`, frequencies to `Hz`, resolutions to `dppx`; percentages kept; math functions simplified and clamped to their slot; `light-dark()` resolved from the color scheme; `currentcolor` kept; relative URLs resolved against the base URL of the style sheet the declaration is in, or the environment's where the sheet has none; lists item by item |
 | algorithm | the property's own: `font-size` keywords, `larger` and `smaller`, `bolder` and `lighter`, `line-height`, border and rule widths (keywords to px, snapped to device pixels), blockification of `display`, `content`, `text-decoration` and the others the specification writes as prose |
 | unimplemented | `GMARK_CSS_E_UNSUPPORTED` naming the property when a declaration needs it computed |
 

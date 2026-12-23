@@ -183,6 +183,7 @@ struct GMARK_CSS_Sheet {
   GMARK_CSS_Namespace * ns;
   size_t nns;
   const char * default_ns;
+  const char * base_url;                ///< GMARK_CSS_Sheet_Options::base_url, in `arena`; NULL for none.
   css_priv_reg * pregs;                 ///< The registrations of the private properties of its style rules (the strings are in `arena`).
   size_t npregs;
   GMARK_CSS_Sheet_Diagnostic * diags;

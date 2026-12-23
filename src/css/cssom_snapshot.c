@@ -1010,9 +1010,16 @@ static GMARK_CSS_Status atrule_layer(void * user, GMARK_CSS_Layer_Id parent, con
   return css_atrule_set_import_layer(*r->set, parent, name, length, out, valid);
 }
 
+/// The base URL of the sheet whose rules come next.
+static GMARK_CSS_Status atrule_sheet(void * user, const css_sheet * sheet) {
+  atrule_reader * r = user;
+  const GMARK_CSS_Status st = atrule_set(r);
+  return st != GMARK_CSS_OK ? st : gmark_css_atrule_set_set_base_url(*r->set, sheet->base_url);
+}
+
 GMARK_CSS_Status css_sheet_collect_keyframes(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
   atrule_reader r = {core, context, WANT_KEYFRAMES, set, GMARK_CSS_ORIGIN_AUTHOR};
-  const sheet_reader rd = {core, can_hold_keyframes, &r, add_atrules, atrule_layer, NULL, NULL};
+  const sheet_reader rd = {core, can_hold_keyframes, &r, add_atrules, atrule_layer, NULL, atrule_sheet};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
@@ -1046,20 +1053,13 @@ static bool can_hold_resource(const css_rule * r) {
   }
 }
 
-/// The base URL of the sheet whose rules come next.
-static GMARK_CSS_Status resource_sheet(void * user, const css_sheet * sheet) {
-  atrule_reader * r = user;
-  const GMARK_CSS_Status st = atrule_set(r);
-  return st != GMARK_CSS_OK ? st : gmark_css_atrule_set_set_base_url(*r->set, sheet->base_url);
-}
-
 GMARK_CSS_Status css_sheet_collect_resources(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set) {
   atrule_reader r = {core, context, WANT_RESOURCES, set, GMARK_CSS_ORIGIN_AUTHOR};
-  const sheet_reader rd = {core, can_hold_resource, &r, add_atrules, atrule_layer, NULL, resource_sheet};
+  const sheet_reader rd = {core, can_hold_resource, &r, add_atrules, atrule_layer, NULL, atrule_sheet};
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
-/// The `@keyframes`, the `@counter-style` or the resource rules of a compiled sheet, into the document's own set. A compiled sheet has no base URL.
+/// The `@keyframes`, the `@counter-style` or the resource rules of a compiled sheet, into the document's own set, with no base URL.
 static GMARK_CSS_Status compiled_atrules(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, atrule_want want, GMARK_CSS_Atrule_Set ** set) {
   atrule_reader r = {core, 0, want, set, origin};
   const sheet_reader rd = {core, NULL, &r, add_atrules, atrule_layer, NULL, NULL};
@@ -1159,6 +1159,7 @@ static GMARK_CSS_Status snapshot(css_sheet * sheet, size_t levels, GMARK_CSS_She
   }
   GMARK_CSS_Sheet_Options o = gmark_css_sheet_options_default();
   o.allocator = &core->alloc;
+  o.base_url = sheet->base_url;
   o.import = import_thunk;
   o.import_user = &c;
   mixin_source ms;

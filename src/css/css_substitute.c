@@ -371,6 +371,7 @@ typedef struct {
   slot_t res[3];
   size_t entry;                             ///< PROP: the entry of the property.
   uint32_t context;                         ///< The tree scope whose names the frame's source refers to: the declaration's (an element's custom property), the function's (a function's scope), or the frame that started this one's.
+  const char * base_url;                    ///< PROP: the base URL of the declaration (GMARK_CSS_Declaration_Item::base_url), owned by the block.
   size_t branch;                            ///< IF: the branch being looked at.
   /* the result */
   css_rope * out;
@@ -4575,6 +4576,7 @@ static int step_prop(css_sub * sub, size_t fi) {
         return STEP_ERROR;
       }
       f->context = it.context;
+      f->base_url = it.base_url;
       const css_ereg * reg = entry_reg(sub, e);
       if (it.outcome == GMARK_CSS_PROP_RESULT_WIDE) {
         const GMARK_CSS_Custom_Value * v = NULL;
@@ -4723,7 +4725,10 @@ static int prop_finish(css_sub * sub, size_t fi) {
       }
       else {
         bool cycle = false;
+        const char * const reader_base = sub->st->base_url;
+        sub->st->base_url = sub->frames[fi].base_url;   /* a registered `<url>` is resolved where it is declared, not where it is used */
         status = compute_typed(sub, reg->creg, text, len, tainted, &final, &cycle);
+        sub->st->base_url = reader_base;
         gmark_allocator_free(&sub->alloc, text);
         if (status != GMARK_CSS_OK) {
           SUB_FAIL(sub, status);

@@ -2434,7 +2434,9 @@ static GMARK_CSS_Status compute_from_source(css_state * st, GMARK_CSS_Property_I
   }
   /* another property computed on the way (an `em` reads font-size) sets its own and gives it back */
   const uint32_t outer = st->decl_context;
+  const char * const outer_base = st->base_url;
   st->decl_context = it.context;
+  st->base_url = it.base_url;
   st->assumed |= css_block_item_assumed(st->block, src.index);   /* a sampled value of an animation or a transition */
   if (id == st->cc->pid[CSS_P_ANIMATION_NAME]) {
     st->style->animation_context = it.context;   /* "the names of @keyframes are tree-scoped": the reference is the tree scope of the declaration that names the animation */
@@ -2443,6 +2445,7 @@ static GMARK_CSS_Status compute_from_source(css_state * st, GMARK_CSS_Property_I
   if (css_block_item_computed(st->block, src.index)) {
     *out = gmark_css_value_set_retain(it.set);
     st->decl_context = outer;
+    st->base_url = outer_base;
     return context_record(st, id, out, it.context);
   }
   switch (it.outcome) {
@@ -2457,6 +2460,7 @@ static GMARK_CSS_Status compute_from_source(css_state * st, GMARK_CSS_Property_I
     break;
   }
   st->decl_context = outer;
+  st->base_url = outer_base;
   return status == GMARK_CSS_OK ? context_record(st, id, out, it.context) : status;
 }
 

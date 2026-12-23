@@ -45,11 +45,12 @@ namespace {
 struct Frames {
   css_test::Parsed parsed;
   GMARK_CSS_Atrule_Set * set = nullptr;
-  explicit Frames(const std::string & css, const GMARK_Allocator * alloc = nullptr) {
+  explicit Frames(const std::string & css, const GMARK_Allocator * alloc = nullptr, const char * base = nullptr) {
     GMARK_CSS_Atrule_Set_Options o = gmark_css_atrule_set_options_default();
     o.allocator = alloc;
     EXPECT_EQ(gmark_css_atrule_set_new(R(), &o, &set), GMARK_CSS_OK);
     css_test::parse_into(parsed, gmark_css_parse_stylesheet, css.c_str());
+    EXPECT_EQ(gmark_css_atrule_set_set_base_url(set, base), GMARK_CSS_OK);
     EXPECT_EQ(gmark_css_atrule_set_add_tree(set, parsed.tree), GMARK_CSS_OK);
     EXPECT_EQ(gmark_css_atrule_set_freeze(set), GMARK_CSS_OK);
   }
@@ -97,8 +98,8 @@ struct Sampled {
   GMARK_CSS_Status status = GMARK_CSS_E_INTERNAL;
   GMARK_CSS_Compute_Result result{};
   Sampled(const std::string & keyframes, const std::string & decls, std::map<std::string, double> times, const GMARK_CSS_Computed_Style * parent = nullptr, bool with_clock = true,
-      const std::string & user_agent = "", const std::string & user = "")
-      : frames(keyframes) {
+      const std::string & user_agent = "", const std::string & user = "", const char * base = nullptr)
+      : frames(keyframes, nullptr, base) {
     clock.by_name = std::move(times);
     animation.size = sizeof animation;
     animation.keyframes = frames.set;
@@ -169,6 +170,13 @@ TEST(CssAnimationSample, APausedAnimationWithANegativeDelayIsHalfWayThroughItsKe
   EXPECT_EQ(s.value("row-gap"), "50px");
   EXPECT_EQ(s.value("column-gap"), "50px");
   EXPECT_EQ(s.clock.asked, std::vector<std::string>{"a"}) << "the clock is asked once for the one animation";
+}
+
+/* A url() in a keyframe is of the style sheet of the `@keyframes` rule, which need not be the one that names it. */
+TEST(CssAnimationSample, AUrlInAKeyframeIsResolvedAgainstTheBaseOfItsSheet) {
+  Sampled s("@keyframes a { from, to { background-image: url(i.png) } }", "animation: a 10s linear -5s paused", {{"a", 0.0}}, nullptr, true, "", "", "http://h/css/a.css");
+  ASSERT_EQ(s.status, GMARK_CSS_OK);
+  EXPECT_EQ(s.value("background-image"), "url(\"http://h/css/i.png\")");
 }
 
 /* Web Animations 1, "Calculating the active time": the time is the local time of the animation; the effect value is found at the iteration progress. */

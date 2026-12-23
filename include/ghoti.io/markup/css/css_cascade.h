@@ -189,6 +189,9 @@ typedef struct {
   /// The key of a declaration of a fragment box: the rule's subject is `::nth-fragment()`. Such a declaration wins over every one without it, whatever their origins, importance and layers,
   /// and what rolls back from it rolls back within them, then to the ones without (see "Fragment boxes" in the file's description). Appended after the fields above.
   bool fragment;
+  /// A key: the base URL a relative `url()` of the declaration is resolved against, its style sheet's; NUL-terminated and copied by the candidate set, NULL for the environment's.
+  /// Of an entry the library returns it is the set's copy. Appended after the fields above.
+  const char * base_url;
 } GMARK_CSS_Cascade_Entry;
 
 /** @brief What a candidate or cascade call reports. Plain data; filled whatever happens. */

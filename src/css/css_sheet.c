@@ -2258,6 +2258,10 @@ static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CS
     bfail(&b, st != GMARK_CSS_OK ? st : GMARK_CSS_E_OOM, NULL, NULL, NULL);
     goto done;
   }
+  if (options->base_url && !(s->base_url = css_arena_strdup(&s->arena, options->base_url, strlen(options->base_url)))) {
+    bfail(&b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
+    goto done;
+  }
   {
     frame top;
     memset(&top, 0, sizeof top);
@@ -2402,6 +2406,7 @@ GMARK_CSS_Status css_sheet_expand(GMARK_CSS_Sheet * sheet, GMARK_CSS_Mixin_Sourc
   o.allocator = &sheet->alloc;
   o.mixins = mixins;
   o.mixins_user = user;
+  o.base_url = sheet->base_url;
   o.import = sheet->again_imports ? expanded_import : NULL;
   o.import_user = &e;
   GMARK_CSS_Sheet * made = NULL;

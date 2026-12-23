@@ -152,6 +152,11 @@ nothing and is a diagnostic. The grammar is `[ layer | layer(name) ] || [ scope 
 `scope((<start>) to (<end>))` and `scope()` (the implicit root) wrap the imported sheet's rules in an implicit `@scope`; a selector that names `&` or `:scope` keeps its meaning, and the
 others have the implied `:where(:scope)` in front of them. An `@import` after a style rule is ignored. A sheet that imports deeper than `max_import_depth` (default 16) is `GMARK_CSS_E_LIMIT_RULE_NESTING`.
 
+**The base URL.** `GMARK_CSS_Sheet_Options::base_url` is what a relative `url()` in a declaration of the sheet is resolved against when a value is computed; without one it is the
+environment's (`GMARK_CSS_Environment::base_url`), which is the document's. It goes with the declaration (`GMARK_CSS_Cascade_Entry::base_url`), so an imported sheet's is its own, a
+`url()` in a keyframe has that of the sheet of the `@keyframes` rule, and a custom property registered as a `<url>` is resolved where it is declared and not where a `var()` uses it. A
+live sheet gives the one it was made with (`GMARK_CSSOM_Sheet_Options::base_url`).
+
 **A sheet whose rules come from several parses.** `gmark_css_sheet_compile_rules()` is the same compile over an array of `GMARK_CSS_Rule_Source` (a tree, one of its top-level rules, and a number the
 caller gives the bytes its spans index): `gmark_css_sheet_compile()` is it over the rules of one tree. Rule ids are numbered from 1 **in each tree**, so rules of different trees can have the same id;
 nothing is renumbered, and a record and a diagnostic say which source they are in (`source_index`, the position in the array, and `source_id`). Compiling the rules of a sheet from one tree each gives the

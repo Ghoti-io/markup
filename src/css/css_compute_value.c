@@ -187,13 +187,14 @@ static GMARK_CSS_Status leaf_dimension(cv_walk * w, const GMARK_CSS_Value * src,
 
 static GMARK_CSS_Status leaf_url(cv_walk * w, const GMARK_CSS_Value * src, GMARK_CSS_Value * out, bool * changed) {
   const GMARK_CSS_Environment * env = w->st->env;
-  if (!env->base_url || !src->text.data || src->text.length == 0) {
+  const char * const base = w->st->base_url ? w->st->base_url : env->base_url;
+  if (!base || !src->text.data || src->text.length == 0) {
     return GMARK_CSS_OK;
   }
-  const size_t bl = strlen(env->base_url);
+  const size_t bl = strlen(base);
   if (env->resolve_url) {
     GMARK_CSS_String r = {NULL, 0};
-    if (env->resolve_url(env->user, env->base_url, bl, src->text.data, src->text.length, &r) && r.data) {
+    if (env->resolve_url(env->user, base, bl, src->text.data, src->text.length, &r) && r.data) {
       *out = *src;
       out->text.data = css_vb_str(&w->vb, r.data, r.length);
       out->text.length = out->text.data ? r.length : 0;
@@ -204,7 +205,7 @@ static GMARK_CSS_Status leaf_url(cv_walk * w, const GMARK_CSS_Value * src, GMARK
   }
   char * resolved = NULL;
   size_t rl = 0;
-  const int rc = css_resolve_url(&w->st->cc->alloc, env->base_url, bl, src->text.data, src->text.length, &resolved, &rl);
+  const int rc = css_resolve_url(&w->st->cc->alloc, base, bl, src->text.data, src->text.length, &resolved, &rl);
   if (rc < 0) {
     return css_st_fail(w->st, GMARK_CSS_E_OOM, NULL, NULL);
   }

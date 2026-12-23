@@ -85,6 +85,10 @@ void gmark_css_block_free(GMARK_CSS_Declaration_Block * block) {
     gmark_allocator_free(&a, block->items[i].custom_name);
     gmark_allocator_free(&a, block->items[i].raw);
   }
+  for (size_t i = 0; i < block->nbases; i++) {
+    gmark_allocator_free(&a, block->bases[i]);
+  }
+  gmark_allocator_free(&a, block->bases);
   gmark_allocator_free(&a, block->covered);
   gmark_allocator_free(&a, block->items);
   gmark_allocator_free(&a, block->index);
@@ -522,7 +526,36 @@ size_t gmark_css_block_count(const GMARK_CSS_Declaration_Block * block) {
   return block ? block->live : 0;
 }
 
-static void item_out(const blk_item * it, GMARK_CSS_Declaration_Item * out) {
+static const char * item_base(const GMARK_CSS_Declaration_Block * block, const blk_item * it) {
+  return it->base ? block->bases[it->base - 1] : NULL;
+}
+
+GMARK_CSS_Status css_block_set_base(GMARK_CSS_Declaration_Block * block, size_t mark, const char * base_url) {
+  if (!block || mark >= block->count) {
+    return GMARK_CSS_OK;
+  }
+  blk_item * it = &block->items[mark];
+  it->base = 0;
+  if (!base_url) {
+    return GMARK_CSS_OK;
+  }
+  if (!block->nbases || strcmp(block->bases[block->nbases - 1], base_url) != 0) {
+    const size_t n = strlen(base_url) + 1;
+    char ** g = block->nbases < UINT32_MAX - 1 ? gmark_allocator_realloc(&block->alloc, block->bases, (block->nbases + 1) * sizeof *g) : NULL;
+    if (!g) {
+      return GMARK_CSS_E_OOM;
+    }
+    block->bases = g;
+    if (!(g[block->nbases] = gmark_allocator_malloc(&block->alloc, n))) {
+      return GMARK_CSS_E_OOM;
+    }
+    memcpy(g[block->nbases++], base_url, n);
+  }
+  it->base = (uint32_t)block->nbases;
+  return GMARK_CSS_OK;
+}
+
+static void item_out(const GMARK_CSS_Declaration_Block * block, const blk_item * it, GMARK_CSS_Declaration_Item * out) {
   out->property = it->property;
   out->custom_name.data = it->custom_name;
   out->custom_name.length = it->custom_length;
@@ -533,6 +566,7 @@ static void item_out(const blk_item * it, GMARK_CSS_Declaration_Item * out) {
   out->shorthand = it->shorthand;
   out->declaration = it->declaration;
   out->context = it->context;
+  out->base_url = item_base(block, it);
   out->opaque = it->opaque;
   out->raw.data = it->raw;
   out->raw.length = it->raw_length;
@@ -547,13 +581,13 @@ bool gmark_css_block_item(const GMARK_CSS_Declaration_Block * block, size_t inde
     size_t seen = 0;
     for (size_t i = 0; i < block->count; i++) {
       if (!block->items[i].dead && seen++ == index) {
-        item_out(&block->items[i], out);
+        item_out(block, &block->items[i], out);
         return true;
       }
     }
     return false;
   }
-  item_out(&block->items[index], out);
+  item_out(block, &block->items[index], out);
   return true;
 }
 
@@ -594,6 +628,9 @@ GMARK_CSS_Status css_block_restore_fragment(GMARK_CSS_Declaration_Block * sample
     st = gmark_css_block_remove(sampled, it->property, it->custom_name, it->custom_length, NULL);
     if (st == GMARK_CSS_OK) {
       st = css_block_push(sampled, it->property, it->custom_name, it->custom_length, it->important, it->outcome, it->wide, it->set, it->shorthand, it->declaration, it->context);
+    }
+    if (st == GMARK_CSS_OK) {
+      st = css_block_set_base(sampled, sampled->count - 1, item_base(base, it));
     }
     if (st == GMARK_CSS_OK) {
       css_block_mark_last_fragment(sampled);
@@ -1187,7 +1224,7 @@ bool gmark_css_block_find(const GMARK_CSS_Declaration_Block * block, GMARK_CSS_P
     return false;
   }
   if (out) {   /* "Receives the declaration; NULL if not wanted" */
-    item_out(&block->items[at - 1], out);
+    item_out(block, &block->items[at - 1], out);
   }
   return true;
 }
@@ -1338,6 +1375,7 @@ GMARK_CSS_Status gmark_css_block_clone(const GMARK_CSS_Declaration_Block * block
       c->items[c->count - 1].assumed = it->assumed;
       c->items[c->count - 1].computed = it->computed;
       c->items[c->count - 1].fragment = it->fragment;
+      st = css_block_set_base(c, c->count - 1, item_base(block, it));
     }
   }
   c->tree_context = block->tree_context;
@@ -1364,6 +1402,13 @@ static GMARK_CSS_Status items_equal(const GMARK_CSS_Declaration_Block * x, const
   if (a->outcome != b->outcome || a->important != b->important || (a->outcome == GMARK_CSS_PROP_RESULT_WIDE && a->wide != b->wide) || a->context != b->context) {
     *same = false;
     return GMARK_CSS_OK;
+  }
+  {
+    const char * p = item_base(x, a), * q = item_base(y, b);
+    if (p != q && (!p || !q || strcmp(p, q) != 0)) {
+      *same = false;
+      return GMARK_CSS_OK;
+    }
   }
   if (a->outcome == GMARK_CSS_PROP_RESULT_WIDE) {
     *same = true;

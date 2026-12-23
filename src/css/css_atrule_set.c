@@ -1455,7 +1455,7 @@ uint32_t gmark_css_atrule_set_context(const GMARK_CSS_Atrule_Set * s) {
   return s ? s->opt.context : 0;
 }
 
-const GMARK_CSS_Keyframes * gmark_css_atrule_set_keyframes_in(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length, uint32_t * context) {
+const GMARK_CSS_Keyframes * css_atrule_set_keyframes_from(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length, uint32_t * context, const char ** base_url) {
   if (!name) {
     return NULL;
   }
@@ -1470,10 +1470,17 @@ const GMARK_CSS_Keyframes * gmark_css_atrule_set_keyframes_in(const GMARK_CSS_At
       if (context) {
         *context = s->opt.context;
       }
+      if (base_url) {
+        *base_url = s->ents[s->frames[i].entry].base;
+      }
       return s->ents[s->frames[i].entry].typed;
     }
   }
   return NULL;
+}
+
+const GMARK_CSS_Keyframes * gmark_css_atrule_set_keyframes_in(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length, uint32_t * context) {
+  return css_atrule_set_keyframes_from(s, name, length, context, NULL);
 }
 
 const GMARK_CSS_Keyframes * gmark_css_atrule_set_keyframes(const GMARK_CSS_Atrule_Set * s, const char * name, size_t length) {

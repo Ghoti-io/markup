@@ -92,13 +92,14 @@ typedef struct {
   char * custom_name;
   size_t custom_length;
   bool important;
+  bool opaque;                 ///< A declaration kept as written (gmark_css_block_set_opaque()): `raw` holds the value; `set` is NULL.
   GMARK_CSS_Property_Outcome outcome;
   GMARK_CSS_Wide_Keyword wide;
   GMARK_CSS_Value_Set * set;   ///< Retained.
   GMARK_CSS_Property_Id shorthand;
   size_t declaration;
   uint32_t context;            ///< The tree scope whose names the declaration refers to (GMARK_CSS_Declaration_Item::context).
-  bool opaque;                 ///< A declaration kept as written (gmark_css_block_set_opaque()): `raw` holds the value; `set` is NULL.
+  uint32_t base;               ///< The number + 1 of its base URL in the block's `bases`; 0 for none.
   char * raw;                  ///< Opaque: the value text (NUL-terminated).
   size_t raw_length;
   bool tainted;                ///< A custom property declared with an attr()-tainted value (css_block_mark_last_tainted()): its computed value is tainted as a whole, as if an attr() had made it.
@@ -117,6 +118,8 @@ struct GMARK_CSS_Declaration_Block {
   size_t count, cap;           ///< Slots used (live and dead) and allocated.
   size_t live;                 ///< Slots that are not dead: what gmark_css_block_count() answers.
   size_t next_declaration;
+  char ** bases;               ///< The base URLs of the declarations (GMARK_CSS_Declaration_Item::base_url), each once where equal ones come one after another.
+  size_t nbases;
   uint32_t tree_context;       ///< The context of the tree scope the element the block is for is in (css_block_set_tree_context()); 0 for the document's.
   const GMARK_CSS_Computed_Style * fragment_element; ///< The style of the element itself, for the block of one of its fragment boxes (css_block_set_fragment_element()). Borrowed.
   /* The index (css_block.c): open addressing over the property id, or the case-sensitive name of a custom property, to the last item of that key. It is built by the first

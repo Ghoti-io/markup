@@ -72,6 +72,9 @@ void css_atrule_set_only_resources(GMARK_CSS_Atrule_Set * set);
 /** The origin of the rules added next (the options' until this is called). A document reads the user-agent sheets, the user sheets, then the author's into one set: a later origin wins. */
 void css_atrule_set_origin(GMARK_CSS_Atrule_Set * set, GMARK_CSS_Origin origin);
 
+/// gmark_css_atrule_set_keyframes_in() with the base URL of the sheet the rules are from (the set's, or NULL), against which a `url()` in a keyframe is resolved.
+const GMARK_CSS_Keyframes * css_atrule_set_keyframes_from(const GMARK_CSS_Atrule_Set * set, const char * name, size_t length, uint32_t * context, const char ** base_url);
+
 /** As gmark_css_atrule_set_add_rules(), with the rules in the layer `layer` (GMARK_CSS_LAYER_NONE: the top level): the rules of a sheet that an `@import ... layer()` brought in. */
 GMARK_CSS_Status css_atrule_set_add_rules_in_layer(GMARK_CSS_Atrule_Set * set, const GMARK_CSS_Rule * const * rules, size_t count, GMARK_CSS_Layer_Id layer);
 

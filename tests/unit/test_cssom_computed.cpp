@@ -184,6 +184,31 @@ TEST(CssomComputed, AnUnrenderedElementAccordingToTheLayoutIsEmptyAndADisplayNon
   EXPECT_EQ(length(b.d), 0u) << "the layout says the element is not being rendered";
 }
 
+/* CSS Values 4, "Relative URLs": a url() in a style sheet is resolved against the URL of that style sheet, not of the document. */
+TEST(CssomComputed, AUrlIsResolvedAgainstTheBaseOfTheSheetItIsDeclaredIn) {
+  GMARK_CSS_Environment env = gmark_css_environment_default();
+  env.base_url = "http://h/doc/page.html";
+  Cs m("<!DOCTYPE html><html><head><style>#s{background-image:url(i.png)}</style></head><body><p id=s>x</p><p id=l>x</p><p id=v>x</p><p id=f>x</p><p id=r>x</p>"
+       "<p id=u style='background-image:url(i.png)'>x</p></body></html>",
+      [&](GMARK_CSSOM_Config & c) { c.environment = &env; });
+  GMARK_CSSOM_Sheet_Options so = gmark_cssom_sheet_options_default();
+  so.base_url = "http://h/css/a.css";
+  Sheet a(*m.doc, "@property --p { syntax: '<url>'; inherits: true; initial-value: url(http://h/none.png) }"
+      "#l, #r { background: url(i.png) } #v { --i: url(i.png); background-image: var(--i) } #f { background-image: url(#i) } body { --p: url(p.png) }", &so);
+  ASSERT_EQ(a.status, GMARK_CSS_OK);
+  so.base_url = "http://h/other/b.css";
+  Sheet b(*m.doc, "#r { background-image: var(--p) }", &so);
+  ASSERT_EQ(b.status, GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_scope_insert_sheet(m.scope(), a.s, 1, nullptr), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_scope_insert_sheet(m.scope(), b.s, 2, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#s", "background-image"), "url(\"http://h/doc/i.png\")") << "a sheet with no base has the document's";
+  EXPECT_EQ(m.value("#u", "background-image"), "url(\"http://h/doc/i.png\")");
+  EXPECT_EQ(m.value("#l", "background-image"), "url(\"http://h/css/i.png\")");
+  EXPECT_EQ(m.value("#v", "background-image"), "url(\"http://h/css/i.png\")");
+  EXPECT_EQ(m.value("#f", "background-image"), "url(\"#i\")") << "a fragment alone is of the document";
+  EXPECT_EQ(m.value("#r", "background-image"), "url(\"http://h/css/p.png\")") << "where the registered property is declared, not where it is used";
+}
+
 /* CSS Viewport 1: the effective zoom is "the product of its computed value of 'zoom' and all flat tree ancestors' computed values of 'zoom'". A pseudo-element's flat tree parent is its
    originating element; a highlight copies the properties it does not list from it, `zoom` with them, and a style on the first line is the element's own box. */
 TEST(CssomComputed, APseudoElementHasTheEffectiveZoomOfWhatItOriginatesFrom) {

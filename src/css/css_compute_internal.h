@@ -346,6 +346,7 @@ typedef struct {
   uint16_t all_assumed;           ///< Those behind what was substituted into a pending `all`.
   uint32_t random_index;          ///< The random functions of the value being computed so far (the key of `auto` has it).
   uint32_t decl_context;          ///< The context of the tree scope whose names the declaration being computed refers to (GMARK_CSS_Declaration_Item::context): what a tree-counting function is a reference of.
+  const char * base_url;          ///< The base URL of the declaration being computed (GMARK_CSS_Declaration_Item::base_url), or NULL for the environment's.
   uint32_t element_context;       ///< With no block, the context of the tree the element is in, as css_block_tree_context() says it of a block (a range operand of a style query: css_computed_range_operand()).
   int force_scheme;               ///< While the initial values are probed: 1 makes the used color scheme light, 2 dark, whatever the element and the environment say; else 0.
   bool probing;                   ///< Making the initial values: reads of the style are not traps.

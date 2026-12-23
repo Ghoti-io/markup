@@ -200,6 +200,7 @@ static void entry_fill(const GMARK_CSS_Candidates * s, const cand * c, size_t in
   e->layer = c->layer;
   e->context = c->context;
   e->names_context = c->names;
+  e->base_url = c->base_len ? s->names + c->base_off : NULL;
   e->scoped = c->scoped;
   e->scope_distance = c->scope_distance;
   e->specificity = c->specificity;
@@ -446,6 +447,20 @@ static GMARK_CSS_Status make_base(GMARK_CSS_Candidates * s, const GMARK_CSS_Casc
   c->k[CK_DECLARATION] = k->declaration;
   c->context = k->context;
   c->names = k->element_attached ? k->names_context : k->context;
+  if (k->base_url && k->base_url[0]) {
+    const size_t n = strlen(k->base_url);
+    const cand * last = s->count ? &s->items[s->count - 1] : NULL;
+    if (last && last->base_len == n && memcmp(s->names + last->base_off, k->base_url, n) == 0) {
+      c->base_off = last->base_off; /* the declarations of a rule come one after another */
+    }
+    else {
+      const GMARK_CSS_Status st = name_put(s, k->base_url, n, &c->base_off);
+      if (st != GMARK_CSS_OK) {
+        return fail(r, st, NULL, st == GMARK_CSS_E_OOM ? NULL : "the base URLs are longer than the set can hold");
+      }
+    }
+    c->base_len = (uint32_t)n;
+  }
   c->layer = k->layer;
   c->sheet = k->sheet;
   c->rule = k->rule;
@@ -1449,6 +1464,9 @@ GMARK_CSS_Status gmark_css_cascaded_to_block(const GMARK_CSS_Cascaded * c, const
     st = css_block_push(block, property, k->kind == CAND_CUSTOM ? cand_name(c->set, k) : NULL, k->kind == CAND_CUSTOM ? k->name_len : 0, k->important,
         (GMARK_CSS_Property_Outcome)k->outcome, (GMARK_CSS_Wide_Keyword)k->wide, k->set, k->kind == CAND_ALL && k->outcome == GMARK_CSS_PROP_RESULT_PENDING ? c->set->all_id : k->shorthand,
         k->group, k->names);
+    if (st == GMARK_CSS_OK && k->base_len) {
+      st = css_block_set_base(block, css_block_mark(block) - 1, c->set->names + k->base_off);
+    }
     if (st == GMARK_CSS_OK && k->fragment) {
       css_block_mark_last_fragment(block);
     }

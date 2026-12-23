@@ -161,6 +161,8 @@ typedef struct {
   void * mixins_user;                 ///< Passed to `mixins`.
   size_t max_mixin_depth;             ///< Deepest chain of mixins applied inside one another. Default 16; at most 256. One more is GMARK_CSS_E_LIMIT_RULE_NESTING.
   size_t max_mixin_expansions;        ///< Most `@apply` rules expanded in a sheet (each application of a mixin, those inside a mixin's body included). Default 65,536. One more is GMARK_CSS_E_LIMIT_WORK.
+  const char * base_url;              ///< The sheet's base URL, which a relative `url()` in a declaration of its style rules is resolved against when a value is computed
+                                      ///  ("the base URL ... is the URL of the style sheet"). NUL-terminated and copied; NULL: the environment's (GMARK_CSS_Environment::base_url).
 } GMARK_CSS_Sheet_Options;
 
 /** @brief The defaults, spelled out. */

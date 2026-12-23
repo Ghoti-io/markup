@@ -87,6 +87,7 @@ typedef struct {
   uint32_t layer_normal;           ///< The layer word as a normal declaration's (the lowest word of the layer's normal level).
   uint32_t group;                  ///< The add call it came from.
   uint32_t name_off, name_len;     ///< A custom property's name in the set's name buffer.
+  uint32_t base_off, base_len;     ///< The base URL of its sheet there; no length is none.
   uint32_t layer;                  ///< The layer id as given.
   uint32_t sheet, rule, declaration;
   uint32_t scope_distance;
@@ -229,6 +230,9 @@ GMARK_CSS_Status css_block_restore_fragment(GMARK_CSS_Declaration_Block * sample
 /// scope's rule into a block (the keyframes of a shadow tree's `@keyframes`) says whose names they refer to.
 size_t css_block_mark(const GMARK_CSS_Declaration_Block * block);
 void css_block_set_context_since(GMARK_CSS_Declaration_Block * block, size_t mark, uint32_t context);
+
+/// The base URL (GMARK_CSS_Declaration_Item::base_url) of the declaration at `mark` (css_block_mark() before it was added), copied; NULL for none. GMARK_CSS_E_OOM.
+GMARK_CSS_Status css_block_set_base(GMARK_CSS_Declaration_Block * block, size_t mark, const char * base_url);
 
 /// Mark the most recently added declaration of a block as an attr()-tainted custom property value (the current value of a transition that began or ends at one), and read the mark of
 /// the index-th live declaration. gmark_css_block_clone() copies the mark. A declaration so marked is read as if the value had been made by an attr(): "the substitution value of an arbitrary substitution function is

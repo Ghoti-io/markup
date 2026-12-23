@@ -38,7 +38,7 @@ keyframes-scope-parent-sets-not-linked	cssom_index.c	        st = gmark_css_atru
 keyframes-scope-declarations-in-the-callers-tree	css_anim_sample.c	    css_block_set_context_since(b, mark, e->kf_context);	    css_block_set_context_since(b, mark, 0);	scope
 keyframes-scope-animation-name-tree-not-recorded	css_compute.c	    st->style->animation_context = it.context;	    st->style->animation_context = 0;	scope
 keyframes-scope-one-set-for-every-tree	cssom_index.c	    if (c->v[i].context == context) {\n      *out = &c->v[i];	    if (1) {\n      *out = &c->v[i];	scope
-keyframes-scope-found-in-the-wrong-tree	css_atrule_set.c	        *context = s->opt.context;\n      }\n      return s->ents[s->frames[i].entry].typed;	        *context = 0;\n      }\n      return s->ents[s->frames[i].entry].typed;	atruleset
+keyframes-scope-found-in-the-wrong-tree	css_atrule_set.c	        *context = s->opt.context;\n      }\n      if (base_url) {	        *context = 0;\n      }\n      if (base_url) {	atruleset
 fontface-scope-search-stops-at-the-own-tree	css_atrule_set.c	    const long last = ref_last(s->faces, s->nfaces, key, kl, "", 0);\n    if (last < 0) {\n      continue;	    const long last = ref_last(s->faces, s->nfaces, key, kl, "", 0);\n    if (last < 0) {\n      return 0;	atruleset
 fontface-scope-found-in-the-wrong-tree	css_atrule_set.c	      *context = s->opt.context;\n    }\n    return total;	      *context = 0;\n    }\n    return total;	atruleset
 counter-style-extends-not-searched-above	css_atrule_set.c	        ext[i] = s->parent ? counter_find(s->parent, nm->data, nm->length, NULL) : gmark_css_counter_style_predefined(nm->data, nm->length);	        ext[i] = gmark_css_counter_style_predefined(nm->data, nm->length);	atruleset
