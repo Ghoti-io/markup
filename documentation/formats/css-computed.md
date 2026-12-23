@@ -350,10 +350,11 @@ Where the engines differ: Chromium takes a negative `-webkit-box-flex` and Firef
 `-moz-box-*` names are not in the registry.
 
 `display` takes `-webkit-box`, `-webkit-inline-box`, `-webkit-flex` and `-webkit-inline-flex`. The last two compute to `flex` and `inline-flex`. The first two keep their keyword;
-`-webkit-inline-box` is blockified to `-webkit-box`; and their children are not blockified. A box of either that is **vertical** (`-webkit-box-orient`) and whose `continue` is not `normal`
+`-webkit-inline-box` is blockified to `-webkit-box`; and their children are not blockified. A box of either that is **vertical** (`-webkit-box-orient`) and whose `continue` is `collapse`, `discard` or `-webkit-legacy`
 (`-webkit-line-clamp` sets `-webkit-legacy`) computes to `flow-root`, or to `inline-block` if it is inline-level, as both engines compute it. Since that loses what the box was,
 `gmark_css_computed_is_vertical_webkit_box()` says whether `display` was specified as a legacy box and the box is vertical, which is the condition under which `continue: -webkit-legacy` takes
-effect (CSS Overflow 4). A layout clamps lines when the computed `continue` is `collapse` or `discard`, or is `-webkit-legacy` and that function is true.
+effect (CSS Overflow 4). The other values of `continue` are CSS Overflow 5's `overflow`, `paginate` and `fragments`; `fragments` computes to `overflow` on an element with layout containment
+(`contain: layout`, `content` or `strict`, or a `content-visibility` of `auto` or `hidden`). A layout clamps lines when the computed `continue` is `collapse` or `discard`, or is `-webkit-legacy` and that function is true.
 
 ## The top layer
 

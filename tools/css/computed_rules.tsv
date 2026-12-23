@@ -50,6 +50,7 @@ column-rule-width	algorithm	RULE_WIDTH	exact	-	list of absolute lengths, snapped
 column-rule-color	by-type	-	exact	-	draft:https://drafts.csswg.org/css-color-4/: computed color, see resolving color values
 column-width	by-type	-	exact	auto	as specified, with <length-percentage> values computed
 content	algorithm	SHAPE	exact	-	See prose below
+continue	algorithm	CONTINUE	exact	-	draft:https://drafts.csswg.org/css-overflow-5/: On elements or pseudo-elements with layout containment (see [CSS-CONTAIN-1]), if the specified value is auto or fragments then the computed value is overflow.
 corner-bottom-left-shape	algorithm	SHAPE	exact	-	the corresponding superellipse() value
 corner-bottom-right-shape	algorithm	SHAPE	exact	-	the corresponding superellipse() value
 corner-end-end-shape	algorithm	SHAPE	exact	-	the corresponding superellipse() value

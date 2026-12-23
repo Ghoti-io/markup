@@ -911,13 +911,13 @@ static char math_tabular(css_state * st) {
 
 /* The legacy `-webkit-box` and `-webkit-inline-box` (Compatibility Standard; Overflow 4, `continue: -webkit-legacy`: "it only takes effect if the specified value of the display property is
    -webkit-box or -webkit-inline-box and the value of the -webkit-box-orient property is vertical"). Both pinned browsers keep the keyword as the computed value, blockify `-webkit-inline-box`
-   to `-webkit-box` and do not blockify the children; and a box of either that is vertical and has a `continue` other than `normal` computes to `flow-root`, or `inline-block` for an
+   to `-webkit-box` and do not blockify the children; and a box of either that is vertical and has a `continue` that clamps (`collapse`, `discard`, `-webkit-legacy`; not Overflow 5's `overflow`, `paginate` and `fragments`) computes to `flow-root`, or `inline-block` for an
    inline-level one (web-platform-tests, css-overflow/parsing/webkit-box-computed.html). */
 static GMARK_CSS_Status display_legacy_box(css_state * st, const GMARK_CSS_Value_Set * src, bool inline_level, bool blockify, bool inlinify, GMARK_CSS_Value_Set ** out) {
   const GMARK_CSS_Compute_Context * cc = st->cc;
   const bool vertical = cc->pid[CSS_P_BOX_ORIENT] && kw(css_st_root(st, cc->pid[CSS_P_BOX_ORIENT]), "vertical");
   const GMARK_CSS_Value * more = cc->pid[CSS_P_CONTINUE] ? css_st_root(st, cc->pid[CSS_P_CONTINUE]) : NULL;
-  const bool clamps = vertical && more && !kw(more, "normal");
+  const bool clamps = vertical && more && (kw(more, "collapse") || kw(more, "discard") || kw(more, "-webkit-legacy"));
   const bool still_inline = inlinify || (inline_level && !blockify);
   if (!st->read_only) {
     st->style->legacy_clamp = clamps;
@@ -1900,6 +1900,40 @@ static GMARK_CSS_Status algo_wrap_flow(css_state * st, GMARK_CSS_Property_Id id,
   const GMARK_CSS_Value * f = st->cc->pid[CSS_P_FLOAT] ? css_st_root(st, st->cc->pid[CSS_P_FLOAT]) : NULL;
   if (f && f->kind == GMARK_CSS_VAL_KEYWORD && !kw(f, "none")) {
     return emit_keyword(st, "auto", out);
+  }
+  *out = gmark_css_value_set_retain(src);
+  return GMARK_CSS_OK;
+}
+
+/* Whether the element has layout containment (Contain 2): `contain: layout`, `content` or `strict`, or a `content-visibility` of `auto` ("changes the used value of the contain property so as to turn
+   on layout containment, style containment, and paint containment") or `hidden` (an element that skips its contents has them too). */
+static bool layout_contained(css_state * st) {
+  const GMARK_CSS_Property_Id contain = st->cc->pid[CSS_P_CONTAIN], visibility = st->cc->pid[CSS_P_CONTENT_VISIBILITY];
+  const GMARK_CSS_Value * v = visibility ? css_st_root(st, visibility) : NULL;
+  if (v && (kw(v, "auto") || kw(v, "hidden"))) {
+    return true;
+  }
+  v = contain ? css_st_root(st, contain) : NULL;
+  if (!v) {
+    return false;
+  }
+  if (v->kind == GMARK_CSS_VAL_LIST) {
+    for (size_t i = 0; i < v->child_count; i++) {
+      if (kw(&v->children[i], "layout")) {
+        return true;
+      }
+    }
+    return false;
+  }
+  return kw(v, "layout") || kw(v, "content") || kw(v, "strict");
+}
+
+/* Overflow 5, "Fragmentation of overflow": "On elements or pseudo-elements with layout containment, if the specified value is auto or fragments then the computed value is overflow. ... Otherwise,
+   if the specified value is fragments, on a page the computed value is paginate" (no page box is styled by this layer) "Otherwise, the computed value is the specified value". `auto` is no value of
+   the grammar in the pin, whose initial value is Overflow 4's `normal`. */
+static GMARK_CSS_Status algo_continue(css_state * st, const GMARK_CSS_Value_Set * src, GMARK_CSS_Value_Set ** out) {
+  if (kw(gmark_css_value_set_root(src), "fragments") && layout_contained(st)) {
+    return emit_keyword(st, "overflow", out);
   }
   *out = gmark_css_value_set_retain(src);
   return GMARK_CSS_OK;
@@ -3367,6 +3401,7 @@ GMARK_CSS_Status css_algo_compute(css_state * st, GMARK_CSS_Property_Id id, cons
   case GMARK_CSS_ALGO_VOICE_VOLUME: return algo_voice_volume(st, id, src, out);
   case GMARK_CSS_ALGO_VOICE_FAMILY: return algo_voice_family(st, id, src, out);
   case GMARK_CSS_ALGO_WRAP_FLOW: return algo_wrap_flow(st, id, src, out);
+  case GMARK_CSS_ALGO_CONTINUE: return algo_continue(st, src, out);
   case GMARK_CSS_ALGO_HYPHENATE_CHARS: return run_build(st, id, src, 0, build_hyphenate, m, out);
   case GMARK_CSS_ALGO_IMAGE_ORIENTATION: return run_build(st, id, src, 0, build_image_orientation, m, out);
   case GMARK_CSS_ALGO_PAIR_DUP: return run_build(st, id, src, 0, build_pair_dup, m, out);

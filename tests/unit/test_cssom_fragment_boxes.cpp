@@ -269,6 +269,9 @@ TEST(CssomFragmentBoxes, ContinueTakesEffect) {
   Page p(".a { continue: fragments } .a::nth-fragment(2) { continue: overflow }");
   EXPECT_EQ(p.box(1, "continue"), "fragments");
   EXPECT_EQ(p.box(2, "continue"), "overflow");
+  Page q(".a { continue: fragments } .a::nth-fragment(2) { contain: layout }");
+  EXPECT_EQ(q.box(1, "continue"), "fragments");
+  EXPECT_EQ(q.box(2, "continue"), "overflow") << "by its own containment";
 }
 
 /* "Specifying other values of display, position, or float is permitted, but is not allowed to change the inner display type." The reading is css_style.h's. */

@@ -24,8 +24,8 @@ legacy-glyph-ninety-is-upright	css_shorthand.c	root->number == 90) {\n      word
 legacy-glyph-shorthand-reads-upright-as-ninety	css_shorthand_serialize.c	texteq(v[0].text, "upright") ? "0deg"	texteq(v[0].text, "upright") ? "90deg"	legacy
 legacy-glyph-shorthand-is-formed-in-css-text	css_shorthand_serialize.c	"glyph-orientation-vertical"))) {	"glyph-orientation-vertical") && false)) {	legacy
 box-orient-keeps-the-axis-keyword	css_compute_algo.c	return kw(v, "inline-axis") ? "horizontal" : kw(v, "block-axis") ? "vertical" : NULL;	return kw(v, "inline-axis") ? "horizontal" : NULL;	webkitbox
-box-clamp-ignores-continue	css_compute_algo.c	const bool clamps = vertical && more && !kw(more, "normal");	const bool clamps = vertical && more;	webkitbox
-box-clamp-ignores-the-orientation	css_compute_algo.c	const bool clamps = vertical && more && !kw(more, "normal");	const bool clamps = (vertical || true) && more && !kw(more, "normal");	webkitbox
+box-clamp-ignores-continue	css_compute_algo.c	const bool clamps = vertical && more && (kw(more, "collapse") || kw(more, "discard") || kw(more, "-webkit-legacy"));	const bool clamps = vertical && more;	webkitbox
+box-clamp-ignores-the-orientation	css_compute_algo.c	const bool clamps = vertical && more && (kw(more, "collapse") || kw(more, "discard") || kw(more, "-webkit-legacy"));	const bool clamps = more && (kw(more, "collapse") || kw(more, "discard") || kw(more, "-webkit-legacy"));	webkitbox
 box-clamping-inline-box-is-a-flow-root	css_compute_algo.c	still_inline ? "inline-block" : "flow-root"	still_inline ? "flow-root" : "flow-root"	webkitbox
 box-blockified-inline-box-stays-inline	css_compute_algo.c	const bool still_inline = inlinify || (inline_level && !blockify);	const bool still_inline = inlinify || (inline_level && (!blockify || true));	webkitbox
 box-legacy-flex-is-not-flex	css_compute_algo.c	words[0] = "flex";	words[0] = "-webkit-flex";	webkitbox
@@ -39,3 +39,4 @@ zoomed-initial-is-the-shared-one	css_compute.c	m->initial && !(m->initial_zoom &
 zoomed-initial-compared-with-the-shared-one	css_compute.c	 && !(m->initial_zoom && style->effective_zoom != 1.0)) {	) {	zoom
 zoom-probe-not-taken	css_compute.c	m->initial_zoom = !same_value(child->vals[i], zoomed->vals[i]);	m->initial_zoom = false;	zoom
 zoom-probe-near-one	css_compute.c	? 1.0 / (64.0 * ratio) : 1.0 / 64.0;	? 1.5 : 1.5;	zoom
+box-clamp-by-any-continue	css_compute_algo.c	const bool clamps = vertical && more && (kw(more, "collapse") || kw(more, "discard") || kw(more, "-webkit-legacy"));	const bool clamps = vertical && more && !kw(more, "normal");	webkitbox

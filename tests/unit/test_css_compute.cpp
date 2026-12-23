@@ -1543,3 +1543,16 @@ TEST(CssPositionOption, AnOptionThatIsNotOneIsRefusedAndAPositionAreaIsOne) {
   option.tactics = &bad;
   EXPECT_EQ(compute_option(ctx, "top: 1px", option, s), GMARK_CSS_E_INVALID);
 }
+
+/* CSS Overflow 5, `continue`: "On elements or pseudo-elements with layout containment, if the specified value is auto or fragments then the computed value is overflow." */
+TEST(CssComputeContinue, FragmentsIsOverflowWithLayoutContainment) {
+  for (const char * on : {"contain: layout", "contain: size layout", "contain: layout paint", "contain: content", "contain: strict", "content-visibility: auto", "content-visibility: hidden"}) {
+    EXPECT_EQ(cmp::computed("", std::string("continue: fragments; ") + on, "continue"), "overflow") << on;
+    for (const char * other : {"overflow", "paginate", "discard", "collapse", "normal", "-webkit-legacy"}) {
+      EXPECT_EQ(cmp::computed("", std::string("continue: ") + other + "; " + on, "continue"), other) << on;
+    }
+  }
+  for (const char * off : {"", "contain: none", "contain: size", "contain: paint style", "contain: inline-size", "content-visibility: visible"}) {
+    EXPECT_EQ(cmp::computed("", std::string("continue: fragments; ") + off, "continue"), "fragments") << off;
+  }
+}

@@ -268,7 +268,7 @@ TEST(CssWebkitBox, AVerticalLegacyBoxThatContinuesOtherwiseThanNormalIsABlock) {
     EXPECT_EQ(display_of("display: block; " + v + clamp), "block") << clamp;
     EXPECT_EQ(display_of(v + clamp), "inline") << clamp;
   }
-  for (const char * none : {"-webkit-line-clamp: none", "line-clamp: none", "continue: normal", ""}) {
+  for (const char * none : {"-webkit-line-clamp: none", "line-clamp: none", "continue: normal", "continue: overflow", "continue: paginate", "continue: fragments", ""}) {
     EXPECT_EQ(display_of("display: -webkit-box; " + v + none), "-webkit-box") << none;
     EXPECT_EQ(display_of("display: -webkit-inline-box; " + v + none), "-webkit-inline-box") << none;
   }

@@ -18,7 +18,9 @@ overlay	-	position (absolute) and display (contents is block) of an element rend
 position	overlay	float (computes to none under an absolutely positioned box), display (blockification)
 float	position	display (blockification), wrap-flow
 -webkit-box-orient	-	display (a vertical -webkit-box that clamps lines is a block)
-continue	-	display (the same)
+contain	-	continue (fragments is overflow with layout containment)
+content-visibility	-	continue (the same: auto and hidden turn layout containment on)
+continue	contain,content-visibility	display (a -webkit-box that clamps lines is a block)
 ruby-position	-	display: whether the ruby-text children are inter-character annotations (Ruby 1), whose writing-mode is vertical-rl
 display	writing-mode,overlay,float,position,-webkit-box-orient,continue,ruby-position	every property that reads the display of the parent (a flex or grid item)
 unicode-bidi	display	a ruby box forces bidi isolation (Ruby 1)

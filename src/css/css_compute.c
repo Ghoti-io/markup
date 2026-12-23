@@ -106,6 +106,7 @@ static const char * const algo_names[GMARK_CSS_ALGO_COUNT] = {
   [GMARK_CSS_ALGO_ROTATE] = "ROTATE",
   [GMARK_CSS_ALGO_SHADOW] = "SHADOW",
   [GMARK_CSS_ALGO_WRAP_FLOW] = "WRAP_FLOW",
+  [GMARK_CSS_ALGO_CONTINUE] = "CONTINUE",
   [GMARK_CSS_ALGO_NUMBER_LENGTH] = "NUMBER_LENGTH",
   [GMARK_CSS_ALGO_WORD_SPACING] = "WORD_SPACING",
   [GMARK_CSS_ALGO_LETTER_SPACING] = "LETTER_SPACING",
@@ -794,7 +795,8 @@ static const struct { int slot; const char * name; } well_known[] = {
   {CSS_P_LINE_HEIGHT, "line-height"}, {CSS_P_FLOAT, "float"}, {CSS_P_POSITION, "position"}, {CSS_P_DISPLAY, "display"},
   {CSS_P_COLOR, "color"}, {CSS_P_MATH_DEPTH, "math-depth"}, {CSS_P_MATH_STYLE, "math-style"}, {CSS_P_TEXT_ALIGN_ALL, "text-align-all"},
   {CSS_P_ALL, "all"}, {CSS_P_UNICODE_BIDI, "unicode-bidi"}, {CSS_P_COLOR_SCHEME, "color-scheme"}, {CSS_P_CUSTOM, "--*"}, {CSS_P_ANIMATION_NAME, "animation-name"},
-  {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"}, {CSS_P_BOX_ORIENT, "-webkit-box-orient"}, {CSS_P_CONTINUE, "continue"},
+  {CSS_P_OVERFLOW_X, "overflow-x"}, {CSS_P_OVERFLOW_Y, "overflow-y"}, {CSS_P_CONTENT, "content"}, {CSS_P_BOX_ORIENT, "-webkit-box-orient"}, {CSS_P_CONTINUE, "continue"}, {CSS_P_CONTAIN, "contain"},
+  {CSS_P_CONTENT_VISIBILITY, "content-visibility"},
   {CSS_P_LIST_STYLE_POSITION, "list-style-position"}, {CSS_P_ZOOM, "zoom"}, {CSS_P_RUBY_POSITION, "ruby-position"}, {CSS_P_OVERLAY, "overlay"},
   {CSS_P_FORCED_COLOR_ADJUST, "forced-color-adjust"}, {CSS_P_TEXT_SHADOW, "text-shadow"}, {CSS_P_BACKGROUND_IMAGE, "background-image"},
   {CSS_P_SCROLLBAR_COLOR, "scrollbar-color"}, {CSS_P_ACCENT_COLOR, "accent-color"}, {CSS_P_FONT_VARIANT_EMOJI, "font-variant-emoji"},
@@ -2563,7 +2565,7 @@ static GMARK_CSS_Status force_annotation_writing_mode(css_state * st) {
   if (!display || st->busy[display - 1]) {
     return GMARK_CSS_OK;   /* what reads the writing mode on the way to `display` reads the value not yet forced */
   }
-  static const int reads[] = {CSS_P_POSITION, CSS_P_FLOAT, CSS_P_BOX_ORIENT, CSS_P_CONTINUE, CSS_P_DISPLAY};
+  static const int reads[] = {CSS_P_POSITION, CSS_P_FLOAT, CSS_P_BOX_ORIENT, CSS_P_CONTAIN, CSS_P_CONTENT_VISIBILITY, CSS_P_CONTINUE, CSS_P_DISPLAY};
   for (size_t k = 0; k < sizeof reads / sizeof *reads; k++) {
     bool cycle = false;
     if (cc->pid[reads[k]]) {

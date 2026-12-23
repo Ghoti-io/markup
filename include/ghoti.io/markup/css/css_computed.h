@@ -173,6 +173,7 @@ typedef enum {
   GMARK_CSS_ALGO_GRID_LINE,        ///< `grid-row-start` and the other three grid lines: a calculation that is zero, which is no line number, makes the line `auto`; one that only the element's environment makes zero is line 1.
   GMARK_CSS_ALGO_CUSTOM,           ///< `--*`.
   GMARK_CSS_ALGO_LINE_OFFSET,      ///< `outline-offset`: a length snapped as a border width, which a negative one is by its absolute value.
+  GMARK_CSS_ALGO_CONTINUE,         ///< `continue`: `fragments` is `overflow` on an element with layout containment.
   GMARK_CSS_ALGO_COUNT             ///< The number of algorithms; not one.
 } GMARK_CSS_Compute_Algorithm;
 

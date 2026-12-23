@@ -78,3 +78,7 @@ calc-size-resolve-forgets-the-units	css_calc_size.c	sized.unit_size = env && env
 calc-size-resolve-forgets-the-ratios	css_calc_size.c	sized.unit_ratio = env && env->unit_ratio ? sized_unit_ratio : NULL;	sized.unit_ratio = NULL;	calcsize
 calc-size-resolve-forgets-the-tree	css_calc_size.c	sized.tree_count = env && env->tree_count ? sized_tree_count : NULL;	sized.tree_count = NULL;	calcsize
 hyphenate-third-value-not-the-second	css_compute_algo.c	else if (i == 2 && n == 2) {	else if (i == 2 && n == 2 && !n) {	compute
+continue-ignores-containment	css_compute_algo.c	if (kw(gmark_css_value_set_root(src), "fragments") && layout_contained(st)) {	if (false && layout_contained(st)) {	compute
+continue-contained-whatever-it-is	css_compute_algo.c	if (kw(gmark_css_value_set_root(src), "fragments") && layout_contained(st)) {	if (layout_contained(st)) {	compute
+continue-ignores-content-visibility	css_compute_algo.c	if (v && (kw(v, "auto") || kw(v, "hidden"))) {\n    return true;	if (false) {\n    return true;	compute
+continue-reads-the-first-containment	css_compute_algo.c	      if (kw(&v->children[i], "layout")) {	      if (i == 0 && kw(&v->children[i], "layout")) {	compute
