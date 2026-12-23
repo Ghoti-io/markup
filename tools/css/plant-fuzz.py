@@ -249,8 +249,8 @@ REGISTRY_PLANTS = {
 # runs them in `make test`): "cascade-seeds" is the replay of the corpus through the harness's reference model, which the plants with a seed are
 # found by in libFuzzer too (`make check-css-fuzz-plants`); a plant whose seed is None is found by the unit tests alone.
 CASCADE_PLANTS = {
-    "swap-tier-and-context": ("css_cascade.c", ["  c->k[CK_TIER] = tier;", "  c->k[CK_CONTEXT] = k->important ?"],
-                              ["  c->k[CK_CONTEXT] = tier;", "  c->k[CK_TIER] = k->important ?"], "own-pair-tier-context.seed"),
+    "swap-tier-and-context": ("css_cascade.c", ["  c->k[CK_TIER] = tier + (k->fragment", "  c->k[CK_CONTEXT] = k->important ?"],
+                              ["  c->k[CK_CONTEXT] = tier + (k->fragment", "  c->k[CK_TIER] = k->important ?"], "own-pair-tier-context.seed"),
     "swap-context-and-attached": ("css_cascade.c", ["  c->k[CK_CONTEXT] = k->important ?", "  c->k[CK_ATTACHED] = k->element_attached"],
                                   ["  c->k[CK_ATTACHED] = k->important ?", "  c->k[CK_CONTEXT] = k->element_attached"], "own-pair-context-attached.seed"),
     "swap-attached-and-layer": ("css_cascade.c", ["  c->k[CK_ATTACHED] = k->element_attached", "  c->k[CK_LAYER] = k->presentational_hint"],
