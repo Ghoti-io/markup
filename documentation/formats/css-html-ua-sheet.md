@@ -186,7 +186,7 @@ examples, changelogs); 2 are the predefined counter styles, which the library ha
 
 * **CSS Text Decoration 4**, `ins, del { text-decoration-skip: none }`: the section says it is a rough draft that the working group has not vetted and has an open issue on whether `none`
   is compatible with the web; `none` turns ink skipping off, which no browser does for `ins` or `del`.
-* **Link Parameters** (the `color` and `accent-color` of an SVG root from `env()`): the library does not implement link parameters, so nothing sets those variables.
+* **Link Parameters** (the `color` and `accent-color` of an SVG root from `env()`): the rule is of SVG documents, which this HTML sheet is not for, and a document has the values only when what embeds it passes them: `css_link_params.h` makes the list, and a loader of SVG adds the rule (`css-variables.md`, "Link parameters").
 * **CSS Paged Media 3**, a default page margin "that includes any non-printable area": that area is the printing device's, which the library does not know. The page context and the margin boxes are cascaded by `gmark_css_atrule_set_page_candidates()` from `gmark_cssom_document_resource_rules()`, which hold this sheet's `@page` rule as a rule of the user-agent origin.
 * **CSS Forms 1** (`appearance: base`): the appendix is marked non-normative.
 

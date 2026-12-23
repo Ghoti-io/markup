@@ -1722,6 +1722,42 @@ void css_computed_color_environment(const GMARK_CSS_Computed_Style * style, GMAR
   css_st_color_environment(state, cx);
 }
 
+GMARK_CSS_Status css_computed_typed_text(const GMARK_CSS_Computed_Style * style, const char * syntax, size_t syntax_length, const char * text, size_t length, const GMARK_Allocator * alloc,
+    char ** out, size_t * out_length, bool * matched) {
+  *out = NULL;
+  *out_length = 0;
+  *matched = false;
+  css_state st;
+  state_of_finished(&st, style, style->element, false, NULL);
+  const css_cq_subject was = css_cq_subject_set((css_cq_subject){style->element, false});
+  css_rope * rope = NULL;
+  css_exact_numbers_enter();   /* as in compute_style_with() */
+  GMARK_CSS_Status status = css_sub_typed_value(&st, syntax, syntax_length, text, length, &rope);
+  css_exact_numbers_leave();
+  css_cq_subject_set(was);
+  if (status == GMARK_CSS_E_GRAMMAR) {
+    return GMARK_CSS_OK;
+  }
+  if (status != GMARK_CSS_OK || !rope) {
+    return status;
+  }
+  size_t work = 0;
+  status = css_rope_flatten_exact(alloc, rope, SIZE_MAX / 2, out, out_length, &work);
+  css_rope_release(rope);
+  const GMARK_CSS_String made = {*out, *out_length};
+  if (status == GMARK_CSS_OK && css_ascii_ieq(&made, "currentcolor") && style->used_color) {
+    GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
+    GMARK_Allocator a = *alloc;
+    so.allocator = alloc;
+    so.numbers = GMARK_CSS_NUMBERS_EXACT;
+    gmark_allocator_free(&a, *out);
+    *out = NULL;
+    status = gmark_css_serialize_value_buffer(gmark_css_value_set_root(style->used_color), &so, out, out_length);
+  }
+  *matched = status == GMARK_CSS_OK;
+  return status;
+}
+
 GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, uint32_t decl_context, uint32_t element_context,
     const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed) {
   css_state st;

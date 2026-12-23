@@ -545,6 +545,14 @@ A custom property whose value holds a function is carried as written: `gmark_css
 block made by hand and one made from the cascade compute alike. A declaration that is not valid at parse time (an argument grammar not met, a bad string) is not
 added, and the declaration before it stands.
 
+## Link parameters
+
+`link-parameters` (CSS Linked Parameters 1) names the values an element passes to a document it embeds, which that document reads with `env()`. `css/css_link_params.h` makes the list a loader
+hands on: `gmark_css_link_parameters_add_element()` reads the property of a finished style, `gmark_css_link_parameters_add_fragment()` the `:~:param(...)` directives of a URL's fragment and
+`gmark_css_link_parameters_add_value()` the `param()` modifiers of a `url()`, added in that order; of two with one name the last stands. A `param()` with no value is the element's `color`,
+`accent-color` or custom property of that name. One with a type is computed against the element as a registered custom property of that syntax is, `currentcolor` being the color itself, and is
+left out when it is no value of the type. An untyped one is passed as it is written. A directive with a substitution function in its value is `GMARK_CSS_E_UNSUPPORTED`.
+
 ## Threads and errors
 
 A compute context is immutable once made; its registrations and the syntaxes it has compiled are shared, and a style is immutable and may be read by any

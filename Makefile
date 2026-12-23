@@ -1081,6 +1081,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/css_container_style.c \
 	src/css/css_style_range.c \
 	src/css/css_layer.c \
+	src/css/css_link_params.c \
 	src/css/css_markup.c \
 	src/css/css_match.c \
 	src/css/css_match_bloom.c \

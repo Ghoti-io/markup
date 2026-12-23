@@ -5525,6 +5525,41 @@ GMARK_CSS_Status css_sub_range_value(css_state * st, const char * text, size_t l
   return status != GMARK_CSS_OK ? status : st->status;
 }
 
+GMARK_CSS_Status css_sub_typed_value(css_state * st, const char * syntax, size_t syntax_length, const char * text, size_t length, css_rope ** out) {
+  *out = NULL;
+  css_sub * sub = NULL;
+  const css_compiled_syntax * csyn = NULL;
+  bool temporary = false, cycle = false;
+  GMARK_CSS_Status status = css_ctx_syntax(st->cc, syntax, syntax_length, &csyn, &temporary);
+  if (status != GMARK_CSS_OK) {
+    return status;
+  }
+  if (csyn->syntax->universal) {
+    status = css_rope_from_text(&st->cc->alloc, text, length, false, out);
+  }
+  else if ((status = sub_alloc(st, &sub)) == GMARK_CSS_OK) {
+    css_creg as_syntax;
+    memset(&as_syntax, 0, sizeof as_syntax);
+    as_syntax.syntax = csyn->syntax;
+    as_syntax.compiled = csyn->compiled;
+    st->sub = sub;
+    status = compute_typed(sub, &as_syntax, text, length, false, out, &cycle);
+    st->sub = NULL;
+    css_sub_free(sub);
+  }
+  if (temporary) {
+    css_compiled_syntax_free((css_compiled_syntax *)csyn);
+  }
+  if (status == GMARK_CSS_OK && st->status != GMARK_CSS_OK) {
+    status = st->status;
+  }
+  if (status != GMARK_CSS_OK) {
+    css_rope_release(*out);
+    *out = NULL;
+  }
+  return status;
+}
+
 GMARK_CSS_Status css_sub_new(css_state * st, css_sub ** out) {
   *out = NULL;
   const GMARK_CSS_Compute_Context * cc = st->cc;

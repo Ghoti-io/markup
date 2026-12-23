@@ -522,6 +522,10 @@ bool css_root_unit_swap(bool seen);
 /// from that nothing measured.
 GMARK_CSS_Status css_computed_range_operand(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, uint32_t decl_context, uint32_t element_context,
     const char * text, size_t length, css_range_operand * op, bool * ok, uint16_t * assumed);
+/// The text that `text` computes to against a finished style as a value of the syntax string `syntax`, with `currentcolor` the used color: `*matched` false (and `*out` NULL) when it is no value of
+/// the syntax or `syntax` is no syntax string. `*out` is from `alloc`.
+GMARK_CSS_Status css_computed_typed_text(const GMARK_CSS_Computed_Style * style, const char * syntax, size_t syntax_length, const char * text, size_t length, const GMARK_Allocator * alloc,
+    char ** out, size_t * out_length, bool * matched);
 /// css_st_color_environment() against a finished style, for a color of a resolved value: `state` is the caller's room for what `cx` refers to, and lasts as long as `cx` is used.
 void css_computed_color_environment(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Element_Handle element, bool of_pseudo, css_state * state, css_color_ctx * cx);
 /// The computed value of one declared value of `property`, made against a finished style (`element` its element, `of_pseudo` whether it is a pseudo-element's): what getComputedStyle() needs

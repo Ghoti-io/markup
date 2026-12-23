@@ -69,6 +69,7 @@
 #include <ghoti.io/markup/css/css_page.h>
 #include <ghoti.io/markup/css/css_match.h>
 #include <ghoti.io/markup/css/css_math.h>
+#include <ghoti.io/markup/css/css_link_params.h>
 #include <ghoti.io/markup/css/css_media.h>
 #include <ghoti.io/markup/css/css_parse.h>
 #include <ghoti.io/markup/css/css_html_hints.h>
