@@ -511,6 +511,16 @@ TEST(CssAtrule, PageKeepsAnImportantDescriptorAndOnlyTheMarginRulesOfItsGrammar)
   EXPECT_EQ(a.css(), "@page { size: a4 !important; }");
   Parsed b("@page { @foo { } margin: 1in }");
   EXPECT_EQ(b.css(), "@page { margin: 1in; }");
+  // Logical 1: `margin-block-start` applies to "Same as margin-top", and so to a page and to its margin boxes; `writing-mode` is of neither.
+  Parsed l("@page { margin-block-start: 1in; padding-inline: 2px; border-block-end: 1px solid red; inline-size: 9in; writing-mode: vertical-rl; "
+           "@top-left { margin-inline-end: 3px; max-block-size: 4px; writing-mode: vertical-rl } }");
+  EXPECT_NE(l.css().find("margin-block-start: 1in"), std::string::npos) << l.css();
+  EXPECT_NE(l.css().find("padding-inline: 2px"), std::string::npos) << l.css();
+  EXPECT_NE(l.css().find("border-block-end"), std::string::npos) << l.css();
+  EXPECT_NE(l.css().find("inline-size: 9in"), std::string::npos) << l.css();
+  EXPECT_NE(l.css().find("margin-inline-end: 3px"), std::string::npos) << l.css();
+  EXPECT_NE(l.css().find("max-block-size: 4px"), std::string::npos) << l.css();
+  EXPECT_EQ(l.css().find("writing-mode"), std::string::npos) << l.css();
   Parsed c("@page { @bottom { content: \"x\" } @bottom-center { content: \"y\" } }");
   EXPECT_EQ(gmark_css_atrule_child_count(c.a), 1u);
   EXPECT_EQ(c.css(), "@page {\n  @bottom-center { content: \"y\"; }\n}");
