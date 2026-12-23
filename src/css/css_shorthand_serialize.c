@@ -1870,6 +1870,23 @@ static bool glyph_orientation_text(sctx * c, const directs * d, const lhv * v, s
   return out->text != NULL;
 }
 
+/* page-break-before, page-break-after and page-break-inside (Fragmentation 4, "Page Break Aliases"): the legacy value for what the `break-*` property holds. `page` is `always`, and a
+ * value that none of the legacy ones maps to (`column`, `avoid-page`) has none. */
+static bool page_break_text(sctx * c, const directs * d, const lhv * v, stext * out) {
+  static const char * const words[][2] = {{"auto", "auto"}, {"left", "left"}, {"right", "right"}, {"avoid", "avoid"}, {"page", "always"}};
+  const char * res = NULL;
+  for (size_t i = 0; d->nlong == 1 && i < sizeof words / sizeof *words; i++) {
+    if (texteq(v[0].text, words[i][0])) {
+      res = words[i][1];
+    }
+  }
+  if (!res) {
+    return false;
+  }
+  out->text = dupn(c, res, strlen(res));
+  return out->text != NULL;
+}
+
 static bool font_synthesis_text(sctx * c, const directs * d, const lhv * v, stext * out) {
   static const char * const kinds[] = {"weight", "style", "small-caps", "position"};
   tbuf buf;
@@ -2117,6 +2134,7 @@ static void compute_stext(sctx * c, GMARK_CSS_Property_Id sh, stext * t) {
     case GMARK_CSS_SHORTHAND_TEXT_BOX: text_box_text(c, &d, v, t); break;
     case GMARK_CSS_SHORTHAND_LINE_CLAMP: line_clamp_text(c, &d, v, t); break;
     case GMARK_CSS_SHORTHAND_GLYPH_ORIENTATION: glyph_orientation_text(c, &d, v, t); break;
+    case GMARK_CSS_SHORTHAND_PAGE_BREAK: page_break_text(c, &d, v, t); break;
     default: break;
     }
     /* what the shorthand resets must be its initial value, or the shorthand cannot say what the block says */
@@ -2659,6 +2677,8 @@ static GMARK_CSS_Status block_text(const GMARK_CSS_Declaration_Block * block, tb
         }
         present = pend;
       }
+      /* Cascade 5: legacy shorthands "behave exactly as regular shorthands, except that the CSSOM will not use them when serializing declarations", not even for a pending longhand */
+      present = present && gmark_css_shorthand_kind(c.reg, (GMARK_CSS_Property_Id)id) != GMARK_CSS_SHORTHAND_PAGE_BREAK;
       /* a shorthand that is also held as written (an opaque declaration) is not formed from longhands as well: it would be written twice, and read back the second would not stand */
       for (size_t i = 0; present && i < n; i++) {
         present = !(block->items[i].opaque && !block->items[i].dead && block->items[i].property == (GMARK_CSS_Property_Id)id);

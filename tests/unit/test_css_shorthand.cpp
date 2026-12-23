@@ -139,6 +139,7 @@ TEST(CssShorthandKinds, TheKindsAreWhatTheTableSays) {
       {"background-tbd", GMARK_CSS_SHORTHAND_LAYERS},
       {"line-clamp", GMARK_CSS_SHORTHAND_LINE_CLAMP},
       {"-webkit-line-clamp", GMARK_CSS_SHORTHAND_ANY},
+      {"page-break-inside", GMARK_CSS_SHORTHAND_PAGE_BREAK},
   };
   for (const Row & r : rows) {
     EXPECT_EQ(gmark_css_shorthand_kind(R(), find(R(), r.name)), r.kind) << r.name;

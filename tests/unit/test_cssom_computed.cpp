@@ -61,6 +61,16 @@ TEST(CssomComputed, ARectOrXywhReadsAsItsInsetInEveryPropertyThatTakesOne) {
   EXPECT_EQ(get(a.d, "offset-path"), "inset(1px 98% calc(100% - 49px) 0px)");
 }
 
+/* The computed style answers a legacy shorthand as it does any other (Fragmentation 4, "Page Break Aliases"; both browsers): `page` is `always`, and `column` has no old value. */
+TEST(CssomComputed, APageBreakPropertyIsReadFromItsBreakProperty) {
+  Cs m("<!DOCTYPE html><html><head><style>#a{page-break-before:always;break-after:column}</style></head><body><p id=a>x</p></body></html>");
+  Decl a = m.computed("#a");
+  EXPECT_EQ(get(a.d, "page-break-before"), "always");
+  EXPECT_EQ(get(a.d, "break-before"), "page");
+  EXPECT_EQ(get(a.d, "page-break-after"), "");
+  EXPECT_EQ(get(a.d, "page-break-inside"), "auto");
+}
+
 /* A computed background whose position is the initial one is written without it: the computed longhands keep the origin edge (`left 0%`), and a shorthand leaves out what omitting changes
    nothing (CSSOM; Firefox writes the same, `rgb(0, 0, 255)`). */
 TEST(CssomComputed, TheBackgroundShorthandLeavesOutAnInitialPosition) {

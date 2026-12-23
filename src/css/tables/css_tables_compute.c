@@ -608,9 +608,9 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {2, 0, 0, 0, 0, 0, 0}, /* padding-right */
   {2, 0, 0, 0, 0, 0, 0}, /* padding-top */
   {1, 0, 0, 0, 0, 0, 0}, /* page */
-  {1, 0, 0, 0, 0, 0, 0}, /* page-break-after */
-  {1, 0, 0, 0, 0, 0, 0}, /* page-break-before */
-  {1, 0, 0, 0, 0, 0, 0}, /* page-break-inside */
+  {4, 0, 19, 0, 0, 0, 0}, /* page-break-after */
+  {4, 0, 19, 0, 0, 0, 0}, /* page-break-before */
+  {4, 0, 19, 0, 0, 0, 0}, /* page-break-inside */
   {1, 0, 0, 1, 0, 0, 0}, /* paint-order */
   {2, 0, 0, 0, 0, 0, 0}, /* path-length */
   {4, 0, 2, 0, 0, 0, 0}, /* pause */

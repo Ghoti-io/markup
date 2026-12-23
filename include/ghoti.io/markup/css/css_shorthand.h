@@ -45,7 +45,8 @@
  * - ALL: `all` takes the CSS-wide keywords alone, or a substitution that may yield one (pending); it is written as its longhands, every property that is neither a shorthand, an alias,
  *   a custom property, `direction` nor `unicode-bidi` (CSS Cascade 5, "all"), so that a later declaration of one of them overrides it;
  * - BORDER_RADIUS (the four corners, or the two of one side), FONT, FLEX, GRID_LINE, GRID_TEMPLATE, GRID, OFFSET, TEXT_ALIGN, FONT_SYNTHESIS, TEXT_BOX, LINE_CLAMP, GLYPH_ORIENTATION (`glyph-orientation-vertical`, whose values are mapped to the keywords of its one longhand,
- *   `text-orientation`: `auto` is `mixed`, `0deg` and `0` are `upright`, `90deg` and `90` are `sideways`): the shorthands whose grammar the
+ *   `text-orientation`: `auto` is `mixed`, `0deg` and `0` are `upright`, `90deg` and `90` are `sideways`), PAGE_BREAK (`page-break-before`,
+ *   `-after` and `-inside`, legacy shorthands of the `break-*` property of the same side, whose `page` they write as `always`): the shorthands whose grammar the
  *   generic split would misread have algorithms of their own.
  *
  * A CSS-wide keyword sets every longhand to that keyword. A **pending** value (a shorthand holding `var()`) sets every longhand to a pending
@@ -113,6 +114,7 @@ typedef enum {
   GMARK_CSS_SHORTHAND_GRID,              ///< `grid`: a `grid-template`, or the rows with `auto-flow` columns, or `auto-flow` rows with the columns.
   GMARK_CSS_SHORTHAND_OFFSET,            ///< `offset`: the position, then the path with its distance and rotation, then `/` and the anchor.
   GMARK_CSS_SHORTHAND_GLYPH_ORIENTATION, ///< `glyph-orientation-vertical`: the legacy SVG 1.1 value (`auto`, `0deg`, `0`, `90deg`, `90`) mapped to `text-orientation` (`mixed`, `upright`, `sideways`).
+  GMARK_CSS_SHORTHAND_PAGE_BREAK,        ///< `page-break-before`, `page-break-after`, `page-break-inside`: the value is that of `break-before`, `break-after` or `break-inside`, and `always` is `page`.
   GMARK_CSS_SHORTHAND_HOOK,              ///< A shorthand a caller registered with a hook (css_registry.h): the hook splits it.
   GMARK_CSS_SHORTHAND_KIND_COUNT         ///< The number of kinds; not one.
 } GMARK_CSS_Shorthand_Kind;

@@ -512,7 +512,9 @@ properties that are inherited, and those of SVG 2's presentation attributes, may
 `-webkit-user-select` is the alias of `user-select` that UI 4 requires. `glyph-orientation-vertical` is
 the shorthand of `text-orientation` that Writing Modes 4 makes of it: `auto` is `mixed`, `0deg` and `0` are `upright`, `90deg` and `90` are `sideways`, and every other value (`180deg`, `0.25turn`, `90rad`,
 `calc(90deg)`, `45`) is invalid. A block holds `text-orientation` after a declaration of it, and reads the shorthand back as `auto`, `0deg` or `90deg`; `cssText` never writes the
-old property from the new one. `voice-family` is a list of `<string>` or identifier-sequence voice names, `<generic-voice>`s (`child male 2`) and `preserve`; a sequence of identifiers computes to the string of them
+old property from the new one. `page-break-before`, `page-break-after` and `page-break-inside` are the legacy shorthands of `break-before`, `break-after` and `break-inside` that Fragmentation 4 makes of
+them: `always` is `page` and the other values are themselves; the shorthand is read back as `always` for `page` and as nothing for a value it does not have (`column`), and `cssText` never writes it
+(Cascade 5). `voice-family` is a list of `<string>` or identifier-sequence voice names, `<generic-voice>`s (`child male 2`) and `preserve`; a sequence of identifiers computes to the string of them
 joined by single spaces (`a  b` is `"a b"`), as Speech 1 says, the gender keywords, `preserve`, `default` and the CSS-wide keywords are not names unless quoted, and the initial value, which Speech 1 leaves to the
 implementation, is `neutral` (no preference of gender or age). `preserve` "behaves as inherit when applied to the root element", so it computes to the initial value there. The speech properties are in the registry:
 `voice-volume` computes to `silent`, or a keyword and a decibel offset that is not zero (an offset by itself is relative to the inherited level, and offsets

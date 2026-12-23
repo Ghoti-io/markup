@@ -23,6 +23,9 @@ legacy-glyph-zero-is-sideways	css_shorthand.c	root->number == 0) {\n      word =
 legacy-glyph-ninety-is-upright	css_shorthand.c	root->number == 90) {\n      word = "sideways";	root->number == 90) {\n      word = "upright";	legacy
 legacy-glyph-shorthand-reads-upright-as-ninety	css_shorthand_serialize.c	texteq(v[0].text, "upright") ? "0deg"	texteq(v[0].text, "upright") ? "90deg"	legacy
 legacy-glyph-shorthand-is-formed-in-css-text	css_shorthand_serialize.c	"glyph-orientation-vertical"))) {	"glyph-orientation-vertical") && false)) {	legacy
+legacy-page-break-always-is-kept	css_shorthand.c	      word = i == 4 ? "page" : words[i];	      word = words[i == 4 ? 0 : i];	legacy
+legacy-page-break-page-has-no-old-value	css_shorthand_serialize.c	{"page", "always"}};	{"always", "always"}};	legacy
+legacy-page-break-is-written-in-css-text	css_shorthand_serialize.c	!= GMARK_CSS_SHORTHAND_PAGE_BREAK;	!= GMARK_CSS_SHORTHAND_KIND_COUNT;	legacy
 box-orient-keeps-the-axis-keyword	css_compute_algo.c	return kw(v, "inline-axis") ? "horizontal" : kw(v, "block-axis") ? "vertical" : NULL;	return kw(v, "inline-axis") ? "horizontal" : NULL;	webkitbox
 box-clamp-ignores-continue	css_compute_algo.c	const bool clamps = vertical && more && (kw(more, "collapse") || kw(more, "discard") || kw(more, "-webkit-legacy"));	const bool clamps = vertical && more;	webkitbox
 box-clamp-ignores-the-orientation	css_compute_algo.c	const bool clamps = vertical && more && (kw(more, "collapse") || kw(more, "discard") || kw(more, "-webkit-legacy"));	const bool clamps = more && (kw(more, "collapse") || kw(more, "discard") || kw(more, "-webkit-legacy"));	webkitbox

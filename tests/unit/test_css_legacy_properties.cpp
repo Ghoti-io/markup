@@ -27,6 +27,7 @@
  *  - (the five `-webkit-box-*` properties, once among them, are longhands of their own: tests/unit/test_css_webkit_box.cpp);
  *  - `-webkit-user-select`: "must also support -webkit-user-select as an alias" (UI 4), an alias of `user-select`;
  *  - `glyph-orientation-vertical`: "alias 'glyph-orientation-vertical' as a shorthand of 'text-orientation'" (Writing Modes 4), with the table that maps its five values;
+ *  - `page-break-before`, `page-break-after`, `page-break-inside`: legacy shorthands of the `break-*` properties (Fragmentation 4, "Page Break Aliases"), once properties of their own;
  *  - `voice-family`: Speech 1, a list of voice names, `<generic-voice>`s or `preserve`, whose identifier sequences compute to strings.
  *
  * For each: the registry, parsing valid and invalid values, the computed value, whether it is initial, and inheritance. A sweep over the registry holds that no longhand of the pin is
@@ -277,6 +278,70 @@ TEST(CssLegacyProperties, GlyphOrientationVerticalIsReadBackFromItsLonghand) {
   // a longhand that is pending because the shorthand holds var() has no text of its own, so it is written as the shorthand that set it
   Block pending(R(), "glyph-orientation-vertical: var(--x); color: red");
   EXPECT_EQ(block_text(pending), "glyph-orientation-vertical: var(--x); color: red;");
+}
+
+// ---- page-break-before, page-break-after, page-break-inside --------------------------------------------------------------------------
+
+TEST(CssLegacyProperties, PageBreakPropertiesAreLegacyShorthandsOfTheBreakProperties) {
+  for (const char * side : {"before", "after", "inside"}) {
+    const std::string old = std::string("page-break-") + side, now = std::string("break-") + side;
+    const GMARK_CSS_Property_Info i = reg::info(R(), old.c_str());
+    EXPECT_TRUE(i.flags & GMARK_CSS_PROP_SHORTHAND) << old;
+    EXPECT_FALSE(i.flags & GMARK_CSS_PROP_ALIAS) << old;
+    ASSERT_EQ(i.longhand_count, 1u) << old;
+    EXPECT_EQ(gmark_css_registry_longhand(R(), find(R(), old), 0), find(R(), now));
+    EXPECT_EQ(gmark_css_shorthand_kind(R(), find(R(), old)), GMARK_CSS_SHORTHAND_PAGE_BREAK);
+    EXPECT_EQ(initial_of("", old), "invalid argument") << "a shorthand has no value of its own to ask about";
+  }
+  EXPECT_STREQ(gmark_css_shorthand_kind_name(GMARK_CSS_SHORTHAND_PAGE_BREAK), "page-break");
+}
+
+TEST(CssLegacyProperties, PageBreakPropertiesSetTheBreakPropertiesByTheTableOfTheSpecification) {
+  struct Case {
+    const char * value;
+    const char * now;
+  };
+  for (const char * side : {"before", "after"}) {
+    const std::string old = std::string("page-break-") + side, now = std::string("break-") + side;
+    for (const Case & c : {Case{"auto", "auto"}, Case{"left", "left"}, Case{"right", "right"}, Case{"avoid", "avoid"}, Case{"always", "page"}, Case{"ALWAYS", "page"}}) {
+      Block b(R(), old + ": " + c.value);
+      ASSERT_TRUE(b.rejected.empty()) << old << ": " << c.value;
+      EXPECT_EQ(block_text(b), now + ": " + c.now + ";");
+      EXPECT_EQ(pc("", old + ": " + c.value, now), c.now);
+    }
+    // the values that are new in the break properties are none of the old ones
+    for (const char * v : {"page", "column", "avoid-page", "avoid-column", "recto", "verso", "always always", ""}) {
+      EXPECT_EQ(parse(R(), old.c_str(), v), "invalid") << old << ": " << v;
+    }
+    EXPECT_EQ(pc("", now + ": column; " + old + ": always", now), "page") << "the later declaration wins";
+    EXPECT_EQ(pc("", old + ": always; " + now + ": column", now), "column");
+    EXPECT_EQ(pc("", "--b: always; " + old + ": var(--b)", now), "page");
+    EXPECT_EQ(pc(now + ": left", old + ": inherit", now), "left");
+    EXPECT_EQ(pc(now + ": left", "", now), "auto") << "not inherited";
+  }
+  for (const char * v : {"auto", "avoid"}) {
+    EXPECT_EQ(pc("", std::string("page-break-inside: ") + v, "break-inside"), v);
+  }
+  for (const char * v : {"always", "left", "right", "avoid-page"}) {
+    EXPECT_EQ(parse(R(), "page-break-inside", v), "invalid") << v;
+  }
+}
+
+// Cascade 5, "legacy shorthands": they "behave exactly as regular shorthands, except that the CSSOM will not use them when serializing declarations"
+TEST(CssLegacyProperties, PageBreakPropertiesAreReadBackAndNeverWritten) {
+  struct Case {
+    const char * decl;
+    const char * value;
+  };
+  for (const Case & c : {Case{"page-break-before: always", "always"}, Case{"break-before: page", "always"}, Case{"break-before: left", "left"}, Case{"break-before: right", "right"},
+           Case{"break-before: avoid", "avoid"}, Case{"break-before: auto", "auto"}, Case{"break-before: column", ""}, Case{"break-before: avoid-page", ""}, Case{"color: red", ""},
+           Case{"page-break-before: var(--x)", "var(--x)"}}) {
+    Block b(R(), c.decl);
+    ASSERT_TRUE(b.rejected.empty()) << c.decl;
+    EXPECT_EQ(shorthand_value(b, "page-break-before"), c.value) << c.decl;
+  }
+  Block pending(R(), "page-break-before: var(--x); color: red");
+  EXPECT_EQ(block_text(pending), "break-before: ; color: red;") << "not even where the longhand waits for a substitution";
 }
 
 // ---- voice-family ----------------------------------------------------------------------------------------------------------------------

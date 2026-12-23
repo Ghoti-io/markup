@@ -123,6 +123,9 @@ overscroll-behavior	PAIR
 padding	BOX	
 padding-block	PAIR	
 padding-inline	PAIR	
+page-break-after	PAGE_BREAK	
+page-break-before	PAGE_BREAK	
+page-break-inside	PAGE_BREAK	
 pause	PAIR	
 place-content	PAIR	
 place-items	PAIR	

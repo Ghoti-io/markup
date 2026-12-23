@@ -492,7 +492,8 @@ names it and a reason: types the pin names and does not define (prose only, or n
 Anchor Positioning 2, `<whole-value>` of Values 5), the grammars whose text is not a Value Definition Syntax definition,
 the initial values that are prose. No property of the pin is undecidable because of them: the five legacy `-webkit-box-*` properties, which the pin lists as names
 alone, and `-webkit-box-direction`, which it does not list, are defined in `tools/css/supplement.tsv` (from what Chromium and Firefox accept), `-webkit-user-select` is an alias (UI 4), `glyph-orientation-vertical` is a shorthand of `text-orientation` whose
-grammar is `auto | <glyph-orientation-angle>` (its text in the pin is not a definition, and Writing Modes 4 says any other value is invalid), and
+grammar is `auto | <glyph-orientation-angle>` (its text in the pin is not a definition, and Writing Modes 4 says any other value is invalid),
+`page-break-before`, `page-break-after` and `page-break-inside` are legacy shorthands of the `break-*` properties (Fragmentation 4), and
 `<voice-family-name>` is `<string> | <voice-family-custom-ident>+` (Speech 1, 11.1). The
 types that the served drafts define and the pin does not are supplied: `<decibel>` and `<semitones>` of Speech 1 are
 dimensions with the units `dB` and `st` (the units of the library that no calculation takes), `<age>` and `<gender>`
