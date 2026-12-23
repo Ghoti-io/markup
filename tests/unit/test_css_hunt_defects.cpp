@@ -306,6 +306,17 @@ TEST(CssHuntEquivalents, TheValueThatIsTheDefaultOrTheSameIsNotWritten) {
   EXPECT_EQ(P("shape-outside", "circle() margin-box"), "valid:circle()");
   EXPECT_EQ(P("shape-outside", "margin-box polygon(evenodd, 0px 0px, 1px 1px, 2px 0px)"), "valid:polygon(evenodd, 0px 0px, 1px 1px, 2px 0px)");
   EXPECT_EQ(P("shape-outside", "circle() content-box"), "valid:circle() content-box");
+  /* CSS Regions 1: "The values none, inherit, default, auto and initial are invalid flow names" */
+  EXPECT_EQ(P("flow-into", "none"), "valid:none");
+  EXPECT_EQ(P("flow-into", "a content"), "valid:a content");
+  EXPECT_EQ(P("flow-from", "a"), "valid:a");
+  for (const char * name : {"none", "auto", "AUTO", "default", "initial", "inherit"}) {
+    EXPECT_EQ(P("flow-into", (std::string(name) + " content").c_str()), "invalid") << name;
+  }
+  for (const char * property : {"flow-into", "flow-from"}) {
+    EXPECT_EQ(P(property, "auto"), "invalid") << property;
+    EXPECT_EQ(P(property, "default"), "invalid") << property;
+  }
   /* Shapes 2 writes the box of shape-inside as the word `shape-box`, its brackets lost: a box is one of <shape-box>, as in shape-outside, and none is left out */
   EXPECT_EQ(P("shape-inside", "inset(0px) border-box"), "valid:inset(0px) border-box");
   EXPECT_EQ(P("shape-inside", "half-border-box circle()"), "valid:circle() half-border-box");
