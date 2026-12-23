@@ -35,6 +35,7 @@
  * a function of the sequence of reads and never of a clock, and the answer never depends on it.
  */
 
+#include <float.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -533,6 +534,12 @@ static void session_drop_own(css_cmps * cs, GMARK_CSS_Function_Set * functions) 
   cs->ctx = NULL;
 }
 
+/// Let go of the context of gmark_cssom_document_root_style_at_viewport(): what it was made of (the registrations, the functions, the choice of context) is replaced.
+static void session_drop_other(css_cmps * cs) {
+  gmark_css_compute_context_free(cs->other);
+  cs->other = NULL;
+}
+
 void css_computed_teardown(css_core * core) {
   css_cmps * cs = core->cs;
   if (!cs) {
@@ -565,6 +572,7 @@ void css_computed_teardown(css_core * core) {
   session_drop_memos(cs);
   gmark_css_selector_list_free(cs->details_content);
   cs->details_content = NULL;
+  session_drop_other(cs);
   session_drop_own(cs, core->fns);
 }
 
@@ -619,6 +627,52 @@ GMARK_CSS_Status gmark_cssom_document_set_compute_context(GMARK_CSSOM_Document *
     d->comp->valid = false;
   }
   session_drop_memos(cs);
+  session_drop_other(cs);
+  session_drop_own(cs, core->fns);
+  cs->cepoch++;
+  return GMARK_CSS_OK;
+}
+
+static bool same_size(const GMARK_CSS_Size * a, const GMARK_CSS_Size * b) {
+  return a->width == b->width && a->height == b->height;
+}
+
+static bool is_viewport(const GMARK_CSS_Size * size) {
+  return size->width > 0.0 && size->width <= DBL_MAX && size->height > 0.0 && size->height <= DBL_MAX;
+}
+
+/// Whether the three viewports of `env` are `size`.
+static bool viewports_are(const GMARK_CSS_Environment * env, const GMARK_CSS_Size * size) {
+  return same_size(&env->small_viewport, size) && same_size(&env->large_viewport, size) && same_size(&env->dynamic_viewport, size);
+}
+
+GMARK_CSS_Status gmark_cssom_document_set_viewport(GMARK_CSSOM_Document * document, const GMARK_CSS_Size * viewport) {
+  if (!document || (viewport && !is_viewport(viewport))) {
+    return GMARK_CSS_E_INVALID;
+  }
+  css_core * core = css_document_core(document);
+  if (core->computing > 0 || core->in_callback || core->in_finalizer) {
+    return GMARK_CSS_E_REENTRANT;
+  }
+  if (core->config.compute_context) {
+    return !viewport || viewports_are(&core->config.compute_context->env, viewport) ? GMARK_CSS_OK : GMARK_CSS_E_UNSUPPORTED;
+  }
+  if (viewport ? core->has_viewport && same_size(&core->viewport, viewport) : !core->has_viewport) {
+    return GMARK_CSS_OK;
+  }
+  core->has_viewport = viewport != NULL;
+  if (viewport) {
+    core->viewport = *viewport;
+  }
+  css_cmps * cs = core->cs;
+  if (!cs || !cs->own || (viewport && viewports_are(&cs->own->env, viewport))) {
+    return GMARK_CSS_OK;   /* nothing was computed, or it was in this very viewport */
+  }
+  cache_clear(core, cs);
+  for (GMARK_CSSOM_Decl * d = cs->all_head; d; d = d->comp->all_next) {
+    d->comp->valid = false;
+  }
+  session_drop_memos(cs);
   session_drop_own(cs, core->fns);
   cs->cepoch++;
   return GMARK_CSS_OK;
@@ -646,6 +700,7 @@ void css_computed_properties_changed(css_core * core, GMARK_CSS_At_Property_Set 
   if (cs->own) {
     core->counters.property_context_rebuilds++;
   }
+  session_drop_other(cs);
   session_drop_own(cs, borrowed);
   gmark_css_at_property_set_free(old);
   gmark_css_function_set_free(old_fns);
@@ -713,15 +768,8 @@ static GMARK_CSS_Status environment_condition_status(void * user, GMARK_CSS_Cond
   return gmark_css_conditions_condition_element(&view, kind, text, element, core->cs ? &core->cs->call : NULL, answer, detail);
 }
 
-/// The context in use: the caller's, or one the document makes from the registry, the default environment and the element interface.
-static GMARK_CSS_Status ensure_context(css_core * core, css_cmps * cs) {
-  if (cs->ctx) {
-    return GMARK_CSS_OK;
-  }
-  if (core->config.compute_context) {
-    cs->ctx = core->config.compute_context;
-    return GMARK_CSS_OK;
-  }
+/// A context of the document's own: the registry, the registrations and functions of its rules, the element interface, and its environment, with `viewport` for its three viewports unless NULL.
+static GMARK_CSS_Status document_context(css_core * core, const GMARK_CSS_Size * viewport, GMARK_CSS_Compute_Context ** out) {
   GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
   co.allocator = &core->alloc;
   co.elements = core->config.element_interface;
@@ -739,17 +787,33 @@ static GMARK_CSS_Status ensure_context(css_core * core, css_cmps * cs) {
     env.condition = environment_condition;
     env.condition_status = environment_condition_status;
   }
+  if (viewport) {
+    env.small_viewport = env.large_viewport = env.dynamic_viewport = *viewport;
+  }
   GMARK_CSS_Compute_Result res;
   memset(&res, 0, sizeof res);
-  const GMARK_CSS_Status st = gmark_css_compute_context_new(core->registry, &env, &co, &cs->own, &res);
-  if (st != GMARK_CSS_OK) {
-    return st;
-  }
-  cs->ctx = cs->own;
-  cs->links_current = false;
-  return GMARK_CSS_OK;
+  return gmark_css_compute_context_new(core->registry, &env, &co, out, &res);
 }
 
+/// The context in use: the caller's, or one the document makes from the registry, the default environment and the element interface.
+static GMARK_CSS_Status ensure_context(css_core * core, css_cmps * cs) {
+  if (cs->elsewhere) {
+    return GMARK_CSS_E_REENTRANT;   /* a callback of gmark_cssom_document_root_style_at_viewport() reads the document: `ctx` is not its context now, and what was made with it would be cached */
+  }
+  if (cs->ctx) {
+    return GMARK_CSS_OK;
+  }
+  if (core->config.compute_context) {
+    cs->ctx = core->config.compute_context;
+    return GMARK_CSS_OK;
+  }
+  const GMARK_CSS_Status st = document_context(core, core->has_viewport ? &core->viewport : NULL, &cs->own);
+  if (st == GMARK_CSS_OK) {
+    cs->ctx = cs->own;
+    cs->links_current = false;
+  }
+  return st;
+}
 /// The match context and the condition call of the tree as it is now.
 static GMARK_CSS_Status ensure_match(css_core * core, css_cmps * cs) {
   if (!cs->call_init) {
@@ -3248,6 +3312,75 @@ GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * docu
     *out = style;
   }
   return st;
+}
+
+GMARK_CSS_Status gmark_cssom_document_root_style_at_viewport(GMARK_CSSOM_Document * document, const void * root, const GMARK_CSS_Size * viewport, GMARK_CSS_Computed_Style ** out,
+    const GMARK_CSS_Compute_Context ** context) {
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  if (!viewport || !context || !is_viewport(viewport)) {
+    return GMARK_CSS_E_INVALID;
+  }
+  GMARK_CSS_Status st = computed_args(document, root, NULL, 0, false, out, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  const void * above = NULL;
+  st = parent_of(core, root, &above);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  if (above) {
+    return GMARK_CSS_E_INVALID;
+  }
+  core->computing++;
+  /* the read brings the index, the matcher and the registrations up to the tree as it is, and says whether the element has a style at all */
+  GMARK_CSS_Computed_Style * style = NULL;
+  st = read_cached_style(core, cs, root, NULL, NULL, NULL, &style);
+  if (core->config.compute_context) {
+    /* a caller's context is computed in as it is: it cannot be asked for another viewport */
+    if (st == GMARK_CSS_OK && !viewports_are(&core->config.compute_context->env, viewport)) {
+      st = GMARK_CSS_E_UNSUPPORTED;
+    }
+    *context = core->config.compute_context;
+  }
+  else if (st == GMARK_CSS_OK && style) {
+    /* not the document's own context even where the size is the same: that one goes with gmark_cssom_document_set_viewport() */
+    gmark_css_computed_free(style);
+    style = NULL;
+    if (cs->other && !viewports_are(&cs->other->env, viewport)) {
+      session_drop_other(cs);
+    }
+    const GMARK_CSS_Rule_Index * index = NULL;
+    st = css_index_current(core, &index);
+    if (st == GMARK_CSS_OK && !cs->other) {
+      st = document_context(core, viewport, &cs->other);
+    }
+    if (st == GMARK_CSS_OK) {
+      const GMARK_CSS_Compute_Context * const own = cs->ctx;
+      cs->ctx = cs->other;
+      cs->elsewhere = true;
+      core->in_callback++;
+      st = compute_from(core, cs, index, root, NULL, NULL, false, NULL, NULL, &NO_POSITION_OPTION, &style);
+      core->in_callback--;
+      cs->elsewhere = false;
+      cs->ctx = own;
+    }
+    *context = cs->other;
+  }
+  else {
+    *context = NULL;
+  }
+  read_end(core);
+  if (st != GMARK_CSS_OK) {
+    gmark_css_computed_free(style);
+    *context = NULL;
+    return st;
+  }
+  *out = style;
+  return GMARK_CSS_OK;
 }
 
 GMARK_CSS_Status gmark_cssom_document_computed_style_with_parents(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length,

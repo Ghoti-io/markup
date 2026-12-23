@@ -148,6 +148,27 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_after_change_style(GMARK_CSSOM_D
     GMARK_CSS_Computed_Style ** out);
 
 /**
+ * @brief The computed style of the root element as another viewport would give it, and the compute context that made it, without touching the document's own styles.
+ *
+ * It is for the page rules of a paged document. A page context inherits from the root element (CSS Paged Media 3), and its margins and size decide the page area that the viewport units
+ * of the content are relative to, so the units of the page context and of what it inherits cannot be relative to that area: the caller gives the size they are relative to, and
+ * computes the declarations of the page rules in `context` (gmark_css_style_compute()) with `out` for the parent.
+ *
+ * The style is computed at each call; the context is made once for a size and kept for the size asked for last.
+ *
+ * @param document The document, with an element interface.
+ * @param root The root element. An element with a parent is GMARK_CSS_E_INVALID.
+ * @param viewport The size, in CSS pixels, of all three viewports.
+ * @param out Receives the style, the caller's until gmark_css_computed_free(); NULL when the element has none.
+ * @param context Receives the context, or NULL where `out` is NULL. Borrowed: until the next call with another size, a change of the document's `@property` or `@function` rules,
+ *   gmark_cssom_document_set_compute_context(), or the end of the document.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_OOM; GMARK_CSS_E_UNSUPPORTED with no element interface, or when the document computes in a context the caller supplied whose viewports
+ *   are not all this size; the statuses of gmark_cssom_document_computed_style(). A callback that reads a style of the document during the call is answered GMARK_CSS_E_REENTRANT.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_root_style_at_viewport(GMARK_CSSOM_Document * document, const void * root, const GMARK_CSS_Size * viewport, GMARK_CSS_Computed_Style ** out,
+    const GMARK_CSS_Compute_Context ** context);
+
+/**
  * @brief The computed style of an element or one of its pseudo-elements as the document's style cache holds it: the style a read of getComputedStyle() shows (gmark_cssom_computed_style()), with the
  * running transitions and animations the layout interface gives, as a style object and not as a declaration.
  *

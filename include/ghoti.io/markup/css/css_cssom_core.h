@@ -400,6 +400,27 @@ GMARK_API uint64_t gmark_cssom_document_generation(const GMARK_CSSOM_Document * 
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_document_set_compute_context(GMARK_CSSOM_Document * document, const GMARK_CSS_Compute_Context * context);
 
+/**
+ * @brief Compute the document's styles for another viewport: the one size the units of the small, the large and the dynamic viewport are then relative to.
+ *
+ * **Two layouts of one document must not run at the same time**, in pages of different sizes or one of them on a screen: the viewport is a state of the document, and each layout sets its
+ * own before it reads a style. They may take turns.
+ *
+ * It is for a caller that lays the document out in pages, whose viewport is known only once the page rules are read: "Viewport-percentage lengths are relative to the size of the initial
+ * containing block" (CSS Values 4), which for a paged document is the page area of its first page (CSS Paged Media 3), and there all three viewports are one. The rest of the environment
+ * (GMARK_CSSOM_Config::environment) and the registrations of the document's `@property` and `@function` rules stay. Media queries are not touched: their viewport is that of the conditions
+ * object (gmark_cssom_document_set_conditions()).
+ *
+ * A change drops the styles the document kept and moves gmark_cssom_document_computed_style_document_version(), and the context of gmark_cssom_document_container_interface() is another one
+ * (make the conditions object again); setting the viewport that is set does nothing.
+ *
+ * @param document The document.
+ * @param viewport The size, in CSS pixels, copied; NULL: back to the viewports of the environment.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID for no document or a size that is not positive and finite; GMARK_CSS_E_REENTRANT as gmark_cssom_document_set_compute_context();
+ *   GMARK_CSS_E_UNSUPPORTED when the document computes in a context the caller supplied whose viewports are not all this size (its environment is the caller's to replace).
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_set_viewport(GMARK_CSSOM_Document * document, const GMARK_CSS_Size * viewport);
+
 /** @brief The caller's notice that its tree changed (a class, an attribute, a move): the caches the document keeps for elements are stale. For a caller with no `tree_version` hook. */
 GMARK_API void gmark_cssom_document_tree_changed(GMARK_CSSOM_Document * document);
 

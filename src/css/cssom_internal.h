@@ -131,6 +131,8 @@ struct css_core {
   GMARK_CSSOM_Config config;           ///< The limits, with the defaults filled in.
   GMARK_CSS_Environment env;           ///< A copy of the caller's environment (`has_env`); `config.environment` points at it.
   bool has_env;
+  GMARK_CSS_Size viewport;             ///< The viewport in place of those of the environment (`has_viewport`, gmark_cssom_document_set_viewport()).
+  bool has_viewport;
   uint64_t generation;
   uint64_t next_id;
   uint64_t stamp_counter;              ///< The stamps of sheets' changes (css_sheet_bump()): monotonic, never reused, independent of the generation.

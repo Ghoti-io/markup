@@ -196,6 +196,8 @@ typedef struct css_cmps {
   struct css_retired * retired;       ///< Contexts replaced after they were handed out, with the sets they borrow, oldest first.
   size_t nretired, retired_cap;
   const GMARK_CSS_Compute_Context * ctx;   ///< The context in use: the caller's, or `own`.
+  GMARK_CSS_Compute_Context * other;  ///< The context of gmark_cssom_document_root_style_at_viewport() for the size it was last asked for, or NULL. No style of the cache is made with it.
+  bool elsewhere;                     ///< `ctx` is `other` for the length of that call: no read of the document may run.
   GMARK_CSS_Selector_Match_Context * match;
   GMARK_CSS_Condition_Call call;
   bool call_init;
