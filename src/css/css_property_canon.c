@@ -2808,7 +2808,9 @@ static bool image_function(cb * out, sp f, unsigned depth) {
   }
   const sp name = {f.p, (size_t)(open - f.p)};
   const sp inner = {open + 1, f.n - name.n - 2};
-  if (!ieq(name, "image-set") && !ieq(name, "-webkit-image-set") && !ieq(name, "light-dark")) {
+  const bool filter = ieq(name, "filter");
+  const bool is_set = ieq(name, "image-set") || ieq(name, "-webkit-image-set");
+  if (!filter && !is_set && !ieq(name, "cross-fade") && !ieq(name, "light-dark")) {
     return false;
   }
   spv args = {out->a, NULL, 0, 0, false, &out->fail};
@@ -2831,7 +2833,21 @@ static bool image_function(cb * out, sp f, unsigned depth) {
     top_split(&tk, args.v[i].p, args.v[i].n, ' ');
     /* Images 4, 2.4 (served 2026-11-01): "Each <string> inside image-set() represents a <url>", and an option with no resolution "behaves as 1x"; both pinned browsers
        write `image-set("a" type("image/png"))` as `image-set(url("a") 1x type("image/png"))`. */
-    const bool is_set = !ieq(name, "light-dark");
+    if (filter && i == 1) {
+      /* Filter Effects 1, "Filter CSS <image> values": the second argument is what the `filter` property takes */
+      cb list = {out->a, NULL, 0, 0, false, &out->fail};
+      if (!tk.fail && rule_filter(&list, tk.v, tk.n)) {
+        cb_put(&tmp, list.d, list.n);
+        changed = true;
+      }
+      else {
+        put_sp(&tmp, args.v[i]);
+      }
+      gmark_allocator_free(out->a, list.d);
+      args.fail = args.fail || tk.fail;
+      gmark_allocator_free(out->a, tk.v);
+      continue;
+    }
     bool has_resolution = false;
     for (size_t j = 1; is_set && j < tk.n; j++) {
       const char c0 = tk.v[j].n ? tk.v[j].p[0] : '\0';

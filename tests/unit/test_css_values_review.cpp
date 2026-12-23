@@ -34,6 +34,7 @@
 #include <cstdio>
 #include <cstring>
 #include <random>
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -846,6 +847,12 @@ TEST(CssFunctionFamilyBoundary, TheFunctionsOfOtherModulesAreNoneAndUrlIsAnImage
       const GMARK_CSS_Function_Family f = gmark_css_function_family(base.data(), base.size());
       // (the gradient functions, `cross-fade()` ... are images; `type()` and `if()` branches are not functions of a family of their own)
       if (base == "type") {
+        continue;
+      }
+      // the functions of Filter Effects are types here for the list of the `filter()` image; they are that module's, as the names above are
+      const auto & filters = {"blur", "brightness", "contrast", "drop-shadow", "grayscale", "hue-rotate", "invert", "opacity", "sepia", "saturate"};
+      if (std::find(filters.begin(), filters.end(), base) != filters.end()) {
+        EXPECT_EQ(f, GMARK_CSS_FN_FAMILY_NONE) << s;
         continue;
       }
       EXPECT_NE(f, GMARK_CSS_FN_FAMILY_NONE) << s;

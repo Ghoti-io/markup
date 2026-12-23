@@ -3649,7 +3649,7 @@ static GMARK_CSS_Status value_holds_url(css_sub * sub, const GMARK_CSS_Value * r
       break;
     }
     if (v->kind == GMARK_CSS_VAL_FUNCTION && v->text.data) {
-      static const char * const names[] = {"url", "src", "image", "image-set", "-webkit-image-set", "cross-fade", "-webkit-cross-fade", "element", "paint"};
+      static const char * const names[] = {"url", "src", "image", "image-set", "-webkit-image-set", "cross-fade", "-webkit-cross-fade", "element", "paint", "filter"};
       size_t nl = 0;
       while (nl < v->text.length && v->text.data[nl] != '(') {
         nl++;

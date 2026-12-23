@@ -135,7 +135,7 @@ typedef enum {
   GMARK_CSS_FN_FAMILY_NONE = 0,
   GMARK_CSS_FN_FAMILY_MATH,         ///< `calc()` and the others of css_math.h.
   GMARK_CSS_FN_FAMILY_COLOR,        ///< `rgb()`, `color-mix()` ... (css_color.h).
-  GMARK_CSS_FN_FAMILY_IMAGE,        ///< `url()`, `src()`, `image()`, `image-set()`, `cross-fade()`, `element()`, `paint()`.
+  GMARK_CSS_FN_FAMILY_IMAGE,        ///< `url()`, `src()`, `image()`, `image-set()`, `cross-fade()`, `element()`, `paint()`, `filter()`.
   GMARK_CSS_FN_FAMILY_GRADIENT,     ///< The linear, radial and conic gradients and their repeating forms.
   GMARK_CSS_FN_FAMILY_TRANSFORM,    ///< `matrix()` ... `perspective()`.
   GMARK_CSS_FN_FAMILY_EASING,       ///< `linear()`, `cubic-bezier()`, `steps()`.
@@ -351,6 +351,7 @@ typedef enum {
   GMARK_CSS_IMAGE_CROSS_FADE,
   GMARK_CSS_IMAGE_ELEMENT,
   GMARK_CSS_IMAGE_PAINT,
+  GMARK_CSS_IMAGE_FILTER,     ///< `filter( <image>, <filter-value-list> )` (Filter Effects 1).
   GMARK_CSS_IMAGE_GRADIENT
 } GMARK_CSS_Image_Kind;
 

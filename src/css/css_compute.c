@@ -1857,7 +1857,7 @@ static GMARK_CSS_Status tainted_url(css_state * st, const GMARK_CSS_Value * root
     if (v->kind == GMARK_CSS_VAL_FUNCTION && v->text.data && overlaps_self) {
       /* a function that takes a URL: what is tainted among its arguments, a string or a url or a function that builds one (not a color, a number ...), is the URL
          made of it ("functions that contain an attr()-tainted value are tainted") */
-      static const char * const names[] = {"url", "src", "image", "image-set", "-webkit-image-set", "cross-fade", "-webkit-cross-fade", "element", "paint"};
+      static const char * const names[] = {"url", "src", "image", "image-set", "-webkit-image-set", "cross-fade", "-webkit-cross-fade", "element", "paint", "filter"};
       bool takes_url = false;
       const GMARK_CSS_String fname = {v->text.data, v->text.length};
       for (size_t k = 0; k < sizeof names / sizeof names[0]; k++) {

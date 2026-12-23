@@ -44,7 +44,7 @@ static const css_fn_type TYPES[] = {
       "[ [ left | center | right | top | bottom | <length-percentage> ] | [ left | center | right ] && [ top | center | bottom ] | [ left | center | right | <length-percentage> ] [ top | center | bottom | <length-percentage> ] | [ [ left | right ] <length-percentage> ] && [ [ top | bottom ] <length-percentage> ] ]"},
   /* Images 4, 2: <image>; paint() is CSS Painting API Level 1; -webkit-image-set() is Images 4 appendix A's alias */
   {"image", GMARK_CSS_REF_TYPE,
-      "<url> | <image()> | <image-set()> | <-webkit-image-set()> | <cross-fade()> | <element()> | <paint()> | <gradient>"},
+      "<url> | <image()> | <image-set()> | <-webkit-image-set()> | <cross-fade()> | <element()> | <paint()> | <filter()> | <gradient>"},
   /* Images 4, 2.5: the served draft has only this form (the older annotations moved to Images 5) */
   {"image()", GMARK_CSS_REF_TYPE,
       "image( <color> )"},
@@ -65,6 +65,33 @@ static const css_fn_type TYPES[] = {
   /* CSS Painting API 1: paint( <ident>, <declaration-value>? ) */
   {"paint()", GMARK_CSS_REF_TYPE,
       "paint( <ident> [ , <declaration-value>? ]? )"},
+  /* Filter Effects 1, "Filter CSS <image> values", without the <string> it had (w3c/csswg-drafts issue 14833, resolved 2026-12-14: "Remove <string> from filter() function") */
+  {"filter()", GMARK_CSS_REF_TYPE,
+      "filter( <image>, <filter-value-list> )"},
+  {"filter-value-list", GMARK_CSS_REF_TYPE,
+      "[ <filter-function> | <url> ]+"},
+  {"filter-function", GMARK_CSS_REF_TYPE,
+      "<blur()> | <brightness()> | <contrast()> | <drop-shadow()> | <grayscale()> | <hue-rotate()> | <invert()> | <opacity()> | <sepia()> | <saturate()>"},
+  {"blur()", GMARK_CSS_REF_TYPE,
+      "blur( <length>? )"},
+  {"brightness()", GMARK_CSS_REF_TYPE,
+      "brightness( [ <number> | <percentage> ]? )"},
+  {"contrast()", GMARK_CSS_REF_TYPE,
+      "contrast( [ <number> | <percentage> ]? )"},
+  {"drop-shadow()", GMARK_CSS_REF_TYPE,
+      "drop-shadow( [ <color>? && <length>{2,3} ] )"},
+  {"grayscale()", GMARK_CSS_REF_TYPE,
+      "grayscale( [ <number> | <percentage> ]? )"},
+  {"hue-rotate()", GMARK_CSS_REF_TYPE,
+      "hue-rotate( [ <angle> | <zero> ]? )"},
+  {"invert()", GMARK_CSS_REF_TYPE,
+      "invert( [ <number> | <percentage> ]? )"},
+  {"opacity()", GMARK_CSS_REF_TYPE,
+      "opacity( [ <number> | <percentage> ]? )"},
+  {"sepia()", GMARK_CSS_REF_TYPE,
+      "sepia( [ <number> | <percentage> ]? )"},
+  {"saturate()", GMARK_CSS_REF_TYPE,
+      "saturate( [ <number> | <percentage> ]? )"},
   /* Images 4, 3 */
   {"gradient", GMARK_CSS_REF_TYPE,
       "<linear-gradient()> | <repeating-linear-gradient()> | <radial-gradient()> | <repeating-radial-gradient()> | <conic-gradient()> | <repeating-conic-gradient()> | <legacy-gradient()>"},
@@ -181,6 +208,9 @@ GMARK_CSS_Image_Kind gmark_css_image_kind(const GMARK_CSS_Value * v) {
   }
   if (css_fn_name_is(&v->text, "cross-fade")) {
     return GMARK_CSS_IMAGE_CROSS_FADE;
+  }
+  if (css_fn_name_is(&v->text, "filter")) {
+    return GMARK_CSS_IMAGE_FILTER;
   }
   if (css_fn_name_is(&v->text, "element")) {
     return GMARK_CSS_IMAGE_ELEMENT;

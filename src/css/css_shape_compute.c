@@ -1021,14 +1021,61 @@ static bool fn_drop_shadow(sb * out, span inner) {
   return done;
 }
 
-/// One shape function rewritten; false (nothing written) when it is not one of the shape functions or does not read.
-static bool shape_function(sb * out, span f) {
+/// The images an image is made of are computed as any other, as deep as this; one that is deeper is kept as it is written (it means the same).
+#define IMAGE_NEST_MAX 8u
+
+static bool shape_function(sb * out, span f, unsigned depth);
+
+/// `filter( <image>, <filter-value-list> )` (Filter Effects 1) and `cross-fade( <cf-image># )` (Images 4): the image and the filter functions in it, each by its own rule. False
+/// when none of them changes.
+static bool fn_of_images(sb * out, const char * name, span inner, unsigned depth) {
+  if (depth >= IMAGE_NEST_MAX) {
+    return false;
+  }
+  bool changed = false;
+  spv args = {out->a, NULL, 0, 0, false};
+  split_top(&args, inner, ',');
+  sb tmp = {out->a, NULL, 0, 0, false};
+  sb_puts(&tmp, name);
+  sb_putc(&tmp, '(');
+  for (size_t i = 0; !args.fail && i < args.n; i++) {
+    sb_puts(&tmp, i ? ", " : "");
+    spv tk = {out->a, NULL, 0, 0, false};
+    split_top(&tk, args.v[i], ' ');
+    for (size_t j = 0; !tk.fail && j < tk.n; j++) {
+      sb_puts(&tmp, j ? " " : "");
+      sb piece = {out->a, NULL, 0, 0, false};
+      if (memchr(tk.v[j].p, '(', tk.v[j].n) && shape_function(&piece, tk.v[j], depth + 1) && !piece.fail) {
+        sb_put(&tmp, piece.d, piece.n);
+        changed = true;
+      }
+      else {
+        put_span(&tmp, tk.v[j]);
+      }
+      tmp.fail = tmp.fail || piece.fail;
+      gmark_allocator_free((GMARK_Allocator *)out->a, piece.d);
+    }
+    tmp.fail = tmp.fail || tk.fail;
+    gmark_allocator_free((GMARK_Allocator *)out->a, tk.v);
+  }
+  sb_putc(&tmp, ')');
+  out->fail = out->fail || args.fail || tmp.fail;
+  if (changed && !out->fail) {
+    sb_put(out, tmp.d, tmp.n);
+  }
+  gmark_allocator_free((GMARK_Allocator *)out->a, tmp.d);
+  gmark_allocator_free((GMARK_Allocator *)out->a, args.v);
+  return changed && !out->fail;
+}
+
+/// One shape function rewritten; false (nothing written) when it is not one of the shape functions or does not read. `depth` images are around it.
+static bool shape_function(sb * out, span f, unsigned depth) {
   static const struct {
     const char * name;
     int kind;
   } F[] = {{"rect", 1}, {"xywh", 2}, {"circle", 3}, {"ellipse", 4}, {"ray", 5}, {"shape", 7}, {"linear-gradient", 10}, {"repeating-linear-gradient", 10},
       {"radial-gradient", 11}, {"repeating-radial-gradient", 11}, {"conic-gradient", 12}, {"repeating-conic-gradient", 12},
-      {"blur", 20}, {"hue-rotate", 21}, {"brightness", 22}, {"contrast", 22}, {"saturate", 22}, {"grayscale", 23}, {"invert", 23}, {"opacity", 23}, {"sepia", 23}, {"drop-shadow", 24}};
+      {"blur", 20}, {"hue-rotate", 21}, {"brightness", 22}, {"contrast", 22}, {"saturate", 22}, {"grayscale", 23}, {"invert", 23}, {"opacity", 23}, {"sepia", 23}, {"drop-shadow", 24}, {"filter", 30}, {"cross-fade", 30}};
   for (size_t i = 0; i < sizeof F / sizeof F[0]; i++) {
     if (!starts_fn(f, F[i].name)) {
       continue;
@@ -1048,6 +1095,7 @@ static bool shape_function(sb * out, span f) {
     case 22: return fn_filter(out, F[i].name, inner, 2);
     case 23: return fn_filter(out, F[i].name, inner, 3);
     case 24: return fn_drop_shadow(out, inner);
+    case 30: return fn_of_images(out, F[i].name, inner, depth);
     default: return fn_shape(out, inner);
     }
   }
@@ -1950,7 +1998,7 @@ static bool rewrite_item(sb * out, span text, shape_prop prop, bool * changed) {
       seen++;
     }
     if (memchr(tk.v[i].p, '(', tk.v[i].n)) {
-      if (shape_function(&piece, tk.v[i]) && !piece.fail) {
+      if (shape_function(&piece, tk.v[i], 0) && !piece.fail) {
         wrote_piece = true;
       }
     }

@@ -241,14 +241,14 @@ static GMARK_CSS_Status ident_value(const GMARK_Allocator * a, const GMARK_CSS_V
   return gmark_typed_keyword_new(a, lower, v->text.length, out);
 }
 
-/// Whether a function is an <image>: a gradient, image-set(), cross-fade(), element(), image(), paint().
+/// Whether a function is an <image>: a gradient, image-set(), cross-fade(), element(), image(), paint(), filter().
 static bool is_image_function(const GMARK_CSS_Value * v) {
   const char * n = v->text.data;
   const size_t l = v->text.length;
   if (l >= 8 && memcmp(n + l - 8, "gradient", 8) == 0) {
     return true;
   }
-  static const char * const names[] = {"image-set", "-webkit-image-set", "cross-fade", "-webkit-cross-fade", "element", "image", "paint"};
+  static const char * const names[] = {"image-set", "-webkit-image-set", "cross-fade", "-webkit-cross-fade", "element", "image", "paint", "filter"};
   for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
     if (l == strlen(names[i])) {
       size_t k = 0;

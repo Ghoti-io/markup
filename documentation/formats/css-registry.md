@@ -506,7 +506,8 @@ with an optional string).
 (`<timeline-range-name>` of Scroll-driven Animations, `<url-set>` of `cursor`, the `<top>`, `<right>`, `<bottom>` and
 `<left>` of `clip`'s `rect()`), each with the sentence it rests on, and fails generation when the pin has a grammar
 for the name by then. `tools/css/consolidate.tsv` appends `<light-dark-image>` to `<image>` (Color 5 gives the
-function an image form that the pin's `<image>` does not list) and replaces the `<symbolic-counter-style>` of
+function an image form that the pin's `<image>` does not list) and `<filter()>` (Filter Effects 1, whose
+`<string>` in place of the image was removed by w3c/csswg-drafts issue 14833, so the pin's own is not taken), and replaces the `<symbolic-counter-style>` of
 `<content-list>` by the `<symbolic-glyph>` Content 3 writes; both fail when the pin's text is not the one the
 line expects. `display` is given `-webkit-box`, `-webkit-inline-box`, `-webkit-flex` and `-webkit-inline-flex` the same way. These were found by scoring the
 property tests of web-platform-tests (`make conformance-css-property`): the properties they made decidable

@@ -304,6 +304,18 @@ TEST(CssImageCompute, ListsAndOtherImagesAreKept) {
   });
 }
 
+// Filter Effects 1: the list of the image function is computed as the `filter` property's, and its image as an image.
+TEST(CssImageCompute, TheImageAndTheListOfAFilterFunctionAreComputed) {
+  expect_all({
+      {"background-image", "filter(url(a.png), hue-rotate(0deg) blur())", "filter(url(\"a.png\"), hue-rotate(0deg) blur(0px))"},
+      {"background-image", "filter(url(a.png), drop-shadow(1em 2px))", "filter(url(\"a.png\"), drop-shadow(currentcolor 16px 2px 0px))"},
+      {"background-image", "filter(linear-gradient(to bottom, red, blue), sepia(200%)), none", "filter(linear-gradient(to bottom, rgb(255, 0, 0), rgb(0, 0, 255)), sepia(1)), none"},
+      {"background-image", "cross-fade(filter(url(a.png), invert(50%)) 30%, url(b.png))", "cross-fade(filter(url(\"a.png\"), invert(0.5)) 30%, url(\"b.png\"))"},
+      {"mask-image", "filter(filter(url(a.png), blur(1em)), opacity())", "filter(filter(url(\"a.png\"), blur(16px)), opacity(1))"},
+      {"content", "filter(url(a.png), brightness(50%))", "filter(url(\"a.png\"), brightness(0.5))"},
+  });
+}
+
 // Images 4, 2.4: an <image-set-option> with no resolution "behaves as 1x", and a resolution is computed in dppx, so the computed option holds `1dppx` where there was none
 // (Chromium 156.0.8078.47 and Firefox 158.0.1 both compute `image-set("a")` to `image-set(url("a") 1dppx)`; the Variables page ...attr-taint.html expects it through a var()).
 // The specified value still writes `1x` there. The resolution goes after the image and ahead of a type().

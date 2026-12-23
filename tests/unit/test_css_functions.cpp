@@ -216,6 +216,10 @@ TEST(CssFunctionImage, TheKindsOfImage) {
       {"<image>", "element(#foo)", "element(#foo)"}, {"<image>", "element(foo)", "no match"}, {"<image>", "paint(my-painter)", "paint(my-painter)"},
       {"<image>", "paint(my-painter, 1px 2px)", "paint(my-painter, 1px 2px)"}, {"<image>", "cross-fade(url(a.png) 25%, red)", "cross-fade(url(\"a.png\") 25%, red)"},
       {"<image>", "cross-fade(url(a.png) 125%, red)", "no match"}, {"<image>", "cross-fade(25% url(a.png), 25% blue)", "cross-fade(url(\"a.png\") 25%, blue 25%)"},
+      // Filter Effects 1, "Filter CSS <image> values"; its <string> was removed (w3c/csswg-drafts issue 14833)
+      {"<image>", "filter(url(a.png), blur(3px) url(#a))", "filter(url(\"a.png\"), blur(3px) url(\"#a\"))"}, {"<image>", "filter(\"a.png\", blur(3px))", "no match"},
+      {"<image>", "filter(filter(url(a.png), blur(3px)), sepia(1))", "filter(filter(url(\"a.png\"), blur(3px)), sepia(1))"}, {"<image>", "filter(url(a.png), none)", "no match"},
+      {"<image>", "filter(url(a.png))", "no match"}, {"<image>", "filter(none, blur(3px))", "no match"}, {"<image>", "filter(url(a.png), blur(3px), blur(3px))", "no match"},
       {"<image>", "image-set(\"a.png\" 1x, url(b.png) 2x type(\"image/png\"))", "image-set(\"a.png\" 1x, url(\"b.png\") 2x type(\"image/png\"))"},
       {"<image>", "-webkit-image-set(\"a.png\" 1x)", "-webkit-image-set(\"a.png\" 1x)"}, {"<image>", "image-set()", "no match"}, {"<image>", "foo()", "no match"},
       {"<image>", "image-set(url(a) type(\"x\") 2x)", "image-set(url(\"a\") 2x type(\"x\"))"}});
@@ -291,6 +295,9 @@ TEST(CssFunctionImage, TheKindOfAnImageValueAndTheOptionsOfAnImageSet) {
   EXPECT_TRUE(o[1].resolution_written);
   ASSERT_NE(o[1].type, nullptr);
   EXPECT_EQ(gmark_css_image_kind(o[2].image), GMARK_CSS_IMAGE_CROSS_FADE);
+  One filtered;
+  run_into(filtered, "<image>", "filter(url(a.png), blur(3px))");
+  EXPECT_EQ(gmark_css_image_kind(filtered.m.root()), GMARK_CSS_IMAGE_FILTER);
   EXPECT_EQ(o[2].resolution, 1.5);
   gmark_allocator_free(gmark_allocator_default(), o);
   EXPECT_EQ(set_from(url.m.root(), &o, &n), GMARK_CSS_E_INVALID);
