@@ -665,14 +665,15 @@ TEST(CssomSetters, ATypedBlocksCssTextIsWhatTheDeclarationBlockSaysOfIt) {
 
 TEST(CssomSetters, APageAndItsMarginBoxesTakeTheListsOfAppendixA) {
   // Paged Media 3, 4.3: "The @page rule can only contain page properties and margin at-rules. The margin at-rules can only contain page-margin properties." and Appendix A, which lists
-  // the properties of each context one by one (the prefixes of the categories it names are not the list)
+  // the properties of each context one by one (the prefixes of the categories it names are not the list). They are of CSS 2.1; which later ones apply is undefined, and those Chromium
+  // applies are taken. In the page context there are besides them those a margin box can inherit: "Properties that apply to the page-margin boxes can also be set within the page context"
   Doc doc;
   Sheet s(doc, "@page { direction: rtl; unicode-bidi: embed; background-clip: content-box; border-radius: 1px; font-kerning: none; display: block; min-height: 1px; --x: 1; text-shadow: none;"
                " @top-left { unicode-bidi: embed; content: \"x\"; z-index: 1; background-clip: content-box; display: block; --y: 2 } }");
   // custom properties: in no category of the appendix; kept in the page context (Chromium drops and Firefox keeps: the draft is silent, the browsers differ), dropped in a margin box
   // (Chromium drops; Firefox 158 has no margin boxes to ask)
   EXPECT_EQ(css(path(s, {0}).r),
-      "@page {\n  direction: rtl; min-height: 1px; --x: 1;\n  @top-left { unicode-bidi: embed; content: \"x\"; z-index: 1; }\n}");
+      "@page {\n  direction: rtl; unicode-bidi: embed; font-kerning: none; min-height: 1px; --x: 1; text-shadow: none;\n  @top-left { unicode-bidi: embed; content: \"x\"; z-index: 1; background-clip: content-box; }\n}");
 }
 
 TEST(CssomSetters, APseudoPageIsAKeywordAndIsWrittenInLowerCase) {
