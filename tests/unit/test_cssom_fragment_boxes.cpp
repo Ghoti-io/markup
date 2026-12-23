@@ -253,6 +253,20 @@ TEST(CssomFragmentBoxes, ARollingKeywordGoesBackAmongTheBoxesDeclarationsAndThen
   EXPECT_EQ(gmark_cssom_document_register_html_ua_sheet(q.m.d(), GMARK_CSS_HTML_UA_STANDARD, nullptr, nullptr), GMARK_CSS_OK);
   EXPECT_EQ(q.box(1, "width"), "auto") << "and what the element's own come to may be nothing";
   EXPECT_EQ(q.box(1, "margin-top", "#p"), "16px") << "the user-agent rule of the element";
+  /* Of the user-agent origin there is no earlier one: `revert` is `unset` for an element, and for a box what the element has. */
+  const std::string agent = "p { margin-top: 5px; margin-bottom: 5px } p::nth-fragment(1) { margin-top: 6px; margin-bottom: revert }";
+  GMARK_CSS_Tree * tree = nullptr;
+  ASSERT_EQ(gmark_css_parse_stylesheet(agent.data(), agent.size(), nullptr, &tree, nullptr), GMARK_CSS_OK);
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_css_sheet_compile(tree, R(), nullptr, &sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_tree_free(tree);
+  {
+    Page u("");
+    EXPECT_EQ(gmark_cssom_document_register_sheet(u.m.d(), GMARK_CSS_ORIGIN_USER_AGENT, sheet, nullptr), GMARK_CSS_OK);
+    EXPECT_EQ(u.box(1, "margin-top", "#p"), "6px");
+    EXPECT_EQ(u.box(1, "margin-bottom", "#p"), "5px");
+  }
+  gmark_css_sheet_free(sheet);
 }
 
 /* "Styling an ::nth-fragment() pseudo-element with the content property has no effect; the computed value of content for the fragment box remains the same as the computed value of content for
@@ -282,6 +296,7 @@ TEST(CssomFragmentBoxes, DisplayGivesTheOuterTypeAlone) {
     {"block", "none", "none"}, {"block", "block", "block"}, {"block", "inline", "inline-block"}, {"block", "inline-flex", "inline-block"}, {"block", "flex", "block"},
     {"block", "grid", "block"}, {"block", "contents", "block"}, {"block", "table-cell", "block"}, {"block", "table", "block"}, {"block", "ruby", "inline-block"},
     {"block", "block ruby", "block"}, {"flow-root", "inline", "inline-block"}, {"flow-root", "list-item", "flow-root"}, {"inline-block", "block", "flow-root"},
+    {"inline-block", "contents", "inline-block"}, {"inline-flex", "table-cell", "inline-flex"},
     {"flex", "block", "flex"}, {"flex", "inline", "inline-flex"}, {"inline-flex", "grid", "flex"}, {"grid", "inline-block", "inline-grid"}, {"inline-grid", "block", "grid"},
     {"list-item", "block", "list-item"}, {"list-item", "inline", "inline flow-root list-item"}, {"table", "block", "table"}, {"table", "inline", "table"}, {"none", "block", "none"},
     {"inline", "block", "inline"}, {"flex", "initial", "inline-flex"}, {"flex", "none", "none"},
@@ -389,6 +404,11 @@ TEST(CssomFragmentBoxes, TheNestingSelectorDoesNotStandForABox) {
   EXPECT_EQ(p.box(1, "width"), "1px");
   EXPECT_EQ(p.in({{"#t", 1}}, "#b", "color"), "canvastext");
   EXPECT_EQ(p.in({{"#t", 1}}, "#i", "color"), "rgb(2, 0, 0)");
+  /* Nor for an element in a box: it stands for what `:is()` with the rule's selector does, in which none with a pseudo-element is valid. */
+  Page q(".a::nth-fragment(1) b { font-style: italic; margin-left: 1px; & { color: rgb(1, 0, 0) } }");
+  EXPECT_EQ(q.in({{"#t", 1}}, "#b", "font-style"), "italic");
+  EXPECT_EQ(q.in({{"#t", 1}}, "#b", "margin-left"), "1px");
+  EXPECT_EQ(q.in({{"#t", 1}}, "#b", "color"), "canvastext");
 }
 
 /* An animation of the element is among the declarations "without the pseudo-element"; one the box names is its own. */
