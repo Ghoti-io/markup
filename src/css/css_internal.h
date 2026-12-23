@@ -341,10 +341,10 @@ bool css_random_key_number(const GMARK_CSS_Component_Value * c, const GMARK_Allo
 typedef enum {
   CSS_URL_MODIFIER_OTHER = 0, ///< Not one of the three request modifiers.
   CSS_URL_MODIFIER_REQUEST,   ///< One of them, read.
-  CSS_URL_MODIFIER_INVALID    ///< One of them by its name, with an argument its grammar does not take.
+  CSS_URL_MODIFIER_INVALID    ///< One of them by its name, with an argument its grammar does not take, or a second one of the name.
 } css_url_modifier;
 
-/// Read one `<url-modifier>` into `request`, which keeps what it does not name. The `integrity` string points into `fn`.
+/// Read one `<url-modifier>` into `request`, which holds what those before it in the same `url()` said and keeps what this one does not name. The `integrity` string points into `fn`.
 css_url_modifier css_url_modifier_read(const GMARK_CSS_Component_Value * fn, GMARK_CSS_Url_Request * request);
 
 /// ASCII case-insensitive equality of a string with a lower-case literal.

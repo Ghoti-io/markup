@@ -1061,8 +1061,8 @@ static bool param_spec_scan(const GMARK_CSS_Component_Value * a, size_t n, param
   return syntax_component(&a[t], e - t);
 }
 
-static bool url_modifier_ok(const GMARK_CSS_Component_Value * fn) {
-  GMARK_CSS_Url_Request request = {0};
+/// Whether `fn` may follow the modifiers read into `request` so far.
+static bool url_modifier_ok(const GMARK_CSS_Component_Value * fn, GMARK_CSS_Url_Request * request) {
   if (css_ascii_ieq(&fn->value, "param")) {
     /* Link Parameters 1, 2.1: "param() = param( <param-spec> [ ':' <declaration-value>? ]? )": the first argument is a <param-spec>, whose type is a <css-type> */
     size_t spec_n = 0;
@@ -1072,7 +1072,7 @@ static bool url_modifier_ok(const GMARK_CSS_Component_Value * fn) {
     param_spec ps;
     return param_spec_scan(fn->children, spec_n, &ps) && (GMARK_CSS_READING_PARAM_COLON_OPTIONAL || spec_n < fn->child_count);
   }
-  return css_url_modifier_read(fn, &request) != CSS_URL_MODIFIER_INVALID;
+  return css_url_modifier_read(fn, request) != CSS_URL_MODIFIER_INVALID;
 }
 
 static bool tok(const GMARK_CSS_Component_Value * v, GMARK_CSS_Token_Type t) {
@@ -1636,13 +1636,14 @@ static int native_one(M * m, const gnode * g, uint32_t pos) {
       return false;
     }
     size_t seen = 0;
+    GMARK_CSS_Url_Request request = {0};
     for (size_t i = 0; i < v->child_count; i++) {
       const GMARK_CSS_Component_Value * c = &v->children[i];
       if (is_ws(c)) {
         continue;
       }
       if (seen == 0 ? !tok(c, GMARK_CSS_TOKEN_STRING)
-                    : !(tok(c, GMARK_CSS_TOKEN_IDENT) || (c->kind == GMARK_CSS_VALUE_FUNCTION && url_modifier_ok(c)))) {
+                    : !(tok(c, GMARK_CSS_TOKEN_IDENT) || (c->kind == GMARK_CSS_VALUE_FUNCTION && url_modifier_ok(c, &request)))) {
         return false;
       }
       seen++;

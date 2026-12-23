@@ -171,7 +171,7 @@ PLANTS = [
     ("none-is-a-counter-name", "css_grammar_match.c", "&& !fold_equal(v->value.data, v->value.length, \"none\", 4);", "&& !0;", ["property"]),
     ("empty-string-is-a-keyframes-name", "css_grammar_match.c", "    return tok(v, GMARK_CSS_TOKEN_STRING) && v->value.length > 0;", "    return tok(v, GMARK_CSS_TOKEN_STRING);", ["property"]),
     ("path-data-is-not-checked", "css_grammar_match.c", "svg_path_data_valid(v->value.data, v->value.length);", "1;", ["property"]),
-    ("url-modifier-arguments-are-not-checked", "css_grammar_match.c", "c->kind == GMARK_CSS_VALUE_FUNCTION && url_modifier_ok(c)", "c->kind == GMARK_CSS_VALUE_FUNCTION", ["property"]),
+    ("url-modifier-arguments-are-not-checked", "css_grammar_match.c", "c->kind == GMARK_CSS_VALUE_FUNCTION && url_modifier_ok(c, &request)", "c->kind == GMARK_CSS_VALUE_FUNCTION", ["property"]),
     ("a-mix-that-sums-to-zero-is-valid", "css_property.c", "      if (zero) {\n        gmark_css_value_set_free(out->set);", "      if (0 && zero) {\n        gmark_css_value_set_free(out->set);", ["property"]),
     ("a-sizing-property-takes-anchor", "css_property.c", "      return GMARK_CSS_MATH_ANCHOR_SIZE;\n    }\n  }\n  return 0;", "      return GMARK_CSS_MATH_ANCHOR | GMARK_CSS_MATH_ANCHOR_SIZE;\n    }\n  }\n  return 0;", ["property"]),
     ("a-dashed-function-refuses-an-empty-argument", "css_value.c", "    if (!c || (c->kind == GMARK_CSS_VALUE_TOKEN && c->type == GMARK_CSS_TOKEN_COMMA)) {\n      if (has_content && has_block && (has_other || block_empty)) {", "    if (!c || (c->kind == GMARK_CSS_VALUE_TOKEN && c->type == GMARK_CSS_TOKEN_COMMA)) {\n      if (!has_content && c) {\n        return false;\n      }\n      if (has_content && has_block && (has_other || block_empty)) {", ["property"]),

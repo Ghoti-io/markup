@@ -357,7 +357,7 @@ TEST(CssValues, EachKindCarriesTheFieldsItIsDocumentedToCarry) {
   }
   {
     Grammar g; Matched m;
-    one("<url>", "url('a' later integrity('sha256-b') other(1) cross-origin(ANONYMOUS) referrer-policy(origin) integrity('sha512-\\22 c') referrer-policy(unsafe-url))", m, g);
+    one("<url>", "url('a' later other(1) cross-origin(ANONYMOUS) other(2) integrity('sha512-\\22 c') referrer-policy(unsafe-url))", m, g);
     GMARK_CSS_Url_Request * request = nullptr;
     ASSERT_EQ(gmark_css_url_request_from_value(m.root(), &request), GMARK_CSS_OK);
     ASSERT_NE(request, nullptr);
@@ -366,6 +366,13 @@ TEST(CssValues, EachKindCarriesTheFieldsItIsDocumentedToCarry) {
     EXPECT_EQ(request->cross_origin, GMARK_CSS_CROSS_ORIGIN_ANONYMOUS);
     EXPECT_STREQ(request->referrer_policy, "unsafe-url");
     gmark_css_url_request_free(request);
+  }
+  for (const char * twice : {"url('a' integrity('sha256-b') integrity('sha256-b'))", "url('a' integrity('') cross-origin(anonymous) integrity('sha256-b'))",
+         "url('a' cross-origin(anonymous) cross-origin(use-credentials))", "src('a' referrer-policy(origin) later referrer-policy(origin))"}) {
+    Grammar g; Matched m;
+    compile_into(g, "<url>");
+    match_into(m, g, twice);
+    EXPECT_FALSE(m.matched) << twice;
   }
   {
     Grammar g; Matched m;

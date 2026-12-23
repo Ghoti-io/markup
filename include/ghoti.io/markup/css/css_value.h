@@ -470,8 +470,8 @@ typedef enum {
 /**
  * @brief What the request modifiers of a `url()` ask of the request (css-values-5 #request-url-modifiers).
  *
- * Whoever fetches the resource applies them: this library fetches nothing. Of two modifiers of one name the last holds, as the steps
- * of each are run in sequence. A resource that does not match `integrity` (W3C Subresource Integrity) failed to load.
+ * Whoever fetches the resource applies them: this library fetches nothing. A `url()` with two modifiers of one of these names is
+ * invalid, so there is one of each at most. A resource that does not match `integrity` (W3C Subresource Integrity) failed to load.
  */
 typedef struct {
   GMARK_CSS_Cross_Origin cross_origin;

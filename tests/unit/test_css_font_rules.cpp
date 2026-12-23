@@ -155,14 +155,15 @@ TEST(CssFontRules, FaceDescriptors) {
 }
 
 TEST(CssFontRules, ASourceSaysWhatItsUrlAsksOfTheRequest) {
-  Rule r("@font-face { font-family: A; src: url(\"a.woff2\" integrity(\"sha256-old\") cross-origin(use-credentials) integrity(\"sha384-\\41 b= sha256-c\") "
-         "referrer-policy(NO-Referrer)) format(woff2), src(\"b.woff2\" cross-origin(anonymous)), url(c.woff2), url(\"d\" integrity(\"\")) }");
+  Rule r("@font-face { font-family: A; src: url(\"a.woff2\" cross-origin(use-credentials) integrity(\"sha384-\\41 b= sha256-c\") "
+         "referrer-policy(NO-Referrer)) format(woff2), src(\"b.woff2\" cross-origin(anonymous)), url(c.woff2), url(\"d\" integrity(\"\")), "
+         "url(\"e\" integrity(\"sha256-old\") integrity(\"sha256-old\")) }");
   GMARK_CSS_Font_Face * f = nullptr;
   ASSERT_EQ(gmark_css_font_face_from_atrule(r.a, &f), GMARK_CSS_OK);
-  ASSERT_EQ(f->src_count, 4u);
+  ASSERT_EQ(f->src_count, 4u) << "a source with a modifier written twice is dropped";
   EXPECT_EQ(S(f->src[0].url), "a.woff2");
   EXPECT_TRUE(f->src[0].request.has_integrity);
-  EXPECT_EQ(S(f->src[0].request.integrity), "sha384-Ab= sha256-c");  // the last of two
+  EXPECT_EQ(S(f->src[0].request.integrity), "sha384-Ab= sha256-c");
   EXPECT_EQ(f->src[0].request.cross_origin, GMARK_CSS_CROSS_ORIGIN_USE_CREDENTIALS);
   EXPECT_STREQ(f->src[0].request.referrer_policy, "no-referrer");
   EXPECT_NE(f->src[0].format_bit, 0u);

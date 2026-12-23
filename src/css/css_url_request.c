@@ -55,6 +55,10 @@ css_url_modifier css_url_modifier_read(const GMARK_CSS_Component_Value * fn, GMA
     }
     arg = c;
   }
+  /* The working group resolved that a url() has each of them once (w3c/csswg-drafts#12151); the grammar of the text does not say so yet. */
+  if (integrity ? request->has_integrity : cross ? request->cross_origin != GMARK_CSS_CROSS_ORIGIN_UNSET : request->referrer_policy != NULL) {
+    return CSS_URL_MODIFIER_INVALID;
+  }
   if (!arg || arg->kind != GMARK_CSS_VALUE_TOKEN || arg->type != (integrity ? GMARK_CSS_TOKEN_STRING : GMARK_CSS_TOKEN_IDENT)) {
     return CSS_URL_MODIFIER_INVALID;
   }
@@ -107,7 +111,7 @@ GMARK_CSS_Status gmark_css_url_request_from_value(const GMARK_CSS_Value * url, G
     }
     memset(&one, 0, sizeof one);
     if (tree && tree->value_count == 1 && css_url_modifier_read(&tree->values[0], &one) == CSS_URL_MODIFIER_REQUEST) {
-      /* One block: the struct and the string behind it. A later modifier of a name replaces an earlier one. */
+      /* One block: the struct and the string behind it. */
       const GMARK_CSS_String keep = one.has_integrity ? one.integrity : result ? result->integrity : (GMARK_CSS_String){NULL, 0};
       GMARK_CSS_Url_Request * grown = gmark_allocator_malloc(NULL, sizeof *grown + keep.length + 1);
       if (!grown) {

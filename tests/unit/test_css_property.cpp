@@ -1110,8 +1110,11 @@ TEST(CssProperty, AUrlModifierByTheNameOfARequestModifierHasItsArguments) {
   EXPECT_EQ(parse(r, "background-image", "url(\"a.png\" cross-origin(use-credentials) integrity(\"sha384-x\") referrer-policy(origin))"),
       "valid:url(\"a.png\" cross-origin(use-credentials) integrity(\"sha384-x\") referrer-policy(origin))") << "in the order they were given";
   EXPECT_EQ(parse(r, "background-image", "url(\"a.png\" integrity(\"\"))"), "valid:url(\"a.png\" integrity(\"\"))");
-  EXPECT_EQ(parse(r, "background-image", "url(\"a.png\" cross-origin(anonymous) cross-origin(anonymous))"),
-      "valid:url(\"a.png\" cross-origin(anonymous) cross-origin(anonymous))") << "the grammar is <url-modifier>*";
+  for (const char * twice : {"cross-origin(anonymous) cross-origin(anonymous)", "cross-origin(anonymous) foo cross-origin(use-credentials)",
+         "integrity(\"a\") integrity(\"a\")", "integrity(\"\") integrity(\"b\")", "referrer-policy(origin) integrity(\"a\") referrer-policy(same-origin)"}) {
+    EXPECT_EQ(parse(r, "background-image", (std::string("url(\"a.png\" ") + twice + ")").c_str()), "invalid") << "w3c/csswg-drafts#12151: " << twice;
+  }
+  EXPECT_EQ(parse(r, "background-image", "url(\"a.png\" foo(1) foo(1))"), "valid:url(\"a.png\" foo(1) foo(1))") << "one it does not know may be repeated";
   EXPECT_EQ(parse(r, "background-image", "url(\"a.png\" foo(bar) baz)"), "valid:url(\"a.png\" foo(bar) baz)") << "any other modifier is an ident or a function";
   EXPECT_EQ(parse(r, "background-image", "url(\"a.png\" cross-origin())"), "invalid");
   EXPECT_EQ(parse(r, "background-image", "url(\"a.png\" cross-origin(foo))"), "invalid");
