@@ -202,17 +202,11 @@ typedef struct {
   size_t n, i;
 } cv_frame;
 
-typedef struct {
-  const GMARK_CSS_Value * v;
-  size_t n, i;
-} val_frame;
-
-GMARK_CSS_Status css_creg_independent(const GMARK_Allocator * alloc, const GMARK_CSS_Component_Value * values, size_t count, const GMARK_CSS_Value_Set * typed,
-    bool * independent) {
+GMARK_CSS_Status css_creg_independent(const GMARK_Allocator * alloc, const GMARK_CSS_Component_Value * values, size_t count, bool * independent) {
   GMARK_Allocator a = *alloc;
   *independent = true;
-  /* the tokens: a unit of the element's font or container, `currentcolor` (`light-dark()` is not one: the pinned property-registration page registers `light-dark(none, none)`
-     and every browser accepts `light-dark(red, blue)` as an initial value, which is computed in the environment's color scheme) */
+  /* the tokens: a unit of the element's font or container. No color needs the element: `currentcolor` and a system color compute to themselves (CSS Color 4), and both browsers take
+     them, and `light-dark()` of them, as an initial value */
   if (count) {
     size_t cap = 16, len = 0;
     cv_frame * st = gmark_allocator_malloc(&a, cap * sizeof *st);
@@ -228,7 +222,7 @@ GMARK_CSS_Status css_creg_independent(const GMARK_Allocator * alloc, const GMARK
       }
       const GMARK_CSS_Component_Value * v = &f->v[f->i++];
       if (v->kind == GMARK_CSS_VALUE_TOKEN) {
-        if ((v->type == GMARK_CSS_TOKEN_DIMENSION && relative_unit(&v->unit)) || (v->type == GMARK_CSS_TOKEN_IDENT && css_ascii_ieq(&v->value, "currentcolor"))) {
+        if (v->type == GMARK_CSS_TOKEN_DIMENSION && relative_unit(&v->unit)) {
           *independent = false;
         }
         continue;
@@ -244,43 +238,6 @@ GMARK_CSS_Status css_creg_independent(const GMARK_Allocator * alloc, const GMARK
           cap *= 2;
         }
         st[len++] = (cv_frame){v->children, v->child_count, 0};
-      }
-    }
-    gmark_allocator_free(&a, st);
-  }
-  /* the typed value: a color that is the user's (a system color) or the element's */
-  const GMARK_CSS_Value * root = typed ? gmark_css_value_set_root(typed) : NULL;
-  if (root && *independent) {
-    size_t cap = 16, len = 0;
-    val_frame * st = gmark_allocator_malloc(&a, cap * sizeof *st);
-    if (!st) {
-      return GMARK_CSS_E_OOM;
-    }
-    st[len++] = (val_frame){root, 1, 0};
-    while (len && *independent) {
-      val_frame * f = &st[len - 1];
-      if (f->i >= f->n) {
-        len--;
-        continue;
-      }
-      const GMARK_CSS_Value * v = &f->v[f->i++];
-      if (v->kind == GMARK_CSS_VAL_COLOR && v->color && v->color->kind == GMARK_CSS_COLOR_KEYWORD &&
-          (v->color->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR || v->color->keyword == GMARK_CSS_COLOR_KW_SYSTEM ||
-           v->color->keyword == GMARK_CSS_COLOR_KW_DEPRECATED)) {
-        *independent = false;
-        break;
-      }
-      if (v->child_count) {
-        if (len == cap) {
-          val_frame * g = gmark_allocator_realloc(&a, st, cap * 2 * sizeof *g);
-          if (!g) {
-            gmark_allocator_free(&a, st);
-            return GMARK_CSS_E_OOM;
-          }
-          st = g;
-          cap *= 2;
-        }
-        st[len++] = (val_frame){v->children, v->child_count, 0};
       }
     }
     gmark_allocator_free(&a, st);

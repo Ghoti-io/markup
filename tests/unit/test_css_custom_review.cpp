@@ -581,14 +581,17 @@ TEST(CssCustomReview, RegisteredPropertiesInACycleAreTheirInitialValues) {
 }
 
 TEST(CssCustomReview, AnInitialValueThatNeedsTheElementIsRefused) {
-  for (const char * initial : {"currentcolor", "CurrentColor", "color-mix(in srgb, currentcolor, red)"}) {
+  for (const char * syntax : {"<length>", "<length>+"}) {
+    World w;
+    ASSERT_EQ(w.build({{"--c", syntax, "3em", true, true, false}}), GMARK_CSS_OK);
+    EXPECT_EQ(w.refused.size(), 1u) << syntax;
+  }
+  // a color keyword computes to itself, so it needs no element
+  for (const char * initial : {"red", "light-dark(red, blue)", "currentcolor", "CurrentColor", "color-mix(in srgb, currentcolor, red)"}) {
     World w;
     ASSERT_EQ(w.build({{"--c", "<color>", initial, true, true, false}}), GMARK_CSS_OK);
-    EXPECT_EQ(w.refused.size(), 1u) << initial;
+    EXPECT_TRUE(w.refused.empty()) << initial;
   }
-  World ok;
-  ASSERT_EQ(ok.build({{"--c", "<color>", "red", true, true, false}, {"--d", "<color>", "light-dark(red, blue)", true, true, false}}), GMARK_CSS_OK);
-  EXPECT_TRUE(ok.refused.empty());
 }
 
 /* ---- the depth, to the frame ------------------------------------------------------------------------------------------------- */

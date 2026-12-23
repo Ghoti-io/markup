@@ -181,7 +181,7 @@ reading and no browser's.
 A **registration** gives a custom property a syntax, whether it inherits, and an initial value. It changes nothing at parse time, and at computed-value time
 its value is checked against the syntax and computed by its type: `2em` as a `<length>` is pixels, a list is computed item by item, `<color>` is a color.
 A value that is not of the syntax is invalid at computed-value time, and the property takes its **initial value**, which is the property's own, not the
-inherited one. The initial value has to be **computationally independent**: `5px`, `1in` and `light-dark(red, blue)` (computed in the environment's color scheme) are, `3em`, `currentcolor` and
+inherited one. The initial value has to be **computationally independent**: `5px`, `1in` and `light-dark(red, blue)` (computed in the environment's color scheme) and `currentcolor` (whose computed value is itself) are, `3em` and
 anything with `var()` are not. It is optional, for a typed syntax as for `*`: "If initialValue is not present, let parsed initial value be the guaranteed-invalid value", so a
 registered `<length>` that nothing sets has no value (and `var(--x, fallback)` takes its fallback), and a value that is not a `<length>` makes it "invalid at computed-value time", which is that same value. A caller registers through the registry builder before it is frozen, as `CSS.registerProperty()` does:
 
@@ -267,7 +267,7 @@ An `@property` rule is a registration too (css_at_property.h). The rules of the 
 `GMARK_CSS_Compute_Options::property_rules` computes by them. **Every descriptor of the rule is optional** ("While the <custom-property-name> is required, all of
 the descriptors are optional. When omitted, it matches the behavior of an unregistered custom property"): `syntax` is `*`, `inherits` is `true`, and the initial value
 is the guaranteed-invalid value, for a typed syntax too. A descriptor that is invalid is ignored and the rule stands (a `syntax` that is no syntax string, an `inherits`
-that is not `true` or `false`, an `initial-value` that is not of the syntax); an initial value that is of the syntax and needs the element (`3em`, `currentcolor`,
+that is not `true` or `false`, an `initial-value` that is not of the syntax); an initial value that is of the syntax and needs the element (`3em`,
 `var()`) makes the registration "register a custom property" refuses, and the rule is **ignored**, as is a rule with a prelude that is not a custom property name. A prelude may
 list names (`@property --width, --height { syntax: "<length>"; inherits: false }` registers both with the same descriptors), and a rule may be written as the **statement**
 `@property --size <length>: 16px;` (a `<css-type>`, the syntax of one component or `type(<a> | <b>)`, and after a colon the initial value, which may be empty), which is "exactly

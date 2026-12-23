@@ -109,9 +109,8 @@ GMARK_CSS_Status css_creg_store_put(css_creg_store * s, css_creg * c, bool * rep
 
 /// Whether a typed initial value can be turned into a computed value from the value alone and information that CSS cannot change (Properties and Values 4.1:
 /// "5px is computationally independent ... 1in is ... On the other hand, 3em is not ... Neither is a value with a var() function"): no font-relative or
-/// container-relative unit, no `currentcolor`, no color that depends on the element, no substitution.
-GMARK_CSS_Status css_creg_independent(const GMARK_Allocator * alloc, const GMARK_CSS_Component_Value * values, size_t count, const GMARK_CSS_Value_Set * typed,
-    bool * independent);
+/// container-relative unit, no substitution. A color always can be: `currentcolor` computes to itself.
+GMARK_CSS_Status css_creg_independent(const GMARK_Allocator * alloc, const GMARK_CSS_Component_Value * values, size_t count, bool * independent);
 
 /// Whether a string is a custom property name string: it begins `--` and has something after.
 bool css_creg_name_ok(const char * name, size_t length);

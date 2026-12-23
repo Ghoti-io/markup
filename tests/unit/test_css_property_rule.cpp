@@ -271,7 +271,10 @@ TEST(CssPropertyRule, TheInitialValueMustBeComputationallyIndependent) {
   for (const char * v : {"3rem", "1ex", "1ch", "1lh", "calc(1em + 1px)", "10cqw"}) {
     EXPECT_EQ(register_one("--a", "<length>", v), GMARK_CSS_E_INVALID) << v;
   }
-  EXPECT_EQ(register_one("--a", "<color>", "currentcolor"), GMARK_CSS_E_INVALID);
+  // the computed value of a color keyword is the keyword; Chromium 159 and Firefox 162 take each of these
+  for (const char * v : {"currentcolor", "CanvasText", "color-mix(in srgb, currentcolor, red)", "light-dark(currentcolor, red)", "rgb(from currentcolor r g b)"}) {
+    EXPECT_EQ(register_one("--a", "<color>", v), GMARK_CSS_OK) << v;
+  }
   EXPECT_EQ(register_one("--a", "<color>", "red"), GMARK_CSS_OK);
   EXPECT_EQ(register_one("--a", "<length>", "var(--x)"), GMARK_CSS_E_INVALID);
   EXPECT_EQ(register_one("--a", "*", "var(--x)"), GMARK_CSS_E_INVALID) << "nothing is there to substitute from";

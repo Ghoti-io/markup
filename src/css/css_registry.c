@@ -1926,10 +1926,10 @@ GMARK_CSS_Status css_registry_make_creg(const GMARK_CSS_Registry * cr, const cha
         else if (st == GMARK_CSS_OK) {
           typed = m.set;
           bool independent = true;
-          st = css_creg_independent(&r->alloc, tree->values, tree->value_count, typed, &independent);
+          st = css_creg_independent(&r->alloc, tree->values, tree->value_count, &independent);
           if (st == GMARK_CSS_OK && !independent) {
             good = false;
-            detail = "the initial value is not computationally independent: it needs the element (em, currentcolor ...)";
+            detail = "the initial value is not computationally independent: it needs the element (em, cqw ...)";
             w = CSS_CREG_NOT_INDEPENDENT;
           }
         }
