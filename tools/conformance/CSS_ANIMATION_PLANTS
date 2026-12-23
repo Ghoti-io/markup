@@ -304,3 +304,4 @@ sticky-chain-inverted-from-the-outside	timeline.c	  for (size_t i = count; i > 0
 sticky-contain-ends-at-the-earliest	timeline.c	  const double contain_end = start_last > end_last ? start_last : end_last;	  const double contain_end = start_first > end_first ? start_first : end_first;	animtimeline
 sticky-exit-crossing-from-the-earliest	timeline.c	lo = start_last; hi = cover_end;	lo = start_first; hi = cover_end;	animtimeline
 sticky-shift-not-kept	timeline.c	  g->sticky = out;	  (void)out;	animtimeline
+no-rule-answer-without-script-effects	cssom_computed.c	    found = effects && count;	    found = false;	animeffect

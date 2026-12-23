@@ -1060,6 +1060,8 @@ typedef struct {
   const GMARK_CSS_Selector_List * pseudo; ///< The pseudo-element asked for, or NULL.
   GMARK_CSS_Condition_Call * call;      ///< The container cache.
   GMARK_CSS_Rule_Index_Result * res;
+  bool probe;                           ///< Only whether a rule that declares something matches is asked: the walk stops at the first and keeps none.
+  bool found;                           ///< (probe) One does.
   bool outer_origins;                   ///< The document's rules are tested for an element of a shadow tree: only those of the user-agent and user origins and the presentational hints take part.
 } walk;
 
@@ -1188,6 +1190,10 @@ static bool record_matches(walk * w, const placed * pl, const sheet_record * r, 
 }
 
 static bool add_hit(walk * w, const placed * pl, uint32_t ei, const sheet_record * r, uint32_t dist, bool scoped) {
+  if (w->probe) {
+    w->found = true;   /* (a rule with an empty block has no record) */
+    return false;
+  }
   if (w->nhits == w->caphits) {
     void * grown = w->hits;
     if (!vgrow(&w->ctx->alloc, &grown, &w->caphits, w->nhits + 1, sizeof *w->hits)) {
@@ -1259,7 +1265,12 @@ static bool asks_table_border(const GMARK_CSS_Complex * cx) {
   return false;
 }
 
-/// Test the records of a list (indexes into `all`), those that apply to what is asked (the element, or the pseudo-element).
+/// Whether the walk has more to look at: nothing failed, and an answer that needs one rule has none yet.
+static bool walk_on(const walk * w) {
+  return w->status == GMARK_CSS_OK && !w->found;
+}
+
+/// Test the records of a list (indexes into `all`), those that apply to what is asked (the element, or the pseudo-element). False when the walk is at its end (walk_on()).
 static bool test_list(walk * w, const u32vec * v, El slot, El host, const void * tree_scope) {
   struct GMARK_CSS_Selector_Match_Context * ctx = w->ctx;
   ctx->tree_scope = tree_scope;
@@ -1409,16 +1420,17 @@ static int hit_cmp(const void * pa, const void * pb) {
   return a->ei < b->ei ? -1 : a->ei > b->ei;
 }
 
+/// The rules that match, into `set`; or, with `declared`, only whether one of them that declares something does (`set` is not used).
 static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
-    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
+    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, bool * declared, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
   ires_init(res);
-  if (!x || !ctx || !element || !set) {
+  if (!x || !ctx || !element || (!set && !declared)) {
     return ires(res, GMARK_CSS_E_INVALID, NULL, "a NULL argument");
   }
   if (!x->frozen) {
     return ires(res, GMARK_CSS_E_INVALID, NULL, "the index is not frozen");
   }
-  if (gmark_css_candidates_sealed(set)) {
+  if (!declared && gmark_css_candidates_sealed(set)) {
     return ires(res, GMARK_CSS_E_INVALID, NULL, "the candidate set is sealed");
   }
   if (ctx->opt.html_document != x->opt.html_document || ctx->opt.quirks != x->opt.quirks) {
@@ -1429,6 +1441,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
   memset(&w, 0, sizeof w);
   w.x = x;
   w.ctx = ctx;
+  w.probe = declared != NULL;
   w.element = element;
   if (pseudo) {
     if (pseudo->count != 1 || pseudo->complex[0].compound_count != 1 || pseudo->complex[0].compounds[0].first_pseudo_element != 0 ||
@@ -1468,10 +1481,10 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_TREE_SCOPE);
     w.status = ctx->status;
   }
-  if (w.status == GMARK_CSS_OK && g0) {
+  if (walk_on(&w) && g0) {
     (void)test_group(&w, g0);
     /* `:host::part(x)` of the shadow tree's own sheet styles the parts of the host the element is in */
-    if (w.status == GMARK_CSS_OK && g0->shadow && g0->part.n && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {
+    if (walk_on(&w) && g0->shadow && g0->part.n && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {
       El own = ctx->iface.containing_host(ctx->iface.user, element);
       if (own) {
         (void)test_list(&w, &g0->part, NULL, own, g0->scope);
@@ -1480,7 +1493,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
   }
   /* An element of a shadow tree: the user-agent and user sheets and the presentational hints belong to no tree (only author style sheets are scoped to one), and the
      ones registered for the document reach it. */
-  if (w.status == GMARK_CSS_OK && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST) && ctx->iface.containing_host(ctx->iface.user, element)) {
+  if (walk_on(&w) && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST) && ctx->iface.containing_host(ctx->iface.user, element)) {
     group * outer = find_group_scope(x, NULL);
     if (outer && outer != g0) {
       w.outer_origins = true;
@@ -1489,7 +1502,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     }
   }
   /* the shadow tree the element is the host of: its `:host` rules */
-  if (w.status == GMARK_CSS_OK && x->has_shadow && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE)) {
+  if (walk_on(&w) && x->has_shadow && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE)) {
     const void * ss = ctx->iface.shadow_scope(ctx->iface.user, element);
     group * gs = ss ? find_group_scope(x, ss) : NULL;
     if (gs) {
@@ -1497,8 +1510,8 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     }
   }
   /* the slots the element is assigned to, and the slots those are assigned to: the `::slotted()` rules of the shadow tree of each (the flat tree's chain) */
-  if (w.status == GMARK_CSS_OK && x->has_shadow && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_ASSIGNED_SLOT)) {
-    for (El slot = css_match_is_shadow_slot(ctx, element) ? NULL : ctx->iface.assigned_slot(ctx->iface.user, element); slot && w.status == GMARK_CSS_OK; slot = ctx->iface.assigned_slot(ctx->iface.user, slot)) {
+  if (walk_on(&w) && x->has_shadow && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_ASSIGNED_SLOT)) {
+    for (El slot = css_match_is_shadow_slot(ctx, element) ? NULL : ctx->iface.assigned_slot(ctx->iface.user, element); slot && walk_on(&w); slot = ctx->iface.assigned_slot(ctx->iface.user, slot)) {
       bool m2 = false;
       group * gl = group_of(x, ctx, slot, &m2);
       if (gl && gl->shadow) {
@@ -1510,8 +1523,8 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     }
   }
   /* the hosts above the element: the `::part()` rules of the scope each host is in */
-  if (w.status == GMARK_CSS_OK && x->has_part && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {
-    for (El h = ctx->iface.containing_host(ctx->iface.user, element); h && w.status == GMARK_CSS_OK; h = ctx->iface.containing_host(ctx->iface.user, h)) {
+  if (walk_on(&w) && x->has_part && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_CONTAINING_HOST)) {
+    for (El h = ctx->iface.containing_host(ctx->iface.user, element); h && walk_on(&w); h = ctx->iface.containing_host(ctx->iface.user, h)) {
       bool m2 = false;
       group * gh = group_of(x, ctx, h, &m2);
       if (gh && gh->part.n) {
@@ -1537,6 +1550,11 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     }
     return ires(res, st, ctx->missing ? ctx->missing : (ctx->unsupported ? ctx->unsupported : NULL),
         st == GMARK_CSS_E_UNSUPPORTED ? "a callback the sheets need is absent from the element interface" : NULL);
+  }
+  if (declared) {
+    *declared = w.found;
+    gmark_css_condition_call_free(&local_call);
+    return GMARK_CSS_OK;
   }
   if (w.nhits > 1) {
     qsort(w.hits, w.nhits, sizeof *w.hits, hit_cmp);
@@ -1650,8 +1668,9 @@ bool css_pseudo_queries_originating(const GMARK_CSS_Selector_List * pseudo, cons
   return !beside || is_document_element(iface, element);
 }
 
-GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
-    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
+/// rules_collect() in a frame of the dependency report, with the fragment boxes given set.
+static GMARK_CSS_Status collect_in_frame(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
+    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, bool * declared, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
   /* the container reads of the conditions of the rules are the element's (and the pseudo-element's) in the call's dependency report; inside gmark_css_style_compute() that frame is already open */
   css_cq_frame frame;
   css_cq_frame_begin(&frame, options ? options->call : NULL, element, pseudo);
@@ -1665,7 +1684,7 @@ GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_C
     }
   }
   if (st == GMARK_CSS_OK) {
-    st = rules_collect(x, ctx, element, pseudo, set, options, res);
+    st = rules_collect(x, ctx, element, pseudo, set, declared, options, res);
   }
   if (placed_here) {
     (void)gmark_css_selector_match_set_fragments(ctx, NULL, 0);
@@ -1674,4 +1693,14 @@ GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_C
     st = ires(res, GMARK_CSS_E_OOM, "container reads", "a container read could not be kept in the dependency report");
   }
   return st;
+}
+
+GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
+    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
+  return collect_in_frame(x, ctx, element, pseudo, set, NULL, options, res);
+}
+
+GMARK_CSS_Status css_rules_declare(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo,
+    const GMARK_CSS_Rules_Collect_Options * options, bool * declared, GMARK_CSS_Rule_Index_Result * res) {
+  return collect_in_frame(x, ctx, element, pseudo, NULL, declared, options, res);
 }

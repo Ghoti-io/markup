@@ -1074,6 +1074,32 @@ TEST(AnimEffectCommit, TheExceptions) {
   EXPECT_EQ(committed(w.world, none), "");
 }
 
+/* An effect gives a pseudo-element a style that no rule declares (gmark_cssom_document_pseudo_element_declared()), for as long as it is in effect. */
+TEST(AnimEffect, AnEffectOnAPseudoElementNoRuleNamesIsADeclarationForIt) {
+  Ew w("<style>#a { color: red }</style><div id=a>x</div>");
+  w.at(0);
+  const auto declared = [&](const char * pseudo) {
+    bool out = false;
+    EXPECT_EQ(gmark_cssom_document_pseudo_element_declared(w.m.d(), w.h("#a"), pseudo, std::strlen(pseudo), &out), GMARK_CSS_OK);
+    return out;
+  };
+  EXPECT_FALSE(declared("::before"));
+  Arg a;
+  a.list("content", {"'x'", "'x'"});
+  GMARK_Anim_Effect_Options o = duration(1000);
+  o.has_pseudo = true;
+  o.pseudo = a.t("::before");
+  GMARK_Anim_Animation * an = w.animate("#a", a, 1000, nullptr, &o);
+  w.frame();
+  EXPECT_EQ(get(w.m.computed("#a", "::before").d, "content"), "\"x\"");
+  EXPECT_TRUE(declared("::before"));
+  EXPECT_FALSE(declared("::after"));
+  ASSERT_EQ(gmark_anim_animation_cancel(an, {true, 0}), GMARK_ANIM_OK);
+  gmark_anim_world_touch(w.world);
+  EXPECT_EQ(get(w.m.computed("#a", "::before").d, "content"), "none");
+  EXPECT_FALSE(declared("::before"));
+}
+
 /* "Since the procedure to commit computed styles includes the effect values for the animation even if it is removed": the animation that was replaced still commits. */
 TEST(AnimEffectCommit, AReplacedAnimationStillCommits) {
   Ew w(PAGE);

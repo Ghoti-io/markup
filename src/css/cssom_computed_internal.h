@@ -122,6 +122,8 @@ struct css_rec {
   uint64_t epoch;
   bool connected;                     ///< The top of the element's chain is the document element (false: not known).
   uint8_t hidden;                     ///< Whether the element's ancestors make no box of it (`display: none`): 0 not known, 1 no, 2 yes.
+  uint8_t pseudo_asked;               ///< The pseudo-elements gmark_cssom_document_pseudo_element_declared() was asked about, a bit for each of those it keeps the answer of.
+  uint8_t pseudo_declared;            ///< ... and those of them something declares for.
 };
 
 /// An element of the chain the cache keeps whole, with its style and that of the `::details-content` it gives the element below (each one count; NULL where there is none).

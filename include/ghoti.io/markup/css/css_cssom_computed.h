@@ -393,6 +393,28 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_document_version(
 GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, uint64_t * out);
 
 /**
+ * @brief Whether anything gives a pseudo-element of an element a value of its own: a declaration of a rule of any origin, a script animation, or a transition.
+ *
+ * False means that the style of the pseudo-element (gmark_cssom_document_computed_style()) is only what it inherits and the initial values, which a caller can often act on without that style: a `::before` or
+ * `::after` whose `content` is `normal` (which computes to `none` there) generates no box, whatever it inherits, and a `::first-line` or `::first-letter` that nothing declares for changes nothing. No style of the pseudo-element is made
+ * and none is hashed, so for the many elements with no such rule the question costs the tests of the selectors that could match.
+ *
+ * What counts is what a style is made from: the matching rules of every sheet that takes part (the user-agent, user and author sheets, those of a shadow tree with `:host`, `::slotted()` and `::part()`, those in
+ * `@scope`, `@layer` and nested rules, and those of the `@media`, `@supports` and `@container` rules that hold; not those of `@starting-style`), the effects of script animations on the pseudo-element, and the
+ * transitions the layout interface gives for it. An animation of a `@keyframes` rule needs an `animation-name`, which is a declaration, as a `content` that names a counter style is. True does not say that a value
+ * differs: a rule may declare what the initial value is, or only properties that do not apply to the pseudo-element; a rule with an empty block declares nothing. A `::nth-fragment()` box is styled as its element
+ * is, and the answer for it is true.
+ *
+ * The container queries the answer rests on are in the report of container reads (gmark_cssom_document_track_container_reads()) under the pseudo-element, as those of its style are. For `::before`, `::after`,
+ * `::first-line` and `::first-letter` the answer is kept with the element until anything a style is made from may have moved.
+ *
+ * @param document The document. @param element The element. @param pseudo The pseudo-element, as for gmark_cssom_document_computed_style(). Not NULL. @param pseudo_length Its length.
+ * @param out Receives the answer: false where there is no style (the element is not rendered, or `pseudo` is not a pseudo-element selector). Not NULL; written only on success.
+ * @return The statuses of gmark_cssom_document_computed_style(); GMARK_CSS_E_INVALID also for a `pseudo` that is NULL, empty or does not begin with a colon (the element itself).
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_pseudo_element_declared(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool * out);
+
+/**
  * @brief The *starting style* of an element or one of its pseudo-elements (CSS Transitions 2, "Defining before-change style: the @starting-style rule"): "the after-change style with @starting-style
  * rules applied in addition". It is what an element that has no before-change style at a style change event (it was not rendered or not in the document at the previous one) is compared with.
  *

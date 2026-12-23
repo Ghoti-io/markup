@@ -293,6 +293,8 @@ static void rec_current(const css_cmps * cs, css_rec * r) {
     r->epoch = cs->epoch;
     r->connected = false;
     r->hidden = 0;
+    r->pseudo_asked = 0;
+    r->pseudo_declared = 0;
   }
 }
 
@@ -3051,8 +3053,62 @@ static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const
   return st;
 }
 
-/// Asks read_cached_style() for the version alone, where the one the element or pseudo-element has stands.
+/// Whether anything gives the pseudo-element a value of its own (gmark_cssom_document_pseudo_element_declared()): what compute_from_in() makes its style of, beside the style it inherits from. The
+/// element's `style` attribute and the hints are the element's alone; a recorded position option applies only to a box a declaration positions; and the animations of `@keyframes` need an
+/// `animation-name`. What is left is the rules, the effects of script animations and the running transitions.
+static GMARK_CSS_Status pseudo_declared(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * of_element,
+    const GMARK_CSS_Selector_List * list, bool * out) {
+  *out = true;
+  if (css_fragment_requested(list)) {
+    return GMARK_CSS_OK;   /* a fragment box is styled as its element is */
+  }
+  core->counters.computed_pseudo_probes++;
+  const GMARK_CSS_Flow flow = gmark_css_computed_flow(of_element);
+  GMARK_CSS_Rules_Collect_Options ro;
+  memset(&ro, 0, sizeof ro);
+  ro.call = &cs->call;
+  ro.flow = &flow;
+  GMARK_CSS_Rule_Index_Result rr;
+  bool found = false;
+  const css_cq_resolver * const was = css_computed_cq_begin(core);
+  GMARK_CSS_Status st = css_rules_declare(index, cs->match, element, list, &ro, &found, &rr);
+  css_cq_resolver_set(was);
+  if (st != GMARK_CSS_OK) {
+    css_computed_note_failure(core, st, rr.name, css_name_length(rr.name, sizeof rr.name), 0);
+    return st;
+  }
+  if (!found && core->script.effects) {
+    const GMARK_CSS_Script_Effect * effects = NULL;
+    size_t count = 0;
+    st = script_effects(core, element, list, &effects, &count);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+    found = effects && count;
+  }
+  if (!found && core->has_layout && core->layout.transitions) {
+    const GMARK_CSS_Transition_Set * set = NULL;
+    double time_ms = 0;
+    st = core->layout.transitions(core->layout.user, element, list, &set, &time_ms);
+    if (st != GMARK_CSS_OK) {
+      css_computed_note_failure(core, st, "transitions", 11, 0);
+      return st;
+    }
+    found = set != NULL;
+  }
+  *out = found;
+  return GMARK_CSS_OK;
+}
+
+/// Asks read_cached_style() whether anything declares for the pseudo-element (pseudo_declared()).
 typedef struct {
+  uint8_t bit;         ///< The bit of css_rec::pseudo_asked the answer is kept in, 0 where it is not kept.
+  bool declared;       ///< Receives the answer.
+} css_declared_ask;
+
+/// Asks read_cached_style() for less than a style: the version alone, where the one the element or pseudo-element has stands, or a css_declared_ask.
+typedef struct {
+  css_declared_ask * declared;   ///< The question is this one, and no style is made; NULL for the version.
   const char * key;    ///< The pseudo-element as css_ver::key names it.
   size_t key_length;
   uint64_t epoch;      ///< Receives css_cmps::epoch as the read began.
@@ -3060,7 +3116,8 @@ typedef struct {
 } css_ver_ask;
 
 /// The style a read of getComputedStyle() shows for an element (or its pseudo-element `list`), from the cache or made down the chain from the nearest cached ancestor: one count for the caller, NULL (with
-/// GMARK_CSS_OK) for an element that is not rendered. With `given`, the style made with those parents instead (style_with_parents()). `ask` (may be NULL) is a read of the version. The caller has begun
+/// GMARK_CSS_OK) for an element that is not rendered. With `given`, the style made with those parents instead (style_with_parents()). `ask` (may be NULL) is a read of the version, or the
+/// question whether anything declares for `list`, which makes no style of it (`*out` is NULL). The caller has begun
 /// the read (`core->computing`).
 static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, const css_given_parents * given, css_ver_ask * ask,
     GMARK_CSS_Computed_Style ** out) {
@@ -3096,9 +3153,19 @@ static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const 
   core->in_callback++;
   sync_pair(core, cs, cacheable, tree, time);
   if (ask) {
+    ask->epoch = cs->epoch;
+  }
+  if (ask && ask->declared) {
+    const css_rec * r = rec_find(cs, element);
+    if (r && r->epoch == cs->epoch && (r->pseudo_asked & ask->declared->bit)) {
+      ask->declared->declared = (r->pseudo_declared & ask->declared->bit) != 0;
+      core->in_callback--;
+      return GMARK_CSS_OK;
+    }
+  }
+  else if (ask) {
     css_rec * r = rec_find(cs, element);
     const css_ver * v = r ? *ver_link(r, ask->key, ask->key_length) : NULL;
-    ask->epoch = cs->epoch;
     if (v && v->epoch == cs->epoch) {
       ask->version = v->version;
       core->in_callback--;
@@ -3115,7 +3182,18 @@ static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const 
     css_chain held;
     memset(&held, 0, sizeof held);
     st = hold_ancestors(core, cs, index, element, &held);
-    if (st == GMARK_CSS_OK) {
+    if (st == GMARK_CSS_OK && ask && ask->declared) {
+      css_declared_ask * const d = ask->declared;
+      st = pseudo_declared(core, cs, index, element, of_element, list, &d->declared);
+      /* a callback of the walk may have moved the state, and the answer is of before; an element whose record the cache has dropped is asked about again */
+      css_rec * r = st == GMARK_CSS_OK && d->bit && ask->epoch == cs->epoch ? rec_find(cs, element) : NULL;
+      if (r) {
+        rec_current(cs, r);
+        r->pseudo_asked |= d->bit;
+        r->pseudo_declared |= d->declared ? d->bit : 0;
+      }
+    }
+    else if (st == GMARK_CSS_OK) {
       st = given ? style_with_parents(core, cs, index, element, of_element, list, given, &style) : pseudo_style_of(core, cs, index, element, of_element, list, &style);
     }
     chain_release(core, cs, &held);
@@ -3596,6 +3674,48 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_document_version(GMARK_CSSO
   return st;
 }
 
+/// The bit of css_rec::pseudo_asked of the pseudo-elements a layout asks every element about, or 0.
+static uint8_t declared_bit(const GMARK_CSS_Selector_List * list) {
+  static const struct {
+    const char * name;
+    uint8_t length;
+  } KEPT[] = {{"before", 6}, {"after", 5}, {"first-line", 10}, {"first-letter", 12}};
+  const GMARK_CSS_Compound * c = &list->complex[0].compounds[0];
+  for (size_t i = 0; c->simple_count == 1 && i < sizeof KEPT / sizeof *KEPT; i++) {
+    if (c->simples[0].name.length == KEPT[i].length && memcmp(c->simples[0].name.data, KEPT[i].name, KEPT[i].length) == 0) {
+      return (uint8_t)(1u << i);
+    }
+  }
+  return 0;
+}
+
+GMARK_CSS_Status gmark_cssom_document_pseudo_element_declared(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool * out) {
+  css_core * core = NULL;
+  css_cmps * cs = NULL;
+  GMARK_CSS_Selector_List * list = NULL;
+  bool none = false;
+  if (!pseudo || !pseudo_length || pseudo[0] != ':') {
+    return GMARK_CSS_E_INVALID;   /* the element: what declares for it is not asked here */
+  }
+  GMARK_CSS_Status st = computed_args(document, element, pseudo, pseudo_length, true, out, &core, &cs, &list, &none);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  css_declared_ask declared = {list ? declared_bit(list) : 0, false};
+  if (list && !none) {
+    css_ver_ask ask = {&declared, NULL, 0, 0, 0};
+    GMARK_CSS_Computed_Style * style = NULL;
+    core->computing++;
+    st = read_cached_style(core, cs, element, list, NULL, &ask, &style);
+    read_end(core);
+  }
+  gmark_css_selector_list_free(list);
+  if (st == GMARK_CSS_OK) {
+    *out = declared.declared;
+  }
+  return st;
+}
+
 GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, uint64_t * out) {
   css_core * core = NULL;
   css_cmps * cs = NULL;
@@ -3613,7 +3733,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
   if (list) {
     st = effect_key(list, &core->alloc, &key, &key_length);
   }
-  css_ver_ask ask = {key, key_length, 0, 0};
+  css_ver_ask ask = {NULL, key, key_length, 0, 0};
   if (st == GMARK_CSS_OK && !none) {
     st = read_cached_style(core, cs, element, list, NULL, &ask, &style);
   }

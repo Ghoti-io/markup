@@ -28,6 +28,7 @@
 #define GHOTI_IO_GMARK_SRC_CSS_CSS_MATCH_INTERNAL_H
 
 #include <ghoti.io/markup/css/css_match.h>
+#include <ghoti.io/markup/css/css_sheet.h>
 #include <ghoti.io/markup/macros.h>
 
 #include "css_selector_internal.h"
@@ -200,6 +201,12 @@ El css_flat_parent(struct GMARK_CSS_Selector_Match_Context * ctx, El element);
 /// The public match of one complex selector, with the shadow selectors' overrides (the rule index passes the slot and the host it found).
 bool css_match_complex_full(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Complex * cx, El element,
     const GMARK_CSS_Complex * request, El slot, El host);
+
+/// Whether a rule that declares something matches the element or pseudo-element: gmark_css_rules_collect() with the same arguments and answers, which stops at the first such rule and makes no
+/// candidate (css_rule_index.c). True also where every declaration of it is of a property that does not apply to the pseudo-element. When it is false every condition the answer rests on was evaluated, so the dependency
+/// report has the container reads of it.
+GMARK_CSS_Status css_rules_declare(const GMARK_CSS_Rule_Index * index, GMARK_CSS_Selector_Match_Context * match, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo,
+    const GMARK_CSS_Rules_Collect_Options * options, bool * declared, GMARK_CSS_Rule_Index_Result * result);
 
 /// `::scroll-button()`: the slot (0 to 3: block-start, inline-start, inline-end, block-end) of the button the argument of a pseudo-element selector names in `flow`, or -1 for `*` and for a
 /// selector that is not one. Two requests for the same button in one flow have the same slot, whatever physical or flow-relative direction each spelled (css_match.c).

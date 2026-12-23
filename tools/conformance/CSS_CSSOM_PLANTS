@@ -807,3 +807,12 @@ combinator-after-any-pseudo-element	css_selector_parse.c	    ends = has_pe && cm
 computed-version-kept-when-the-state-moves	cssom_computed.c	    if (v && v->epoch == cs->epoch) {	    if (v) {	computedversion
 computed-version-of-a-state-gone-stands	cssom_computed.c	    ask->epoch = cs->epoch;	    ask->epoch = cs->epoch + 1;	computedversion
 computed-version-hashed-at-every-call	cssom_computed.c	    if (v && v->epoch == cs->epoch) {	    if (false) {	computedversion
+no-rule-answer-from-the-document-alone	css_rule_index.c	      (void)test_list(&w, &gs->host, NULL, NULL, gs->scope);	      if (!w.probe) (void)test_list(&w, &gs->host, NULL, NULL, gs->scope);	pseudodeclared
+no-rule-answer-without-slotted	css_rule_index.c	        (void)test_list(&w, &gl->slotted, slot, NULL, gl->scope);	        if (!w.probe) (void)test_list(&w, &gl->slotted, slot, NULL, gl->scope);	pseudodeclared
+no-rule-answer-without-part	css_rule_index.c	        (void)test_list(&w, &gh->part, NULL, h, gh->scope);	        if (!w.probe) (void)test_list(&w, &gh->part, NULL, h, gh->scope);	pseudodeclared
+no-rule-answer-without-the-user-agent	css_rule_index.c	    if (outer && outer != g0) {	    if (outer && outer != g0 && !w.probe) {	pseudodeclared
+no-rule-answer-kept-when-the-state-moves	cssom_computed.c	    if (r && r->epoch == cs->epoch && (r->pseudo_asked & ask->declared->bit)) {	    if (r && (r->pseudo_asked & ask->declared->bit)) {	pseudodeclared
+no-rule-answer-of-a-state-gone-kept	cssom_computed.c	d->bit && ask->epoch == cs->epoch ? rec_find	d->bit ? rec_find	pseudodeclared
+no-rule-answer-never-kept	cssom_computed.c	        r->pseudo_asked |= d->bit;	        r->pseudo_asked |= 0;	pseudodeclared
+no-rule-answer-without-transitions	cssom_computed.c	    found = set != NULL;	    found = false;	pseudodeclared
+no-rule-answer-first-line-is-first-letter	cssom_computed.c	      return (uint8_t)(1u << i);	      return (uint8_t)(1u << (i > 2 ? 2 : i));	pseudodeclared

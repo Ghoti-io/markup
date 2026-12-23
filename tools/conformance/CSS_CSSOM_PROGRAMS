@@ -39,3 +39,4 @@ functionscope	test_cssom_function_scope.cpp
 cssomfunction	test_cssom_function.cpp
 svgshape	test_cssom_svg_shape.cpp
 fragmentboxes	test_cssom_fragment_boxes.cpp
+pseudodeclared	test_cssom_pseudo_declared.cpp
