@@ -316,7 +316,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* container-type */
   {3, 42, 0, 0, 0, 0, 0}, /* content */
   {1, 0, 0, 0, 18, 0, 0}, /* content-visibility */
-  {3, 46, 0, 0, 19, 0, 0}, /* continue */
+  {3, 47, 0, 0, 19, 0, 0}, /* continue */
   {1, 0, 0, 0, 0, 0, 0}, /* copy-into */
   {4, 0, 3, 0, 0, 0, 0}, /* corner */
   {4, 0, 3, 0, 0, 0, 0}, /* corner-block-end */
