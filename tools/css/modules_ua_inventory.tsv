@@ -57,6 +57,7 @@ css-ruby-1.bs	The [[#default-ua-ruby|default UA style sheet]] applies	not-a-rule
 css-ruby-1.bs	<h2 id="default-stylesheet"	not-a-rule	the heading of Appendix A
 css-ruby-1.bs	Default UA Style Sheet</h3>	not-a-rule	the heading of the rules
 css-ruby-1.bs	The following represents a default UA style sheet	sheet	ruby markup as ruby layout (Appendix A.1, informative; "a UA that supports ruby layout should provide these by default")
+css-text-4.bs	Default UA Stylesheet</h2>	sheet	options and preformatted text (informative); not its rule for `textarea`
 css-ruby-1.bs	<li>Added <code>text-justify: ruby</code>	not-a-rule	a changelog
 css-ruby-1.bs	<li>Tweak the <a href="#default-stylesheet">	not-a-rule	a changelog
 css-ruby-1.bs	<dt>Added <a href="#default-stylesheet">	not-a-rule	a changelog
@@ -66,7 +67,6 @@ css-shadow-1.bs	via a rule in the <a>UA origin</a>	in-html-sheet	`slot { display
 css-tables-3.bs	The default style sheet for HTML4 illustrates	sheet-print	the header and footer of a table avoid a break inside, while printing only; the rest of the block is an illustration, and the Rendering section has those rules
 css-text-4.bs	Assuming a UA style sheet of	not-a-rule	an example
 css-text-4.bs	<h2 class="no-num" id="default-stylesheet">	informative	Appendix: informative
-css-text-4.bs	Default UA Stylesheet</h2>	informative	Appendix: informative
 css-text-4.bs	and is to help UA developers to implement a default stylesheet	informative	Appendix: informative
 css-text-4.bs	* Added <{listing}>	not-a-rule	a changelog
 css-text-4.bs	* Prevent pre from inheriting hanging-punctuation	not-a-rule	a changelog

@@ -118,6 +118,14 @@ REWRITES = {
         ("rtc:lang(zh-TW), :not(rtc) > rt:lang(zh-TW),\n", "html|rtc:lang(zh-TW), :not(html|rtc) > html|rt:lang(zh-TW),\n"),
         ("rtc:lang(zh-Hanb), :not(rtc) > rt:lang(zh-Hanb), {", "html|rtc:lang(zh-Hanb), :not(html|rtc) > html|rt:lang(zh-Hanb) {"),
     ),
+    "css-text-4.bs": (
+        ("option { text-align: match-parent; }", "html|option { text-align: match-parent; }"),
+        # `white-space` computes to what the author says in both browsers, `break-spaces` has its effect, and only what is laid out keeps the spaces
+        ("textarea { white-space-collapse: preserve !important; }", ""),
+        ("pre, code, kbd, samp, tt, listing, xmp, plaintext { text-spacing: none; }",
+         "html|pre, html|code, html|kbd, html|samp, html|tt, html|listing, html|xmp, html|plaintext { text-spacing: none; }"),
+        ("pre { hanging-punctuation: none; }", "html|pre { hanging-punctuation: none; }"),
+    ),
     "css-transforms-1.bs": (("*:not(svg), *:not(foreignObject) > svg", "svg|*:not(svg|svg), svg|*:not(svg|foreignObject) > svg|svg"),),
 }
 
