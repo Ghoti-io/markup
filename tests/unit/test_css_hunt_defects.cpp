@@ -420,6 +420,10 @@ TEST(CssHuntImageSet, AStringIsAUrlAndTheDefaultResolutionIsWritten) {
   EXPECT_EQ(P("cursor", "image-set(\"a\", url(b) 2x, url(c) type(\"x\")) 1 2, auto"), "valid:image-set(url(\"a\") 1x, url(\"b\") 2x, url(\"c\") 1x type(\"x\")) 1 2, auto");
   EXPECT_EQ(P("mask-image", "light-dark(image-set(\"a\"), none)"), "valid:light-dark(image-set(url(\"a\") 1x), none)");
   EXPECT_EQ(P("background-image", "image-set(url(a) 1.5dppx)"), "valid:image-set(url(\"a\") 1.5dppx)");
+  // a calculated resolution is one
+  EXPECT_EQ(P("background-image", "image-set(url(a) calc(0.5x * 2))"), "valid:image-set(url(\"a\") calc(1dppx))");
+  EXPECT_EQ(P("background-image", "image-set(\"a\" type(\"b\") calc(2x))"), "valid:image-set(url(\"a\") calc(2dppx) type(\"b\"))");
+  EXPECT_EQ(P("cursor", "image-set(url(a) calc(0.5x * 2)), auto"), "valid:image-set(url(\"a\") calc(1dppx)), auto");
 }
 
 /* Backgrounds-style shorthands leave out the initial value; the initial `0px` of vertical-align's baseline-shift is a zero in a unit that is a fixed multiple of the pixel

@@ -1867,6 +1867,18 @@ static bool rule_grid_template_tracks(cb * out, const char * text, size_t len) {
   return changed;
 }
 
+/** Whether an `<image-set-option>`, split at its spaces, has a resolution: what comes after its image is one, a calculation too, or a `type()`. */
+static bool set_option_has_resolution(const spv * option) {
+  for (size_t j = 1; j < option->n; j++) {
+    const sp t = option->v[j];
+    const sp head = {t.p, t.n < 5 ? t.n : 5};
+    if (!ieq(head, "type(")) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /* UI 4, cursor: "<url-set> is a limited version of image-set(), where the <image> sub-production is restricted to <url> only": a string option
  * of the set is written as the url() it stands for. */
 static bool rule_cursor(cb * out, const sp * t, size_t n) {
@@ -1889,11 +1901,7 @@ static bool rule_cursor(cb * out, const sp * t, size_t n) {
         spv tk = {out->a, NULL, 0, 0, false, &out->fail};
         top_split(&tk, opts.v[k].p, opts.v[k].n, ' ');
         if (tk.n >= 1 && !tk.fail) {
-          bool has_resolution = false;
-          for (size_t j = 1; j < tk.n; j++) {
-            const char c0 = tk.v[j].n ? tk.v[j].p[0] : '\0';
-            has_resolution = has_resolution || (c0 >= '0' && c0 <= '9') || c0 == '.' || c0 == '+' || c0 == '-';
-          }
+          const bool has_resolution = set_option_has_resolution(&tk);
           const bool is_string = tk.v[0].n >= 2 && (tk.v[0].p[0] == '"' || tk.v[0].p[0] == '\'');
           if (is_string || !has_resolution) {
             if (is_string) {
@@ -2848,11 +2856,7 @@ static bool image_function(cb * out, sp f, unsigned depth) {
       gmark_allocator_free(out->a, tk.v);
       continue;
     }
-    bool has_resolution = false;
-    for (size_t j = 1; is_set && j < tk.n; j++) {
-      const char c0 = tk.v[j].n ? tk.v[j].p[0] : '\0';
-      has_resolution = has_resolution || (c0 >= '0' && c0 <= '9') || c0 == '.' || c0 == '+' || c0 == '-';
-    }
+    const bool has_resolution = is_set && set_option_has_resolution(&tk);
     for (size_t j = 0; !tk.fail && j < tk.n; j++) {
       if (j) {
         cb_putc(&tmp, ' ');
