@@ -337,6 +337,16 @@ bool css_number_value(css_ctx * ctx, const char * repr, size_t len, double * out
  *  is `calc(0.5)`), which the caller releases with gmark_css_serialize_buffer_free(). */
 bool css_random_key_number(const GMARK_CSS_Component_Value * c, const GMARK_Allocator * allocator, double * out, bool * oom, char ** canon, size_t * canon_length);
 
+/// What css_url_modifier_read() found.
+typedef enum {
+  CSS_URL_MODIFIER_OTHER = 0, ///< Not one of the three request modifiers.
+  CSS_URL_MODIFIER_REQUEST,   ///< One of them, read.
+  CSS_URL_MODIFIER_INVALID    ///< One of them by its name, with an argument its grammar does not take.
+} css_url_modifier;
+
+/// Read one `<url-modifier>` into `request`, which keeps what it does not name. The `integrity` string points into `fn`.
+css_url_modifier css_url_modifier_read(const GMARK_CSS_Component_Value * fn, GMARK_CSS_Url_Request * request);
+
 /// ASCII case-insensitive equality of a string with a lower-case literal.
 bool css_ascii_ieq(const GMARK_CSS_String * s, const char * lower);
 

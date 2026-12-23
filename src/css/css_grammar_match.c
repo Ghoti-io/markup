@@ -1062,11 +1062,7 @@ static bool param_spec_scan(const GMARK_CSS_Component_Value * a, size_t n, param
 }
 
 static bool url_modifier_ok(const GMARK_CSS_Component_Value * fn) {
-  static const char * const policies[] = {"no-referrer", "no-referrer-when-downgrade", "same-origin", "origin", "strict-origin", "origin-when-cross-origin",
-    "strict-origin-when-cross-origin", "unsafe-url"};
-  const bool cross = css_ascii_ieq(&fn->value, "cross-origin");
-  const bool integrity = css_ascii_ieq(&fn->value, "integrity");
-  const bool policy = css_ascii_ieq(&fn->value, "referrer-policy");
+  GMARK_CSS_Url_Request request = {0};
   if (css_ascii_ieq(&fn->value, "param")) {
     /* Link Parameters 1, 2.1: "param() = param( <param-spec> [ ':' <declaration-value>? ]? )": the first argument is a <param-spec>, whose type is a <css-type> */
     size_t spec_n = 0;
@@ -1076,38 +1072,7 @@ static bool url_modifier_ok(const GMARK_CSS_Component_Value * fn) {
     param_spec ps;
     return param_spec_scan(fn->children, spec_n, &ps) && (GMARK_CSS_READING_PARAM_COLON_OPTIONAL || spec_n < fn->child_count);
   }
-  if (!cross && !integrity && !policy) {
-    return true;
-  }
-  const GMARK_CSS_Component_Value * arg = NULL;
-  for (size_t i = 0; i < fn->child_count; i++) {
-    const GMARK_CSS_Component_Value * c = &fn->children[i];
-    if (c->kind == GMARK_CSS_VALUE_TOKEN && c->type == GMARK_CSS_TOKEN_WHITESPACE) {
-      continue;
-    }
-    if (arg) {
-      return false;
-    }
-    arg = c;
-  }
-  if (!arg || arg->kind != GMARK_CSS_VALUE_TOKEN) {
-    return false;
-  }
-  if (integrity) {
-    return arg->type == GMARK_CSS_TOKEN_STRING;
-  }
-  if (arg->type != GMARK_CSS_TOKEN_IDENT) {
-    return false;
-  }
-  if (cross) {
-    return css_ascii_ieq(&arg->value, "anonymous") || css_ascii_ieq(&arg->value, "use-credentials");
-  }
-  for (size_t i = 0; i < sizeof policies / sizeof policies[0]; i++) {
-    if (css_ascii_ieq(&arg->value, policies[i])) {
-      return true;
-    }
-  }
-  return false;
+  return css_url_modifier_read(fn, &request) != CSS_URL_MODIFIER_INVALID;
 }
 
 static bool tok(const GMARK_CSS_Component_Value * v, GMARK_CSS_Token_Type t) {

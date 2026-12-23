@@ -154,6 +154,29 @@ TEST(CssFontRules, FaceDescriptors) {
   gmark_css_font_face_free(f);
 }
 
+TEST(CssFontRules, ASourceSaysWhatItsUrlAsksOfTheRequest) {
+  Rule r("@font-face { font-family: A; src: url(\"a.woff2\" integrity(\"sha256-old\") cross-origin(use-credentials) integrity(\"sha384-\\41 b= sha256-c\") "
+         "referrer-policy(NO-Referrer)) format(woff2), src(\"b.woff2\" cross-origin(anonymous)), url(c.woff2), url(\"d\" integrity(\"\")) }");
+  GMARK_CSS_Font_Face * f = nullptr;
+  ASSERT_EQ(gmark_css_font_face_from_atrule(r.a, &f), GMARK_CSS_OK);
+  ASSERT_EQ(f->src_count, 4u);
+  EXPECT_EQ(S(f->src[0].url), "a.woff2");
+  EXPECT_TRUE(f->src[0].request.has_integrity);
+  EXPECT_EQ(S(f->src[0].request.integrity), "sha384-Ab= sha256-c");  // the last of two
+  EXPECT_EQ(f->src[0].request.cross_origin, GMARK_CSS_CROSS_ORIGIN_USE_CREDENTIALS);
+  EXPECT_STREQ(f->src[0].request.referrer_policy, "no-referrer");
+  EXPECT_NE(f->src[0].format_bit, 0u);
+  EXPECT_EQ(S(f->src[1].url), "b.woff2");
+  EXPECT_EQ(f->src[1].request.cross_origin, GMARK_CSS_CROSS_ORIGIN_ANONYMOUS);
+  EXPECT_FALSE(f->src[1].request.has_integrity);
+  EXPECT_FALSE(f->src[2].request.has_integrity);
+  EXPECT_EQ(f->src[2].request.cross_origin, GMARK_CSS_CROSS_ORIGIN_UNSET);
+  EXPECT_EQ(f->src[2].request.referrer_policy, nullptr);
+  EXPECT_TRUE(f->src[3].request.has_integrity);  // written, with nothing in it
+  EXPECT_EQ(f->src[3].request.integrity.length, 0u);
+  gmark_css_font_face_free(f);
+}
+
 TEST(CssFontRules, FaceDefaults) {
   Rule r("@font-face { font-family: A; src: local(A) }");
   GMARK_CSS_Font_Face * f = nullptr;

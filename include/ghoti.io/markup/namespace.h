@@ -404,6 +404,8 @@
 #define gmark_css_unit_name GHOTIIO_MARKUP(gmark_css_unit_name)
 #define gmark_css_unit_to_canonical GHOTIIO_MARKUP(gmark_css_unit_to_canonical)
 #define gmark_css_unit_type GHOTIIO_MARKUP(gmark_css_unit_type)
+#define gmark_css_url_request_free GHOTIIO_MARKUP(gmark_css_url_request_free)
+#define gmark_css_url_request_from_value GHOTIIO_MARKUP(gmark_css_url_request_from_value)
 #define gmark_css_val_kind_name GHOTIIO_MARKUP(gmark_css_val_kind_name)
 #define gmark_css_value_set_count GHOTIIO_MARKUP(gmark_css_value_set_count)
 #define gmark_css_value_set_free GHOTIIO_MARKUP(gmark_css_value_set_free)

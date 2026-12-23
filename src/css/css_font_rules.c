@@ -325,13 +325,20 @@ GMARK_CSS_Status gmark_css_font_face_from_atrule(const GMARK_CSS_Atrule * rule, 
             s.url = copy_string(h, &v->value, &oom);
             have = true;
           }
-          else if (v->kind == GMARK_CSS_VALUE_FUNCTION && css_ascii_ieq(&v->value, "url")) {
+          else if (v->kind == GMARK_CSS_VALUE_FUNCTION && (css_ascii_ieq(&v->value, "url") || css_ascii_ieq(&v->value, "src"))) {
+            bool named = false;
             s.kind = GMARK_CSS_FONT_SRC_URL;
             for (size_t c = 0; c < v->child_count; c++) {
-              if (v->children[c].kind == GMARK_CSS_VALUE_TOKEN && v->children[c].type != GMARK_CSS_TOKEN_WHITESPACE) {
+              if (!named && v->children[c].kind == GMARK_CSS_VALUE_TOKEN && v->children[c].type != GMARK_CSS_TOKEN_WHITESPACE) {
                 s.url = copy_string(h, &v->children[c].value, &oom);
-                break;
+                named = true;
               }
+              else if (named) {
+                (void)css_url_modifier_read(&v->children[c], &s.request);
+              }
+            }
+            if (s.request.has_integrity) {
+              s.request.integrity = copy_string(h, &s.request.integrity, &oom);
             }
             have = true;
           }

@@ -349,6 +349,29 @@ TEST(CssValues, EachKindCarriesTheFieldsItIsDocumentedToCarry) {
     one("<url>", "url('a')", m, g);
     EXPECT_EQ(m.root()->kind, GMARK_CSS_VAL_URL);
     EXPECT_EQ(css_test::str(m.root()->text), "a");
+    GMARK_CSS_Url_Request * request = reinterpret_cast<GMARK_CSS_Url_Request *>(&m);
+    EXPECT_EQ(gmark_css_url_request_from_value(m.root(), &request), GMARK_CSS_OK);
+    EXPECT_EQ(request, nullptr);
+    EXPECT_EQ(gmark_css_url_request_from_value(nullptr, &request), GMARK_CSS_E_INVALID);
+    EXPECT_EQ(gmark_css_url_request_from_value(m.root(), nullptr), GMARK_CSS_E_INVALID);
+  }
+  {
+    Grammar g; Matched m;
+    one("<url>", "url('a' later integrity('sha256-b') other(1) cross-origin(ANONYMOUS) referrer-policy(origin) integrity('sha512-\\22 c') referrer-policy(unsafe-url))", m, g);
+    GMARK_CSS_Url_Request * request = nullptr;
+    ASSERT_EQ(gmark_css_url_request_from_value(m.root(), &request), GMARK_CSS_OK);
+    ASSERT_NE(request, nullptr);
+    EXPECT_TRUE(request->has_integrity);
+    EXPECT_EQ(css_test::str(request->integrity), "sha512-\"c");
+    EXPECT_EQ(request->cross_origin, GMARK_CSS_CROSS_ORIGIN_ANONYMOUS);
+    EXPECT_STREQ(request->referrer_policy, "unsafe-url");
+    gmark_css_url_request_free(request);
+  }
+  {
+    Grammar g; Matched m;
+    one("<dimension>", "3px", m, g);
+    GMARK_CSS_Url_Request * request = nullptr;
+    EXPECT_EQ(gmark_css_url_request_from_value(m.root(), &request), GMARK_CSS_E_INVALID);
   }
   {
     Grammar g;

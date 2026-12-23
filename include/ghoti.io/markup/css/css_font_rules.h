@@ -81,6 +81,7 @@ typedef struct {
   GMARK_CSS_String format;    ///< ... its argument, decoded (a string or an ident).
   uint32_t format_bit;        ///< GMARK_CSS_FONT_FORMAT_* of the argument if it is a keyword, or a string with the effect of one (css-fonts-4 #font-face-src-parsing), else 0 (a string nobody knows).
   uint32_t tech;              ///< The OR of GMARK_CSS_FONT_TECH_* of `tech(...)`, and of what a string such as "woff2-variations" says.
+  GMARK_CSS_Url_Request request; ///< A `url()` entry: what its modifiers ask of the request, for whoever loads the file; all zero when it has none.
 } GMARK_CSS_Font_Src;
 
 /** @brief `font-style` of a face. */

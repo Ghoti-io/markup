@@ -458,6 +458,43 @@ GMARK_API GMARK_CSS_Value_Set * gmark_css_value_set_retain(const GMARK_CSS_Value
  */
 GMARK_API void gmark_css_value_set_free(GMARK_CSS_Value_Set * set);
 
+/* ---- the request of a url() ------------------------------------------- */
+
+/** @brief The `cross-origin()` modifier of a `url()`. */
+typedef enum {
+  GMARK_CSS_CROSS_ORIGIN_UNSET = 0,       ///< Not written.
+  GMARK_CSS_CROSS_ORIGIN_ANONYMOUS,       ///< `anonymous`: request mode "cors", credentials "same-origin".
+  GMARK_CSS_CROSS_ORIGIN_USE_CREDENTIALS  ///< `use-credentials`: request mode "cors", credentials "include".
+} GMARK_CSS_Cross_Origin;
+
+/**
+ * @brief What the request modifiers of a `url()` ask of the request (css-values-5 #request-url-modifiers).
+ *
+ * Whoever fetches the resource applies them: this library fetches nothing. Of two modifiers of one name the last holds, as the steps
+ * of each are run in sequence. A resource that does not match `integrity` (W3C Subresource Integrity) failed to load.
+ */
+typedef struct {
+  GMARK_CSS_Cross_Origin cross_origin;
+  const char * referrer_policy; ///< The keyword of `referrer-policy()`, in lower case; NULL when it was not written. Static.
+  bool has_integrity;           ///< `integrity()` was written.
+  GMARK_CSS_String integrity;   ///< ... its string, decoded: the request's integrity metadata, not parsed.
+} GMARK_CSS_Url_Request;
+
+/**
+ * @brief The request modifiers of a url value.
+ *
+ * A caller that loads what a `GMARK_CSS_VAL_URL` names must ask for them: a loader that reads only the URL silently leaves out a check
+ * the author asked for.
+ *
+ * @param url A value of kind GMARK_CSS_VAL_URL.
+ * @param out Receives the modifiers, to be freed with gmark_css_url_request_free(), or NULL when the url has none of the three.
+ * @return GMARK_CSS_OK, GMARK_CSS_E_INVALID (a NULL argument, or a value of another kind) or GMARK_CSS_E_OOM. `*out` is NULL on failure.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_url_request_from_value(const GMARK_CSS_Value * url, GMARK_CSS_Url_Request ** out);
+
+/** @brief Free what gmark_css_url_request_from_value() gave. NULL is ignored. */
+GMARK_API void gmark_css_url_request_free(GMARK_CSS_Url_Request * request);
+
 /** @brief The name of a value kind ("keyword", "dimension", "list", ...). A
  *  value that is not a kind returns "unknown". Static. */
 GMARK_API const char * gmark_css_val_kind_name(GMARK_CSS_Val_Kind kind);
