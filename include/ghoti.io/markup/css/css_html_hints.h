@@ -161,6 +161,27 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_register_mathml_presentational_h
  */
 GMARK_API GMARK_CSS_Status gmark_cssom_document_unregister_mathml_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome);
 
+/**
+ * @brief Say which of MathML 4's styling beyond MathML Core the document has: a third opt-in, of which nothing is in force until it is called.
+ *
+ * `GMARK_CSS_STYLE_MATHML_ACTION_SELECTION`: the child of `maction` that its `selection` names is shown. MathML 4 ("Bind Action to Sub-Expression"): `selection`, a positive integer, is the number of
+ * the child an `maction` shows, from 1, which is the default. MathML Core does not define what the attribute does and its user-agent sheet shows the first child, as Chromium and Firefox do whatever
+ * the attribute says. With this, a `selection` of 2 or more that is a child's number gives, in the author presentational hint origin, `display: none` to the first child and to the selected one the
+ * `display` Core's user-agent sheet has for the element elsewhere (`block math`; `inline-table`, `table-row` and `table-cell` for `mtable`, `mtr` and `mtd`; `inline math` or `block math` for `math`).
+ * The sheet hides the others already. A declaration of an author still wins. MathML 4 makes a value beyond the last child an error, and would have a renderer show an error message in place of the
+ * expression. It gives no message, and here the first child is shown, as Core does; so it is with a value that is not ASCII digits (no white space is taken off it) or is zero. What changes the
+ * attribute (a `toggle` that is clicked) is the caller's: gmark_cssom_document_tree_changed(), as for any attribute.
+ *
+ * It is separate from gmark_cssom_document_register_mathml_presentational_hints() and does not need it. A caller with no CSSOM document passes the same bits to gmark_css_style_compute(). One
+ * `SHEET_ADDED` event with no sheet object is delivered, or `SHEET_REMOVED` where nothing was added; none where nothing changes.
+ *
+ * @param document The document. Not NULL.
+ * @param extensions A set of the bits of GMARK_CSS_STYLE_MATHML_EXTENSIONS (css_style.h), in place of what was set before; 0 for MathML Core.
+ * @param outcome NULL, or the outcome of the change.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL `document`, or a bit that is none of them); GMARK_CSS_E_REENTRANT.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_set_mathml_extensions(GMARK_CSSOM_Document * document, unsigned extensions, GMARK_CSSOM_Outcome * outcome);
+
 /** @brief A horizontal alignment of the HTML `align` attribute. */
 typedef enum {
   GMARK_CSS_HTML_ALIGN_NONE = 0,   ///< No instruction.

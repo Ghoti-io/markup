@@ -26,6 +26,8 @@
  * cannot pass on a value that was there anyway; the values each attribute refuses; the place of the hints in the cascade; their separation from HTML's; the registration; and the style
  * computation without a document, every allocation of which can fail.
  *
+ * And the `selection` of MathML 4's `maction` (gmark_cssom_document_set_mathml_extensions(), GMARK_CSS_STYLE_MATHML_ACTION_SELECTION), which is none of MathML Core's hints.
+ *
  * A probe's page may begin `ua:` (the CSS modules user-agent sheet, which holds MathML Core's, is registered in both runs).
  */
 
@@ -353,4 +355,167 @@ TEST(MathmlHints, EveryAllocationOfAStyleWithHintsCanFail) {
   gmark_css_compute_context_free(cc);
   EXPECT_EQ(fa.live.size(), 0u);
   EXPECT_EQ(fa.bad_frees, 0u);
+}
+
+/* ---- the selection of maction ---- */
+
+namespace {
+
+/// The `display` of the children `#a`, `#b` and `#c` of an `maction` with `attributes`, Core's user-agent sheet being there and the selection asked for unless `on` is false.
+std::string shown(const std::string & attributes, bool on = true, const std::string & style = "", const std::string & b = "<mrow id=b></mrow>") {
+  Mathed m("<style>" + style + "</style><math><maction id=m " + attributes + "><mi id=a>x</mi>" + b + "<mn id=c>1</mn></maction></math>", false, true);
+  if (on) {
+    EXPECT_EQ(gmark_cssom_document_set_mathml_extensions(m.d(), GMARK_CSS_STYLE_MATHML_ACTION_SELECTION, nullptr), GMARK_CSS_OK);
+  }
+  return m.value("#a", "display") + ", " + m.value("#b", "display") + ", " + m.value("#c", "display");
+}
+
+const char * const FIRST = "block math, none, none";
+
+}  // namespace
+
+TEST(MathmlSelection, TheSelectedChildIsShownAndNoOther) {
+  EXPECT_EQ(shown(""), FIRST);
+  EXPECT_EQ(shown("selection=1"), FIRST);
+  EXPECT_EQ(shown("selection=2"), "none, block math, none");
+  EXPECT_EQ(shown("selection=3 actiontype=toggle"), "none, none, block math");
+  EXPECT_EQ(shown("selection=002"), "none, block math, none") << "leading zeros are digits";
+  for (const char * no : {"0", "00", "4", "99999999999999999999999999", "18446744073709551618", "-2", "+2", "2.0", " 2", "2 ", "", "x", "2x"}) {
+    EXPECT_EQ(shown(std::string("selection='") + no + "'"), FIRST) << no;
+  }
+  EXPECT_EQ(shown("selection=2", false), FIRST) << "MathML Core: not asked for";
+}
+
+TEST(MathmlSelection, TheSelectedChildHasTheDisplayOfItsElement) {
+  EXPECT_EQ(shown("selection=2", true, "", "<mtable id=b></mtable>"), "none, inline-table, none");
+  EXPECT_EQ(shown("selection=2", true, "", "<mtr id=b></mtr>"), "none, table-row, none");
+  EXPECT_EQ(shown("selection=2", true, "", "<mtd id=b></mtd>"), "none, table-cell, none");
+  EXPECT_EQ(shown("selection=2", true, "", "<math id=b></math>"), "none, math, none");
+  EXPECT_EQ(shown("selection=2", true, "", "<math id=b display=BLOCK></math>"), "none, block math, none");
+  /* the same elements, where no maction hides them */
+  Mathed m("<math><mtable id=a></mtable><mtr id=b></mtr><mtd id=c></mtd><math id=d></math><math id=e display=block></math><mrow id=f></mrow></math>", false, true);
+  EXPECT_EQ(m.value("#a", "display"), "inline-table");
+  EXPECT_EQ(m.value("#b", "display"), "table-row");
+  EXPECT_EQ(m.value("#c", "display"), "table-cell");
+  EXPECT_EQ(m.value("#d", "display"), "math");
+  EXPECT_EQ(m.value("#e", "display"), "block math");
+  EXPECT_EQ(m.value("#f", "display"), "block math");
+}
+
+TEST(MathmlSelection, AnAuthorStillDecides) {
+  EXPECT_EQ(shown("selection=2", true, "#b { display: none }"), "none, none, none");
+  EXPECT_EQ(shown("selection=2", true, "#a { display: inline math }"), "math, block math, none");
+  EXPECT_EQ(shown("selection=2", true, "#b { display: revert }"), "none, none, none") << "to the user-agent sheet, which hides it";
+}
+
+TEST(MathmlSelection, OnlyChildrenOfAnActionOfMathmlAreTold) {
+  Mathed m("<math><mrow selection=2><mi id=a>x</mi><mi id=b>y</mi></mrow><maction selection=2><mrow id=c><mi id=d>x</mi></mrow><mrow id=e><mi id=f>x</mi><mi id=g>y</mi></mrow></maction></math>"
+           "<maction selection=2><span id=h></span><span id=i style='display: block'></span></maction>", false, true);
+  EXPECT_EQ(gmark_cssom_document_set_mathml_extensions(m.d(), GMARK_CSS_STYLE_MATHML_ACTION_SELECTION, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#a", "display"), "block math");
+  EXPECT_EQ(m.value("#b", "display"), "block math");
+  EXPECT_EQ(m.value("#c", "display"), "none");
+  EXPECT_EQ(m.value("#d", "display"), "block math") << "a grandchild is told nothing";
+  EXPECT_EQ(m.value("#e", "display"), "block math");
+  EXPECT_EQ(m.value("#f", "display"), "block math");
+  EXPECT_EQ(m.value("#g", "display"), "block math");
+  EXPECT_EQ(m.value("#h", "display"), "inline") << "an maction of HTML is none";
+}
+
+TEST(MathmlSelection, AChangeIsSeenAndTheOptInIsItsOwn) {
+  Mathed m("<math><maction id=m selection=2><mi id=a dir=rtl>x</mi><mi id=b>y</mi></maction></math>", false, true);
+  const auto both = [&] { return m.value("#a", "display") + ", " + m.value("#b", "display"); };
+  EXPECT_EQ(both(), "block math, none");
+  GMARK_CSSOM_Outcome out{};
+  EXPECT_EQ(gmark_cssom_document_set_mathml_extensions(m.d(), GMARK_CSS_STYLE_MATHML_ACTION_SELECTION, &out), GMARK_CSS_OK);
+  EXPECT_EQ(out.kind, GMARK_CSSOM_CHANGED);
+  EXPECT_EQ(gmark_cssom_document_set_mathml_extensions(m.d(), 0x1000u, nullptr), GMARK_CSS_E_INVALID);
+  EXPECT_EQ(both(), "none, block math");
+  EXPECT_EQ(m.value("#a", "direction"), "ltr") << "Core's hints are not registered with it";
+  EXPECT_EQ(gmark_tree_element_set_attribute(m.el("#m"), nullptr, nullptr, "selection", "1", 1), GMARK_TREE_OK);
+  EXPECT_EQ(both(), "block math, none") << "a changed attribute of the parent is read again";
+  EXPECT_EQ(gmark_tree_element_set_attribute(m.el("#m"), nullptr, nullptr, "selection", "2", 1), GMARK_TREE_OK);
+  EXPECT_EQ(both(), "none, block math");
+  EXPECT_EQ(gmark_cssom_document_set_mathml_extensions(m.d(), 0, &out), GMARK_CSS_OK);
+  EXPECT_EQ(both(), "block math, none");
+  EXPECT_EQ(gmark_cssom_document_set_mathml_extensions(m.d(), 0, &out), GMARK_CSS_OK);
+  EXPECT_EQ(out.kind, GMARK_CSSOM_UNCHANGED) << "nothing to change";
+  EXPECT_EQ(gmark_cssom_document_set_mathml_extensions(nullptr, 0, nullptr), GMARK_CSS_E_INVALID);
+}
+
+/* Without a document, where every allocation of it can fail and a callback it needs may be absent. */
+TEST(MathmlSelection, TheStyleComputationReadsItWhenAsked) {
+  synth::Tree t;
+  const int math = t.add(0, "math"), action = t.add(math, "maction"), a = t.add(action, "mi"), b = t.add(action, "math"), c = t.add(action, "mi");
+  for (synth::El & e : t.e) {
+    e.ns = MATHML;
+  }
+  t.e[action].attrs = {{"selection", "2"}};
+  t.e[b].attrs = {{"display", "block"}};
+  t.table.sibling_index = [](void * u, GMARK_CSS_Element_Handle h) {
+    const synth::Tree * tree = static_cast<synth::Tree *>(u);
+    size_t n = 1;
+    for (GMARK_CSS_Element_Handle p = tree->table.previous_sibling(u, h); p; p = tree->table.previous_sibling(u, p)) {
+      n++;
+    }
+    return n;
+  };
+  t.table.sibling_count = [](void * u, GMARK_CSS_Element_Handle h) {
+    const synth::Tree * tree = static_cast<synth::Tree *>(u);
+    size_t n = tree->table.sibling_index(u, h);
+    for (GMARK_CSS_Element_Handle p = tree->table.next_sibling(u, h); p; p = tree->table.next_sibling(u, p)) {
+      n++;
+    }
+    return n;
+  };
+  FaultAllocator fa;
+  GMARK_CSS_Compute_Options co = gmark_css_compute_options_default();
+  co.elements = &t.table;
+  co.allocator = &fa.alloc;
+  GMARK_CSS_Compute_Context * cc = nullptr;
+  ASSERT_EQ(gmark_css_compute_context_new(R(), nullptr, &co, &cc, nullptr), GMARK_CSS_OK);
+  const GMARK_CSS_Property_Id display = gmark_css_registry_find_property(R(), "display", 7);
+  /* (Where nothing is given it is `block`: each is computed without a parent's style, as a root element.) */
+  const struct { int element; const char * value; } wanted[] = {{a, "none"}, {b, "block math"}, {c, "block"}, {action, "block"}};
+  for (const auto & w : wanted) {
+    GMARK_CSS_Style_Options so = gmark_css_style_options_default();
+    so.sources |= GMARK_CSS_STYLE_MATHML_ACTION_SELECTION;
+    for (size_t n = 1; n < 100000; n++) {
+      GMARK_CSS_Computed_Style * style = nullptr;
+      const size_t before = fa.live.size();
+      fa.arm(n);
+      const GMARK_CSS_Status st = gmark_css_style_compute(cc, synth::Tree::H(w.element), nullptr, nullptr, 0, &so, &style, nullptr);
+      const bool failed = fa.failed;
+      fa.disarm();
+      if (failed) {
+        EXPECT_EQ(st, GMARK_CSS_E_OOM) << w.element << " allocation " << n;
+        EXPECT_LE(fa.live.size(), before) << w.element << " allocation " << n;
+        continue;
+      }
+      ASSERT_EQ(st, GMARK_CSS_OK);
+      char * text = nullptr;
+      size_t length = 0;
+      ASSERT_EQ(gmark_css_serialize_value_buffer(gmark_css_computed_root(style, display), nullptr, &text, &length), GMARK_CSS_OK);
+      EXPECT_EQ(std::string(text, length), w.value) << w.element;
+      gmark_css_serialize_buffer_free(nullptr, text);
+      gmark_css_computed_free(style);
+      break;
+    }
+  }
+  gmark_css_compute_context_free(cc);
+  EXPECT_EQ(fa.live.size(), 0u);
+  for (auto absent : {&GMARK_CSS_Element_Interface::sibling_index, &GMARK_CSS_Element_Interface::sibling_count}) {
+    GMARK_CSS_Element_Interface less = t.table;
+    less.*absent = nullptr;
+    co.elements = &less;
+    co.allocator = nullptr;
+    ASSERT_EQ(gmark_css_compute_context_new(R(), nullptr, &co, &cc, nullptr), GMARK_CSS_OK);
+    GMARK_CSS_Style_Options so = gmark_css_style_options_default();
+    so.sources |= GMARK_CSS_STYLE_MATHML_ACTION_SELECTION;
+    GMARK_CSS_Computed_Style * style = nullptr;
+    const int e = absent == &GMARK_CSS_Element_Interface::sibling_index ? b : a;
+    EXPECT_EQ(gmark_css_style_compute(cc, synth::Tree::H(e), nullptr, nullptr, 0, &so, &style, nullptr), GMARK_CSS_E_UNSUPPORTED);
+    gmark_css_computed_free(style);
+    gmark_css_compute_context_free(cc);
+  }
 }

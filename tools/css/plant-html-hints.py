@@ -37,7 +37,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plant_lists   # noqa: E402
 
-PROGRAMS = {"hints": "test_css_html_hints.cpp", "inventory": "test_css_html_hints_inventory.cpp"}
+PROGRAMS = {"hints": "test_css_html_hints.cpp", "inventory": "test_css_html_hints_inventory.cpp", "mathml": "test_css_mathml_hints.cpp"}
 
 
 if __name__ == "__main__":

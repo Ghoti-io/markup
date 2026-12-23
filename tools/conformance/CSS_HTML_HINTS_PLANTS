@@ -12,3 +12,9 @@ body-default-margin	css_html_hints.c	n = 8;	n = 0;	hints,inventory
 ol-start-not-decremented	css_html_hints.c	(reversed ? 1 : -1)	(reversed ? 1 : 0)	inventory
 face-takes-keywords	css_style.c	usable = pv.outcome == GMARK_CSS_PROP_RESULT_VALID;	usable = true;	hints
 aspect-ratio-takes-percentages	css_html_hints.c	&& !dw.percentage && !dh.percentage;	;	hints
+selection-counts-from-zero	css_mathml_hints.c	before ? n == selected : n >= selected	before ? n == selected + 1 : n >= selected	mathml
+selection-beyond-the-last-hides-all	css_mathml_hints.c	before ? n == selected : n >= selected	before ? n == selected : true	mathml
+selection-leaves-the-first	css_mathml_hints.c	const char * display = before ? own_display(m, e) : "none";	const char * display = own_display(m, e);	mathml
+selected-table-is-a-row	css_mathml_hints.c	return "inline-table";	return "block math";	mathml
+selection-wraps	css_mathml_hints.c	n = n > (SIZE_MAX - digit) / 10u ? SIZE_MAX : n * 10u + digit;	n = n * 10u + digit;	mathml
+selection-of-any-parent	css_mathml_hints.c	!mathml_name(m, parent, name) || strcmp(name, "maction")	!mathml_name(m, parent, name)	mathml

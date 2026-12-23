@@ -19,7 +19,7 @@
  */
 
 /* The presentational hints of MathML Core: the attributes of MathML elements that "the user agent is expected to treat ... as a presentational hint". Every sentence of the pinned
-   specification that says so is a row of tools/css/mathml_hints_inventory.tsv. */
+   specification that says so is a row of tools/css/mathml_hints_inventory.tsv. And, beyond Core and asked for by itself, the `selection` of MathML 4's `maction`. */
 
 #include "css_html_hints_internal.h"
 
@@ -304,6 +304,91 @@ static void mspace_height(mx * m, GMARK_CSS_Element_Handle e) {
   }
   done(m, &h);
   done(m, &d);
+}
+
+/* ---- the selected sub-expression of maction (MathML 4) ------------------------------------------------------------------ */
+
+/** The value of `selection`, a "positive-integer" of MathML 4: ASCII digits, and not only zeros. Anything else is 0, and a number too large for the type the largest one. */
+static size_t positive_integer(const char * text, size_t length) {
+  size_t n = 0;
+  if (!unsigned_integer(text, length)) {
+    return 0;
+  }
+  for (size_t i = 0; i < length; i++) {
+    const size_t digit = (size_t)(text[i] - '0');
+    n = n > (SIZE_MAX - digit) / 10u ? SIZE_MAX : n * 10u + digit;
+  }
+  return n;
+}
+
+/** The `display` MathML Core's user-agent sheet gives an element that is no child of `maction` or `semantics`. */
+static const char * own_display(mx * m, GMARK_CSS_Element_Handle e) {
+  char name[NAME_MAX_BYTES];
+  if (mathml_name(m, e, name)) {
+    if (!strcmp(name, "mtable")) {
+      return "inline-table";
+    }
+    if (!strcmp(name, "mtr")) {
+      return "table-row";
+    }
+    if (!strcmp(name, "mtd")) {
+      return "table-cell";
+    }
+    if (!strcmp(name, "math")) {
+      attr a = get(m, e, "display");
+      const bool block = a.data && eq(a.data, a.length, "block");
+      done(m, &a);
+      return block ? "block math" : "inline math";
+    }
+  }
+  return "block math";   /* (computes to `block` on an element of another namespace) */
+}
+
+/** MathML 4 has a renderer of `maction` show the selected sub-expression, the child whose number, from 1, `selection` has. Core's user-agent sheet shows the first child and hides the others, so two
+ *  children need a word: the first, when another is selected, and the selected one. A value that is no positive integer or is beyond the last child is an error, for which MathML 4 would have an error
+ *  message shown and gives none; here Core's first child stays. A child that is not the first asks for its own place alone and the first for the number of them, so that a `maction` of many children costs what they are. */
+static void action_selection(mx * m, GMARK_CSS_Element_Handle e) {
+  GMARK_CSS_Element_Result er;
+  GMARK_CSS_Element_Handle parent = NULL, before = NULL;
+  char name[NAME_MAX_BYTES];
+  GMARK_CSS_Status st = gmark_css_element_get_parent(m->iface, e, &parent, &er);
+  if (st != GMARK_CSS_OK) {
+    mx_fail(m, st, er.callback ? er.callback : "parent");
+  }
+  if (!parent || !mathml_name(m, parent, name) || strcmp(name, "maction")) {
+    return;
+  }
+  attr a = get(m, parent, "selection");
+  const size_t selected = a.data ? positive_integer(a.data, a.length) : 0;
+  done(m, &a);
+  if (m->status != GMARK_CSS_OK || selected < 2) {
+    return;
+  }
+  st = gmark_css_element_get_previous_sibling(m->iface, e, &before, &er);
+  if (st != GMARK_CSS_OK) {
+    mx_fail(m, st, er.callback ? er.callback : "previous_sibling");
+    return;
+  }
+  size_t n = 0;
+  st = before ? gmark_css_element_get_sibling_index(m->iface, e, &n, &er) : gmark_css_element_get_sibling_count(m->iface, e, &n, &er);
+  if (st != GMARK_CSS_OK) {
+    mx_fail(m, st, er.callback ? er.callback : before ? "sibling_index" : "sibling_count");
+    return;
+  }
+  if (before ? n == selected : n >= selected) {
+    const char * display = before ? own_display(m, e) : "none";
+    give(m, "display", display, strlen(display), "selection", false);
+  }
+}
+
+GMARK_CSS_Status css_mathml_selection_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_Allocator * allocator, css_html_hint_sink sink, void * user,
+    const char ** callback) {
+  mx m = {iface, NULL, *allocator, sink, user, NULL, GMARK_CSS_OK};
+  action_selection(&m, element);
+  if (callback) {
+    *callback = m.callback;
+  }
+  return m.status;
 }
 
 GMARK_CSS_Status css_mathml_hints_element(const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element, const GMARK_CSS_Registry * registry, const GMARK_Allocator * allocator,

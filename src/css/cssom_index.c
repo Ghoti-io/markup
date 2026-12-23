@@ -54,6 +54,7 @@ void css_index_teardown(css_core * core) {
   core->nregs = 0;
   css_hints_teardown(core);
   core->mathml_hints = false;
+  core->mathml_extensions = 0;
 }
 
 /* ---- the user-agent and user sheets ------------------------------------------------------------------------------------------------------------- */
@@ -201,13 +202,18 @@ GMARK_CSS_Status gmark_cssom_document_unregister_html_presentational_hints(GMARK
 
 /* ---- the presentational hints of MathML ---------------------------------------------------------------------------------------------------------- */
 
-GMARK_CSS_Status gmark_cssom_document_register_mathml_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome) {
+static GMARK_CSS_Status mathml_enter(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome, css_core ** core) {
   if (!document) {
     return GMARK_CSS_E_INVALID;
   }
-  css_core * core = css_document_core(document);
-  css_outcome_reset(outcome, core);
-  const GMARK_CSS_Status st = css_cssom_enter(core);
+  *core = css_document_core(document);
+  css_outcome_reset(outcome, *core);
+  return css_cssom_enter(*core);
+}
+
+GMARK_CSS_Status gmark_cssom_document_register_mathml_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome) {
+  css_core * core = NULL;
+  const GMARK_CSS_Status st = mathml_enter(document, outcome, &core);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -220,12 +226,8 @@ GMARK_CSS_Status gmark_cssom_document_register_mathml_presentational_hints(GMARK
 }
 
 GMARK_CSS_Status gmark_cssom_document_unregister_mathml_presentational_hints(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome) {
-  if (!document) {
-    return GMARK_CSS_E_INVALID;
-  }
-  css_core * core = css_document_core(document);
-  css_outcome_reset(outcome, core);
-  const GMARK_CSS_Status st = css_cssom_enter(core);
+  css_core * core = NULL;
+  const GMARK_CSS_Status st = mathml_enter(document, outcome, &core);
   if (st != GMARK_CSS_OK) {
     return st;
   }
@@ -234,6 +236,18 @@ GMARK_CSS_Status gmark_cssom_document_unregister_mathml_presentational_hints(GMA
   }
   core->mathml_hints = false;
   hints_changed(core, GMARK_CSSOM_EVENT_SHEET_REMOVED, outcome);
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status gmark_cssom_document_set_mathml_extensions(GMARK_CSSOM_Document * document, unsigned extensions, GMARK_CSSOM_Outcome * outcome) {
+  css_core * core = NULL;
+  const GMARK_CSS_Status st = extensions & ~GMARK_CSS_STYLE_MATHML_EXTENSIONS ? GMARK_CSS_E_INVALID : mathml_enter(document, outcome, &core);
+  if (st != GMARK_CSS_OK || core->mathml_extensions == extensions) {
+    return st;
+  }
+  const bool more = (extensions & ~core->mathml_extensions) != 0;
+  core->mathml_extensions = extensions;
+  hints_changed(core, more ? GMARK_CSSOM_EVENT_SHEET_ADDED : GMARK_CSSOM_EVENT_SHEET_REMOVED, outcome);
   return GMARK_CSS_OK;
 }
 

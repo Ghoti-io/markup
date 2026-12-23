@@ -402,6 +402,17 @@ static GMARK_CSS_Status add_mathml_hints(build * b, const GMARK_CSS_Element_Inte
   return st;
 }
 
+/** The selected child of MathML 4's `maction` (css_mathml_hints.c), in the same origin. */
+static GMARK_CSS_Status add_mathml_selection(build * b, const GMARK_CSS_Element_Interface * iface, GMARK_CSS_Element_Handle element) {
+  const char * callback = NULL;
+  b->hint_source = GMARK_CSS_STYLE_SOURCE_MATHML_HINT;
+  const GMARK_CSS_Status st = css_mathml_selection_element(iface, element, &b->cc->alloc, add_html_hint, b, &callback);
+  if (st != GMARK_CSS_OK && (!b->res || b->res->status == GMARK_CSS_OK)) {
+    return fail(b, st, callback, callback ? strlen(callback) : 0, callback ? "the element interface lacks a callback the selection of maction needs" : NULL);
+  }
+  return st;
+}
+
 /* ---- highlight inheritance ---------------------------------------------------------------------------- */
 
 /* CSS Pseudo-Elements 4, "Styling Highlights": "The following properties apply to the highlight pseudo-elements: 'color', 'background-color', 'text-decoration' and its associated properties
@@ -816,6 +827,9 @@ static GMARK_CSS_Status fill_candidates(build * b, GMARK_CSS_Element_Handle elem
   }
   if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_MATHML_PRESENTATIONAL_HINTS) && !options->pseudo) {
     st = add_mathml_hints(b, iface, element);
+  }
+  if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_MATHML_ACTION_SELECTION) && !options->pseudo) {
+    st = add_mathml_selection(b, iface, element);
   }
   if (st == GMARK_CSS_OK && (options->sources & GMARK_CSS_STYLE_STYLE_ATTRIBUTE) && options->style_attribute_block) {
     GMARK_CSS_Cascade_Entry keys;

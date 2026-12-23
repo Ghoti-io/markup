@@ -103,5 +103,11 @@ An attribute's text is the value: a CSS-wide keyword or `var()` in it is no valu
 text: it reads `mathcolor` as an HTML legacy color, accepts `scriptlevel` with white space around it, ignores a `mathsize` with `calc()`, and gives `text-transform: none` for any
 `mathvariant` of `mi`. The `height` and `depth` of `mpadded` and its other attributes are its layout's (MathML Core's "requested" sizes), not hints.
 
+**`maction` with `selection`** is a third opt-in, the bit `GMARK_CSS_STYLE_MATHML_ACTION_SELECTION` of `gmark_cssom_document_set_mathml_extensions()` (or of the style options, without a CSSOM document), because it is
+MathML 4's and not Core's: Core gives the attribute no behavior and shows the first child, and Chromium 159 and Firefox 162 do so whatever `actiontype` and `selection` say. With it, a `selection`
+of 2 or more that is a child's number is two hints: `display: none` on the first child, and on the selected child the `display` Core's sheet has for that element elsewhere. An author's `display`
+wins over both. A value that is no positive integer (ASCII digits, not all zeros, no white space) or is beyond the last child is an error in MathML 4, which would have an error message in place of the
+expression and gives no text for one; the library shows the first child there.
+
 `tools/css/mathml_hints_inventory.tsv` claims each paragraph of the pinned MathML Core that speaks of a presentational hint exactly once (`make check-css-mathml-hints`), and its probes
 (`tests/unit/test_css_mathml_hints.cpp`) give a value that differs without the hints.

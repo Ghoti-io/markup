@@ -113,6 +113,11 @@ typedef struct {
 /** The presentational hints of MathML Core, from the attributes of MathML elements, in the same author presentational hint origin (css_html_hints.h, "MathML"). Not in the default
  *  options. Needs `attribute`, `local_name` and `namespace_uri`. */
 #define GMARK_CSS_STYLE_MATHML_PRESENTATIONAL_HINTS 0x8u
+/** The `selection` of MathML 4's `maction`, which MathML Core ignores: gmark_cssom_document_set_mathml_extensions() (css_html_hints.h). Not in the default options. Needs
+ *  `attribute`, `local_name`, `namespace_uri`, `parent`, `previous_sibling`, `sibling_index` and `sibling_count`. */
+#define GMARK_CSS_STYLE_MATHML_ACTION_SELECTION 0x10u
+/** Every source of MathML 4 that is none of MathML Core's: what gmark_cssom_document_set_mathml_extensions() takes. */
+#define GMARK_CSS_STYLE_MATHML_EXTENSIONS GMARK_CSS_STYLE_MATHML_ACTION_SELECTION
 
 /**
  * @struct GMARK_CSS_Script_Effect
