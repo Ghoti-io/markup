@@ -32,6 +32,12 @@
 
 #define MEMO_MIN_CAP ((size_t)64)
 
+/// The kind an answer is kept under: what matches inside a `:has()` is not always what matches outside it (css_match_any()).
+static uint16_t kind_of(const struct GMARK_CSS_Selector_Match_Context * ctx, uint16_t kind) {
+  const bool of_selector = kind == MK_M || kind == MK_D || kind == MK_S || kind == MK_NTHF || kind == MK_CONTEXT;
+  return ctx->in_has && of_selector ? (uint16_t)(kind | 0x100u) : kind;
+}
+
 static size_t memo_hash(size_t uid, uint16_t kind, uint32_t step, const void * elem, const void * aux, const void * ts) {
   uint64_t h = 0x9e3779b97f4a7c15ull;
   h ^= (uint64_t)uid + 0x7f4a7c15u + (h << 6) + (h >> 2);
@@ -54,6 +60,7 @@ bool css_memo_get(struct GMARK_CSS_Selector_Match_Context * ctx, size_t uid, uin
   if (ctx->opt.disable_memo || !ctx->cap) {
     return false;
   }
+  kind = kind_of(ctx, kind);
   size_t i = memo_hash(uid, kind, step, elem, aux, ctx->tree_scope) & (ctx->cap - 1);
   for (;;) {
     const css_memo_ent * e = &ctx->tab[i];
@@ -100,6 +107,7 @@ bool css_memo_put(struct GMARK_CSS_Selector_Match_Context * ctx, size_t uid, uin
   if (ctx->opt.disable_memo) {
     return true;
   }
+  kind = kind_of(ctx, kind);
   if (!ctx->cap || (ctx->used + 1) * 2 > ctx->cap) {
     if (ctx->used + 1 > ctx->opt.max_memo_entries) {
       return css_match_fail(ctx, GMARK_CSS_E_LIMIT_MATCH_MEMO);

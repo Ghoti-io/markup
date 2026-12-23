@@ -91,6 +91,7 @@ struct GMARK_CSS_Selector_Match_Context {
   const void * tree_scope;
   bool host_arg;                     ///< The argument of `:host()` or `:host-context()` is being matched: the host is seen as the tree it is in sees it.
   bool featureless_hit;              ///< A compound met the featureless host with a simple selector the host may not match (set by css_match_compound(); read and restored by `:not()`).
+  bool in_has;                       ///< The argument of a `:has()` is being matched: a selector that a `&` or an `:is()` in it stands for is not valid there if it has a `:has()` itself.
   uint8_t backed;                    ///< GMARK_CSS_Backed_Pseudo: the pseudo-classes being matched follow an element-backed pseudo-element the tree does not hold (`::details-content`), and are its element's.
   const css_nest * nest;
   const GMARK_CSS_Complex * implied_cx; ///< A rule of a sheet imported with `scope()` is being matched: this complex has the implied `:where(:scope)` before it (its compounds are inside the scoping root, strictly).

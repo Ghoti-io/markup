@@ -205,20 +205,18 @@ static bool ex(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Se
 
 bool css_match_has(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * s, El anchor) {
   const GMARK_CSS_Selector_List * list = s->list;
-  for (size_t i = 0; list && i < list->count; i++) {
+  const bool outer = ctx->in_has;
+  bool found = false;
+  ctx->in_has = true;
+  for (size_t i = 0; list && i < list->count && !found && ctx->status == GMARK_CSS_OK; i++) {
     const GMARK_CSS_Complex * rc = &list->complex[i];
     if (rc->never || rc->raw.data || !rc->relative) {
       continue;
     }
     // a chain that mentions `:scope` or `&` is shared across anchors only for one scope element: the memo is keyed by it
     const void * aux = rc->anchor_dependent ? (ctx->scope ? (const void *)ctx->scope : (const void *)&ctx->scope) : NULL;
-    const bool r = ex(ctx, list, rc, 0, anchor, aux);
-    if (r) {
-      return true;
-    }
-    if (ctx->status != GMARK_CSS_OK) {
-      return false;
-    }
+    found = ex(ctx, list, rc, 0, anchor, aux);
   }
-  return false;
+  ctx->in_has = outer;
+  return found;
 }

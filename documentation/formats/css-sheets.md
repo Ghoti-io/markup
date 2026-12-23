@@ -133,7 +133,9 @@ them).
 | `@scope` | a scope the rules inside it are in (below) |
 
 **Nesting.** `.a, #b { & .c {} .d {} > .e {} }` has three records for the nested rules, each a selector of its own list: a compound with no `&` is `& ` and the selector, a
-leading combinator relates to `&`, and `&` has the specificity of the most specific selector of the parent's list ((1,1,0) here). A list nested forty levels deep, five selectors
+leading combinator relates to `&`, and `&` has the specificity of the most specific selector of the parent's list ((1,1,0) here). It stands for the list as an `:is()` does: a selector with a
+pseudo-element is not valid there, so it matches nothing and has no specificity, and in the argument of a `:has()` neither is a selector with a `:has()`, "The ':has()' pseudo-class
+cannot be nested". A list nested forty levels deep, five selectors
 each, is five records and compiles in time linear in the text, not 5^40. Style rules may be nested `max_rule_depth` deep (default 64); one more is
 `GMARK_CSS_E_LIMIT_RULE_NESTING`.
 

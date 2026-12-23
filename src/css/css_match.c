@@ -773,6 +773,28 @@ bool css_match_compound(struct GMARK_CSS_Selector_Match_Context * ctx, const GMA
 
 /* ---- complex selectors -------------------------------------------------------------------------------------- */
 
+/// Whether a selector has a `:has()` that makes it invalid inside another one ("The ':has()' pseudo-class cannot be nested"): not one in the forgiving list of an `:is()` or `:where()`,
+/// where the entry it is in is dropped alone (css_match_any() drops it).
+static bool has_a_has(const GMARK_CSS_Complex * cx) {
+  for (size_t c = 0; c < cx->compound_count; c++) {
+    for (size_t i = 0; i < cx->compounds[c].simple_count; i++) {
+      const GMARK_CSS_Simple * s = &cx->compounds[c].simples[i];
+      if (s->kind != GMARK_CSS_SIMPLE_PSEUDO_CLASS || s->pseudo == GMARK_CSS_SEL_PC_IS_FN || s->pseudo == GMARK_CSS_SEL_PC_WHERE_FN) {
+        continue;
+      }
+      if (s->pseudo == GMARK_CSS_SEL_PC_HAS_FN) {
+        return true;
+      }
+      for (size_t k = 0; s->list && k < s->list->count; k++) {
+        if (has_a_has(&s->list->complex[k])) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 bool css_match_any(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, El element) {
   if (!list) {
     return false;
@@ -781,6 +803,9 @@ bool css_match_any(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CS
     const GMARK_CSS_Complex * cx = &list->complex[i];
     if (cx->never || cx->raw.data || cx->has_pseudo_element || cx->fragment_ancestor) {
       continue; // a pseudo-element in the list a `&` stands for represents nothing (CSS Nesting 1); no other list that is matched this way holds one
+    }
+    if (ctx->in_has && (cx->dependencies & GMARK_CSS_DEP_HAS) && has_a_has(cx)) {
+      continue; // the list of a `&` is read as that of an `:is()`: an entry that is not valid where the `&` is represents nothing
     }
     if (css_match_chain(ctx, list, cx, cx->compound_count - 1, element)) {
       return true;

@@ -1193,6 +1193,47 @@ TEST(CssSheetNesting, ANestedRuleUnderAPseudoElementRepresentsNothing) {
   EXPECT_EQ(win(pg, ix, i, "margin-left"), "2px");
 }
 
+TEST(CssSheetNesting, ASelectorOfTheParentThatIsNotValidInIsHasNoSpecificity) {
+  /* CSS Nesting 1: `&` is as an `:is()` of the parent's list, where a selector with a pseudo-element is not valid: it matches nothing and has no specificity.
+   * web-platform-tests' css/css-nesting/contextually-invalid-selectors-001.html. */
+  Compiled c("*, ::before { & * { color: red } } .a, #b::after { & i { color: red } } * { & .k { color: red } &.k::after { color: red } }");
+  ASSERT_EQ(c.st, GMARK_CSS_OK);
+  const std::string d = c.dump();
+  EXPECT_NE(d.find("& * spec=0,0,0"), std::string::npos) << d;
+  EXPECT_NE(d.find("& i spec=0,1,1"), std::string::npos) << d;
+}
+
+TEST(CssSheetNesting, AParentWithAHasIsNotValidInTheArgumentOfAHas) {
+  /* Selectors 4: "The ':has()' pseudo-class cannot be nested", and `&` stands for its list as an `:is()` does: the selector with the `:has()` is dropped there, alone, and nowhere
+   * else (csswg-drafts 9600; web-platform-tests' css/css-nesting/has-nesting.html). */
+  Compiled c("li:has(strong), .k { &.in { margin-top: 1px } :has(> &) { color: red } & strong { margin-left: 2px } }"
+             ":is(li:has(strong), .j) { :has(> &) { background-color: blue } } li:not(:has(strong)) { :has(> &) { padding-left: 3px } }"
+             "li:has(strong) { &.in { & { margin-bottom: 4px } :has(> &) { padding-top: 5px } } }");
+  ASSERT_EQ(c.st, GMARK_CSS_OK);
+  Page pg;
+  const int one = pg.t.add(0, "ul");
+  const int in = pg.t.add(one, "li", "", {"in"});
+  const int strong = pg.t.add(in, "strong");
+  const int two = pg.t.add(0, "ul");
+  pg.t.add(two, "li", "", {"k"});
+  const int three = pg.t.add(0, "ul");
+  pg.t.add(three, "li", "", {"j"});
+  pg.open();
+  Index ix;
+  ASSERT_EQ(ix.add(c), GMARK_CSS_OK);
+  ASSERT_EQ(ix.freeze(), GMARK_CSS_OK);
+  // the parent's own matches first, so that an answer kept from outside the :has() is there to be found
+  EXPECT_EQ(win(pg, ix, in, "margin-top"), "1px");
+  EXPECT_EQ(win(pg, ix, in, "margin-bottom"), "4px");
+  EXPECT_EQ(win(pg, ix, strong, "margin-left"), "2px");
+  EXPECT_EQ(win(pg, ix, one, "color"), "-") << "li:has(strong)";
+  EXPECT_EQ(win(pg, ix, two, "color"), "red") << "the .k of the same list";
+  EXPECT_EQ(win(pg, ix, one, "background-color"), "-") << "the :has() in an :is()";
+  EXPECT_EQ(win(pg, ix, three, "background-color"), "blue") << "the .j beside it";
+  EXPECT_EQ(win(pg, ix, two, "padding-left"), "-") << "a :has() in a :not()";
+  EXPECT_EQ(win(pg, ix, one, "padding-top"), "-") << "two levels up";
+}
+
 TEST(CssSheetScope, ANestedScopeHasItsRootsInsideTheOuterRoot) {
   /* The roots of an @scope inside another are inside the outer root: its prelude is read as a nested selector, with the implied `&`. */
   Compiled c("@scope (.a) { @scope (.a) { p { color: red } } }");

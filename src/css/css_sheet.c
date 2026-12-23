@@ -660,6 +660,19 @@ static uint32_t record_flags(const GMARK_CSS_Complex * cx) {
   return f;
 }
 
+/// The specificity of a `&` that stands for a list: that of an `:is()` of it, in which a selector with a pseudo-element is not valid and has none.
+static GMARK_CSS_Specificity nesting_specificity(const GMARK_CSS_Selector_List * list, GMARK_CSS_Specificity outer) {
+  GMARK_CSS_Specificity most = gmark_css_specificity_make(0, 0, 0);
+  for (size_t i = 0; i < list->count; i++) {
+    const GMARK_CSS_Complex * cx = &list->complex[i];
+    const GMARK_CSS_Specificity one = gmark_css_complex_specificity(cx, outer);
+    if (!cx->has_pseudo_element && !cx->fragment_ancestor && gmark_css_specificity_compare(one, most) > 0) {
+      most = one;
+    }
+  }
+  return most;
+}
+
 static GMARK_CSS_Status add_records(build * b, const frame * cur, const GMARK_CSS_Selector_List * list, GMARK_CSS_Specificity base, const css_nest * nest, uint32_t run,
     bool nested, GMARK_CSS_Span span) {
   GMARK_CSS_Sheet * s = b->sheet;
@@ -791,7 +804,7 @@ static GMARK_CSS_Status style_rule(build * b, const GMARK_CSS_Rule * rule, const
   f.nitems = 0;
   f.pos = 0;
   f.nest = nn;
-  f.nspec = gmark_css_selector_list_specificity(list, cur->nspec);
+  f.nspec = nesting_specificity(list, cur->nspec);
   f.relative = true;
   f.decl_ctx = 1;
   f.plist = list;
