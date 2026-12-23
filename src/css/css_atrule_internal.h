@@ -154,11 +154,13 @@ static inline void holder_free(holder * h) {
   }
 }
 
-/// A number token as an integer, clamped to the range of the type (a cast of a huge double is undefined).
-static inline uint32_t clamp_u32(double v) {
-  return v >= 4294967295.0 ? 0xFFFFFFFFu : (v > 0 ? (uint32_t)v : 0u);
-}
+/**
+ * An `<integer>` of a descriptor: a number token, or a math function, which is rounded to the nearest integer (half toward plus infinity; NaN is 0) and clamped to `least`
+ * (Values 4: a calculation out of its slot's range is clamped, not invalid). False: neither, or a calculation that needs a context a descriptor has not. (css_counter_style.c)
+ */
+bool css_descriptor_integer(const GMARK_Allocator * alloc, const GMARK_CSS_Component_Value * v, int64_t least, int64_t * out, bool * oom);
 
+/// A number token as an integer, clamped to the range of the type (a cast of a huge double is undefined).
 static inline int64_t clamp_i64(double v) {
   return v >= 9223372036854775807.0 ? INT64_MAX : (v <= -9223372036854775808.0 ? INT64_MIN : (int64_t)v);
 }

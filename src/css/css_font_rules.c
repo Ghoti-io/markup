@@ -777,6 +777,11 @@ void gmark_css_palette_values_free(GMARK_CSS_Palette_Values * v) {
   }
 }
 
+/// A palette index, or that of a palette's entry, in the type it is kept in.
+static uint32_t clamp_index(int64_t v) {
+  return v >= (int64_t)UINT32_MAX ? UINT32_MAX : (uint32_t)v;
+}
+
 GMARK_CSS_Status gmark_css_palette_values_from_atrule(const GMARK_CSS_Atrule * rule, GMARK_CSS_Palette_Values ** out) {
   if (!rule || !out || gmark_css_atrule_kind(rule) != GMARK_CSS_ATRULE_FONT_PALETTE_VALUES) {
     return GMARK_CSS_E_INVALID;
@@ -795,6 +800,7 @@ GMARK_CSS_Status gmark_css_palette_values_from_atrule(const GMARK_CSS_Atrule * r
   v->priv_ = h;
   v->rule = rule;
   bool oom = false;
+  int64_t number = 0;
   GMARK_CSS_Status st = GMARK_CSS_OK;
   GMARK_CSS_String nm;
   if (gmark_css_atrule_name_at(rule, 0, &nm, NULL)) {
@@ -837,9 +843,9 @@ GMARK_CSS_Status gmark_css_palette_values_from_atrule(const GMARK_CSS_Atrule * r
     else if (a && is_ident(a, "dark")) {
       v->base_kind = GMARK_CSS_BASE_PALETTE_DARK;
     }
-    else if (a && a->type == GMARK_CSS_TOKEN_NUMBER) {
+    else if (css_descriptor_integer(al, a, 0, &number, &oom)) {
       v->base_kind = GMARK_CSS_BASE_PALETTE_INDEX;
-      v->base_index = clamp_u32(a->number);
+      v->base_index = clamp_index(number);
     }
   }
   gmark_css_tree_free(t);
@@ -861,7 +867,7 @@ GMARK_CSS_Status gmark_css_palette_values_from_atrule(const GMARK_CSS_Atrule * r
       }
       size_t k = i;
       const GMARK_CSS_Component_Value * idx = next_sig(t->values, j, &k);
-      if (idx && idx->type == GMARK_CSS_TOKEN_NUMBER) {
+      if (css_descriptor_integer(al, idx, 0, &number, &oom)) {
         GMARK_CSS_Serialize_Options so = gmark_css_serialize_options_default();
         so.allocator = &rule->alloc;
         char * buf = NULL;
@@ -874,7 +880,7 @@ GMARK_CSS_Status gmark_css_palette_values_from_atrule(const GMARK_CSS_Atrule * r
         while (s0 < bl && buf[s0] == ' ') {
           s0++;
         }
-        arr[n].index = clamp_u32(idx->number);
+        arr[n].index = clamp_index(number);
         arr[n].color.data = css_arena_strdup(&h->arena, buf + s0, bl - s0);
         arr[n].color.length = bl - s0;
         gmark_css_serialize_buffer_free(&so, buf);

@@ -318,11 +318,7 @@ static bool initial_unit_size(void * user, GMARK_CSS_Unit unit, double * canonic
   }
 }
 
-/**
- * An `<integer>` of a descriptor: a number token, or a math function, which is rounded to the nearest integer (half toward plus infinity; NaN is 0) and clamped to `least`
- * (Values 4: a calculation out of its slot's range is clamped, not invalid). False: neither, or a calculation that needs a context a descriptor has not.
- */
-static bool read_int(const GMARK_Allocator * alloc, const GMARK_CSS_Component_Value * v, int64_t least, int64_t * out, bool * oom) {
+bool css_descriptor_integer(const GMARK_Allocator * alloc, const GMARK_CSS_Component_Value * v, int64_t least, int64_t * out, bool * oom) {
   if (v && v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_NUMBER) {
     *out = clamp_i64(v->number);
     return true;
@@ -415,7 +411,7 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
     }
     const GMARK_CSS_Component_Value * b = next_sig(t->values, t->value_count, &i);
     if (c->system == GMARK_CSS_COUNTER_FIXED) {
-      (void)read_int(al, b, INT64_MIN, &c->fixed_first, &oom);
+      (void)css_descriptor_integer(al, b, INT64_MIN, &c->fixed_first, &oom);
     }
     else if (c->system == GMARK_CSS_COUNTER_EXTENDS && b) {
       c->extends_name = copy_string(h, &b->value, &oom);
@@ -468,7 +464,7 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
           w = s;
           s = swap;
         }
-        if (read_int(al, w, 0, &weight, &oom) && s) {
+        if (css_descriptor_integer(al, w, 0, &weight, &oom) && s) {
           arr[n].weight = weight;
           arr[n].symbol = symbol_of(h, s, &oom, al);
           n++;
@@ -523,7 +519,7 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
       a = b;
       b = swap;
     }
-    if (read_int(al, a, 0, &len, &oom) && b) {
+    if (css_descriptor_integer(al, a, 0, &len, &oom) && b) {
       c->has_pad = true;
       c->pad_length = len > 0xFFFFFFFF ? 0xFFFFFFFFu : (uint32_t)len;
       c->pad_symbol = symbol_of(h, b, &oom, al);
@@ -557,8 +553,8 @@ GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * ru
           memset(&arr[n], 0, sizeof arr[n]);
           arr[n].lower_infinite = is_ident(a, "infinite");
           arr[n].upper_infinite = is_ident(b, "infinite");
-          const bool lower = arr[n].lower_infinite || read_int(al, a, INT64_MIN, &arr[n].lower, &oom);
-          const bool upper = arr[n].upper_infinite || read_int(al, b, INT64_MIN, &arr[n].upper, &oom);
+          const bool lower = arr[n].lower_infinite || css_descriptor_integer(al, a, INT64_MIN, &arr[n].lower, &oom);
+          const bool upper = arr[n].upper_infinite || css_descriptor_integer(al, b, INT64_MIN, &arr[n].upper, &oom);
           /* "If the lower bound of any range is higher than the upper bound, the entire descriptor is invalid": a calculation shows it only here */
           if (!lower || !upper || (!arr[n].lower_infinite && !arr[n].upper_infinite && arr[n].lower > arr[n].upper)) {
             n = 0;

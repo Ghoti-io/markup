@@ -254,6 +254,21 @@ TEST(CssFontRules, PaletteValues) {
   gmark_css_palette_values_free(v);
 }
 
+TEST(CssFontRules, PaletteIndicesMayBeCalculated) {
+  Rule r("@font-palette-values --x { font-family: A; base-palette: calc(1 + 0.5); override-colors: calc(99999) red, calc(2 + sign(100em - 1px)) #00f, calc(-4) lime, 5 red }");
+  GMARK_CSS_Palette_Values * v = nullptr;
+  ASSERT_EQ(gmark_css_palette_values_from_atrule(r.a, &v), GMARK_CSS_OK);
+  EXPECT_EQ(v->base_kind, GMARK_CSS_BASE_PALETTE_INDEX);
+  EXPECT_EQ(v->base_index, 2u);  // the nearest integer, a tie upwards
+  ASSERT_EQ(v->override_count, 4u);
+  EXPECT_EQ(v->overrides[0].index, 99999u);
+  EXPECT_EQ(v->overrides[1].index, 3u);  // font-relative lengths of the initial font
+  EXPECT_EQ(S(v->overrides[1].color), "rgb(0, 0, 255)");
+  EXPECT_EQ(v->overrides[2].index, 0u);  // out of range: clamped
+  EXPECT_EQ(v->overrides[3].index, 5u);
+  gmark_css_palette_values_free(v);
+}
+
 TEST(CssFontRules, ColorProfile) {
   Rule r("@color-profile --p { src: url(a.icc); rendering-intent: perceptual; components: a, b }");
   GMARK_CSS_Color_Profile * v = nullptr;
