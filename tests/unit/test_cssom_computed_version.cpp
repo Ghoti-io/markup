@@ -386,12 +386,111 @@ TEST(CssomComputedVersion, ReleasingAnElementForgetsItsVersionsAndAReusedHandleG
   EXPECT_NE(v.version("#p", "::before"), b0);
 }
 
+/* ---- the version stands until something moves -------------------------------------------------------------------------------------------------------------- */
+
+/* A style is made and hashed for the first question about it in a state of the document, and for no later one: neither the same element's, nor a pseudo-element's, nor after the cache dropped
+   the style. */
+TEST(CssomComputedVersion, AStyleIsHashedOnceInAStateOfTheDocument) {
+  for (const size_t bound : {size_t{0}, size_t{2}}) {
+    Vs v(kNested, bound);
+    const char * const pseudos[] = {nullptr, "::before", ":before", "::before::marker", "::first-line"};
+    uint64_t seen[5] = {};
+    const uint64_t none = v.m.dc().computed_version_hashes;
+    for (int i = 0; i < 5; i++) {
+      seen[i] = v.version("#t", pseudos[i]);
+    }
+    EXPECT_EQ(seen[1], seen[2]);
+    EXPECT_EQ(v.m.dc().computed_version_hashes, none + 4) << "`:before` is `::before`";
+    if (bound) {
+      for (const char * other : {"head", "style", "body"}) {
+        (void)v.text(other);
+      }
+      EXPECT_GT(v.m.dc().computed_cache_evictions, 0u);
+    }
+    const uint64_t computes = v.m.dc().computed_computes;
+    for (int again = 0; again < 3; again++) {
+      for (int i = 0; i < 5; i++) {
+        EXPECT_EQ(v.version("#t", pseudos[i]), seen[i]) << i;
+      }
+    }
+    EXPECT_EQ(v.m.dc().computed_version_hashes, none + 4) << bound;
+    EXPECT_EQ(v.m.dc().computed_computes, computes) << bound << ": no style is made to answer";
+  }
+}
+
+/* Whatever may move a style has it looked at again, and the version of one that did not change stays. */
+TEST(CssomComputedVersion, AVersionThatStoodIsComparedAgainAfterEachThingThatMayMoveIt) {
+  Vs v;
+  const auto ask = [&](const char * what, bool moves) {
+    static const char * const pseudos[] = {nullptr, "::before"};
+    static uint64_t last[2];
+    for (int i = 0; i < 2; i++) {
+      const uint64_t hashes = v.m.dc().computed_version_hashes;
+      const uint64_t now = v.version("#p", pseudos[i]);
+      EXPECT_EQ(v.m.dc().computed_version_hashes, hashes + 1) << what << " " << i;
+      EXPECT_EQ(v.version("#p", pseudos[i]), now) << what << " " << i;
+      EXPECT_EQ(now != last[i], moves) << what << " " << i;
+      last[i] = now;
+    }
+  };
+  ask("the first time", true);
+  gmark_cssom_document_tree_changed(v.m.d());
+  ask("the tree, by a call", false);
+  gmark_cssom_document_containers_changed(v.m.d());
+  ask("the containers", false);
+  ASSERT_EQ(gmark_cssom_document_track_container_reads(v.m.d(), true), GMARK_CSS_OK);
+  ask("the report of container reads", false);
+  v.set_class("#a", "x");
+  ask("another element's attribute", false);
+  set_attr(v.m.el("#p"), "style", "font-size: 31px");
+  ask("the element, and what its pseudo-element inherits", true);
+  ASSERT_EQ(gmark_cssom_document_set_compute_context(v.m.d(), nullptr), GMARK_CSS_OK);
+  ask("the compute context", false);
+}
+
+/* A callback of the read moves the containers and reads another style, which begins the next state: the style the outer read is making is of the state before, so its version does not stand. */
+TEST(CssomComputedVersion, AVersionMadeWhileTheStateMovedDoesNotStand) {
+  struct Moving {
+    GMARK_CSSOM_Layout_Interface iface{};
+    GMARK_CSSOM_Document * document = nullptr;
+    const void * other = nullptr;
+    int calls = 0;
+  } moving;
+  moving.iface.size = sizeof moving.iface;
+  moving.iface.user = &moving;
+  moving.iface.timeline_version = [](void *) -> uint64_t { return 0; };
+  moving.iface.animation_time = [](void * user, const void *, const GMARK_CSS_Selector_List *, const GMARK_CSS_Anim_Effect *, double * ms, bool * known) {
+    Moving * self = static_cast<Moving *>(user);
+    *ms = 10;
+    *known = true;
+    if (self->document && self->calls++ == 0) {
+      uint64_t inner = 0;
+      gmark_cssom_document_containers_changed(self->document);
+      EXPECT_EQ(gmark_cssom_document_computed_style_version(self->document, self->other, nullptr, 0, &inner), GMARK_CSS_OK);
+    }
+    return GMARK_CSS_OK;
+  };
+  Cs m("<!DOCTYPE html><html><head><style>@keyframes k{from{width:1px}to{width:9px}} #a{animation:k 1s}</style></head><body><p id=a>a</p><p id=b>b</p></body></html>",
+      [&](GMARK_CSSOM_Config & c) { c.layout = &moving.iface; });
+  moving.document = m.d();
+  moving.other = m.handle("#b");
+  uint64_t first = 0, second = 0;
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#a"), nullptr, 0, &first), GMARK_CSS_OK);
+  EXPECT_GT(moving.calls, 0);
+  const uint64_t hashes = m.dc().computed_version_hashes;
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#a"), nullptr, 0, &second), GMARK_CSS_OK);
+  EXPECT_EQ(m.dc().computed_version_hashes, hashes + 1);
+  EXPECT_EQ(second, first);
+  ASSERT_EQ(gmark_cssom_document_computed_style_version(m.d(), m.handle("#a"), nullptr, 0, &second), GMARK_CSS_OK);
+  EXPECT_EQ(m.dc().computed_version_hashes, hashes + 1) << "that one stands";
+}
+
 /* ---- allocation failure --------------------------------------------------------------------------------------------------------------------------------- */
 
 /* Every allocation of the first read and of the first version is failed in turn: a failure is E_OOM with nothing written and nothing leaked, and the next call with memory gives the healthy
    answer (a version that is not zero, and the same one when asked again). */
 TEST(CssomComputedVersion, EveryAllocationOfAVersionAndOfAStyleIsFailedInTurn) {
-  for (int what = 0; what < 5; what++) {
+  for (int what = 0; what < 7; what++) {   /* 5: a version that stands; 6: one to compare again */
     size_t failed_runs = 0;
     for (size_t n = 1; n < 4000; n++) {
       FaultAllocator fa;
@@ -399,11 +498,15 @@ TEST(CssomComputedVersion, EveryAllocationOfAVersionAndOfAStyleIsFailedInTurn) {
       {
         Vs v(kHtml, 0, &fa.alloc);
         (void)v.text("#t");   /* the compute context is made: the sweep is of the read */
-        const char * selector = what == 2 ? "#p" : what > 2 ? "#t" : "#a";
+        const char * selector = what == 2 || what > 4 ? "#p" : what > 2 ? "#t" : "#a";
         const void * h = v.m.handle(selector);
-        const char * pseudo = what == 2 ? "::before" : what > 2 ? "::before::marker" : nullptr;
+        const char * pseudo = what == 2 || what > 4 ? "::before" : what > 2 ? "::before::marker" : nullptr;
         const bool style = what == 1 || what == 4;
         const size_t pl = pseudo ? std::strlen(pseudo) : 0;
+        const uint64_t before = what > 4 ? v.version(selector, pseudo) : 0;
+        if (what == 6) {
+          gmark_cssom_document_tree_changed(v.m.d());
+        }
         uint64_t ver = 777;
         GMARK_CSS_Computed_Style * s = reinterpret_cast<GMARK_CSS_Computed_Style *>(0x1);
         GMARK_CSS_Status st;
@@ -432,6 +535,9 @@ TEST(CssomComputedVersion, EveryAllocationOfAVersionAndOfAStyleIsFailedInTurn) {
         if (!style) {
           const uint64_t first = v.version(selector, pseudo);
           EXPECT_NE(first, 0u);
+          if (before) {
+            EXPECT_EQ(first, before) << "a failure on the way forgets nothing";
+          }
           EXPECT_EQ(v.version(selector, pseudo), first);
           if (st == GMARK_CSS_OK) {
             EXPECT_EQ(first, ver) << "the version a tolerated failure gave is the one that stands";

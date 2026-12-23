@@ -375,7 +375,7 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_document_version(
  * change to the element, or to something it inherits, always moves it. Versions are never repeated for the document, so a version seen for one element or handle is never the version of another value later.
  *
  * **How it is decided.** The version stands for a SHA-256 (the security library's) of the value, held for each element and pseudo-element a version was asked for (32 bytes, kept until the
- * element handle is released or the document is) and compared at each call. The cache does not hold it, so an eviction does not forget it: a style evicted and made again with the same value has the same
+ * element handle is released or the document is) and compared at the first call after anything a style is made from may have moved; until then a call gives the version found, and makes no style. The cache does not hold it, so an eviction does not forget it: a style evicted and made again with the same value has the same
  * version. What is hashed is the dump of the style without its custom properties, a digest of those, and the marks. A custom property is inherited by every element below the one that declares it,
  * so their digest is made from the digests of parts that styles share: eight sums modulo 2^31 - 1 over a SHA-256 of each name and value, weighted by powers of a number the system's generator gives
  * once in a process. A hash is not a proof of equality: two different sets of n custom properties collide with a probability below (n / 2^31)^8 (under 2^-128 for 32,000 of them), and otherwise

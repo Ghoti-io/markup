@@ -154,12 +154,22 @@ typedef struct css_ver {
   char * key;                                   ///< The pseudo-element as css_pseudo_target() names it, "" for the element (NULL for the element).
   size_t key_length;
   uint64_t version;
+  uint64_t epoch;                               ///< css_cmps::epoch when the hash was last compared: while it is the same nothing a style is made from has moved, and the version stands unasked.
   unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH];
 } css_ver;
 
 static void ver_free(css_core * core, css_ver * v) {
   gmark_allocator_free(&core->alloc, v->key);
   gmark_allocator_free(&core->alloc, v);
+}
+
+/// Where the version of the pseudo-element `key` (of the element: a length of 0) is linked in the record, or would be.
+static css_ver ** ver_link(css_rec * r, const char * key, size_t key_length) {
+  css_ver ** at = &r->vers;
+  while (*at && !((*at)->key_length == key_length && (key_length == 0 || memcmp((*at)->key, key, key_length) == 0))) {
+    at = &(*at)->next;
+  }
+  return at;
 }
 
 static void vers_free_all(css_core * core, css_rec * r) {
@@ -3041,9 +3051,18 @@ static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const
   return st;
 }
 
+/// Asks read_cached_style() for the version alone, where the one the element or pseudo-element has stands.
+typedef struct {
+  const char * key;    ///< The pseudo-element as css_ver::key names it.
+  size_t key_length;
+  uint64_t epoch;      ///< Receives css_cmps::epoch as the read began.
+  uint64_t version;    ///< Receives the version, and the read makes no style; 0 when the style has to be made and compared.
+} css_ver_ask;
+
 /// The style a read of getComputedStyle() shows for an element (or its pseudo-element `list`), from the cache or made down the chain from the nearest cached ancestor: one count for the caller, NULL (with
-/// GMARK_CSS_OK) for an element that is not rendered. With `given`, the style made with those parents instead (style_with_parents()). The caller has begun the read (`core->computing`).
-static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, const css_given_parents * given,
+/// GMARK_CSS_OK) for an element that is not rendered. With `given`, the style made with those parents instead (style_with_parents()). `ask` (may be NULL) is a read of the version. The caller has begun
+/// the read (`core->computing`).
+static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const void * element, const GMARK_CSS_Selector_List * list, const css_given_parents * given, css_ver_ask * ask,
     GMARK_CSS_Computed_Style ** out) {
   *out = NULL;
   {
@@ -3076,6 +3095,16 @@ static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const 
   }
   core->in_callback++;
   sync_pair(core, cs, cacheable, tree, time);
+  if (ask) {
+    css_rec * r = rec_find(cs, element);
+    const css_ver * v = r ? *ver_link(r, ask->key, ask->key_length) : NULL;
+    ask->epoch = cs->epoch;
+    if (v && v->epoch == cs->epoch) {
+      ask->version = v->version;
+      core->in_callback--;
+      return GMARK_CSS_OK;
+    }
+  }
   st = ensure_match(core, cs);
   GMARK_CSS_Computed_Style * of_element = NULL;
   GMARK_CSS_Computed_Style * style = NULL;
@@ -3133,7 +3162,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style(GMARK_CSSOM_Document * docu
   GMARK_CSS_Computed_Style * style = NULL;
   if (!none) {
     core->computing++;
-    st = read_cached_style(core, cs, element, list, NULL, &style);
+    st = read_cached_style(core, cs, element, list, NULL, NULL, &style);
     read_end(core);
   }
   gmark_css_selector_list_free(list);
@@ -3171,7 +3200,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_in_fragments(GMARK_CSSOM_Do
   if (st == GMARK_CSS_OK && !none) {
     const css_given_parents given = {parent, first_line_parent, NULL, false, NULL, places, place_count};
     core->computing++;
-    st = read_cached_style(core, cs, element, list, &given, &style);
+    st = read_cached_style(core, cs, element, list, &given, NULL, &style);
     read_end(core);
   }
   gmark_css_selector_list_free(list);
@@ -3197,7 +3226,7 @@ GMARK_CSS_Status gmark_cssom_document_block_style(GMARK_CSSOM_Document * documen
   const css_given_parents given = {parent, NULL, NULL, false, block, NULL, 0};
   GMARK_CSS_Computed_Style * style = NULL;
   core->computing++;
-  st = read_cached_style(core, cs, element, NULL, &given, &style);
+  st = read_cached_style(core, cs, element, NULL, &given, NULL, &style);
   read_end(core);
   if (st == GMARK_CSS_OK) {
     *out = style;
@@ -3210,7 +3239,7 @@ static GMARK_CSS_Status style_with_option(css_core * core, css_cmps * cs, const 
     GMARK_CSS_Computed_Style ** out) {
   const css_given_parents given = {NULL, NULL, option, undeclared, NULL, NULL, 0};
   core->computing++;
-  const GMARK_CSS_Status st = read_cached_style(core, cs, element, list, &given, out);
+  const GMARK_CSS_Status st = read_cached_style(core, cs, element, list, &given, NULL, out);
   read_end(core);
   return st;
 }
@@ -3472,7 +3501,7 @@ GMARK_CSS_Status gmark_cssom_document_html_default_summary_style_with_parents(GM
   GMARK_CSS_Computed_Style * summary = NULL;
   GMARK_CSS_Computed_Style * style = NULL;
   if (st == GMARK_CSS_OK && !none) {
-    st = read_cached_style(core, cs, details, NULL, NULL, &host);
+    st = read_cached_style(core, cs, details, NULL, NULL, NULL, &host);
   }
   if (st == GMARK_CSS_OK && host) {
     /* `parent` stands for what the box inherits from in the caller's layout: the `details` for the summary, the summary for its marker; on a first formatted line, the inherited
@@ -3581,24 +3610,26 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
   size_t key_length = 0;
   GMARK_CSS_Computed_Style * style = NULL;
   core->computing++;
-  if (!none) {
-    st = read_cached_style(core, cs, element, list, NULL, &style);
-  }
-  if (st == GMARK_CSS_OK && list) {
+  if (list) {
     st = effect_key(list, &core->alloc, &key, &key_length);
+  }
+  css_ver_ask ask = {key, key_length, 0, 0};
+  if (st == GMARK_CSS_OK && !none) {
+    st = read_cached_style(core, cs, element, list, NULL, &ask, &style);
   }
   unsigned char hash[GMARK_CSS_COMPUTED_HASH_LENGTH];
   if (st == GMARK_CSS_OK && style) {
     size_t digested = 0;
+    core->counters.computed_version_hashes++;
     st = css_style_version_hash(style, hash, &digested);
     core->counters.computed_version_digests += digested;
   }
-  if (st == GMARK_CSS_OK) {
+  if (st == GMARK_CSS_OK && ask.version) {
+    result = ask.version;
+  }
+  else if (st == GMARK_CSS_OK) {
     css_rec * r = style ? rec_get(core, cs, element) : rec_find(cs, element);
-    css_ver ** pv = r ? &r->vers : NULL;
-    while (pv && *pv && !((*pv)->key_length == key_length && (key_length == 0 || memcmp((*pv)->key, key, key_length) == 0))) {
-      pv = &(*pv)->next;
-    }
+    css_ver ** pv = r ? ver_link(r, key, key_length) : NULL;
     if (style && !r) {
       st = GMARK_CSS_E_OOM;
     }
@@ -3616,6 +3647,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
         memcpy((*pv)->hash, hash, sizeof hash);
         (*pv)->version = ++cs->vseq;
       }
+      (*pv)->epoch = ask.epoch;   /* not css_cmps::epoch as it is now: a callback of the read may have moved it, and the style is of before */
       result = (*pv)->version;
     }
     else {
@@ -3630,6 +3662,7 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
         v->key_length = key_length;
         memcpy(v->hash, hash, sizeof hash);
         v->version = ++cs->vseq;
+        v->epoch = ask.epoch;
         v->next = NULL;
         *pv = v;
         result = v->version;

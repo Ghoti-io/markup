@@ -804,3 +804,6 @@ fragment-box-inherits-from-the-element	cssom_computed.c	  if (!list || box) {	  
 fragment-box-without-the-style-attribute	cssom_computed.c	const pseudo = box ? NULL : request;	const pseudo = request;	fragmentboxes
 fragment-places-not-given	cssom_computed.c	  so.fragment_count = boxes->count;	  so.fragment_count = 0;	fragmentboxes
 combinator-after-any-pseudo-element	css_selector_parse.c	    ends = has_pe && cmp.simples && cmp.simples[cmp.first_pseudo_element].pseudo != GMARK_CSS_SEL_PE_NTH_FRAGMENT_FN;	    ends = false;	fragmentboxes
+computed-version-kept-when-the-state-moves	cssom_computed.c	    if (v && v->epoch == cs->epoch) {	    if (v) {	computedversion
+computed-version-of-a-state-gone-stands	cssom_computed.c	    ask->epoch = cs->epoch;	    ask->epoch = cs->epoch + 1;	computedversion
+computed-version-hashed-at-every-call	cssom_computed.c	    if (v && v->epoch == cs->epoch) {	    if (false) {	computedversion
