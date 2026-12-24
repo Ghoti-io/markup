@@ -578,7 +578,7 @@ GMARK_API double gmark_css_computed_device_pixel_ratio(const GMARK_CSS_Computed_
 
 /** @brief The grouping property values of a computed style (CSS Transforms 2, "Grouping property values"): a bit for each that is present (gmark_css_computed_grouping()). */
 typedef enum {
-  GMARK_CSS_GROUPING_OVERFLOW = 1u << 0,           ///< `overflow-x` or `overflow-y` other than `visible` or `clip`.
+  GMARK_CSS_GROUPING_OVERFLOW = 1u << 0,           ///< `overflow-x` or `overflow-y` other than `visible`.
   GMARK_CSS_GROUPING_OPACITY = 1u << 1,            ///< `opacity` less than 1.
   GMARK_CSS_GROUPING_FILTER = 1u << 2,             ///< `filter` other than `none`.
   GMARK_CSS_GROUPING_CLIP = 1u << 3,               ///< `clip` other than `auto`.
@@ -597,7 +597,8 @@ typedef enum {
  *
  * Every one is a computed-value matter. `isolation` counts when it is `isolate` (Compositing 1 isolates the group of every stacking context, which is not the property's value). Paint
  * containment counts where CSS Containment 2 lets it take effect: not on an element whose `display` is `none` or `contents`, an internal table box other than `table-cell`, an internal ruby
- * box, or a non-atomic inline-level box, which `display: inline` is unless the element is replaced.
+ * box, or a non-atomic inline-level box, which `display: inline` is unless the element is replaced. `overflow: clip` counts, in either axis, where the text leaves it out: the browsers
+ * flatten for it (w3c/csswg-drafts issue 6374).
  *
  * @param style The computed style; NULL is 0.
  * @param replaced Whether the element is a replaced element (its inline-level box is atomic).

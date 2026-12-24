@@ -162,6 +162,8 @@ TEST(CssGrouping, EachGroupingPropertyValueIsABitAndFlattensPreserve3d) {
       {"overflow: hidden", GMARK_CSS_GROUPING_OVERFLOW},
       {"overflow-x: clip; overflow-y: auto", GMARK_CSS_GROUPING_OVERFLOW},
       {"overflow: scroll", GMARK_CSS_GROUPING_OVERFLOW},
+      {"overflow: clip", GMARK_CSS_GROUPING_OVERFLOW}, // the text leaves it out, and the browsers flatten (csswg-drafts issue 6374)
+      {"overflow-y: clip", GMARK_CSS_GROUPING_OVERFLOW},
       {"opacity: 0.99", GMARK_CSS_GROUPING_OPACITY},
       {"opacity: 0", GMARK_CSS_GROUPING_OPACITY},
       {"filter: blur(1px)", GMARK_CSS_GROUPING_FILTER},
@@ -186,7 +188,7 @@ TEST(CssGrouping, EachGroupingPropertyValueIsABitAndFlattensPreserve3d) {
     EXPECT_EQ(g.grouping(), c.bit) << c.decl;
     EXPECT_FALSE(g.preserve()) << c.decl;
   }
-  for (const char * decl : {"overflow: visible", "overflow: clip", "opacity: 1", "filter: none", "clip: auto", "clip-path: none", "isolation: auto", "mask-image: none, none",
+  for (const char * decl : {"overflow: visible", "opacity: 1", "filter: none", "clip: auto", "clip-path: none", "isolation: auto", "mask-image: none, none",
            "mask-border-source: none", "view-transition-name: none", "mix-blend-mode: normal", "contain: layout style size", "contain: inline-size", "content-visibility: visible", "transform: rotate(1deg)",
            "perspective: 10px", "will-change: opacity"}) {
     const Grouped g(std::string("display: block; transform-style: preserve-3d; ") + decl);

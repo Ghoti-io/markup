@@ -107,10 +107,11 @@ uint32_t gmark_css_computed_grouping(const GMARK_CSS_Computed_Style * style, boo
     return 0;
   }
   uint32_t g = 0;
-  /* "'overflow': any value other than visible or clip" */
+  /* "'overflow': any value other than visible or clip". The browsers flatten for `clip` too, in either axis, and the working group's issue on it (w3c/csswg-drafts 6374, open) has
+     the editors for that: a clip would have to be cut in each plane of the context otherwise. */
   const GMARK_CSS_Value * ox = root_of(style, "overflow-x");
   const GMARK_CSS_Value * oy = root_of(style, "overflow-y");
-  if ((ox && !is_keyword(ox, "visible") && !is_keyword(ox, "clip")) || (oy && !is_keyword(oy, "visible") && !is_keyword(oy, "clip"))) {
+  if (other_than(ox, "visible") || other_than(oy, "visible")) {
     g |= GMARK_CSS_GROUPING_OVERFLOW;
   }
   /* "'opacity': any value less than 1" (the computed value is clamped to [0, 1]) */
