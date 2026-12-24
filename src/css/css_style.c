@@ -970,7 +970,11 @@ static GMARK_CSS_Status style_roll_back(void * user, const char * name, size_t n
     }
     cascade.hash_seed = r->cc->options.custom_hash_seed;
     GMARK_CSS_Cascade_Result cr;
-    st = gmark_css_cascade(rb.set, &cascade, &cascaded, &cr);
+    memset(&cr, 0, sizeof cr);
+    st = css_candidates_trim(rb.set);
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_cascade(rb.set, &cascade, &cascaded, &cr);
+    }
   }
   if (st == GMARK_CSS_OK) {
     st = gmark_css_cascaded_to_block(cascaded, NULL, out);
@@ -1107,7 +1111,11 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
     }
     cascade.hash_seed = context->options.custom_hash_seed;
     GMARK_CSS_Cascade_Result cr;
-    st = gmark_css_cascade(b.set, &cascade, &cascaded, &cr);
+    memset(&cr, 0, sizeof cr);
+    st = css_candidates_trim(b.set);
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_cascade(b.set, &cascade, &cascaded, &cr);
+    }
     b.work += cr.work + gmark_css_candidates_count(b.set);
     if (st != GMARK_CSS_OK) {
       fail_cascade(&b, st, &cr);

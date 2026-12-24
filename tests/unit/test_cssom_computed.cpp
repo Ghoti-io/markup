@@ -3158,3 +3158,44 @@ TEST(CssomComputed, AComputedDeclarationHoldsLittleOfItsOwn) {
     EXPECT_TRUE(counted.live.empty());
   }
 }
+
+/* A long document is many elements in the same few shapes, and what its styles hold is most of what it takes: the bytes an entry of a list leaves with the document, once every style of it has been read,
+   are bounded. The rules are of the kinds that cost: shorthands (their longhand values are of the declaration, not of the element), descendant and child selectors, and a generated box. */
+TEST(CssomComputed, AnElementsStyleHoldsABoundedShareOfMemory) {
+  const int warm = 20, entries = 200;
+  std::string html = "<!DOCTYPE html><html><head><style>.list .e{display:grid;margin:0;border:1px solid #000;padding:1px 2px}.e>*{grid-area:1/1}"
+                     ".e .who{padding-left:1em;text-indent:-1em}.e .who::after{content:'';display:inline-block;width:58px}"
+                     ".e .nr{place-self:end;background:#fff;padding-left:2px}</style></head><body><div class=list>";
+  for (int i = 0; i < warm + entries; i++) {
+    html += "<p class=e><span class=who>x</span><span class=nr>1</span></p>";
+  }
+  html += "</div></body></html>";
+  gv::CountingAllocator counted;
+  {
+    Cs m(html, nullptr, &counted.alloc);
+    const std::vector<GMARK_Tree_Node *> p = m.page->all(".e"), who = m.page->all(".who"), nr = m.page->all(".nr");
+    ASSERT_EQ(p.size(), size_t(warm + entries));
+    auto read = [&](GMARK_Tree_Node * e, const char * pseudo) {
+      GMARK_CSS_Computed_Style * style = nullptr;
+      ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), gmark_css_markup_handle(e), pseudo, pseudo ? std::strlen(pseudo) : 0, &style), GMARK_CSS_OK);
+      ASSERT_NE(style, nullptr);
+      gmark_css_computed_free(style);
+    };
+    size_t before = 0;
+    for (size_t i = 0; i < p.size(); i++) {
+      if (i == warm) {
+        before = counted.current;
+      }
+      read(p[i], nullptr);
+      read(who[i], nullptr);
+      read(who[i], "::after");
+      read(nr[i], nullptr);
+    }
+    const size_t each = (counted.current - before) / (entries * 4);
+    RecordProperty("bytes_a_style", static_cast<int>(each));
+    std::printf("bytes a style: %zu\n", each);
+    EXPECT_GT(each, 1000u);
+    EXPECT_LT(each, 22000u);
+  }
+  EXPECT_TRUE(counted.live.empty());
+}

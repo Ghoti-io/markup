@@ -1663,7 +1663,7 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       k.base_url = pl->sheet->base_url;
       GMARK_CSS_Cascade_Result cr;
       memset(&cr, 0, sizeof cr);
-      st = d->custom ? gmark_css_candidates_add_custom(set, &k, d->name, d->name_len, &d->pv, &cr) : gmark_css_candidates_add(set, &k, &d->pv, &cr);
+      st = d->custom ? gmark_css_candidates_add_custom(set, &k, d->name, d->name_len, &d->pv, &cr) : css_candidates_add_cached(set, &k, &d->pv, (GCU_Atomic_Ptr *)&d->longhands, &pl->sheet->alloc, &cr);
       if (st != GMARK_CSS_OK) {
         ires(res, st, cr.name, cr.detail);
       }

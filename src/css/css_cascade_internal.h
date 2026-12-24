@@ -198,6 +198,14 @@ GMARK_CSS_Status cascade_sorted(cascade_run * run, const uint32_t * own, size_t 
 typedef int (*cascade_cmp)(const void * ctx, uint32_t x, uint32_t y);
 void cascade_msort(uint32_t * a, uint32_t * tmp, size_t n, cascade_cmp cmp, const void * ctx, size_t * work);
 
+/// gmark_css_candidates_add(), with a place to keep the longhands of a shorthand value, so that a declaration that applies to many elements is expanded once and its longhand values are shared:
+/// `cache` (NULL: none) holds nothing until the first call, and afterwards a list from `cache_alloc` that its owner frees. `value` and its registry are the same at every call. Any number of threads.
+GMARK_CSS_Status css_candidates_add_cached(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const GMARK_CSS_Property_Value * value,
+    GCU_Atomic_Ptr * cache, const GMARK_Allocator * cache_alloc, GMARK_CSS_Cascade_Result * result);
+
+/// Give back the room of `set` for candidates that were never added: a set is kept as long as the style made from it. Call before the set is cascaded, while one thread has it.
+GMARK_CSS_Status css_candidates_trim(GMARK_CSS_Candidates * set);
+
 /// The block's push (css_block.c).
 GMARK_CSS_Status css_block_push(GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id property, const char * custom_name, size_t custom_length,
     bool important, GMARK_CSS_Property_Outcome outcome, GMARK_CSS_Wide_Keyword wide, const GMARK_CSS_Value_Set * set, GMARK_CSS_Property_Id shorthand,

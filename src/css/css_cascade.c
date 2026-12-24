@@ -246,6 +246,19 @@ bool gmark_css_candidates_entry(const GMARK_CSS_Candidates * set, size_t index, 
 }
 
 /// Room for `more` candidates; GMARK_CSS_E_LIMIT_CANDIDATES at the declaration the keys describe.
+GMARK_CSS_Status css_candidates_trim(GMARK_CSS_Candidates * s) {
+  if (!s->count || s->cap == s->count) {
+    return GMARK_CSS_OK;
+  }
+  cand * g = gmark_allocator_realloc(&s->alloc, s->items, s->count * sizeof *g);
+  if (!g) {
+    return GMARK_CSS_E_OOM;
+  }
+  s->items = g;
+  s->cap = s->count;
+  return GMARK_CSS_OK;
+}
+
 static GMARK_CSS_Status reserve(GMARK_CSS_Candidates * s, size_t more, const GMARK_CSS_Cascade_Entry * keys, GMARK_CSS_Cascade_Result * r) {
   if (more > s->options.max_candidates || s->count > s->options.max_candidates - more) {
     if (r) {
@@ -524,8 +537,33 @@ static bool longhand_applies(const GMARK_CSS_Candidates * set, GMARK_CSS_Propert
   return !set->pseudo || !gmark_css_registry_property_info(set->registry, property, &info) || css_pseudo_applies(set->pseudo, &info, set->marker_inside);
 }
 
-GMARK_CSS_Status gmark_css_candidates_add(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const GMARK_CSS_Property_Value * value,
-    GMARK_CSS_Cascade_Result * result) {
+/** The longhands of `value`, a shorthand's: made once for `cache` (from `cache_alloc`, which its owner frees it with) where there is one, else for this call (`*made`, the caller's to free). */
+static GMARK_CSS_Status longhands_of(const GMARK_CSS_Candidates * set, const GMARK_CSS_Property_Value * value, GCU_Atomic_Ptr * cache, const GMARK_Allocator * cache_alloc,
+    const GMARK_CSS_Longhand_List ** out, GMARK_CSS_Longhand_List ** made, GMARK_CSS_Shorthand_Result * sr) {
+  *made = NULL;
+  if (cache && (*out = gcu_atomic_ptr_load(cache)) != NULL) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Longhand_List * list = NULL;
+  const GMARK_CSS_Status st = gmark_css_shorthand_expand(set->registry, value, cache ? cache_alloc : &set->alloc, &list, sr);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  *out = list;
+  if (!cache) {
+    *made = list;
+    return GMARK_CSS_OK;
+  }
+  void * none = NULL;
+  if (!gcu_atomic_ptr_compare_exchange(cache, &none, list)) {
+    gmark_css_longhand_list_free(list);  /* another thread was first */
+    *out = none;
+  }
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_candidates_add_cached(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const GMARK_CSS_Property_Value * value,
+    GCU_Atomic_Ptr * cache, const GMARK_Allocator * cache_alloc, GMARK_CSS_Cascade_Result * result) {
   result_clear(result);
   GMARK_CSS_Status st = check_open(set, keys, result);
   if (st != GMARK_CSS_OK) {
@@ -572,9 +610,11 @@ GMARK_CSS_Status gmark_css_candidates_add(GMARK_CSS_Candidates * set, const GMAR
     set->next_group++;
     return result_done(result, GMARK_CSS_OK);
   }
-  GMARK_CSS_Longhand_List * list = NULL;
+  const GMARK_CSS_Longhand_List * list = NULL;
+  GMARK_CSS_Longhand_List * made = NULL;
   GMARK_CSS_Shorthand_Result sr;
-  st = gmark_css_shorthand_expand(set->registry, value, &set->alloc, &list, &sr);
+  memset(&sr, 0, sizeof sr);
+  st = longhands_of(set, value, cache, cache_alloc, &list, &made, &sr);
   if (st != GMARK_CSS_OK) {
     if (result) {
       result_name(result, sr.name, strlen(sr.name));
@@ -585,7 +625,7 @@ GMARK_CSS_Status gmark_css_candidates_add(GMARK_CSS_Candidates * set, const GMAR
   const size_t n = gmark_css_longhand_list_count(list);
   st = reserve(set, n, keys, result);
   if (st != GMARK_CSS_OK) {
-    gmark_css_longhand_list_free(list);
+    gmark_css_longhand_list_free(made);
     return st;
   }
   for (size_t i = 0; i < n; i++) {
@@ -597,11 +637,16 @@ GMARK_CSS_Status gmark_css_candidates_add(GMARK_CSS_Candidates * set, const GMAR
     push(set, &base, CAND_PROPERTY, lh.property, value->property, lh.outcome, lh.wide, lh.set, 0, 0, group);
   }
   set->next_group++;
-  gmark_css_longhand_list_free(list);
+  gmark_css_longhand_list_free(made);
   if (result) {
     result->work = n;
   }
   return result_done(result, GMARK_CSS_OK);
+}
+
+GMARK_CSS_Status gmark_css_candidates_add(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const GMARK_CSS_Property_Value * value,
+    GMARK_CSS_Cascade_Result * result) {
+  return css_candidates_add_cached(set, keys, value, NULL, NULL, result);
 }
 
 GMARK_CSS_Status gmark_css_candidates_add_custom(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const char * name,
@@ -1408,6 +1453,16 @@ GMARK_CSS_Status gmark_css_cascade(GMARK_CSS_Candidates * set, const GMARK_CSS_C
       gmark_allocator_free(&alloc, sorted);
       lstart[i + 1] = lstart[i] + outn;
     }
+  }
+
+  /* The result lives as long as the style made from it, and `wins` has room for every property: only what was decided is kept. */
+  if (nwins < nunits) {
+    win * kept = gmark_allocator_realloc(&alloc, wins, (nwins ? nwins : 1) * sizeof *kept);
+    if (!kept) {
+      status = GMARK_CSS_E_OOM;
+      goto done;
+    }
+    wins = kept;
   }
 
   /* the result owns what it needs and a reference to the candidates */

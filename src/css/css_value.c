@@ -244,9 +244,9 @@ size_t gmark_css_value_set_count(const GMARK_CSS_Value_Set * set) {
   return set ? set->count : 0;
 }
 
-/* The first block of a set's arena, for a value and its text: most sets are one keyword, length or color, and a computed style and its resolved values are hundreds of them. The blocks
-   double from there. */
-#define SET_FIRST ((size_t)512)
+/* The first block of a set's arena, for a value and its text: most sets are one keyword, length or color, and a computed style and its resolved values are hundreds of them. It is one
+   value (184 bytes, handed out as 192) and a short word; the blocks double from there. */
+#define SET_FIRST ((size_t)208)
 
 GMARK_CSS_Value_Set * css_vset_new(const GMARK_Allocator * alloc) {
   GMARK_CSS_Value_Set * set = gmark_allocator_malloc(alloc, sizeof *set);

@@ -75,6 +75,7 @@ static void sheet_destroy(GMARK_CSS_Sheet * s) {
   for (size_t i = 0; i < s->nruns; i++) {
     for (size_t j = 0; j < s->runs[i].ndecl; j++) {
       gmark_css_property_value_free(&s->runs[i].decls[j].pv);
+      gmark_css_longhand_list_free(gcu_atomic_ptr_load(&s->runs[i].decls[j].longhands));
     }
   }
   for (size_t i = 0; i < s->nlists; i++) {

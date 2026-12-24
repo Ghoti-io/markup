@@ -61,6 +61,7 @@ typedef struct {
   GMARK_CSS_Span span;
   bool important;
   bool custom;
+  GCU_Atomic_Ptr longhands;    ///< Of a shorthand, its GMARK_CSS_Longhand_List, made when the first element takes it (css_candidates_add_cached()); NULL until then.
 } sheet_decl;
 
 /// The declarations of one rule, in a place among the rules: the order of appearance.
