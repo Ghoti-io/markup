@@ -5908,8 +5908,8 @@ GMARK_CSS_Status css_st_sibling(css_state * st, bool index, double * out) {
 GMARK_CSS_Status css_st_sibling_in(css_state * st, bool index, uint32_t context, double * out) {
   /* "A tree-counting function is a type of loosely-matched tree-scoped reference, which is resolved as if the element were given an automatic tree-scoped name ... If the reference fails to match
      (because the element is, for example, in a descendent shadow tree from the stylesheet), the function returns 0. Note: This restriction is to avoid leaking shadow tree information to outer
-     trees." A declaration of a tree above the element's (a `::part()` rule) cannot see the tree the element is in, so the function is the text's 0 (GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW: the
-     pinned page tree-counting/tree-scoped-sibling-function.html and both browsers answer 1). A declaration of a tree below (`:host`, `::slotted()`) or of the element's own counts as usual.
+     trees." A declaration of a tree above the element's (a `::part()` rule) cannot see the tree the element is in, so the function is 1 (GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW: the
+     working group resolved on 1 in place of the 0, w3c/csswg-drafts issue 13736). A declaration of a tree below (`:host`, `::slotted()`) or of the element's own counts as usual.
      Contexts are numbered so that a tree is nested only in one below it: a rule of another tree that reaches the element is above it when its context is the smaller. */
   if (context < (st->block ? css_block_tree_context(st->block) : st->element_context)) {
     *out = GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW;

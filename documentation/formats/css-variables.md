@@ -617,10 +617,10 @@ scopes (`gmark_cssom_scope_new()`'s `parent`, `gmark_cssom_scope_reparent()`); `
 The same rule finds a `@mixin` (`gmark_css_mixin_find_in()`, `gmark_css_function_set_home()`) and a `@keyframes` (a `GMARK_CSS_Atrule_Set` for each tree scope, linked with `gmark_css_atrule_set_set_parent()`;
 the animation is looked up from the tree scope of the declaration that names it, `gmark_css_computed_animation_context()`, and the declarations of a keyframe are those of the tree scope of its `@keyframes` rule, so
 a `--from()` in a shadow tree's keyframe is that tree's function). The tree-counting functions follow the same references: CSS Values 5 makes each one a loosely matched tree-scoped reference that
-"returns 0" when it fails to match, so a `::part()` rule of an outer tree sees no siblings of an element of an inner one (`sibling-index()` and `sibling-count()` are 0; the pinned page
-`tree-counting/tree-scoped-sibling-function.html` and both browsers answer 1, and the text is followed); a `:host` or `::slotted()` rule of the inner tree counts the element in its own. A declaration on
+fails to match in a `::part()` rule of an outer tree: it sees no siblings of an element of an inner one, and `sibling-index()` and `sibling-count()` are 1 (the draft still says 0; the working group
+resolved on 1 in w3c/csswg-drafts issue 13736, and both browsers answer it); a `:host` or `::slotted()` rule of the inner tree counts the element in its own. A declaration on
 `::details-content` is about the content slot of the `details`, a real element of the user-agent shadow tree of it ("When used on an element-backed pseudo-element that is also a real element, the
-tree-counting functions resolve for that real element"), which no style sheet's reference reaches: 0 as well (Chromium 156 answers the slot's place in the shadow tree, 2, and Firefox 158 the
+tree-counting functions resolve for that real element"), which no style sheet's reference reaches: 1 as well (Chromium 156 answers the slot's place in the shadow tree, 2, and Firefox 158 the
 `details`' own). Any other pseudo-element counts its ultimate originating element. A container query counts by the same rule (css-conditions.md).
 
 ### Calling a function

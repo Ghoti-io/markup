@@ -404,9 +404,8 @@ TEST(CssomMixinScope, AMixinOfOneNameInTwoTreesIsFoundInTheTreeOfTheApply) {
 /* ---- the tree-counting functions across a shadow boundary -------------------------------------------------------------------------------------------------------- */
 
 // css-values-5: "A tree-counting function is a type of loosely-matched tree-scoped reference ... If the reference fails to match (because the element is, for example, in a descendent shadow tree
-// from the stylesheet), the function returns 0. Note: This restriction is to avoid leaking shadow tree information to outer trees." and the example "Returns 0px, because referencing a shadow tree" for
-// a `::part()` rule. The page tree-counting/tree-scoped-sibling-function.html, and both browsers (Chromium 156, Firefox 158), answer 1; the pinned text comes first (GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW),
-// and the element's own numbers are what `:host` and the tree's own rules count.
+// from the stylesheet), the function returns 0. Note: This restriction is to avoid leaking shadow tree information to outer trees." The working group resolved on 1 in its place (w3c/csswg-drafts issue 13736), as
+// the page tree-counting/tree-scoped-sibling-function.html asks and both browsers answer (GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW), and the element's own numbers are what `:host` and the tree's own rules count.
 TEST(CssomSiblingFunctionScope, ARuleOfAnOuterTreeSeesNoSiblingsOfAnElementOfAnInnerOne) {
   Sw w;
   const int host = w.t.add(0, "div", "host");
@@ -419,8 +418,8 @@ TEST(CssomSiblingFunctionScope, ARuleOfAnOuterTreeSeesNoSiblingsOfAnElementOfAnI
   /* the top elements of the shadow tree are siblings of each other: an own-tree rule counts them, and an outer one does not see them */
   w.sheet(0, "#host::part(p) { z-index: sibling-index(); order: sibling-count(); }");
   w.sheet(sr, "#t2 { z-index: sibling-index(); order: sibling-count(); }");
-  EXPECT_EQ(w.get(part, "z-index"), "0") << "the reference fails to match: the function returns 0";
-  EXPECT_EQ(w.get(part, "order"), "0");
+  EXPECT_EQ(w.get(part, "z-index"), "1") << "the reference fails to match: the function returns 1";
+  EXPECT_EQ(w.get(part, "order"), "1");
   EXPECT_EQ(w.get(plain, "z-index"), "4") << "an own-tree rule counts: the fourth top element of the shadow tree";
   EXPECT_EQ(w.get(plain, "order"), "4") << "of four";
 }
@@ -459,7 +458,7 @@ struct Containers {
 };
 
 // Conditional 5: "Tree counting functions ... are evaluated against the container element", and Values 5 makes each one a tree-scoped reference of the rule's tree. An `@container` rule of the document that
-// reaches an element of a shadow tree through `::part()` finds its container in that shadow tree: the reference fails to match and the function is GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW (0), in a size
+// reaches an element of a shadow tree through `::part()` finds its container in that shadow tree: the reference fails to match and the function is GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW (1), in a size
 // feature, a feature that substitutes a `var()`, and a `style()` range alike. A rule of the shadow tree counts the same container (the second top element of its tree), and a rule of the shadow tree whose
 // container is in the document above it (the third child of the document's root) counts that one: the reference of an inner tree reaches an outer one.
 TEST(CssomSiblingFunctionScope, AContainerQueryCountsTheContainerOnlyFromItsOwnTreeOrATreeBelow) {
@@ -480,20 +479,20 @@ TEST(CssomSiblingFunctionScope, AContainerQueryCountsTheContainerOnlyFromItsOwnT
   g_boxes[synth::Tree::H(outer)] = {300, 100};
   w.sheet(0, "#outer { container-type: inline-size }\n"
              "@container (width = calc(150px * sibling-index())) { #host::part(p) { --two: yes } }\n"
-             "@container (width = calc(300px + 300px * sibling-index())) { #host::part(p) { --zero: yes } }\n"
-             "@container (width = calc(var(--w) + 300px * sibling-count())) { #host::part(p) { --zero-var: yes } }\n"
-             "@container style(calc(1px * sibling-index()) = 0px) { #host::part(p) { --zero-style: yes } }\n"
+             "@container (width = calc(300px * sibling-index())) { #host::part(p) { --one: yes } }\n"
+             "@container (width = calc(var(--w) * sibling-count())) { #host::part(p) { --one-var: yes } }\n"
+             "@container style(calc(1px * sibling-index()) = 1px) { #host::part(p) { --one-style: yes } }\n"
              "@property --n { syntax: \"<integer>\"; inherits: false; initial-value: 7 }\n"
-             "@container style(--n: sibling-index()) { #host::part(p) { --zero-plain: yes } }\n");
-  w.sheet(sr, "#cx { container-type: inline-size; --w: 300px; --n: 0 }\n"
+             "@container style(--n: sibling-index()) { #host::part(p) { --one-plain: yes } }\n");
+  w.sheet(sr, "#cx { container-type: inline-size; --w: 300px; --n: 1 }\n"
               "@container (width = calc(150px * sibling-index())) { #t1 { --own: yes } }\n"
               "@container style(calc(1px * sibling-count()) = 3px) { #t1 { --own-style: yes } }\n"
               "@container (width = calc(100px * sibling-index())) { #t3 { --outer: yes } }\n");
   EXPECT_EQ(w.get(part, "--two"), "") << "the outer rule does not see the container's index in the shadow tree";
-  EXPECT_EQ(w.get(part, "--zero"), "yes") << "the reference fails to match: 0";
-  EXPECT_EQ(w.get(part, "--zero-var"), "yes") << "a feature with var() substituted on the container counts by the rule's tree too";
-  EXPECT_EQ(w.get(part, "--zero-style"), "yes") << "and so does a style() range operand";
-  EXPECT_EQ(w.get(part, "--zero-plain"), "yes") << "and a style() feature's value, computed as a declaration on the container";
+  EXPECT_EQ(w.get(part, "--one"), "yes") << "the reference fails to match: 1";
+  EXPECT_EQ(w.get(part, "--one-var"), "yes") << "a feature with var() substituted on the container counts by the rule's tree too";
+  EXPECT_EQ(w.get(part, "--one-style"), "yes") << "and so does a style() range operand";
+  EXPECT_EQ(w.get(part, "--one-plain"), "yes") << "and a style() feature's value, computed as a declaration on the container";
   EXPECT_EQ(w.get(part, "--own"), "yes") << "the shadow tree's rule counts its own tree: the second top element";
   EXPECT_EQ(w.get(part, "--own-style"), "yes") << "of three";
   EXPECT_EQ(w.get(inner, "--outer"), "yes") << "an inner tree's rule counts a container of the tree above: the third child";
@@ -506,17 +505,18 @@ TEST(CssomSiblingFunctionScope, OneSheetAdoptedByTwoTreesAnswersEachTreesContain
   const int root = w.t.add(0, "div", "root");
   const int host = w.t.add(root, "div", "host");
   const int sr = w.shadow(host);
+  w.t.add_in_shadow(sr, "span");
   const int cx = w.t.add_in_shadow(sr, "div", "cx");
   const int t1 = w.t.add(cx, "span", "t1");
   w.t.e[t1].parts.insert({host, "p"});
   Containers c(w);
-  g_boxes[synth::Tree::H(cx)] = {100, 100};
+  g_boxes[synth::Tree::H(cx)] = {200, 100};
   Constructed k(*w.doc, "#cx { container-type: inline-size } @container (width = calc(100px * sibling-index())) { #t1 { --own: yes } ::part(p) { --outer: yes } }");
   ASSERT_EQ(k.status, GMARK_CSS_OK);
   ASSERT_EQ(gmark_cssom_scope_adopted_insert(w.scope_of(sr), k.s, 0, nullptr), GMARK_CSS_OK);
   ASSERT_EQ(gmark_cssom_scope_adopted_insert(w.scope_of(0), k.s, 0, nullptr), GMARK_CSS_OK);
-  EXPECT_EQ(w.get(t1, "--own"), "yes") << "the shadow tree's copy: the container is its first top element";
-  EXPECT_EQ(w.get(t1, "--outer"), "") << "the document's copy counts 0";
+  EXPECT_EQ(w.get(t1, "--own"), "yes") << "the shadow tree's copy: the container is its second top element";
+  EXPECT_EQ(w.get(t1, "--outer"), "") << "the document's copy counts 1";
 }
 
 // A tree-counting function in a container feature asks the element interface for the container's siblings; a table without `sibling_index` fails the read with GMARK_CSS_E_UNSUPPORTED naming it,

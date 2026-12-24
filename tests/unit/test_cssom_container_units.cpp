@@ -1685,26 +1685,26 @@ TEST(CssomContainerQueryUnits, MediaQueriesKeepTheInitialValues) {
 }
 
 // A `::details-content` container is the content slot of the `details`, a real element of its user-agent shadow tree: Values 5 resolves a tree-counting function "for that real element", and a reference from
-// any style sheet to an element of a shadow tree below it fails to match (GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW, 0). A declaration on `::details-content` is answered the same way. The `details` itself
+// any style sheet to an element of a shadow tree below it fails to match (GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW, 1). A declaration on `::details-content` is answered the same way. The `details` itself
 // is the third child of its parent. Chromium 156 and Firefox 158 both count the slot among the children of the shadow root (2) in the container query; in the declaration Chromium answers 2 and Firefox
 // the details' 3.
 TEST(CssomContainerQueryVar, ATreeCountingFunctionOfTheContentSlotOfADetailsIsAReferenceIntoAShadowTree) {
   Page p(html("@property --i { syntax: \"<integer>\"; inherits: true; initial-value: -1 }\n"
               "@property --n { syntax: \"<integer>\"; inherits: false; initial-value: 7 }\n"
-              "#d::details-content { container-type: inline-size; --i: sibling-index(); --n: 0 } #d { --j: sibling-index() }\n"
-              "@container style(--n: sibling-index()) { #t { --zero-plain: yes } }\n"
+              "#d::details-content { container-type: inline-size; --i: sibling-index(); --n: 1 } #d { --j: sibling-index() }\n"
+              "@container style(--n: sibling-index()) { #t { --one-plain: yes } }\n"
               "@container (width = calc(100px * sibling-index())) { #t { --three: yes } }\n"
               "@container (width = calc(150px * sibling-index())) { #t { --two: yes } }\n"
-              "@container (width = calc(300px + 300px * sibling-count())) { #t { --zero: yes } }\n"
-              "@container style(calc(1px * sibling-index()) = 0px) { #t { --zero-style: yes } }\n",
+              "@container (width = calc(300px * sibling-count())) { #t { --one: yes } }\n"
+              "@container style(calc(1px * sibling-index()) = 1px) { #t { --one-style: yes } }\n",
              "<div></div><div></div><details id=d open><summary>s</summary><p id=t>x</p></details>"));
   p.size("#d", 300, 50);
   EXPECT_EQ(p.of("#t", "--three"), "");
   EXPECT_EQ(p.of("#t", "--two"), "");
-  EXPECT_EQ(p.of("#t", "--zero"), "yes") << "the reference fails to match";
-  EXPECT_EQ(p.of("#t", "--zero-style"), "yes");
-  EXPECT_EQ(p.of("#t", "--zero-plain"), "yes") << "a style() feature's value is computed as a declaration on the slot";
-  EXPECT_EQ(p.of("#t", "--i"), "0") << "declared on the slot, inherited by its content";
+  EXPECT_EQ(p.of("#t", "--one"), "yes") << "the reference fails to match";
+  EXPECT_EQ(p.of("#t", "--one-style"), "yes");
+  EXPECT_EQ(p.of("#t", "--one-plain"), "yes") << "a style() feature's value is computed as a declaration on the slot";
+  EXPECT_EQ(p.of("#t", "--i"), "1") << "declared on the slot, inherited by its content";
   EXPECT_EQ(p.of("#d", "--j"), "3") << "the details itself counts as usual";
 }
 
