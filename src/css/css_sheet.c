@@ -1179,8 +1179,10 @@ static GMARK_CSS_Media_Options condition_options(build * b) {
 static GMARK_CSS_Status condition_of(build * b, const GMARK_CSS_Rule * rule, const frame * cur, uint32_t * id) {
   const GMARK_CSS_String * nm = &rule->name;
   GMARK_CSS_Media_Options mo = condition_options(b);
+  const GMARK_CSS_Namespace_Map map = {b->sheet->ns, b->sheet->nns, b->sheet->default_ns};
   GMARK_CSS_Media_Result mr;
   memset(&mr, 0, sizeof mr);
+  mo.namespaces = &map;
   GMARK_CSS_Media_List * list = NULL;
   sheet_cond_kind kind = SCK_NEVER;
   uint8_t flags = 0;

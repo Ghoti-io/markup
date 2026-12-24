@@ -1353,6 +1353,7 @@ static feat_result parse_supports_function(parser * P, const GMARK_CSS_Component
     kind = MQN_SELECTOR;
     GMARK_CSS_Selector_Options so = gmark_css_selector_options_default();
     so.allocator = &P->alloc;
+    so.namespaces = P->o.namespaces;
     so.refuse_unknown_webkit = true;   /* CSS.supports("selector(::-webkit-unknown-pseudo-element)") is false, though a style rule with one is kept */
     GMARK_CSS_Selector_Result sr;
     GMARK_CSS_Status st = gmark_css_selector_parse_values(k + s, e - s, &so, &sel, &sr);

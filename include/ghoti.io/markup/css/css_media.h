@@ -60,6 +60,7 @@
 #include <ghoti.io/markup/css/css_core.h>
 #include <ghoti.io/markup/css/css_element.h>
 #include <ghoti.io/markup/css/css_parse.h>
+#include <ghoti.io/markup/css/css_selector.h>
 #include <ghoti.io/markup/macros.h>
 #include <ghoti.io/markup/tree/tree_escape.h>
 #include <stdbool.h>
@@ -272,6 +273,7 @@ typedef struct {
   GMARK_CSS_Parse_Options parse;     ///< For the text entry point: the limits of tokenizing (css_core.h).
   const char * source;               ///< For the entry points that take component values: the text their spans are byte offsets into, when the caller still has it (NULL for none; gmark_css_media_list_parse() uses its own text). With it a `<general-enclosed>` is kept as it was written, white space, comments and escapes included; without it the leaf is written from its component values.
   size_t source_length;              ///< The length of `source`.
+  const GMARK_CSS_Namespace_Map * namespaces; ///< The prefixes `selector()` of a supports condition may use, those the sheet declares before the rule; read during the call. NULL (the default): none, so a selector with a prefix is not supported, as in `CSS.supports()`.
 } GMARK_CSS_Media_Options;
 
 /** @brief The defaults, spelled out. */

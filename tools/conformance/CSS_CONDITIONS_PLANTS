@@ -48,6 +48,7 @@ style-query-equality-compares-only-lengths	css_container_style.c	    if (a[i] !=
 style-query-compares-a-color-as-text	css_container_style.c	    if (nb && (na != nb || memcmp(a + i, b + j, na) != 0)) {	    if (nb && la + lb == 0) {	reads
 style-query-has-any-two-colors-equal	css_container_style.c	        if (!css_cs_equivalent(&ca, &cb)) {	        if (la + lb == 0) {	reads
 the-node-memo-is-keyed-by-the-record	css_rule_index.c	    const uint8_t tv = r->cond ? pl->tv[r->cond] : 0;	    const uint8_t tv = r->cond ? pl->tv[(e->rec % pl->sheet->nconds) + 1] : 0;	container
+supports-selector-without-the-sheets-namespaces	css_sheet.c	  mo.namespaces = &map;\n		sheetcond
 the-node-memo-is-dropped	css_rule_index.c	  for (uint32_t id = 1; id <= sheet->nconds; id++) {\n    const sheet_cond * c = &sheet->conds[id - 1];	  for (uint32_t id0 = 0; id0 < sheet->nconds * (sheet->nrecs ? sheet->nrecs : 1); id0++) {\n    const uint32_t id = id0 % sheet->nconds + 1;\n    const sheet_cond * c = &sheet->conds[id - 1];	sheetcond
 the-layer-of-a-false-media-group-is-declared	css_rule_index.c	    if (ev->cond && !(p->tv[ev->cond] & TV_OK)) {	    if (0) {	sheetcond
 the-layer-of-a-container-group-is-not-declared	css_rule_index.c	    if (ev->cond && !(p->tv[ev->cond] & TV_OK)) {	    if (ev->cond && (!(p->tv[ev->cond] & TV_OK) || (p->tv[ev->cond] & TV_ELEM))) {	sheetcond

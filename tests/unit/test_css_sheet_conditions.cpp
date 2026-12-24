@@ -295,6 +295,22 @@ TEST(CssSheetConditions, ASupportsConditionIsEvaluatedByTheConditionsObject) {
   EXPECT_EQ(color_of("p { color: black } @supports display: grid { p { color: red } }", c.c), "black") << "no parentheses: the rule never applies";
 }
 
+/* The prefixes `selector()` may use are the sheet's: those of the `@namespace` rules that stand where one may, before every other rule. */
+TEST(CssSheetConditions, ASelectorOfASupportsConditionUsesTheSheetsNamespaces) {
+  Conds c;
+  const std::string x = "@namespace x 'http://a/'; ", late = "a { color: black } @namespace y 'http://b/'; ";
+  const auto rule = [](const std::string & condition) { return condition + " { p { color: red } }"; };
+  EXPECT_EQ(color_of(x + rule("@supports selector(x|p)"), c.c), "red");
+  EXPECT_EQ(color_of(x + rule("@supports selector(a > [x|b])"), c.c), "red");
+  EXPECT_EQ(color_of(x + rule("@supports not selector(x|p)"), c.c), "-");
+  EXPECT_EQ(color_of(x + rule("@supports selector(y|p)"), c.c), "-");
+  EXPECT_EQ(color_of(x + rule("@supports not selector(y|p)"), c.c), "red");
+  EXPECT_EQ(color_of(late + rule("@supports selector(y|p)"), c.c), "-") << "a @namespace after another rule is invalid";
+  EXPECT_EQ(color_of(rule("@supports selector(x|p)"), c.c), "-");
+  EXPECT_EQ(color_of(rule("@supports selector(*|p)"), c.c), "red");
+  EXPECT_EQ(color_of(x + rule("@when supports(selector(x|p))"), c.c), "red");
+}
+
 TEST(CssSheetConditions, AnInvalidConditionIsANodeThatNeverAppliesWithADiagnostic) {
   Conds c;
   Compiled bad("p { color: black } @media only (min-width: 5px) { p { color: red } } @supports garbage { p { color: blue } } @document url(x) { p { color: green } } @starting-style x { p { color: orange } }");
