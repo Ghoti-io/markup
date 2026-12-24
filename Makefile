@@ -1127,6 +1127,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/css_tokenizer.c \
 	src/css/css_transform.c \
 	src/css/css_units.c \
+	src/css/css_intern.c \
 	src/css/css_value.c \
 	src/css/css_value_serialize.c \
 	src/css/css_vbuild.c \

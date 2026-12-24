@@ -258,6 +258,7 @@ GMARK_CSS_Value_Set * css_vset_new(const GMARK_Allocator * alloc) {
   css_arena_init(&set->arena, &set->alloc);
   set->arena.first = SET_FIRST;
   gcu_atomic_int_init(&set->refs, 1);
+  gcu_atomic_int_init(&set->interned, 0);
   css_digest_cache_init(&set->digest);
   return set;
 }

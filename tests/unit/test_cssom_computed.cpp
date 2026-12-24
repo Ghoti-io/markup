@@ -3195,7 +3195,7 @@ TEST(CssomComputed, AnElementsStyleHoldsABoundedShareOfMemory) {
     RecordProperty("bytes_a_style", static_cast<int>(each));
     std::printf("bytes a style: %zu\n", each);
     EXPECT_GT(each, 1000u);
-    EXPECT_LT(each, 22000u);
+    EXPECT_LT(each, 5000u);
   }
   EXPECT_TRUE(counted.live.empty());
 }
@@ -3230,4 +3230,72 @@ TEST(CssomComputed, TheMatchMemoDoesNotGrowWithTheDocument) {
     EXPECT_LT(largest, size_t(6) << 20);
   }
   EXPECT_TRUE(counted.live.empty());
+}
+
+/* Styles that hold the same values hold one copy of them, which is never changed: an element that changes gets its own, the styles read before keep what they had, and a style outlives the
+   document, in whatever order they are let go. */
+TEST(CssomComputed, SharedValuesAreNeverChangedAndOutliveTheDocument) {
+  std::string html = "<!DOCTYPE html><html><body><div>";
+  for (int i = 0; i < 30; i++) {
+    html += "<p style=\"margin-left: 7px; padding-left: calc(1px + 2px)\">x</p>";
+  }
+  html += "</div></body></html>";
+  gv::CountingAllocator counted;
+  const GMARK_CSS_Property_Id margin = gmark_css_registry_find_property(R(), "margin-left", 11);
+  const GMARK_CSS_Property_Id padding = gmark_css_registry_find_property(R(), "padding-left", 12);
+  for (int order = 0; order < 3; order++) {
+    std::vector<GMARK_CSS_Computed_Style *> held;
+    GMARK_CSS_Computed_Style * changed = nullptr;
+    {
+      Cs m(html, nullptr, &counted.alloc);
+      const std::vector<GMARK_Tree_Node *> p = m.page->all("p");
+      auto read = [&](GMARK_Tree_Node * e) {
+        GMARK_CSS_Computed_Style * style = nullptr;
+        EXPECT_EQ(gmark_cssom_document_computed_style(m.d(), gmark_css_markup_handle(e), nullptr, 0, &style), GMARK_CSS_OK);
+        return style;
+      };
+      for (GMARK_Tree_Node * e : p) {
+        held.push_back(read(e));
+        ASSERT_NE(held.back(), nullptr);
+      }
+      /* One copy. */
+      EXPECT_EQ(gmark_css_computed_root(held[0], margin), gmark_css_computed_root(held[29], margin));
+      EXPECT_EQ(gmark_css_computed_root(held[0], padding), gmark_css_computed_root(held[29], padding));
+      ASSERT_EQ(gmark_tree_element_set_attribute(p[3], nullptr, nullptr, "style", "margin-left: 9px", 16), GMARK_TREE_OK);
+      gmark_cssom_document_tree_changed(m.d());
+      changed = read(p[3]);
+      ASSERT_NE(changed, nullptr);
+      EXPECT_EQ(gmark_css_computed_root(changed, margin)->number, 9.0);
+      EXPECT_EQ(gmark_css_computed_root(changed, padding)->number, 0.0);
+      for (GMARK_CSS_Computed_Style * s : held) {
+        EXPECT_EQ(gmark_css_computed_root(s, margin)->number, 7.0);
+        EXPECT_EQ(gmark_css_computed_root(s, padding)->number, 3.0);
+      }
+      if (order == 0) {
+        for (GMARK_CSS_Computed_Style * s : held) {
+          gmark_css_computed_free(s);
+        }
+        held.clear();
+        gmark_css_computed_free(changed);
+        changed = nullptr;
+      }
+    }
+    /* The document is gone. */
+    for (GMARK_CSS_Computed_Style * s : held) {
+      EXPECT_EQ(gmark_css_computed_root(s, margin)->number, 7.0);
+    }
+    if (changed) {
+      EXPECT_EQ(gmark_css_computed_root(changed, margin)->number, 9.0);
+    }
+    if (order == 2) {
+      std::reverse(held.begin(), held.end());
+      gmark_css_computed_free(changed);
+      changed = nullptr;
+    }
+    for (GMARK_CSS_Computed_Style * s : held) {
+      gmark_css_computed_free(s);
+    }
+    gmark_css_computed_free(changed);
+    EXPECT_TRUE(counted.live.empty());
+  }
 }

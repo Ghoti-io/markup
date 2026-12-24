@@ -197,6 +197,7 @@ typedef struct css_cmps {
   GMARK_CSS_Compute_Context * other;  ///< The context of gmark_cssom_document_root_style_at_viewport() for the size it was last asked for, or NULL. No style of the cache is made with it.
   bool elsewhere;                     ///< `ctx` is `other` for the length of that call: no read of the document may run.
   GMARK_CSS_Selector_Match_Context * match;
+  struct css_intern * intern;          ///< One copy of what the document's styles hold alike (css_intern.h); NULL until the first style.
   GMARK_CSS_Condition_Call call;
   bool call_init;
   bool pair_valid;

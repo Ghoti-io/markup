@@ -46,6 +46,7 @@
 #include "css_cq_unit.h"
 #include "css_anim_internal.h"
 #include "css_compute_internal.h"
+#include "css_intern.h"
 #include "css_match_internal.h"
 #include "css_readings.h"
 #include "css_internal.h"
@@ -589,6 +590,7 @@ void css_computed_free(css_core * core) {
     return;
   }
   css_computed_teardown(core);
+  css_intern_free(cs->intern);
   choices_forget(core, cs);
   css_resolved_forget_longhands(core, cs);
   if (cs->call_init) {
@@ -815,6 +817,14 @@ static GMARK_CSS_Status ensure_context(css_core * core, css_cmps * cs) {
 }
 /* The entries of the match context's memo kept from one element to the next: what an answer costs to find again against a table that grew with every element of the document. */
 #define MATCH_MEMO_KEPT ((size_t)32768)
+
+/* What a style of the document holds that others hold too is kept once. */
+static void share_style(css_core * core, css_cmps * cs, GMARK_CSS_Computed_Style * style) {
+  if (!cs->intern) {
+    cs->intern = css_intern_new(&core->alloc);
+  }
+  css_intern_style(cs->intern, style);
+}
 
 /// The match context and the condition call of the tree as it is now.
 static GMARK_CSS_Status ensure_match(css_core * core, css_cmps * cs) {
@@ -1590,6 +1600,9 @@ static GMARK_CSS_Status compute_from_in(css_core * core, css_cmps * cs, const GM
   const GMARK_CSS_Status st = gmark_css_style_compute(cs->ctx, element, parent, NULL, 0, &so, out, &res);
   css_cq_resolver_set(was);
   gmark_css_computed_free(body);
+  if (st == GMARK_CSS_OK) {
+    share_style(core, cs, *out);
+  }
   if (st != GMARK_CSS_OK) {
     if (cs->anim_failed) {
       css_computed_note_failure(core, st, "animation_time", 14, 0);
@@ -3040,7 +3053,10 @@ static GMARK_CSS_Status style_of_block(css_core * core, css_cmps * cs, const voi
   const css_cq_resolver * const was = css_computed_cq_begin(core);
   const GMARK_CSS_Status st = gmark_css_compute_style(cs->ctx, block, parent, (GMARK_CSS_Element_Handle)element, parent->quirks, out, &res);
   css_cq_resolver_set(was);
-  if (st != GMARK_CSS_OK) {
+  if (st == GMARK_CSS_OK) {
+    share_style(core, cs, *out);
+  }
+  else {
     css_computed_note_failure(core, st, res.name, css_name_length(res.name, sizeof res.name), res.property);
   }
   return st;
@@ -3731,6 +3747,7 @@ GMARK_CSS_Status gmark_cssom_document_html_default_summary_style_with_parents(GM
   gmark_css_computed_free(summary);
   read_end(core);
   if (st == GMARK_CSS_OK) {
+    share_style(core, cs, style);
     *out = style;
   }
   else {

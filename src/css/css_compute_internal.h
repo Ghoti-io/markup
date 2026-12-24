@@ -263,6 +263,7 @@ struct GMARK_CSS_Computed_Style {
   size_t ndiag, diag_total;
   size_t n;                            ///< Properties.
   GMARK_CSS_Value_Set ** vals;         ///< A set (retained) for every property; NULL where none.
+  struct css_varray * shared;          ///< Not NULL: `vals` and `pinit` are this array's, shared with other styles (css_intern.h) and never written.
   GMARK_CSS_Value_Set ** pinit;        ///< `npinit` sets (retained; they follow `vals` in the same allocation): for each property whose computed initial value depends on the inheritance parent (css_pmeta::parent_initial) its computed initial value in the context this style computed it in, NULL where none. A style does not keep its parent.
   size_t npinit;
   bool backdrop;                       ///< The style is a `::backdrop`'s: the top layer's changes are made to it as to an element rendered there (css_st_top_layer_styled()).

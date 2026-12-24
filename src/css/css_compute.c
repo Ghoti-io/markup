@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "css_intern.h"
 #include "css_anim_internal.h"
 #include "css_cascade_internal.h"
 #include "css_compute_internal.h"
@@ -312,11 +313,17 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
     gmark_allocator_free(&a, style->diag[i].name_copy);
   }
   gmark_allocator_free(&a, style->diag);
-  for (size_t i = 0; i < style->n; i++) {
-    gmark_css_value_set_free(style->vals[i]);
+  if (style->shared) {
+    css_varray_release(style->shared);
   }
-  for (size_t i = 0; i < style->npinit; i++) {
-    gmark_css_value_set_free(style->pinit[i]);
+  else {
+    for (size_t i = 0; i < style->n; i++) {
+      gmark_css_value_set_free(style->vals[i]);
+    }
+    for (size_t i = 0; i < style->npinit; i++) {
+      gmark_css_value_set_free(style->pinit[i]);
+    }
+    gmark_allocator_free(&a, style->vals);
   }
   css_cmap_release(style->custom);
   css_regvals_release(style->regvals);
@@ -326,7 +333,6 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
   gmark_css_value_set_free(style->root.family);
   gmark_css_value_set_free(style->root.size_adjust);
   gmark_css_value_set_free(style->root.line_height);
-  gmark_allocator_free(&a, style->vals);
   gmark_allocator_free(&a, style->decl_context);
   gmark_allocator_free(&a, style->assumed);
   const GMARK_CSS_Compute_Context * cc = style->cc;
