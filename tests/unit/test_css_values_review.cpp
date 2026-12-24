@@ -372,7 +372,7 @@ TEST(CssLinear, ThePercentagesOfASegmentComeBeforeOrAfterItsNumberAndThereIsExac
   // `<number> && <percentage>{0,2}`: either order. (The value of a && is in the order of the grammar, number first, so the view never
   // sees a percentage before its number: these were never reported invalid, and this keeps it so. No plant: nothing to restore.)
   EXPECT_EQ(linear_of("0% 0.5, 1"), "linear(0.5 0%, 1)");
-  EXPECT_EQ(linear_of("25% 0"), "linear(0 25%)");
+  EXPECT_EQ(linear_of("25% 0, 1"), "linear(0 25%, 1)");
   EXPECT_EQ(linear_of("0 0%, 1"), linear_of("0% 0, 1"));
   EXPECT_EQ(linear_of("25% 75% 0.5, 1"), linear_of("0.5 25% 75%, 1"));
   EXPECT_EQ(linear_of("0, 0.5 25%, 1"), "linear(0, 0.5 25%, 1)");

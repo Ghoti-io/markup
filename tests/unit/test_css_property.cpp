@@ -1144,6 +1144,23 @@ TEST(CssProperty, APathStringIsSvgPathDataAndNotEmpty) {
   EXPECT_EQ(parse(r, "clip-path", "path(evenodd, 'not-a-path')"), "invalid");
   EXPECT_EQ(parse(r, "shape-outside", "path('')"), "invalid");
   EXPECT_EQ(parse(r, "offset-path", "path(\"M 20 30 A 60 70 80\")"), "invalid") << "an arc has seven arguments";
+  /* what the drafts take and both pinned browsers and web-platform-tests do not */
+  for (const char * p : {"align-content", "align-items", "align-self", "justify-items", "justify-self"}) {
+    EXPECT_EQ(parse(r, p, "baseline last"), "invalid") << p;
+    EXPECT_EQ(parse(r, p, "baseline first"), "invalid") << p;
+    EXPECT_EQ(parse(r, p, "last baseline"), "valid:last baseline") << p;
+    EXPECT_EQ(parse(r, p, "first baseline"), "valid:baseline") << p;
+  }
+  for (const char * v : {"90deg", "flip", "0deg flip", "flip 0deg", "from-image flip"}) {
+    EXPECT_EQ(parse(r, "image-orientation", v), "invalid") << v;
+  }
+  EXPECT_EQ(parse(r, "image-orientation", "none"), "valid:none");
+  for (const char * v : {"0%", "calc(1% + 1px)", "circle 1%", "ellipse 1%", "ellipse 1px", "1px ellipse"}) {
+    EXPECT_EQ(parse(r, "background-image", ("radial-gradient(" + std::string(v) + ", red, blue)").c_str()), "invalid") << v;
+  }
+  for (const char * v : {"1px", "circle 1px", "1px 2%", "ellipse 1% 2px", "closest-side", "ellipse closest-side", "circle closest-side at 1px 2px"}) {
+    EXPECT_NE(parse(r, "background-image", ("radial-gradient(" + std::string(v) + ", red, blue)").c_str()), "invalid") << v;
+  }
   /* a path that is followed has no fill rule: both pinned browsers drop the declaration, and take the rule where a path is filled */
   for (const char * rule : {"nonzero", "evenodd"}) {
     const std::string path = std::string("path(") + rule + ", \"M 0 0 H 100\")";

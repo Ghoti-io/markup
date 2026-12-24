@@ -149,7 +149,6 @@ typedef enum {
   GMARK_CSS_ALGO_VOICE_VOLUME,     ///< `voice-volume`: `silent`, or a keyword and an offset in decibels that is not zero.
   GMARK_CSS_ALGO_VOICE_FAMILY,     ///< `voice-family`: each voice name written as identifiers is the string of them joined by one space.
   GMARK_CSS_ALGO_HYPHENATE_CHARS,  ///< `hyphenate-limit-chars`: always three values.
-  GMARK_CSS_ALGO_IMAGE_ORIENTATION, ///< `image-orientation`: the angle rounded to a quarter turn and normalized.
   GMARK_CSS_ALGO_PAIR_DUP,         ///< `border-spacing`: one length is two.
   GMARK_CSS_ALGO_BOX4,             ///< `border-image-outset`, `-slice`, `-width`: one to four values are four.
   GMARK_CSS_ALGO_REPEAT,           ///< `background-repeat` and kin: `repeat-x` and one keyword are a pair.

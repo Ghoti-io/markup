@@ -264,9 +264,15 @@ TEST(CssShorthandRoundTrip, TheCasesTheReviewFoundAreWrittenWithTheValuesTheBloc
   EXPECT_EQ(Block(R(), "max-lines: auto; block-ellipsis: ellipsis; continue: -webkit-legacy").css(), "line-clamp: auto -webkit-legacy;");
   // the values of `continue` that CSS Overflow 5 adds are none of the shorthand's
   EXPECT_EQ(Block(R(), "max-lines: 3; block-ellipsis: ellipsis; continue: fragments").css(), "max-lines: 3; block-ellipsis: ellipsis; continue: fragments;");
-  // the name is also a keyword of other components (duration and timeline): they are written, though initial, so that the third `auto` is the name
-  EXPECT_EQ(Block(R(), "animation: none; animation-name: auto").css(), "animation: auto auto auto;");
-  EXPECT_EQ(Block(R(), "animation: auto auto auto").css(), "animation: auto auto auto;");
+  // the name is also a keyword of another component (the duration): it is written, though initial, so that the second `auto` is the name
+  EXPECT_EQ(Block(R(), "animation: none; animation-name: auto").css(), "animation: auto auto;");
+  EXPECT_EQ(Block(R(), "animation: auto auto").css(), "animation: auto auto;");
+  // the shorthand resets the timeline and takes none, so a declaration block with another one has no shorthand
+  for (const char * timeline : {"scroll()", "view()", "--t"}) {
+    EXPECT_EQ(Block(R(), (std::string("animation: 1s a ") + timeline).c_str()).css(), "") << timeline;
+    EXPECT_NE(Block(R(), (std::string("animation: 1s a; animation-timeline: ") + timeline).c_str()).css().find("animation-duration: 1s;"), std::string::npos) << timeline;
+    EXPECT_EQ(Block(R(), (std::string("animation-timeline: ") + timeline + "; animation: 1s a, 2s b").c_str()).css(), "animation: 1s a, 2s b;") << timeline;
+  }
   EXPECT_EQ(Block(R(), "animation: none; animation-name: ease").css(), "animation: ease ease;");
   EXPECT_EQ(Block(R(), "animation: none; animation-name: infinite").css(), "animation: 1 infinite;");
   // font-synthesis-position is a longhand of the shorthand (consolidate.tsv, append-longhand), so a `none` of it is the omission of `position`

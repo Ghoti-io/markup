@@ -613,11 +613,13 @@ TEST(CssComputedCompletionClip, TheOffsetsOfRectComputeToPixels) {
   EXPECT_EQ(root_computed("border-limit: sides 2em; font-size: 20px", "border-limit"), "sides 40px");
 }
 
-/* Easing 2, 2.1: "linear() = linear( [ <number> && <percentage>{0,2} ] # )" has no minimum number of control points, and 2.1.2 step 2 handles "a single item": linear(1) is a
-   value, though both pinned browsers refuse it (case linear.17; the text decides). */
-TEST(CssComputedCompletionEasing, ASingleControlPointIsAValue) {
-  EXPECT_EQ(root_computed("animation-timing-function: linear(1)", "animation-timing-function"), "linear(1)");
-  EXPECT_EQ(root_computed("animation-timing-function: linear(0.5 30%)", "animation-timing-function"), "linear(0.5 30%)");
+/* Easing 2 has a value for a linear() of a single stop (csswg-drafts 10580, resolved 2024-09-04). Both pinned browsers refuse it, and web-platform-tests asks for that
+   (linear-timing-functions-syntax.html). */
+TEST(CssComputedCompletionEasing, ASingleControlPointIsNoValue) {
+  for (const char * f : {"linear(1)", "linear(0.5 30%)", "linear(0 0% 100%)"}) {
+    EXPECT_EQ(root_computed(std::string("animation-timing-function: ") + f, "animation-timing-function"), "ease") << f;
+  }
+  EXPECT_EQ(root_computed("animation-timing-function: linear(1, 1)", "animation-timing-function"), "linear(1 0%, 1 100%)");
 }
 
 /* CSS Conditional 5, 5.2: "The keywords none, and, not, and or are excluded from this <custom-ident>."; Will Change 1, 2: the <custom-ident> "excludes the keywords

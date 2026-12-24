@@ -543,7 +543,7 @@ static bool run_items(cb * out, const char * text, size_t len, item_rule rule, c
 
 /* ---- the rules ---------------------------------------------------------------------------------------------------------- */
 
-/* Box Alignment 3: `<baseline-position> = [ first | last ]? baseline`; `first baseline` is `baseline`. */
+/* Box Alignment 3, in the order both browsers take: `<baseline-position> = [ first | last ]? baseline`; `first baseline` is `baseline`. */
 static bool rule_first_baseline(cb * out, const sp * t, size_t n) {
   if (n == 2 && eq(t[0], "first") && eq(t[1], "baseline")) {
     cb_puts(out, "baseline");

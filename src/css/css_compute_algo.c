@@ -3095,61 +3095,6 @@ static GMARK_CSS_Status build_text_combine(css_state * st, ab * a, const GMARK_C
   return a->vb.status;
 }
 
-static GMARK_CSS_Status build_image_orientation(css_state * st, ab * a, const GMARK_CSS_Value_Set * bt, const GMARK_CSS_Value * root,
-    const css_pmeta * m, GMARK_CSS_Value ** out_root) {
-  (void)bt;
-  (void)m;
-  if (!root || root->kind == GMARK_CSS_VAL_KEYWORD) {
-    return GMARK_CSS_OK;
-  }
-  const GMARK_CSS_Value * leaves[FLAT_MAX];
-  size_t n = 0;
-  GMARK_CSS_Status s = flatten(st, root, leaves, &n);
-  if (s != GMARK_CSS_OK) {
-    return s;
-  }
-  double deg = 0.0;
-  bool flip = false;
-  for (size_t i = 0; i < n; i++) {
-    if (leaves[i]->kind == GMARK_CSS_VAL_DIMENSION) {
-      deg = leaves[i]->number;
-    }
-    else if (kw(leaves[i], "flip")) {
-      flip = true;
-    }
-  }
-  /* rounded to the nearest quarter turn and normalized to 0 up to 360 (Images 3, 5.2) */
-  double q = deg / 90.0 + 0.5;
-  const double fl = gmath_floor(q);
-  /* the quarter turns, modulo four, in doubles: an angle of 10^30 degrees is no integer to cast */
-  double rem = fl - 4.0 * gmath_floor(fl / 4.0);
-  if (!(rem >= 0.0 && rem < 4.0)) {
-    rem = 0.0;
-  }
-  const long long quarters = (long long)rem;
-  GMARK_CSS_Value ang;
-  memset(&ang, 0, sizeof ang);
-  css_v_dimension(&ang, (double)quarters * 90.0, GMARK_CSS_UNIT_DEG);
-  GMARK_CSS_Value * top = css_vb_value(&a->vb);
-  if (!top) {
-    return a->vb.status;
-  }
-  if (!flip) {
-    *top = ang;
-    *out_root = top;
-    return GMARK_CSS_OK;
-  }
-  GMARK_CSS_Value * kids = css_vb_values(&a->vb, 2);
-  if (!kids) {
-    return a->vb.status;
-  }
-  kids[0] = ang;
-  css_v_keyword(&a->vb, &kids[1], "flip");
-  css_v_list(top, kids, 2, GMARK_CSS_SEP_SPACE);
-  *out_root = top;
-  return a->vb.status;
-}
-
 /* ---- transforms ------------------------------------------------------------------------------------------------------ */
 
 static GMARK_CSS_Status build_translate(css_state * st, ab * a, const GMARK_CSS_Value_Set * bt, const GMARK_CSS_Value * root, const css_pmeta * m,
@@ -3403,7 +3348,6 @@ GMARK_CSS_Status css_algo_compute(css_state * st, GMARK_CSS_Property_Id id, cons
   case GMARK_CSS_ALGO_WRAP_FLOW: return algo_wrap_flow(st, id, src, out);
   case GMARK_CSS_ALGO_CONTINUE: return algo_continue(st, src, out);
   case GMARK_CSS_ALGO_HYPHENATE_CHARS: return run_build(st, id, src, 0, build_hyphenate, m, out);
-  case GMARK_CSS_ALGO_IMAGE_ORIENTATION: return run_build(st, id, src, 0, build_image_orientation, m, out);
   case GMARK_CSS_ALGO_PAIR_DUP: return run_build(st, id, src, 0, build_pair_dup, m, out);
   case GMARK_CSS_ALGO_BOX4: return run_build(st, id, src, 0, build_box4, m, out);
   case GMARK_CSS_ALGO_REPEAT: return run_build(st, id, src, 0, build_repeat, m, out);

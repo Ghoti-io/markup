@@ -605,7 +605,7 @@ static const ser_rule ser_rules[] = {
   {"vertical-align", "baseline-source,alignment-baseline,baseline-shift", "alignment-baseline"},
   {"box-shadow", NULL, "box-shadow-offset"},
   {"animation", "animation-duration,animation-timing-function,animation-delay,animation-iteration-count,animation-direction,animation-fill-mode,"
-      "animation-play-state,animation-name,animation-timeline", "animation-name"},
+      "animation-play-state,animation-name", "animation-name"},
 };
 
 /// The order components are written in: `perm[k]` is the index of the k-th. Returns the index of the all-initial component (or -1).
@@ -1165,7 +1165,6 @@ static bool takes_the_name(sctx * c, GMARK_CSS_Property_Id longhand, const char 
     {"animation-fill-mode", " none forwards backwards both "},
     {"animation-play-state", " running paused "},
     {"animation-duration", " auto "},
-    {"animation-timeline", " auto none "},
   };
   const size_t n = strlen(name);
   if (!n || strchr(name, ' ') || strcmp(name, "none") == 0) {
@@ -1255,27 +1254,6 @@ static bool layers_text(sctx * c, GMARK_CSS_Property_Id sh, const directs * d, s
     }
   }
   (void)final_only_seen;
-  /* animation-timeline is one value for all the layers when `animation` was written (it resets it): it stands for each layer */
-  for (size_t h = 0; h < nh && ok && layers > 1; h++) {
-    if (cnt[h] == 1 && !is_sh(c, d->ids[h]) && nm(c, sh, "animation") && nm(c, d->ids[h], "animation-timeline")) {
-      char ** grown = gmark_allocator_realloc(&c->alloc, per[h], layers * sizeof *grown);
-      if (!grown) {
-        ok = false;
-        c->status = GMARK_CSS_E_OOM;
-        break;
-      }
-      per[h] = grown;
-      for (size_t k = 1; k < layers; k++) {
-        per[h][k] = dupn(c, per[h][0], strlen(per[h][0]));
-        cnt[h] = k + 1;
-        if (!per[h][k]) {
-          ok = false;
-          c->status = GMARK_CSS_E_OOM;
-          break;
-        }
-      }
-    }
-  }
   for (size_t h = 0; h < nh && ok; h++) {
     if (!((final_only >> h) & 1ull) && cnt[h] != layers) {
       ok = false;

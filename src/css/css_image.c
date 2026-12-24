@@ -133,10 +133,9 @@ static const css_fn_type TYPES[] = {
   {"repeating-radial-gradient()", GMARK_CSS_REF_TYPE,
       "repeating-radial-gradient( <radial-gradient-syntax> )"},
   {"radial-gradient-syntax", GMARK_CSS_REF_TYPE,
-      "[ [ [ [ <radial-shape> || <radial-size> ]? [ at <position> ]? ]! || <color-interpolation-method> ] , ]? <color-stop-list>"},
-  {"radial-shape", GMARK_CSS_REF_TYPE,
-      "circle | ellipse"},
-  /* Images 4, 3.2 (Images 3 had one extent or one or two lengths) */
+      "[ [ [ [ [ circle || [ <radial-extent> | <length [0,∞]> ] ] | [ ellipse || [ <radial-extent>{1,2} | <length-percentage [0,∞]>{2} ] ] ]? [ at <position> ]? ]! "
+      "|| <color-interpolation-method> ] , ]? <color-stop-list>"},
+  /* Images 4, 3.2: what the shapes take. A gradient's size, above, is no single percentage, and an ellipse's no single length: both browsers drop these */
   {"radial-size", GMARK_CSS_REF_TYPE,
       "<radial-extent>{1,2} | <length-percentage [0,∞]>{1,2}"},
   {"radial-extent", GMARK_CSS_REF_TYPE,

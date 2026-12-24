@@ -84,7 +84,7 @@ grid-row-start	algorithm	GRID_LINE	exact	-	specified keyword, identifier, and/or
 grid-template-areas	algorithm	SHAPE	exact	-	the keyword none or a list of string values
 height	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 hyphenate-limit-chars	algorithm	HYPHENATE_CHARS	exact	-	three values, each either the auto keyword or an integer
-image-orientation	algorithm	IMAGE_ORIENTATION	exact	-	the specified keyword, or an <angle>, rounded and normalized (see text), plus optionally a flip keyword
+image-orientation	identity	-	exact	-	the specified keyword, or an <angle>, rounded and normalized (see text), plus optionally a flip keyword
 inline-size	algorithm	KEYWORD_ALIAS	exact	-	as specified, with <length-percentage> values computed
 justify-content	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-align/: flex-start: A legacy value alias for flow-start.
 justify-items	algorithm	KEYWORD_ALIAS	exact	-	draft:https://drafts.csswg.org/css-align/: flex-start: A legacy value alias for flow-start.

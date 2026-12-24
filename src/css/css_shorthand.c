@@ -2243,7 +2243,6 @@ static GMARK_CSS_Status split_any_layers(xctx * x, GMARK_CSS_Property_Id sh, con
     tb_init(&out[h], &x->alloc);
   }
   GMARK_CSS_Status status = GMARK_CSS_OK;
-  unsigned long long ever = 0;   /* the longhands some layer gave a component */
   size_t (*assigned)[2] = gmark_allocator_calloc(&x->alloc, nh ? nh : 1, sizeof *assigned);
   if (!assigned) {
     status = GMARK_CSS_E_OOM;
@@ -2300,7 +2299,6 @@ static GMARK_CSS_Status split_any_layers(xctx * x, GMARK_CSS_Property_Id sh, con
     }
     for (size_t h = 0; h < nh && status == GMARK_CSS_OK; h++) {
       if (assigned && assigned[h][1] > assigned[h][0]) {
-        ever |= 1ull << h;
       }
       if (layered && name_is(x->registry, sh, "box-shadow") && status == GMARK_CSS_OK) {
         if (!x->dflt) {
@@ -2362,23 +2360,6 @@ static GMARK_CSS_Status split_any_layers(xctx * x, GMARK_CSS_Property_Id sh, con
     gmark_allocator_free(&x->alloc, a.texts);
     gmark_allocator_free(&x->alloc, a.memo);
     gmark_allocator_free(&x->alloc, l);
-  }
-  /* animation-timeline is one value, not one for each layer, when no layer names a timeline (Scroll-driven Animations 1: `animation` resets it) */
-  if (status == GMARK_CSS_OK && layered && nlayers > 1 && name_is(x->registry, sh, "animation")) {
-    for (size_t h = 0; h < nh; h++) {
-      if (!((ever >> h) & 1ull) && name_is(x->registry, gmark_css_registry_resolve_alias(x->registry, ids[h]), "animation-timeline")) {
-        bool oom = false;
-        char * init = initial_layer_text(x, ids[h], &oom);
-        if (init) {
-          out[h].len = 0;
-          tb_puts(&out[h], init);
-          gmark_allocator_free(&x->alloc, init);
-        }
-        else if (oom) {
-          status = GMARK_CSS_E_OOM;
-        }
-      }
-    }
   }
   /* a longhand no layer gave a component, for a shorthand that is not layered, is its initial value: absent */
   for (size_t h = 0; h < nh; h++) {

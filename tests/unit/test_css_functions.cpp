@@ -625,8 +625,7 @@ TEST(CssFunctionEasing, LinearControlPointsAreCanonicalized) {
            {"linear(0 20%, 0.5 10%, 1)", "linear(0 20%, 0.5 20%, 1)", {{0.2, 0, true}, {0.2, 0.5, true}, {1, 1, false}}},
            {"linear(0, 0.25 25% 75%, 1)", "linear(0, 0.25 25%, 0.25 75%, 1)", {{0, 0, false}, {0.25, 0.25, true}, {0.75, 0.25, true}, {1, 1, false}}},
            {"linear(0, 0.25, 0.5, 0.75, 1)", "linear(0, 0.25, 0.5, 0.75, 1)", {{0, 0, false}, {0.25, 0.25, false}, {0.5, 0.5, false}, {0.75, 0.75, false}, {1, 1, false}}},
-           {"linear(0 50%, 0.5, 1 20%)", "linear(0 50%, 0.5, 1 50%)", {{0.5, 0, true}, {0.5, 0.5, false}, {0.5, 1, true}}},
-           {"linear(1)", "linear(1)", {{0, 1, false}}}}) {
+           {"linear(0 50%, 0.5, 1 20%)", "linear(0 50%, 0.5, 1 50%)", {{0.5, 0, true}, {0.5, 0.5, false}, {0.5, 1, true}}}}) {
     Easing e(c.in);
     ASSERT_TRUE(e.valid) << c.in;
     EXPECT_EQ(e.text(), c.out) << c.in;
@@ -641,7 +640,7 @@ TEST(CssFunctionEasing, LinearControlPointsAreCanonicalized) {
       EXPECT_GE(e.e->points[i].input, e.e->points[i - 1].input) << c.in;
     }
   }
-  for (const char * bad : {"linear()", "linear(0, 1 2 3 4)", "linear(10%)", "linear(0 1)", "linear(0 10% 20% 30%)"}) {
+  for (const char * bad : {"linear()", "linear(1)", "linear(0 0% 100%)", "linear(0, 1 2 3 4)", "linear(10%)", "linear(0 1)", "linear(0 10% 20% 30%)"}) {
     EXPECT_EQ(run_f("<easing-function>", bad), "no match") << bad;
   }
 }

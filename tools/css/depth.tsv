@@ -185,14 +185,14 @@ property	-webkit-transition-property	1	1	1	0	alias of transition-property
 property	-webkit-transition-timing-function	1	1	1	0	alias of transition-timing-function
 property	-webkit-user-select	1	1	1	0	alias of user-select
 property	accent-color	1	1	1	1	
-property	align-content	1	1	1	0	
+property	align-content	1	1	1	1	
 property	align-items	1	1	1	0	
-property	align-self	1	1	1	0	
+property	align-self	1	1	1	1	
 property	alignment-baseline	1	1	1	1	
 property	all	1	1	1	1	
 property	anchor-name	1	1	1	1	
 property	anchor-scope	1	1	1	1	
-property	animation	1	1	1	0	
+property	animation	1	1	1	1	
 property	animation-composition	1	1	1	1	
 property	animation-delay	1	1	1	1	
 property	animation-delay-end	1	1	1	0	
@@ -532,7 +532,7 @@ property	hyphenate-limit-lines	1	1	1	1
 property	hyphenate-limit-zone	1	1	1	0	
 property	hyphens	1	1	1	1	
 property	image-animation	1	1	1	0	
-property	image-orientation	1	1	1	0	
+property	image-orientation	1	1	1	1	
 property	image-rendering	1	1	1	1	
 property	image-resolution	1	1	1	0	
 property	initial-letter	1	1	1	1	
@@ -556,7 +556,7 @@ property	interpolate-size	1	1	1	1
 property	isolation	1	1	1	1	
 property	justify-content	1	1	1	1	
 property	justify-items	1	1	1	0	
-property	justify-self	1	1	1	0	
+property	justify-self	1	1	1	1	
 property	left	1	1	1	1	
 property	letter-spacing	1	1	1	1	
 property	lighting-color	1	1	1	1	

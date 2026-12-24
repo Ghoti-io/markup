@@ -45,7 +45,7 @@ static const css_fn_type TYPES[] = {
   {"linear-easing-function", GMARK_CSS_REF_TYPE,
       "linear | <linear()>"},
   {"linear()", GMARK_CSS_REF_TYPE,
-      "linear( [ <number> && <percentage>{0,2} ]# )"},
+      "linear( [ <number> && <percentage>{0,2} ]#{2,} )"},
   {"cubic-bezier-easing-function", GMARK_CSS_REF_TYPE,
       "ease | ease-in | ease-out | ease-in-out | <cubic-bezier()>"},
   /* the x values are in [0,1] by the range of the grammar */
