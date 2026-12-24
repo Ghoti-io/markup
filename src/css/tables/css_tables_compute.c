@@ -66,7 +66,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-direction */
   {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-flex */
   {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-ordinal-group */
-  {3, 39, 0, 0, 16, 0, 0}, /* -webkit-box-orient */
+  {3, 39, 0, 0, 17, 0, 0}, /* -webkit-box-orient */
   {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-pack */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-box-shadow */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-box-sizing */
@@ -305,7 +305,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {2, 0, 0, 0, 0, 4, 1}, /* column-width */
   {1, 0, 0, 0, 0, 0, 0}, /* column-wrap */
   {4, 0, 3, 0, 0, 0, 0}, /* columns */
-  {1, 0, 0, 0, 17, 0, 0}, /* contain */
+  {1, 0, 0, 0, 18, 0, 0}, /* contain */
   {2, 0, 0, 0, 0, 0, 0}, /* contain-intrinsic-block-size */
   {2, 0, 0, 0, 0, 0, 0}, /* contain-intrinsic-height */
   {2, 0, 0, 0, 0, 0, 0}, /* contain-intrinsic-inline-size */
@@ -315,8 +315,8 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* container-name */
   {1, 0, 0, 0, 0, 0, 0}, /* container-type */
   {3, 41, 0, 0, 0, 0, 0}, /* content */
-  {1, 0, 0, 0, 18, 0, 0}, /* content-visibility */
-  {3, 46, 0, 0, 19, 0, 0}, /* continue */
+  {1, 0, 0, 0, 19, 0, 0}, /* content-visibility */
+  {3, 46, 0, 0, 20, 0, 0}, /* continue */
   {1, 0, 0, 0, 0, 0, 0}, /* copy-into */
   {4, 0, 3, 0, 0, 0, 0}, /* corner */
   {4, 0, 3, 0, 0, 0, 0}, /* corner-block-end */
@@ -363,7 +363,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {2, 0, 0, 1, 0, 0, 0}, /* cy */
   {1, 0, 0, 1, 0, 0, 0}, /* d */
   {1, 0, 0, 1, 2, 0, 0}, /* direction */
-  {3, 10, 0, 1, 21, 0, 0}, /* display */
+  {3, 10, 0, 1, 22, 0, 0}, /* display */
   {1, 0, 0, 1, 0, 0, 0}, /* dominant-baseline */
   {3, 41, 0, 1, 0, 0, 0}, /* dynamic-range-limit */
   {1, 0, 0, 1, 0, 0, 0}, /* empty-cells */
@@ -391,7 +391,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* flex-line-count */
   {1, 0, 0, 0, 0, 0, 0}, /* flex-shrink */
   {1, 0, 0, 0, 0, 0, 0}, /* flex-wrap */
-  {3, 11, 0, 0, 15, 0, 0}, /* float */
+  {3, 11, 0, 0, 16, 0, 0}, /* float */
   {1, 0, 0, 0, 0, 0, 0}, /* float-defer */
   {2, 0, 0, 0, 0, 0, 0}, /* float-offset */
   {1, 0, 0, 0, 0, 0, 0}, /* float-reference */
@@ -406,14 +406,14 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 1, 0, 0, 0}, /* font-language-override */
   {1, 0, 0, 1, 0, 0, 0}, /* font-optical-sizing */
   {3, 41, 0, 1, 0, 0, 0}, /* font-palette */
-  {3, 1, 0, 1, 10, 0, 0}, /* font-size */
-  {3, 6, 0, 1, 11, 0, 0}, /* font-size-adjust */
+  {3, 1, 0, 1, 11, 0, 0}, /* font-size */
+  {3, 6, 0, 1, 12, 0, 0}, /* font-size-adjust */
   {5, 0, 0, 1, 0, 0, 0}, /* font-stretch */
   {3, 4, 0, 1, 6, 0, 0}, /* font-style */
   {4, 0, 12, 0, 0, 0, 0}, /* font-synthesis */
   {1, 0, 0, 1, 0, 0, 0}, /* font-synthesis-position */
   {1, 0, 0, 1, 0, 0, 0}, /* font-synthesis-small-caps */
-  {1, 0, 0, 1, 0, 0, 0}, /* font-synthesis-style */
+  {1, 0, 0, 1, 9, 0, 0}, /* font-synthesis-style */
   {1, 0, 0, 1, 0, 0, 0}, /* font-synthesis-weight */
   {4, 0, 3, 1, 0, 0, 0}, /* font-variant */
   {1, 0, 0, 1, 0, 0, 0}, /* font-variant-alternates */
@@ -491,7 +491,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {4, 0, 14, 0, 0, 0, 0}, /* line-clamp */
   {1, 0, 0, 1, 0, 0, 0}, /* line-fit-edge */
   {1, 0, 0, 0, 0, 0, 0}, /* line-grid */
-  {3, 5, 0, 1, 12, 0, 0}, /* line-height */
+  {3, 5, 0, 1, 13, 0, 0}, /* line-height */
   {2, 0, 0, 1, 0, 0, 0}, /* line-height-step */
   {2, 0, 0, 1, 0, 0, 0}, /* line-padding */
   {1, 0, 0, 1, 0, 0, 0}, /* line-snap */
@@ -535,7 +535,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {3, 25, 0, 1, 0, 0, 0}, /* mask-repeat */
   {2, 0, 0, 1, 0, 0, 0}, /* mask-size */
   {1, 0, 0, 1, 0, 0, 0}, /* mask-type */
-  {3, 16, 0, 1, 9, 0, 0}, /* math-depth */
+  {3, 16, 0, 1, 10, 0, 0}, /* math-depth */
   {1, 0, 0, 1, 0, 0, 0}, /* math-shift */
   {1, 0, 0, 1, 0, 0, 0}, /* math-style */
   {3, 39, 0, 0, 0, 0, 0}, /* max-block-size */
@@ -590,7 +590,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 1, 0, 0, 0}, /* overflow-wrap */
   {3, 39, 0, 1, 0, 0, 0}, /* overflow-x */
   {3, 39, 0, 1, 0, 0, 0}, /* overflow-y */
-  {3, 15, 0, 0, 13, 0, 0}, /* overlay */
+  {3, 15, 0, 0, 14, 0, 0}, /* overlay */
   {4, 0, 2, 0, 0, 0, 0}, /* overscroll-behavior */
   {1, 0, 0, 0, 0, 0, 0}, /* overscroll-behavior-block */
   {1, 0, 0, 0, 0, 0, 0}, /* overscroll-behavior-inline */
@@ -625,9 +625,9 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {4, 0, 4, 0, 0, 0, 0}, /* pointer-timeline */
   {1, 0, 0, 0, 0, 0, 0}, /* pointer-timeline-axis */
   {1, 0, 0, 0, 0, 0, 0}, /* pointer-timeline-name */
-  {1, 0, 0, 0, 14, 0, 0}, /* position */
-  {1, 0, 0, 0, 24, 0, 0}, /* position-anchor */
-  {3, 41, 0, 0, 23, 0, 0}, /* position-area */
+  {1, 0, 0, 0, 15, 0, 0}, /* position */
+  {1, 0, 0, 0, 25, 0, 0}, /* position-anchor */
+  {3, 41, 0, 0, 24, 0, 0}, /* position-area */
   {4, 0, 3, 0, 0, 0, 0}, /* position-try */
   {3, 41, 0, 0, 0, 0, 0}, /* position-try-fallbacks */
   {1, 0, 0, 0, 0, 0, 0}, /* position-try-order */
@@ -663,7 +663,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 1, 0, 0, 0}, /* ruby-align */
   {1, 0, 0, 1, 0, 0, 0}, /* ruby-merge */
   {1, 0, 0, 1, 0, 0, 0}, /* ruby-overhang */
-  {1, 0, 0, 1, 20, 0, 0}, /* ruby-position */
+  {1, 0, 0, 1, 21, 0, 0}, /* ruby-position */
   {4, 0, 5, 0, 0, 0, 0}, /* rule */
   {4, 0, 5, 0, 0, 0, 0}, /* rule-break */
   {4, 0, 5, 0, 0, 0, 0}, /* rule-color */
@@ -821,7 +821,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {3, 41, 0, 0, 0, 0, 0}, /* transition-timing-function */
   {3, 29, 0, 0, 0, 0, 0}, /* translate */
   {1, 0, 0, 0, 0, 0, 0}, /* trigger-scope */
-  {3, 42, 0, 1, 22, 0, 0}, /* unicode-bidi */
+  {3, 42, 0, 1, 23, 0, 0}, /* unicode-bidi */
   {1, 0, 0, 0, 0, 0, 0}, /* user-select */
   {1, 0, 0, 1, 0, 0, 0}, /* vector-effect */
   {4, 0, 3, 0, 0, 0, 0}, /* vertical-align */
@@ -874,5 +874,5 @@ const char gmark_css_tbl_compute_pool[28] = {
 const size_t gmark_css_tbl_compute_pool_size = 28;
 
 /* the properties computed first, by property index + 1, in order */
-const size_t gmark_css_tbl_compute_order_count = 24;
-const uint32_t gmark_css_tbl_compute_order[24] = {820, 324, 745, 243, 362, 371, 386, 387, 497, 368, 369, 453, 552, 587, 353, 28, 267, 277, 278, 625, 325, 783, 589, 588};
+const size_t gmark_css_tbl_compute_order_count = 25;
+const uint32_t gmark_css_tbl_compute_order[25] = {820, 324, 745, 243, 362, 371, 386, 387, 375, 497, 368, 369, 453, 552, 587, 353, 28, 267, 277, 278, 625, 325, 783, 589, 588};

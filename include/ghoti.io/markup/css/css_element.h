@@ -534,6 +534,7 @@ typedef struct {
   /** The computed `font-size-adjust` (a value of css_value.h: `none`, a list of the metric and its number or `from-font`, or `from-font` alone for the x-height), or NULL for the initial value, `none`. `size_px` is the computed
    *  `font-size`, which the property leaves alone: a metric is asked for at the size the font is used at, so the callback applies the property (CSS Fonts 5). */
   const GMARK_CSS_Value * size_adjust;
+  bool oblique_only;                ///< The computed `font-synthesis-style` is `oblique-only`: where `style` is `italic`, an oblique face is not to stand for an italic one (CSS Fonts 4).
 } GMARK_CSS_Font_Query;
 
 /**

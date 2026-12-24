@@ -10,6 +10,7 @@ font-family	-	a font query (ex, ch, cap, ic) names it
 font-style	-	a font query
 font-weight	-	a font query
 font-width	-	a font query
+font-synthesis-style	-	a font query: whether an oblique face may stand for an italic one
 math-depth	-	font-size: math scales the inherited size by the levels between the inherited and the computed math-depth (MathML Core); it reads the parent's math-style, not its own
 font-size	math-depth	em, ex, ch, cap, ic and every font-relative length of every property after it
 font-size-adjust	font-size	a font query

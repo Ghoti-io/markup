@@ -104,6 +104,7 @@ void css_st_font_query(css_state * st, bool root, GMARK_CSS_Font_Query * q) {
       q->style = r->style;
       q->has_oblique_angle = r->has_oblique_angle;
       q->oblique_degrees = r->oblique_degrees;
+      q->oblique_only = r->oblique_only;
       q->writing_mode = r->writing_mode;
       q->text_orientation = r->text_orientation;
     }

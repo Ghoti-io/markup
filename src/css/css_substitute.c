@@ -3446,13 +3446,13 @@ static GMARK_CSS_Status ensure_fonts(css_sub * sub, unsigned need, bool * cycle)
   css_state * st = sub->st;
   const GMARK_CSS_Compute_Context * cc = sub->cc;
   static const int chain[] = {CSS_P_WRITING_MODE, CSS_P_DIRECTION, CSS_P_TEXT_ORIENTATION, CSS_P_FONT_FAMILY, CSS_P_FONT_STYLE, CSS_P_FONT_WEIGHT,
-                              CSS_P_FONT_WIDTH, CSS_P_FONT_SIZE, CSS_P_FONT_SIZE_ADJUST, CSS_P_LINE_HEIGHT};
+                              CSS_P_FONT_WIDTH, CSS_P_FONT_SYNTHESIS_STYLE, CSS_P_FONT_SIZE, CSS_P_FONT_SIZE_ADJUST, CSS_P_LINE_HEIGHT};
   size_t upto = 0;
   if (need & NEED_LINE_HEIGHT) {
     upto = sizeof chain / sizeof *chain;
   }
   else if (need & NEED_METRICS) {
-    upto = 9;
+    upto = 10;
   }
   else {
     /* only the font size: it reads nothing of the element's own (tools/css/compute_order.tsv) */

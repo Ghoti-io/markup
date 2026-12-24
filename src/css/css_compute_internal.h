@@ -132,7 +132,7 @@ void css_v_function(css_vb * vb, GMARK_CSS_Value * v, const char * name, const G
 /// The properties the algorithms read by name (their ids in the registry).
 enum {
   CSS_P_WRITING_MODE = 0, CSS_P_DIRECTION, CSS_P_TEXT_ORIENTATION, CSS_P_FONT_FAMILY, CSS_P_FONT_STYLE, CSS_P_FONT_WEIGHT,
-  CSS_P_FONT_WIDTH, CSS_P_FONT_SIZE, CSS_P_FONT_SIZE_ADJUST, CSS_P_LINE_HEIGHT, CSS_P_FLOAT, CSS_P_POSITION, CSS_P_DISPLAY,
+  CSS_P_FONT_WIDTH, CSS_P_FONT_SYNTHESIS_STYLE, CSS_P_FONT_SIZE, CSS_P_FONT_SIZE_ADJUST, CSS_P_LINE_HEIGHT, CSS_P_FLOAT, CSS_P_POSITION, CSS_P_DISPLAY,
   CSS_P_COLOR, CSS_P_MATH_DEPTH, CSS_P_MATH_STYLE, CSS_P_TEXT_ALIGN_ALL, CSS_P_ALL, CSS_P_UNICODE_BIDI, CSS_P_COLOR_SCHEME, CSS_P_CUSTOM, CSS_P_OVERFLOW_X, CSS_P_OVERFLOW_Y,
   CSS_P_ANIMATION_NAME, CSS_P_CONTENT, CSS_P_BOX_ORIENT, CSS_P_CONTINUE, CSS_P_LIST_STYLE_POSITION, CSS_P_ZOOM, CSS_P_RUBY_POSITION, CSS_P_OVERLAY,
   CSS_P_FORCED_COLOR_ADJUST, CSS_P_TEXT_SHADOW, CSS_P_BACKGROUND_IMAGE, CSS_P_SCROLLBAR_COLOR, CSS_P_ACCENT_COLOR, CSS_P_FONT_VARIANT_EMOJI, CSS_P_CONTAIN, CSS_P_CONTENT_VISIBILITY,
@@ -232,7 +232,7 @@ typedef struct {
   GMARK_CSS_Value_Set * size_adjust; ///< Its font-size-adjust (retained); NULL until it is computed.
   double weight, width_percent, oblique_degrees;
   GMARK_CSS_Font_Style style;
-  bool has_oblique_angle;
+  bool has_oblique_angle, oblique_only;
   GMARK_CSS_Writing_Mode writing_mode;
   GMARK_CSS_Text_Orientation text_orientation;
   GMARK_CSS_Value_Set * line_height; ///< Its line-height (retained).

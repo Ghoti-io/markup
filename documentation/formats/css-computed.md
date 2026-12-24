@@ -222,6 +222,7 @@ The 0.8em ascent and the 1.2 line are the library's figures: the specification s
 glyph stands: in `vertical-rl` and `vertical-lr`, `upright` sets both "0" (`ch`) and U+6C34 (`ic`) upright, `mixed` sets U+6C34 upright and "0" rotated, `sideways` rotates both, and in the
 sideways writing modes everything is rotated whatever `text-orientation` says. The advance of an upright glyph is its vertical one. `size_adjust` is the computed `font-size-adjust`, NULL for its
 initial value: the property changes the size the font is used at and not `font-size`, so `size_px` does not have it and the callback applies it to the metric, and to the height of a normal line.
+`oblique_only` says that `font-synthesis-style` is `oblique-only`: text that asks for `italic` is then not set in an oblique face, so a metric is not read from one.
 
 **What a style rests on.** Every value made from an assumption says so, so that a caller that must not lay out from a guess can refuse it by name:
 

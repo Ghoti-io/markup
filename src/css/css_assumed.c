@@ -58,7 +58,7 @@ uint16_t css_style_font_assumed(const GMARK_CSS_Computed_Style * style) {
   if (!style || !style->assumed) {
     return 0;
   }
-  static const int described_by[] = {CSS_P_FONT_FAMILY, CSS_P_FONT_WEIGHT, CSS_P_FONT_WIDTH, CSS_P_FONT_STYLE, CSS_P_FONT_SIZE_ADJUST, CSS_P_WRITING_MODE, CSS_P_TEXT_ORIENTATION};
+  static const int described_by[] = {CSS_P_FONT_FAMILY, CSS_P_FONT_WEIGHT, CSS_P_FONT_WIDTH, CSS_P_FONT_STYLE, CSS_P_FONT_SYNTHESIS_STYLE, CSS_P_FONT_SIZE_ADJUST, CSS_P_WRITING_MODE, CSS_P_TEXT_ORIENTATION};
   uint16_t mask = 0;
   for (size_t i = 0; i < sizeof described_by / sizeof *described_by; i++) {
     mask |= css_style_assumed(style, style->cc->pid[described_by[i]]);

@@ -791,7 +791,7 @@ const GMARK_CSS_Registry * gmark_css_compute_context_registry(const GMARK_CSS_Co
 static const struct { int slot; const char * name; } well_known[] = {
   {CSS_P_WRITING_MODE, "writing-mode"}, {CSS_P_DIRECTION, "direction"}, {CSS_P_TEXT_ORIENTATION, "text-orientation"},
   {CSS_P_FONT_FAMILY, "font-family"}, {CSS_P_FONT_STYLE, "font-style"}, {CSS_P_FONT_WEIGHT, "font-weight"},
-  {CSS_P_FONT_WIDTH, "font-width"}, {CSS_P_FONT_SIZE, "font-size"}, {CSS_P_FONT_SIZE_ADJUST, "font-size-adjust"},
+  {CSS_P_FONT_WIDTH, "font-width"}, {CSS_P_FONT_SYNTHESIS_STYLE, "font-synthesis-style"}, {CSS_P_FONT_SIZE, "font-size"}, {CSS_P_FONT_SIZE_ADJUST, "font-size-adjust"},
   {CSS_P_LINE_HEIGHT, "line-height"}, {CSS_P_FLOAT, "float"}, {CSS_P_POSITION, "position"}, {CSS_P_DISPLAY, "display"},
   {CSS_P_COLOR, "color"}, {CSS_P_MATH_DEPTH, "math-depth"}, {CSS_P_MATH_STYLE, "math-style"}, {CSS_P_TEXT_ALIGN_ALL, "text-align-all"},
   {CSS_P_ALL, "all"}, {CSS_P_UNICODE_BIDI, "unicode-bidi"}, {CSS_P_COLOR_SCHEME, "color-scheme"}, {CSS_P_CUSTOM, "--*"}, {CSS_P_ANIMATION_NAME, "animation-name"},
@@ -2988,6 +2988,9 @@ void css_st_font_query_of(const GMARK_CSS_Computed_Style * style, double size_px
       q->oblique_degrees = v->children[1].number;
     }
   }
+  if (cc->pid[CSS_P_FONT_SYNTHESIS_STYLE]) {
+    q->oblique_only = css_val_is_keyword(gmark_css_value_set_root(style->vals[cc->pid[CSS_P_FONT_SYNTHESIS_STYLE] - 1]), "oblique-only");
+  }
 }
 
 /// The root's font, its adjustment and its line height, each once `slot` is computed (font-size, font-size-adjust or line-height): for `rem` and the `r` units.
@@ -3007,6 +3010,7 @@ static void root_fill(css_state * st, int slot) {
     s->root.style = q.style;
     s->root.has_oblique_angle = q.has_oblique_angle;
     s->root.oblique_degrees = q.oblique_degrees;
+    s->root.oblique_only = q.oblique_only;
     s->root.writing_mode = q.writing_mode;
     s->root.text_orientation = q.text_orientation;
     s->root.size_assumed = css_style_assumed(s, cc->pid[CSS_P_FONT_SIZE]);

@@ -544,6 +544,38 @@ TEST(CssComputeEdges, AUnitInACustomPropertyIsAskedWithTheSizeAdjust) {
   }
 }
 
+/* Text that asks for `italic` under `font-synthesis-style: oblique-only` is not set in an oblique face, and a unit is of the face text is set in: the query says so, for the element's units, for the
+   root's and for one in a registered custom property, which is computed first. */
+TEST(CssComputeEdges, TheQueryCarriesWhetherObliqueStandsForItalic) {
+  struct World : cust::World {
+    std::string asked;
+  } w;
+  w.env.font_metric = [](void * u, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric, double * px) {
+    static_cast<World *>(static_cast<cust::World *>(u))->asked += q->oblique_only ? 'y' : 'n';
+    *px = 8;
+    return true;
+  };
+  ASSERT_EQ(w.build({{"--len", "<length>", "0px"}}), GMARK_CSS_OK);
+  for (const auto & [value, answer] : std::vector<std::pair<std::string, std::string>>{{"auto", "n"}, {"none", "n"}, {"oblique-only", "y"}}) {
+    const std::string set = "font-style: italic; font-synthesis-style: " + value;
+    cust::Computed root, child, below, custom;
+    w.asked.clear();
+    cust::compute(w, root, set + "; width: 1ex");
+    EXPECT_EQ(w.asked, answer) << value;
+    w.asked.clear();
+    cust::compute(w, child, "font-synthesis-style: auto; width: 1rex", &root);
+    EXPECT_EQ(w.asked, answer) << value << ": the root's";
+    w.asked.clear();
+    cust::compute(w, below, "width: 1ex", &root);
+    EXPECT_EQ(w.asked, answer) << value << ": inherited";
+    w.asked.clear();
+    cust::compute(w, custom, set + "; --len: 1ex");
+    ASSERT_EQ(custom.status, GMARK_CSS_OK);
+    EXPECT_EQ(custom.custom("--len"), "8px");
+    EXPECT_EQ(w.asked, answer) << value << ": in a custom property";
+  }
+}
+
 /* An adjustment made from a guessed metric is a guess, and so is every metric read at the size it gives, but not `em`, which it does not change. */
 TEST(CssComputeEdges, AnAdjustmentMadeFromAnAssumedMetricMarksWhatIsMeasuredWithIt) {
   GMARK_CSS_Environment e = gmark_css_environment_default();
