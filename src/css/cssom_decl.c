@@ -341,8 +341,6 @@ static GMARK_CSS_Status value_of(GMARK_CSSOM_Decl * decl, const pref * p, char *
   css_core * core = decl->obj.core;
   GMARK_CSS_Status st;
   size_t n = 0;
-  const char * pos = NULL;
-  size_t pos_length = 0;
   if (p->known && !p->custom) {
     st = css_computed_refusal(decl, p->id);
     if (st != GMARK_CSS_OK) {
@@ -351,26 +349,6 @@ static GMARK_CSS_Status value_of(GMARK_CSSOM_Decl * decl, const pref * p, char *
   }
   if (!p->known) {
     st = empty_string(core, out, &n);
-  }
-  else if (p->shorthand && decl->owner_kind == GMARK_CSSOM_DECL_COMPUTED &&
-           gmark_css_registry_resolve_alias(core->registry, p->id) == gmark_css_registry_find_property(core->registry, "background-position", 19)) {
-    /* the computed `background-position` is a pair of offsets from the top left, not the longhands' origin keywords written as a shorthand */
-    st = css_computed_position_text(decl, &pos, &pos_length);
-    if (st == GMARK_CSS_OK && pos) {
-      char * buf = css_core_dup(core, pos, pos_length);
-      st = buf ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
-      n = pos_length;
-      if (st == GMARK_CSS_OK) {
-        *out = buf;
-      }
-    }
-    else if (st == GMARK_CSS_OK) {
-      char * buf = NULL;
-      st = gmark_css_block_shorthand_value(decl->block, p->id, &buf, &n, NULL);
-      if (st == GMARK_CSS_OK) {
-        st = adopt_buffer(core, buf, n, out);
-      }
-    }
   }
   else if (p->shorthand && computed_no_shadow(decl, p->id)) {
     char * buf = css_core_dup(core, "none", 4);

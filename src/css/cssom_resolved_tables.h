@@ -40,13 +40,15 @@
 typedef struct {
   const char * name;
   size_t length;
-  uint8_t category;   /* 0 computed, 1 used_color, 2 used_if_applies, 3 used_if_positioned, 4 line_height, 5 used, 6 animation_duration, 7 min_size_auto, 8 border_width, 9 shortest, 10 used_if_grid, 11 count */
+  uint8_t category;   /* 0 computed, 1 used_color, 2 used_if_applies, 3 used_if_positioned, 4 line_height, 5 used, 6 animation_duration, 7 min_size_auto, 8 border_width, 9 shortest, 10 used_if_grid, 11 offset, 12 count */
 } css_resolved_row;
 
-#define CSS_RESOLVED_ROW_COUNT 67
+#define CSS_RESOLVED_ROW_COUNT 69
 static const css_resolved_row css_resolved_rows[CSS_RESOLVED_ROW_COUNT] = {
   {"animation-duration", 18, 6},
   {"background-color", 16, 1},
+  {"background-position-x", 21, 11},
+  {"background-position-y", 21, 11},
   {"block-size", 10, 2},
   {"border-block-end-color", 22, 1},
   {"border-block-end-width", 22, 8},

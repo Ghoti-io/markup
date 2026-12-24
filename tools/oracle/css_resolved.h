@@ -232,8 +232,8 @@ inline std::string current_color_text(const GMARK_CSS_Registry * registry, const
   return resolved("color", root, serialize(root));
 }
 
-/// The items of a value at its top level (white space outside parentheses separates them).
-inline std::vector<std::string> top_level_items(const std::string & value) {
+/// The items of a value at its top level (the separator outside parentheses, white space unless another is given).
+inline std::vector<std::string> top_level_items(const std::string & value, char separator = ' ') {
   std::vector<std::string> items;
   std::string item;
   int depth = 0;
@@ -244,7 +244,7 @@ inline std::vector<std::string> top_level_items(const std::string & value) {
     else if (c == ')') {
       depth--;
     }
-    if (c == ' ' && depth == 0) {
+    if (c == separator && depth == 0) {
       if (!item.empty()) {
         items.push_back(item);
         item.clear();
@@ -291,6 +291,38 @@ inline std::string collapse_sides(const std::string & property, const std::strin
   return out;
 }
 
+/// The resolved value of `background-position-x` and `-y`: the offset of each item from the top or left edge, where the computed value has the edge it was given from ("right 10px" is
+/// `calc(100% - 10px)`). Backgrounds 4 gives the pair of offsets as the computed value of `background-position`; the browsers answer it for the two longhands too.
+inline std::string axis_offsets(const GMARK_CSS_Registry * registry, const GMARK_CSS_Property_Info & info, const std::string & value) {
+  std::string out;
+  for (std::string item : top_level_items(value, ',')) {
+    item.erase(0, item.find_first_not_of(' '));
+    const size_t space = item.find(' ');
+    const std::string edge = item.substr(0, space);
+    if (space != std::string::npos && (edge == "left" || edge == "top")) {
+      item = item.substr(space + 1);
+    }
+    else if (space != std::string::npos && (edge == "right" || edge == "bottom")) {
+      item = "calc(100% - (" + item.substr(space + 1) + "))";
+      GMARK_CSS_Property_Value pv;
+      if (gmark_css_parse_property_text(registry, info.name, info.name_length, item.data(), item.size(), nullptr, &pv) == GMARK_CSS_OK && pv.outcome == GMARK_CSS_PROP_RESULT_VALID) {
+        char * buf = nullptr;
+        size_t n = 0;
+        if (gmark_css_property_value_serialize_buffer(&pv, nullptr, &buf, &n) == GMARK_CSS_OK) {
+          item.assign(buf, n);
+          gmark_css_serialize_buffer_free(nullptr, buf);
+        }
+      }
+      gmark_css_property_value_free(&pv);
+      if (item.compare(0, 5, "calc(") == 0 && item.find_first_not_of("-.0123456789", 5) == item.size() - 2 && item.compare(item.size() - 2, 2, "%)") == 0) {
+        item = item.substr(5, item.size() - 6);   /* a calculation of percentages alone computes to one percentage */
+      }
+    }
+    out += out.empty() ? item : ", " + item;
+  }
+  return out;
+}
+
 inline bool canonical_off() {
   static const bool off = std::getenv("CSS_RESOLVED_NO_CANON") != nullptr;
   return off;
@@ -323,6 +355,9 @@ inline GMARK_CSS_Status read(const GMARK_CSS_Registry * registry, const GMARK_CS
       }
     }
     std::string text = resolved(name, root, serialize(root), current_color_text(registry, style, target));
+    if (name == "background-position-x" || name == "background-position-y") {
+      text = axis_offsets(registry, t, text);
+    }
     /* a value the library has already shortened (a computed `transform-origin` of no depth) is not completed again as a specified one is */
     const bool shortened = root && root->kind == GMARK_CSS_VAL_LIST && root->child_count > 1 && (root->children[root->child_count - 1].flags & GMARK_CSS_VFLAG_OMITTABLE);
     if (!canonical_off() && !shortened) {

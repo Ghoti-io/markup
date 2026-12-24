@@ -1052,6 +1052,8 @@ static GMARK_CSS_Status resolve_one(rctx * r, const GMARK_CSS_Property_Info * in
     }
     return GMARK_CSS_OK;
   }
+  case CSS_RESOLVED_OFFSET:
+    return css_algo_axis_offsets(r->style->cc, computed, owned);
   case CSS_RESOLVED_ANIMATION_DURATION:
     st = animation_duration(r, info, owned);
     *origin = *owned ? GMARK_CSSOM_ORIGIN_USED : GMARK_CSSOM_ORIGIN_COMPUTED;

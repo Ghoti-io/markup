@@ -433,8 +433,6 @@ void css_computed_forget(GMARK_CSSOM_Decl * d) {
   gmark_allocator_free(&core->alloc, c->origins);
   gmark_allocator_free(&core->alloc, c->refused);
   gmark_allocator_free(&core->alloc, c->untimed_custom);
-  gmark_allocator_free(&core->alloc, c->position);
-  gmark_css_computed_free(c->position_style);
   gmark_allocator_free(&core->alloc, c);
   d->comp = NULL;
 }
@@ -2509,34 +2507,6 @@ static GMARK_CSS_Status is_rendered(css_core * core, const css_comp * c, const v
 
 /* ---- the refresh -------------------------------------------------------------------------------------------------------------------------------------- */
 
-/// The computed `background-position` as the computed layer writes it: "a list, each item a pair of offsets (horizontal and vertical) from the top left origin" (Backgrounds 4, 2.7),
-/// which is what both browsers answer for the shorthand (`5px 9px`, `0% 0%`, `calc(100% - 10px) 50%`). The declarations of the block are the longhands', which keep the origin keyword (2.6),
-/// so the shorthand written from them (`left 5px top 9px`) is not the computed value. NULL where the style has no such property (a registry without it).
-static GMARK_CSS_Status position_text(css_core * core, const GMARK_CSS_Computed_Style * style, char ** out, size_t * out_length) {
-  *out = NULL;
-  *out_length = 0;
-  const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(core->registry, "background-position", 19);
-  if (!id || !style) {
-    return GMARK_CSS_OK;
-  }
-  char * text = NULL;
-  size_t n = 0;
-  const GMARK_CSS_Status st = gmark_css_computed_shorthand_text(style, id, &text, &n, NULL);
-  if (st == GMARK_CSS_E_UNSUPPORTED) {
-    return GMARK_CSS_OK;   /* a longhand the engine cannot compute: the block's own shorthand stands */
-  }
-  if (st != GMARK_CSS_OK) {
-    return st;
-  }
-  *out = css_core_dup(core, text, n);
-  gmark_css_serialize_buffer_free(NULL, text);
-  if (!*out) {
-    return GMARK_CSS_E_OOM;
-  }
-  *out_length = n;
-  return GMARK_CSS_OK;
-}
-
 static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
   css_comp * c = d->comp;
   css_core * core = d->obj.core;
@@ -2629,11 +2599,7 @@ static GMARK_CSS_Status refresh_read(GMARK_CSSOM_Decl * d) {
   c->nrefused = nrefused;
   gmark_allocator_free(&core->alloc, c->untimed_custom);
   c->untimed_custom = untimed_custom;
-  gmark_allocator_free(&core->alloc, c->position);
-  c->position = NULL;
-  c->position_length = 0;
-  gmark_css_computed_free(c->position_style);
-  c->position_style = style;   /* one count: released when `background-position` is written, or with the declarations */
+  gmark_css_computed_free(style);
   gmark_css_block_free(d->block);
   d->block = block;
   gmark_allocator_free(&core->alloc, c->origins);
@@ -6052,24 +6018,4 @@ GMARK_CSS_Status gmark_cssom_document_resource_rules(GMARK_CSSOM_Document * docu
     return GMARK_CSS_E_INVALID;
   }
   return css_index_resources(css_document_core(document), context, set, version);
-}
-
-GMARK_CSS_Status css_computed_position_text(GMARK_CSSOM_Decl * d, const char ** text, size_t * length) {
-  *text = NULL;
-  *length = 0;
-  css_comp * c = d->comp;
-  if (!c) {
-    return GMARK_CSS_OK;
-  }
-  if (c->position_style) {
-    const GMARK_CSS_Status st = position_text(d->obj.core, c->position_style, &c->position, &c->position_length);
-    if (st != GMARK_CSS_OK) {
-      return st;   /* the style is kept: the next read tries again */
-    }
-    gmark_css_computed_free(c->position_style);
-    c->position_style = NULL;
-  }
-  *text = c->position;
-  *length = c->position_length;
-  return GMARK_CSS_OK;
 }

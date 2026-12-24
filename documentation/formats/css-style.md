@@ -323,7 +323,8 @@ The text is a fixed point: declared again as the shorthand, it computes to the s
 `background-position` is the one shorthand whose computed value is not the list of its longhands'. Backgrounds 4 gives its longhands an origin keyword
 (`background-position-x: right 10px`) and the shorthand "a list, each item a pair of offsets (horizontal and vertical) from the top left origin", and Values 4
 says that "computed values are always serialized as two offsets (without keywords)". The text of the shorthand therefore has the keyword folded into the
-offset: `right 11% bottom` is `89% 100%` and `top 17px right -18px` is `calc(100% + 18px) 17px`, while `background-position-x` stays `right 11%`.
+offset: `right 11% bottom` is `89% 100%` and `top 17px right -18px` is `calc(100% + 18px) 17px`, while the computed `background-position-x` stays `right 11%`. `getComputedStyle()` folds the keyword of the longhands too, as the
+browsers do (@ref format_css_cssom).
 
 The two shorthands below are asked from one computed style, and a color is asked for its computed text on its own (`gmark_css_color_compute_text()`: the text of a mix,
 a relative color, `alpha()` or `contrast-color()` that needs nothing but itself, in the form the standard names). The corner shorthands are `<'corner-shape'> || <'border-radius'>`

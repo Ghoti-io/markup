@@ -72,14 +72,14 @@ TEST(CssomComputed, APageBreakPropertyIsReadFromItsBreakProperty) {
   EXPECT_EQ(get(a.d, "page-break-inside"), "auto");
 }
 
-/* A computed background whose position is the initial one is written without it: the computed longhands keep the origin edge (`left 0%`), and a shorthand leaves out what omitting changes
+/* A computed background whose position is the initial one is written without it: the resolved longhands are `0%`, and a shorthand leaves out what omitting changes
    nothing (CSSOM; Firefox writes the same, `rgb(0, 0, 255)`). */
 TEST(CssomComputed, TheBackgroundShorthandLeavesOutAnInitialPosition) {
   Cs m("<!DOCTYPE html><html><head><style>#a{background:blue} #b{background:url(x.png) right 10px bottom 20px, red}</style></head><body><p id=a>x</p><p id=b>y</p></body></html>");
   Decl a = m.computed("#a");
   EXPECT_EQ(get(a.d, "background"), "rgb(0, 0, 255)");
   Decl b = m.computed("#b");
-  EXPECT_EQ(get(b.d, "background"), "url(\"x.png\") right 10px bottom 20px, rgb(255, 0, 0)");
+  EXPECT_EQ(get(b.d, "background"), "url(\"x.png\") calc(100% - 10px) calc(100% - 20px), rgb(255, 0, 0)");
 }
 
 /* CSSOM, 7.2: "If obj is not null, and elt is connected, part of the flat tree, and its shadow-including root has a browsing context which either doesn't have a browsing context
@@ -2524,8 +2524,12 @@ TEST(CssomComputed, TheComputedBackgroundPositionIsAPairOfOffsetsFromTheTopLeft)
   EXPECT_EQ(m.value("#c", "background-position"), "calc(100% - 10px) calc(100% - 3px)");
   EXPECT_EQ(m.value("#d", "background-position"), "5px 9px, 50% 50%");
   EXPECT_EQ(m.value("#e", "background-position"), "11px 0%");
-  EXPECT_EQ(m.value("#a", "background-position-x"), "left 5px") << "the longhands keep the origin keyword";
-  EXPECT_EQ(m.value("#a", "background-position-y"), "top 9px");
+  EXPECT_EQ(m.value("#a", "background-position-x"), "5px") << "and so are the longhands, whose computed value has the origin keyword";
+  EXPECT_EQ(m.value("#a", "background-position-y"), "9px");
+  EXPECT_EQ(m.value("#b", "background-position-x"), "0%");
+  EXPECT_EQ(m.value("#c", "background-position-x"), "calc(100% - 10px)");
+  EXPECT_EQ(m.value("#c", "background-position-y"), "calc(100% - 3px)");
+  EXPECT_EQ(m.value("#d", "background-position-x"), "5px, 50%") << "as many as were given, however many images there are (w3c/csswg-drafts issue 12791)";
 }
 
 /* Writing Modes 4 (pinned), "Supporting SVG1.1 'writing-mode' values in CSS syntax": "UAs that wish to support these values in the context of CSS must compute them as follows": lr, lr-tb, rl and

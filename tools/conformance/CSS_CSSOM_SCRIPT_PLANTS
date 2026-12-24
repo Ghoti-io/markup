@@ -12,7 +12,7 @@ bare-media-feature-not-parenthesized	css_conditions.c	    wrapped[0] = '(';	    
 container-style-never-found	cssom_computed.c	  return core->cs && element ? held_style(core->cs, element, pseudo) : NULL;	  return core->cs && element ? NULL : NULL;	fail
 digits-without-integer-stays-bare	css_compute_algo.c	  if (!lone || !kw(word, "digits")) {	  if (1 || !lone || !kw(word, "digits")) {	fail
 style-query-keyword-keeps-its-white-space	css_substitute.c	      while (wl && (*wt == ' ' ||	      while (0 && wl && (*wt == ' ' ||	fail
-computed-background-position-written-from-the-longhands	cssom_decl.c	    st = css_computed_position_text(decl, &pos, &pos_length);	    st = 0 ? css_computed_position_text(decl, &pos, &pos_length) : GMARK_CSS_OK;	fail
+computed-background-position-written-with-its-edges	cssom_resolved.c	    return css_algo_axis_offsets(r->style->cc, computed, owned);	    return 0 ? css_algo_axis_offsets(r->style->cc, computed, owned) : GMARK_CSS_OK;	fail
 font-shorthand-drops-a-math-weight	css_shorthand.c	               ((v->flags & GMARK_CSS_VFLAG_MATH) && v->interp == GMARK_CSS_INTERP_NUMBER)) {	               ((v->flags & GMARK_CSS_VFLAG_MATH) && v->interp == GMARK_CSS_INTERP_NUMBER && 0)) {	fail
 property-rules-not-given-to-the-context	cssom_computed.c	  co.property_rules = core->props;	  co.property_rules = NULL;	fail
 math-result-outside-the-range-is-clamped-for-text-combine	css_compute_algo.c	run_build(st, id, src, CV_REJECT_RANGE, build_text_combine, m, out)	run_build(st, id, src, 0, build_text_combine, m, out)	fail

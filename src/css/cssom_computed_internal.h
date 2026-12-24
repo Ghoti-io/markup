@@ -72,6 +72,7 @@ typedef enum {
   CSS_RESOLVED_BORDER_WIDTH,       ///< `0px` when the border style of the same side is `none` or `hidden` (Backgrounds 3: the used width is 0, and the resolved value is the used value).
   CSS_RESOLVED_SHORTEST,           ///< The shortest serialization of the computed value (CSSOM, "serialize a CSS value"): text-shadow without a zero spread, text-emphasis-style without `filled`.
   CSS_RESOLVED_USED_IF_GRID,       ///< The used value when the element generates a grid container box (`display` is `grid` or `inline-grid`), else the computed value (Grid 2: the track sizes the layout gives).
+  CSS_RESOLVED_OFFSET,             ///< The offset from the top left edge without the origin keyword of the computed value, as the computed value of `background-position` is (Backgrounds 4).
   CSS_RESOLVED_COUNT
 } css_resolved_category;
 
@@ -157,9 +158,6 @@ typedef struct css_comp {
   size_t norigins;
   css_refused * refused;              ///< The longhands whose resolved value could not be made (`nrefused` of them, in the block's order); NULL when none.
   size_t nrefused;
-  GMARK_CSS_Computed_Style * position_style;   ///< The style the declarations were made from (one count), until `position` has been asked for; NULL after, and for empty declarations.
-  char * position;                    ///< The computed `background-position` as the computed layer writes it (two offsets from the top left), made from `position_style` at the first read that asks for it; NULL where there is none (the declarations are the longhands').
-  size_t position_length;
   struct GMARK_CSSOM_Decl * rec_prev, * rec_next;   ///< The declarations of one element.
   struct GMARK_CSSOM_Decl * all_prev, * all_next;   ///< Every computed declaration of the document.
   css_rec * rec;                      ///< The record of the element (while the declaration is linked in it).
@@ -241,10 +239,6 @@ typedef struct css_retired {
 
 /// The session, made on first use; NULL on memory.
 css_cmps * css_cmps_get(css_core * core);
-
-/// The computed `background-position` of a computed declaration, as the computed layer writes it (valid until the declaration is refreshed); `*text` is NULL where the declaration has none.
-/// It is written at the first call, since writing it parses and few reads ask for it. GMARK_CSS_E_OOM and the statuses of writing a shorthand.
-GMARK_CSS_Status css_computed_position_text(struct GMARK_CSSOM_Decl * decl, const char ** text, size_t * length);
 
 /// The first read or a later one found the pair moved: make the declarations again. A no-op for a declaration whose state is current.
 GMARK_CSS_Status css_computed_refresh(struct GMARK_CSSOM_Decl * decl);

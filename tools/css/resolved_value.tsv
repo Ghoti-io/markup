@@ -6,6 +6,8 @@
 # Copyright 2026 by Corey Pennycuff
 animation-duration	animation_duration	css-animations-2	For backwards-compatibility with Level 1, when the computed value of animation-timeline is auto (i.e. only one list value, and that value being auto), the resolved value of auto for animation-duration is 0s whenever its used value would also be 0s.
 background-color	used_color	cssom	The resolved value is the used value.
+background-position-x	offset	css-backgrounds-4	list, each item a pair of offsets (horizontal and vertical) from the top left origin, each offset given as a computed <length-percentage> value
+background-position-y	offset	css-backgrounds-4	list, each item a pair of offsets (horizontal and vertical) from the top left origin, each offset given as a computed <length-percentage> value
 block-size	used_if_applies	cssom	If the property applies to the element or pseudo-element and the resolved value of the display property is not none or contents, then the resolved value is the used value. Otherwise the resolved value is the computed value.
 border-block-end-color	used_color	cssom	The resolved value is the used value.
 border-block-end-width	border_width	css-borders-4	The resolved value for the border-width properties is the used value.
