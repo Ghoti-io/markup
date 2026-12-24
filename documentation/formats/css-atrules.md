@@ -62,6 +62,11 @@ set with `gmark_css_atrule_set_layers()`. The descriptors that are not propertie
 `gmark_css_atrule_set_page_descriptor()`. A margin at-rule has one descriptor, `page-margin-safety`,
 which that function gives by the name of the margin box.
 
+**What a page and a margin box take.** The properties of CSS 2.1 that Paged Media 3 lists (Appendix A), and of the later ones, whose
+behavior there it leaves undefined, those of `tools/css/atrule_properties.tsv`: each logical pair of a listed property, what Chromium, the one browser
+that makes margin boxes, applies in them, and every longhand that a listed shorthand sets or resets. The last goes further than Chromium, which takes `font` and drops
+`font-variant-numeric`, `font-feature-settings` and the others after it. Any other declaration is dropped with a diagnostic.
+
 **Base URLs.** `gmark_css_atrule_set_set_base_url()` names the base URL of the trees added after it, and `GMARK_CSS_Atrule_Entry::base_url` gives it back: what a `url()` in the rule is relative to.
 
 A counter style's `extends` chain is followed to a base (a cycle makes each style on it extend `decimal`: `extends_cycle`, `resolved_system` numeric), and a descriptor the style does not write

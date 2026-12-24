@@ -541,6 +541,40 @@ TEST(CssAtrule, PageKeepsAnImportantDescriptorAndOnlyTheMarginRulesOfItsGrammar)
   EXPECT_EQ(gmark_css_atrule_child_count(f.a), 1u) << "a feature block with no valid declaration is dropped";
 }
 
+TEST(CssAtrule, APageAndItsMarginBoxesTakeTheLonghandsOfWhatTheyTake) {
+  /* Paged Media 3 lists the properties of CSS 2.1 that apply to a page and to its margin boxes, `font` and `font-variant` among them. What such a shorthand sets or resets is set there too,
+   * alone or after it: `font: 20px serif; font-variant-numeric: oldstyle-nums`. */
+  const GMARK_CSS_Registry * r = R();
+  const auto name_of = [&](GMARK_CSS_Property_Id id) {
+    GMARK_CSS_Property_Info info;
+    return gmark_css_registry_property_info(r, id, &info) ? std::string(info.name) : std::string();
+  };
+  for (const bool margin : {false, true}) {
+    const auto taken = [&](const std::string & name) {
+      const std::string css = (margin ? "@page { @top-left { " : "@page { ") + name + ": inherit" + (margin ? " } }" : " }");
+      return Parsed(css).css().find(" " + name + ": inherit") != std::string::npos;
+    };
+    std::string missing;
+    size_t seen = 0;
+    for (size_t i = 1; i <= gmark_css_registry_property_count(r); i++) {
+      const GMARK_CSS_Property_Id id = static_cast<GMARK_CSS_Property_Id>(i);
+      GMARK_CSS_Property_Info info;
+      if (!gmark_css_registry_property_info(r, id, &info) || info.longhand_count == 0 || !taken(info.name)) {
+        continue;
+      }
+      for (size_t k = 0; k < info.longhand_count + info.reset_longhand_count; k++) {
+        const std::string part = name_of(k < info.longhand_count ? gmark_css_registry_longhand(r, id, k) : gmark_css_registry_reset_longhand(r, id, k - info.longhand_count));
+        seen++;
+        if (!taken(part)) {
+          missing += std::string(" ") + info.name + "/" + part;
+        }
+      }
+    }
+    EXPECT_GT(seen, 90u);
+    EXPECT_EQ(missing, "") << (margin ? "a margin box" : "a page");
+  }
+}
+
 TEST(CssAtrule, AnInvalidPropertyRuleIsNotValid) {
   /* Properties and Values 1 (6 August 2026, as pinned): "@property <custom-property-name># { <declaration-list> }"; "While the <custom-property-name> is required, all of the descriptors
    * are optional", so what makes the rule invalid is the prelude (and a statement that is not "@property <custom-property-name> <css-type>? [: <declaration-value>? ]? ;"), and an
