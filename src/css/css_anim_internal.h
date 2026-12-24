@@ -77,6 +77,9 @@ GMARK_CSS_Status css_interp_repeatable(const GMARK_Allocator * alloc, css_blend_
 GMARK_CSS_Status css_interp_tracks(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, const GMARK_CSS_Value * current_color,
     char ** text, size_t * length, bool * discrete);
 
+/// The value a discrete animation type gives: the first below the half and the second from it on; the second for an addition or an accumulation, which replace.
+GMARK_CSS_Status css_interp_discrete(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, char ** text, size_t * length, bool * discrete);
+
 /// The combination of two `font-palette` values (css_anim_interp.c; Fonts 4, "Animation type: by computed value"): the `palette-mix()` of the two palettes at the progress (clamped to [0, 1]), the palette
 /// itself where the two are one, and the end value for addition and accumulation. `*text` is released like css_interp_text()'s.
 GMARK_CSS_Status css_interp_palette(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, char ** text, size_t * length, bool * discrete);

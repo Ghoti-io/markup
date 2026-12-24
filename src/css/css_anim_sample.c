@@ -1185,6 +1185,40 @@ static bool allows_keywords(const sampler * s) {
   return v && v->kind == GMARK_CSS_VAL_KEYWORD && v->text.length == 14 && memcmp(v->text.data, "allow-keywords", 14) == 0;
 }
 
+/// Whether the property is one of the three of counters, which both browsers animate discretely, as web-platform-tests asks (`counter-increment` in the pages of animation types and of
+/// transitions), where CSS Lists 3 has "Animation type: by computed value type".
+static bool counter_property(const GMARK_CSS_Registry * reg, GMARK_CSS_Property_Id id) {
+  static const char * const names[] = {"counter-increment", "counter-reset", "counter-set"};
+  GMARK_CSS_Property_Info pi;
+  if (!id || !gmark_css_registry_property_info(reg, id, &pi)) {
+    return false;
+  }
+  for (size_t i = 0; i < sizeof names / sizeof *names; i++) {
+    if (pi.name_length == strlen(names[i]) && memcmp(pi.name, names[i], pi.name_length) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// The combination of two typed values of a key, by the animation type of its property.
+static GMARK_CSS_Status combine_typed(const sampler * s, const key * k, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, char ** text, size_t * n,
+    bool * discrete) {
+  if (counter_property(s->reg, k->id)) {
+    return css_interp_discrete(&s->al, op, a, b, p, text, n, discrete);
+  }
+  if (font_palette(s->reg, k)) {
+    return css_interp_palette(&s->al, op, a, b, p, text, n, discrete);
+  }
+  if (repeatable_list(s->reg, k)) {
+    return css_interp_repeatable(&s->al, op, a, b, p, current_color(s), text, n, discrete);
+  }
+  if (track_list(s->reg, k)) {
+    return css_interp_tracks(&s->al, op, a, b, p, current_color(s), text, n, discrete);
+  }
+  return (pair_computed(s->reg, k) ? css_interp_pair : css_interp_text)(&s->al, op, a, b, held_progress(s->reg, k, op, a, b, p), current_color(s), text, n, discrete);
+}
+
 /// The combination of two values of a key as a value: typed values by type, texts (unregistered custom properties) discrete.
 static GMARK_CSS_Status combine_values(sampler * s, const key * k, css_blend_op op, const val * a, const val * b, double p, val * out) {
   const GMARK_CSS_Value * ra = val_root(a);
@@ -1243,7 +1277,7 @@ static GMARK_CSS_Status combine_values(sampler * s, const key * k, css_blend_op 
   }
   if (ra && rb && !calc_size) {
     bool unused = false;
-    st = font_palette(s->reg, k) ? css_interp_palette(&s->al, op, ra, rb, p, &text, &n, &unused) : repeatable_list(s->reg, k) ? css_interp_repeatable(&s->al, op, ra, rb, p, current_color(s), &text, &n, &unused) : track_list(s->reg, k) ? css_interp_tracks(&s->al, op, ra, rb, p, current_color(s), &text, &n, &unused) : (pair_computed(s->reg, k) ? css_interp_pair : css_interp_text)(&s->al, op, ra, rb, held_progress(s->reg, k, op, ra, rb, p), current_color(s), &text, &n, NULL);
+    st = combine_typed(s, k, op, ra, rb, p, &text, &n, &unused);
     if (st != GMARK_CSS_OK) {
       return st;
     }
@@ -2454,7 +2488,7 @@ bool css_property_is_discrete(const GMARK_CSS_Registry * registry, GMARK_CSS_Pro
     return true;
   }
   *animatable_out = pi.animation != GMARK_CSS_ANIM_NOT_ANIMATABLE;
-  return pi.animation == GMARK_CSS_ANIM_DISCRETE || pi.animation == GMARK_CSS_ANIM_NOT_ANIMATABLE;
+  return pi.animation == GMARK_CSS_ANIM_DISCRETE || pi.animation == GMARK_CSS_ANIM_NOT_ANIMATABLE || counter_property(registry, id);
 }
 
 GMARK_CSS_Status css_blend_values_text(const GMARK_CSS_Compute_Context * cc, const GMARK_CSS_Computed_Style * color_style, GMARK_CSS_Property_Id id, const char * a, size_t an, const char * b,
@@ -2497,10 +2531,7 @@ GMARK_CSS_Status css_blend_key_text(const GMARK_CSS_Compute_Context * cc, const 
       st = css_interp_calc_size(&s.al, CSS_BLEND_LERP, ra, rb, p, sizing_property(s.reg, &k), allows_keywords(&s), text, length, discrete, &calc_size);
     }
     if (ra && rb && st == GMARK_CSS_OK && !calc_size) {
-      st = font_palette(s.reg, &k) ? css_interp_palette(&s.al, CSS_BLEND_LERP, ra, rb, p, text, length, discrete)
-         : repeatable_list(s.reg, &k) ? css_interp_repeatable(&s.al, CSS_BLEND_LERP, ra, rb, p, current_color(&s), text, length, discrete)
-                                      : track_list(s.reg, &k) ? css_interp_tracks(&s.al, CSS_BLEND_LERP, ra, rb, p, current_color(&s), text, length, discrete)
-                                      : (pair_computed(s.reg, &k) ? css_interp_pair : css_interp_text)(&s.al, CSS_BLEND_LERP, ra, rb, held_progress(s.reg, &k, CSS_BLEND_LERP, ra, rb, p), current_color(&s), text, length, discrete);
+      st = combine_typed(&s, &k, CSS_BLEND_LERP, ra, rb, p, text, length, discrete);
     }
     else if (!(ra && rb)) {
       /* a text that is no typed value of the property (the guaranteed-invalid value, a value that does not parse): discrete */

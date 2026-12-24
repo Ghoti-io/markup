@@ -257,6 +257,13 @@ TEST(CssAnimationSample, DisplayBetweenNoneAndAnotherValueIsTheOtherForAllOfTheA
   const char * other = "@keyframes a { from { display: block } to { display: flex } }";
   EXPECT_EQ(Sampled(other, "animation: a 10s linear both", {{"a", 4000.0}}).value("display"), "block");
   EXPECT_EQ(Sampled(other, "animation: a 10s linear both", {{"a", 6000.0}}).value("display"), "flex");
+  /* the counters flip whole, though the names are the same and Lists 3 has "by computed value type": both browsers and web-platform-tests */
+  const char * counters = "@keyframes a { from { counter-increment: c 10; counter-reset: c 10; counter-set: c 10; z-index: 10 } to { counter-increment: c 20; counter-reset: c 20; counter-set: c 20; z-index: 20 } }";
+  for (const char * property : {"counter-increment", "counter-reset", "counter-set"}) {
+    EXPECT_EQ(Sampled(counters, "animation: a 10s linear both", {{"a", 4900.0}}).value(property), "c 10") << property;
+    EXPECT_EQ(Sampled(counters, "animation: a 10s linear both", {{"a", 5000.0}}).value(property), "c 20") << property;
+  }
+  EXPECT_EQ(Sampled(counters, "animation: a 10s linear both", {{"a", 5000.0}}).value("z-index"), "15") << "the control";
 }
 
 /* Backgrounds 3: the computed value of `border-top-left-radius` is "a pair of computed <length-percentage> values", so `20px` and `10px 30px` are two pairs and not a discrete pair of values (the

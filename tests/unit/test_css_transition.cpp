@@ -443,6 +443,8 @@ TEST(CssTransition, ADiscretePropertyTransitionsOnlyWithAllowDiscrete) {
   Tx plain;
   ASSERT_EQ(plain.event("visibility: hidden", "transition: visibility 1s linear; visibility: visible", 0), GMARK_CSS_OK);
   EXPECT_EQ(plain.running(), 0u);
+  ASSERT_EQ(plain.event("counter-increment: c 1", "transition: counter-increment 1s linear; counter-increment: c 9", 0), GMARK_CSS_OK);
+  EXPECT_EQ(plain.running(), 0u) << "the counters are discrete in both browsers";
   Tx t;
   const std::string a = "transition: visibility 1s linear; transition-behavior: allow-discrete; visibility: visible";
   ASSERT_EQ(t.event("visibility: hidden", a, 0), GMARK_CSS_OK);

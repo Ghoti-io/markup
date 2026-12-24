@@ -16,7 +16,7 @@ easing-linear-first-point-at-input	css_anim_timing.c	  for (size_t i = n; i-- > 
 interp-integer-not-rounded	css_anim_interp.c	        r = gmath_floor(r + 0.5);	        r = r;	interp
 interp-color-not-premultiplied	css_anim_interp.c	        ch[i] = clamp(comb(c, ra[i] * ra[3], rb[i] * rb[3]) / alpha, 0.0, 255.0);	        ch[i] = clamp(comb(c, ra[i], rb[i]), 0.0, 255.0);	interp
 interp-keywords-always-compatible	css_anim_interp.c	      return same_text(&a->text, &b->text);\n    case GMARK_CSS_VAL_CUSTOM_IDENT:	      return true;\n    case GMARK_CSS_VAL_CUSTOM_IDENT:	interp
-interp-discrete-flips-late	css_anim_interp.c	    return finish(alloc, op == CSS_BLEND_LERP && p < 0.5 ? a : b, text, length);	    return finish(alloc, op == CSS_BLEND_LERP && p <= 0.5 ? a : b, text, length);	interp
+interp-discrete-flips-late	css_anim_interp.c	  return finish(alloc, op == CSS_BLEND_LERP && p < 0.5 ? a : b, text, length);	  return finish(alloc, op == CSS_BLEND_LERP && p <= 0.5 ? a : b, text, length);	interp
 sample-first-name-wins	css_anim_sample.c	        val_free(&s.al, &cur);\n        cur = next;\n        any = true;	        if (any) {\n          val_free(&s.al, &next);\n        }\n        else {\n          cur = next;\n        }\n        any = true;	sample
 sample-important-overridden	css_anim_sample.c	    if (important_in(base, ky)) {\n      continue;	    if (0) {\n      continue;	sample
 sample-implicit-end-keyframe-missing	css_anim_sample.c	    list[n++] = (pk){1.0, -1, e->effect.easing, -1};	    list[n] = (pk){1.0, -1, e->effect.easing, -1};	sample
@@ -305,3 +305,4 @@ sticky-contain-ends-at-the-earliest	timeline.c	  const double contain_end = star
 sticky-exit-crossing-from-the-earliest	timeline.c	lo = start_last; hi = cover_end;	lo = start_first; hi = cover_end;	animtimeline
 sticky-shift-not-kept	timeline.c	  g->sticky = out;	  (void)out;	animtimeline
 no-rule-answer-without-script-effects	cssom_computed.c	    found = effects && count;	    found = false;	animeffect
+counters-are-combined	css_anim_sample.c	  if (counter_property(s->reg, k->id)) {	  if (0) {	sample

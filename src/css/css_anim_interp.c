@@ -817,6 +817,14 @@ static GMARK_CSS_Status finish(const GMARK_Allocator * alloc, const GMARK_CSS_Va
   return gmark_css_serialize_value_buffer(v, &so, text, length);
 }
 
+GMARK_CSS_Status css_interp_discrete(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, char ** text, size_t * length,
+    bool * discrete) {
+  if (discrete) {
+    *discrete = true;
+  }
+  return finish(alloc, op == CSS_BLEND_LERP && p < 0.5 ? a : b, text, length);
+}
+
 GMARK_CSS_Status css_interp_text(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, const GMARK_CSS_Value * current_color,
     char ** text, size_t * length, bool * discrete) {
   if (discrete) {
@@ -862,10 +870,7 @@ GMARK_CSS_Status css_interp_text(const GMARK_Allocator * alloc, css_blend_op op,
   }
   if (!compat(fa, fb, 0, op)) {
     css_vb_abort(&c.vb);
-    if (discrete) {
-      *discrete = true;
-    }
-    return finish(alloc, op == CSS_BLEND_LERP && p < 0.5 ? a : b, text, length);
+    return css_interp_discrete(alloc, op, a, b, p, text, length, discrete);
   }
   const GMARK_CSS_Value * r = blend(&c, fa, fb);
   GMARK_CSS_Status st = c.vb.status;
