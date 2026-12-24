@@ -109,6 +109,9 @@ GMARK_CSS_Status css_page_selectors_parse(const GMARK_Allocator * alloc, css_are
 /// Parse one keyframe block of a `@keyframes` rule (a qualified rule) on its own. `*out` is NULL when the block is not valid.
 /// Whether a block of the at-rule (its name without the `@`; `keyframes` for a keyframe) takes a declaration of the property: the generated allow / ignore / keep rows.
 bool css_atrule_property_taken(const char * atrule, const char * name, size_t len);
+
+/// The at-rule whose rows css_atrule_property_taken() reads for a rule of the kind of a margin rule with this name: `page-margin`, or `footnote`, whose area takes every property.
+const char * css_atrule_margin_block(const char * name, size_t len);
 GMARK_CSS_Status css_atrule_parse_keyframe(const GMARK_CSS_Registry * registry, const GMARK_CSS_Rule * rule, const GMARK_Allocator * allocator, GMARK_CSS_Atrule ** out);
 
 /// The keyframe selectors of a keyframe block as `cssText` and `keyText` write them: the percentages (`from` is `0%`, `to` is `100%`, `.5%` is `0.5%`), a calculation or a range as written.

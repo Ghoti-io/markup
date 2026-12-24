@@ -1,5 +1,5 @@
 # tools/css/gen-atrule-tables.py: the scope ledger of the at-rules of the pin (CSS Conditional, Fonts, Counter Styles, Paged Media, Animations, View Transitions, Anchor Positioning, Color,
-# Namespaces, Mixins, Navigation). One row per at-rule of the pin (the pin has 48). Tab separated:
+# Namespaces, Mixins, Navigation). One row per at-rule of the pin (the pin has 48), and the ones it lacks, whose note says `extra`. Tab separated:
 #  name        the at-rule without the `@`
 #  kind        the GMARK_CSS_ATRULE_* kind
 #  parents     where the rule may be, comma separated: top (a style sheet), group (inside a conditional group rule, @layer or @scope), style (inside a style rule), page (inside @page), mixin
@@ -53,6 +53,7 @@ left-bottom	PAGE_MARGIN	page	1	1	1	1	1	0	a margin rule of a page
 right-top	PAGE_MARGIN	page	1	1	1	1	1	0	a margin rule of a page
 right-middle	PAGE_MARGIN	page	1	1	1	1	1	0	a margin rule of a page
 right-bottom	PAGE_MARGIN	page	1	1	1	1	1	0	a margin rule of a page
+footnote	PAGE_MARGIN	page	1	1	1	1	1	0	the footnote area of a page (css-gcpm-3, "The footnote area"), of the kind of a margin rule and with every property (extra: the pinned data does not list it)
 property	PROPERTY	top,group,private	1	1	1	1	1	0	applied by css_at_property.h; a typed view here
 charset	CHARSET	top	1	1	1	1	1	0	decoded by the tokenizer and parser
 starting-style	STARTING_STYLE	top,group,style	1	1	1	1	0	0	a conditional group rule: a node of the sheet

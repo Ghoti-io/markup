@@ -115,8 +115,8 @@ def build(pin, kinds, required, props, counter_names, kind_set):
             problems.append("atrule_kinds.tsv:%d: %s is listed twice" % (n, name))
             continue
         seen[name] = n
-        if name not in pin:
-            problems.append("atrule_kinds.tsv:%d: @%s is not an at-rule of the pin (a stale row)" % (n, name))
+        if name not in pin and "extra" not in note:
+            problems.append("atrule_kinds.tsv:%d: @%s is not an at-rule of the pin and the row is not marked extra (a stale row)" % (n, name))
         if kind not in kind_set:
             problems.append("atrule_kinds.tsv:%d: %s is not a GMARK_CSS_ATRULE_ kind of css_atrule.h" % (n, kind))
         mask = 0

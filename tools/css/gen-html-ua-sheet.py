@@ -413,6 +413,24 @@ def mathml_rules(m):
     return ("/* mathml-core: the appendix User Agent Stylesheet, its includes in place, its selectors in the MathML namespace that its default namespace rule names */\n" + "".join(out).strip("\n") + "\n\n" + MATHML_LINK)
 
 
+# The parts of a footnote (css-gcpm-3, which is not among the pinned drafts). "By default, the content of this pseudo-element is the value of the footnote counter, styled as a
+# superscripted number", with the rule here as its example; of the marker "the default style should include list-style-position: inside", and its two examples put a period
+# and a space after the number, one of them in a `::after` that no selector grammar allows there.
+GCPM_FOOTNOTES = """/* css-gcpm-3: the call and the marker of a footnote */
+::footnote-call {
+  content: counter(footnote);
+  vertical-align: baseline;
+  font-size: 100%;
+  line-height: inherit;
+  font-variant-position: super;
+}
+::footnote-marker {
+  content: counter(footnote) ". ";
+  list-style-position: inside;
+}
+"""
+
+
 def modules_sheet(drafts, rows, mathml=None):
     """(the text of the sheet, the number of its blocks, the number of found lines)."""
     claimed = [0] * len(rows)
@@ -448,6 +466,7 @@ def modules_sheet(drafts, rows, mathml=None):
                 raise Refusal("%s: the selector %r is not in the block as it was read" % (r["draft"], written))
             css = css.replace(written, meant).lstrip("\n")
         bodies.append("/* %s: %s */\n%s" % (r["draft"][:-3], r["note"], css))
+    bodies.append(GCPM_FOOTNOTES)
     if mathml is not None:
         bodies.append(mathml_rules(mathml))
     return MODULES_NAMESPACES + "\n" + "\n".join(bodies), len(bodies), found

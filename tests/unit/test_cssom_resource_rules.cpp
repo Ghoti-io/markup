@@ -508,6 +508,16 @@ TEST(CssomResourceRules, TheMarginBoxesCascadeOnTheirOwn) {
   EXPECT_EQ(Cascade(set, page_of(), nullptr).value("content"), "-") << "a margin box's declarations are not the page's";
 }
 
+/* css-gcpm-3: @footnote is a rule of the page context like a margin box's. */
+TEST(CssomResourceRules, TheFootnoteAreaCascadesAsAMarginBoxDoes) {
+  Dox w("@page { @footnote { float: bottom; color: red } } @page :first { @FOOTNOTE { color: blue } }");
+  const GMARK_CSS_Atrule_Set * set = w.rules();
+  ASSERT_NE(set, nullptr);
+  EXPECT_EQ(Cascade(set, page_of(), "footnote").value("color"), "red");
+  EXPECT_EQ(Cascade(set, page_of(), "footnote").value("float"), "bottom");
+  EXPECT_EQ(Cascade(set, page_of(nullptr, true), "footnote").value("color"), "blue");
+}
+
 TEST(CssomResourceRules, AMarginBoxHasTheDescriptorOfItsSafetyAlone) {
   Dox w("@page { page-margin-safety: add; @top-left { page-margin-safety: clamp !important; size: a4 } @top-left { page-margin-safety: none } @top-right { page-margin-safety: 1px } }"
         "@page :first { @TOP-LEFT { PAGE-MARGIN-SAFETY: add } @top-right { page-margin-safety: Clamp } }");

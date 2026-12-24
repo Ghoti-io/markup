@@ -51,7 +51,7 @@ typedef struct {
   uint8_t flags;      /* CSS_AR_F_* */
 } css_atrule_row;
 
-#define CSS_ATRULE_ROW_COUNT 48
+#define CSS_ATRULE_ROW_COUNT 49
 
 /* sorted by name */
 static const css_atrule_row css_atrule_rows[CSS_ATRULE_ROW_COUNT] = {
@@ -73,6 +73,7 @@ static const css_atrule_row css_atrule_rows[CSS_ATRULE_ROW_COUNT] = {
   {"font-face", GMARK_CSS_ATRULE_FONT_FACE, 3, 31},
   {"font-feature-values", GMARK_CSS_ATRULE_FONT_FEATURE_VALUES, 3, 31},
   {"font-palette-values", GMARK_CSS_ATRULE_FONT_PALETTE_VALUES, 3, 23},
+  {"footnote", GMARK_CSS_ATRULE_PAGE_MARGIN, 8, 31},
   {"function", GMARK_CSS_ATRULE_PRESERVED, 3, 37},
   {"import", GMARK_CSS_ATRULE_IMPORT, 1, 31},
   {"keyframes", GMARK_CSS_ATRULE_KEYFRAMES, 3, 31},

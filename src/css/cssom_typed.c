@@ -590,7 +590,7 @@ static GMARK_CSS_Status block_of_text(css_core * core, const css_rule * rule, co
     case GMARK_CSSOM_RULE_KEYFRAME: ok = !d->important && css_atrule_property_taken("keyframes", d->name.data, d->name.length); break;
     case GMARK_CSSOM_RULE_POSITION_TRY: ok = !d->important && css_atrule_property_taken("position-try", d->name.data, d->name.length); break;
     case GMARK_CSSOM_RULE_PAGE: ok = css_atrule_property_taken("page", d->name.data, d->name.length); break;
-    case GMARK_CSSOM_RULE_PAGE_MARGIN: ok = css_atrule_property_taken("page-margin", d->name.data, d->name.length); break;
+    case GMARK_CSSOM_RULE_PAGE_MARGIN: ok = css_atrule_property_taken(css_atrule_margin_block(rule->node->name.data, rule->node->name.length), d->name.data, d->name.length); break;
     default: break;
     }
     if (ok) {

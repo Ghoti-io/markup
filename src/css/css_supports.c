@@ -39,7 +39,9 @@ static const char * const implemented_at_rules[] = {"media", "supports", "contai
     "view-transition", "position-try",
     /* the margin rules of @page */
     "top-left-corner", "top-left", "top-center", "top-right", "top-right-corner", "bottom-left-corner", "bottom-left", "bottom-center", "bottom-right", "bottom-right-corner",
-    "left-top", "left-middle", "left-bottom", "right-top", "right-middle", "right-bottom"};
+    "left-top", "left-middle", "left-bottom", "right-top", "right-middle", "right-bottom",
+    /* the footnote area of @page (css-gcpm-3) */
+    "footnote"};
 
 static bool at_rule_implemented(const char * name, size_t length) {
   for (size_t i = 0; i < sizeof implemented_at_rules / sizeof implemented_at_rules[0]; i++) {

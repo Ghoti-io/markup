@@ -178,6 +178,15 @@ TEST(CssAtrule, Parents) {
   EXPECT_EQ(gmark_css_atrule_kind(q.a), GMARK_CSS_ATRULE_PAGE_MARGIN);
   Parsed r("@top-left { content: \"x\" }");
   EXPECT_FALSE(r.res.valid);
+  // css-gcpm-3, "The footnote area": an @footnote rule in the page context, whose properties nothing limits as Appendix A does a margin box's.
+  Parsed n("@Footnote { float: bottom; border-top: solid; columns: 2; page-margin-safety: add }", GMARK_CSS_ATRULE_PARENT_PAGE);
+  EXPECT_TRUE(n.res.valid);
+  EXPECT_EQ(gmark_css_atrule_kind(n.a), GMARK_CSS_ATRULE_PAGE_MARGIN);
+  EXPECT_EQ(n.css(), "@footnote { float: bottom; border-top: solid; columns: 2; }");
+  Parsed o("@top-left { float: bottom; columns: 2; width: 1px }", GMARK_CSS_ATRULE_PARENT_PAGE);
+  EXPECT_EQ(o.css(), "@top-left { width: 1px; }");
+  Parsed t("@footnote { float: bottom }");
+  EXPECT_FALSE(t.res.valid);
   Parsed f("@styleset { nice: 12 }", GMARK_CSS_ATRULE_PARENT_FEATURE_VALUES);
   EXPECT_TRUE(f.res.valid);
   EXPECT_EQ(gmark_css_atrule_kind(f.a), GMARK_CSS_ATRULE_FEATURE_BLOCK);

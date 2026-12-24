@@ -139,6 +139,8 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 ::first-letter	element	none	legacy	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-first-letter	pin
 :first-line	element	none	legacy	user	-	-	-	element	pseudo	implemented	legacy single-colon spelling of ::first-line	CSS.json	https://drafts.csswg.org/css2/#selectordef-first-line	pin
 ::first-line	element	none	legacy	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-first-line	pin
+::footnote-call	element	none	-	user	-	-	-	element	pseudo	implemented	css-gcpm-3, "The footnote-call pseudo-element" (extra: the pinned data does not list it)	-	-	extra
+::footnote-marker	element	none	-	user	-	-	-	element	pseudo	implemented	css-gcpm-3, "The footnote-marker pseudo-element" (extra: the pinned data does not list it)	-	-	extra
 ::grammar-error	element	none	-	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-grammar-error	pin
 ::highlight()	element	name-or-star	-	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-highlight-highlight-name-selector	pin
 ::interest-button	element	none	-	user	-	-	-	element	pseudo	implemented		css-pseudo.json	https://drafts.csswg.org/css-pseudo-4/#selectordef-interest-button	pin

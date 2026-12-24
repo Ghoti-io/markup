@@ -18,6 +18,7 @@
 @font-face	FONT_FACE	1	1	1	1	1	0	0	typed (css_font_rules.h)
 @font-feature-values	FONT_FEATURE_VALUES	1	1	1	1	1	0	0	family names and nested feature blocks
 @font-palette-values	FONT_PALETTE_VALUES	1	1	1	0	1	0	0	typed (css_font_rules.h)
+@footnote	PAGE_MARGIN	1	1	1	1	1	0	0	the footnote area of a page (css-gcpm-3, "The footnote area"), of the kind of a margin rule and with every property (extra: the pinned data does not list it)
 @function	PRESERVED	1	0	1	0	0	1	0	Mixins: preserved, inactive
 @import	IMPORT	1	1	1	1	1	0	0	@import is read by the style sheet compiler (css_sheet.h); the model keeps the typed request
 @keyframes	KEYFRAMES	1	1	1	1	1	0	0	blocks normalized by offset (css_keyframes.h)

@@ -304,7 +304,7 @@ family-set-drops-the-feature-blocks	cssom_setters.c	  if (rule->kind == GMARK_CS
 invalid-access-named-as-syntax	css_core.c	  case GMARK_CSS_E_INVALID_ACCESS: return "InvalidAccessError";	  case GMARK_CSS_E_INVALID_ACCESS: return "SyntaxError";	decl,featuremap
 parsed-list-replaces-in-place	css_block.c	    if (block->parse_mode && !(keep_important && !important && block->items[slots[i] - 1].important)) {	    if (0) {	decl
 typed-css-text-is-not-the-declaration-blocks	cssom_typed.c	  if (v.ndescs == 0) {\n    tbuf canon;	  if (0) {\n    tbuf canon;	setters
-a-margin-box-takes-every-property	css_atrule.c	(c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN ? "page-margin" : at_name)	at_name	setters
+a-margin-box-takes-every-property	css_atrule.c	(c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN ? css_atrule_margin_block(c->a->name, c->a->name_len) : at_name)	at_name	setters
 a-pseudo-page-keeps-its-case	css_atrule.c	    if (kind == GMARK_CSS_ATRULE_PAGE) {\n      /* a pseudo-page	    if (0) {\n      /* a pseudo-page	setters
 an-opaque-longhand-set-moves-to-the-end	css_block.c	    if ((block->items[slots[i] - 1].opaque && is_shorthand_id(reg, block->items[slots[i] - 1].property)) || opaque_covers_after(	    if (block->items[slots[i] - 1].opaque || opaque_covers_after(	decl
 css-text-with-the-same-text-keeps-the-old-order	cssom_decl.c	    if (!same_item_order(decl->block, neu)) {	    if (0) {	decl

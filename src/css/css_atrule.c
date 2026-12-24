@@ -1137,6 +1137,16 @@ static bool pattern_matches(const char * pat, const char * name, size_t len) {
   return ci_cmp(name, len, pat) == 0;
 }
 
+/// A page's footnote area is a rule of the kind of a margin rule, and css-gcpm-3 limits its properties nowhere, as css-page-3 does those of a margin box.
+const char * css_atrule_margin_block(const char * name, size_t len) {
+  static const char area[] = "footnote";
+  size_t i = 0;
+  while (i < len && i < sizeof area - 1 && (name[i] | 0x20) == area[i]) {
+    i++;
+  }
+  return i == len && len == sizeof area - 1 ? area : "page-margin";
+}
+
 /// Whether a block of the at-rule takes a declaration of the property (the generated allow / ignore / keep rows).
 bool css_atrule_property_taken(const char * atrule, const char * name, size_t len) {
   bool has_allow = false, allowed = false, ignored = false, kept = false;
@@ -1604,11 +1614,11 @@ static bool read_block(ctx * c, const GMARK_CSS_Rule * rule, block_mode mode, co
         break;
       case BLOCK_PROPERTIES:
       case BLOCK_KEYFRAME: {
-        if (c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN && css_ascii_ieq(&d->name, "page-margin-safety")) {
+        if (c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN && css_ascii_ieq(&d->name, "page-margin-safety") && strcmp(css_atrule_margin_block(c->a->name, c->a->name_len), "page-margin") == 0) {
           /* the one descriptor of a margin at-rule: the "For" field of its definition "should also include the at-rules @top-left-corner, @top-left" and the others */
           ok = read_descriptor(c, "page", d, true);
         }
-        else if (!css_atrule_property_taken(mode == BLOCK_KEYFRAME ? "keyframes" : (c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN ? "page-margin" : at_name), d->name.data, d->name.length)) {
+        else if (!css_atrule_property_taken(mode == BLOCK_KEYFRAME ? "keyframes" : (c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN ? css_atrule_margin_block(c->a->name, c->a->name_len) : at_name), d->name.data, d->name.length)) {
           ok = diag(c, GMARK_CSS_ATRULE_DIAG_NOT_ALLOWED, d->span, mode == BLOCK_KEYFRAME ? "Animations 1, 3.1: the animation properties are ignored in a keyframe" :
                                                                    c->a->kind == GMARK_CSS_ATRULE_PAGE_MARGIN ? "Paged Media 3, 4.3: the margin at-rules can only contain page-margin properties (Appendix A)" :
                                                                    "Anchor Positioning 1, 6.4: @position-try only accepts the accepted @position-try properties");

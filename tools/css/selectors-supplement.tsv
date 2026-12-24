@@ -157,6 +157,8 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 ::field-component	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::field-content	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::field-separator	element	none	-	user	-	-	-	element	pseudo	implemented	
+::footnote-call	element	none	-	user	-	-	-	element	pseudo	implemented	css-gcpm-3, "The footnote-call pseudo-element" (extra: the pinned data does not list it)
+::footnote-marker	element	none	-	user	-	-	-	element	pseudo	implemented	css-gcpm-3, "The footnote-marker pseudo-element" (extra: the pinned data does not list it)
 ::grammar-error	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::highlight()	element	name-or-star	-	user	-	-	-	element	pseudo	implemented	
 ::interest-button	element	none	-	user	-	-	-	element	pseudo	implemented	

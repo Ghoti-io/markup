@@ -166,6 +166,8 @@ static const SelectorProbe selector_probes[] = {
   {"::first-letter", "::first-letter", "::first-letter", 0, 0, 1},
   {":first-line", ":first-line", "::first-line", 0, 0, 1},
   {"::first-line", "::first-line", "::first-line", 0, 0, 1},
+  {"::footnote-call", "::footnote-call", "::footnote-call", 0, 0, 1},
+  {"::footnote-marker", "::footnote-marker", "::footnote-marker", 0, 0, 1},
   {"::grammar-error", "::grammar-error", "::grammar-error", 0, 0, 1},
   {"::highlight()", "::highlight(x)", "::highlight(x)", 0, 0, 1},
   {"::interest-button", "::interest-button", "::interest-button", 0, 0, 1},
