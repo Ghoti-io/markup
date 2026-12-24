@@ -2059,10 +2059,12 @@ static int span_cmp(span x, span y) {
   return x.n < y.n ? -1 : (x.n > y.n ? 1 : 0);
 }
 
-/// font-variation-settings: Fonts 4 gives the computed value as "the keyword normal or a list, each item a string paired with a number" and is silent on the order of the
+/// font-variation-settings and font-feature-settings: of the first Fonts 4 gives the computed value as "the keyword normal or a list, each item a string paired with a number" and is silent on the order of the
 /// items and on a tag written twice. Both pinned browsers write the items in ascending order of their tags and keep the last of a repeated tag
-/// (tools/conformance/css_browser_answers.jsonl, cases fontvar.*), so this does too. `*changed` is set when the text differs.
-static void rewrite_variation_settings(sb * out, span text) {
+/// (tools/conformance/css_browser_answers.jsonl, cases fontvar.*), so this does too. Of font-feature-settings Fonts 4
+/// says that its computed value "is a map, so any duplicates in the specified value must not be preserved", and no order; both browsers write it the same way.
+/// `*changed` is set when the text differs.
+static void rewrite_settings(sb * out, span text) {
   spv parts = {out->a, NULL, 0, 0, false};
   split_top(&parts, text, ',');
   if (parts.fail || parts.n < 2) {
@@ -2400,7 +2402,7 @@ static bool rewrite_value(sb * out, span text, shape_prop prop, bool * changed) 
   if (prop == SHAPE_PROP_SETTINGS || prop == SHAPE_PROP_AREAS || prop == SHAPE_PROP_ROTATE || prop == SHAPE_PROP_CORNER || prop == SHAPE_PROP_POSITION_AREA) {
     sb w = {out->a, NULL, 0, 0, false};
     if (prop == SHAPE_PROP_SETTINGS) {
-      rewrite_variation_settings(&w, text);
+      rewrite_settings(&w, text);
     }
     else if (prop == SHAPE_PROP_AREAS) {
       rewrite_areas(&w, text);
@@ -2752,7 +2754,8 @@ GMARK_CSS_Status css_algo_shape(css_state * st, GMARK_CSS_Property_Id id, const 
            (m->name_length == 26 && memcmp(m->name, "transition-timing-function", 26) == 0)) {
     prop = SHAPE_PROP_EASING;
   }
-  else if (m->name_length == 23 && memcmp(m->name, "font-variation-settings", 23) == 0) {
+  else if ((m->name_length == 23 && memcmp(m->name, "font-variation-settings", 23) == 0) ||
+           (m->name_length == 21 && memcmp(m->name, "font-feature-settings", 21) == 0)) {
     prop = SHAPE_PROP_SETTINGS;
   }
   else if (m->name_length == 19 && memcmp(m->name, "grid-template-areas", 19) == 0) {

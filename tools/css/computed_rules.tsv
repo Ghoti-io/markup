@@ -74,6 +74,7 @@ font-palette	algorithm	SHAPE	exact	-	draft:https://drafts.csswg.org/css-values-5
 font-size	algorithm	FONT_SIZE	exact	-	an absolute length
 font-size-adjust	algorithm	FONT_SIZE_ADJUST	exact	-	the keyword none, or a pair of a metric keyword and a <number>
 font-style	algorithm	FONT_STYLE	exact	-	the keyword specified, plus angle in degrees if specified
+font-feature-settings	algorithm	SHAPE	exact	-	as specified
 font-variation-settings	algorithm	SHAPE	exact	-	the keyword normal or a list, each item a string paired with a number
 font-weight	algorithm	FONT_WEIGHT	exact	-	a number, see below
 font-width	algorithm	FONT_WIDTH	exact	-	a percentage, see below

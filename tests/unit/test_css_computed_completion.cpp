@@ -653,6 +653,14 @@ TEST(CssComputedCompletionFontTags, AFeatureOrAxisTagIsFourPrintableAsciiCharact
   EXPECT_EQ(root_computed("font-feature-settings: \"ligat\" 1", "font-feature-settings"), "normal");
 }
 
+/* Fonts 4, 6.12: the computed value "is a map, so any duplicates in the specified value must not be preserved", and the last of a tag counts. It names no order: both
+   Chromium and Firefox write the tags in ascending order. */
+TEST(CssComputedCompletionFontTags, AFeatureIsThereOnceAndInTheOrderOfTheTags) {
+  EXPECT_EQ(root_computed("font-feature-settings: \"tnum\", \"hist\"", "font-feature-settings"), "\"hist\", \"tnum\"");
+  EXPECT_EQ(root_computed("font-feature-settings: \"smcp\", \"dlig\" 2, \"smcp\" 0", "font-feature-settings"), "\"dlig\" 2, \"smcp\" 0");
+  EXPECT_EQ(root_computed("font-feature-settings: \"aaaa\", \"ZZZZ\", \"Aaaa\"", "font-feature-settings"), "\"Aaaa\", \"ZZZZ\", \"aaaa\"");
+}
+
 /* Color Adjust 1, 2.2: "normal | [ light | dark | <custom-ident> ]+ && only?" and "The normal, light, dark, and only keywords are not valid <custom-ident>s in this property." */
 TEST(CssComputedCompletionColorScheme, TheKeywordsAreNotSchemeNames) {
   EXPECT_EQ(root_computed("color-scheme: light dark only", "color-scheme"), "light dark only");

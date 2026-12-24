@@ -401,7 +401,7 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {1, 0, 0, 0, 0, 0, 0}, /* flow-into */
   {4, 0, 8, 0, 0, 0, 0}, /* font */
   {1, 0, 0, 3, 5, 5, 6}, /* font-family */
-  {1, 0, 0, 1, 0, 0, 0}, /* font-feature-settings */
+  {3, 41, 0, 1, 0, 0, 0}, /* font-feature-settings */
   {1, 0, 0, 1, 0, 0, 0}, /* font-kerning */
   {1, 0, 0, 1, 0, 0, 0}, /* font-language-override */
   {1, 0, 0, 1, 0, 0, 0}, /* font-optical-sizing */
