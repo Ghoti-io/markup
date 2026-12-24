@@ -72,7 +72,8 @@ static const css_fn_type TYPES[] = {
       "[ <filter-function> | <url> ]+"},
   {"filter-function", GMARK_CSS_REF_TYPE,
       "<blur()> | <brightness()> | <contrast()> | <drop-shadow()> | <grayscale()> | <hue-rotate()> | <invert()> | <opacity()> | <sepia()> | <saturate()>"},
-  /* 6.1: "Negative values are not allowed" for each amount but the angle and the lengths of a shadow; the grammars there write no range */
+  /* 6.1: "Negative values are not allowed" for each amount but the angle, and the deviation of a shadow is read as
+     the blur radius of `box-shadow`, whose range is [0,∞]; the grammars there write no range */
   {"blur()", GMARK_CSS_REF_TYPE,
       "blur( <length [0,∞]>? )"},
   {"brightness()", GMARK_CSS_REF_TYPE,
@@ -80,7 +81,7 @@ static const css_fn_type TYPES[] = {
   {"contrast()", GMARK_CSS_REF_TYPE,
       "contrast( [ <number [0,∞]> | <percentage [0,∞]> ]? )"},
   {"drop-shadow()", GMARK_CSS_REF_TYPE,
-      "drop-shadow( [ <color>? && <length>{2,3} ] )"},
+      "drop-shadow( [ <color>? && [ <length>{2} <length [0,∞]>? ] ] )"},
   {"grayscale()", GMARK_CSS_REF_TYPE,
       "grayscale( [ <number [0,∞]> | <percentage [0,∞]> ]? )"},
   {"hue-rotate()", GMARK_CSS_REF_TYPE,
