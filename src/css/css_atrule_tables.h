@@ -133,7 +133,7 @@ typedef struct {
   const char * pattern;
 } css_atrule_property_rule;
 
-#define CSS_ATRULE_PROPERTY_RULE_COUNT 329
+#define CSS_ATRULE_PROPERTY_RULE_COUNT 347
 static const css_atrule_property_rule css_atrule_property_rules[CSS_ATRULE_PROPERTY_RULE_COUNT] = {
   {"position-try", 0, "top"},
   {"position-try", 0, "right"},
@@ -464,6 +464,24 @@ static const css_atrule_property_rule css_atrule_property_rules[CSS_ATRULE_PROPE
   {"page", 0, "z-index"},
   {"page", 0, "unicode-bidi"},
   {"page", 0, "content"},
+  {"page", 0, "border-radius"},
+  {"page", 0, "border-top-left-radius"},
+  {"page", 0, "border-top-right-radius"},
+  {"page", 0, "border-bottom-left-radius"},
+  {"page", 0, "border-bottom-right-radius"},
+  {"page", 0, "border-start-start-radius"},
+  {"page", 0, "border-start-end-radius"},
+  {"page", 0, "border-end-start-radius"},
+  {"page", 0, "border-end-end-radius"},
+  {"page", 0, "corner-shape"},
+  {"page", 0, "background-size"},
+  {"page", 0, "background-origin"},
+  {"page", 0, "background-clip"},
+  {"page", 0, "background-blend-mode"},
+  {"page", 0, "background-position-x"},
+  {"page", 0, "background-position-y"},
+  {"page", 0, "outline-offset"},
+  {"page-margin", 0, "outline-offset"},
 };
 
 /* the predefined counter style names, sorted: ASCII lowercased on parse wherever they are used as counter styles */

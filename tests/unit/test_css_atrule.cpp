@@ -512,7 +512,7 @@ TEST(CssAtrule, PageKeepsAnImportantDescriptorAndOnlyTheMarginRulesOfItsGrammar)
   Parsed b("@page { @foo { } margin: 1in }");
   EXPECT_EQ(b.css(), "@page { margin: 1in; }");
   // Logical 1: `margin-block-start` applies to "Same as margin-top", and so to a page and to its margin boxes. What CSS 2.1 does not have is undefined there: `writing-mode` applies, `opacity` does not.
-  Parsed l("@page { margin-block-start: 1in; padding-inline: 2px; border-block-end: 1px solid red; inline-size: 9in; writing-mode: vertical-rl; opacity: 0; "
+  Parsed l("@page { margin-block-start: 1in; padding-inline: 2px; border-block-end: 1px solid red; inline-size: 9in; writing-mode: vertical-rl; outline-offset: 7px; opacity: 0; "
            "@top-left { margin-inline-end: 3px; max-block-size: 4px; border-radius: 5px; opacity: 0; float: left } }");
   EXPECT_NE(l.css().find("margin-block-start: 1in"), std::string::npos) << l.css();
   EXPECT_NE(l.css().find("padding-inline: 2px"), std::string::npos) << l.css();
@@ -521,6 +521,7 @@ TEST(CssAtrule, PageKeepsAnImportantDescriptorAndOnlyTheMarginRulesOfItsGrammar)
   EXPECT_NE(l.css().find("margin-inline-end: 3px"), std::string::npos) << l.css();
   EXPECT_NE(l.css().find("max-block-size: 4px"), std::string::npos) << l.css();
   EXPECT_NE(l.css().find("writing-mode: vertical-rl"), std::string::npos) << l.css();
+  EXPECT_NE(l.css().find("outline-offset: 7px"), std::string::npos) << l.css();
   EXPECT_NE(l.css().find("border-radius: 5px"), std::string::npos) << l.css();
   EXPECT_EQ(l.css().find("opacity"), std::string::npos) << l.css();
   EXPECT_EQ(l.css().find("float"), std::string::npos) << l.css();
