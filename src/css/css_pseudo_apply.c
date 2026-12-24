@@ -30,8 +30,11 @@
  * and the inline layout properties that apply to inline elements; "User agents may apply other properties as well except for the following excluded properties: writing-mode,
  * direction, text-orientation". The text lets a user agent apply others, so a property it does not list is denied only where Chromium and Firefox both leave it unapplied
  * (tools/conformance/css_pseudo_answers.jsonl, recorded by tools/oracle/css_pseudo_record.py): display, the positioning and box properties, margin, padding and border, transforms,
- * transitions and animations, the layout of the flex, grid, multi-column and table models, lists, and the rest of the list below. The typesetting properties stay applied where the
- * browsers leave them (white-space, word-break, hyphens, tab-size, line-break, overflow-wrap, text-emphasis): the served text lists them.
+ * transitions and animations, the layout of the flex, grid, multi-column and table models, lists, and the rest of the list below. Where both browsers leave a typesetting
+ * property of CSS Text or an emphasis property unapplied (white-space, text-wrap, word-break, hyphens, tab-size, line-break, overflow-wrap, text-emphasis, ruby-align), so does this
+ * library, on ::first-line and ::first-letter, although the text lists them: web-platform-tests asks it of word-break (first-line-allowed-properties.html, first-letter-allowed-properties.html). A
+ * property one of the browsers applies or does not know (hyphenate-character, text-autospace, text-justify, text-spacing-trim, text-emphasis-skip) stays as the text has it, and so does a
+ * property of a marker, except text-autospace and ruby-align, which neither browser applies to one. A shorthand and `all` set only the longhands that apply (css_cascade.c), as in both browsers.
  *
  * ::first-letter ("Styling the First-Letter Pseudo-elements"): the same families, "margin and padding properties" and "border properties and box-shadow"; float is applied by both
  * browsers. The positioning, size, transform, transition, animation and layout-model properties are denied.
@@ -81,7 +84,7 @@ typedef struct {
   unsigned kinds;    /* the pseudo-elements it is denied for */
 } deny_row;
 
-/* The rows are the properties both browsers leave unapplied (css_pseudo_answers.jsonl) and that the served text does not list, grouped by what they are. */
+/* The rows are the properties both browsers leave unapplied (css_pseudo_answers.jsonl), grouped by what they are. */
 static const deny_row DENY[] = {
   /* the box: display, positioning, size, margin, padding, border, outline, overflow */
   {"display", false, FL | LT | MK | PH},
@@ -136,6 +139,19 @@ static const deny_row DENY[] = {
   /* what a pseudo-element's text does not take */
   {"text-align", true, FL | LT | MK},
   {"text-indent", false, FL | LT | MK | PH},
+  {"white-space-collapse", false, FL | LT},
+  {"text-wrap-mode", false, FL | LT},
+  {"text-wrap-style", false, FL | LT},
+  {"tab-size", false, FL | LT},
+  {"hyphens", false, FL | LT},
+  {"line-break", false, FL | LT},
+  {"overflow-wrap", false, FL | LT},
+  {"word-break", false, FL | LT},
+  {"text-autospace", false, MK},
+  {"text-emphasis-style", false, FL | LT},
+  {"text-emphasis-color", false, FL | LT},
+  {"text-emphasis-position", false, FL | LT},
+  {"ruby-align", false, FL | LT | MK},
   {"cursor", false, FL | LT | PH},
   {"quotes", false, FL | LT | PH},
   {"content", false, FL | LT},   /* css-content: "tree-abiding pseudo-elements", and ::placeholder is one; Chromium applies it, Firefox does not, the draft decides */
@@ -191,14 +207,14 @@ static bool starts(const char * name, size_t n, const char * p) {
   return n >= pl && memcmp(name, p, pl) == 0;
 }
 
-/* a name a prefix row reaches that the served text puts among the applied properties */
+/* a name a prefix row reaches that applies all the same */
 static bool exempt(const char * name, size_t n) {
   if (n == 24 && memcmp(name, "text-decoration-skip-ink", 24) == 0) {
     /* inherited and about text, so "Inheritable properties that apply to text can be set on the ::marker pseudo-element" (CSS Lists 3): Chromium applies it, Firefox leaves it; the served
        text decides. The "text-decoration" row of ::marker is for the properties that are not inherited. */
     return true;
   }
-  return n == 13 && memcmp(name, "overflow-wrap", 13) == 0;   /* a typesetting property of CSS Text, which the "overflow" row reaches by its prefix */
+  return n == 13 && memcmp(name, "overflow-wrap", 13) == 0;   /* a typesetting property of CSS Text, which the "overflow" row reaches by its prefix; it has a row of its own */
 }
 
 /* what a marker box applies whether or not it is inherited: the list of CSS Lists 3, and the properties whose own "Applies to" names every pseudo-element (Lists 3 expects that "future
@@ -272,7 +288,7 @@ bool css_pseudo_applies(unsigned pseudo, const GMARK_CSS_Property_Info * info, b
     }
     const size_t rl = strlen(r->name);
     if (r->prefix ? starts(name, n, r->name) : (n == rl && memcmp(name, r->name, rl) == 0)) {
-      if (exempt(name, n)) {
+      if (r->prefix && exempt(name, n)) {
         continue;
       }
       return false;

@@ -31,6 +31,9 @@ text-justify	none
 text-align	center
 text-indent	20px
 text-wrap-mode	nowrap
+text-wrap-style	balance
+text-autospace	ideograph-alpha
+ruby-align	center
 hyphens	none
 line-break	anywhere
 overflow-wrap	anywhere

@@ -32,6 +32,7 @@
 
 #include <ghoti.io/cutil/atomic.h>
 
+#include "css_cascade_internal.h"
 #include "css_cq_unit.h"
 #include "css_container_internal.h"
 #include "css_container_reads.h"
@@ -1606,6 +1607,8 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
     const GMARK_CSS_Compound * pc = &w.request->compounds[0];
     asked = css_pe_effective(&pc->simples[pc->simple_count - 1]);
   }
+  set->pseudo = asked;
+  set->marker_inside = marker_inside;
   const bool of_box = css_fragment_requested(pseudo) != 0;
   for (size_t i = 0; i < w.nhits && st == GMARK_CSS_OK; i++) {
     if (i > 0 && w.hits[i].number == w.hits[i - 1].number && w.hits[i].run == w.hits[i - 1].run) {

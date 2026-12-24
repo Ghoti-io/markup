@@ -818,3 +818,5 @@ no-rule-answer-of-a-state-gone-kept	cssom_computed.c	d->bit && ask->epoch == cs-
 no-rule-answer-never-kept	cssom_computed.c	        r->pseudo_asked |= d->bit;	        r->pseudo_asked |= 0;	pseudodeclared
 no-rule-answer-without-transitions	cssom_computed.c	    found = set != NULL;	    found = false;	pseudodeclared
 no-rule-answer-first-line-is-first-letter	cssom_computed.c	      return (uint8_t)(1u << i);	      return (uint8_t)(1u << (i > 2 ? 2 : i));	pseudodeclared
+shorthand-sets-what-does-not-apply	css_cascade.c	    if (!longhand_applies(set, lh.property)) {	    if (0) {	computed
+all-sets-what-does-not-apply	css_cascade.c	unit != st->bidi && longhand_applies(st->run.set, unit)	unit != st->bidi	computed

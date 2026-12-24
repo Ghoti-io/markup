@@ -30,6 +30,7 @@
 #include <string.h>
 
 #include "css_cascade_internal.h"
+#include "css_pseudo_apply.h"
 #include "css_shorthand_internal.h"
 
 #define DEFAULT_MAX_CANDIDATES ((size_t)1 << 20)
@@ -516,6 +517,13 @@ static bool is_wide_outcome(GMARK_CSS_Property_Outcome o) {
   return o == GMARK_CSS_PROP_RESULT_VALID || o == GMARK_CSS_PROP_RESULT_WIDE || o == GMARK_CSS_PROP_RESULT_PENDING;
 }
 
+/// Whether a longhand applies to the pseudo-element the candidates are of. A declaration of one that does not is left out where the rules are matched; here are the longhands a declaration of
+/// something else brings: a shorthand, and `all`.
+static bool longhand_applies(const GMARK_CSS_Candidates * set, GMARK_CSS_Property_Id property) {
+  GMARK_CSS_Property_Info info;
+  return !set->pseudo || !gmark_css_registry_property_info(set->registry, property, &info) || css_pseudo_applies(set->pseudo, &info, set->marker_inside);
+}
+
 GMARK_CSS_Status gmark_css_candidates_add(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const GMARK_CSS_Property_Value * value,
     GMARK_CSS_Cascade_Result * result) {
   result_clear(result);
@@ -583,6 +591,9 @@ GMARK_CSS_Status gmark_css_candidates_add(GMARK_CSS_Candidates * set, const GMAR
   for (size_t i = 0; i < n; i++) {
     GMARK_CSS_Longhand lh;
     gmark_css_longhand_list_at(list, i, &lh);
+    if (!longhand_applies(set, lh.property)) {
+      continue;
+    }
     push(set, &base, CAND_PROPERTY, lh.property, value->property, lh.outcome, lh.wide, lh.set, 0, 0, group);
   }
   set->next_group++;
@@ -1041,7 +1052,7 @@ static uint32_t unit_of(state * st, GMARK_CSS_Property_Id p) {
 }
 
 static bool all_applies(const state * st, uint32_t unit) {
-  return unit != st->dir && unit != st->bidi;
+  return unit != st->dir && unit != st->bidi && longhand_applies(st->run.set, unit);
 }
 
 /// Whether property `p` is a unit `all` can win: a longhand that is its own slot.

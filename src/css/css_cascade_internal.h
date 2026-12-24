@@ -132,6 +132,8 @@ struct GMARK_CSS_Candidates {
   uint32_t next_group;
   size_t work;                               ///< Probes of the table of contexts, for the quadratic suite.
   GMARK_CSS_Property_Id all_id, custom_id;
+  unsigned pseudo;                           ///< The pseudo-element whose properties are limited (css_pseudo_apply.h), else 0: `all` and a shorthand set only the longhands that apply to it.
+  bool marker_inside;                        ///< With `pseudo` the marker: its box is inside.
   GCU_Atomic_Int refs;
   GCU_Atomic_Int sealed;
 };

@@ -272,7 +272,7 @@ def main():
         expect('served-line-removed', 'DISAGREE: %s %s' % key, check(rows, lib, less, drafts))
     # a served line that quotes what the draft does not say
     wrong = dict(served)
-    wrong[('::first-line', 'word-break')] = 'css-pseudo-4: "a sentence that the draft of pseudo-elements does not contain anywhere"'
+    wrong[('::first-line', 'dominant-baseline')] = 'css-pseudo-4: "a sentence that the draft of pseudo-elements does not contain anywhere"'
     expect('quote-not-in-draft', 'does not say it', check(rows, lib, wrong, drafts_for(wrong)))
     # a served line for a property the browsers and the library agree on
     agree = dict(served)

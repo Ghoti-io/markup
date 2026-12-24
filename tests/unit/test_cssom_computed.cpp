@@ -284,7 +284,7 @@ TEST(CssomComputed, TheContentOfTheMarkerOfWhatIsNotAListItemComputesToNone) {
    A declaration of a property that does not apply takes no part in the cascade of the pseudo-element: both browsers answer the inherited or initial value (css_pseudo_answers.jsonl). */
 TEST(CssomComputed, APropertyThatDoesNotApplyToAPseudoElementIsLeftOutOfItsCascade) {
   Cs m("<!DOCTYPE html><html><head><style>"
-       "p::first-line, p::first-letter, li::marker, p::before { position: absolute; margin-left: 10px; color: rgb(10, 20, 30); transition: transform 1s; word-break: break-all; float: right; display: inline-block;"
+       "p::first-line, p::first-letter, li::marker, p::before { position: absolute; margin-left: 10px; color: rgb(10, 20, 30); transition: transform 1s; word-break: break-all; overflow-wrap: anywhere; white-space: pre; tab-size: 2; text-emphasis: dot; letter-spacing: 3px; float: right; display: inline-block;"
        " text-decoration-line: underline; text-decoration-skip-ink: none; list-style-type: square; direction: rtl; cursor: move; border-top-style: dashed; }"
        "</style></head><body><p id=a>x</p><ul><li id=b>y</li></ul></body></html>");
   auto read = [&](const char * element, const char * pseudo, const char * property) {
@@ -305,7 +305,30 @@ TEST(CssomComputed, APropertyThatDoesNotApplyToAPseudoElementIsLeftOutOfItsCasca
   EXPECT_EQ(read("#a", "::first-line", "border-top-style"), "none");
   EXPECT_EQ(read("#a", "::first-line", "transition-property"), "all") << "no transition applies to ::first-line";
   EXPECT_EQ(read("#b", "::marker", "transition-property"), "transform") << "all animation and transition properties apply to ::marker";
-  EXPECT_EQ(read("#a", "::first-line", "word-break"), "break-all") << "a typesetting property of CSS Text is listed, so it stays applied";
+  for (const char * pe : {"::first-line", "::first-letter"}) {
+    EXPECT_EQ(read("#a", pe, "word-break"), "normal") << "the text lists the typesetting properties; both browsers and the tests leave this one unapplied";
+    EXPECT_EQ(read("#a", pe, "overflow-wrap"), "normal");
+    EXPECT_EQ(read("#a", pe, "white-space-collapse"), "collapse");
+    EXPECT_EQ(read("#a", pe, "tab-size"), "8");
+    EXPECT_EQ(read("#a", pe, "text-emphasis-style"), "none");
+    EXPECT_EQ(read("#a", pe, "letter-spacing"), "3px") << "a typesetting property that both apply";
+  }
+  /* nor does `all` or a shorthand reach a property that does not apply: both browsers keep the inherited value */
+  Cs w("<!DOCTYPE html><html><head><style>"
+       "p, li { cursor: move; word-break: break-all; letter-spacing: 2px; text-align: right; list-style-position: outside; }"
+       "p::first-line, li::marker { all: initial; }"
+       "</style></head><body><p id=a>x</p><ul><li id=b>y</li></ul></body></html>");
+  auto all = [&](const char * element, const char * pseudo, const char * property) {
+    Decl d = w.computed(element, pseudo);
+    return get(d.d, property);
+  };
+  EXPECT_EQ(all("#a", "::first-line", "letter-spacing"), "normal") << "the control: all sets what applies";
+  EXPECT_EQ(all("#a", "::first-line", "cursor"), "move");
+  EXPECT_EQ(all("#a", "::first-line", "word-break"), "break-all");
+  EXPECT_EQ(all("#a", "::first-line", "text-align"), "right");
+  EXPECT_EQ(all("#b", "::marker", "word-break"), "normal") << "which applies to a marker";
+  EXPECT_EQ(read("#b", "::marker", "word-break"), "break-all") << "which a marker takes";
+  EXPECT_EQ(read("#b", "::marker", "overflow-wrap"), "anywhere");
   EXPECT_EQ(read("#a", "::first-line", "direction"), "ltr") << "the excluded properties";
   EXPECT_EQ(read("#b", "::marker", "direction"), "rtl") << "direction is listed for ::marker";
   EXPECT_EQ(read("#a", "::first-letter", "float"), "right") << "float applies to ::first-letter";
