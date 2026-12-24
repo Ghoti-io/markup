@@ -87,6 +87,16 @@ TEST(CssomDeclRead, AShorthandWhoseLonghandsDifferInImportanceIsEmpty) {
   EXPECT_EQ(priority(d.d, "margin-right"), "");
 }
 
+// The initial position written with its origin keywords, `left 0% top 0%`, is left out of `background` as `0% 0%` is: leaving it out changes nothing.
+TEST(CssomDeclRead, TheBackgroundShorthandLeavesOutAnInitialPositionWrittenWithItsEdges) {
+  Doc doc;
+  Decl d(doc);
+  ASSERT_EQ(set_text(d.d, "background: red; background-position-x: left 0%; background-position-y: top 0%").st, GMARK_CSS_OK);
+  EXPECT_EQ(get(d.d, "background"), "red");
+  ASSERT_EQ(set_text(d.d, "background: url(x.png), red; background-position-x: left 0%, left 0%; background-position-y: top 0%, top 0%").st, GMARK_CSS_OK);
+  EXPECT_EQ(get(d.d, "background"), "url(\"x.png\"), red");
+}
+
 // "getPropertyPriority(property): ... If property is a shorthand property, if all of the CSS declarations that it maps to have their important flag set, return "important"."
 TEST(CssomDeclRead, GetPropertyPriority) {
   Doc doc;
