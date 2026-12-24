@@ -37,6 +37,7 @@
 #include "css_color_compute.h"
 #include "css_compute_internal.h"
 #include "css_internal.h"
+#include "css_shorthand_internal.h"
 #include "cssom_computed_internal.h"
 #include "cssom_resolved_tables.h"
 
@@ -1170,6 +1171,9 @@ GMARK_CSS_Status css_resolved_build(const css_resolve_in * in, const GMARK_CSS_C
     bo.max_declarations = core->config.max_declarations;
     bo.max_output_bytes = core->config.max_output_bytes;
     st = gmark_css_block_new(reg, &bo, &block);
+    if (st == GMARK_CSS_OK) {
+      st = css_block_room(block, in->cs->nlonghands);
+    }
   }
   /* the supported longhands: those that have a computed value */
   for (size_t i = 0; st == GMARK_CSS_OK && i < in->cs->nlonghands; i++) {

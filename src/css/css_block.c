@@ -287,6 +287,18 @@ static GMARK_CSS_Status block_reserve(GMARK_CSS_Declaration_Block * b, size_t mo
   return GMARK_CSS_OK;
 }
 
+GMARK_CSS_Status css_block_room(GMARK_CSS_Declaration_Block * b, size_t n) {
+  if (b->cap || !n || n > b->options.max_declarations) {
+    return GMARK_CSS_OK;   /* a block over its limit is refused where it passes it */
+  }
+  b->items = gmark_allocator_malloc(&b->alloc, n * sizeof *b->items);
+  if (!b->items) {
+    return GMARK_CSS_E_OOM;
+  }
+  b->cap = n;
+  return GMARK_CSS_OK;
+}
+
 /// A slot that was just filled by an append (count already advanced): count it, and name it in the index when there is one. block_reserve() made room for both.
 static void block_appended(GMARK_CSS_Declaration_Block * b) {
   b->live++;

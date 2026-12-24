@@ -30,6 +30,7 @@
 
 #include <gtest/gtest.h>
 
+#include "../css_values_test_support.h"
 #include "../cssom_computed_test_support.h"
 
 using namespace cc;
@@ -3063,4 +3064,30 @@ TEST(CssomPositionRecord, EveryAllocationCanFail) {
     }
   }
   EXPECT_TRUE(fa.live.empty());
+}
+
+/* The values an object of getComputedStyle() makes for itself (the used values; the others are the style's) are each a set with an arena, and the first block of an arena has to be of the size of a value: a
+   page makes these objects by the hundred. With the default block of an arena, 16 KB, one object was
+   more than 400 KB. The declarations are an array made at its size, not one that doubled past it. */
+TEST(CssomComputed, AComputedDeclarationHoldsLittleOfItsOwn) {
+  std::string large = "<!DOCTYPE html><html><head><style>p{color:red;border:1px solid} .y{margin:1px 2px;background:blue}</style></head><body>";
+  for (int i = 0; i < 300; i++) {
+    large += "<div class=y><p>x</p></div>";
+  }
+  large += "<p id=a>x</p></body></html>";
+  for (const std::string & html : {std::string("<!DOCTYPE html><html><head><style>p{color:red}</style></head><body><p id=a>x</p></body></html>"), large}) {
+    gv::CountingAllocator counted;
+    {
+      Cs m(html, nullptr, &counted.alloc);
+      Decl first = m.computed("#a");
+      EXPECT_EQ(get(first.d, "color"), "rgb(255, 0, 0)");   /* the style of the element and what the document keeps are made */
+      const size_t before = counted.current;
+      Decl second = m.computed("#a");
+      EXPECT_EQ(get(second.d, "color"), "rgb(255, 0, 0)");
+      const size_t own = counted.current - before;
+      EXPECT_GT(own, 1000u);
+      EXPECT_LT(own, 80000u);
+    }
+    EXPECT_TRUE(counted.live.empty());
+  }
 }

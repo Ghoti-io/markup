@@ -244,6 +244,10 @@ size_t gmark_css_value_set_count(const GMARK_CSS_Value_Set * set) {
   return set ? set->count : 0;
 }
 
+/* The first block of a set's arena, for a value and its text: most sets are one keyword, length or color, and a computed style and its resolved values are hundreds of them. The blocks
+   double from there. */
+#define SET_FIRST ((size_t)512)
+
 GMARK_CSS_Value_Set * css_vset_new(const GMARK_Allocator * alloc) {
   GMARK_CSS_Value_Set * set = gmark_allocator_malloc(alloc, sizeof *set);
   if (!set) {
@@ -252,6 +256,7 @@ GMARK_CSS_Value_Set * css_vset_new(const GMARK_Allocator * alloc) {
   memset(set, 0, sizeof *set);
   set->alloc = *alloc;
   css_arena_init(&set->arena, &set->alloc);
+  set->arena.first = SET_FIRST;
   gcu_atomic_int_init(&set->refs, 1);
   css_digest_cache_init(&set->digest);
   return set;

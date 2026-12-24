@@ -136,6 +136,9 @@ struct GMARK_CSS_Declaration_Block {
 /// The properties and custom names a shorthand sets (its longhands and the properties it resets, nested shorthands followed); false when there are more than `cap`.
 /// Squeeze out the slots that removals left dead (the order of the rest is kept). Nothing is allocated.
 void css_block_compact(GMARK_CSS_Declaration_Block * block);
+
+/// Make room in a new, empty block for exactly @p n declarations, for a caller that knows how many come: growing by doubling holds up to twice as many.
+GMARK_CSS_Status css_block_room(GMARK_CSS_Declaration_Block * block, size_t n);
 /// The block's cssText into a buffer (css_shorthand_serialize.c).
 GMARK_CSS_Status css_block_text(const GMARK_CSS_Declaration_Block * block, tbuf * out);
 /// css_block_text() that also notes the longhands it writes with no value (css_pending.h). `list` may be NULL.
