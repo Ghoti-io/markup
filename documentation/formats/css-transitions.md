@@ -68,7 +68,9 @@ in seconds, the *interval start* `max(min(-start delay, active duration), 0)` fo
 is queued as it happens (a style change event that cancels, replaces or reverses a transition; `gmark_css_transition_set_cancel_all()` for an element that is no longer being rendered) and the next frame
 reports it as a `transitioncancel` whose `elapsedTime` is "the active time of the animation at the moment it was canceled calculated using a fill mode of both" (clamped to the transition's active
 interval, so 0 in the delay phase). A transition that was cancelled before any frame saw it reports nothing (idle to idle), and one that completes in a style change event before any frame saw it reports its
-`transitionrun`, `transitionstart` and `transitionend` at the next. The events of one frame are in the order Web Animations 1 gives ("update animations and send events"): a stable sort by the **scheduled event time**
+`transitionrun`, `transitionstart` and `transitionend` at the next. A transition that script cancels and plays again between two frames is in the same phase in both, and the text would report nothing;
+both browsers report the `transitioncancel` (at the time of the first `cancel()`) and then the events of a start from idle, and so does the library, all at the time of the frame. A CSS animation does the
+same with `animationcancel` and `animationstart`. The events of one frame are in the order Web Animations 1 gives ("update animations and send events"): a stable sort by the **scheduled event time**
 (`GMARK_CSS_Transition_Event::scheduled_time_ms`, on the clock of the transitions' times: `transitionrun` when the style change event happened, `transitionstart` when the delay ends and not before the event,
 `transitionend` at the end of the effect, `transitioncancel` at the moment of the cancellation), and between equal times the composite order of the transitions: by transition generation (the number of the
 style change event that started it, for the set), then by the codepoints of the expanded transition property name (`GMARK_CSS_Transition_Event::property_name`: the longhand's name, or the custom property's),

@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../animation/animation_internal.h"
 #include "css_anim_internal.h"
 #include "css_compute_internal.h"
 #include "css_creg.h"
@@ -1709,7 +1710,7 @@ GMARK_CSS_Status gmark_css_transition_events_reserve(GMARK_CSS_Transition_Events
 void gmark_css_transition_set_frame_bound(const GMARK_CSS_Transition_Set * set, size_t * events, size_t * name_bytes) {
   size_t ne = 0, nb = 0;
   if (set) {
-    ne = 3 * (set->nrun + set->ngone);
+    ne = 4 * set->nrun + 3 * set->ngone;   /* a transition that script cancelled and played again has its cancel ahead of the three */
     for (size_t i = 0; i < set->nrun; i++) {
       nb += set->run[i].lpn;
     }
@@ -1921,8 +1922,8 @@ static GMARK_CSS_Status set_frame(GMARK_CSS_Transition_Set * set, double time_ms
   }
   /* nothing below can fail, so the set is only changed by a frame that is reported whole */
   const size_t first = events->n;
-  GMARK_CSS_Transition_Event_Type type[3];
-  double elapsed[3], ideal[3];
+  GMARK_CSS_Transition_Event_Type type[4];
+  double elapsed[4], ideal[4];
   for (size_t i = 0; i < set->ngone; i++) {
     gone_t * g = &set->gone[i];
     size_t n;
@@ -1948,7 +1949,7 @@ static GMARK_CSS_Status set_frame(GMARK_CSS_Transition_Set * set, double time_ms
   set->ngone = 0;
   for (size_t i = 0; i < set->nrun; i++) {
     tr_t * t = &set->run[i];
-    double sched[3];
+    double sched[4];
     if (t->m) {
       /* a transition an Animation holds: the Animation's pending task runs now (a task the style change event made is ready at the time of that event, as for a record that holds its own state; one
          script made is ready at the frame) unless the frame is not ready, it is asked whether it has finished, and the phase is the one its current time and its play state give */
@@ -1961,6 +1962,11 @@ static GMARK_CSS_Status set_frame(GMARK_CSS_Transition_Set * set, double time_ms
         (void)gmark_anim_animation_update_finished(t->m, (GMARK_Anim_Time){true, time_ms});
         ms = m_state(t, time_ms);
       }
+      /* The text compares the phase of the frame before with the phase now, so that a `cancel()` and a `play()` between two frames would leave no trace. Both browsers (and the tests of the pinned
+         event-dispatch.tentative.html) report the cancel and then the transition starting again from idle, and so does this. */
+      GMARK_Anim_Time cancelled_at;
+      const bool cancelled = anim_animation_take_cancelled(t->m, &cancelled_at);
+      const GMARK_CSS_Transition_Phase seen = t->phase, from = cancelled ? GMARK_CSS_TRANSITION_PHASE_IDLE : seen;
       bool has_effect;
       const GMARK_Anim_Effect_Timing etm = tr_event_timing(t, &has_effect);
       GMARK_CSS_Transition_Phase to;
@@ -1969,9 +1975,9 @@ static GMARK_CSS_Status set_frame(GMARK_CSS_Transition_Set * set, double time_ms
         to = GMARK_CSS_TRANSITION_PHASE_IDLE;
       }
       else if (!ready) {
-        to = t->phase == GMARK_CSS_TRANSITION_PHASE_IDLE ? GMARK_CSS_TRANSITION_PHASE_BEFORE : t->phase;
+        to = from == GMARK_CSS_TRANSITION_PHASE_IDLE ? GMARK_CSS_TRANSITION_PHASE_BEFORE : from;
       }
-      else if (ms.pending && (t->phase == GMARK_CSS_TRANSITION_PHASE_IDLE || t->pending_phase)) {
+      else if (ms.pending && (from == GMARK_CSS_TRANSITION_PHASE_IDLE || t->pending_phase)) {
         /* "If the transition has a pending play task or a pending pause task and its phase was previously idle or pending, the transition phase is pending", which the table treats as before */
         to = GMARK_CSS_TRANSITION_PHASE_BEFORE;
       }
@@ -1982,29 +1988,29 @@ static GMARK_CSS_Status set_frame(GMARK_CSS_Transition_Set * set, double time_ms
         (void)gmark_anim_computed_timing(&etm, ms.current_time, ms.playback_rate, false, &ct);
         to = ct.phase == GMARK_ANIM_PHASE_BEFORE ? GMARK_CSS_TRANSITION_PHASE_BEFORE : ct.phase == GMARK_ANIM_PHASE_ACTIVE ? GMARK_CSS_TRANSITION_PHASE_ACTIVE : GMARK_CSS_TRANSITION_PHASE_AFTER;
       }
-      const GMARK_CSS_Transition_Phase from = t->phase;
-      size_t n;
+      size_t n = 0;
       /* "the active time of the animation at the moment it was canceled calculated using a fill mode of both": the current time the Animation had when script cancelled it, else the last the frames saw */
       GMARK_Anim_Time idle_from;
-      const double at_cancel = gmark_anim_animation_idle_from(t->m, &idle_from) ? tr_active_both(t, idle_from, ms.playback_rate) : t->active_both;
-      const bool owes_cancel = from != GMARK_CSS_TRANSITION_PHASE_IDLE && from != GMARK_CSS_TRANSITION_PHASE_AFTER;
+      const double at_cancel = gmark_anim_animation_idle_from(t->m, &idle_from) ? tr_active_both(t, cancelled ? cancelled_at : idle_from, ms.playback_rate) : t->active_both;
+      const bool owes_cancel = seen != GMARK_CSS_TRANSITION_PHASE_IDLE && seen != GMARK_CSS_TRANSITION_PHASE_AFTER;
       double base, inv;
       bool valid;
       tr_sched_basis(t, &ms, &base, &inv, &valid);
-      if (to == GMARK_CSS_TRANSITION_PHASE_IDLE) {
+      if (owes_cancel && (cancelled || to == GMARK_CSS_TRANSITION_PHASE_IDLE)) {
         /* "not idle and not after -> idle: transitioncancel" */
-        n = owes_cancel ? 1 : 0;
+        n = 1;
         type[0] = GMARK_CSS_TRANSITION_EVENT_CANCEL;
         elapsed[0] = at_cancel;
         ideal[0] = -1.0;
       }
-      else {
+      if (to != GMARK_CSS_TRANSITION_PHASE_IDLE) {
         double ed, ea, ee;
         timing_spans(&etm, &ed, &ea, &ee);
-        n = phase_events(from, to, ed, ea, ee, type, elapsed, ideal);
+        n += phase_events(from, to, ed, ea, ee, type + n, elapsed + n, ideal + n);
         t->active_both = tr_active_both(t, ms.current_time, ms.playback_rate);
       }
-      sched_fill(n, ideal, base, inv, valid, time_ms, sched);
+      /* a start that follows a cancel of the same frame is not earlier than it, whatever time script gave the animation: all of them are the frame's */
+      sched_fill(n, ideal, base, inv, valid && !cancelled, time_ms, sched);
       events_add(events, t->id, t->generation, t->prop, t->pname, t->lpn, n, type, elapsed, sched);
       t->pending_phase = to == GMARK_CSS_TRANSITION_PHASE_BEFORE && ms.pending && (!ready || from == GMARK_CSS_TRANSITION_PHASE_IDLE || t->pending_phase);
       t->phase = to;

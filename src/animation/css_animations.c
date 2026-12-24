@@ -35,6 +35,8 @@
 #include <float.h>
 #include <string.h>
 
+#include "animation_internal.h"
+
 /// The most cancelled animations a set holds for the next frame to report.
 #define MAX_OWED 4096
 /// The most animations of one element.
@@ -1361,9 +1363,9 @@ bool gmark_anim_css_set_adopt(GMARK_Anim_Css_Set * s, uint64_t id) {
 void gmark_anim_css_set_frame_bound(const GMARK_Anim_Css_Set * s, size_t * events, size_t * name_bytes) {
   size_t ne = 0, nb = 0;
   if (s) {
-    ne = 2 * s->n + s->ngone;
+    ne = 3 * s->n + s->ngone;   /* a cancel that script played again after, a start and an end */
     for (size_t i = 0; i < s->n; i++) {
-      nb += 2 * s->a[i].lname;
+      nb += 3 * s->a[i].lname;
     }
     for (size_t i = 0; i < s->ngone; i++) {
       nb += s->gone[i].lname;
@@ -1475,14 +1477,17 @@ GMARK_CSS_Status gmark_anim_css_set_frame(GMARK_Anim_Css_Set * s, double time_ms
     const GMARK_Anim_Time cur = cur_of(c, time_ms);
     const GMARK_Anim_Effect_Timing ctm = ca_used(c);
     (void)gmark_anim_computed_timing(&ctm, cur, rate_of(c), false, &ct);
-    const GMARK_Anim_Phase to = ct.phase, from = c->phase;
+    const GMARK_Anim_Phase to = ct.phase, seen = c->phase;
     const double delay = ctm.delay;
-    const bool cancelled_by_api = to == GMARK_ANIM_PHASE_IDLE && from != GMARK_ANIM_PHASE_IDLE && from != GMARK_ANIM_PHASE_AFTER;
-    if (cancelled_by_api) {
+    /* The text compares the phase of the frame before with the phase now, so that a `cancel()` and a `play()` between two frames would leave no trace. Both browsers (and the tests of the pinned
+       event-dispatch.tentative.html) report the cancel and then the animation starting again from idle, and so does this. */
+    GMARK_Anim_Time cancelled_at;
+    const bool cancelled = c->m && anim_animation_take_cancelled(c->m, &cancelled_at);
+    if ((cancelled || to == GMARK_ANIM_PHASE_IDLE) && owes_cancel(c)) {
       /* "before or active -> idle: animationcancel", the elapsed time being "the active time of the animation at the moment it was canceled calculated using a fill mode of both": the current
          time the Animation had when script cancelled it, else the last the frames saw */
       GMARK_Anim_Time idle_from;
-      const double at_cancel = c->m && gmark_anim_animation_idle_from(c->m, &idle_from) ? active_time_both_at(c, idle_from) : c->active_both;
+      const double at_cancel = c->m && gmark_anim_animation_idle_from(c->m, &idle_from) ? active_time_both_at(c, cancelled ? cancelled_at : idle_from) : c->active_both;
       emit(events, c, GMARK_ANIM_EVENT_ANIMATIONCANCEL, at_cancel, (GMARK_Anim_Time){true, time_ms});
     }
     if (cur.resolved) {
@@ -1493,15 +1498,17 @@ GMARK_CSS_Status gmark_anim_css_set_frame(GMARK_Anim_Css_Set * s, double time_ms
     istart = istart > 0 ? istart : 0.0;
     double iend = ct.end_time - delay < ct.active_duration ? ct.end_time - delay : ct.active_duration;
     iend = iend > 0 ? iend : 0.0;
-    const double at_start = delay > 0 ? delay : 0.0;
-    switch (cancelled_by_api ? GMARK_ANIM_PHASE_IDLE : from) {
+    /* a start that follows a cancel of the same frame is not earlier than it, whatever time script gave the animation: the events are the frame's (-1) */
+    const double at_start = cancelled ? -1.0 : delay > 0 ? delay : 0.0;
+    const double at_end = cancelled ? -1.0 : ct.end_time;
+    switch (cancelled || to == GMARK_ANIM_PHASE_IDLE ? GMARK_ANIM_PHASE_IDLE : seen) {
       case GMARK_ANIM_PHASE_IDLE:
       case GMARK_ANIM_PHASE_BEFORE:
         if (to == GMARK_ANIM_PHASE_ACTIVE || to == GMARK_ANIM_PHASE_AFTER) {
           emit(events, c, GMARK_ANIM_EVENT_ANIMATIONSTART, istart, sched(c, at_start, time_ms));
         }
         if (to == GMARK_ANIM_PHASE_AFTER) {
-          emit(events, c, GMARK_ANIM_EVENT_ANIMATIONEND, iend, sched(c, ct.end_time, time_ms));
+          emit(events, c, GMARK_ANIM_EVENT_ANIMATIONEND, iend, sched(c, at_end, time_ms));
         }
         break;
       case GMARK_ANIM_PHASE_ACTIVE:
@@ -1509,7 +1516,7 @@ GMARK_CSS_Status gmark_anim_css_set_frame(GMARK_Anim_Css_Set * s, double time_ms
           emit(events, c, GMARK_ANIM_EVENT_ANIMATIONEND, istart, sched(c, -1.0, time_ms));
         }
         else if (to == GMARK_ANIM_PHASE_AFTER) {
-          emit(events, c, GMARK_ANIM_EVENT_ANIMATIONEND, iend, sched(c, ct.end_time, time_ms));
+          emit(events, c, GMARK_ANIM_EVENT_ANIMATIONEND, iend, sched(c, at_end, time_ms));
         }
         else if (to == GMARK_ANIM_PHASE_ACTIVE && ct.has_current_iteration && ct.current_iteration != c->iteration) {
           /* "If previous current iteration is greater than current iteration, let iteration boundary be current iteration + 1, otherwise let it be current iteration" */

@@ -97,7 +97,7 @@ join-frame-does-not-run-the-pending-task	css_animations.c	        (void)gmark_an
 join-ready-time-ignores-the-style-change-event	css_animations.c	c->css_task && ms.ready_generation == c->css_task_gen ? c->event_time : time_ms	time_ms	animworld
 join-style-cancel-leaves-the-animation-running	css_animations.c	      (void)gmark_anim_animation_cancel(old->m, (GMARK_Anim_Time){true, time_ms});\n		animworld
 join-style-pause-is-not-applied-to-the-animation	css_animations.c	        (void)gmark_anim_animation_css_pause(plan[i].c.m, at);	        (void)at;	animworld
-join-script-cancel-owes-no-animationcancel	css_animations.c	const bool cancelled_by_api = to == GMARK_ANIM_PHASE_IDLE &&	const bool cancelled_by_api = false && to == GMARK_ANIM_PHASE_IDLE &&	animworld
+join-script-cancel-owes-no-animationcancel	css_animations.c	if ((cancelled || to == GMARK_ANIM_PHASE_IDLE) && owes_cancel(c)) {	if (0) {	animworld
 join-snapshot-ignores-the-animations-current-time	css_animations.c	    out->current_time = out->animation.current_time;\n		animworld
 join-style-samples-the-records-own-current-time	css_animations.c	      const GMARK_Anim_Time t = cur_of(&s->a[i], time_ms);	      const GMARK_Anim_Time t = current_of(&s->a[i], time_ms);	animworld
 join-bind-forgets-the-pending-play-task	css_animations.c	\n  r.pending_play = c->pending == PENDING_PLAY;	\n  r.pending_play = false;	animworld
@@ -220,7 +220,7 @@ commit-orders-css-animations-by-their-ids	script.c	      if (place != (size_t)-1
 effect-key-of-a-pseudo-element-is-its-name	cssom_computed.c	  while (skip < n && skip < 2 && text[skip] == ':') {\n    skip++;\n  }\n  char * copy = gmark_allocator_malloc(allocator, n - skip + 1);	  while (skip < n && skip < 2 && text[skip] == ':') {\n    skip++;\n  }\n  for (size_t q = skip; q < n; q++) {\n    if (text[q] == '(') {\n      n = q;\n    }\n  }\n  char * copy = gmark_allocator_malloc(allocator, n - skip + 1);	animeffect
 anim-cancel-forgets-the-time-it-had	animation.c	    a->idle_from = current_time(a, now, true);\n    reset_pending_tasks(a);	    a->idle_from = UNRESOLVED;\n    reset_pending_tasks(a);	animanim
 anim-losing-a-timeline-forgets-the-time-it-had	animation.c	  if (kind == GMARK_ANIM_TIMELINE_NONE && previous_state != GMARK_ANIM_PLAY_IDLE && a->start.resolved) {	  if (0) {	animanim
-anim-css-cancel-reports-the-last-frame-not-the-cancel	css_animations.c	active_time_both_at(c, idle_from) : c->active_both;	c->active_both : c->active_both;	animworld
+anim-css-cancel-reports-the-last-frame-not-the-cancel	css_animations.c	active_time_both_at(c, cancelled ? cancelled_at : idle_from) : c->active_both;	c->active_both : c->active_both;	animworld
 anim-css-active-time-of-an-idled-animation-is-zero	css_animations.c	  if (!cur.resolved && c->m && gmark_anim_animation_idle_from(c->m, &idle_from)) {	  if (0 && !cur.resolved && c->m && gmark_anim_animation_idle_from(c->m, &idle_from)) {	animworld
 compute-border-width-snapped-in-double	css_compute_algo.c	    dev = (double)(float)dev;	    dev = dev;	compute
 interp-display-from-none-flips-at-the-middle	css_anim_sample.c	    return is_word(a, "none") ? 1.0 : 0.0;	    return p;	sample
@@ -306,3 +306,6 @@ sticky-exit-crossing-from-the-earliest	timeline.c	lo = start_last; hi = cover_en
 sticky-shift-not-kept	timeline.c	  g->sticky = out;	  (void)out;	animtimeline
 no-rule-answer-without-script-effects	cssom_computed.c	    found = effects && count;	    found = false;	animeffect
 counters-are-combined	css_anim_sample.c	  if (counter_property(s->reg, k->id)) {	  if (0) {	sample
+anim-replayed-cancel-is-lost	css_animations.c	const bool cancelled = c->m && anim_animation_take_cancelled(c->m, &cancelled_at);	const bool cancelled = c->m && anim_animation_take_cancelled(c->m, &cancelled_at) && 0;	animworld
+anim-replayed-cancel-is-the-last-one	animation.c	    if (!a->cancelled) {	    if (1) {	animworld
+anim-replayed-start-is-before-its-cancel	css_animations.c	cancelled ? -1.0 : delay > 0 ? delay : 0.0;	delay > 0 ? delay : 0.0;	animworld

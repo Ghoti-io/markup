@@ -605,6 +605,41 @@ TEST(AnimWorldControl, CancelAfterASeekReportsTheTimeOfTheSeekNotTheTimeTheFrame
   EXPECT_NE(f.find("animationcancel:a:0.5@"), std::string::npos) << f;
 }
 
+/* CSS Animations 2 compares the phases of two frames, which a `cancel()` and a `play()` between them do not change. Both browsers have the cancel and the new start, as event-dispatch.tentative.html asks. */
+TEST(AnimWorldControl, ACancelThatAPlayOfTheSameFrameFollowsIsReportedWithTheNewStart) {
+  Wd w(page(std::string(kKeys) + "#t { animation: a 1s linear }"));
+  w.at(0);
+  w.flush("#t");
+  Ctl c(w);
+  w.at(0);
+  w.frame();
+  w.at(300);
+  w.frame();
+  ASSERT_EQ(gmark_anim_animation_cancel(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_play(c.a, c.now()), GMARK_ANIM_OK);
+  w.at(316);
+  EXPECT_EQ(w.frame(), "cancel::0@300 animationcancel:a:0.3@316 animationstart:a:0@316");
+  w.at(332);
+  EXPECT_EQ(w.frame(), "") << "the cancel is reported once";
+  /* cancelled twice, with a seek between, it reports one cancel, at the first; and a start that script moved into the past does not come before it */
+  ASSERT_EQ(gmark_anim_animation_cancel(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_play(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_set_current_time(c.a, GMARK_Anim_Time{true, 700.0}, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_cancel(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_play(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_set_current_time(c.a, GMARK_Anim_Time{true, 200.0}, c.now()), GMARK_ANIM_OK);
+  w.at(348);
+  std::string f = w.frame();
+  EXPECT_EQ(f, "cancel::0@332 cancel::0@332 animationcancel:a:0.016@348 animationstart:a:0@348");
+  /* and one that stays cancelled is as it was */
+  ASSERT_EQ(gmark_anim_animation_cancel(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_play(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_cancel(c.a, c.now()), GMARK_ANIM_OK);
+  w.at(364);
+  f = w.frame();
+  EXPECT_EQ(f, "cancel::0@348 cancel::0@348 animationcancel:a:0.2@364");
+}
+
 TEST(AnimWorldControl, LosingTheTimelineAfterASeekCancelsAtTheSeek) {
   Wd w(page(std::string(kKeys) + "#t { animation: a 1s linear }"));
   w.at(0);
@@ -995,8 +1030,7 @@ TEST(AnimWorldTransitionControl, ACancelledTransitionCanBePlayedAgainAndAnimates
   EXPECT_EQ(w.m.value("#t", "width"), "10px") << "play() of an idle animation: current time 0 at once, a pending task";
   EXPECT_TRUE(c.st().pending_play);
   w.at(56);
-  /* the table compares the phase of one frame with the phase of the one before: no frame saw the transition idle, so it was active and is active, and nothing is dispatched but the playback event */
-  EXPECT_EQ(w.frame(), "cancel::0@40");
+  EXPECT_EQ(w.frame(), "cancel::0@40 transitioncancel:width:0.04@56 transitionrun:width:0@56 transitionstart:width:0@56") << "no frame saw it idle, and the cancel is reported all the same";
   EXPECT_EQ(c.st().play_state, GMARK_ANIM_PLAY_RUNNING);
   EXPECT_FALSE(c.st().pending);
   w.at(106);
@@ -1018,6 +1052,32 @@ TEST(AnimWorldTransitionControl, ATransitionAFrameSawIdleRunsAgainWhenItIsPlayed
   gmark_anim_world_touch(w.world);
   w.at(56);
   EXPECT_EQ(w.frame(), "transitionrun:width:0@56 transitionstart:width:0@56") << "ready at this frame, with no delay: idle to active";
+}
+
+/* The same between two frames: Transitions 2 compares the phases of the two, and both browsers have the cancel and the whole of the new run, as event-dispatch.tentative.html asks. */
+TEST(AnimWorldTransitionControl, ACancelThatAPlayOfTheSameFrameFollowsIsReportedWithTheNewRun) {
+  Wd w(tpage());
+  start(w);
+  TCtl c(w);
+  w.at(0);
+  w.frame();
+  w.at(40);
+  ASSERT_EQ(gmark_anim_animation_cancel(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_play(c.a, c.now()), GMARK_ANIM_OK);
+  gmark_anim_world_touch(w.world);
+  w.at(56);
+  std::string f = w.frame();
+  EXPECT_NE(f.find("transitioncancel:width:0.04@56 transitionrun:width:0@56 transitionstart:width:0@56"), std::string::npos) << f;
+  w.at(72);
+  EXPECT_EQ(w.frame(), "") << "the cancel is reported once";
+  /* finished in the same frame, it has all four events, in their order */
+  ASSERT_EQ(gmark_anim_animation_cancel(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_play(c.a, c.now()), GMARK_ANIM_OK);
+  ASSERT_EQ(gmark_anim_animation_finish(c.a, c.now()), GMARK_ANIM_OK);
+  gmark_anim_world_touch(w.world);
+  w.at(88);
+  f = w.frame();
+  EXPECT_NE(f.find("transitioncancel:width:0.016@88 transitionrun:width:0@88 transitionstart:width:0@88 transitionend:width:0.1@88"), std::string::npos) << f;
 }
 
 TEST(AnimWorldTransitionControl, ACancelledFinishedTransitionCanBePlayedAgain) {

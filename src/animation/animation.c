@@ -51,6 +51,8 @@ struct GMARK_Anim_Animation {
   double range_start, range_end;      ///< The attachment range on a progress-based timeline, in the timeline's percent (0 and 100 unless the animation is attached to a range).
   GMARK_Anim_Time hold, start, previous_current;
   GMARK_Anim_Time idle_from;          ///< The current time the animation had when script last made it idle (`cancel()`, or a timeline it lost): the moment CSS Animations 2 and CSS Transitions 2 measure a cancellation at.
+  bool cancelled;                     ///< Script cancelled the animation since the frame of the CSS animation or transition it belongs to last asked (anim_animation_take_cancelled()).
+  GMARK_Anim_Time cancelled_at;       ///< The current time at the first of those cancels.
   double rate;
   bool has_pending_rate;
   double pending_rate;
@@ -471,6 +473,10 @@ static void do_cancel(GMARK_Anim_Animation * a, GMARK_Anim_Time now) {
   if (play_state(a, now) != GMARK_ANIM_PLAY_IDLE) {
     a->idle_from = current_time(a, now, true);
     reset_pending_tasks(a);
+    if (!a->cancelled) {
+      a->cancelled = true;
+      a->cancelled_at = a->idle_from;
+    }
     if (a->finished == GMARK_ANIM_PROMISE_PENDING) {
       a->finished = GMARK_ANIM_PROMISE_REJECTED;
       (void)push_note(a, GMARK_ANIM_NOTE_FINISHED_REJECT, a->finished_generation);
@@ -607,6 +613,7 @@ GMARK_Anim_Status gmark_anim_animation_new(const GMARK_Allocator * allocator, GM
   a->start = UNRESOLVED;
   a->previous_current = UNRESOLVED;
   a->idle_from = UNRESOLVED;
+  a->cancelled_at = UNRESOLVED;
   a->replace = GMARK_ANIM_REPLACE_ACTIVE;
   a->ready_generation = 1;
   a->ready = GMARK_ANIM_PROMISE_RESOLVED;
@@ -855,6 +862,15 @@ bool gmark_anim_animation_idle_from(const GMARK_Anim_Animation * a, GMARK_Anim_T
     return false;
   }
   *out = a->idle_from;
+  return true;
+}
+
+bool anim_animation_take_cancelled(GMARK_Anim_Animation * a, GMARK_Anim_Time * at) {
+  if (!a->cancelled) {
+    return false;
+  }
+  a->cancelled = false;
+  *at = a->cancelled_at;
   return true;
 }
 

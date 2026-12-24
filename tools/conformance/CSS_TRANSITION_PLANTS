@@ -60,7 +60,7 @@ join-style-cancel-leaves-the-animation-running	css_transition.c	    after->items
 join-update-makes-no-room-for-the-cancels	css_transition.c	for (size_t i = 0; st == GMARK_CSS_OK && i < w->pc.n; i++) {\n    const GMARK_Anim_Status as	for (size_t i = 0; st == GMARK_CSS_OK && i < 0; i++) {\n    const GMARK_Anim_Status as	animworld
 join-frame-readies-a-script-task-at-the-style-events-time	css_transition.c	t->css_task && ms.ready_generation == t->css_task_gen ? tr_event_time(t) : time_ms	t->css_task ? tr_event_time(t) : time_ms	animworld
 join-frame-readies-a-style-task-at-the-frame	css_transition.c	t->css_task && ms.ready_generation == t->css_task_gen ? tr_event_time(t) : time_ms	time_ms	animworld
-join-script-cancel-owes-no-transitioncancel	css_transition.c	        n = owes_cancel ? 1 : 0;	        n = 0;	animworld
+join-script-cancel-owes-no-transitioncancel	css_transition.c	      if (owes_cancel && (cancelled || to == GMARK_CSS_TRANSITION_PHASE_IDLE)) {	      if (0) {	animworld
 join-snapshot-ignores-the-animations-current-time	css_transition.c	    out->current_time_ms = out->animation.current_time.resolved ? out->animation.current_time.ms : 0.0;	    out->current_time_ms = time_ms - event_time;	animworld
 join-reversal-ignores-the-seek	css_transition.c	const bool old_live = tr_time(&old, time_ms, &old_time);	const bool old_live = (old_time = time_ms, true);	animworld
 join-completion-ignores-the-animations-time	css_transition.c	tr_time(t, now, &over_at) && t->end_time <= over_at	t->end_time <= now	animworld
@@ -77,7 +77,7 @@ join-completed-transition-is-not-asked-whether-it-finished	css_transition.c	    
 join-gone-event-ignores-the-animations-rate	css_transition.c	      sched_fill(n, ideal, g->sbase, g->sinv, g->svalid, g->cancelled ? g->left_at : time_ms, sched);	      sched_fill(n, ideal, g->start_time - g->delay, 1.0, true, g->cancelled ? g->left_at : time_ms, sched);	animworld
 join-detach-keeps-a-pending-transition-as-it-was	css_transition.c	    else {\n      /* it runs on at the rate of 1 from where the Animation was (a pending task is run	    else if (!ms.pending) {\n      /* it runs on at the rate of 1 from where the Animation was (a pending task is run	animworld
 join-phase-of-a-held-transition-ignores-the-animation-time	css_transition.c	        to = ct.phase == GMARK_ANIM_PHASE_BEFORE ? GMARK_CSS_TRANSITION_PHASE_BEFORE : ct.phase == GMARK_ANIM_PHASE_ACTIVE ? GMARK_CSS_TRANSITION_PHASE_ACTIVE : GMARK_CSS_TRANSITION_PHASE_AFTER;	        to = GMARK_CSS_TRANSITION_PHASE_ACTIVE;	animworld
-join-cancel-reports-the-last-frame-not-the-cancel	css_transition.c	tr_active_both(t, idle_from, ms.playback_rate) : t->active_both;	t->active_both : t->active_both;	animworld
+join-cancel-reports-the-last-frame-not-the-cancel	css_transition.c	tr_active_both(t, cancelled ? cancelled_at : idle_from, ms.playback_rate) : t->active_both;	t->active_both : t->active_both;	animworld
 tracker-step-makes-the-animations-arrays-after-the-transitions-update	cssom_computed.c	  if (st == GMARK_CSS_OK) {\n    st = gmark_anim_css_set_reserve(e->anims, list);\n  }	  if (st == GMARK_CSS_OK) {\n    st = GMARK_CSS_OK;\n  }	animworld
 tracker-unrender-cancels-the-transitions-before-it-has-the-animations-arrays	cssom_computed.c	GMARK_CSS_Status st = gmark_anim_css_set_reserve(e->anims, NULL);\n    if (st == GMARK_CSS_OK) {\n      st = gmark_css_transition_set_cancel_all(e->set, t->time_ms);	GMARK_CSS_Status st = GMARK_CSS_OK;\n    if (st == GMARK_CSS_OK) {\n      st = gmark_css_transition_set_cancel_all(e->set, t->time_ms);	animworld
 
@@ -86,3 +86,4 @@ delay-phase-ignores-the-before-flag	css_transition.c	      t.p_before = gmark_cs
 overlay-flips-at-the-middle	css_anim_sample.c	    return is_word(a, "auto") ? 0.0 : 1.0;	    return p;	cssomtransition
 overlay-of-a-transition-is-computed-again	css_anim_sample.c	          css_block_mark_last_computed(out_block);   /* a transition holds	          /* a transition holds	cssomtransition
 position-record-for-a-released-element	cssom_computed.c	if (st == GMARK_CSS_OK && !none && cs->releases == releases) {	if (st == GMARK_CSS_OK && !none && (cs->releases == releases || 1)) {	cssomtransition
+join-replayed-cancel-is-lost	css_transition.c	const bool cancelled = anim_animation_take_cancelled(t->m, &cancelled_at);	const bool cancelled = anim_animation_take_cancelled(t->m, &cancelled_at) && 0;	animworld

@@ -251,8 +251,8 @@ GMARK_API size_t gmark_css_transition_events_count(const GMARK_CSS_Transition_Ev
 GMARK_API bool gmark_css_transition_events_at(const GMARK_CSS_Transition_Events * events, size_t index, GMARK_CSS_Transition_Event * out);
 
 /**
- * @brief The most events (and the most bytes of names) that a frame of the set can add: three events (run, start, end) for each running transition and for each cancelled or completed one that is
- * waiting to be reported. A caller that takes the frames of many sets into one list reserves the sum first, and then no frame can fail.
+ * @brief The most events (and the most bytes of names) that a frame of the set can add: four events (a cancel, then run, start and end) for each running transition, which script may have
+ * cancelled and played again since the last frame, and three for each cancelled or completed one that is waiting to be reported. A caller that takes the frames of many sets into one list reserves the sum first, and then no frame can fail.
  * @param set The set (NULL is 0 and 0). @param events Receives the most events; may be NULL. @param name_bytes Receives the most bytes of names; may be NULL.
  */
 GMARK_API void gmark_css_transition_set_frame_bound(const GMARK_CSS_Transition_Set * set, size_t * events, size_t * name_bytes);

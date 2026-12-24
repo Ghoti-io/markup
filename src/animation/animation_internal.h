@@ -38,6 +38,10 @@ extern "C" {
 /// Record which keyframe effect object the animation holds (NULL for none). The link the other way is the effect's.
 void anim_effect_put(GMARK_Anim_Animation * animation, GMARK_Anim_Effect * effect);
 
+/// Whether script cancelled the animation (`cancel()` on one that was not idle) since this was last asked, and the current time it had at the first such cancel. Asking takes the mark away: the frame
+/// of a CSS animation or transition asks once, so that a cancel that a `play()` of the same frame hides from the phases still has its events.
+bool anim_animation_take_cancelled(GMARK_Anim_Animation * animation, GMARK_Anim_Time * at);
+
 #ifdef __cplusplus
 }
 #endif
