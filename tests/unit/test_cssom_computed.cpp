@@ -3199,3 +3199,35 @@ TEST(CssomComputed, AnElementsStyleHoldsABoundedShareOfMemory) {
   }
   EXPECT_TRUE(counted.live.empty());
 }
+
+/* The selector matcher keeps each answer it found so that the next element finds it again. Over a long document with descendant selectors that is a table that grows with the document, so
+   the document's own context frees it between elements once it holds too much: no block it holds is large, however many elements have been read. */
+TEST(CssomComputed, TheMatchMemoDoesNotGrowWithTheDocument) {
+  const int entries = 2500;
+  std::string html = "<!DOCTYPE html><html><head><style>";
+  for (int i = 0; i < 60; i++) {
+    html += "html body div .r" + std::to_string(i) + " span{color:red}";
+  }
+  html += "</style></head><body><div>";
+  for (int i = 0; i < entries; i++) {
+    html += "<p class=\"r0 r1 r2\"><span>x</span></p>";
+  }
+  html += "</div></body></html>";
+  gv::CountingAllocator counted;
+  {
+    Cs m(html, nullptr, &counted.alloc);
+    size_t largest = 0;
+    for (GMARK_Tree_Node * e : m.page->all("span")) {
+      GMARK_CSS_Computed_Style * style = nullptr;
+      ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), gmark_css_markup_handle(e), nullptr, 0, &style), GMARK_CSS_OK);
+      ASSERT_NE(style, nullptr);
+      gmark_css_computed_free(style);
+    }
+    for (const auto & block : counted.live) {
+      largest = std::max(largest, static_cast<size_t>(block.second));
+    }
+    std::printf("largest block: %zu\n", largest);
+    EXPECT_LT(largest, size_t(6) << 20);
+  }
+  EXPECT_TRUE(counted.live.empty());
+}

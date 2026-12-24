@@ -154,3 +154,13 @@ void css_memo_clear(struct GMARK_CSS_Selector_Match_Context * ctx) {
   ctx->ctr.memo_entries = 0;
   css_scope_arena_free(ctx);
 }
+
+void css_memo_trim(struct GMARK_CSS_Selector_Match_Context * ctx) {
+  if (!ctx->trim_above || ctx->used <= ctx->trim_above) {
+    return;
+  }
+  css_memo_clear(ctx);
+  gmark_allocator_free(&ctx->alloc, ctx->tab);
+  ctx->tab = NULL;
+  ctx->cap = 0;
+}

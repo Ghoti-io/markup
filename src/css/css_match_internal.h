@@ -79,6 +79,8 @@ struct GMARK_CSS_Selector_Match_Context {
   css_memo_ent * tab;
   size_t cap;
   size_t used;
+  size_t trim_above;                 ///< Not 0: an answer for an element starts with an empty memo, its table freed, once it holds more than this many entries (css_memo_trim()).
+  unsigned collecting;               ///< The collections of rules running on this context, nested ones counted: the memo is trimmed only when there is none.
   void * scope_arena;                ///< The lists of scoping roots the MK_SCOPE entries point into (css_scope_roots.c); freed when the memo is cleared.
   size_t scope_arena_bytes;
   GMARK_CSS_Selector_Match_Counters ctr;
@@ -128,6 +130,9 @@ bool css_memo_put(struct GMARK_CSS_Selector_Match_Context * ctx, size_t uid, uin
 
 /// Drop every entry.
 void css_memo_clear(struct GMARK_CSS_Selector_Match_Context * ctx);
+
+/// Drop every entry and free the table, if it holds more than `ctx->trim_above` entries (never when that is 0). The memo is what grows with the number of elements matched, so a context that outlives many of them bounds it here.
+void css_memo_trim(struct GMARK_CSS_Selector_Match_Context * ctx);
 
 /* ---- failing and counting ---------------------------------------------------------------------------------- */
 

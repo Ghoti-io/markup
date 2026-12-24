@@ -813,6 +813,9 @@ static GMARK_CSS_Status ensure_context(css_core * core, css_cmps * cs) {
   }
   return st;
 }
+/* The entries of the match context's memo kept from one element to the next: what an answer costs to find again against a table that grew with every element of the document. */
+#define MATCH_MEMO_KEPT ((size_t)32768)
+
 /// The match context and the condition call of the tree as it is now.
 static GMARK_CSS_Status ensure_match(css_core * core, css_cmps * cs) {
   if (!cs->call_init) {
@@ -833,7 +836,11 @@ static GMARK_CSS_Status ensure_match(css_core * core, css_cmps * cs) {
   if (!core->has_match) {
     mo.quirks = core->config.quirks;
   }
-  return gmark_css_selector_match_context_new(iface, &mo, &cs->match);
+  const GMARK_CSS_Status st = gmark_css_selector_match_context_new(iface, &mo, &cs->match);
+  if (st == GMARK_CSS_OK) {
+    cs->match->trim_above = MATCH_MEMO_KEPT;
+  }
+  return st;
 }
 
 /// The version of the animation timeline the caller keeps (GMARK_CSSOM_Layout_Interface::timeline_version), 0 when it keeps none. A caller that gives the time of animations and no version cannot

@@ -32,6 +32,7 @@
 
 #include <ghoti.io/cutil/atomic.h>
 
+#include "css_match_internal.h"
 #include "css_cascade_internal.h"
 #include "css_cq_unit.h"
 #include "css_container_internal.h"
@@ -1709,6 +1710,9 @@ static GMARK_CSS_Status collect_in_frame(const GMARK_CSS_Rule_Index * x, GMARK_C
   /* the container reads of the conditions of the rules are the element's (and the pseudo-element's) in the call's dependency report; inside gmark_css_style_compute() that frame is already open */
   css_cq_frame frame;
   css_cq_frame_begin(&frame, options ? options->call : NULL, element, pseudo);
+  if (ctx && !ctx->collecting++) {
+    css_memo_trim(ctx);   /* between elements: nothing holds a pointer into the memo */
+  }
   const bool placed_here = ctx && options && options->fragment_count;
   GMARK_CSS_Status st = GMARK_CSS_OK;
   if (placed_here) {
@@ -1723,6 +1727,9 @@ static GMARK_CSS_Status collect_in_frame(const GMARK_CSS_Rule_Index * x, GMARK_C
   }
   if (placed_here) {
     (void)gmark_css_selector_match_set_fragments(ctx, NULL, 0);
+  }
+  if (ctx) {
+    ctx->collecting--;
   }
   if (!css_cq_frame_end(&frame) && st == GMARK_CSS_OK) {
     st = ires(res, GMARK_CSS_E_OOM, "container reads", "a container read could not be kept in the dependency report");
