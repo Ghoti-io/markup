@@ -465,6 +465,13 @@ static bool ser_srgb(obuf * b, const color_t * c, bool as_origin) {
   if (!srgb_values(c, rgb)) {
     return false;
   }
+  if (!css_exact_numbers_active()) {
+    /* a channel with a fraction is written as the nearest whole number, as both browsers do: the precision kept "is not defined in this specification, but must at least be sufficient to
+       round-trip eight bit values" (Color 4, 16.2.2; w3c/csswg-drafts issue 14073). The value keeps its fraction, for a mix or a relative color made of it. */
+    for (int i = 0; i < 3; i++) {
+      rgb[i] = round8(rgb[i]);
+    }
+  }
   const double a = alpha_value(c);
   if (!puts_(b, css_color_alpha_is_one(a) ? "rgb(" : "rgba(") || !put_num(b, rgb[0]) || !puts_(b, ", ") || !put_num(b, rgb[1]) || !puts_(b, ", ") ||
       !put_num(b, rgb[2])) {

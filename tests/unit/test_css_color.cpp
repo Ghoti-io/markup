@@ -199,8 +199,16 @@ TEST(CssColorHex, AnEightBitAlphaIsWrittenByTheDraftsAlgorithm) {
 TEST(CssColorRgb, LegacyAndModernSyntaxesBothWriteTheLegacySerialization) {
   check({{"rgb(10 20 30)", "rgb(10, 20, 30)"}, {"rgb(10, 20, 30)", "rgb(10, 20, 30)"}, {"rgba(10, 20, 30, .5)", "rgba(10, 20, 30, 0.5)"},
       {"rgb(10 20 30 / 50%)", "rgba(10, 20, 30, 0.5)"}, {"RGB(10 20 30)", "rgb(10, 20, 30)"}, {"rgba(10 20 30)", "rgb(10, 20, 30)"},
-      {"rgb(29 164 192 / 95%)", "rgba(29, 164, 192, 0.95)"}, {"rgb(10% 20% 30%)", "rgb(25.5, 51, 76.5)"}, {"rgb(0, 0, 0, 1)", "rgb(0, 0, 0)"},
+      {"rgb(29 164 192 / 95%)", "rgba(29, 164, 192, 0.95)"}, {"rgb(10% 20% 30%)", "rgb(26, 51, 77)"}, {"rgb(0, 0, 0, 1)", "rgb(0, 0, 0)"},
       {"rgb(0 0 0 / 1)", "rgb(0, 0, 0)"}, {"rgb(0 0 0 / 0)", "rgba(0, 0, 0, 0)"}});
+}
+
+/* Color 4, 16.2.2: the precision of an sRGB component "is not defined in this specification, but must at least be sufficient to round-trip eight bit values". Both browsers write whole numbers, a
+   half going up, and keep the fraction where a color is made of this one. */
+TEST(CssColorRgb, AChannelWithAFractionIsWrittenAsTheNearestWholeNumber) {
+  check({{"rgb(0.4, 127.5, 0.3)", "rgb(0, 128, 0)"}, {"rgb(0.499 254.5 254.49)", "rgb(0, 255, 254)"}, {"rgba(10.6, 20.5, 30.4, 0.5)", "rgba(11, 21, 30, 0.5)"},
+      {"rgb(10% 20.3% 33.3%)", "rgb(26, 52, 85)"}, {"color-mix(in srgb, rgb(0.6 0 0), red)", "color-mix(in srgb, rgb(1, 0, 0), red)"},
+      {"rgb(0.6 none 0)", "color(srgb 0.00235294 none 0)"}, {"rgb(from red 0.6 0 0)", "rgb(from red 0.6 0 0)"}});
 }
 
 TEST(CssColorRgb, ValuesOutsideTheRangesAreClampedAtParsedValueTime) {
@@ -225,7 +233,7 @@ TEST(CssColorRgb, ACalcThatIsANumberIsResolvedAndClamped) {
   // 16.2.1 / Color 4 "when calc() is simplified down to a single value, the color values are clamped to [0.0, 255.0]": rgb(calc(100 * 4) 127 calc(20 - 35)) is rgb(255 127 0)
   check({{"rgb(calc(100 * 4) 127 calc(20 - 35))", "rgb(255, 127, 0)"}, {"rgb(calc(infinity) 0 0)", "rgb(255, 0, 0)"}, {"rgb(calc(-infinity) 0 0)", "rgb(0, 0, 0)"},
       {"rgb(calc(NaN) 0 0)", "rgb(0, 0, 0)"}, {"rgb(0 0 0 / calc(infinity))", "rgb(0, 0, 0)"}, {"rgb(0 0 0 / calc(NaN))", "rgba(0, 0, 0, 0)"},
-      {"rgb(calc(50%) 0 0)", "rgb(127.5, 0, 0)"}});
+      {"rgb(calc(50%) 0 0)", "rgb(128, 0, 0)"}});
 }
 
 TEST(CssColorRgb, AChannelThatNeedsTheEnvironmentIsWrittenAsTheFunction) {

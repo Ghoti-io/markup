@@ -17,3 +17,4 @@ tree-count-not-wired-into-the-color	css_compute_value.c	    cx.tree_count = colo
 tree-count-index-and-count-swapped	css_math.c	env->tree_count(env->user, index, &v)	env->tree_count(env->user, !index, &v)	math,style
 tree-count-always-answers-index	css_compute_value.c	  return css_st_sibling(user, index, value) == GMARK_CSS_OK;	  return css_st_sibling(user, true, value) == GMARK_CSS_OK;	style
 reading-mix-omitted-percent-is-clamped	css_color_serialize.c	#include "css_readings.h"	#include "css_readings.h"\n#undef GMARK_CSS_READING_MIX_OMITTED_PERCENT_CLAMPED\n#define GMARK_CSS_READING_MIX_OMITTED_PERCENT_CLAMPED 1	color
+rgb-channel-keeps-its-fraction	css_color_serialize.c	      rgb[i] = round8(rgb[i]);	      rgb[i] = rgb[i] + 0.0;	color
