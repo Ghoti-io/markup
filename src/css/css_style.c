@@ -422,9 +422,10 @@ static const char * const HIGHLIGHT_PROPERTIES[] = {"color", "background-color",
     "text-decoration-skip-ink", "text-decoration-trim", "text-underline-position", "text-underline-offset", "text-shadow", "stroke-color", "fill-color", "stroke-width"};
 
 /// Whether the cascade gave the property a value that is its own: "When any supported property is not given a value by the cascade, or given a value of inherit or unset, its specified value is
-/// determined by inheritance from the corresponding highlight pseudo-element of its originating element's parent element." For `color` the keyword `currentcolor` is `inherit` (Color 4, 4.4:
-/// "In the color property, the used value of currentcolor is the resolved inherited value"), and what is inherited here is the highlight's.
-static bool highlight_given(const GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id id, bool is_color) {
+/// determined by inheritance from the corresponding highlight pseudo-element of its originating element's parent element." The keyword `currentcolor` for `color` is a
+/// value of its own, and not `inherit` as elsewhere (Color 4, 4.4): it stands for the color of the layer below, "falling back finally to the colors that would otherwise have been used" ("Styling
+/// Highlights"), and the style is as if no other highlight applied (w3c/csswg-drafts issue 6818), so its used value is the originating element's color.
+static bool highlight_given(const GMARK_CSS_Declaration_Block * block, GMARK_CSS_Property_Id id) {
   GMARK_CSS_Declaration_Item it;
   if (!block || !gmark_css_block_find(block, id, NULL, 0, &it)) {
     return false;
@@ -432,21 +433,11 @@ static bool highlight_given(const GMARK_CSS_Declaration_Block * block, GMARK_CSS
   if (it.outcome == GMARK_CSS_PROP_RESULT_WIDE) {
     return it.wide != GMARK_CSS_WIDE_INHERIT && it.wide != GMARK_CSS_WIDE_UNSET;
   }
-  if (is_color && it.outcome == GMARK_CSS_PROP_RESULT_VALID && it.set) {
-    const GMARK_CSS_Value * v = gmark_css_value_set_root(it.set);
-    const GMARK_CSS_Color * c = (v && v->kind == GMARK_CSS_VAL_COLOR) ? v->color : NULL;
-    for (size_t guard = 0; c && c->kind == GMARK_CSS_COLOR_LIGHT_DARK && c->item_count == 2 && c->items[0] && c->items[1] && guard < 100000; guard++) {
-      c = c->items[0];   /* either branch: a currentcolor in one and not the other is not told apart here, and the first is taken */
-    }
-    if (c && c->kind == GMARK_CSS_COLOR_KEYWORD && c->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR) {
-      return false;
-    }
-  }
   return true;
 }
 
-/// Whether a color holds `currentcolor` somewhere inside a function: a `color-mix()` operand, the origin of a relative color or a branch of `light-dark()`. The bare keyword is not one (it is `inherit`
-/// for `color`, and a highlight that gives no other value inherits it as the keyword). `depth` bounds the walk: a color nested deeper than the reader allows is not here.
+/// Whether a color holds `currentcolor` somewhere inside a function: a `color-mix()` operand, the origin of a relative color or a branch of `light-dark()`. The bare keyword is not one (the
+/// highlights below inherit it as the keyword). `depth` bounds the walk: a color nested deeper than the reader allows is not here.
 static bool color_holds_currentcolor_inside(const GMARK_CSS_Color * c, size_t depth) {
   if (!c || depth > 5000) {
     return false;
@@ -567,7 +558,7 @@ static GMARK_CSS_Status highlight_inherit(const GMARK_CSS_Compute_Context * cc, 
     if (!id || id > cc->nprops) {
       continue;
     }
-    if (highlight_given(block, id, id == color)) {
+    if (highlight_given(block, id)) {
       if (id == color && !style->hl_color) {
         /* a color of its own that holds currentcolor: the highlights below inherit it as it was specified */
         const GMARK_CSS_Value_Set * own = highlight_own_color_holding_currentcolor(block, id);

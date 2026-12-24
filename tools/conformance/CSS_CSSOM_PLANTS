@@ -400,7 +400,7 @@ marker-skip-ink-left-out	css_pseudo_apply.c	if (n == 24 && memcmp(name, "text-de
 highlight-takes-nothing-from-the-parent	css_style.c	      set = gmark_css_value_set_retain(parent->vals[id - 1]);	      set = gmark_css_value_set_retain(style->vals[id - 1]);	computed
 highlight-root-color-is-the-initial-one	css_style.c	    else if (id == color) {	    else if (0 && id == color) {	computed
 highlight-inherit-keyword-is-a-value-of-its-own	css_style.c	    return it.wide != GMARK_CSS_WIDE_INHERIT && it.wide != GMARK_CSS_WIDE_UNSET;	    return true;	computed
-highlight-currentcolor-is-a-value-of-its-own	css_style.c	    if (c && c->kind == GMARK_CSS_COLOR_KEYWORD && c->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR) {\n      return false;	    if (0) {\n      return false;	computed
+highlight-currentcolor-is-inherit	css_style.c	    if (highlight_given(block, id)) {	    if (highlight_given(block, id) && !(id == color && css_value_is_currentcolor(gmark_css_value_set_root(style->vals[id - 1])))) {	computed
 highlight-made-from-the-element-alone	cssom_computed.c	  if (!is_highlight_pseudo(pseudo)) {	  if (1) {	computed
 highlight-currentcolor-not-the-originating-color	css_style.c	    if (!origin || gmark_css_computed_used_color(origin, &used) != GMARK_CSS_OK) {	    if (1 || !origin || gmark_css_computed_used_color(origin, &used) != GMARK_CSS_OK) {	computed
 search-text-current-not-allowed-in-the-arguments	css_selector_parse.c	      if (pe->pclass_extra[k] == s->pseudo) {\n        return false;	      if (0) {\n        return false;	computed

@@ -413,8 +413,8 @@ TEST(CssomComputed, AHighlightInheritsFromTheSameHighlightOfTheParentElementWhet
        "#c::selection { color: inherit; }"
        "#d::selection { background-color: unset; }"
        "#e::selection { background-color: initial; color: lime; }"
-       "#g::selection { color: currentcolor; }"
-       "</style></head><body><div id=p><span id=c><b id=d><i id=e>x</i></b></span><s id=g>y</s></div></body></html>");
+       "#g { color: blue; } #g::selection { color: currentcolor; background-color: currentcolor; } #h { color: green; }"
+       "</style></head><body><div id=p><span id=c><b id=d><i id=e>x</i></b></span><s id=g>y<u id=h>z</u></s></div></body></html>");
   auto read = [&](const char * element, const char * pseudo, const char * property) {
     Decl d = m.computed(element, pseudo);
     return get(d.d, property);
@@ -428,7 +428,9 @@ TEST(CssomComputed, AHighlightInheritsFromTheSameHighlightOfTheParentElementWhet
   EXPECT_EQ(read("#e", "::selection", "background-color"), "rgba(0, 0, 0, 0)") << "initial is a value the cascade gave";
   EXPECT_EQ(read("#e", "::selection", "color"), "rgb(0, 255, 0)");
   EXPECT_EQ(read("#e", "::selection", "text-decoration-line"), "underline");
-  EXPECT_EQ(read("#g", "::selection", "color"), "rgb(255, 0, 0)") << "color: currentcolor is color: inherit, and what the highlight inherits is the parent's highlight";
+  EXPECT_EQ(read("#g", "::selection", "color"), "rgb(0, 0, 255)") << "color: currentcolor is no inherit here: it is the color below the highlight, the element's";
+  EXPECT_EQ(read("#g", "::selection", "background-color"), "rgb(0, 0, 255)") << "and so is currentcolor in another property";
+  EXPECT_EQ(read("#h", "::selection", "color"), "rgb(0, 128, 0)") << "the highlight below inherits the keyword, not the color it came to";
   // a highlight of one kind does not inherit from another's
   EXPECT_EQ(read("#c", "::target-text", "background-color"), "rgba(0, 0, 0, 0)");
   // the element's own style is untouched
