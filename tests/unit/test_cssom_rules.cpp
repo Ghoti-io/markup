@@ -244,6 +244,26 @@ TEST(CssomRuleParse, AnInvalidSelectorTakesTheRuleAndWhatIsInItAway) {
   EXPECT_EQ(shape(s), "style[style,style],style");
 }
 
+// What parts the declarations of a style rule: a rule that is kept, and nothing that is dropped (Chromium 159 and Firefox 162; Syntax 3 would part them at an invalid qualified rule and at any at-rule,
+// w3c/csswg-drafts issue 11271).
+TEST(CssomRuleParse, OnlyARuleThatIsKeptPartsTheDeclarationsAroundIt) {
+  Doc doc;
+  for (const char * dropped : {"color:var(--x) {};", "color:{} var(--x);", "color: zzz {}", "p:zzz {}", "p:zzz { left: 1px }", "&:zzz {}", "::zzz {}", "%% {}", "{}", "@zzz {}", "@zzz;", "@media;", "@supports;", "@font-face { font-family: x }", "@import \"x\";",
+           "@charset \"x\";", "@layer a;", "@namespace x \"y\";", "@property --x {}", "@keyframes k {}", "@page {}", "@container {}", "@scope (zzz:zzz) {}", "@supports zzz {}", "@layer 1 {}",
+           "zzz: {} a;", "zzz:a {}", "undeclared|* {}"}) {
+    Sheet s(doc, (std::string(".a{ color: red; ") + dropped + " top: 1px }").c_str());
+    ASSERT_EQ(s.status, GMARK_CSS_OK) << dropped;
+    EXPECT_EQ(shape(s), "style") << dropped;
+  }
+  for (const char * kept : {"color:hover {}", "p:hover {}", ".b {}", "@media {}", "@media (zzz) {}", "@supports (zzz) {}", "@layer a {}", "@container (width > 1px) {}", "@scope {}", "@starting-style {}"}) {
+    Sheet s(doc, (std::string(".a{ color: red; ") + kept + " top: 1px }").c_str());
+    ASSERT_EQ(s.status, GMARK_CSS_OK) << kept;
+    const std::string got = shape(s), end = ",nested-declarations]";
+    ASSERT_GT(got.size(), end.size()) << kept;
+    EXPECT_EQ(got.substr(got.size() - end.size()), end) << kept << ": " << got;
+  }
+}
+
 /* ---- identity, parents, detach ---------------------------------------------------------------------------------------------------------------- */
 
 // Identity is stable: the same rule from the same place, whatever happens beside it; `parentRule` and `parentStyleSheet` follow the lists.

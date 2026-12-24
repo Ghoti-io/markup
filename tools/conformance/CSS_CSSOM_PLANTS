@@ -820,3 +820,5 @@ no-rule-answer-without-transitions	cssom_computed.c	    found = set != NULL;	   
 no-rule-answer-first-line-is-first-letter	cssom_computed.c	      return (uint8_t)(1u << i);	      return (uint8_t)(1u << (i > 2 ? 2 : i));	pseudodeclared
 shorthand-sets-what-does-not-apply	css_cascade.c	    if (!longhand_applies(set, lh.property)) {	    if (0) {	computed
 all-sets-what-does-not-apply	css_cascade.c	unit != st->bidi && longhand_applies(st->run.set, unit)	unit != st->bidi	computed
+an-invalid-nested-rule-parts-the-declarations	css_parser.c	         asks (var-with-blocks.html), and so does this; whether the run should end is open (w3c/csswg-drafts issue 11271). */\n      return;	         asks (var-with-blocks.html), and so does this; whether the run should end is open (w3c/csswg-drafts issue 11271). */\n      (void)flush_decls(p);\n      return;	rules
+an-at-rule-parts-the-declarations-before-it-is-read	css_parser.c	    at_rule_start(p, s, true);   /*	    (void)flush_decls(p);\n    at_rule_start(p, s, true);   /*	rules

@@ -133,8 +133,7 @@ allocation of all three goes through the options' allocator.
   only if it is valid where it is, and leaves validity to the specifications
   above syntax. By default everything is valid. `GMARK_CSS_Parse_Options::validity`
   takes the layer that knows: an invalid declaration in a block is then read
-  again as a rule, an invalid nested qualified rule is the draft's "invalid rule
-  error" that ends the run of declarations before it, and so on, each with the
+  again as a rule, a rule that is invalid where it is is dropped, and so on, each with the
   parse error `invalid-declaration-in-context` or `invalid-rule`.
   The callback is told where the construct is (`GMARK_CSS_Parent`): its parent rule, `nested` (inside a block: true for every rule in any block), and, at any depth,
   whether the selectors read there are **relative** (some enclosing rule is a style rule or an `@scope`), whether the nearest of those is an `@scope`, and whether some

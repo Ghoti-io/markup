@@ -869,9 +869,8 @@ static void deliver_rule(parser * p, GMARK_CSS_Rule * rule, bool nested) {
     const GMARK_CSS_Parent parent = parent_of(p, nested);
     if (!p->ctx->validity.rule(p->ctx->validity.user, &parent, rule)) {
       css_error(p->ctx, GMARK_CSS_ERROR_INVALID_RULE, rule->span.offset, rule->span.line, rule->span.column);
-      if (rule->kind == GMARK_CSS_RULE_QUALIFIED && in_block) {
-        (void)flush_decls(p); /* the invalid rule error */
-      }
+      /* The draft ends the run of declarations at an "invalid rule error", and at the start of any at-rule. Both browsers read on in the same run past a rule that is dropped, as web-platform-tests
+         asks (var-with-blocks.html), and so does this; whether the run should end is open (w3c/csswg-drafts issue 11271). */
       return;
     }
   }
@@ -1199,9 +1198,7 @@ static bool block_step(parser * p, tstream * s) {
     finish_block(p, s, t);
     return true;
   case GMARK_CSS_TOKEN_AT_KEYWORD:
-    if (flush_decls(p)) {
-      at_rule_start(p, s, true);
-    }
+    at_rule_start(p, s, true);   /* the run of declarations ends when the rule is one that is kept: deliver_rule() */
     return true;
   default:
     break;

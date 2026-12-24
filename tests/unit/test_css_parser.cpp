@@ -651,12 +651,12 @@ TEST(CssValidity, ADeclarationTheCallbackRefusesIsNotCountedAndItsErrorsAreRaise
   EXPECT_EQ(s2.result.declaration_count, 1u);
 }
 
-TEST(CssValidity, AnInvalidNestedRuleEndsTheRunOfDeclarationsBeforeIt) {
-  // The invalid rule error (5.5.5): the declarations after it are a list of their own.
+TEST(CssValidity, AnInvalidNestedRuleDoesNotEndTheRunOfDeclarationsBeforeIt) {
+  // The invalid rule error (5.5.5) would make the declarations after it a list of their own; both browsers keep one run (w3c/csswg-drafts issue 11271).
   Validity v;
   v.reject_lt_prelude = true;
   const GMARK_CSS_Parse_Options o = with(v);
-  EXPECT_EQ(sheet("a { b:c; .x <y> {} d:e }", &o), "q[ident:a ws]{b:ident:c | nested{d:ident:e}}");
+  EXPECT_EQ(sheet("a { b:c; .x <y> {} d:e }", &o), "q[ident:a ws]{b:ident:c; d:ident:e}");
   // invalid-nested-rules.html: parsing goes on after the invalid rule's block.
   EXPECT_EQ(sheet(".a { .b <::::invalid::::> {} & .c {} }", &o),
       "q[delim:. ident:a ws]{ | q[delim:& ws delim:. ident:c ws]{}}");
