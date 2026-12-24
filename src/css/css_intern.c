@@ -26,6 +26,7 @@
 
 #include <string.h>
 
+#include "css_cascade_internal.h"
 #include "css_intern.h"
 #include "css_value_internal.h"
 
@@ -45,7 +46,7 @@ typedef struct {
 
 struct css_intern {
   GMARK_Allocator alloc;
-  table sets, arrays;
+  table sets, arrays, cascades;
 };
 
 static uint64_t mix(uint64_t h, uint64_t v) {
@@ -166,6 +167,14 @@ static void drop_array(void * item) {
   css_varray_release(item);
 }
 
+static void drop_cascaded(void * item) {
+  gmark_css_cascaded_free(item);
+}
+
+static bool cascaded_unheld(void * item) {
+  return css_cascaded_alone(item);
+}
+
 static bool set_unheld(void * item) {
   return gcu_atomic_int_load(&((GMARK_CSS_Value_Set *)item)->refs) == 1;
 }
@@ -227,6 +236,32 @@ static bool make_room(css_intern * t, table * x, bool (*unheld)(void *), void (*
   return true;
 }
 
+/* Put the table's copy of the style's cascade result in its place. */
+static void share_cascaded(css_intern * t, GMARK_CSS_Cascaded ** held) {
+  GMARK_CSS_Cascaded * c = *held;
+  if (!c) {
+    return;
+  }
+  const uint64_t hash = css_cascaded_hash(c);
+  table * x = &t->cascades;
+  for (size_t i = (size_t)hash; x->cap && x->s[i & (x->cap - 1)].item; i++) {
+    GMARK_CSS_Cascaded * e = x->s[i & (x->cap - 1)].item;
+    if (e == c) {
+      return;
+    }
+    if (x->s[i & (x->cap - 1)].hash == hash && css_cascaded_same(e, c)) {
+      *held = css_cascaded_retain(e);
+      gmark_css_cascaded_free(c);
+      return;
+    }
+  }
+  if (!make_room(t, x, cascaded_unheld, drop_cascaded)) {
+    return;
+  }
+  place(x->s, x->cap, hash, css_cascaded_retain(c));
+  x->n++;
+}
+
 /* Put the table's copy of `*held` in its place. */
 static void share_set(css_intern * t, GMARK_CSS_Value_Set ** held) {
   GMARK_CSS_Value_Set * set = *held;
@@ -255,7 +290,7 @@ css_intern * css_intern_new(const GMARK_Allocator * alloc) {
   css_intern * t = gmark_allocator_calloc(alloc, 1, sizeof *t);
   if (t) {
     t->alloc = *alloc;
-    t->sets.sweep_at = t->arrays.sweep_at = SWEEP_MIN;
+    t->sets.sweep_at = t->arrays.sweep_at = t->cascades.sweep_at = SWEEP_MIN;
   }
   return t;
 }
@@ -264,6 +299,9 @@ void css_intern_free(css_intern * t) {
   if (!t) {
     return;
   }
+  for (size_t i = 0; i < t->cascades.cap; i++) {
+    gmark_css_cascaded_free(t->cascades.s[i].item);
+  }
   for (size_t i = 0; i < t->arrays.cap; i++) {
     css_varray_release(t->arrays.s[i].item);
   }
@@ -271,6 +309,7 @@ void css_intern_free(css_intern * t) {
     gmark_css_value_set_free(t->sets.s[i].item);
   }
   const GMARK_Allocator a = t->alloc;
+  gmark_allocator_free(&a, t->cascades.s);
   gmark_allocator_free(&a, t->arrays.s);
   gmark_allocator_free(&a, t->sets.s);
   gmark_allocator_free(&a, t);
@@ -280,6 +319,7 @@ void css_intern_style(css_intern * t, GMARK_CSS_Computed_Style * style) {
   if (!t || !style || style->shared) {
     return;
   }
+  share_cascaded(t, &style->cascaded);
   for (size_t i = 0; i < style->n; i++) {
     share_set(t, &style->vals[i]);
   }

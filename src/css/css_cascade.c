@@ -872,6 +872,7 @@ typedef struct {
 
 struct GMARK_CSS_Cascaded {
   GMARK_Allocator alloc;
+  GCU_Atomic_Int refs;           ///< The styles that hold it (css_intern.h shares equal ones); never written once made.
   GMARK_CSS_Candidates * set;     ///< Retained.
   GMARK_CSS_Flow flow;
   win * wins;
@@ -881,7 +882,7 @@ struct GMARK_CSS_Cascaded {
 };
 
 void gmark_css_cascaded_free(GMARK_CSS_Cascaded * c) {
-  if (!c) {
+  if (!c || gcu_atomic_int_fetch_sub(&c->refs, 1) != 1) {
     return;
   }
   GMARK_Allocator a = c->alloc;
@@ -890,6 +891,46 @@ void gmark_css_cascaded_free(GMARK_CSS_Cascaded * c) {
   gmark_allocator_free(&a, c->litems);
   gmark_css_candidates_free(c->set);
   gmark_allocator_free(&a, c);
+}
+
+GMARK_CSS_Cascaded * css_cascaded_retain(GMARK_CSS_Cascaded * c) {
+  (void)gcu_atomic_int_fetch_add(&c->refs, 1);
+  return c;
+}
+
+bool css_cascaded_alone(const GMARK_CSS_Cascaded * c) {
+  return gcu_atomic_int_load((GCU_Atomic_Int *)&c->refs) == 1;
+}
+
+static uint64_t hash_block(uint64_t h, const void * p, size_t n) {
+  const unsigned char * b = p;
+  for (size_t i = 0; i < n; i++) {
+    h = (h ^ b[i]) * 0x100000001b3ull;
+  }
+  return h;
+}
+
+static bool same_block(const void * a, const void * b, size_t count, size_t each) {
+  return !count || (a && b && memcmp(a, b, count * each) == 0);
+}
+
+uint64_t css_cascaded_hash(const GMARK_CSS_Cascaded * c) {
+  uint64_t h = hash_block(0xcbf29ce484222325ull, &c->nwins, sizeof c->nwins);
+  h = hash_block(h, c->wins, c->nwins * sizeof *c->wins);
+  return hash_block(h, c->set->items, c->set->count * sizeof *c->set->items);
+}
+
+/* Compared by their bytes: two that differ only in padding are taken to differ, which costs a copy and nothing else. */
+bool css_cascaded_same(const GMARK_CSS_Cascaded * a, const GMARK_CSS_Cascaded * b) {
+  const GMARK_CSS_Candidates * x = a->set, * y = b->set;
+  if (memcmp(&a->flow, &b->flow, sizeof a->flow) != 0 || a->nwins != b->nwins || a->nreg != b->nreg || !a->lstart != !b->lstart || x->count != y->count ||
+      x->names_len != y->names_len || x->ndiags != y->ndiags || x->diag_total != y->diag_total || x->registry != y->registry || x->layers != y->layers ||
+      x->pseudo != y->pseudo || x->marker_inside != y->marker_inside || memcmp(&x->options, &y->options, sizeof x->options) != 0 ||
+      !same_block(a->wins, b->wins, a->nwins, sizeof *a->wins) || !same_block(x->items, y->items, x->count, sizeof *x->items) ||
+      !same_block(x->names, y->names, x->names_len, 1) || !same_block(x->diags, y->diags, x->ndiags, sizeof *x->diags)) {
+    return false;
+  }
+  return !a->lstart || (same_block(a->lstart, b->lstart, a->nwins + 1, sizeof *a->lstart) && same_block(a->litems, b->litems, a->lstart[a->nwins], sizeof *a->litems));
 }
 
 GMARK_CSS_Flow gmark_css_cascaded_flow(const GMARK_CSS_Cascaded * c) {
@@ -1472,6 +1513,7 @@ GMARK_CSS_Status gmark_css_cascade(GMARK_CSS_Candidates * set, const GMARK_CSS_C
     goto done;
   }
   res->alloc = alloc;
+  gcu_atomic_int_init(&res->refs, 1);
   res->set = gmark_css_candidates_retain(set);
   res->flow = st.flow;
   res->wins = wins;

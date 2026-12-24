@@ -265,6 +265,13 @@ uint16_t css_block_item_assumed(const GMARK_CSS_Declaration_Block * block, size_
 GMARK_CSS_Status css_candidates_add_item(GMARK_CSS_Candidates * set, const GMARK_CSS_Cascade_Entry * keys, const GMARK_CSS_Declaration_Item * item,
     GMARK_CSS_Cascade_Result * result);
 
+/* A cascade result shared by styles that have equal ones (css_intern.h): counted, and gmark_css_cascaded_free() lets one count go. */
+GMARK_CSS_Cascaded * css_cascaded_retain(GMARK_CSS_Cascaded * c);
+bool css_cascaded_alone(const GMARK_CSS_Cascaded * c);
+uint64_t css_cascaded_hash(const GMARK_CSS_Cascaded * c);
+/* Whether two results say the same of the same declarations. */
+bool css_cascaded_same(const GMARK_CSS_Cascaded * a, const GMARK_CSS_Cascaded * b);
+
 #ifdef __cplusplus
 }
 #endif
