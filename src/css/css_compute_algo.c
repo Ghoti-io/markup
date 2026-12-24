@@ -868,6 +868,31 @@ static bool contents_is_none(css_state * st) {
   return true;
 }
 
+/* Whether what the element holds is held by its box where that is an inline box, or a run-in one: only then is it inlinified with it (Display 3, 2.7 and 5). In a form control and a fieldset it
+   is not, whose content is in a box that is `flow-root` whatever the `display` says (HTML, "Form controls": "the inner display type is always 'flow-root'"; "The fieldset and legend
+   elements": "expected to establish a new block formatting context"); Chromium 159 does so, Firefox 162 inlinifies it. As an `inline list-item` a control inlinifies it in both. What an
+   object or a canvas holds is its fallback, in an inline box as any other. In an outermost `svg` and in SVG's own elements that no box is for, nothing is. MathML's elements that
+   are inline boxes are as HTML's (both browsers). */
+static bool holds_content(css_state * st, bool list_item) {
+  static const char * const controls[] = {"button", "input", "select", "textarea"};
+  static const char * const fieldset[] = {"fieldset"};
+  GMARK_CSS_String ns, name;
+  bool found_ns = false, found_name = false;
+  GMARK_CSS_Element_Result er;
+  if (st->of_pseudo || !st->iface || !st->element ||
+      gmark_css_element_get_namespace_uri(st->iface, st->element, &ns, &found_ns, &er) != GMARK_CSS_OK || !found_ns) {
+    return true;
+  }
+  if (ns_is(&ns, SVG_NS)) {
+    return !contents_is_none(st);
+  }
+  if (!ns_is(&ns, "http://www.w3.org/1999/xhtml") ||
+      gmark_css_element_get_local_name(st->iface, st->element, &name, &found_name, &er) != GMARK_CSS_OK || !found_name) {
+    return true;
+  }
+  return !name_among(&name, fieldset, 1) && (list_item || !name_among(&name, controls, sizeof controls / sizeof *controls));
+}
+
 /* The inner type `math` is for MathML boxes: on any other element, and on a pseudo-element, it computes to `flow` (web-platform-tests, css-display/display-math-on-non-mathml-elements and
    display-math-on-pseudo-elements, which the pinned Display 3 lists; Chromium 156 does so, Firefox 158 does not take the value). False where no element is known to ask about. */
 static bool math_is_flow(css_state * st) {
@@ -1218,8 +1243,8 @@ static GMARK_CSS_Status display_type(css_state * st, const GMARK_CSS_Value_Set *
     inner = 1;
   }
   /* A ruby box inlinifies what it holds, whatever its outer type (a non-inline ruby holds an inline ruby container, which holds the children); so does a run-in box with a flow inner
-     type; so does an inline box that is itself held by one of these. A replaced element is no inline box, and nothing in it is a box of its own. */
-  set_inlinifies(st, inner == 5 || (outer == OUT_RUNIN && inner == 0) || (inlinify && outer == OUT_INLINE && inner == 0 && !contents_is_none(st)));
+     type; so does an inline box that is itself held by one of these. */
+  set_inlinifies(st, inner == 5 || (inner == 0 && (outer == OUT_RUNIN || (inlinify && outer == OUT_INLINE)) && holds_content(st, li && outer == OUT_INLINE)));
   /* the shortest spelling */
   static const struct { int outer; int inner; bool li; const char * w; } shortest[] = {
     {OUT_INLINE, 0, false, "inline"}, {OUT_BLOCK, 0, false, "block"}, {OUT_BLOCK, 1, false, "flow-root"}, {OUT_INLINE, 1, false, "inline-block"},

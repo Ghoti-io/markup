@@ -1129,6 +1129,49 @@ TEST(CssStyleLayers, DisplayContentsComputesToNoneOnTheElementsOfHtmlWhoseRender
   EXPECT_EQ(d.value("nons", "display"), "contents") << "an img of no namespace is not an HTML img";
 }
 
+/* Display 3, 2.7: an inline box that is inlinified "recursively inlinifies all of its in-flow children", and 5, a run-in box what it holds. What an object or a canvas holds and what an
+   inline box of MathML holds is in an inline box (both pinned browsers, in a ruby); the content of a form control and of a fieldset is not, its box being `flow-root` inside whatever the
+   `display` says (HTML; Chromium 159), but for a control that is an `inline list-item` (both). The browsers have no run-in. */
+TEST(CssStyleLayers, WhatAnElementHoldsIsInlinifiedWithItWhereItIsAnInlineBox) {
+  const std::vector<std::string> inlinify = {"span", "slot", "object", "canvas", "legend", "details", "a"}, keep = {"button", "fieldset", "select", "textarea"};
+  for (const char * around : {"ruby", "run-in"}) {
+    const std::string outside = std::string("<div style=\"display: ") + around + "\">", in = "<p style=\"display: block\" id=\"in-";
+    std::string body;
+    for (const auto & list : {inlinify, keep}) {
+      for (const auto & n : list) {
+        body += outside + "<" + n + " style=\"display: inline\">" + in + n + "\">x</p></" + n + "></div>";
+        body += outside + "<" + n + " style=\"display: inline list-item\">" + in + n + "-item\">x</p></" + n + "></div>";
+        body += "<" + n + " style=\"display: run-in\">" + in + n + "-self\">x</p></" + n + ">";
+        body += "<" + n + " style=\"display: inline\">" + in + n + "-plain\">x</p></" + n + ">";
+      }
+    }
+    body += outside + "<fieldset style=\"display: inline\"><legend style=\"display: inline\">" + in + "legend-of-a-fieldset\">x</p></legend></fieldset></div>";
+    body += outside + "<math xmlns=\"http://www.w3.org/1998/Math/MathML\" style=\"display: inline\"><mtext style=\"display: inline\"><p xmlns=\"http://www.w3.org/1999/xhtml\" style=\"display: block\" "
+            "id=\"of-math\">x</p></mtext></math></div>";
+    body += outside + "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mtext style=\"display: math\"><p xmlns=\"http://www.w3.org/1999/xhtml\" style=\"display: block\" id=\"of-mtext\">x</p></mtext></math></div>";
+    body += outside + "<svg xmlns=\"http://www.w3.org/2000/svg\" style=\"display: inline\"><foreignObject style=\"display: inline\"><p xmlns=\"http://www.w3.org/1999/xhtml\" style=\"display: block\" "
+            "id=\"of-svg\">x</p></foreignObject></svg></div>";
+    Doc d("<wrapper xmlns=\"http://www.w3.org/1999/xhtml\">" + body + "</wrapper>");
+    ASSERT_EQ(d.status, GMARK_CSS_OK) << d.result.name;
+    for (const auto & n : inlinify) {
+      EXPECT_EQ(d.value("in-" + n, "display"), "inline-block") << around << " " << n;
+      EXPECT_EQ(d.value("in-" + n + "-item", "display"), "inline-block") << around << " " << n;
+      EXPECT_EQ(d.value("in-" + n + "-self", "display"), "inline-block") << n;
+      EXPECT_EQ(d.value("in-" + n + "-plain", "display"), "block") << n;
+    }
+    for (const auto & n : keep) {
+      EXPECT_EQ(d.value("in-" + n, "display"), "block") << around << " " << n;
+      EXPECT_EQ(d.value("in-" + n + "-item", "display"), n == "fieldset" ? "block" : "inline-block") << around << " " << n;
+      EXPECT_EQ(d.value("in-" + n + "-self", "display"), "block") << n;
+      EXPECT_EQ(d.value("in-" + n + "-plain", "display"), "block") << n;
+    }
+    EXPECT_EQ(d.value("in-legend-of-a-fieldset", "display"), "block") << around;
+    EXPECT_EQ(d.value("of-math", "display"), "inline-block") << around;
+    EXPECT_EQ(d.value("of-mtext", "display"), "block") << around;
+    EXPECT_EQ(d.value("of-svg", "display"), "block") << around;
+  }
+}
+
 TEST(CssStyleLayers, DisplayContentsComputesToNoneOnEveryMathmlElement) {
   Doc d("<math xmlns=\"http://www.w3.org/1998/Math/MathML\" id=\"m\" style=\"display: contents\"><mrow id=\"row\" style=\"display: contents\"><mi id=\"mi\" "
         "style=\"display: contents\">x</mi><unknown id=\"u\" style=\"display: contents\"/></mrow></math>");
