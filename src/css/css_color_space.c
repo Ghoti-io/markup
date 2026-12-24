@@ -606,6 +606,52 @@ void css_cs_convert(const css_cs * in, GMARK_CSS_Color_Space to, css_cs * out) {
   *out = o;
 }
 
+/// Whether two channels are equal, or two alphas: "if they differ by no more than a small implementation-defined epsilon" (Color 4, "Comparing <color> Values").
+static bool channel_equal(double a, double b, bool hue) {
+  double d = a > b ? a - b : b - a;
+  double size = a < 0.0 ? -a : a;
+  if (hue && d > 180.0) {
+    d = 360.0 - d;
+  }
+  size = b > size ? b : -b > size ? -b : size;
+  return d <= 0.00001 * (size > 1.0 ? size : 1.0);
+}
+
+bool css_cs_equivalent(const css_cs * a, const css_cs * b) {
+  css_cs v[2] = {*a, *b};
+  bool missing = false;
+  for (int k = 0; k < 2; k++) {
+    const bool none = v[k].none[0] || v[k].none[1] || v[k].none[2] || v[k].none[3];
+    missing = missing || none;
+    if (!none && (v[k].space == GMARK_CSS_SPACE_HSL || v[k].space == GMARK_CSS_SPACE_HWB)) {
+      const css_cs in = v[k]; /* "all considered to be in the srgb <color-space>" */
+      css_cs_convert(&in, GMARK_CSS_SPACE_SRGB, &v[k]);
+    }
+  }
+  if (v[0].space != v[1].space) {
+    if (missing) {
+      return false;
+    }
+    for (int k = 0; k < 2; k++) {
+      const css_cs in = v[k];
+      css_cs_convert(&in, GMARK_CSS_SPACE_OKLAB, &v[k]);
+    }
+  }
+  else {
+    make_powerless_missing(&v[0]);
+    make_powerless_missing(&v[1]);
+  }
+  for (int i = 0; i < 4; i++) {
+    if (v[0].none[i] != v[1].none[i]) {
+      return false;
+    }
+    if (!v[0].none[i] && !channel_equal(i < 3 ? v[0].c[i] : v[0].alpha, i < 3 ? v[1].c[i] : v[1].alpha, i < 3 && i == css_cs_hue_index(v[0].space))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool css_cs_has_gamut(GMARK_CSS_Color_Space space) {
   switch (space) {
   case GMARK_CSS_SPACE_XYZ_D50: case GMARK_CSS_SPACE_XYZ_D65: case GMARK_CSS_SPACE_LAB: case GMARK_CSS_SPACE_LCH: case GMARK_CSS_SPACE_OKLAB: case GMARK_CSS_SPACE_OKLCH:

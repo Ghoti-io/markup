@@ -79,6 +79,51 @@ struct Basic {
 
 // ---- what is a read ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
+TEST(CssContainerReads, AStyleQueryComparesAColorAsAColor) {
+  /* Color 4, "Comparing <color> Values": "This comparison is used, for example, by style() container queries". */
+  struct {
+    const char * own;
+    const char * query;
+    bool equal;
+  } const cases[] = {
+      {"red", "rgb(255, 0, 0)", true},
+      {"red", "color(srgb 1 0 0)", true},
+      {"red", "color(srgb-linear 1 0 0)", true},
+      {"red", "color(display-p3 0.91748756 0.20028681 0.13856059)", true},
+      {"color(display-p3 1 1 1)", "white", true},
+      {"#ff000080", "rgb(255 0 0 / 50%)", false},
+      {"hsl(0 0% 50%)", "hsl(200 0% 50%)", true},
+      {"white", "hwb(120 100% 0%)", true},
+      {"oklch(50% 0 40)", "oklch(50% 0 200)", true},
+      {"lch(50% 0.001 30)", "lch(50% 0.001 200)", true},
+      {"lch(50% 30 0)", "lch(50% 30 360)", true},
+      {"color(srgb none 0.5 0)", "color(srgb 0 0.5 0)", false},
+      {"color(srgb none 0.5 0)", "color(srgb none 0.5 0)", true},
+      {"oklch(50% 0 none)", "oklab(50% 0 0)", false},
+      {"lab(50% 0 0)", "oklab(0.5 0 0)", false},
+      {"black", "oklch(0 0 0)", true},
+      {"black", "lab(0 0 0)", true},
+      {"red", "blue", false},
+  };
+  for (const auto & t : cases) {
+    for (int form = 0; form < 4; form++) {
+      const std::string names[4] = {"--c", "background-color", "background-image", "--free"};
+      const auto value = [&](const char * color) { return form == 2 ? "linear-gradient(" + std::string(color) + ", lime)" : std::string(color); };
+      Doc d;
+      const int c = d.add(0, "div", "c");
+      const int leaf = d.add(c, "p", "leaf");
+      d.properties = "@property --c { syntax: '<color>'; inherits: false; initial-value: lime }";
+      d.own[c] = names[form] + ": " + value(t.own);
+      d.sheets = {{"@container style(" + names[form] + ": " + value(t.query) + ") { #leaf { margin-top: 1px } }"}};
+      d.build();
+      ASSERT_EQ(d.status, GMARK_CSS_OK);
+      ASSERT_EQ(d.compute_all(), GMARK_CSS_OK);
+      const bool same = form < 3 ? t.equal : std::string(t.own) == t.query; /* a property of no type is its tokens */
+      EXPECT_EQ(d.get(leaf, "margin-top") == "1px", same) << names[form] << ": " << t.own << " and " << t.query;
+    }
+  }
+}
+
 TEST(CssContainerReads, EachKindOfReadIsKeptApartFromTheOthers) {
   // The triggers differ: a size change makes size features and units stale, a scroll change the scroll-state, a style change the style queries (the plan's "kept apart by the kind of read").
   Basic size("@container (min-width: 100px) { #l { color: green } }");

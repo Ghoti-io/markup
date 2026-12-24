@@ -282,6 +282,9 @@ bool gmark_css_color_srgb(const GMARK_CSS_Color * color, double rgba[4]) {
 
 /// The alpha of a legacy sRGB color: an 8 bit value is written by the draft's algorithm (16.1.1), any other as a number.
 static bool put_legacy_alpha(obuf * b, double a) {
+  if (css_exact_numbers_active()) {
+    return put_num(b, a); /* (the text is read again: 128 / 255 is not the 0.5 it is shown as) */
+  }
   volatile double scaled = a * 255.0;
   const double x = scaled;
   const double ai = gmath_floor(x + 0.5);

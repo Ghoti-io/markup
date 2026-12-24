@@ -77,6 +77,11 @@ GMARK_INTERNAL_API bool css_cs_is_legacy(GMARK_CSS_Color_Space space);
 /// in which the missing ones are 0. A hue that is powerless is missing in the result of a conversion into a polar space.
 GMARK_INTERNAL_API void css_cs_convert(const css_cs * in, GMARK_CSS_Color_Space to, css_cs * out);
 
+/// Whether the two are equivalent colors (Color 4, "Comparing <color> Values"). Two of one space are compared channel by channel, a missing one being equal to a missing one
+/// alone; two of different spaces as Oklab, and a color written with a missing channel is equal to none of another space. A hue that is only powerless does not make the color
+/// one of those: `oklch(0 0 0)` is `black`, as the test of that section has it, though its steps, read by the letter, have the hue missing.
+GMARK_INTERNAL_API bool css_cs_equivalent(const css_cs * a, const css_cs * b);
+
 /// To XYZ-D65 and from it (the channels as numbers; no flags).
 GMARK_INTERNAL_API void css_cs_to_xyz65(GMARK_CSS_Color_Space from, const double in[3], double out[3]);
 GMARK_INTERNAL_API void css_cs_from_xyz65(GMARK_CSS_Color_Space to, const double in[3], double out[3]);

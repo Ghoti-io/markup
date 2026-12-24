@@ -26,7 +26,7 @@
  * "A <style-feature-plain> evaluates to true if the computed value of the given property on the query container matches the given value (which is also computed with respect
  * to the query container)". The queried value is computed by the ordinary computation: a block of the one declaration is computed as the child of the container (so `em`
  * is the container's font size and `var()` reads the container's custom properties), and its computed value is compared with the container's own by the canonical
- * serialization of the computed value (the dump's equality). A CSS-wide keyword is computed as it would be on the container itself (its parent is the container's
+ * serialization of the computed value (the dump's equality), a color in it with css_cs_equivalent(). A CSS-wide keyword is computed as it would be on the container itself (its parent is the container's
  * parent), and `revert` and `revert-layer` are cascade-dependent, so they make the query false. A shorthand is true when every longhand matches.
  *
  * A style feature without a value is true if the computed value differs from the initial value (a custom property: if it is not the guaranteed-invalid value). A range is
@@ -43,10 +43,13 @@
 #include <string.h>
 
 #include "css_cascade_internal.h"
+#include "css_color_space.h"
 #include "css_compute_internal.h"
 #include "css_container_internal.h"
 #include "css_container_reads.h"
+#include "css_substitute_internal.h"
 #include "css_element_internal.h"
+#include "css_registry_internal.h"
 #include "css_style_range.h"
 
 void css_cq_style_free(struct GMARK_CSS_Condition_Call_Internal * ci) {
@@ -185,7 +188,125 @@ static GMARK_CSS_Status compute_decl(css_cq_ctx * cq, const char * name, size_t 
   return GMARK_CSS_OK;
 }
 
-/// Whether the two styles have the same computed value of a custom property (both none, or the same canonical text).
+static bool is_name(char c) {
+  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '\\' || (unsigned char)c >= 0x80;
+}
+
+/// The bytes of the function that begins at `text` (its name, and all to its closing parenthesis), or 0: none does.
+static size_t function_length(const char * text, size_t n) {
+  size_t i = 0, depth = 0;
+  char quote = 0;
+  while (i < n && is_name(text[i])) {
+    i++;
+  }
+  if (!i || i == n || text[i] != '(') {
+    return 0;
+  }
+  for (; i < n; i++) {
+    if (text[i] == '\\') {
+      i++;
+    }
+    else if (quote) {
+      quote = text[i] == quote ? 0 : quote;
+    }
+    else if (text[i] == '"' || text[i] == '\'') {
+      quote = text[i];
+    }
+    else if (text[i] == '(') {
+      depth++;
+    }
+    else if (text[i] == ')' && --depth == 0) {
+      return i + 1;
+    }
+  }
+  return 0;
+}
+
+/// The color that `text`, one function, is: `*is` is false for a function that is none, and for a color that depends on the element.
+static GMARK_CSS_Status color_of(const GMARK_Allocator * a, const char * text, size_t n, css_cs * out, bool * is) {
+  GMARK_CSS_Parse_Options po = gmark_css_parse_options_default();
+  GMARK_CSS_Color_Options co = gmark_css_color_options_default();
+  GMARK_CSS_Color_Paint_Options paint = gmark_css_color_paint_options_default();
+  GMARK_CSS_Tree * tree = NULL;
+  GMARK_CSS_Color * color = NULL;
+  GMARK_CSS_Color_Value v;
+  *is = false;
+  po.allocator = a;
+  co.allocator = a;
+  paint.allocator = a;
+  GMARK_CSS_Status st = gmark_css_parse_component_value(text, n, &po, &tree, NULL);
+  if (st == GMARK_CSS_OK && tree && tree->value_count == 1) {
+    st = gmark_css_color_parse(&tree->values[0], &co, is, &color, NULL);
+  }
+  if (st == GMARK_CSS_OK && *is) {
+    st = gmark_css_color_value_of(color, &paint, &v, is);
+  }
+  if (st == GMARK_CSS_OK && *is) {
+    out->space = v.space;
+    out->alpha = v.alpha;
+    out->none[3] = v.missing[3];
+    for (int i = 0; i < 3; i++) {
+      out->c[i] = v.c[i];
+      out->none[i] = v.missing[i];
+    }
+  }
+  gmark_css_color_free(color);
+  gmark_css_tree_free(tree);
+  return st == GMARK_CSS_E_OOM ? st : GMARK_CSS_OK; /* (what is no color, or is past a limit of one, is compared as it is written) */
+}
+
+/// Whether two computed values, as they are written, are the same: the same text, but for a color, which is the same as any that is equivalent to it (Color 4, "Comparing
+/// <color> Values": "This comparison is used, for example, by style() container queries"). A computed color is written as a function, unless it is a keyword.
+static GMARK_CSS_Status values_equal(const GMARK_Allocator * alloc, const char * a, size_t la, const char * b, size_t lb, bool * equal) {
+  size_t i = 0, j = 0;
+  char quote = 0;
+  *equal = la == lb && (la == 0 || memcmp(a, b, la) == 0);
+  if (*equal) {
+    return GMARK_CSS_OK;
+  }
+  while (i < la && j < lb) {
+    const size_t na = !quote && (!i || !is_name(a[i - 1])) ? function_length(a + i, la - i) : 0;
+    const size_t nb = na ? function_length(b + j, lb - j) : 0;
+    if (nb && (na != nb || memcmp(a + i, b + j, na) != 0)) {
+      css_cs ca, cb;
+      bool color = false;
+      GMARK_CSS_Status st = color_of(alloc, a + i, na, &ca, &color);
+      if (st == GMARK_CSS_OK && color) {
+        st = color_of(alloc, b + j, nb, &cb, &color);
+      }
+      if (st != GMARK_CSS_OK) {
+        return st;
+      }
+      if (color) {
+        if (!css_cs_equivalent(&ca, &cb)) {
+          return GMARK_CSS_OK;
+        }
+        i += na;
+        j += nb;
+        continue;
+      }
+    }
+    if (a[i] != b[j]) {
+      return GMARK_CSS_OK;
+    }
+    if (a[i] == '\\' && i + 1 < la && j + 1 < lb && a[i + 1] == b[j + 1]) {
+      i++;
+      j++;
+    }
+    else if (quote) {
+      quote = a[i] == quote ? 0 : quote;
+    }
+    else if (a[i] == '"' || a[i] == '\'') {
+      quote = a[i];
+    }
+    i++;
+    j++;
+  }
+  *equal = i == la && j == lb;
+  return GMARK_CSS_OK;
+}
+
+/// Whether the two styles have the same computed value of a custom property (both none, or the same canonical text; a registered one is of its type, and colors in it are colors).
 static GMARK_CSS_Status custom_equal(css_cq_ctx * cq, const GMARK_CSS_Computed_Style * a, const GMARK_CSS_Computed_Style * b, const char * name, size_t nlen, bool * equal) {
   const GMARK_CSS_Custom_Value *va = NULL, *vb = NULL;
   const bool ha = gmark_css_computed_custom_find(a, name, nlen, &va);
@@ -209,7 +330,14 @@ static GMARK_CSS_Status custom_equal(css_cq_ctx * cq, const GMARK_CSS_Computed_S
     st = gmark_css_custom_value_text(vb, &so, &tb, &lb);
   }
   if (st == GMARK_CSS_OK) {
+    const GMARK_CSS_Compute_Context * cc = NULL;
     *equal = la == lb && (la == 0 || memcmp(ta, tb, la) == 0);
+    if (!*equal && compute_context(cq, &cc) == GMARK_CSS_OK) {
+      const css_ereg * reg = css_ctx_find_reg(cc, name, nlen, NULL);
+      if (reg && !reg->creg->syntax->universal) {
+        st = values_equal(&cq->c->alloc, ta, la, tb, lb, equal);
+      }
+    }
   }
   gmark_css_serialize_buffer_free(&so, ta);
   gmark_css_serialize_buffer_free(&so, tb);
@@ -265,7 +393,7 @@ static GMARK_CSS_Status prop_equal(css_cq_ctx * cq, const GMARK_CSS_Computed_Sty
     st = GMARK_CSS_OK; /* a property with no computed value on a side: unequal */
   }
   else if (st == GMARK_CSS_OK && st2 == GMARK_CSS_OK) {
-    *equal = ba.len == bb.len && (ba.len == 0 || memcmp(ba.data, bb.data, ba.len) == 0);
+    st = values_equal(&cq->c->alloc, ba.data, ba.len, bb.data, bb.len, equal);
   }
   else if (st == GMARK_CSS_OK) {
     st = st2;
