@@ -121,6 +121,9 @@ const mnode * mk_fn(mbuilder * mb, GMARK_CSS_Math_Op op, const mnode * const * a
 
 /// Whether a node is a numeric leaf.
 bool css_math_is_numeric(const mnode * n);
+/// The root of a computed calculation: the percentage alone where it is the sum of one percentage and a zero length (`calc(10% + 0px)` computes to `10%` in Chromium and Firefox, in a sum that is
+/// the whole value only, and a table cell of that width has a percentage width), else `root` itself. Values 4, 10.10 keeps the zero term of a *specified* sum.
+const mnode * css_math_computed_root(const mnode * root);
 
 /* ---- the numeric functions (exposed for the tests of the instrument) ---- */
 

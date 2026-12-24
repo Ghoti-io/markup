@@ -951,6 +951,7 @@ static GMARK_CSS_Status leaf_math(cv_walk * w, const GMARK_CSS_Value * src, GMAR
     return st->status != GMARK_CSS_OK ? st->status : css_st_fail(st, r.mb.status != GMARK_CSS_OK ? r.mb.status : GMARK_CSS_E_INTERNAL, NULL, "a calculation was not rebuilt");
   }
   st->work += r.mb.work; /* the nodes the builder made and looked at: the walk's own steps are counted above */
+  root = css_math_computed_root(root);
   /* one number or one quantity: the plain value, clamped to the range of the slot */
   if (!r.has_symbols && (root->op == GMARK_CSS_MATH_NUMBER || root->op == GMARK_CSS_MATH_PERCENT || root->op == GMARK_CSS_MATH_DIMENSION)) {
     *out = *src;

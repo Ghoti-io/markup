@@ -323,6 +323,21 @@ inline std::string axis_offsets(const GMARK_CSS_Registry * registry, const GMARK
   return out;
 }
 
+/// The shortest form of the five values whose computed value names every component (tools/css/resolved_value.tsv, `shortest`), as `getComputedStyle()` writes it.
+inline std::string shortest(const std::string & name, const std::string & value) {
+  const std::vector<std::string> c = top_level_items(value);
+  if (name == "text-emphasis-style" && c.size() == 2 && c[0] == "filled") {
+    return c[1];
+  }
+  if ((name == "text-emphasis-position" && c.size() == 2 && c[1] == "right") || (name == "border-spacing" && c.size() == 2 && c[0] == c[1])) {
+    return c[0];
+  }
+  if (name == "hyphenate-limit-chars" && c.size() == 3 && c[1] == c[2]) {
+    return c[1] == "auto" ? c[0] : c[0] + " " + c[1];
+  }
+  return value;
+}
+
 inline bool canonical_off() {
   static const bool off = std::getenv("CSS_RESOLVED_NO_CANON") != nullptr;
   return off;
@@ -358,6 +373,7 @@ inline GMARK_CSS_Status read(const GMARK_CSS_Registry * registry, const GMARK_CS
     if (name == "background-position-x" || name == "background-position-y") {
       text = axis_offsets(registry, t, text);
     }
+    text = shortest(name, text);
     /* a value the library has already shortened (a computed `transform-origin` of no depth) is not completed again as a specified one is */
     const bool shortened = root && root->kind == GMARK_CSS_VAL_LIST && root->child_count > 1 && (root->children[root->child_count - 1].flags & GMARK_CSS_VFLAG_OMITTABLE);
     if (!canonical_off() && !shortened) {

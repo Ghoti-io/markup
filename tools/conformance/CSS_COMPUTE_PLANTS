@@ -87,3 +87,4 @@ continue-ignores-containment	css_compute_algo.c	if (kw(gmark_css_value_set_root(
 continue-contained-whatever-it-is	css_compute_algo.c	if (kw(gmark_css_value_set_root(src), "fragments") && layout_contained(st)) {	if (layout_contained(st)) {	compute
 continue-ignores-content-visibility	css_compute_algo.c	if (v && (kw(v, "auto") || kw(v, "hidden"))) {\n    return true;	if (false) {\n    return true;	compute
 continue-reads-the-first-containment	css_compute_algo.c	      if (kw(&v->children[i], "layout")) {	      if (i == 0 && kw(&v->children[i], "layout")) {	compute
+zero-length-kept-beside-a-percentage	css_math_simplify.c	other->op == GMARK_CSS_MATH_DIMENSION && other->value == 0.0 &&	other->op == GMARK_CSS_MATH_DIMENSION && other->value == 0.5 &&	compute

@@ -509,6 +509,10 @@ gate (`make check-css-compute`): every property is classified, has an algorithm 
 properties that are inherited, and those of SVG 2's presentation attributes, may not be unimplemented; none of the pin's properties is, so a style has a computed value for every longhand
 (`gmark_css_computed_is_initial_status()` answers OK for each).
 
+A calculation of a percentage and a length stays a calculation, except that a sum which is the whole value and whose length is zero is the percentage alone (`calc(10% + 0px)` computes to
+`10%`), as Chromium and Firefox have it: a table cell of that width has a percentage width. The zero stays beside a zero percentage (`calc(0% + 10px)`) and inside a function (`min(10% + 0px, 50px)`),
+where the browsers differ, and in the specified value, as Values 4, 10.10 has it.
+
 `-webkit-user-select` is the alias of `user-select` that UI 4 requires. `glyph-orientation-vertical` is
 the shorthand of `text-orientation` that Writing Modes 4 makes of it: `auto` is `mixed`, `0deg` and `0` are `upright`, `90deg` and `90` are `sideways`, and every other value (`180deg`, `0.25turn`, `90rad`,
 `calc(90deg)`, `45`) is invalid. A block holds `text-orientation` after a declaration of it, and reads the shorthand back as `auto`, `0deg` or `90deg`; `cssText` never writes the

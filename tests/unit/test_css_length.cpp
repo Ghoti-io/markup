@@ -262,11 +262,20 @@ TEST(CssLengthPercentage, APercentageOverALengthIsANumberOfAFunction) {
 }
 
 TEST(CssLengthPercentage, ATreeThatKeepsAFoldedLeafResolvesItExactly) {
-  for (const char * text : {"min(100% / 11, 1000000000px)", "max(100% / 11, -1000000000px)", "calc(100% / 11 + 0px)", "calc(100% / 11 + 1px - 1px)", "clamp(0px, 100% / 11, 1000000000px)"}) {
+  for (const char * text : {"min(100% / 11, 1000000000px)", "max(100% / 11, -1000000000px)", "clamp(0px, 100% / 11, 1000000000px)"}) {
     Computed c(text);
     ASSERT_NE(c.root, nullptr) << text;
     ASSERT_TRUE(c.root->flags & GMARK_CSS_VFLAG_MATH) << text << ": a calculation with a percentage and a length stays a calculation";
     EXPECT_EQ(resolve_math(c.root, kTieBasis), kTie) << text;
+  }
+  // The percentage alone is left of a sum whose length is zero, with all the digits of the folded leaf.
+  for (const char * text : {"calc(100% / 11 + 0px)", "calc(100% / 11 + 1px - 1px)"}) {
+    Computed c(text);
+    ASSERT_NE(c.root, nullptr) << text;
+    ASSERT_FALSE(c.root->flags & GMARK_CSS_VFLAG_MATH) << text;
+    double px = NAN;
+    ASSERT_TRUE(gmark_css_percentage_resolve(c.root, kTieBasis, &px)) << text;
+    EXPECT_EQ(px, kTie) << text;
   }
 }
 
@@ -278,7 +287,11 @@ TEST(CssLengthPercentage, ANegativeFoldedPercentageIsTheTieOfTheOppositeSign) {
   EXPECT_EQ(px, -kTie);
   Computed n("calc(-1 * (100% / 11 + 0px))");
   ASSERT_NE(n.root, nullptr);
-  EXPECT_EQ(resolve_math(n.root, kTieBasis), -kTie);
+  ASSERT_TRUE(gmark_css_percentage_resolve(n.root, kTieBasis, &px));
+  EXPECT_EQ(px, -kTie);
+  Computed t("max(-1 * (100% / 11), -1000000000px)");
+  ASSERT_NE(t.root, nullptr);
+  EXPECT_EQ(resolve_math(t.root, kTieBasis), -kTie);
 }
 
 }  // namespace

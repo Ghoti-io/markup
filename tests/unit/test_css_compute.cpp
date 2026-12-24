@@ -328,6 +328,18 @@ TEST(CssCompute, ACalculationIsSimplifiedAndOneThatResolvesToAValueIsThatValue) 
   run_cases({
     {"font-size: 10px", "width: calc(10px + 2em)", "width", "30px"},
     {"font-size: 10px", "width: calc(10% + 2em)", "width", "calc(10% + 20px)"},    // a percentage keeps it a calculation
+    // a zero length beside a percentage goes from a sum that is the whole value (Chromium and Firefox, for which a table cell of such a width has a percentage width)
+    {"", "width: calc(10% + 0px)", "width", "10%"},
+    {"", "width: calc(0px + 10%)", "width", "10%"},
+    {"font-size: 10px", "width: calc(10% + 1em - 10px)", "width", "10%"},
+    {"", "text-indent: calc(-1 * (10% + 0px))", "text-indent", "-10%"},
+    {"", "background-size: calc(10% + 0px)", "background-size", "10% auto"},
+    {"", "clip-path: circle(calc(10% + 0px))", "clip-path", "circle(10%)"},
+    {"", "object-position: right 0px top 0px", "object-position", "100% 0px"},
+    {"", "flex-basis: calc(0% + 0px)", "flex-basis", "0%"},
+    {"", "flex-basis: calc(10% + 0.001px)", "flex-basis", "calc(10% + 0.001px)"},
+    {"", "top: calc(0% + 10px)", "top", "calc(0% + 10px)"},                        // the zero percentage stays
+    {"", "text-indent: min(10% + 0px, 50px)", "text-indent", "min(10% + 0px, 50px)"},   // and so does a term inside a function
     {"", "width: calc(1px + 2px)", "width", "3px"},
     {"", "width: calc(100% - 100%)", "width", "0%"},                                 // a percentage that is one value is that value
     {"", "padding-top: calc(-5px)", "padding-top", "0px"},                          // clamped to the range of the slot [0, inf)

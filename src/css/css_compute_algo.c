@@ -2184,6 +2184,7 @@ static GMARK_CSS_Status emit_mnode(css_state * st, ab * a, mbuilder * mb, const 
   if (!root || mb->status != GMARK_CSS_OK) {
     return css_st_fail(st, mb->status != GMARK_CSS_OK ? mb->status : GMARK_CSS_E_INTERNAL, NULL, "a calculation could not be made");
   }
+  root = css_math_computed_root(root);
   memset(out, 0, sizeof *out);
   if (root->op == GMARK_CSS_MATH_PERCENT) {
     css_v_percentage_dd(out, root->value, root->value_lo);

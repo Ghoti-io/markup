@@ -659,6 +659,20 @@ bool css_math_is_numeric(const mnode * n) {
   return n->op == GMARK_CSS_MATH_NUMBER || n->op == GMARK_CSS_MATH_DIMENSION || n->op == GMARK_CSS_MATH_PERCENT;
 }
 
+const mnode * css_math_computed_root(const mnode * root) {
+  if (root->op != GMARK_CSS_MATH_SUM || root->kid_count != 2) {
+    return root;
+  }
+  for (size_t i = 0; i < 2; i++) {
+    const mnode * percent = root->kids[i];
+    const mnode * other = root->kids[1 - i];
+    if (percent->op == GMARK_CSS_MATH_PERCENT && other->op == GMARK_CSS_MATH_DIMENSION && other->value == 0.0 && css_math_type_category(&other->type) == GMARK_CSS_MATH_CAT_LENGTH) {
+      return percent;
+    }
+  }
+  return root;
+}
+
 /// A number, or a dimension in an absolute (hence canonical) unit: a leaf whose value an operation can use.
 static bool foldable(const mnode * n) {
   return n->op == GMARK_CSS_MATH_NUMBER || (n->op == GMARK_CSS_MATH_DIMENSION && gmark_css_unit_is_absolute(n->unit));
