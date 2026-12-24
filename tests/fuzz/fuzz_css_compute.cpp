@@ -297,6 +297,10 @@ std::string items_of(const GMARK_CSS_Declaration_Block * b, const std::string & 
       if (!gmark_css_registry_property_info(registry(), it.shorthand, &sh) || pending_of[it.declaration] != sh.longhand_count) {
         continue;
       }
+      // a legacy shorthand is never written, not even for its longhand that waits for a substitution (Cascade 5): the text is `break-after: ;`, which declares nothing
+      if (gmark_css_shorthand_kind(registry(), it.shorthand) == GMARK_CSS_SHORTHAND_PAGE_BREAK) {
+        continue;
+      }
     }
     std::string name, key;
     if (it.custom_name.length) {
