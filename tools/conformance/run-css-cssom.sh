@@ -130,6 +130,8 @@ if [ "$1" != "--controls" ]; then
 	exit $?
 fi
 python3 -I "$handports" "$wpt" --vectors "$vectors" --controls || exit 1
+# what the suites say of a runner that a signal ends or that fails, and how many run at once
+python3 "$root/tools/conformance/test_runner_process.py" || exit 1
 
 scratch=$(mktemp -d)
 log=$(mktemp)
@@ -341,6 +343,8 @@ expect script-page-floor "below the floor" env CSS_CSSOM_SCRIPT_MIN_PAGES=999999
 # (a ceiling below zero: the run has no defect left to be above zero, and the check is what the control shows)
 expect script-defect-ceiling "above the ceiling" env CSS_CSSOM_SCRIPT_MAX_DEFECTS=-1 python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$served" --fixtures "$fixtures" --wpt "$wpt"
 expect script-layout-ceiling "above the ceiling" env CSS_CSSOM_SCRIPT_MAX_LAYOUT=0 python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$served" --fixtures "$fixtures" --wpt "$wpt"
+# the memory of one process, from which the number of processes follows
+expect script-runner-too-large "MB, above the ceiling of 1 " env CSS_CSSOM_SCRIPT_MAX_MB=1 python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$served" --fixtures "$fixtures" --wpt "$wpt"
 # the timeline list: the run in which no animation is given a time reads animated properties that need one; they are neither passed nor failed, and they are not listed
 expect script-timeline-unlisted "which needs a timeline, and is not listed" env CSSOM_RUNNER_TIMELINE=none python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$served" --fixtures "$fixtures" --wpt "$wpt"
 expect script-timeline-ceiling "above the ceiling" env CSSOM_RUNNER_TIMELINE=none CSS_CSSOM_SCRIPT_MAX_TIMELINE=0 python3 -I "$script_py" "$vectors" "$script_runner" "$script_exceptions" "$layout" --record "$pagerecord" --replay "$replayrecord" --served "$served" --fixtures "$fixtures" --wpt "$wpt"

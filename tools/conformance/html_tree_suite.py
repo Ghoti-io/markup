@@ -66,6 +66,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner_process   # noqa: E402
+
 SCRIPT_EXECUTING = ("scripted_adoption01.dat", "scripted_ark.dat", "scripted_foster01.dat",
                     "scripted_webkit01.dat")
 SECTIONS = ("data", "errors", "new-errors", "document-fragment", "script-on", "script-off",
@@ -177,7 +180,7 @@ def run_batch(runner, requests):
         LAST_STDERR = "the runner did not answer %d requests within %d seconds" % (len(requests), TIMEOUT)
         return None, -999
     if done.returncode != 0:
-        LAST_STDERR = done.stderr.decode("utf-8", "replace")[-1500:]
+        LAST_STDERR = "the runner %s\n%s" % (runner_process.ended(done.returncode), done.stderr.decode("utf-8", "replace")[-1500:])
         return None, done.returncode
     answers, cur = [], []
     for line in done.stdout.decode("utf-8", "replace").split("\n"):

@@ -44,6 +44,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner_process   # noqa: E402
+
 PROP_GRAMMAR = {
     'color': '<color>', 'background-color': '<color>',
     'opacity': '<number> | <percentage>', 'scale': '<number> | <percentage>',
@@ -92,7 +95,7 @@ def run_runner(runner, requests):
     data = ''.join(escape(g) + '\t' + escape(i) + '\n' for g, i in requests)
     proc = subprocess.run([runner], input=data.encode('utf-8'), stdout=subprocess.PIPE, check=False)
     if proc.returncode != 0:
-        print('SUITE PROBLEMS: the runner exited %d' % proc.returncode)
+        print('SUITE PROBLEMS: the runner %s' % runner_process.ended(proc.returncode))
         sys.exit(1)
     lines = proc.stdout.decode('utf-8').split('\n')
     if lines and lines[-1] == '':
@@ -222,4 +225,5 @@ def main():
     sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == '__main__':
+    main()

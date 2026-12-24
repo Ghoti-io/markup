@@ -57,6 +57,7 @@ Floors and ceilings (environment; they only move the right way): CSS_CSSOM_SCRIP
 CSS_CSSOM_SCRIPT_MAX_TIMELINE, CSS_CSSOM_SCRIPT_MAX_UA.
 """
 import hashlib
+import concurrent.futures
 import json
 import os
 import re
@@ -65,6 +66,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), 'tools', 'oracle'))
+sys.path.insert(0, HERE)
+import runner_process   # noqa: E402
 sys.stdout.reconfigure(errors='backslashreplace')
 
 CLASSES = ('served-text', 'wpt-wrong', 'browsers-differ', 'wpt-tentative', 'ua-default', 'defect')
@@ -88,14 +91,6 @@ OWNERS = [
      'owner: src/css selector, condition and cascade layers'),
 ]
 DEFAULT_OWNER = None
-
-
-def jobs():
-    """How many processes of the runner to run at once (CSSOM_RUNNER_JOBS; by default the machine's threads less two, at most eight)."""
-    n = os.environ.get('CSSOM_RUNNER_JOBS')
-    if n:
-        return max(1, int(n))
-    return max(1, min(8, (os.cpu_count() or 2) - 2))
 
 
 def kept_answers(runner, program, env):
@@ -125,6 +120,30 @@ def split_for_jobs(program, n):
         b[0] += len(p)
         b[1].append(p)
     return [b''.join(b[1]) for b in bins]
+
+
+def ended_badly(status, chunk, said):
+    """What to say of a process that did not end well: how it ended, how many pages it was given, and how far it came."""
+    pages = [p.decode('utf-8', 'replace') for p in re.findall(rb'(?m)^P\t([^\t\n]*)', chunk)]
+    answered = {p.decode('utf-8', 'replace') for p in re.findall(rb'(?m)^[RE]\t([^\t\n]*)\t', said)}
+    at = max((i for i, p in enumerate(pages) if p in answered), default=-1)   # a page may have no answer to give, so the last one that has says how far it came
+    left = pages[at + 1:]
+    return 'the runner %s; it had %d pages, %s, and these are left, in order: %s%s' % (
+        runner_process.ended(status), len(pages), 'the last it answered for is %s' % pages[at] if at >= 0 else 'it answered for none', ', '.join(left[:10]) or 'none',
+        ' and %d more' % (len(left) - 10) if len(left) > 10 else '')
+
+
+def run_processes(runner, program, env):
+    """(what the runner says of ``program``, [what to say of each process that did not end well]). The programs are independent (each opens a world of its own), so they are run by several
+    processes, the largest first, and the results are one set: a page of five hundred tests takes minutes, and the whole file would take hours in one."""
+    def run(chunk):
+        with runner_process.slot():
+            done = subprocess.run([runner], input=chunk, stdout=subprocess.PIPE, env=env, check=False)
+        return done.stdout, ended_badly(done.returncode, chunk, done.stdout) if done.returncode else None
+    chunks = split_for_jobs(program, runner_process.script_jobs())
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(chunks)) as threads:
+        ran = list(threads.map(run, chunks))
+    return b''.join(said for said, _ in ran), [bad for _, bad in ran if bad]
 
 
 def tsv_lines(path):
@@ -305,34 +324,18 @@ def main():
         kept = kept_answers(runner, program, env)
         if kept and os.path.exists(kept):
             return parse(open(kept, 'rb').read())
-        # The programs are independent (each opens a world of its own), so they are run by several processes of the runner, the largest first, and the results are one set: a page of five hundred
-        # tests takes minutes, and the whole file would take hours in one.
-        chunks = split_for_jobs(program, jobs())
-        procs = [subprocess.Popen([runner], stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env) for _ in chunks]
-        outs = []
-        import threading
-        def feed(p, data):
-            try:
-                p.stdin.write(data)
-            finally:
-                p.stdin.close()
-        feeders = [threading.Thread(target=feed, args=(p, c)) for p, c in zip(procs, chunks)]
-        for t in feeders:
-            t.start()
-        failed = False
-        for p in procs:
-            outs.append(p.stdout.read())
-            failed = p.wait() != 0 or failed
-        for t in feeders:
-            t.join()
-        if failed:
+        said, bad = run_processes(runner, program, env)
+        if bad:
+            for b in bad:
+                print('SUITE PROBLEMS: %s%s' % (b, ' (with CSSOM_RUNNER_UA=%s)' % ua if ua else ''))
             return None, None
-        said = b''.join(outs)
         if kept:
             with open('%s.%d' % (kept, os.getpid()), 'wb') as f:
                 f.write(said)
             os.replace(f.name, kept)
         return parse(said)
+
+    peaks = []   # the most memory each process took, in megabytes, as it says at its end
 
     def parse(said):
         res, errs = {}, []
@@ -342,11 +345,15 @@ def main():
                 res[(f[1], int(f[2]))] = (f[3], unesc(f[4]) if len(f) > 4 else '')
             elif f[0] == 'E':
                 errs.append(line)
+            elif f[0] == 'M':
+                peaks.append(int(f[1]) // 1024)
         return res, errs
     results, errors = run_all()
     if results is None:
-        print('SUITE PROBLEMS: the runner exited with a failure')
-        return 1
+        return 1   # run_all said how the runner ended
+    most = int(os.environ.get('CSS_CSSOM_SCRIPT_MAX_MB', runner_process.SCRIPT_RUNNER_MB))
+    if peaks and max(peaks) > most:
+        out.append('SUITE PROBLEMS: a process of the runner took %d MB, above the ceiling of %d (runner_process.SCRIPT_RUNNER_MB, from which the number of processes follows)' % (max(peaks), most))
     if errors:
         out.append('SUITE PROBLEMS: a program could not be run as the page ran it (%d):' % len(errors))
         out.extend('  ' + e[:300] for e in errors[:20])
@@ -361,7 +368,10 @@ def main():
             f = raw.decode('utf-8', 'surrogatepass').split('\t')
             if f[0] == '#expect' and len(f) == 4:
                 expect[(f[1], int(f[2]))] = f[3]
-        proc = subprocess.run([runner], input=fx, stdout=subprocess.PIPE, check=False)
+        with runner_process.slot():
+            proc = subprocess.run([runner], input=fx, stdout=subprocess.PIPE, check=False)
+        if proc.returncode:
+            out.append('FIXTURE: %s' % ended_badly(proc.returncode, fx, proc.stdout))
         got = {}
         for line in proc.stdout.decode('utf-8', 'surrogateescape').split('\n')[:-1]:
             f = line.split('\t')
@@ -473,7 +483,7 @@ def main():
         for ua in ('none', 'full'):
             by_ua[ua], _ = run_all(ua)
             if by_ua[ua] is None:
-                out.append('SUITE PROBLEMS: the runner exited with a failure with CSSOM_RUNNER_UA=%s' % ua)
+                out.append('SUITE PROBLEMS: no answers with CSSOM_RUNNER_UA=%s' % ua)
                 by_ua[ua] = {}
 
         def say(r):

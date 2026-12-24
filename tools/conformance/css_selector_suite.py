@@ -27,6 +27,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner_process   # noqa: E402
+
 CLASSES = ('draft-newer', 'wpt-tentative', 'needs-environment', 'wpt-wrong')
 STAGES = ('parse', 'serialize', 'roundtrip', 'invalid-accepted')
 
@@ -47,7 +50,7 @@ def run_runner(runner, values):
     data = ''.join(escape(v) + '\n' for v in values)
     proc = subprocess.run([runner], input=data.encode('utf-8', 'surrogateescape'), stdout=subprocess.PIPE, check=False)
     if proc.returncode != 0:
-        print('SUITE PROBLEMS: the runner exited %d' % proc.returncode)
+        print('SUITE PROBLEMS: the runner %s' % runner_process.ended(proc.returncode))
         sys.exit(1)
     lines = proc.stdout.decode('utf-8', 'surrogateescape').split('\n')
     if lines and lines[-1] == '':

@@ -31,6 +31,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner_process   # noqa: E402
+
 CLASSES = ('draft-newer', 'wpt-tentative', 'needs-environment', 'wpt-wrong', 'resolved-value', 'served-text', 'browsers-differ', 'follows-browsers')
 BROWSER_RECORD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'css_browser_answers.jsonl')
 STAGES = ('compute',)
@@ -133,7 +136,7 @@ def ask(runner, pages, items):
         data.append('X\n')
     proc = subprocess.run([runner], input=''.join(data).encode('utf-8', 'surrogateescape'), stdout=subprocess.PIPE, check=False)
     if proc.returncode != 0:
-        print('SUITE PROBLEMS: the runner exited %d' % proc.returncode)
+        print('SUITE PROBLEMS: the runner %s' % runner_process.ended(proc.returncode))
         sys.exit(1)
     answers = {}
     k = 0
@@ -344,4 +347,5 @@ def main():
     sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == '__main__':
+    main()

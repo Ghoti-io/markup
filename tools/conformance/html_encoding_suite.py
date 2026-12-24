@@ -48,6 +48,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner_process   # noqa: E402
+
 VECTOR_FILES = ("tests1.dat", "tests2.dat", "test-yahoo-jp.dat")
 # directory -> (the files it holds, why the vectors in it are not scored)
 OUT_OF_SCOPE = {
@@ -146,7 +149,7 @@ def run_batch(runner, requests):
     except subprocess.TimeoutExpired:
         raise SystemExit("the runner did not answer %d requests within %d seconds" % (len(requests), TIMEOUT))
     if done.returncode != 0:
-        raise SystemExit("the runner exited %d:\n%s" % (done.returncode, done.stderr.decode("utf-8", "replace")[-1500:]))
+        raise SystemExit("the runner %s:\n%s" % (runner_process.ended(done.returncode), done.stderr.decode("utf-8", "replace")[-1500:]))
     answers, cur = [], {}
     for line in done.stdout.decode("utf-8", "replace").split("\n"):
         if not line:

@@ -22,6 +22,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner_process   # noqa: E402
+
 sys.stdout.reconfigure(errors='backslashreplace')
 
 CLASSES = ('served-text', 'wpt-wrong', 'browsers-differ', 'wpt-tentative', 'defect')
@@ -49,7 +52,7 @@ def main():
         data = f.read()
     proc = subprocess.run([runner], input=data, stdout=subprocess.PIPE, check=False)
     if proc.returncode != 0:
-        print('SUITE PROBLEMS: the runner exited %d' % proc.returncode)
+        print('SUITE PROBLEMS: the runner %s' % runner_process.ended(proc.returncode))
         return 1
     results = {}
     errors = []
@@ -156,4 +159,5 @@ def main():
     return 0
 
 
-sys.exit(main())
+if __name__ == '__main__':
+    sys.exit(main())

@@ -41,6 +41,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner_process   # noqa: E402
+
 CLASSES = ('draft-newer', 'wpt-tentative', 'needs-environment', 'wpt-wrong')
 STAGES = ('value', 'run')
 
@@ -62,7 +65,11 @@ class Runner:
         while b'\n' not in self.buf:
             chunk = os.read(self.p.stdout.fileno(), 1 << 16)
             if not chunk:
-                print('SUITE PROBLEMS: the runner stopped answering (exit %s)' % self.p.poll())
+                try:
+                    status = self.p.wait(timeout=10)   # its output is closed, so it has ended or is about to
+                except subprocess.TimeoutExpired:
+                    status = None
+                print('SUITE PROBLEMS: the runner stopped answering: it %s' % (runner_process.ended(status) or 'exited with status 0'))
                 sys.exit(1)
             self.buf += chunk
         raw, self.buf = self.buf.split(b'\n', 1)
@@ -289,4 +296,5 @@ def main():
     sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == '__main__':
+    main()

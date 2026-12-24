@@ -95,7 +95,13 @@ def free_megabytes(meminfo="/proc/meminfo", group="/sys/fs/cgroup"):
         with open(os.path.join(group, "memory.max")) as most, open(os.path.join(group, "memory.current")) as now:
             limit = most.read().strip()
             if limit != "max":
-                said.append(max(0, int(limit) - int(now.read())) >> 20)
+                used = int(now.read())
+                try:
+                    with open(os.path.join(group, "memory.stat")) as f:   # files that were read are counted as used, and dropped when the room is needed
+                        used -= sum(int(l.split()[1]) for l in f if l.startswith("inactive_file "))
+                except OSError:
+                    pass
+                said.append(max(0, int(limit) - used) >> 20)
     except OSError:
         pass
     return min(said) if said else None

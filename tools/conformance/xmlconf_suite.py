@@ -63,6 +63,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
+import runner_process
 from xml_profile import profile_for
 
 SUITE = sys.argv[1]
@@ -150,7 +151,7 @@ def run_line(path, mode):
         return None, ('TIMEOUT', '')
     line = done.stdout.decode('utf-8', 'replace').strip()
     if done.returncode != 0 or not line:
-        return None, ('CRASH', 'exit %s %s' % (done.returncode, done.stderr.decode('utf-8', 'replace')[:80]))
+        return None, ('CRASH', 'the runner %s %s' % (runner_process.ended(done.returncode) or 'said nothing', done.stderr.decode('utf-8', 'replace')[:80]))
     return line, None
 
 

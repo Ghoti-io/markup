@@ -21,7 +21,7 @@
 
 QUEUE is a directory with one file for each control, in the order of their names: the fields of it end in a NUL and are the control's name, the text (a basic
 regular expression, as grep reads it) its output has to have, one its output must not have (or nothing), and the words of the command. The command has to fail
-and say the text; with no text it has to pass. As many run at once as tools/plant_jobs.py is given, and each line is printed in the order of the queue. The
+and say the text; with no text it has to pass. As many run at once as tools/plant_jobs.py is given (the runners they start share RUNNER_SLOTS, runner_process.py), and each line is printed in the order of the queue. The
 first one that is not caught is shown with the end of what it said, and the status is 1.
 
 Copyright 2026 by Corey Pennycuff
@@ -30,9 +30,12 @@ Copyright 2026 by Corey Pennycuff
 import os
 import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import plant_jobs   # noqa: E402
+import runner_process   # noqa: E402
 
 
 def says(text, pattern):
@@ -47,9 +50,9 @@ def control(path):
     wrong = None
     if not want:
         if done.returncode != 0:
-            wrong = "it does not pass (exit %d)" % done.returncode
+            wrong = "it does not pass: the gate %s" % runner_process.ended(done.returncode)
     elif done.returncode == 0 or not says(done.stdout, want):
-        wrong = "the gate exited %d and did not say '%s'" % (done.returncode, os.fsdecode(want))
+        wrong = "the gate %s and did not say '%s'" % (runner_process.ended(done.returncode) or "passed", os.fsdecode(want))
     if wrong is None and refuse and says(done.stdout, refuse):
         wrong = "the gate said '%s'" % os.fsdecode(refuse)
     return os.fsdecode(name), wrong, done.stdout.decode("utf-8", "replace"), bool(want)
@@ -61,7 +64,14 @@ def main(argv):
         sys.stderr.write("no control is queued\n")
         return 1
     status = 0
-    for name, wrong, text, fails in plant_jobs.each(queue, control):
+    with tempfile.TemporaryDirectory() as scratch:
+        # each gate would start as many runners as the machine holds, and as many gates run at once: they share one number of runners
+        os.environ["RUNNER_SLOTS"] = os.path.join(scratch, "slots")
+        # half of the memory is for the runners and half for the gates themselves
+        free = plant_jobs.free_megabytes()
+        runner_process.make_slots(os.environ["RUNNER_SLOTS"], runner_process.script_jobs(None if free is None else free // 2))
+        ran = plant_jobs.each(queue, control, 2 * runner_process.SUITE_MB)
+    for name, wrong, text, fails in ran:
         if wrong is None:
             print("control %s: %s" % (name, "caught" if fails else "passes"))
         else:

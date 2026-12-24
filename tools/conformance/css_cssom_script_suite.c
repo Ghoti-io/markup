@@ -29,7 +29,7 @@
  * Input, tab separated with `\\`, `\t`, `\n`, `\r` and `\0` escaped: `P file quirks tests`, `H html`, then `O op field...` lines. Output: `R file index PASS`, `R file index FAIL
  * message`, or `R file index LAYOUT property` (the test read a property whose used value needs a layout the library was not given: it is neither passed nor failed), or
  * `R file index TIMELINE property` (the test read a property that an animation targets, and the animation was given no time: the same), for each test,
- * and `E file message` for a program that could not be run as the page ran it.
+ * and `E file message` for a program that could not be run as the page ran it. The last line is `M KB`, the most memory the process took, where the system says it.
  *
  * Values. A value is a type and a text: `s` string, `n` number, `b` boolean, `N` null, `u` undefined. An operand is `s:text`, `n:3`, `b:true`, `N:`, `u:` or `r:<register>`. An
  * assertion compares as `testharness.js` does (strict equality, the same type and the same value).
@@ -78,6 +78,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 #define MAX_FIELDS 40
 
@@ -197,6 +200,7 @@ typedef struct {
   GMARK_Tree_Node * node;
   char * elem_name;   /* the element the declaration was made for, and the pseudo-element argument of getComputedStyle: to make it again when the document is parsed again */
   char * pseudo;
+  size_t until;       /* where in the input the last op that names it starts (style_until), 0 while that is not known */
 } style;
 
 typedef struct {
@@ -1070,8 +1074,10 @@ static int world_open(world * w, const char * html, size_t html_len) {
     if (gmark_css_parse_stylesheet(g_ua_sheet, g_ua_len, NULL, &w->ua_tree, &pr) != GMARK_CSS_OK ||
         gmark_css_sheet_compile(w->ua_tree, w->registry, NULL, &w->ua_sheet, NULL) != GMARK_CSS_OK ||
         gmark_cssom_document_register_sheet(w->doc, GMARK_CSS_ORIGIN_USER_AGENT, w->ua_sheet, NULL) != GMARK_CSS_OK) {
+      gmark_css_result_free(&pr);
       return 0;
     }
+    gmark_css_result_free(&pr);
   }
   if (g_transitions && gmark_cssom_transition_tracker_new(w->doc, NULL, &w->tracker) != GMARK_CSS_OK) {
     return 0;
@@ -1172,6 +1178,8 @@ static void world_close(world * w) {
   }
   free(w->kfls);
   gmark_anim_world_free(w->anim);
+  free(w->stamped);
+  free(w->dirty);
   gmark_cssom_transition_tracker_free(w->tracker);
   gmark_cssom_document_release(w->doc);
   gmark_css_sheet_free(w->ua_sheet);
@@ -1253,6 +1261,7 @@ static void put_style(world * w, const char * name, GMARK_CSSOM_Decl * d, int co
   s->node = node;
   s->elem_name = dups(elem_name);
   s->pseudo = dups(pseudo);
+  s->until = 0;
 }
 
 static reg * find_reg(world * w, const char * name) {
@@ -1449,14 +1458,14 @@ struct testrun {
 
 /* `backgroundColor` -> `background-color`; `cssFloat` -> `float`; `webkitX` -> `-webkit-x`. */
 static char * idl_to_css(const char * s, size_t n) {
-  char * out = malloc(n * 2 + 3);
-  size_t o = 0;
   if (n == 8 && memcmp(s, "cssFloat", 8) == 0) {
     return dups("float");
   }
   if (memchr(s, '-', n)) {
     return dupn(s, n);
   }
+  char * out = malloc(n * 2 + 3);
+  size_t o = 0;
   if ((n > 6 && memcmp(s, "webkit", 6) == 0 && isupper((unsigned char)s[6])) || (n > 3 && memcmp(s, "moz", 3) == 0 && isupper((unsigned char)s[3])) ||
       (n > 2 && memcmp(s, "ms", 2) == 0 && isupper((unsigned char)s[2]))) {
     out[o++] = '-';
@@ -8633,7 +8642,9 @@ static char * y_value_array_equal(world * w, const value * a, const value * b, i
 }
 
 static char * y_member_equal(world * w, const value * a, const value * b, const char * attr, double epsilon) {
-  value x = val('u', "", 0), y = val('u', "", 0);
+  value x, y;
+  memset(&x, 0, sizeof x);
+  memset(&y, 0, sizeof y);
   yent * ea = y_find(w, a), * eb = y_find(w, b);
   char * f = y_get(w, ea, attr, &x);
   if (!f) {
@@ -9433,7 +9444,7 @@ static char * y_run(world * w, const op * o, testrun * t, int * program_error) {
   else if (strcmp(name, "yarr") == 0) from = 2;
   else if (strcmp(name, "yobj") == 0) from = 2;
   char * failure = NULL;
-  value out = val('u', "", 0);
+  value out = {'u', NULL, 0};   /* undefined, unless the op gives something */
   if (strcmp(name, "ynew") == 0 || strcmp(name, "yst") == 0 || strcmp(name, "ycall") == 0 || strcmp(name, "yarr") == 0) {
     for (size_t i = from; i < o->n; i++) {
       int ok = 1;
@@ -9616,7 +9627,7 @@ static char * y_run(world * w, const op * o, testrun * t, int * program_error) {
     return failure;
   }
   if (strcmp(name, "yset") != 0 && strcmp(name, "yidxset") != 0) {
-    put_reg(w, o->f[1], out);
+    put_reg(w, o->f[1], out.s ? out : val('u', "", 0));
   }
   else {
     value_free(&out);
@@ -10969,6 +10980,8 @@ typedef struct {
   /* `throws KIND NAME` ... `endthrows`: the ops between are the function of assert_throws_dom() or assert_throws_js(); the first failure among them is the exception, and the rest is skipped */
   int exp_active, exp_ignore;
   char * exp_kind, * exp_name, * exp_msg, * exp_reg, * try_msg;   /* try_msg: what the last `try R` body threw, for `rethrow` */   /* `try R`: R receives whether the body threw */
+  int keep_styles;    /* the program has blocks of lines that run later than they are read, which may name any style */
+  size_t last_op;     /* where in the input the line before this one starts */
 } program;
 
 /* ---- the document as a script sees it -------------------------------------------------------------------------------------------------- */
@@ -11090,6 +11103,7 @@ static int program_open(program * p, size_t extent) {
         }
       }
       put_style(nw, s->name, d, s->computed, e ? e->node : NULL, s->elem_name, s->pseudo);
+      nw->styles[nw->nstyles - 1].until = s->until;
     }
     /* the Typed OM objects of the earlier scripts are the page's still (a map names its style, which is carried above) */
     nw->yents = ow->yents;
@@ -11159,7 +11173,8 @@ static void end_program(program * p) {
   free(p->exp_reg);
   p->exp_reg = NULL;
   free(p->exp_msg);
-  p->exp_kind = p->exp_name = p->exp_msg = NULL;
+  free(p->try_msg);
+  p->exp_kind = p->exp_name = p->exp_msg = p->try_msg = NULL;
   if (p->open) {
     world_close(&p->w);
     p->open = 0;
@@ -11168,6 +11183,71 @@ static void end_program(program * p) {
   free(p->html);
   p->file = NULL;
   p->html = NULL;
+  fflush(stdout);   /* a process that is killed later has said what it knew */
+#ifdef __GLIBC__
+  malloc_trim(0);   /* the C library keeps what a large page gave back, and the process would stay as large as its largest page */
+#endif
+}
+
+/* Where the last op of the program that names the style starts: `at` is the start of the op that made it or of a later one, and `end` the end of the program. SIZE_MAX, never, for a style
+ * that something else than the ops to come may read: a `ymap` keeps the name, and a program with the block of a listener (`hl`) or of an `aeach` runs lines it read before. */
+static size_t style_until(const char * input, size_t at, size_t end, const char * name) {
+  const size_t n = strlen(name);
+  size_t last = at;
+  for (const char * q = input + at; n && (q = memmem(q, (size_t)(input + end - q), name, n)); q += n) {
+    if (isalnum((unsigned char)q[-1]) || (q + n < input + end && isalnum((unsigned char)q[n]))) {
+      continue;   /* a part of a longer name; an op starts with `O TAB`, so there is a byte before */
+    }
+    const char * op_at = q;
+    while (op_at > input + at && op_at[-1] != '\n') {
+      op_at--;
+    }
+    if (strncmp(op_at, "O\tymap\t", 7) == 0) {
+      return SIZE_MAX;
+    }
+    last = (size_t)(op_at - input);
+  }
+  return last;
+}
+
+/* Release the computed styles that no op from `at` on names. A page drops the object of getComputedStyle() with the last use of it, and an object holds the values of every property: a page
+ * that asks six hundred times would be six hundred times that. An op that names a released style after all fails as one that names a style the program did not make. */
+static void styles_drop(program * p, const char * input, size_t at, size_t end) {
+  if (!p->open || p->keep_styles) {
+    return;
+  }
+  world * w = &p->w;
+  size_t kept = 0;
+  for (size_t i = 0; i < w->nstyles; i++) {
+    style * s = &w->styles[i];
+    if (s->computed && !s->until) {
+      s->until = style_until(input, p->last_op, end, s->name);
+    }
+    if (s->computed && s->until < at) {
+      gmark_cssom_decl_release(s->decl);
+      free(s->name);
+      free(s->elem_name);
+      free(s->pseudo);
+      continue;
+    }
+    w->styles[kept++] = *s;
+  }
+  w->nstyles = kept;
+}
+
+/* `M KB`: the most memory this process took, for the suite, which holds it to a ceiling and starts as many processes as fit. Nothing where the system does not say. */
+static void say_peak(void) {
+  FILE * f = fopen("/proc/self/status", "r");
+  char l[256];
+  long kb;
+  while (f && fgets(l, sizeof l, f)) {
+    if (sscanf(l, "VmHWM: %ld", &kb) == 1) {
+      printf("M\t%ld\n", kb);
+    }
+  }
+  if (f) {
+    fclose(f);
+  }
 }
 
 int main(void) {
@@ -11218,7 +11298,12 @@ int main(void) {
   if (!in) {
     abort();
   }
+  size_t at_line = 0, next_line = 0, program_end = 0;
   while ((len = getline(&line, &cap, in)) >= 0) {
+    at_line = next_line;
+    next_line += (size_t)len;
+    styles_drop(&p, input, at_line, program_end);
+    p.last_op = at_line;
     if (len && line[len - 1] == '\n') {
       line[--len] = '\0';
     }
@@ -11244,6 +11329,9 @@ int main(void) {
         q = eol ? eol + 1 : input + input_len;
       }
       end_program(&p);
+      const char * following = memmem(input + next_line, input_len - next_line, "\nP\t", 3);
+      program_end = following ? (size_t)(following + 1 - input) : input_len;
+      p.keep_styles = memmem(input + next_line, program_end - next_line, "\nO\thl\t", 6) || memmem(input + next_line, program_end - next_line, "\nO\taeach\t", 9);
       op o;
       if (!parse_op(line + 2, &o) || o.n != 3) {
         printf("E\t?\tbad program line\n");
@@ -11618,6 +11706,7 @@ int main(void) {
     }
   }
   end_program(&p);
+  say_peak();
   free(line);
   fclose(in);
   free(input);

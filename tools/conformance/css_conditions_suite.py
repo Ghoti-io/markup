@@ -20,6 +20,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import runner_process   # noqa: E402
+
 CLASSES = ('draft-newer', 'wpt-tentative', 'needs-environment', 'wpt-wrong')
 
 
@@ -71,7 +74,7 @@ def main():
     data = ''.join(escape(k) + '\t' + escape(q) + '\n' for k, q in asks)
     proc = subprocess.run([runner], input=data.encode('utf-8', 'surrogateescape'), stdout=subprocess.PIPE, check=False)
     if proc.returncode != 0:
-        print('SUITE PROBLEMS: the runner exited %d' % proc.returncode)
+        print('SUITE PROBLEMS: the runner %s' % runner_process.ended(proc.returncode))
         return 1
     answers = proc.stdout.decode('utf-8', 'surrogateescape').split('\n')[:-1]
     if len(answers) != len(asks):
@@ -162,4 +165,5 @@ def main():
     return 0
 
 
-sys.exit(main())
+if __name__ == '__main__':
+    sys.exit(main())
