@@ -257,6 +257,11 @@ TEST(CssProperty, ATypeThePinDefinesInsideOnePropertyIsFoundFromTheOthersThatNam
   EXPECT_EQ(parse(r, "fill-opacity", "50%"), "valid:0.5") << "a percentage opacity is written as the number, the canonical form";
   EXPECT_EQ(parse(r, "fill-opacity", "bogus"), "invalid");
   EXPECT_EQ(parse(r, "backdrop-filter", "blur(2px) brightness(50%)"), "valid:blur(2px) brightness(50%)");
+  for (const char * property : {"filter", "backdrop-filter"}) {
+    for (const char * negative : {"blur(-1px)", "brightness(-1)", "contrast(-1%)", "grayscale(-1)", "invert(-1)", "opacity(-1)", "saturate(-1)", "sepia(-1)"}) {
+      EXPECT_EQ(parse(r, property, negative).rfind("valid", 0), std::string::npos) << property << ": " << negative;
+    }
+  }
   EXPECT_EQ(parse(r, "grid-row", "1 / 3"), "valid:1 / 3") << "<grid-line> is defined in the four grid-row/column start/end properties";
   EXPECT_EQ(parse(r, "grid-area", "a / b"), "valid:a / b");
   // the library's own function types answer before the nested ones of another property: the basic shape rect(), not the CSS 2 clip rect()

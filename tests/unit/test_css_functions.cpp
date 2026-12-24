@@ -220,6 +220,7 @@ TEST(CssFunctionImage, TheKindsOfImage) {
       {"<image>", "filter(url(a.png), blur(3px) url(#a))", "filter(url(\"a.png\"), blur(3px) url(\"#a\"))"}, {"<image>", "filter(\"a.png\", blur(3px))", "no match"},
       {"<image>", "filter(filter(url(a.png), blur(3px)), sepia(1))", "filter(filter(url(\"a.png\"), blur(3px)), sepia(1))"}, {"<image>", "filter(url(a.png), none)", "no match"},
       {"<image>", "filter(url(a.png))", "no match"}, {"<image>", "filter(none, blur(3px))", "no match"}, {"<image>", "filter(url(a.png), blur(3px), blur(3px))", "no match"},
+      {"<image>", "filter(url(a.png), blur(-3px))", "no match"}, {"<image>", "filter(url(a.png), sepia(-1))", "no match"}, {"<image>", "filter(url(a.png), hue-rotate(-9deg))", "filter(url(\"a.png\"), hue-rotate(-9deg))"},
       {"<image>", "image-set(\"a.png\" 1x, url(b.png) 2x type(\"image/png\"))", "image-set(\"a.png\" 1x, url(\"b.png\") 2x type(\"image/png\"))"},
       {"<image>", "-webkit-image-set(\"a.png\" 1x)", "-webkit-image-set(\"a.png\" 1x)"}, {"<image>", "image-set()", "no match"}, {"<image>", "foo()", "no match"},
       {"<image>", "image-set(url(a) type(\"x\") 2x)", "image-set(url(\"a\") 2x type(\"x\"))"}});
