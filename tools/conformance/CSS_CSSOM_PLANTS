@@ -290,7 +290,7 @@ auto-duration-kept-with-an-auto-timeline	cssom_resolved.c	  if (!computed_is(r, 
 auto-minimum-size-of-a-flex-item-zero	cssom_resolved.c	    zero = !item;	    zero = item;	computed
 shorthand-origin-not-found	cssom_computed.c	  *found = any;	  *found = false;	computed
 computed-css-text-not-empty	cssom_decl.c	  if (decl->owner_kind == GMARK_CSSOM_DECL_COMPUTED) {\n    /* "Getting the cssText	  if (0) {\n    /* "Getting the cssText	computed
-computed-block-add-failure-ignored	cssom_resolved.c	    st = gmark_css_block_add(block, &pv, false, NULL);\n    gmark_css_value_set_free(owned);	    (void)gmark_css_block_add(block, &pv, false, NULL);\n    gmark_css_value_set_free(owned);	computedoom
+computed-block-room-failure-ignored	cssom_resolved.c	      st = css_block_room(block, in->cs->nlonghands);	      (void)css_block_room(block, in->cs->nlonghands);	computedoom
 vendor-prefixed-longhands-sorted-first	cssom_resolved.c	  if (xd != yd) {\n    return xd ? 1 : -1;\n  }	  if (0) {\n    return xd ? 1 : -1;\n  }	computed
 pseudo-element-with-trailing-white-space-accepted	cssom_computed.c	 && l->complex[0].span.end == length;	;	computed
 auto-caret-color-kept	cssom_resolved.c	  return (info->name_length == 11 && memcmp(info->name, "caret-color", 11) == 0) ||	  return 0 && (info->name_length == 11 && memcmp(info->name, "caret-color", 11) == 0) ||	computed

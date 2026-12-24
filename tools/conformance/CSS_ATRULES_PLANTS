@@ -16,7 +16,7 @@ a-axis-tag-of-any-length-is-kept	css_atrule.c	          bool ok = v[i].value.len
 a-feature-tag-of-any-length-is-kept	css_grammar_match.c	if (!tok(v, GMARK_CSS_TOKEN_STRING) || v->value.length != 4) {	if (!tok(v, GMARK_CSS_TOKEN_STRING)) {	atrule
 current-color-overrides-a-palette-color	css_atrule.c	    if (holds_current_color(alloc, v, n, oom)) {	    if (0) {	atrule
 an-unknown-at-rule-stays-in-a-page-block	css_atrule.c	        if (kid && !((a->kind == GMARK_CSS_ATRULE_PAGE && kid->kind == GMARK_CSS_ATRULE_PAGE_MARGIN) ||	        if (0 && !((a->kind == GMARK_CSS_ATRULE_PAGE && kid->kind == GMARK_CSS_ATRULE_PAGE_MARGIN) ||	atrule
-a-page-descriptor-takes-no-important	css_atrule.c	(did && d->important && c->a->kind != GMARK_CSS_ATRULE_PAGE)) {	(did && d->important)) {	atrule
+a-page-descriptor-takes-no-important	css_atrule.c	(did && d->important && c->a->kind != GMARK_CSS_ATRULE_PAGE && c->a->kind != GMARK_CSS_ATRULE_PAGE_MARGIN)) {	(did && d->important)) {	atrule
 an-unregistrable-property-rule-is-valid	css_atrule.c	      prelude_ok = valid;	      prelude_ok = prelude_ok || valid || !valid;	atrule
 important-is-kept-in-a-keyframe	css_atrule.c	        else if (d->important && (mode == BLOCK_KEYFRAME || c->a->kind == GMARK_CSS_ATRULE_POSITION_TRY)) {	        else if (0) {	fonts
 an-unknown-descriptor-drops-its-rule	css_atrule.c	    return diag(c, GMARK_CSS_ATRULE_DIAG_UNKNOWN_DESCRIPTOR, d->span, "Fonts 4, 4.3: \"declarations of any descriptors	    c->valid = false;\n    return diag(c, GMARK_CSS_ATRULE_DIAG_UNKNOWN_DESCRIPTOR, d->span, "Fonts 4, 4.3: \"declarations of any descriptors	atrule

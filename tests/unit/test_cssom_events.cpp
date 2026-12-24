@@ -951,7 +951,8 @@ TEST(CssomEventBatch, AnEmptyBatchDeliversNothingAndAFailingObserverIsReportedAt
 }
 
 TEST(CssomEventBatch, TheObjectsOfAnEventAreHeldForTheDeliveryEvenIfALaterEventRemovedThemAndNobodyElseHoldsThem) {
-  Ctx c;
+  UnmapAllocator pa;   // what is freed is unmapped, so that a rule nobody holds cannot be read by luck
+  Ctx c(&pa.alloc);
   GMARK_CSSOM_Sheet * s = c.owned("a{} b{}");
   Rec rec(c.d());
   rec.hook = [](const GMARK_CSSOM_Event & e, Seen & seen) {
