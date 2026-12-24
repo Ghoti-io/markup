@@ -2559,10 +2559,56 @@ static bool gradient_angle(sp s) {
   return ieq(unit, "deg") || ieq(unit, "grad") || ieq(unit, "rad") || ieq(unit, "turn");
 }
 
-/* The `in <space>` of a gradient without what the grammar defaults: Images 4, 8 (served 2026-11-01), "omitting components when possible without changing the meaning", and both
- * pinned browsers write `in srgb` (the space a gradient is interpolated in when none is given) as nothing and `in oklch shorter hue` as `in oklch`. */
-static void gradient_interpolation(cb * parts, const sp * t, size_t n) {
-  if (n == 2 && eq(t[0], "in") && eq(t[1], "srgb")) {
+/* Whether a token can be a position of a color stop: a number with a unit or a percentage, or a math function. */
+static bool stop_position(sp t) {
+  if (!t.n) {
+    return false;
+  }
+  const char c = t.p[0];
+  if ((c >= '0' && c <= '9') || c == '.' || c == '+' || c == '-') {
+    return !(t.n >= 2 && c == '-' && t.p[1] == '-');
+  }
+  return t.p[t.n - 1] == ')' && (ieq((sp){t.p, t.n >= 5 ? 5 : t.n}, "calc(") || (t.n > 4 && ieq((sp){t.p, 4}, "min(")) || (t.n > 4 && ieq((sp){t.p, 4}, "max(")) || (t.n > 6 && ieq((sp){t.p, 6}, "clamp(")));
+}
+
+/* The space the color stops `args`, from the second on, are interpolated in when none is given (Color 4, "Color Space for Interpolation"): Oklab, but sRGB for
+ * colors that all predate the color spaces. NULL where the text does not tell (`color-mix()`, `var()`). */
+static const char * gradient_default_space(const spv * args, cb * out) {
+  static const char * const legacy[] = {"rgb(", "rgba(", "hsl(", "hsla(", "hwb("}, * const later[] = {"color(", "lab(", "lch(", "oklab(", "oklch("};
+  bool all_legacy = true, any_later = false;
+  for (size_t i = 1; i < args->n; i++) {
+    spv tk = {out->a, NULL, 0, 0, false, &out->fail};
+    top_split(&tk, args->v[i].p, args->v[i].n, ' ');
+    for (size_t k = 0; k < tk.n; k++) {
+      const sp t = tk.v[k];
+      const char * open = memchr(t.p, '(', t.n);
+      if (stop_position(t) || !open) {
+        continue;   /* a keyword or a hexadecimal color is legacy */
+      }
+      const sp name = {t.p, (size_t)(open - t.p) + 1};
+      bool old = false;
+      for (size_t c = 0; c < sizeof legacy / sizeof *legacy; c++) {
+        old = old || ieq(name, legacy[c]);
+      }
+      for (size_t c = 0; c < sizeof later / sizeof *later; c++) {
+        any_later = any_later || ieq(name, later[c]);
+      }
+      /* of the old functions, a missing component and a relative color are not in the legacy syntax */
+      for (size_t c = name.n; old && c + 4 <= t.n; c++) {
+        old = !ieq((sp){t.p + c, 4}, "none") && !ieq((sp){t.p + c, 4}, "from");
+      }
+      all_legacy = all_legacy && old;
+    }
+    all_legacy = all_legacy && !tk.fail;
+    gmark_allocator_free(out->a, tk.v);
+  }
+  return all_legacy ? "srgb" : any_later ? "oklab" : NULL;
+}
+
+/* The `in <space>` of a gradient without what the grammar defaults: Images 4, 8 (served 2026-11-01), "omitting components when possible without changing the meaning". The space
+ * the stops would be interpolated in without it, `usual`, is written as nothing, and `in oklch shorter hue` as `in oklch`, as in both pinned browsers. */
+static void gradient_interpolation(cb * parts, const sp * t, size_t n, const char * usual) {
+  if (n == 2 && usual && eq(t[0], "in") && eq(t[1], usual)) {
     return;
   }
   if (n >= 4 && eq(t[n - 2], "shorter") && eq(t[n - 1], "hue")) {
@@ -2681,7 +2727,7 @@ static bool gradient_function(cb * out, sp f) {
         gmark_allocator_free(out->a, pos.d);
       }
       if (in < tk.n) {
-        gradient_interpolation(&parts, tk.v + in, tk.n - in);
+        gradient_interpolation(&parts, tk.v + in, tk.n - in, gradient_default_space(&args, out));
       }
       /* the text of the first argument, as it was and as it would be written now */
       cb was = {out->a, NULL, 0, 0, false, &out->fail};
@@ -2721,18 +2767,6 @@ static bool gradient_function(cb * out, sp f) {
  * gradient inside one is serialized as it is anywhere else, so the defaults it leaves out are left out there too (both pinned browsers write
  * `image-set(radial-gradient(farthest-corner, red, blue) 1x)` as `image-set(radial-gradient(red, blue) 1x)`). The nesting that is followed is bounded; a deeper one is left as it is. */
 #define IMAGE_NEST_MAX 8u
-
-/* Whether a token can be a position of a color stop: a number with a unit or a percentage, or a math function. */
-static bool stop_position(sp t) {
-  if (!t.n) {
-    return false;
-  }
-  const char c = t.p[0];
-  if ((c >= '0' && c <= '9') || c == '.' || c == '+' || c == '-') {
-    return !(t.n >= 2 && c == '-' && t.p[1] == '-');
-  }
-  return t.p[t.n - 1] == ')' && (ieq((sp){t.p, t.n >= 5 ? 5 : t.n}, "calc(") || (t.n > 4 && ieq((sp){t.p, 4}, "min(")) || (t.n > 4 && ieq((sp){t.p, 4}, "max(")) || (t.n > 6 && ieq((sp){t.p, 6}, "clamp(")));
-}
 
 /* Images 4 (served 2026-11-01), 3.5.3: "A color stop with two positions is equivalent to specifying two color stops with the same color", and both pinned browsers write the
  * two stops (`repeating-conic-gradient(color(srgb 1 0 0 / 50%) 2% 3%)` as `... 2%, color(srgb 1 0 0 / 50%) 3%)`). The text of the function with every such stop written as two. */

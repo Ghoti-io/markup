@@ -199,6 +199,12 @@ TEST(CssHuntGradients, TheDefaultsOfALinearGradientAndOfAnEllipseAreNotWritten) 
   EXPECT_EQ(B("background-image", "linear-gradient(to top, blue, green)"), "valid:linear-gradient(to top, blue, green)");
   EXPECT_EQ(B("background-image", "linear-gradient(0deg, blue, green)"), "valid:linear-gradient(0deg, blue, green)");
   EXPECT_EQ(B("background-image", "linear-gradient(-180deg, blue, green)"), "valid:linear-gradient(-180deg, blue, green)");
+  // what a default is depends on the colors: with one that is not of the legacy syntax it is Oklab
+  EXPECT_EQ(B("background-image", "linear-gradient(to right in srgb, color(srgb 1 0 0), green)"), "valid:linear-gradient(to right in srgb, color(srgb 1 0 0), green)");
+  EXPECT_EQ(B("background-image", "radial-gradient(in srgb, blue 10%, oklch(0.5 0.1 90) 20% 30%)"), "valid:radial-gradient(in srgb, blue 10%, oklch(0.5 0.1 90) 20%, oklch(0.5 0.1 90) 30%)");
+  EXPECT_EQ(B("background-image", "linear-gradient(to right in oklab, color(srgb 1 0 0), green)"), "valid:linear-gradient(to right, color(srgb 1 0 0), green)");
+  EXPECT_EQ(B("background-image", "conic-gradient(in oklab, rgb(1 2 3), 50%, lab(50 0 0))"), "valid:conic-gradient(rgb(1, 2, 3), 50%, lab(50 0 0))");
+  EXPECT_EQ(B("background-image", "linear-gradient(in srgb, color-mix(in lab, red, blue), green)"), "valid:linear-gradient(in srgb, color-mix(in lab, red, blue), green)");
   EXPECT_EQ(B("background-image", "linear-gradient(in srgb-linear, blue, green)"), "valid:linear-gradient(in srgb-linear, blue, green)");
   EXPECT_EQ(B("background-image", "radial-gradient(circle farthest-corner, blue, green)"), "valid:radial-gradient(circle, blue, green)");
   EXPECT_EQ(B("background-image", "radial-gradient(circle closest-side, blue, green)"), "valid:radial-gradient(circle closest-side, blue, green)");
