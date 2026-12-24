@@ -293,7 +293,7 @@ CASCADE_PLANTS = {
     "revert-rule-skips-one": ("css_revert.c", "      if (!skip_add(run, 0, c, room)) {", "      if (0 && !skip_add(run, 0, c, room)) {", "own-revert-rule.seed"),
     "important-attached-revert-layer-keeps-the-animation": ("css_revert.c", "        if (c->important) {\n          skip_animation =", "        if (0) {\n          skip_animation =",
                                                             "own-revert-layer-attached-important-no-rules.seed"),
-    "all-applies-to-direction": ("css_cascade.c", "  return unit != st->dir && unit != st->bidi;", "  return unit != st->bidi;", "own-all-initial.seed"),
+    "all-applies-to-direction": ("css_cascade.c", "  return unit != st->dir && unit != st->bidi && longhand_applies(st->run.set, unit);", "  return unit != st->bidi && longhand_applies(st->run.set, unit);", "own-all-initial.seed"),
     "the-flow-ignores-the-parents": ("css_cascade.c", "  int inherited = which == 0 ? (int)parent->writing_mode : which == 1 ? (int)parent->direction : (int)parent->text_orientation;",
                                      "  int inherited = 0;", "own-flow-keywords-rtl.seed"),
     "logical-members-are-not-merged": ("css_cascade.c", "    if (gmark_css_logical_map(st->reg, p, &st->flow, &physical) == GMARK_CSS_OK) {\n      u = physical;",
