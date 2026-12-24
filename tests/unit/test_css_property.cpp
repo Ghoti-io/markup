@@ -25,6 +25,7 @@
  * it holds. The I/O matrix of the slice (longhand, shorthand, CSS-wide keyword, deferred, invalid, unknown) is the first test.
  */
 
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,34 @@ TEST(CssProperty, TheMatrixOfTheSlice) {
   EXPECT_EQ(parse(r, "margin", "var(--m)"), "pending:var(--m)");                                  // deferred
   EXPECT_EQ(parse(r, "width", "-1px"), "invalid");                                                // invalid
   EXPECT_EQ(parse(r, "-moz-nosuch", "1"), "unknown");                                             // unknown
+}
+
+/* Generated Content for Paged Media 3, 1.1.1: "Value: [ <custom-ident> <content-list> ]# | none", and 1.2.3: "element() = element( <custom-ident> , [ first | start | last | first-except ]? )". */
+TEST(CssProperty, ANamedStringTakesAContentListAndContentTakesARunningElement) {
+  const GMARK_CSS_Registry * r = R();
+  EXPECT_EQ(parse(r, "string-set", "header content(before) ':' content(text)"), "valid:header content(before) \":\" content(text)");
+  EXPECT_EQ(parse(r, "string-set", "a content(), b counter(c) counters(d, '.')"), "valid:a content(), b counter(c) counters(d, \".\")");
+  EXPECT_EQ(parse(r, "string-set", "chapter contents"), "valid:chapter contents");
+  EXPECT_EQ(parse(r, "string-set", "header attr(title)"), "pending:header attr(title)");
+  EXPECT_EQ(parse(r, "string-set", "none"), "valid:none");
+  EXPECT_EQ(parse(r, "string-set", "a"), "invalid") << "a name and nothing to give it";
+  EXPECT_EQ(parse(r, "string-set", "a url(x.png)"), "invalid") << "an image is of `content` only";
+  EXPECT_EQ(parse(r, "content", "element(header)"), "valid:element(header)");
+  EXPECT_EQ(parse(r, "content", "element(header, first-except)"), "valid:element(header, first-except)");
+  EXPECT_EQ(parse(r, "content", "element(header) 'x'"), "invalid") << "\"it cannot be combined with other possible values for the content property\"";
+  EXPECT_EQ(parse(r, "content", "element(#header)"), "valid:element(#header)") << "Images 4: the image of an element, by its id";
+  EXPECT_EQ(parse(r, "position", "running(header)"), "valid:running(header)");
+  GMARK_CSS_Property_Value pv;
+  for (const char * text : {"element(header)", "element(#header)"}) {
+    ASSERT_EQ(gmark_css_parse_property_text(r, "content", 7, text, strlen(text), nullptr, &pv), GMARK_CSS_OK);
+    const GMARK_CSS_Value * v = gmark_css_value_set_root(pv.set);
+    while (v && v->kind == GMARK_CSS_VAL_LIST && v->child_count) {
+      v = &v->children[0];
+    }
+    ASSERT_NE(v, nullptr);
+    EXPECT_EQ(gmark_css_image_kind(v), text[8] == '#' ? GMARK_CSS_IMAGE_ELEMENT : GMARK_CSS_IMAGE_NONE) << text;
+    gmark_css_property_value_free(&pv);
+  }
 }
 
 TEST(CssProperty, ALonghandIsATypedLengthAndAShorthandIsOneValueInItsGrammarsSlots) {

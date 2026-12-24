@@ -214,7 +214,12 @@ GMARK_CSS_Image_Kind gmark_css_image_kind(const GMARK_CSS_Value * v) {
     return GMARK_CSS_IMAGE_FILTER;
   }
   if (css_fn_name_is(&v->text, "element")) {
-    return GMARK_CSS_IMAGE_ELEMENT;
+    /* `content` has a function of the same name that takes the name of a running element and is no image (Generated Content for Paged Media 3, 1.2.3) */
+    const GMARK_CSS_Value * first = v->child_count ? &v->children[0] : NULL;
+    while (first && first->kind == GMARK_CSS_VAL_LIST) {
+      first = first->child_count ? &first->children[0] : NULL;
+    }
+    return first && first->kind == GMARK_CSS_VAL_CUSTOM_IDENT ? GMARK_CSS_IMAGE_NONE : GMARK_CSS_IMAGE_ELEMENT;
   }
   if (css_fn_name_is(&v->text, "paint")) {
     return GMARK_CSS_IMAGE_PAINT;
