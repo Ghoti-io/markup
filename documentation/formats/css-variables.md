@@ -620,7 +620,7 @@ a `--from()` in a shadow tree's keyframe is that tree's function). The tree-coun
 fails to match in a `::part()` rule of an outer tree: it sees no siblings of an element of an inner one, and `sibling-index()` and `sibling-count()` are 1 (the draft still says 0; the working group
 resolved on 1 in w3c/csswg-drafts issue 13736, and both browsers answer it); a `:host` or `::slotted()` rule of the inner tree counts the element in its own. A declaration on
 `::details-content` is about the content slot of the `details`, a real element of the user-agent shadow tree of it ("When used on an element-backed pseudo-element that is also a real element, the
-tree-counting functions resolve for that real element"), which no style sheet's reference reaches: 1 as well (Chromium 156 answers the slot's place in the shadow tree, 2, and Firefox 158 the
+tree-counting functions resolve for that real element"), which no style sheet's reference reaches: 1 as well (as Chromium 159 answers; Firefox 162 gives the
 `details`' own). Any other pseudo-element counts its ultimate originating element. A container query counts by the same rule (css-conditions.md).
 
 ### Calling a function

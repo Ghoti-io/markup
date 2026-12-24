@@ -1686,8 +1686,8 @@ TEST(CssomContainerQueryUnits, MediaQueriesKeepTheInitialValues) {
 
 // A `::details-content` container is the content slot of the `details`, a real element of its user-agent shadow tree: Values 5 resolves a tree-counting function "for that real element", and a reference from
 // any style sheet to an element of a shadow tree below it fails to match (GMARK_CSS_READING_TREE_COUNT_ACROSS_SHADOW, 1). A declaration on `::details-content` is answered the same way. The `details` itself
-// is the third child of its parent. Chromium 156 and Firefox 158 both count the slot among the children of the shadow root (2) in the container query; in the declaration Chromium answers 2 and Firefox
-// the details' 3.
+// is the third child of its parent. In the container query each browser counts in the shadow tree it makes itself (`sibling-count()` is 3 in Chromium 159 and 2 in Firefox 162); in the declaration
+// Chromium answers 1 and Firefox the details' own.
 TEST(CssomContainerQueryVar, ATreeCountingFunctionOfTheContentSlotOfADetailsIsAReferenceIntoAShadowTree) {
   Page p(html("@property --i { syntax: \"<integer>\"; inherits: true; initial-value: -1 }\n"
               "@property --n { syntax: \"<integer>\"; inherits: false; initial-value: 7 }\n"
