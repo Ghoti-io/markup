@@ -101,7 +101,7 @@ end, elements only. They are **exactly** the elements whose inheritance parent i
 its fallback, and an element that no slot takes is nobody's child. A table without it has no flat walk: the library does not make one from `first_child` and the shadow callbacks, and
 nothing else asks for it. `gmark_css_element_walk_flat_tree()` visits a subtree by it, going back up by the inheritance parent; it allocates nothing, asks a constant number of questions
 of each element, and ends a cyclic or absurdly deep or wide answer with `GMARK_CSS_E_LIMIT_ELEMENTS` (`max_depth`, 100,000) or `GMARK_CSS_E_LIMIT_WORK` (`max_elements`, 2^26), and a
-child that does not inherit from the element with `GMARK_CSS_E_INVALID`. The Markup adapter, whose documents have no shadow trees, gives the element children.
+child that does not inherit from the element with `GMARK_CSS_E_INVALID`. The Markup adapter gives the element children of the flat tree.
 
 ```c
 #include <ghoti.io/markup/css.h>

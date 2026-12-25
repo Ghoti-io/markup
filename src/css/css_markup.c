@@ -76,6 +76,7 @@ struct GMARK_CSS_Markup_Adapter {
   GMARK_Allocator alloc;
   Node * doc_root;
   const GMARK_Tree_Document * doc;
+  GMARK_Tree_Flat * flat; /* slot assignment and the flat tree */
   GMARK_CSS_Element_Interface iface;
   GMARK_CSS_Markup_Options opt;
   bool html;
@@ -283,6 +284,13 @@ static void walk_put(struct GMARK_CSS_Markup_Adapter * a, Node * n, unsigned kin
 /// Whether `n` itself decides the answer for what is at and below it, which it then puts in `v`.
 typedef bool (*decide_fn)(struct GMARK_CSS_Markup_Adapter * a, Node * n, uintptr_t * v);
 
+/// The parent, or the host of the shadow root that is the parent.
+static Node * up_or_host(Node * n) {
+  Node * p = gmark_tree_node_parent(n);
+  Node * host = p ? gmark_tree_shadow_root_host(p) : NULL;
+  return host ? host : p;
+}
+
 /// The answer of the nearest inclusive ancestor of `start` that decides it, 0 when none does.
 static uintptr_t inherited(struct GMARK_CSS_Markup_Adapter * a, Node * start, unsigned kind, decide_fn decide) {
   caches_fresh(a);
@@ -291,7 +299,9 @@ static uintptr_t inherited(struct GMARK_CSS_Markup_Adapter * a, Node * start, un
     return v;
   }
   Node * stop = NULL;
-  for (Node * n = start; is_el(n); n = gmark_tree_node_parent(n)) {
+  /* The language and the directionality of a shadow tree's elements are the host's where nothing inside says (HTML, "the lang and xml:lang attributes", "the directionality"). */
+  const bool crosses = kind == W_LANG || kind == W_DIR;
+  for (Node * n = start; is_el(n); n = crosses ? up_or_host(n) : gmark_tree_node_parent(n)) {
     a->steps++;
     if (walk_get(a, n, kind, &v) || decide(a, n, &v)) {
       stop = n;
@@ -301,7 +311,7 @@ static uintptr_t inherited(struct GMARK_CSS_Markup_Adapter * a, Node * start, un
   if (!stop) {
     v = 0;
   }
-  for (Node * n = start; is_el(n); n = gmark_tree_node_parent(n)) {
+  for (Node * n = start; is_el(n); n = crosses ? up_or_host(n) : gmark_tree_node_parent(n)) {
     walk_put(a, n, kind, v);
     if (n == stop) {
       break;
@@ -604,9 +614,13 @@ static GMARK_CSS_Element_Handle cb_first_child(void * user, GMARK_CSS_Element_Ha
   return element_from(gmark_tree_node_first_child(h), true);
 }
 
-/// A Markup tree has no shadow trees, so its flat tree is its tree.
 static GMARK_CSS_Element_Handle cb_flat_child(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_Element_Handle previous) {
-  return previous ? cb_next_sibling(user, previous) : cb_first_child(user, h);
+  struct GMARK_CSS_Markup_Adapter * a = user;
+  Node * n = previous ? gmark_tree_flat_next_sibling(a->flat, previous) : gmark_tree_flat_first_child(a->flat, h);
+  while (n && !is_el(n)) {
+    n = gmark_tree_flat_next_sibling(a->flat, n);
+  }
+  return n;
 }
 
 static GMARK_CSS_Element_Handle cb_last_child(void * user, GMARK_CSS_Element_Handle h) {
@@ -680,28 +694,121 @@ static uint32_t cb_substantial_siblings(void * user, GMARK_CSS_Element_Handle h)
 
 static const void * cb_tree_scope(void * user, GMARK_CSS_Element_Handle h) {
   struct GMARK_CSS_Markup_Adapter * a = user;
-  (void)h;
-  return a->doc;
+  const Node * root = gmark_tree_node_containing_shadow_root(h);
+  return root ? (const void *)root : (const void *)a->doc;
 }
 
-static GMARK_CSS_Element_Handle cb_no_element(void * user, GMARK_CSS_Element_Handle h) {
-  (void)user;
-  (void)h;
-  return NULL;
+static GMARK_CSS_Element_Handle cb_inheritance_parent(void * user, GMARK_CSS_Element_Handle h) {
+  struct GMARK_CSS_Markup_Adapter * a = user;
+  Node * p = gmark_tree_flat_parent(a->flat, h);
+  return is_el(p) ? p : NULL;
 }
 
-static const void * cb_no_scope(void * user, GMARK_CSS_Element_Handle h) {
+static GMARK_CSS_Element_Handle cb_containing_host(void * user, GMARK_CSS_Element_Handle h) {
   (void)user;
-  (void)h;
-  return NULL;
+  return gmark_tree_shadow_root_host(gmark_tree_node_containing_shadow_root(h));
 }
 
-static bool cb_no_part(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_Element_Handle host, const GMARK_CSS_String * name) {
+static const void * cb_shadow_scope(void * user, GMARK_CSS_Element_Handle h) {
   (void)user;
-  (void)h;
-  (void)host;
-  (void)name;
+  return gmark_tree_element_shadow_root(h);
+}
+
+static GMARK_CSS_Element_Handle cb_assigned_slot(void * user, GMARK_CSS_Element_Handle h) {
+  struct GMARK_CSS_Markup_Adapter * a = user;
+  return gmark_tree_flat_assigned_slot(a->flat, h);
+}
+
+/* ---- parts (CSS Shadow Parts) -------------------------------------------------------------------------------------------- */
+
+/// Whether the white-space-separated list has the token.
+static bool list_has(const char * s, size_t n, const char * token, size_t length) {
+  size_t i = 0;
+  while (i < n) {
+    while (i < n && class_space(s[i])) {
+      i++;
+    }
+    size_t j = i;
+    while (j < n && !class_space(s[j])) {
+      j++;
+    }
+    if (j - i == length && length && memcmp(s + i, token, length) == 0) {
+      return true;
+    }
+    i = j;
+  }
   return false;
+}
+
+/// One side of a mapping of `exportparts`, trimmed; false unless it is one token.
+static bool part_token(const char ** s, size_t * n) {
+  while (*n && class_space(**s)) {
+    ++*s;
+    --*n;
+  }
+  while (*n && class_space((*s)[*n - 1])) {
+    --*n;
+  }
+  for (size_t i = 0; i < *n; i++) {
+    if (class_space((*s)[i])) {
+      return false;
+    }
+  }
+  return *n != 0;
+}
+
+#define PART_WORK 4096 /* mappings followed for one question: forwarding through several levels multiplies them */
+
+/// Whether `element` is exposed as part `name` to the tree that holds `outer` (a host above the element, or NULL for the document's): its own `part` in the tree of `outer`'s shadow root,
+/// else what the `exportparts` of the next host down forwards out under that name.
+static bool part_at(Node * element, Node * outer, const char * name, size_t length, size_t * work) {
+  Node * host = gmark_tree_shadow_root_host(gmark_tree_node_containing_shadow_root(element));
+  if (host == outer) {
+    GMARK_Tree_Attribute at;
+    return attr(element, "part", &at) && list_has(at.value, at.value_length, name, length);
+  }
+  Node * next = host; /* the host that is in `outer`'s shadow tree */
+  while (next && gmark_tree_shadow_root_host(gmark_tree_node_containing_shadow_root(next)) != outer) {
+    next = gmark_tree_shadow_root_host(gmark_tree_node_containing_shadow_root(next));
+  }
+  GMARK_Tree_Attribute map;
+  if (!next || !attr(next, "exportparts", &map)) {
+    return false;
+  }
+  for (size_t i = 0; i < map.value_length && *work;) {
+    size_t j = i;
+    while (j < map.value_length && map.value[j] != ',') {
+      j++;
+    }
+    const char * inner = map.value + i;
+    size_t in = j - i;
+    const char * colon = memchr(inner, ':', in);
+    const char * as = inner;
+    size_t an = in;
+    if (colon) {
+      as = colon + 1;
+      an = (size_t)(inner + in - as);
+      in = (size_t)(colon - inner);
+    }
+    else {
+      an = in;
+    }
+    i = j + 1;
+    if (!part_token(&inner, &in) || !part_token(&as, &an) || an != length || memcmp(as, name, length) != 0) {
+      continue;
+    }
+    --*work;
+    if (part_at(element, next, inner, in, work)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static bool cb_has_part(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_Element_Handle host, const GMARK_CSS_String * name) {
+  (void)user;
+  size_t work = PART_WORK;
+  return host && part_at((Node *)h, (Node *)host, name->data, name->length, &work);
 }
 
 static bool cb_no_state(void * user, GMARK_CSS_Element_Handle h, const GMARK_CSS_String * name) {
@@ -984,6 +1091,26 @@ static bool radio_group_unchecked(struct GMARK_CSS_Markup_Adapter * a, Node * el
   return !checked;
 }
 
+/* "Find flattened slottables" is not empty (CSS Scoping, `:has-slotted`): for a slot in a shadow tree, its assigned nodes, a slot among them counting by its own, which are its assigned
+   nodes or, with none, its fallback. The slot asked about does not count its own fallback: both browsers leave it unmatched ("the fallback content is not being displayed"). */
+static bool slot_has_flattened(struct GMARK_CSS_Markup_Adapter * a, Node * slot, bool fallback) {
+  Node * n = gmark_tree_flat_first_assigned(a->flat, slot);
+  const bool assigned = n != NULL;
+  if (!assigned && fallback) {
+    n = gmark_tree_node_first_child(slot);
+  }
+  for (; n; n = assigned ? gmark_tree_flat_next_assigned(a->flat, n) : gmark_tree_node_next_sibling(n)) {
+    const GMARK_Tree_Kind k = gmark_tree_node_kind(n);
+    if (k != GMARK_TREE_KIND_ELEMENT && k != GMARK_TREE_KIND_TEXT && k != GMARK_TREE_KIND_CDATA) {
+      continue;
+    }
+    if (k != GMARK_TREE_KIND_ELEMENT || !html_is(n, "slot") || !gmark_tree_node_containing_shadow_root(n) || slot_has_flattened(a, n, true)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static uint64_t derive_state(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
   uint64_t st = 0;
   const char * local = gmark_tree_element_local_name(el);
@@ -1067,6 +1194,9 @@ static uint64_t derive_state(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
     if (has_attr(el, "href")) {
       st |= GMARK_CSS_STATE_LINK;
     }
+  }
+  if (html_is(el, "slot") && gmark_tree_node_containing_shadow_root(el) && slot_has_flattened(a, el, false)) {
+    st |= GMARK_CSS_STATE_HAS_SLOTTED;
   }
   if (a->opt.state) {
     st |= a->opt.state(a->opt.user, el);
@@ -1327,15 +1457,21 @@ GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * docume
   i->child_content = cb_child_content;
   i->substantial_siblings = cb_substantial_siblings;
   i->tree_scope = cb_tree_scope;
-  i->containing_host = cb_no_element;
-  i->shadow_scope = cb_no_scope;
-  i->assigned_slot = cb_no_element;
-  i->has_part = cb_no_part;
+  i->inheritance_parent = cb_inheritance_parent;
+  i->containing_host = cb_containing_host;
+  i->shadow_scope = cb_shadow_scope;
+  i->assigned_slot = cb_assigned_slot;
+  i->has_part = cb_has_part;
   i->custom_state = cb_no_state;
   i->column_cell = cb_no_column;
   i->flat_child = cb_flat_child;
   i->backing_state = cb_backing_state;
   i->pseudo_state = cb_pseudo_state;
+  if (gmark_tree_flat_new(document, &a->flat) != GMARK_TREE_OK) {
+    gmark_allocator_free(&alloc, a->walks);
+    gmark_allocator_free(&alloc, a);
+    return GMARK_CSS_E_OOM;
+  }
   *out = a;
   return GMARK_CSS_OK;
 }
@@ -1345,6 +1481,7 @@ void gmark_css_markup_adapter_free(GMARK_CSS_Markup_Adapter * a) {
     return;
   }
   GMARK_Allocator al = a->alloc;
+  gmark_tree_flat_free(a->flat);
   gmark_allocator_free(&al, a->walks);
   gmark_allocator_free(&al, a->radios);
   gmark_allocator_free(&al, a);

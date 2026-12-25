@@ -46,6 +46,7 @@
 #include "cssom_doc_internal.h"
 #include "cssom_internal.h"
 #include "cssom_rule_internal.h"
+#include "../tree/tree_internal.h"
 
 #define XHTML_NS GMARK_TREE_NS_HTML
 #define SVG_NS GMARK_TREE_NS_SVG
@@ -76,6 +77,14 @@ typedef struct {
   bool link;
 } cand;
 
+/// The scope and binding this binding made for a shadow root of its tree (GMARK_CSSOM_Markup_Options::shadow_trees).
+typedef struct {
+  const GMARK_Tree_Node * root;
+  GMARK_CSSOM_Scope * scope;                  ///< One reference.
+  GMARK_CSSOM_Markup_Binding * binding;
+  bool seen;                                  ///< Scratch of a sync.
+} shadow_child;
+
 struct GMARK_CSSOM_Markup_Binding {
   GMARK_CSSOM_Scope * scope;       ///< Retained.
   const GMARK_Tree_Document * markup;
@@ -92,6 +101,8 @@ struct GMARK_CSSOM_Markup_Binding {
   bool synced;
   char * scratch;
   size_t scratch_cap;
+  shadow_child * shadows;
+  size_t nshadows, shadows_cap;
   GMARK_CSSOM_Markup_Counters counters;
 };
 
@@ -825,6 +836,9 @@ GMARK_CSS_Status gmark_cssom_markup_binding_new(GMARK_CSSOM_Document * document,
     if (n < offsetof(GMARK_CSSOM_Markup_Options, root) + sizeof options->root) {
       b->options.root = NULL;
     }
+    if (n < offsetof(GMARK_CSSOM_Markup_Options, shadow_trees) + sizeof options->shadow_trees) {
+      b->options.shadow_trees = false;
+    }
   }
   if (b->options.base_url) {
     b->base_url = dup_n(b, b->options.base_url, strlen(b->options.base_url));
@@ -848,6 +862,11 @@ void gmark_cssom_markup_binding_free(GMARK_CSSOM_Markup_Binding * b) {
   for (size_t i = 0; i < b->n; i++) {
     entry_free(b, b->order[i]);
   }
+  for (size_t i = 0; i < b->nshadows; i++) {
+    gmark_cssom_markup_binding_free(b->shadows[i].binding);
+    gmark_cssom_scope_release(b->shadows[i].scope);
+  }
+  gmark_allocator_free(&a, b->shadows);
   gmark_allocator_free(&a, b->order);
   gmark_allocator_free(&a, b->map);
   gmark_allocator_free(&a, b->scratch);
@@ -1033,6 +1052,106 @@ static GMARK_CSS_Status sync_walk(GMARK_CSSOM_Markup_Binding * b, GMARK_CSSOM_Ou
   return st;
 }
 
+static int shadow_compare(const void * pa, const void * pb) {
+  const uintptr_t a = (uintptr_t)((const shadow_child *)pa)->root, b = (uintptr_t)((const shadow_child *)pb)->root;
+  return a < b ? -1 : a > b;
+}
+
+/// Make the scope and the binding of a shadow root that has none, at the end of the list.
+static GMARK_CSS_Status shadow_add(GMARK_CSSOM_Markup_Binding * b, const GMARK_Tree_Node * root) {
+  if (b->nshadows == b->shadows_cap) {
+    const size_t cap = b->shadows_cap ? b->shadows_cap * 2 : 4;
+    shadow_child * grown = gmark_allocator_realloc(&b->alloc, b->shadows, cap * sizeof *grown);
+    if (!grown) {
+      return GMARK_CSS_E_OOM;
+    }
+    b->shadows = grown;
+    b->shadows_cap = cap;
+  }
+  GMARK_CSSOM_Scope_Options so = gmark_cssom_scope_options_default();
+  so.handle = root;
+  so.shadow = true;
+  so.parent = b->scope;
+  so.implicit_root = gmark_tree_shadow_root_host(root);
+  GMARK_CSSOM_Scope * scope = NULL;
+  GMARK_CSS_Status st = gmark_cssom_scope_new(document_of(b), &so, &scope);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  GMARK_CSSOM_Markup_Options o = b->options;
+  o.root = root;
+  GMARK_CSSOM_Markup_Binding * child = NULL;
+  st = gmark_cssom_markup_binding_new(document_of(b), scope, b->markup, &o, &child);
+  if (st != GMARK_CSS_OK) {
+    gmark_cssom_scope_remove(scope, NULL);
+    gmark_cssom_scope_release(scope);
+    return st;
+  }
+  shadow_child * c = &b->shadows[b->nshadows++];
+  c->root = root;
+  c->scope = scope;
+  c->binding = child;
+  c->seen = true;
+  return GMARK_CSS_OK;
+}
+
+/// The scopes of the shadow trees of this binding's tree, each synced in tree order (a host's trees before what follows it, which is the order the contexts are numbered in), and those of
+/// hosts that are gone taken out.
+static GMARK_CSS_Status sync_shadows(GMARK_CSSOM_Markup_Binding * b, GMARK_CSSOM_Outcome * outcome) {
+  if (!b->options.shadow_trees || (!b->nshadows && !b->markup->shadow_roots)) {
+    return GMARK_CSS_OK;
+  }
+  const size_t sorted = b->nshadows;
+  if (sorted) {
+    qsort(b->shadows, sorted, sizeof *b->shadows, shadow_compare);
+  }
+  for (size_t i = 0; i < sorted; i++) {
+    b->shadows[i].seen = false;
+  }
+  const GMARK_Tree_Node * top = binding_root(b);
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (const GMARK_Tree_Node * x = gmark_tree_node_next_in_order(top, top, false); x && st == GMARK_CSS_OK; x = gmark_tree_node_next_in_order(top, x, false)) {
+    const GMARK_Tree_Node * root = gmark_tree_element_shadow_root(x);
+    if (!root) {
+      continue;
+    }
+    const shadow_child key = {root, NULL, NULL, false};
+    shadow_child * c = sorted ? bsearch(&key, b->shadows, sorted, sizeof *b->shadows, shadow_compare) : NULL;
+    if (c) {
+      c->seen = true;
+    }
+    else {
+      st = shadow_add(b, root);
+      c = st == GMARK_CSS_OK ? &b->shadows[b->nshadows - 1] : NULL;
+    }
+    if (c) {
+      GMARK_CSSOM_Outcome o;
+      memset(&o, 0, sizeof o);
+      st = gmark_cssom_markup_sync(c->binding, &o);
+      if (o.kind == GMARK_CSSOM_CHANGED) {
+        outcome->kind = GMARK_CSSOM_CHANGED;
+      }
+    }
+  }
+  if (st != GMARK_CSS_OK) {
+    return st; /* nothing is taken out on a walk that did not finish */
+  }
+  size_t kept = 0;
+  for (size_t i = 0; i < b->nshadows; i++) {
+    shadow_child * c = &b->shadows[i];
+    if (c->seen) {
+      b->shadows[kept++] = *c;
+      continue;
+    }
+    gmark_cssom_markup_binding_free(c->binding);
+    gmark_cssom_scope_remove(c->scope, NULL);
+    gmark_cssom_scope_release(c->scope);
+    outcome->kind = GMARK_CSSOM_CHANGED;
+  }
+  b->nshadows = kept;
+  return GMARK_CSS_OK;
+}
+
 GMARK_CSS_Status gmark_cssom_markup_sync(GMARK_CSSOM_Markup_Binding * b, GMARK_CSSOM_Outcome * outcome) {
   if (!b) {
     return GMARK_CSS_E_INVALID;
@@ -1060,6 +1179,12 @@ GMARK_CSS_Status gmark_cssom_markup_sync(GMARK_CSSOM_Markup_Binding * b, GMARK_C
   memset(&inner, 0, sizeof inner);
   inner.kind = GMARK_CSSOM_UNCHANGED;
   st = sync_walk(b, &inner, generation);
+  if (st == GMARK_CSS_OK) {
+    st = sync_shadows(b, &inner);
+    if (st != GMARK_CSS_OK) {
+      b->synced = false; /* the walk recorded the generation; the shadow trees are not done: the next call goes on */
+    }
+  }
   GMARK_CSSOM_Outcome ended;
   memset(&ended, 0, sizeof ended);
   gmark_cssom_document_end_batch(doc, &ended);

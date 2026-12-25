@@ -43,11 +43,17 @@ struct Counting {
     ups++;
     return real->parent(user, e);
   }
+  static GMARK_CSS_Element_Handle inheritance_parent(void * user, GMARK_CSS_Element_Handle e) {
+    ups++;
+    return real->inheritance_parent(user, e);
+  }
   static const GMARK_CSS_Element_Interface * over(const GMARK_CSS_Element_Interface * iface) {
     real = iface;
     table = *iface;
     table.parent = &Counting::parent;
-    EXPECT_EQ(iface->inheritance_parent, nullptr) << "the walks up the inheritance parents are counted by `parent`";
+    if (iface->inheritance_parent) {
+      table.inheritance_parent = &Counting::inheritance_parent;
+    }
     return &table;
   }
 };

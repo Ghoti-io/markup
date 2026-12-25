@@ -26,8 +26,10 @@
  * 2026-10-28.
  *
  * The adapter reads a GMARK_Tree_Document through the library's own accessors and answers the callbacks of css_element.h with the elements of the tree as handles
- * (`const GMARK_Tree_Node *`). The document's **mode** gives the options of the matcher (an HTML document, and quirks mode). Shadow trees are absent from a Markup tree, so
- * `containing_host`, `shadow_scope` and `assigned_slot` answer NULL, and `flat_child` gives the element children (the flat tree is the tree); a `template`'s content is not in the tree of its element and is not reached.
+ * (`const GMARK_Tree_Node *`). The document's **mode** gives the options of the matcher (an HTML document, and quirks mode). Shadow roots (gmark_tree_element_attach_shadow()) give the shadow callbacks:
+ * `tree_scope` is the containing shadow root (the handle a CSSOM shadow scope is made with) or the document, `parent` stops at a shadow root, `inheritance_parent` and `flat_child` follow the flat
+ * tree, and `has_part` resolves `part` and `exportparts`. `:has-slotted` matches a slot of a shadow tree whose flattened assigned nodes are not empty. A `template`'s content is not in the tree of
+ * its element and is not reached.
  *
  * ## States
  *

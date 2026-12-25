@@ -132,6 +132,10 @@ typedef struct {
   /** The root of the tree the binding reads and the one a style element must be in to be **connected**: a shadow root's fragment for the binding of a shadow tree's scope. NULL: the document's
    *  root. The binding of a scope reads one tree (a shadow tree is its own, its host's tree does not hold it), and the Markup document generation it shortcuts on is the whole document's. */
   const GMARK_Tree_Node * root;
+  /** Keep the scopes of the shadow trees of the tree as well: gmark_cssom_markup_sync() registers a shadow scope for each shadow root (the handle is the root, which is what the Markup adapter's
+   *  `tree_scope` answers), under this binding's scope, with a binding of its own for its `style` and `link` elements, and so on down; it takes the scope out when the host leaves the tree.
+   *  Default false. */
+  bool shadow_trees;
 } GMARK_CSSOM_Markup_Options;
 
 /** @brief The defaults, spelled out: `size` set, `html` and `svg` true, no base URL, no link callback, the document's root. */
