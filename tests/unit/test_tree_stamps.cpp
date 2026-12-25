@@ -387,12 +387,12 @@ std::vector<Row> make_table() {
     EXPECT_EQ(gmark_tree_create_element(s.doc, GMARK_TREE_NS_HTML, nullptr, "div", &n), GMARK_TREE_OK);
     s.name("host", n);
   };
-  add("gmark_tree_element_attach_shadow", "making the root (a new fragment; the host's own stamps stay)", [](Scene & s, Made & m) {
+  add("gmark_tree_element_attach_shadow", "making the root (a new fragment; what the host shows changes, so its children stamp moves)", [](Scene & s, Made & m) {
     Node * out = nullptr;
     const Status st = gmark_tree_element_attach_shadow(s["host"], nullptr, &out);
     if (out) m.push_back(out);
     return st;
-  }, {}, {});
+  }, {}, {"host"});
   prepare(host);
   add("gmark_tree_element_attach_shadow", "a second root is refused", [](Scene & s, Made &) { return gmark_tree_element_attach_shadow(s["host"], nullptr, nullptr); }, {}, {},
       GMARK_TREE_E_STATE);

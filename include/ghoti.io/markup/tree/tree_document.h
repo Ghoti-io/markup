@@ -283,7 +283,9 @@ GMARK_API uint64_t gmark_tree_node_data_generation(const GMARK_Tree_Node * node)
  * moved to another parent changes the lists of the two parents and keeps **its own** stamps; a node a call does not name and does not change keeps its stamp, so a change deep in the tree moves
  * the stamp of the one parent it happened in and not of its ancestors, its siblings or any other node. A move within the same parent (a node inserted before itself, a node moved to the
  * end of its own parent) counts as a change, as for the document's generation. The content of a `<template>` is a fragment of its own: a change of it moves the fragment's stamp, not the element's,
- * because the content is not one of the element's children. Setting, removing or replacing an attribute, a document mode and a doctype's internal subset move no stamp, and neither does a refused call.
+ * because the content is not one of the element's children. Attaching a shadow root (gmark_tree_element_attach_shadow(), the parsers' declarative roots included)
+ * moves the host's stamp: the host's child list is unchanged, but the children it shows in the flat tree (GMARK_Tree_Flat) are the root's from then on. A later change inside the root
+ * moves the stamp of the node it happens in, the root's own for its child list, and not the host's. Setting, removing or replacing an attribute, a document mode and a doctype's internal subset move no stamp, and neither does a refused call.
  * Ordering and comparing across documents are as for gmark_tree_node_data_generation(). It is 0 for NULL, and O(1).
  */
 GMARK_API uint64_t gmark_tree_node_children_generation(const GMARK_Tree_Node * node);

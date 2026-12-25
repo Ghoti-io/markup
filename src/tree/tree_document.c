@@ -2273,6 +2273,8 @@ void markup_set_content_unchecked(node_t * element, node_t * fragment) {
   fragment->flags = (uint8_t)(fragment->flags | MARKUP_F_CONTENT);
   if (fragment->flags & MARKUP_F_SHADOW) {
     element->doc->shadow_roots++;
+    /* what the host shows as its children is the root's from now on (the flat tree) */
+    element->children_stamp = markup_stamp_next(element->doc);
   }
   element->doc->generation++;
   element->doc->depth_node = NULL;
