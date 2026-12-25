@@ -27,6 +27,7 @@
 #ifndef GHOTI_IO_GMARK_SRC_CSS_CSS_RESTYLE_H
 #define GHOTI_IO_GMARK_SRC_CSS_CSS_RESTYLE_H
 
+#include <ghoti.io/markup/macros.h>
 #include <ghoti.io/markup/css/css_sheet.h>
 
 #include "css_sheet_internal.h"
