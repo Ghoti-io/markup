@@ -442,6 +442,25 @@ OVERFLOW_SCROLL_MARKERS = """/* css-overflow-5: a scroll marker's default style 
 """
 
 
+# A scroll button (css-overflow-5): "They are styled like buttons", and an issue of the draft says the user-agent sheet needs to style them identically to the
+# `button` element. The declarations are the ones the Rendering section's "Form controls" rules give `button`.
+OVERFLOW_SCROLL_BUTTONS = """/* css-overflow-5: a scroll button is styled like a button */
+::scroll-button(*) {
+  letter-spacing: initial;
+  word-spacing: initial;
+  line-height: initial;
+  text-transform: initial;
+  text-indent: initial;
+  text-shadow: initial;
+  appearance: auto;
+  text-align: center;
+  display: inline-block;
+  box-sizing: border-box;
+  align-content: center;
+}
+"""
+
+
 # SVG 2, 6.8, "User agent style sheet": "must be applied in all SVG user agents". The section is not among the pinned drafts, so the rule is written out; its other rules are
 # CSS Transforms' and the writing modes' (above) or are about what layout does not draw.
 SVG2_OVERFLOW = """/* svg2: the user agent style sheet's overflow */
@@ -488,6 +507,7 @@ def modules_sheet(drafts, rows, mathml=None):
         bodies.append("/* %s: %s */\n%s" % (r["draft"][:-3], r["note"], css))
     bodies.append(GCPM_FOOTNOTES)
     bodies.append(OVERFLOW_SCROLL_MARKERS)
+    bodies.append(OVERFLOW_SCROLL_BUTTONS)
     bodies.append(SVG2_OVERFLOW)
     if mathml is not None:
         bodies.append(mathml_rules(mathml))
