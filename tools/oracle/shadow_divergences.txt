@@ -1,11 +1,11 @@
 # Where a browser and this library differ on a computed value and that is as intended. Tab-separated: name, browser, how many values of the default population (1,500 documents, seed 1) it excuses, a regular expression for the
 # selector (led by `doc: ` or `shadow: `, followed by ` !` for an important declaration) that gave this library's value or the browser's, and why. Read by shadow_diff.py; a line that excuses nothing
 # fails the run, and so does another number at the default population. The tree, slot and flat-tree parts take no excuse: the three agree on them.
-firefox-no-host-context	firefox	664	:host-context\(	Firefox does not have :host-context().
-firefox-no-host-has	firefox	1486	:host:has\(|:has\(.*\):host	Firefox does not take :has() beside :host; CSS Shadow 1 lets the featureless host match it, and Chromium does.
-firefox-not-host	firefox	1336	:not\(:host\)	Firefox matches nothing in a shadow tree with :not(:host), where an element of the tree is not the host.
-firefox-part-without-host	firefox	15	^shadow: (?!:host|x-b)[^ ]*::part\(	Firefox lets a shadow tree's own sheet style the parts of its host with a selector that does not name :host, which the featureless host matches nothing but.
-firefox-has-slotted	firefox	2	has-slotted	Firefox differs on a few slots; this library answers as Chromium.
-chromium-has-slotted	chromium	673	has-slotted	CSS Shadow 1 says :has-slotted means the fallback is not shown; Chromium counts a slot's own fallback (csswg-drafts#14307) and on some documents matches neither :has-slotted nor its negation, on the same slot.
-chromium-host-fn-has	chromium	115	:host\(:has\(	Chromium does not find a deeper descendant with :host(:has()); the argument of :host() is matched against the host, whose descendants it has.
+firefox-no-host-context	firefox	634	:host-context\(	Firefox does not have :host-context().
+firefox-no-host-has	firefox	1490	:host:has\(|:has\(.*\):host	Firefox does not take :has() beside :host; CSS Shadow 1 lets the featureless host match it, and Chromium does.
+firefox-not-host	firefox	1399	:not\(:host\)	Firefox matches nothing in a shadow tree with :not(:host), where an element of the tree is not the host.
+firefox-part-without-host	firefox	37	^shadow: (?!:host|x-b)[^ ]*::part\(	Firefox lets a shadow tree's own sheet style the parts of its host with a selector that does not name :host, which the featureless host matches nothing but.
+firefox-has-slotted	firefox	3	has-slotted	Firefox does not count the fallback that a slot assigned to the slot shows, which is among the slot's flattened slottables.
+chromium-has-slotted	chromium	671	has-slotted	The pinned Chromium does not have :has-slotted: neither it nor its negation matches.
+chromium-host-fn-has	chromium	127	:host\(:has\(	Chromium does not find a deeper descendant with :host(:has()); the argument of :host() is matched against the host, whose descendants it has.
 firefox-slotted-document-slot	firefox	1	::slotted\(slot\)	Firefox does not take a slot element of the document tree as one ::slotted() can match; it is no slot there, and Chromium matches it.

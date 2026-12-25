@@ -55,7 +55,7 @@ class Generator:
     def __init__(self, seed):
         self.r = random.Random(seed)
         self.ids = 0
-        self.rules = 0
+        self.rules = 100  # past every initial value (tab-size is 8), so that a computed number names one rule or none
 
     def chance(self, p):
         return self.r.random() < p
@@ -155,7 +155,7 @@ class Generator:
 
     def document(self):
         self.ids = 0
-        self.rules = 0
+        self.rules = 100  # past every initial value (tab-size is 8), so that a computed number names one rule or none
         head = self.sheet(False) if self.chance(0.8) else ""
         body = "".join(self.node(0, False) for _ in range(self.r.randint(1, 3)))
         lead = ""
