@@ -7,7 +7,8 @@
 #                     generator in tools/html/gen_charrefs.py are built from.
 #   html5lib-tests/   The tokenizer, encoding and serializer vectors every
 #                     HTML5 parser is scored against.
-#   wpt/              web-platform-tests, sparse: only html/syntax/parsing.
+#   wpt/              web-platform-tests, sparse: html/syntax/parsing, and
+#                     shadow-dom/declarative for tools/oracle/shadow_diff.py.
 #                     The *tree-construction* vectors live here and no longer
 #                     in html5lib-tests, whose own README says they "are now
 #                     solely maintained on web-platform-tests" (commit
@@ -101,16 +102,16 @@ fi
 # A blobless, shallow, sparse checkout: the repository is enormous and the part
 # read here is about a megabyte.
 wpt="$dest/wpt"
-if [ -d "$wpt/.git" ] && [ "$(git -C "$wpt" rev-parse HEAD 2>/dev/null)" = "$want_wpt" ]; then
+if [ -d "$wpt/.git" ] && [ "$(git -C "$wpt" rev-parse HEAD 2>/dev/null)" = "$want_wpt" ] && [ -d "$wpt/shadow-dom/declarative" ]; then
 	printf 'have    wpt @ %s\n' "$want_wpt"
 else
-	printf 'fetch   wpt (html/syntax/parsing) @ %s\n' "$want_wpt"
+	printf 'fetch   wpt (html/syntax/parsing, shadow-dom/declarative) @ %s\n' "$want_wpt"
 	rm -rf "$wpt.partial"
 	mkdir -p "$wpt.partial"
 	git -C "$wpt.partial" init --quiet
 	git -C "$wpt.partial" remote add origin https://github.com/web-platform-tests/wpt.git
 	git -C "$wpt.partial" sparse-checkout init --cone
-	git -C "$wpt.partial" sparse-checkout set html/syntax/parsing
+	git -C "$wpt.partial" sparse-checkout set html/syntax/parsing shadow-dom/declarative
 	git -C "$wpt.partial" fetch --quiet --depth 1 --filter=blob:none origin "$want_wpt"
 	git -C "$wpt.partial" checkout --quiet --detach FETCH_HEAD
 	got=$(git -C "$wpt.partial" rev-parse HEAD)

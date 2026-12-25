@@ -1,0 +1,8 @@
+# Defects planted by tools/oracle/run-shadow-oracle.sh --build, one per line: name TAB file TAB old text TAB new text. The old text is in the file exactly once.
+closed-read-as-open	src/html/html_tree_modes.c	o.mode = GMARK_TREE_SHADOW_CLOSED;	o.mode = GMARK_TREE_SHADOW_OPEN;
+serializable-dropped	src/html/html_tree_modes.c	o.serializable = has_attribute(tk, "shadowrootserializable");	o.serializable = false;
+text-not-assigned	src/tree/tree_shadow.c	if (!slottable(c)) {	if (c->kind != GMARK_TREE_KIND_ELEMENT) {
+exportparts-ignored	src/css/css_markup.c	if (!next || !attr(next, "exportparts", &map)) {	if (1 || !attr(next, "exportparts", &map)) {
+host-part-reaches-exports	src/css/css_rule_index.c	(void)test_list(&w, &gh->part, NULL, h, gh->scope);	(void)test_list(&w, &gh->part, NULL, h, gh->scope); El above = gh->shadow && walk_on(&w) ? ctx->iface.containing_host(ctx->iface.user, h) : NULL; if (above) { (void)test_list(&w, &gh->part, NULL, above, gh->scope); }
+host-has-looks-outside	src/css/css_match_has.c	found = host ? ex_host(ctx, list, rc, anchor, aux) : ex(ctx, list, rc, 0, anchor, aux);	found = host && !found ? ex(ctx, list, rc, 0, anchor, aux) : ex(ctx, list, rc, 0, anchor, aux); (void)ex_host;
+later-slot-wins	src/tree/tree_shadow.c	return c ? c : a->order < b->order ? -1 : a->order > b->order;	return c ? c : a->order > b->order ? -1 : a->order < b->order;
