@@ -1601,6 +1601,11 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
       group * gh = group_of(x, ctx, h, &m2);
       if (gh && gh->part.n) {
         (void)test_list(&w, &gh->part, NULL, h, gh->scope);
+        /* and `:host::part()` there, when that scope is a shadow tree: its host's parts include what `h` exports */
+        El above = gh->shadow && walk_on(&w) ? ctx->iface.containing_host(ctx->iface.user, h) : NULL;
+        if (above) {
+          (void)test_list(&w, &gh->part, NULL, above, gh->scope);
+        }
       }
       if (!css_match_work(ctx)) {
         w.status = ctx->status;

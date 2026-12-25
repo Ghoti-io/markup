@@ -135,6 +135,23 @@ TEST(ShadowStyle, HasSlottedCountsFlattenedNodes) {
   EXPECT_EQ(s.value("own", "width"), "-") << "a slot showing its own fallback";
 }
 
+TEST(ShadowStyle, TheHostsHasLooksInItsShadowTreeAndTheArgumentOfHostOutside) {
+  Shadowed s("<!DOCTYPE html><div id=h><template shadowrootmode=open><style>:host:has(section h1) p{width:1px} :has(>span):host p{height:2px} :host:has(>em) p{margin-top:3px}"
+             " :host(:has(>em)) p{margin-left:4px} :host:has(h1) p{margin-right:5px} :has(h1) p{margin-bottom:6px}</style><p id=p></p><span><section><h1></h1></section></span></template><em></em></div>");
+  EXPECT_EQ(s.value("p", "width"), "1px");
+  EXPECT_EQ(s.value("p", "height"), "2px");
+  EXPECT_NE(s.value("p", "margin-top"), "3px") << "the em is the host's child in the outer tree only";
+  EXPECT_EQ(s.value("p", "margin-left"), "4px");
+  EXPECT_EQ(s.value("p", "margin-right"), "5px");
+  EXPECT_NE(s.value("p", "margin-bottom"), "6px") << "`:has()` alone does not name the featureless host";
+}
+
+TEST(ShadowStyle, HostPartReachesWhatAHostBelowExports) {
+  Shadowed s("<!DOCTYPE html><div id=a><template shadowrootmode=open><style>:host::part(out){width:1px}</style><div exportparts='in:out'>"
+             "<template shadowrootmode=open><i id=x part=in></i></template></div></template></div>");
+  EXPECT_EQ(s.value("x", "width"), "1px");
+}
+
 TEST(ShadowStyle, ASyncFollowsTheShadowTrees) {
   Shadowed s("<!DOCTYPE html><div id=h><template shadowrootmode=open><style>p{color:green}</style><p id=in></p></template></div><div id=late><p id=q></p></div>");
   GMARK_Tree_Node * r = nullptr;

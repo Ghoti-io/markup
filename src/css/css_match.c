@@ -720,6 +720,17 @@ static bool host_allows(const GMARK_CSS_Simple * s, bool scoped) {
           s->pseudo == GMARK_CSS_SEL_PC_IS_FN || s->pseudo == GMARK_CSS_SEL_PC_WHERE_FN || s->pseudo == GMARK_CSS_SEL_PC_NOT_FN));
 }
 
+/// Whether the first `limit` simple selectors name the host, with which `:has()` may be on the featureless host (`:host:has(x)`, css-shadow/host-has-internal-001.html); alone it may not.
+static bool names_host(const GMARK_CSS_Compound * cmp, size_t limit) {
+  for (size_t i = 0; i < limit; i++) {
+    const GMARK_CSS_Simple * s = &cmp->simples[i];
+    if (s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && (s->pseudo == GMARK_CSS_SEL_PC_HOST || s->pseudo == GMARK_CSS_SEL_PC_HOST_FN || s->pseudo == GMARK_CSS_SEL_PC_HOST_CONTEXT_FN)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool css_match_compound(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Compound * cmp, El element, size_t limit) {
   ctx->ctr.compounds_tested++;
   if (!css_match_work(ctx)) {
@@ -753,7 +764,8 @@ bool css_match_compound(struct GMARK_CSS_Selector_Match_Context * ctx, const GMA
       return false;
     }
     for (size_t i = 0; i < limit; i++) {
-      if (!host_allows(&cmp->simples[i], scoped)) {
+      const GMARK_CSS_Simple * s = &cmp->simples[i];
+      if (!host_allows(s, scoped) && !(s->kind == GMARK_CSS_SIMPLE_PSEUDO_CLASS && s->pseudo == GMARK_CSS_SEL_PC_HAS_FN && names_host(cmp, limit))) {
         ctx->featureless_hit = true; // whatever the order of the simple selectors: the compound matches nothing, and the :not() around it says so
         return false;
       }

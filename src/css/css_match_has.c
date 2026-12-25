@@ -203,10 +203,35 @@ static bool ex(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Se
   }
 }
 
+/// Whether the anchor is the shadow host of the tree being styled, matched as `:host:has()` matches it (not within the argument of `:host()`): the host is then featureless, and
+/// what it has is its shadow tree.
+static bool host_anchor(struct GMARK_CSS_Selector_Match_Context * ctx, El anchor) {
+  return ctx->tree_scope && !ctx->host_arg && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_SHADOW_SCOPE) && CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_FLAT_CHILD)
+      && ctx->iface.shadow_scope(ctx->iface.user, anchor) == ctx->tree_scope;
+}
+
+/// ex(0, host) over the shadow tree: the host's children there are its flat children, and it has no siblings there.
+static bool ex_host(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, const GMARK_CSS_Complex * rc, El host, const void * aux) {
+  const bool child = rc->compounds[0].combinator == GMARK_CSS_COMBINATOR_CHILD;
+  if (!child && rc->compounds[0].combinator != GMARK_CSS_COMBINATOR_DESCENDANT) {
+    return false;
+  }
+  for (El y = ctx->iface.flat_child(ctx->iface.user, host, NULL); y; y = ctx->iface.flat_child(ctx->iface.user, host, y)) {
+    if (g(ctx, list, rc, 0, y, aux) || (!child && ctx->status == GMARK_CSS_OK && desc(ctx, list, rc, 0, y, aux))) {
+      return true;
+    }
+    if (ctx->status != GMARK_CSS_OK) {
+      return false;
+    }
+  }
+  return false;
+}
+
 bool css_match_has(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Simple * s, El anchor) {
   const GMARK_CSS_Selector_List * list = s->list;
   const bool outer = ctx->in_has;
   bool found = false;
+  const bool host = host_anchor(ctx, anchor);
   ctx->in_has = true;
   for (size_t i = 0; list && i < list->count && !found && ctx->status == GMARK_CSS_OK; i++) {
     const GMARK_CSS_Complex * rc = &list->complex[i];
@@ -215,7 +240,7 @@ bool css_match_has(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CS
     }
     // a chain that mentions `:scope` or `&` is shared across anchors only for one scope element: the memo is keyed by it
     const void * aux = rc->anchor_dependent ? (ctx->scope ? (const void *)ctx->scope : (const void *)&ctx->scope) : NULL;
-    found = ex(ctx, list, rc, 0, anchor, aux);
+    found = host ? ex_host(ctx, list, rc, anchor, aux) : ex(ctx, list, rc, 0, anchor, aux);
   }
   ctx->in_has = outer;
   return found;
