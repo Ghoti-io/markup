@@ -91,6 +91,14 @@ GMARK_CSS_Status css_interp_palette(const GMARK_Allocator * alloc, css_blend_op 
 GMARK_CSS_Status css_interp_transform(const GMARK_Allocator * alloc, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, char ** text, size_t * length, bool * discrete,
     bool * handled);
 
+/// `translate`, `rotate` or `scale`.
+typedef enum { CSS_INDIVIDUAL_TRANSLATE, CSS_INDIVIDUAL_ROTATE, CSS_INDIVIDUAL_SCALE } css_individual;
+
+/// The combination of two computed values of an individual transform property (css_anim_transform.c; CSS Transforms 2): `none` is the identity of the property, and both `none` stay `none`.
+/// `*text` is released like css_interp_text()'s.
+GMARK_CSS_Status css_interp_individual(const GMARK_Allocator * alloc, css_individual which, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, char ** text,
+    size_t * length, bool * discrete);
+
 /// The properties that effects with keyframes would have animated, had their time been given: the style reports them (a resolved value says "no timeline" for them).
 typedef struct {
   GMARK_CSS_Property_Id * ids;   ///< Longhands.

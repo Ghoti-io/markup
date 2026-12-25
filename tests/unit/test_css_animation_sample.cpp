@@ -462,6 +462,40 @@ TEST(CssAnimationSample, AShorterFilterListIsExtendedWithTheIdentityOfWhatItLack
   EXPECT_EQ(at("blur(10px) grayscale(1)", "brightness(2)", 4000.0), "blur(10px) grayscale(1)");
 }
 
+/* Transforms 2, "Interpolation of translate, rotate and scale": `none` is the identity of the property (the pinned translate-, rotate- and scale-interpolation and -composition pages). */
+TEST(CssAnimationSample, TheIndividualTransformPropertiesTakeNoneAsTheirIdentity) {
+  auto at = [](const char * p, const char * from, const char * to, double ms) {
+    const std::string kf = std::string("@keyframes a { from { ") + p + ": " + from + " } to { " + p + ": " + to + " } }";
+    return Sampled(kf.c_str(), "animation: a 10s linear both", {{"a", ms}}).value(p);
+  };
+  EXPECT_EQ(at("translate", "none", "50px 40px", 5000.0), "25px 20px 0px");
+  EXPECT_EQ(at("translate", "8px 80% 800px", "none", 5000.0), "4px 40% 400px");
+  EXPECT_EQ(at("translate", "none", "none", 5000.0), "none");
+  EXPECT_EQ(at("translate", "0px", "-100px -50px 100px", 2500.0), "-25px -12.5px 25px");
+  EXPECT_EQ(at("rotate", "none", "30deg", 2500.0), "0 0 1 7.5deg");
+  EXPECT_EQ(at("rotate", "100deg", "none", 5000.0), "0 0 1 50deg");
+  EXPECT_EQ(at("rotate", "none", "y 100deg", 2500.0), "0 1 0 25deg");
+  EXPECT_EQ(at("rotate", "none", "none", 5000.0), "none");
+  EXPECT_EQ(at("scale", "none", "4 3 2", 5000.0), "2.5 2 1.5");
+  EXPECT_EQ(at("scale", "2 1", "none", 5000.0), "1.5 1 1");
+  EXPECT_EQ(at("scale", "1", "10 -5 0", 2500.0), "3.25 -0.5 0.75");
+  EXPECT_EQ(at("scale", "none", "none", 5000.0), "none");
+}
+
+TEST(CssAnimationSample, AdditionOfTheIndividualTransformPropertiesFollowsTheirFunctions) {
+  auto added = [](const char * p, const char * under, const char * value, const char * op) {
+    const std::string kf = std::string("@keyframes a { from { ") + p + ": " + value + " } to { " + p + ": " + value + " } }";
+    const std::string decls = std::string(p) + ": " + under + "; animation: a 10s linear both; animation-composition: " + op;
+    return Sampled(kf.c_str(), decls, {{"a", 0.0}}).value(p);
+  };
+  EXPECT_EQ(added("scale", "1 2 3", "4 5 6", "add"), "4 10 18") << "scale() adds by multiplying";
+  EXPECT_EQ(added("scale", "1 2 3", "4 5 6", "accumulate"), "4 6 8");
+  EXPECT_EQ(added("translate", "80px 20px", "none", "add"), "80px 20px 0px");
+  EXPECT_EQ(added("translate", "1px", "2px 3px", "add"), "3px 3px 0px");
+  EXPECT_EQ(added("rotate", "100deg", "10deg", "add"), "0 0 1 110deg");
+  EXPECT_EQ(added("rotate", "none", "y 10deg", "add"), "0 1 0 10deg");
+}
+
 /* Web Animations 1, "Computing property values": the values of a keyframe are computed in the context of the element; em is the element's, `inherit` the parent's. */
 TEST(CssAnimationSample, TheValuesOfAKeyframeAreComputedInTheContextOfTheElement) {
   const char * kf = "@keyframes a { from { column-width: 3em } to { column-width: 5em } }";

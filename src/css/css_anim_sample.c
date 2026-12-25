@@ -1204,6 +1204,15 @@ static bool counter_property(const GMARK_CSS_Registry * reg, GMARK_CSS_Property_
 /// The combination of two typed values of a key, by the animation type of its property.
 static GMARK_CSS_Status combine_typed(const sampler * s, const key * k, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, char ** text, size_t * n,
     bool * discrete) {
+  GMARK_CSS_Property_Info pi;
+  if (k->id && gmark_css_registry_property_info(s->reg, k->id, &pi)) {
+    static const char * const individual[] = {"translate", "rotate", "scale"};
+    for (size_t i = 0; i < sizeof individual / sizeof *individual; i++) {
+      if (pi.name_length == strlen(individual[i]) && memcmp(pi.name, individual[i], pi.name_length) == 0) {
+        return css_interp_individual(&s->al, (css_individual)i, op, a, b, p, text, n, discrete);
+      }
+    }
+  }
   if (counter_property(s->reg, k->id)) {
     return css_interp_discrete(&s->al, op, a, b, p, text, n, discrete);
   }

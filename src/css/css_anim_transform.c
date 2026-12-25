@@ -1402,6 +1402,184 @@ static bool combine_pair(ctx * c, const tfn * a, const tfn * b, bool * ok) {
   return true;
 }
 
+/* ---- the individual transform properties ---------------------------------------------------------------------------------------------------------- */
+
+/// The members of the computed value of `translate`, `rotate` or `scale`: none of them for `none`.
+static size_t members_of(const GMARK_CSS_Value * v, const GMARK_CSS_Value ** items) {
+  if (is_none(v)) {
+    *items = NULL;
+    return 0;
+  }
+  if (v->kind == GMARK_CSS_VAL_LIST && v->separator == GMARK_CSS_SEP_SPACE) {
+    *items = v->children;
+    return v->child_count;
+  }
+  *items = v;
+  return 1;
+}
+
+static bool number_of(const GMARK_CSS_Value * v, double * out) {
+  if (v->kind != GMARK_CSS_VAL_NUMBER && v->kind != GMARK_CSS_VAL_INTEGER && v->kind != GMARK_CSS_VAL_ZERO) {
+    return false;
+  }
+  *out = v->number;
+  return true;
+}
+
+/// `rotate`'s value as a rotate3d() function: an angle alone turns about z, and `x`, `y`, `z` or three numbers name the axis. `none` is a zero angle about z, which is replaced by the other value's
+/// axis where the two are combined (a rotation by nothing takes any axis). False for a value that is not numbers (a calculation that is left).
+static bool rotation_of(const GMARK_CSS_Value * v, tfn * out) {
+  const GMARK_CSS_Value * items = NULL;
+  size_t n = members_of(v, &items);
+  memset(out, 0, sizeof *out);
+  out->f.op = GMARK_CSS_TRANSFORM_ROTATE_3D;
+  out->f.arg_count = 4;
+  double axis[3] = {0.0, 0.0, 1.0};
+  size_t numbers = 0;
+  GMARK_CSS_Transform_Arg * angle_arg = &out->f.args[3];
+  angle_arg->kind = GMARK_CSS_TARG_ANGLE;
+  /* The computed value is the axis, a list of its three numbers, and then the angle. */
+  const bool nested = n == 2 && items[0].kind == GMARK_CSS_VAL_LIST && items[0].child_count == 3;
+  if (nested) {
+    n = 4;
+  }
+  for (size_t i = 0; i < n; i++) {
+    const GMARK_CSS_Value * m = !nested ? &items[i] : i < 3 ? &items[0].children[i] : &items[1];
+    double number = 0.0;
+    if (m->kind == GMARK_CSS_VAL_KEYWORD && m->text.length == 1 && (m->text.data[0] | 32) >= 'x' && (m->text.data[0] | 32) <= 'z') {
+      const int which = (m->text.data[0] | 32) - 'x';
+      for (int k = 0; k < 3; k++) {
+        axis[k] = k == which ? 1.0 : 0.0;
+      }
+    }
+    else if (m->kind == GMARK_CSS_VAL_DIMENSION && m->unit >= GMARK_CSS_UNIT_DEG && m->unit <= GMARK_CSS_UNIT_TURN) {
+      const double per = m->unit == GMARK_CSS_UNIT_GRAD ? 0.9 : m->unit == GMARK_CSS_UNIT_RAD ? rad2deg(1.0) : m->unit == GMARK_CSS_UNIT_TURN ? 360.0 : 1.0;
+      angle_arg->value = m->number * per;
+      angle_arg->source = m;
+    }
+    else if (numbers < 3 && number_of(m, &number)) {
+      axis[numbers++] = number;
+    }
+    else {
+      return false;
+    }
+  }
+  for (int k = 0; k < 3; k++) {
+    out->f.args[k].kind = GMARK_CSS_TARG_NUMBER;
+    out->f.args[k].value = axis[k];
+  }
+  return true;
+}
+
+/// `rotate`: as the rotate3d() functions of the two (Transforms 2, "Interpolation of translate, rotate and scale"), written back as the property's value.
+static bool individual_rotate(ctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  tfn fa, fb;
+  if (!rotation_of(a, &fa) || !rotation_of(b, &fb)) {
+    return false;
+  }
+  pair_rotate(c, &fa, &fb, GMARK_CSS_TRANSFORM_ROTATE_3D);
+  if (c->oom) {
+    return true;
+  }
+  /* "rotate3d(x, y, z, angle)" to "x y z angle" */
+  size_t n = 0;
+  char * text = tb_take(&c->out, &n);
+  if (!text) {
+    c->oom = true;
+    return true;
+  }
+  tb_init(&c->out, c->al);
+  for (size_t i = sizeof "rotate3d(" - 1; i + 1 < n; i++) {
+    if (text[i] != ',') {
+      put_text(c, &text[i], 1);
+    }
+  }
+  gmark_allocator_free(c->al, text);
+  return true;
+}
+
+/// `scale`: the three factors (y is x and z is 1 where they are not written, and `none` is 1), a number each. Addition multiplies them and accumulation adds what each is above 1, as for scale().
+static bool individual_scale(ctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  double f[2][3];
+  const GMARK_CSS_Value * values[2] = {a, b};
+  for (int side = 0; side < 2; side++) {
+    const GMARK_CSS_Value * items = NULL;
+    const size_t n = members_of(values[side], &items);
+    if (n > 3) {
+      return false;
+    }
+    f[side][0] = f[side][1] = f[side][2] = 1.0;
+    for (size_t i = 0; i < n; i++) {
+      if (!number_of(&items[i], &f[side][i])) {
+        return false;
+      }
+    }
+    if (n == 1) {
+      f[side][1] = f[side][0];
+    }
+  }
+  for (int i = 0; i < 3; i++) {
+    if (i) {
+      put(c, " ");
+    }
+    put_number(c, c->op == CSS_BLEND_ADD ? f[0][i] * f[1][i] : nb(c, f[0][i], f[1][i], true));
+  }
+  return true;
+}
+
+/// `translate`: component by component, a missing one being a zero of the kind of the other value's. Addition and accumulation are the sum.
+static bool individual_translate(ctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  const GMARK_CSS_Value *ia = NULL, *ib = NULL;
+  const size_t na = members_of(a, &ia), nb_ = members_of(b, &ib);
+  const size_t n = na > nb_ ? na : nb_;
+  if (n > 3) {
+    return false;
+  }
+  for (size_t i = 0; i < n; i++) {
+    GMARK_CSS_Value zero;
+    memset(&zero, 0, sizeof zero);
+    const GMARK_CSS_Value * other = i < na ? &ia[i] : &ib[i];
+    zero.kind = other->kind == GMARK_CSS_VAL_PERCENTAGE ? GMARK_CSS_VAL_PERCENTAGE : GMARK_CSS_VAL_DIMENSION;
+    zero.unit = zero.kind == GMARK_CSS_VAL_DIMENSION ? GMARK_CSS_UNIT_PX : GMARK_CSS_UNIT_NONE;
+    char * text = NULL;
+    size_t length = 0;
+    const GMARK_CSS_Status st = css_interp_text(c->al, c->op == CSS_BLEND_LERP ? CSS_BLEND_LERP : CSS_BLEND_ACCUMULATE, i < na ? &ia[i] : &zero, i < nb_ ? &ib[i] : &zero, c->p, NULL, &text, &length,
+        NULL);
+    if (st != GMARK_CSS_OK) {
+      c->oom = true;
+      c->status = st;
+      return true;
+    }
+    if (i) {
+      put(c, " ");
+    }
+    put_text(c, text, length);
+    gmark_allocator_free(c->al, text);
+  }
+  return true;
+}
+
+GMARK_CSS_Status css_interp_individual(const GMARK_Allocator * alloc, css_individual which, css_blend_op op, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, double p, char ** text,
+    size_t * length, bool * discrete) {
+  if (is_none(a) && is_none(b)) {
+    return css_interp_discrete(alloc, op, a, b, p, text, length, NULL);
+  }
+  ctx c;
+  c.al = alloc;
+  c.op = op;
+  c.p = p;
+  c.oom = false;
+  c.status = GMARK_CSS_E_OOM;
+  tb_init(&c.out, alloc);
+  const bool read = which == CSS_INDIVIDUAL_ROTATE ? individual_rotate(&c, a, b) : which == CSS_INDIVIDUAL_SCALE ? individual_scale(&c, a, b) : individual_translate(&c, a, b);
+  if (c.oom || !read) {
+    tb_free(&c.out);
+    return c.oom ? c.status : css_interp_discrete(alloc, op, a, b, p, text, length, discrete);
+  }
+  *text = tb_take(&c.out, length);
+  return *text ? GMARK_CSS_OK : GMARK_CSS_E_OOM;
+}
+
 /* ---- the entry point --------------------------------------------------------------------------------------------------------------------------- */
 
 static char * value_text(const GMARK_Allocator * alloc, const GMARK_CSS_Value * v, size_t * length) {
