@@ -109,6 +109,22 @@ TEST(CssomRuleParse, NestedDeclarationsFollowANestedRule) {
   EXPECT_EQ(text_of(nds.d), "color: blue; width: 1px;");
 }
 
+// CSS Syntax 3 appends a declaration to the run only when it is valid: a run with no such declaration is no rule. It takes no place in `cssRules` and no line in `cssText`.
+TEST(CssomRuleParse, ARunWithNoValidDeclarationIsNoNestedDeclarationsRule) {
+  Doc doc;
+  Sheet s(doc, "a{ b{color:red} c:d{} e{} f:g } a{ & b{} color:12px }");
+  ASSERT_EQ(s.status, GMARK_CSS_OK);
+  EXPECT_EQ(shape(s), "style[style,style],style[style]");
+  Rule a = at(s.rules(), 0);
+  char * text = nullptr;
+  size_t length = 0;
+  ASSERT_EQ(gmark_cssom_rule_css_text(a.r, &text, &length), GMARK_CSS_OK);
+  EXPECT_EQ(std::string(text, length), "a {\n  & b { color: red; }\n  & e { }\n}");
+  gmark_cssom_buffer_free(nullptr, text);
+  GMARK_CSSOM_Rule * added = nullptr;
+  EXPECT_EQ(gmark_cssom_rule_insert_rule(a.r, "bogus: 1", 8, 0, &added, nullptr), GMARK_CSS_E_SYNTAX);
+}
+
 // CSS Nesting: a grouping rule inside a style rule holds nested-declarations rules for its declarations, and its style rules are nested (relative); the same grouping rule at
 // the top level holds no declarations (they are not valid there) and its style rules are plain.
 TEST(CssomRuleParse, ADeclarationRunInAGroupingRuleIsARuleOnlyInsideAStyleRule) {

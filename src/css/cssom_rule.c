@@ -370,6 +370,18 @@ static void rule_commit(css_obj * owner, GMARK_CSSOM_Decl * decl, css_cssom_even
 
 static const css_decl_owner_ops rule_ops = {rule_prepare, rule_commit};
 
+GMARK_CSS_Status css_run_holds_nothing(css_core * core, GMARK_CSSOM_Rule_Kind kind, const GMARK_CSS_Declaration * declarations, size_t count, bool * nothing) {
+  GMARK_CSS_Declaration_Block * block = NULL;
+  const GMARK_CSS_Status st = kind == GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS ? css_decl_block_from_function_declarations(core, declarations, count, &block)
+      : css_decl_block_from_declarations(core, declarations, count, false, &block);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  *nothing = gmark_css_block_count(block) == 0;
+  gmark_css_block_free(block);
+  return GMARK_CSS_OK;
+}
+
 GMARK_CSS_Status css_rule_build_style(css_rule * r) {
   if (r->style) {
     return GMARK_CSS_OK;

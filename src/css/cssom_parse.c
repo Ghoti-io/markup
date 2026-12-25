@@ -408,6 +408,16 @@ static GMARK_CSS_Status build_below(builder * b, css_rule * top) {
       }
       continue;
     }
+    if (c.kind == GMARK_CSSOM_RULE_NESTED_DECLARATIONS || c.kind == GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS) {
+      bool nothing = false;
+      st = css_run_holds_nothing(b->core, c.kind, c.node ? c.node->declarations : c.run, c.node ? c.node->declaration_count : c.run_count, &nothing);
+      if (st != GMARK_CSS_OK) {
+        break;
+      }
+      if (nothing) {
+        continue;
+      }
+    }
     st = account(b, f->depth + 1);
     if (st != GMARK_CSS_OK) {
       break;

@@ -268,6 +268,10 @@ typedef struct {
   size_t index;
 } css_child_walk;
 
+/// Whether none of a run of declarations is one that a declarations rule of `kind` takes (an unknown property, a value that does not parse). Such a run is no rule: CSS Syntax 3 appends a
+/// declaration to the run only when it is valid where it stands.
+GMARK_CSS_Status css_run_holds_nothing(css_core * core, GMARK_CSSOM_Rule_Kind kind, const GMARK_CSS_Declaration * declarations, size_t count, bool * nothing);
+
 void css_child_walk_init(css_child_walk * walk, GMARK_CSSOM_Rule_Kind parent_kind, const GMARK_CSS_Rule * node, bool nested);
 bool css_child_walk_next(css_child_walk * walk, css_child * out);
 

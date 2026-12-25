@@ -368,12 +368,19 @@ static GMARK_CSS_Status insert_text(place * pl, const char * text, size_t length
       if (st != GMARK_CSS_OK) {
         goto fail;
       }
-      if (tree->declaration_count == 0) {
+      kind = pl->ctx.in_function ? GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS : GMARK_CSSOM_RULE_NESTED_DECLARATIONS;
+      bool nothing = true;
+      if (tree->declaration_count != 0) {
+        st = css_run_holds_nothing(core, kind, tree->declarations, tree->declaration_count, &nothing);
+        if (st != GMARK_CSS_OK) {
+          goto fail;
+        }
+      }
+      if (nothing) {
         st = GMARK_CSS_E_SYNTAX;
         goto fail;
       }
       declarations_rule = true;
-      kind = pl->ctx.in_function ? GMARK_CSSOM_RULE_FUNCTION_DECLARATIONS : GMARK_CSSOM_RULE_NESTED_DECLARATIONS;
       run = tree->declarations;
       run_count = tree->declaration_count;
     }

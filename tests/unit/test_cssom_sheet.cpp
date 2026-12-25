@@ -223,10 +223,10 @@ TEST(CssomSheetLimits, RulesPerSheetInputAndWorkAreBounded) {
   {
     // the rules a parse makes are not all the rules the sheet holds: a run of declarations in a grouping rule inside a style rule is a rule of its own
     Doc doc([](GMARK_CSSOM_Config & c) { c.max_rules = 7; });
-    Sheet fits(doc, "a{ @media print{ x:1; & b{} y:2; & c{} z:3 } }");
+    Sheet fits(doc, "a{ @media print{ top:1px; & b{} top:2px; & c{} top:3px } }");
     EXPECT_EQ(fits.status, GMARK_CSS_OK);
     EXPECT_EQ(gmark_cssom_sheet_rule_total(fits.s), 7u);
-    Sheet over(doc, "a{ @media print{ x:1; & b{} y:2; & c{} z:3; & d{} } }");
+    Sheet over(doc, "a{ @media print{ top:1px; & b{} top:2px; & c{} top:3px; & d{} } }");
     EXPECT_EQ(over.status, GMARK_CSS_E_LIMIT_RULES) << "eight rules, five of them made by the parse";
   }
   {
