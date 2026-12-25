@@ -654,3 +654,30 @@ TEST(CssSheetConditions, TheIndexSaysWhichMetricsItsMediaConditionsAssumed) {
   EXPECT_EQ(marks("@media print { @media (min-width: 10ex) { p { color: red } } }"), 0u) << "a condition inside a false one is not evaluated";
   EXPECT_EQ(gmark_css_rule_index_media_assumed(nullptr), 0u);
 }
+
+TEST(CssSheetImport, OnlyAValidRuleBeforeAnImportMakesItLate) {
+  /* Cascade 5, 2: `@import` rules "must precede all other valid at-rules and style rules in a style sheet (ignoring @charset and @layer statement rules)". */
+  struct Seen {
+    size_t asked = 0;
+  };
+  GMARK_CSS_Sheet_Options o = gmark_css_sheet_options_default();
+  o.import = [](void * user, const GMARK_CSS_Import_Request *) -> GMARK_CSS_Sheet * {
+    ((Seen *)user)->asked++;
+    return nullptr;
+  };
+  for (const char * before : {"@media;", "@page;", "@charset;", "@supports;", "@namespace;", "@nonesuch;", "@nonesuch {}", "p:nonesuch {}", ">> {}", "x|p {}",
+           "@media; @page; @charset;"}) {
+    Seen seen;
+    o.import_user = &seen;
+    Compiled c((std::string(before) + " @import url(a.css);").c_str(), &o);
+    ASSERT_EQ(c.st, GMARK_CSS_OK) << before;
+    EXPECT_EQ(seen.asked, 1u) << before;
+  }
+  for (const char * before : {"p {}", "@media print {}", "@font-face {}", "@namespace url(urn:x);", "@custom-media --a print;", "@layer a { }"}) {
+    Seen seen;
+    o.import_user = &seen;
+    Compiled c((std::string(before) + " @import url(a.css);").c_str(), &o);
+    ASSERT_EQ(c.st, GMARK_CSS_OK) << before;
+    EXPECT_EQ(seen.asked, 0u) << before;
+  }
+}

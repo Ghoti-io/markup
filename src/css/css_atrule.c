@@ -2542,6 +2542,13 @@ static GMARK_CSS_Status parse_into(const GMARK_CSS_Registry * registry, const GM
           kind == GMARK_CSS_ATRULE_ELSE) && !rule->has_block) {
     prelude_ok = false;
   }
+  /* and so has a rule made of descriptors or keyframes: `@page;` is not a rule (`@property` alone has a statement form) */
+  if (rule->kind == GMARK_CSS_RULE_AT && !rule->has_block &&
+      (kind == GMARK_CSS_ATRULE_FONT_FACE || kind == GMARK_CSS_ATRULE_FONT_FEATURE_VALUES || kind == GMARK_CSS_ATRULE_FONT_PALETTE_VALUES || kind == GMARK_CSS_ATRULE_COLOR_PROFILE ||
+          kind == GMARK_CSS_ATRULE_COUNTER_STYLE || kind == GMARK_CSS_ATRULE_PAGE || kind == GMARK_CSS_ATRULE_VIEW_TRANSITION || kind == GMARK_CSS_ATRULE_POSITION_TRY ||
+          kind == GMARK_CSS_ATRULE_KEYFRAMES)) {
+    prelude_ok = false;
+  }
   if (!prelude_ok) {
     cx.valid = false;
     diag(&cx, GMARK_CSS_ATRULE_DIAG_INVALID_RULE, rule->span, prelude_why ? prelude_why : "the prelude does not match the at-rule's grammar: the rule is invalid and ignored");

@@ -2225,6 +2225,32 @@ static void keep_sources(build * b, const GMARK_CSS_Tree * tree, const GMARK_CSS
   forget_parse(&o->condition.parse);
 }
 
+/// Whether a top-level rule is one the sheet has. An `@import` must precede all *valid* rules but `@charset` and `@layer` statements (CSS Cascading 5, 2), and an `@namespace` all
+/// "non-ignored" ones (Namespaces 3, 2.1): an at-rule this library has no name for, one with no block where its grammar has one, and a style rule whose selector does not parse are dropped
+/// (CSS Syntax 3, 2.2) and close neither.
+static GMARK_CSS_Status rule_counts(build * b, const GMARK_CSS_Rule * r, bool * counts) {
+  static const char * const blocks[] = {"media", "supports", "container", "starting-style", "document", "-moz-document", "when", "else", "font-face", "font-feature-values",
+      "font-palette-values", "color-profile", "keyframes", "-webkit-keyframes", "page", "property", "counter-style", "layer", "scope", "view-transition", "position-try", "function", "mixin"};
+  *counts = false;
+  if (r->kind == GMARK_CSS_RULE_AT) {
+    if (!r->has_block) {
+      *counts = (css_ascii_ieq(&r->name, "custom-media") || css_ascii_ieq(&r->name, "property")) && r->prelude_count > 0;   /* the two that have a statement form */
+      return GMARK_CSS_OK;
+    }
+    for (size_t i = 0; i < sizeof blocks / sizeof *blocks; i++) {
+      if (css_ascii_ieq(&r->name, blocks[i])) {
+        *counts = true;
+      }
+    }
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Selector_List * list = NULL;
+  const GMARK_CSS_Status st = parse_selector(b, r->prelude, r->prelude_count, false, false, r->span, &list);
+  *counts = list != NULL;
+  gmark_css_selector_list_free(list);
+  return st;
+}
+
 /// Both forms: the rules of one tree (`tree`, in `tree->rules`) or of an array of sources (`sources`, `count`, `tree` NULL).
 static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CSS_Rule_Source * sources, size_t count, const GMARK_CSS_Registry * registry,
     const GMARK_CSS_Sheet_Options * options, GMARK_CSS_Sheet ** out, GMARK_CSS_Sheet_Result * result) {
@@ -2322,7 +2348,9 @@ static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CS
       }
       if (r->kind == GMARK_CSS_RULE_AT && css_ascii_ieq(&r->name, "namespace")) {
         top_chain = 0;
-        imports_open = false;
+        if (!r->has_block && r->prelude_count) {
+          imports_open = false;
+        }
         st = namespace_rule(&b, r, ns_open);
         continue;
       }
@@ -2335,9 +2363,16 @@ static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CS
         }
       }
       const bool statement = r->kind == GMARK_CSS_RULE_AT && css_ascii_ieq(&r->name, "layer") && !r->has_block;
-      if (!statement) {
-        imports_open = false;
-        ns_open = false;
+      if (!statement && (imports_open || ns_open)) {
+        bool counts = false;
+        st = rule_counts(&b, r, &counts);
+        if (st != GMARK_CSS_OK) {
+          break;
+        }
+        if (counts) {
+          imports_open = false;
+          ns_open = false;
+        }
       }
       if (r->kind == GMARK_CSS_RULE_AT || r->rule_count) {
         st = layers_of(&b, r);

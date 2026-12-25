@@ -1116,7 +1116,7 @@ static GMARK_CSS_Status visit(walker * w, const GMARK_CSS_Rule * rule) {
   if (ci_equal(&rule->name, "import")) {
     return handle_import(w, rule, cur);
   }
-  if (top && !ci_equal(&rule->name, "charset")) {
+  if (top && !ci_equal(&rule->name, "charset") && (rule->has_block || ci_equal(&rule->name, "namespace") || ci_equal(&rule->name, "custom-media") || ci_equal(&rule->name, "property"))) {
     /* any other rule: no @import may follow it (and an @namespace is an @import's last follower) */
     w->imports_open = false;
     if (ci_equal(&rule->name, "namespace")) {

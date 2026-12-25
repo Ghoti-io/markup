@@ -97,6 +97,16 @@ TEST(CssomSheet, ArgumentsAreChecked) {
   EXPECT_EQ(gmark_cssom_sheet_compact(nullptr), GMARK_CSS_E_INVALID);
 }
 
+// CSS Cascade 5, `@import`: it must precede all other *valid* rules. A rule that lacks the block it needs is not one, so the import after it is a rule of the sheet.
+TEST(CssomSheet, ARuleWithoutItsBlockDoesNotMakeALaterImportLate) {
+  Doc doc;
+  Sheet s(doc, "@media; @page; @font-face; @keyframes k; @counter-style c; @charset; @import \"a.css\";");
+  ASSERT_EQ(s.status, GMARK_CSS_OK);
+  const GMARK_CSSOM_Rule_List * list = nullptr;
+  ASSERT_EQ(gmark_cssom_sheet_rules(s.s, &list), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_cssom_rule_list_length(list), 1u);
+}
+
 // CSSOM, `cssRules`: "If the origin-clean flag is unset, throw a SecurityError exception."
 TEST(CssomSheet, ReadingTheRulesOfASheetThatIsNotOriginCleanIsASecurityError) {
   Doc doc;
