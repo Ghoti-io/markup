@@ -1093,7 +1093,7 @@ static GMARK_CSS_Status display_type(css_state * st, const GMARK_CSS_Value_Set *
   /* whether the children of this element are items of a flex or grid container (Display 3: an element with `display: contents` generates no box, so its children are the items
      of the container above it, through any number of them), remembered in the style for the children's blockification below */
   bool parent_makes_items = false;
-  if (st->parent) {
+  if (st->parent && !st->box_elsewhere) {
     parent_makes_items = st->parent->item_container;
     if (!parent_makes_items && cc->pid[CSS_P_DISPLAY]) {
       const char * pw[3] = {NULL, NULL, NULL};

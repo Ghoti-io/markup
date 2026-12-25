@@ -356,6 +356,7 @@ typedef struct {
   bool used_context;              ///< Set when a value was computed from something that varies by element (the initial values' dependence).
   bool quirks;                    ///< The document is in quirks mode: the absolute `font-size` keywords have their quirks table (css_style.h, GMARK_CSS_Style_Options::quirks).
   bool pseudo;                    ///< The style is a pseudo-element's, `element` its originating element (a conditional rule of a function body asks its container query from the element itself).
+  bool box_elsewhere;             ///< The pseudo-element's box is not a child of its originating element's box, so a flex or grid originating element does not blockify it (css_style_pseudo_box_is_elsewhere()).
   bool of_pseudo;                 ///< The style is of a pseudo-element of `element`, of whatever kind (`pseudo` is false for the ones whose queries do not start at `element`): what depends on the element's own box is not applied.
   bool query;                     ///< The value of a style query is being computed as the query container's own: what is not declared here is the parent's (the container's), a registered custom property that does not inherit included.
   const struct css_query_parent * query_parent; ///< With `query`: where `inherit()` reads, the container's own parent (NULL: the parent, as for an element).
@@ -375,7 +376,7 @@ bool css_st_top_layer_styled(css_state * st);
 
 /// gmark_css_compute_style() that records, in `roll`, the properties whose substituted value is a rolling keyword (each as invalid, for this pass) instead of leaving them only invalid.
 GMARK_CSS_Status css_compute_style_rolling(const GMARK_CSS_Compute_Context * context, const GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * parent,
-    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool backdrop, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result, const struct css_try * try_env);
+    GMARK_CSS_Element_Handle element, css_roll_set * roll, bool pseudo, bool of_pseudo, bool backdrop, bool box_elsewhere, bool quirks, GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result, const struct css_try * try_env);
 /// The style of the query container's parent, asked for only when an `inherit()` needs it (the asking is a read of that style, which a report records).
 typedef struct css_query_parent {
   const GMARK_CSS_Computed_Style * (*get)(void * user); ///< NULL: there is none, or it was not computed.
@@ -408,6 +409,10 @@ bool css_computed_marker_inside(const GMARK_CSS_Computed_Style * style, GMARK_CS
 bool css_style_options_quirks(const GMARK_CSS_Style_Options * options);
 /// Whether the pseudo-element asked for is a `::backdrop` (NULL: no).
 bool css_style_pseudo_is_backdrop(const GMARK_CSS_Selector_List * pseudo);
+
+/// Whether the pseudo-element's box is not a child of its originating element's box (NULL: no): a `::scroll-marker` is a child of the marker group's, and a `::scroll-marker-group` and a
+/// `::scroll-button()` are siblings of the scroll container's (CSS Overflow 5).
+bool css_style_pseudo_box_is_elsewhere(const GMARK_CSS_Selector_List * pseudo);
 
 /// Replace the candidate at `index` of a candidate set that is not sealed with the CSS-wide keyword `kind` (a rolling one: the cascade then walks back from it as it does from a
 /// declaration of that keyword). GMARK_CSS_E_INVALID for an index past the end or a sealed set.

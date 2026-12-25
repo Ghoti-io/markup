@@ -998,3 +998,14 @@ TEST(CssHtmlUa, TheUserAgentAndUserSheetsOfTheDocumentReachAShadowTree) {
 }
 
 }  // namespace
+
+/* CSS Overflow 5: a scroll marker's box is a child of the marker group's, and the group and the scroll buttons are beside the scroll container, so none of them is a flex item because the
+   originating element is a flex container. Its `::before` is. Chromium 159 computes `inline` for a marker there. */
+TEST(CssHtmlUa, AFlexContainerDoesNotBlockifyItsScrollMarker) {
+  Cs m("<!DOCTYPE html><html><head><style>#d { display: flex } #d::before, #d::scroll-marker, #d::scroll-marker-group, #d::scroll-button(left) { content: 'x'; display: inline }</style></head>"
+       "<body><div id=d></div></body></html>");
+  EXPECT_EQ(get(m.computed("#d", "::before").d, "display"), "block");
+  for (const char * pseudo : {"::scroll-marker", "::scroll-marker-group", "::scroll-button(left)"}) {
+    EXPECT_EQ(get(m.computed("#d", pseudo).d, "display"), "inline") << pseudo;
+  }
+}

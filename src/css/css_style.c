@@ -488,7 +488,7 @@ static GMARK_CSS_Status highlight_color_for(const GMARK_CSS_Compute_Context * cc
   if (st == GMARK_CSS_OK) {
     GMARK_CSS_Compute_Result res;
     memset(&res, 0, sizeof res);
-    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, true, false, origin && origin->quirks, &made, &res, NULL);
+    st = css_compute_style_rolling(cc, tmp, origin, element, NULL, true, true, false, false, origin && origin->quirks, &made, &res, NULL);
   }
   gmark_css_block_free(tmp);
   if (st == GMARK_CSS_OK) {
@@ -645,6 +645,10 @@ static bool is_marker(const GMARK_CSS_Selector_List * pseudo) {
 
 bool css_style_pseudo_is_backdrop(const GMARK_CSS_Selector_List * pseudo) {
   return last_pseudo_is(pseudo, "backdrop");
+}
+
+bool css_style_pseudo_box_is_elsewhere(const GMARK_CSS_Selector_List * pseudo) {
+  return last_pseudo_is(pseudo, "scroll-marker") || last_pseudo_is(pseudo, "scroll-marker-group") || last_pseudo_is(pseudo, "scroll-button");
 }
 
 bool css_computed_is_list_item(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id display) {
@@ -1198,7 +1202,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
   if (st == GMARK_CSS_OK) {
     const size_t before = b.work;
     GMARK_CSS_Compute_Result cres;
-    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, css_pseudo_queries_originating(options->pseudo, iface, element), options->pseudo != NULL, css_style_pseudo_is_backdrop(options->pseudo), css_style_options_quirks(options), &style, &cres,
+    st = css_compute_style_rolling(context, block, parent_style, element, final ? NULL : &roll, css_pseudo_queries_originating(options->pseudo, iface, element), options->pseudo != NULL, css_style_pseudo_is_backdrop(options->pseudo), css_style_pseudo_box_is_elsewhere(options->pseudo), css_style_options_quirks(options), &style, &cres,
         try_ && !try_->source ? try_ : NULL);
     if (result) {
       *result = cres;
