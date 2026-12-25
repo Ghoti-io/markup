@@ -59,6 +59,56 @@ LICENSE = """/*
  */
 """
 
+# The generated files hold the data of Ready-made Counter Styles, under the W3C Software and Document License: their SPDX expression names it beside ours, and they carry
+# its notice, the document's copyright line and what was changed. read_ready() refuses a document that declares another license or another first year.
+GENERATED_LICENSE = LICENSE.replace("SPDX-License-Identifier: LGPL-3.0-only\n", "SPDX-License-Identifier: LGPL-3.0-only AND W3C-20150513\n").replace(
+    " * Copyright (C) 2026 Corey Pennycuff\n", " * Copyright (C) 2026 Corey Pennycuff\n *\n * The notice below this one covers the material from Ready-made Counter Styles; this one covers the rest.\n")
+W3C_NOTICE = """/*
+ * This software or document includes material copied from or derived from Ready-made Counter Styles (https://www.w3.org/TR/predefined-counter-styles/).
+ * Copyright © 2014-2025 World Wide Web Consortium. https://www.w3.org/copyright/software-license-2023/
+ *
+ * Copyright © 2014-2025 World Wide Web Consortium. All Rights Reserved. This work is distributed under the W3C® Software and Document License [1] in the
+ * hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * [1] https://www.w3.org/copyright/software-license-2023/
+ *
+ * What was changed, from the source of that document at the commit in tools/css/RMCS_COMMIT: its `@counter-style` rules were translated into C data,
+ * with the descriptors a rule leaves out filled in and its `fallback` resolved; the rules whose names CSS Counter Styles 3 defines itself were left out;
+ * where the template the document shows for a style has another prefix or suffix than its style sheet, the template's was taken.
+ *
+ * W3C Software and Document License, 2023 version (https://www.w3.org/copyright/software-license-2023/)
+ *
+ * This work is being provided by the copyright holders under the following license.
+ *
+ * License
+ *
+ * By obtaining and/or copying this work, you (the licensee) agree that you have read, understood, and will comply with the following terms and
+ * conditions.
+ *
+ * Permission to copy, modify, and distribute this work, with or without modification, for any purpose and without fee or royalty is hereby granted,
+ * provided that you include the following on ALL copies of the work or portions thereof, including modifications:
+ *
+ *   * The full text of this NOTICE in a location viewable to users of the redistributed or derivative work.
+ *
+ *   * Any pre-existing intellectual property disclaimers, notices, or terms and conditions. If none exist, the W3C software and document short notice
+ *     should be included.
+ *
+ *   * Notice of any changes or modifications, through a copyright statement on the new code or document such as "This software or document includes
+ *     material copied from or derived from [title and URI of the W3C document]. Copyright © [$year-of-document] World Wide Web Consortium.
+ *     https://www.w3.org/copyright/software-license-2023/"
+ *
+ * Disclaimers
+ *
+ * THIS WORK IS PROVIDED "AS IS," AND COPYRIGHT HOLDERS MAKE NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO,
+ * WARRANTIES OF MERCHANTABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF THE SOFTWARE OR DOCUMENT WILL NOT INFRINGE ANY THIRD PARTY
+ * PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+ *
+ * COPYRIGHT HOLDERS WILL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, SPECIAL OR CONSEQUENTIAL DAMAGES ARISING OUT OF ANY USE OF THE SOFTWARE OR DOCUMENT.
+ *
+ * The name and trademarks of copyright holders may NOT be used in advertising or publicity pertaining to the work without specific, written prior
+ * permission. Title to copyright in this work will at all times remain with copyright holders.
+ */
+"""
+
 SYSTEMS = {"cyclic": "CYCLIC", "numeric": "NUMERIC", "alphabetic": "ALPHABETIC", "symbolic": "SYMBOLIC", "fixed": "FIXED", "additive": "ADDITIVE", "extends": "EXTENDS", "algorithmic": "ALGORITHMIC"}
 CHINESE = ["simp-chinese", "simp-chinese-formal", "trad-chinese", "trad-chinese-formal"]
 # name: (algorithm, family, informal)
@@ -381,6 +431,8 @@ def read_ready(draft_path, ready_path, styles):
              "that user agents must include the ready-made styles")
     with open(ready_path, encoding="utf-8") as f:
         text = f.read()
+    once(r'\blicense:\s*"w3c-software-doc"', text, "that Ready-made Counter Styles is under the W3C Software and Document License")
+    once(r'\bcopyrightStart:\s*"2014"', text, "the first year of the copyright of Ready-made Counter Styles")
     block = once(r'<style class="cs">(.*?)</style>', text, "the style element of the ready-made rules").group(1)
     added, seen, css = [], set(), []
     for name, decls in rules_of(block):
@@ -500,7 +552,7 @@ def bound(token):
 
 
 def emit_source(styles, order, tables, ready):
-    out = [LICENSE, """
+    out = [GENERATED_LICENSE, "\n", W3C_NOTICE, """
 /* GENERATED by tools/css/gen-counter-styles.py from the pinned CSS Counter Styles 3 draft. Do not edit.
  *
  * The predefined counter styles: the `@counter-style` rules of the draft's user agent style sheet, the styles it defines by algorithm, and the rules of Ready-made Counter
@@ -589,7 +641,7 @@ def emit_text(styles, css, names, ready, ready_css):
     text = "\n".join(css)
     lines = "".join("    %s\n" % cbytes(line + "\n") for line in text.split("\n"))
     prose = sorted(n for n in names if not re.search(r"@counter-style %s\s*\{" % re.escape(n), text))
-    return "".join([LICENSE, """
+    return "".join([GENERATED_LICENSE, "\n", W3C_NOTICE, """
 /* GENERATED by tools/css/gen-counter-styles.py from the pinned CSS Counter Styles 3 draft and Ready-made Counter Styles. Do not edit.
  *
  * The text of the draft's `@counter-style` rules, for the tests to read with the library's own parser, and the names of the predefined styles.
@@ -672,6 +724,7 @@ def controls(args):
         ("a name of the list is not predefined", "names", names + "lower-klingon\n", "counter_style_names.tsv"),
         ("a symbol of a ready-made rule changes", "ready", swap(ready, "symbols: '\\01E950'", "symbols: '\\01E95A'"), "is not what the generator writes"),
         ("a ready-made rule disappears", "ready", swap(ready, "@counter-style adlam {\nsystem", "@counter-style adlam2 {\nsystem"), "is not what the generator writes"),
+        ("the ready-made document's license changes", "ready", swap(ready, '"w3c-software-doc"', '"cc-by"'), "Software and Document License"),
         ("a shown template's suffix changes", "ready", swap(ready, "suffix: '\u06d4 ';", "suffix: '\u06d4';"), "is not what the generator writes"),
         ("the ready-made rules are not required", "draft", swap(draft, "UAs must include these in their UA stylesheet", "UAs may include these in their UA stylesheet"), "must include the ready-made"),
         ("the generated source is edited", "source", source + "\n/* edited */\n", "is not what the generator writes"),

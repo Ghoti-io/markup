@@ -281,3 +281,7 @@ on top of.
 
 Contributions are not being accepted at this time; see
 [CONTRIBUTING.md](CONTRIBUTING.md) for what is useful instead.
+
+The predefined counter styles include data from the W3C's [Ready-made Counter Styles](https://www.w3.org/TR/predefined-counter-styles/), under the
+W3C Software and Document License, so the generated files that hold it are `LGPL-3.0-only AND W3C-20150513`. Its copyright line, notice and the changes made
+are in [NOTICE](NOTICE); keep that file with any copy of the library.
