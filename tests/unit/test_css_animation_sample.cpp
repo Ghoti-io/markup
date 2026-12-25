@@ -456,6 +456,7 @@ TEST(CssAnimationSample, AShorterFilterListIsExtendedWithTheIdentityOfWhatItLack
   EXPECT_EQ(at("blur(20px)", "blur(5px) blur(10px)", 5000.0), "blur(12.5px) blur(5px)");
   EXPECT_EQ(at("blur(10px)", "blur(10px) brightness(3)", 5000.0), "blur(10px) brightness(2)") << "brightness(1) is the identity";
   EXPECT_EQ(at("none", "blur(10px)", 5000.0), "blur(5px)");
+  EXPECT_EQ(at("drop-shadow(black 30px 20px)", "none", 5000.0), "drop-shadow(rgba(0, 0, 0, 0.5) 15px 10px 0px)") << "a transparent shadow of no size is the identity";
   EXPECT_EQ(at("blur(10px)", "brightness(2)", 5000.0), "brightness(2)") << "other functions: discrete";
   EXPECT_EQ(at("blur(10px) grayscale(1)", "brightness(2)", 6000.0), "brightness(2)") << "the common prefix does not match: discrete, and the end value is not padded";
   EXPECT_EQ(at("blur(10px) grayscale(1)", "brightness(2)", 4000.0), "blur(10px) grayscale(1)");

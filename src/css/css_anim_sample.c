@@ -927,14 +927,14 @@ static bool filter_items(const GMARK_CSS_Value * root, const GMARK_CSS_Value ** 
   return false;
 }
 
-/// The identity of a filter function, "the initial values" Filter Effects 1 pads the shorter of two lists with: a function that does nothing. NULL for a function that has none here (`drop-shadow`,
-/// `url`): the pair is then discrete, as it was.
+/// The identity of a filter function, "the initial values" Filter Effects 1 pads the shorter of two lists with: a function that does nothing. A shadow's are a transparent color and lengths
+/// of zero. NULL for a function that has none here (`url`): the pair is then discrete, as it was.
 static const char * filter_identity(const GMARK_CSS_Value * fn) {
   static const struct {
     const char * name;
     const char * identity;
   } IDENTITIES[] = {{"blur", "blur(0px)"}, {"brightness", "brightness(1)"}, {"contrast", "contrast(1)"}, {"grayscale", "grayscale(0)"}, {"hue-rotate", "hue-rotate(0deg)"},
-      {"invert", "invert(0)"}, {"opacity", "opacity(1)"}, {"saturate", "saturate(1)"}, {"sepia", "sepia(0)"}};
+      {"invert", "invert(0)"}, {"opacity", "opacity(1)"}, {"saturate", "saturate(1)"}, {"sepia", "sepia(0)"}, {"drop-shadow", "drop-shadow(transparent 0px 0px 0px)"}};
   for (size_t i = 0; i < sizeof IDENTITIES / sizeof *IDENTITIES; i++) {
     const size_t l = strlen(IDENTITIES[i].name);
     if (fn->text.length != l) {
