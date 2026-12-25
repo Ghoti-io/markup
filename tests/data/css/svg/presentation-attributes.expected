@@ -1,5 +1,5 @@
 ## root
-hash 8ef4590a35e628a40db2c801d215b5ed7ec218485a663172ae6ac714d8c41b9c
+hash eed658f9c862108d94e17bfad83ac4447a882b379b7036f6902f6c21fa2fac04
 fill: rgb(0, 0, 0)
 stroke: none
 stroke-width: 1px
@@ -10,7 +10,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## plain
-hash 3728d64287eeb922b58b61ef7412167085ad30895583267dc1e2adeb10c6c7b0
+hash 24669d25183d4b809f970dbf76f33c250ea385b6c1c2e067fb498d80ca3b234d
 fill: rgb(255, 0, 0)
 stroke: rgb(0, 0, 255)
 stroke-width: 2px
@@ -21,7 +21,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## style-wins
-hash 3bcd68187008859f40d31104720ea0670ef72c11227af14d529c7d62d92cb33f
+hash db1d068c31f025fde3f961d46913c89cf98832576cc5bfffe55894d8db87de97
 fill: rgb(0, 128, 0)
 stroke: none
 stroke-width: 5px
@@ -32,7 +32,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## important
-hash 5429d3b25e741871135cb127e9efbaafa854a0f8deb5ac12484f7ac6cc2654c5
+hash a70ebad553d95f4c1638c00746c59e154adc2b136aec76bac62502b85b22a742
 fill: rgb(0, 128, 0)
 stroke: rgb(0, 0, 255)
 stroke-width: 1px
@@ -43,7 +43,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## bad-attribute
-hash 8cd3a2b53b1de20a3f1b105321c5d6943df4a35db05759c7808e922eab838b5d
+hash 5d39ba51cdf7a7bfff5129f3aa6800906ae52066fdb0a04394a87150cae89d9d
 fill: rgb(0, 0, 0)
 stroke: none
 stroke-width: 1px
@@ -54,7 +54,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## group
-hash 62f03ff31c8a50b24b896cd8c7c0cb25106375bdb2f5c15d5992892bea947132
+hash 123e3ae03c0fbb98d0e78d9b63eeca22cfeac8da2106dd5abf37005406cbb08c
 fill: rgb(255, 165, 0)
 stroke: rgb(0, 0, 0)
 stroke-width: 3px
@@ -65,7 +65,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## inherits
-hash 62f03ff31c8a50b24b896cd8c7c0cb25106375bdb2f5c15d5992892bea947132
+hash 123e3ae03c0fbb98d0e78d9b63eeca22cfeac8da2106dd5abf37005406cbb08c
 fill: rgb(255, 165, 0)
 stroke: rgb(0, 0, 0)
 stroke-width: 3px
@@ -76,7 +76,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## bad-inherits
-hash 62f03ff31c8a50b24b896cd8c7c0cb25106375bdb2f5c15d5992892bea947132
+hash 123e3ae03c0fbb98d0e78d9b63eeca22cfeac8da2106dd5abf37005406cbb08c
 fill: rgb(255, 165, 0)
 stroke: rgb(0, 0, 0)
 stroke-width: 3px
@@ -87,7 +87,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## explicit-inherit
-hash 2d935189335115933dd0d4ebfb7ad9e468f2eed937f13a42553aec93aaeb0883
+hash 63c5d9a8a87346d464d1327455470d95b95b656dbed41740b9b1be94c9556a6f
 fill: rgb(255, 165, 0)
 stroke: none
 stroke-width: 3px
@@ -98,7 +98,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## initial
-hash 4069a438fdc03284f4318301155c9de3d92f33c75abca7367d760150e0df7ef9
+hash fee22bddb437d0dfb4cf3d41d5abbdf4ccb673c6adf348b80175aef4f20c18db
 fill: rgb(0, 0, 0)
 stroke: rgb(0, 0, 0)
 stroke-width: 1px
@@ -109,7 +109,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## geometry
-hash c94d5501f80dc80ef2ab6d59c69293c78603d659ebc902d97da0b6ef4c80cd6b
+hash 835599488d6b1e4632d5ff70eef1f6a97ec64e05d797434095e7861bef5d80c7
 fill: rgb(0, 0, 0)
 stroke: none
 stroke-width: 1px
@@ -120,7 +120,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## misplaced
-hash 8cd3a2b53b1de20a3f1b105321c5d6943df4a35db05759c7808e922eab838b5d
+hash 5d39ba51cdf7a7bfff5129f3aa6800906ae52066fdb0a04394a87150cae89d9d
 fill: rgb(0, 0, 0)
 stroke: none
 stroke-width: 1px
@@ -131,7 +131,7 @@ font-style: normal
 letter-spacing: normal
 word-spacing: 0px
 ## text-units
-hash 5f4261b4e03cb40d4f933e40ef76fe2912cd7c605b7c8674ed4edbae5026d066
+hash fc0e761d82309d57b156a895b6302b073434b1d9fdf9cf25e04d9cfea5aad4c5
 fill: rgb(0, 0, 0)
 stroke: none
 stroke-width: 1px
