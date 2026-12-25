@@ -146,10 +146,11 @@ TEST(ShadowStyle, TheHostsHasLooksInItsShadowTreeAndTheArgumentOfHostOutside) {
   EXPECT_NE(s.value("p", "margin-bottom"), "6px") << "`:has()` alone does not name the featureless host";
 }
 
-TEST(ShadowStyle, HostPartReachesWhatAHostBelowExports) {
+// Against css-shadow-parts, whose part element map holds what is exported, and WPT exportparts-layered.html: Chromium and Firefox match a tree's own parts only.
+TEST(ShadowStyle, HostPartDoesNotReachWhatAHostBelowExports) {
   Shadowed s("<!DOCTYPE html><div id=a><template shadowrootmode=open><style>:host::part(out){width:1px}</style><div exportparts='in:out'>"
              "<template shadowrootmode=open><i id=x part=in></i></template></div></template></div>");
-  EXPECT_EQ(s.value("x", "width"), "1px");
+  EXPECT_EQ(s.value("x", "width"), "-");
 }
 
 TEST(ShadowStyle, ASyncFollowsTheShadowTrees) {
