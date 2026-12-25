@@ -73,9 +73,9 @@ A counter style's `extends` chain is followed to a base (a cycle makes each styl
 holds the extended style's value. `fallback_style` is the style `fallback` names, `decimal` for an unknown name, never NULL; a loop of fallbacks is not an error, so whoever follows them watches for one
 (`fallback_cycle` marks the styles that are on a loop). Both walks are linear in the number of styles however long the chains.
 
-**Predefined counter styles.** The 61 names of CSS Counter Styles 3 (the "Simple" and "Complex Predefined Counter Styles", the legacy aliases among them) are constant data,
-generated from the draft's own `@counter-style` rules by `tools/css/gen-counter-styles.py` (`make check-css-counter-styles`): `gmark_css_counter_style_predefined()` gives the user agent's
-definition, and a lookup in a set gives it where no rule of the author's has the name. A predefined name is ASCII lowercased where a value uses it (`list-style-type: LOWER-ROMAN` is `lower-roman`); any other keeps its case. `decimal`, `disc`, `circle`, `square`, `disclosure-open` and `disclosure-closed` cannot be defined by a
+**Predefined counter styles.** The 61 names CSS Counter Styles 3 defines itself (the "Simple" and "Complex Predefined Counter Styles", the legacy aliases among them) and the 134 more of
+Ready-made Counter Styles, which its section "Additional Ready-made Counter Styles" says a user agent must include, are constant data, generated from the pinned draft and the pinned document (`tools/css/RMCS_COMMIT`) by `tools/css/gen-counter-styles.py` (`make check-css-counter-styles`): `gmark_css_counter_style_predefined()` gives the user agent's
+definition, and a lookup in a set gives it where no rule of the author's has the name. A name the draft defines itself is ASCII lowercased where a value uses it (`list-style-type: LOWER-ROMAN` is `lower-roman`); any other, the ready-made ones too, keeps its case. `decimal`, `disc`, `circle`, `square`, `disclosure-open` and `disclosure-closed` cannot be defined by a
 rule. The styles the draft makes by an algorithm have the system `GMARK_CSS_COUNTER_ALGORITHMIC` and `algorithm` says which: the nine longhand East Asian styles (Japanese, Korean and
 Chinese, with the character tables read from the draft by the same generator) and `ethiopic-numeric`; `nko-ordinal` adds a dot, and the disclosure glyphs follow the writing mode. Choices where the draft leaves one, or browsers differ:
 
@@ -85,7 +85,8 @@ Chinese, with the character tables read from the draft by the same generator) an
   keeps the meaning it had in that tree.
 - The draft calls `japanese-informal` and the others "legacy value aliases". Here they are names of the same definition that are kept as written (neither Chromium nor Firefox knows the names
   they alias), so a rule for `japanese` does not replace `japanese-informal`.
-- The longhand East Asian styles have the extended range the draft offers, -9999999999999999 to 9999999999999999. The "Ready-made Counter Styles" the draft also asks for are not predefined.
+- The longhand East Asian styles have the extended range the draft offers, -9999999999999999 to 9999999999999999.
+- Where the draft and Ready-made Counter Styles both define a name, the draft's rule is the style.
 
 Names are scoped to the set's `context` (one set for the document and one for each shadow tree). Container names are not.
 
