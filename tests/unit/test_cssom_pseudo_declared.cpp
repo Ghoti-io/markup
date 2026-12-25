@@ -170,6 +170,7 @@ TEST(CssomPseudoDeclared, TheUserAgentsAndTheUsersSheets) {
   EXPECT_EQ(p.of("#p"), "");
   ASSERT_EQ(gmark_cssom_document_unregister_sheet(p.d(), standard, nullptr), GMARK_CSS_OK);
   EXPECT_EQ(p.of("#q"), "");
+  gmark_css_sheet_free(standard);
 }
 
 /* ---- shadow trees --------------------------------------------------------------------------------------------------------------------------------------- */
