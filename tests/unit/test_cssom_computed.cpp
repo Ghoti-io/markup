@@ -3303,3 +3303,34 @@ TEST(CssomComputed, SharedValuesAreNeverChangedAndOutliveTheDocument) {
     EXPECT_TRUE(counted.live.empty());
   }
 }
+
+/* gmark_cssom_document_computed_style_in_state(): the style of a pseudo-element in states the element interface cannot say, one selector standing for several boxes
+   (`::column::scroll-marker`, CSS Overflow 5, "Scroll markers": "Such "active" scroll markers match the :target-current pseudo-class"). */
+TEST(CssomComputedInState, AColumnMarkerIsAskedInTheStateOfItsBox) {
+  Cs m("<!DOCTYPE html><html><head><style>#c::column::scroll-marker { content: \"\"; z-index: 1 } #c::column::scroll-marker:target-current { z-index: 2 }</style></head>"
+       "<body><div id=c></div></body></html>");
+  const char * const pseudo = "::column::scroll-marker";
+  const GMARK_CSS_Property_Id z = gmark_css_registry_find_property(R(), "z-index", 7);
+  auto value = [&](uint64_t state) -> std::string {
+    GMARK_CSS_Computed_Style * s = nullptr;
+    const GMARK_CSS_Status st = state ? gmark_cssom_document_computed_style_in_state(m.d(), m.handle("#c"), pseudo, std::strlen(pseudo), state, &s)
+                                      : gmark_cssom_document_computed_style(m.d(), m.handle("#c"), pseudo, std::strlen(pseudo), &s);
+    EXPECT_EQ(st, GMARK_CSS_OK);
+    char * text = nullptr;
+    size_t n = 0;
+    const GMARK_CSS_Value * root = s ? gmark_css_computed_root(s, z) : nullptr;
+    std::string out = "<none>";
+    if (root && gmark_css_serialize_value_buffer(root, nullptr, &text, &n) == GMARK_CSS_OK) {
+      out.assign(text, n);
+      gmark_css_serialize_buffer_free(nullptr, text);
+    }
+    gmark_css_computed_free(s);
+    return out;
+  };
+  EXPECT_EQ(value(0), "1");
+  EXPECT_EQ(value(GMARK_CSS_STATE_TARGET_CURRENT), "2");
+  EXPECT_EQ(value(0), "1") << "the state is of the one call";
+  EXPECT_EQ(value(GMARK_CSS_STATE_TARGET_BEFORE), "1");
+  GMARK_CSS_Computed_Style * s = nullptr;
+  EXPECT_EQ(gmark_cssom_document_computed_style_in_state(m.d(), m.handle("#c"), nullptr, 0, GMARK_CSS_STATE_TARGET_CURRENT, &s), GMARK_CSS_E_INVALID);
+}

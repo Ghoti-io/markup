@@ -168,7 +168,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 ::picker-icon	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::reveal-icon	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::scroll-button()	element	enum:*,up,down,left,right,block-start,block-end,inline-start,inline-end	-	user,disabled,enabled	-	-	-	element	pseudo	implemented	
-::scroll-marker	element	none	-	user	-	-	-	element	pseudo	implemented	
+::scroll-marker	element	none	-	user,target-current,target-before,target-after	-	-	-	element	pseudo	implemented	
 ::scroll-marker-group	element	none	-	user	-	-	-	element	pseudo	implemented	
 ::search-text	element	none	-	user,current	-	-	-	element	pseudo	implemented	
 ::selection	element	none	-	user	-	-	-	element	pseudo	implemented	

@@ -169,6 +169,19 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_root_style_at_viewport(GMARK_CSS
     const GMARK_CSS_Compute_Context ** context);
 
 /**
+ * @brief The style a pseudo-element would have if it were also in the states `state`: the style gmark_cssom_document_computed_style() gives, with these GMARK_CSS_STATE_* bits (css_element.h)
+ * added to what the element interface's `pseudo_state` answers for it.
+ *
+ * For boxes that one pseudo-element selector stands for and that differ in state, which `pseudo_state`, given only the selector, cannot tell apart: the `::column::scroll-marker`s of a
+ * multi-column container, one of which is `:target-current` (CSS Overflow 5). The style is made anew at each call and not kept, and gmark_cssom_document_computed_style_version() does not
+ * see it. Release it with gmark_css_computed_free().
+ *
+ * @return As gmark_cssom_document_computed_style(); GMARK_CSS_E_INVALID also for no pseudo-element or a highlight pseudo-element.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_in_state(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, uint64_t state,
+    GMARK_CSS_Computed_Style ** out);
+
+/**
  * @brief The computed style of an element or one of its pseudo-elements as the document's style cache holds it: the style a read of getComputedStyle() shows (gmark_cssom_computed_style()), with the
  * running transitions and animations the layout interface gives, as a style object and not as a declaration.
  *

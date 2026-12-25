@@ -985,6 +985,13 @@ has it inherit from the `::first-line`, and both Chrome and Firefox leave its wi
 
  The style is not cached, is not what `getComputedStyle()` shows, starts no transition (the element's running animations and transitions do apply) and has no version of its own: compute it again when `gmark_cssom_document_computed_style_document_version()` moves, with parents read after the move (a parent of a replaced compute context is `GMARK_CSS_E_INVALID`). A highlight pseudo-element is `GMARK_CSS_E_INVALID`; with both parents NULL the call is `gmark_cssom_document_computed_style()`.
 
+**A pseudo-element in a state.** `gmark_cssom_document_computed_style_in_state(document, element, pseudo, pseudo_length, state, &style)` is the style the pseudo-element would have if it
+were also in the `GMARK_CSS_STATE_*` bits `state`. `pseudo_state` is asked with the selector alone, so it cannot answer for one box of several that one selector stands for: the
+`::column::scroll-marker`s of a multi-column container, one of which is `:target-current`. A layout asks for each of those with its own state. The style is made at each call and not kept.
+
+A layout's scroll state reaches the styles through the element interface's `state` and `pseudo_state` (`:target-current`, `:target-before`, `:target-after`, and `:enabled` and `:disabled` of
+`::scroll-button()`); when the answers change, `gmark_cssom_document_containers_changed()` drops the styles that read them.
+
 **The boxes of an element with `continue: fragments`, and what is in them.** `gmark_cssom_document_computed_style_in_fragments(document, element, pseudo, pseudo_length, places, place_count, parent,
 first_line_parent, &style)` is the same function with the fragment boxes the styled part lives in (CSS Overflow 5, "Fragment overflow"). A layout makes the `n`th box from the style of
 `::nth-fragment(n)`: the element's own cascade, `style` attribute, hints, animations and transitions included, with the declarations of the `::nth-fragment()` rules over all of it, and inheriting

@@ -101,6 +101,7 @@ struct GMARK_CSS_Selector_Match_Context {
   const GMARK_CSS_Flow * request_flow; ///< The flow of the originating element of the pseudo-element asked for, for `::scroll-button()`; NULL: the initial one. Set by the call.
   const GMARK_CSS_Selector_List * request_list; ///< The pseudo-element asked for, as the caller gave it (the `pseudo_state` callback is given it), or NULL. Set by the call.
   size_t pseudo_links;               ///< Not 0: the pseudo-classes being matched follow the first this many pseudo-elements of `request_list`, which are no element, and are their state (`pseudo_state`).
+  uint64_t pseudo_forced;            ///< State bits a pseudo-element asked for has besides what `pseudo_state` says (gmark_cssom_document_computed_style_in_state()). Set by the call.
   GMARK_CSS_Fragment_Place * fragments; ///< The fragment boxes the part being matched lives in (gmark_css_selector_match_set_fragments()).
   size_t fragment_count, fragment_cap;
   size_t fragment_kept;              ///< The places `fragments` still holds from the last time some were named: naming the same ones again is the same run.

@@ -541,10 +541,14 @@ static bool eval_pseudo_element_class(struct GMARK_CSS_Selector_Match_Context * 
   if (!r->state) {
     return false; /* refused by the parser */
   }
-  if (!HAVE(ctx, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE)) {
+  uint64_t told = ctx->pseudo_forced;
+  if (HAVE(ctx, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE)) {
+    told |= ctx->iface.pseudo_state(ctx->iface.user, e, ctx->request_list, ctx->pseudo_links);
+  }
+  else if (!told) {
     return css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE);
   }
-  const uint64_t st = seen_state(ctx, ctx->iface.pseudo_state(ctx->iface.user, e, ctx->request_list, ctx->pseudo_links));
+  const uint64_t st = seen_state(ctx, told);
   return (st & r->state) != 0;
 }
 
