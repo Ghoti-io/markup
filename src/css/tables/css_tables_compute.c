@@ -32,13 +32,13 @@
 #include "../css_compute_tables.h"
 
 /* the names of the registry's generated properties, in order, hashed: css_compute_tables.h compares it with the registry's */
-const uint64_t gmark_css_tbl_compute_names_hash = 0xf0a70b69af9303ebULL;
+const uint64_t gmark_css_tbl_compute_names_hash = 0x89f72082cd520cbdULL;
 
-const size_t gmark_css_tbl_compute_count = 824;
+const size_t gmark_css_tbl_compute_count = 826;
 
 /* one row for each property of the pin in the order of its ids: class, algorithm, shorthand kind, flags, position in the order of computation (0: none),
    and the initial value override (length, offset into the pool) */
-const css_tbl_compute gmark_css_tbl_compute[824] = {
+const css_tbl_compute gmark_css_tbl_compute[826] = {
   {6, 44, 0, 1, 0, 0, 0}, /* --* */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-content */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-items */
@@ -442,6 +442,8 @@ const css_tbl_compute gmark_css_tbl_compute[824] = {
   {5, 0, 0, 0, 0, 0, 0}, /* grid-column-gap */
   {3, 43, 0, 0, 0, 0, 0}, /* grid-column-start */
   {5, 0, 0, 0, 0, 0, 0}, /* grid-gap */
+  {1, 0, 0, 0, 0, 0, 0}, /* grid-lanes-direction */
+  {1, 0, 0, 0, 0, 0, 0}, /* grid-lanes-pack */
   {4, 0, 10, 0, 0, 0, 0}, /* grid-row */
   {3, 43, 0, 0, 0, 0, 0}, /* grid-row-end */
   {5, 0, 0, 0, 0, 0, 0}, /* grid-row-gap */
@@ -875,4 +877,4 @@ const size_t gmark_css_tbl_compute_pool_size = 28;
 
 /* the properties computed first, by property index + 1, in order */
 const size_t gmark_css_tbl_compute_order_count = 25;
-const uint32_t gmark_css_tbl_compute_order[25] = {820, 324, 745, 243, 362, 371, 386, 387, 375, 497, 368, 369, 453, 552, 587, 353, 28, 267, 277, 278, 625, 325, 783, 589, 588};
+const uint32_t gmark_css_tbl_compute_order[25] = {822, 324, 747, 243, 362, 371, 386, 387, 375, 499, 368, 369, 455, 554, 589, 353, 28, 267, 277, 278, 627, 325, 785, 591, 590};

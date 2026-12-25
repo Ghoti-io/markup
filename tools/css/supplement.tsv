@@ -8,6 +8,9 @@
 # (drafts.csswg.org/css-variables-1/#defining-variables), word for word.
 --*	<declaration-value>?	the guaranteed-invalid value	yes	discrete	specified value with variables substituted, or the guaranteed-invalid value	all elements and all pseudo-elements (including those with restricted property lists)	n/a	per grammar	css-variables-1 (supplement)
 #
+# `grid-lanes-direction` and `grid-lanes-pack`: CSS Grid 3 leaves the property that orients a grid lanes container to be named (csswg-drafts 12803, open) and packs densely by `grid-auto-flow`. Chromium 159 behind its
+# grid lanes feature, and the official tests, have these two (measured 2026-12-25); Firefox 162 has neither and packs nothing densely. The grammars are the ones proposed in that issue.
+#
 # A line may also name a property the pin lists and gives no grammar, initial value or anything else (a name alone): the line then defines it, and the pin's IDL names stay. It is stale
 # when the pin gives the property a grammar.
 #
@@ -26,3 +29,5 @@
 -webkit-box-ordinal-group	<integer [1,∞]>	1	no	discrete	specified integer	children of -webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
 -webkit-box-orient	horizontal | vertical | inline-axis | block-axis	horizontal	no	discrete	specified keyword, with inline-axis as horizontal and block-axis as vertical	-webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
 -webkit-box-pack	start | end | center | justify	start	no	discrete	specified keyword	-webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
+grid-lanes-direction	normal | [ row | column ] [ fill-reverse || track-reverse ]?	normal	no	discrete	specified keyword(s)	grid lanes containers	n/a	per grammar	not in the pin; as Chromium 159 takes it behind its grid lanes feature (supplement)
+grid-lanes-pack	normal | dense	normal	no	discrete	specified keyword	grid lanes containers	n/a	per grammar	not in the pin; as Chromium 159 takes it behind its grid lanes feature (supplement)

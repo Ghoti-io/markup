@@ -40,8 +40,8 @@ typedef struct {
   const char * property;
 } cssom_idl_row;
 
-static const size_t cssom_idl_row_count = 1644;
-static const cssom_idl_row cssom_idl_rows[1644] = {
+static const size_t cssom_idl_row_count = 1648;
+static const cssom_idl_row cssom_idl_rows[1648] = {
   {"-webkit-align-content", "-webkit-align-content"},
   {"-webkit-align-items", "-webkit-align-items"},
   {"-webkit-align-self", "-webkit-align-self"},
@@ -808,6 +808,8 @@ static const cssom_idl_row cssom_idl_rows[1644] = {
   {"grid-column-gap", "grid-column-gap"},
   {"grid-column-start", "grid-column-start"},
   {"grid-gap", "grid-gap"},
+  {"grid-lanes-direction", "grid-lanes-direction"},
+  {"grid-lanes-pack", "grid-lanes-pack"},
   {"grid-row", "grid-row"},
   {"grid-row-end", "grid-row-end"},
   {"grid-row-gap", "grid-row-gap"},
@@ -825,6 +827,8 @@ static const cssom_idl_row cssom_idl_rows[1644] = {
   {"gridColumnGap", "grid-column-gap"},
   {"gridColumnStart", "grid-column-start"},
   {"gridGap", "grid-gap"},
+  {"gridLanesDirection", "grid-lanes-direction"},
+  {"gridLanesPack", "grid-lanes-pack"},
   {"gridRow", "grid-row"},
   {"gridRowEnd", "grid-row-end"},
   {"gridRowGap", "grid-row-gap"},

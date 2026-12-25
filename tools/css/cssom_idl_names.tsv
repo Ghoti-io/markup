@@ -768,6 +768,8 @@ grid-column-end	grid-column-end	dashed
 grid-column-gap	grid-column-gap	dashed
 grid-column-start	grid-column-start	dashed
 grid-gap	grid-gap	dashed
+grid-lanes-direction	grid-lanes-direction	dashed
+grid-lanes-pack	grid-lanes-pack	dashed
 grid-row	grid-row	dashed
 grid-row-end	grid-row-end	dashed
 grid-row-gap	grid-row-gap	dashed
@@ -785,6 +787,8 @@ gridColumnEnd	grid-column-end	camel
 gridColumnGap	grid-column-gap	camel
 gridColumnStart	grid-column-start	camel
 gridGap	grid-gap	camel
+gridLanesDirection	grid-lanes-direction	camel
+gridLanesPack	grid-lanes-pack	camel
 gridRow	grid-row	camel
 gridRowEnd	grid-row-end	camel
 gridRowGap	grid-row-gap	camel

@@ -128,10 +128,10 @@ they define in code (the basic shapes, the transforms), so adding these definiti
 any of those parses to; what changed is that `<alpha-value>`, `<page-size>`, `<type()>` and
 `<keypress()>` now resolve, and `link-parameters` and `@page size` can be judged.
 
-What is generated: 824 properties (65 of them legacy aliases), 48 at-rules with 110
+What is generated: 826 properties (65 of them legacy aliases), 48 at-rules with 110
 descriptors (declarations, media and container features, nested at-rules), 711 value
 types and functions, 159 selectors (name and syntax text, for the selector layer), and an
-atom table of the 1,162 keywords of every grammar (`gmark_css_registry_keyword_lookup()`).
+atom table of the 1,163 keywords of every grammar (`gmark_css_registry_keyword_lookup()`).
 The units and functions the css-values definitions list are checked against the library
 by a test: every unit has its place, and the functions it does not yet evaluate are
 listed in the test.
@@ -491,7 +491,7 @@ The pin's own gaps are listed in `tools/css/UNRESOLVED_REFERENCES`, one line eac
 names it and a reason: types the pin names and does not define (prose only, or no entry: `<anchored-feature>` of
 Anchor Positioning 2, `<whole-value>` of Values 5), the grammars whose text is not a Value Definition Syntax definition,
 the initial values that are prose. No property of the pin is undecidable because of them: the five legacy `-webkit-box-*` properties, which the pin lists as names
-alone, and `-webkit-box-direction`, which it does not list, are defined in `tools/css/supplement.tsv` (from what Chromium and Firefox accept), `-webkit-user-select` is an alias (UI 4), `glyph-orientation-vertical` is a shorthand of `text-orientation` whose
+alone, and `-webkit-box-direction`, which it does not list, are defined in `tools/css/supplement.tsv` (from what Chromium and Firefox accept; `grid-lanes-direction` and `grid-lanes-pack`, which no pinned text names, are there too, from what Chromium accepts), `-webkit-user-select` is an alias (UI 4), `glyph-orientation-vertical` is a shorthand of `text-orientation` whose
 grammar is `auto | <glyph-orientation-angle>` (its text in the pin is not a definition, and Writing Modes 4 says any other value is invalid),
 `page-break-before`, `page-break-after` and `page-break-inside` are legacy shorthands of the `break-*` properties (Fragmentation 4), and
 `<voice-family-name>` is `<string> | <voice-family-custom-ident>+` (Speech 1, 11.1). The

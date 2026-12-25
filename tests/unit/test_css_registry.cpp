@@ -54,8 +54,8 @@ std::string str(const char * s) {
 
 TEST(CssRegistryTables, ThePinIsNamedAndItsCountsAreTheMeasuredOnes) {
   EXPECT_EQ(std::string(gmark_css_registry_pin_commit()), "6ac6259c96b11e0aea5c34a16822eb06add278c9");
-  // 892 property entries in 822 names (the pin, measured when it was chosen), and the two the supplement adds
-  EXPECT_EQ(gmark_css_registry_generated_property_count(), 824u) << "the pin's 822 names, the custom property pattern and -webkit-box-direction (tools/css/supplement.tsv)";
+  // 892 property entries in 822 names (the pin, measured when it was chosen), and the four the supplement adds
+  EXPECT_EQ(gmark_css_registry_generated_property_count(), 826u) << "the pin's 822 names, the custom property pattern, -webkit-box-direction and the two of grid lanes (tools/css/supplement.tsv)";
   EXPECT_EQ(gmark_css_registry_at_rule_count(), 48u);
   EXPECT_EQ(gmark_css_registry_selector_count(), 159u);
   EXPECT_GT(gmark_css_registry_type_count(), 600u);
@@ -291,6 +291,13 @@ TEST(CssRegistryConsolidation, NoNameOfThePinIsLeftWithoutAGrammar) {
     EXPECT_EQ(i.alias_of, 0u) << name;
     EXPECT_NE(i.grammar, nullptr) << name;
     EXPECT_NE(i.initial, nullptr) << name;
+    EXPECT_EQ(i.inherited, GMARK_CSS_INHERIT_NO) << name;
+  }
+  // ...and so are the two of grid lanes that the pin does not have
+  for (const char * name : {"grid-lanes-direction", "grid-lanes-pack"}) {
+    const GMARK_CSS_Property_Info i = info(r, name);
+    EXPECT_NE(i.grammar, nullptr) << name;
+    EXPECT_STREQ(i.initial, "normal") << name;
     EXPECT_EQ(i.inherited, GMARK_CSS_INHERIT_NO) << name;
   }
 }
