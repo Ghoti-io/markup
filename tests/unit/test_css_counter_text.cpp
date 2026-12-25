@@ -370,6 +370,16 @@ TEST(CssCounterText, PredefinedStyles) {
   EXPECT_EQ(List(UA("disc"), {1, -5, 0}), "\xE2\x80\xA2 \xE2\x80\xA2 \xE2\x80\xA2");
 }
 
+TEST(CssCounterText, ReadyMadeStyles) {
+  // adlam, numeric, and the rule's defaults for the negative sign
+  EXPECT_EQ(Gen(UA("adlam"), -12), "-\xF0\x9E\xA5\x91\xF0\x9E\xA5\x92");
+  // afar, alphabetic: 0 is outside its range and takes the fallback, decimal
+  EXPECT_EQ(Gen(UA("afar"), 0), "0");
+  // an author's rule of the same name replaces the user agent's
+  const Styles s("@counter-style adlam { system: cyclic; symbols: z; }");
+  EXPECT_EQ(Gen(s["adlam"], 7), "z");
+}
+
 TEST(CssCounterText, NkoOrdinal) {
   const GMARK_CSS_Counter_Style * s = UA("nko-ordinal");
   EXPECT_EQ(Gen(s, 1), "\xDF\x81\xCC\x87");

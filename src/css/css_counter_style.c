@@ -56,7 +56,8 @@ const GMARK_CSS_Counter_Style * gmark_css_counter_style_predefined(const char * 
     const size_t mid = lo + (hi - lo) / 2;
     const int c = predefined_cmp(name, length, &gmark_css_tbl_counter_styles[mid]->name);
     if (!c) {
-      return gmark_css_tbl_counter_styles[mid];
+      const GMARK_CSS_Counter_Style * found = gmark_css_tbl_counter_styles[mid];
+      return gmark_css_tbl_counter_exact_name[mid] && memcmp(name, found->name.data, length) != 0 ? NULL : found;
     }
     if (c < 0) {
       hi = mid;

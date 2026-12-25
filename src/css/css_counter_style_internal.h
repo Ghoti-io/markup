@@ -32,10 +32,13 @@
 #include <ghoti.io/markup/css/css_counter_style.h>
 
 /** The number of predefined styles; the generated source asserts it. */
-#define CSS_COUNTER_STYLE_PREDEFINED_COUNT 61
+#define CSS_COUNTER_STYLE_PREDEFINED_COUNT 195
 
 /** The predefined styles, in the order of the bytes of their names. */
 extern const GMARK_CSS_Counter_Style * const gmark_css_tbl_counter_styles[CSS_COUNTER_STYLE_PREDEFINED_COUNT];
+
+/** Whether the style at the same place of the table is one of Ready-made Counter Styles, whose name is case-sensitive: the draft's own names are lowercased on parse. */
+extern const bool gmark_css_tbl_counter_exact_name[CSS_COUNTER_STYLE_PREDEFINED_COUNT];
 
 /** The writing system of a longhand East Asian style: which of the draft's rules about ones, zeros and spaces apply. */
 typedef enum {

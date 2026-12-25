@@ -1,0 +1,4 @@
+# Ready-made Counter Styles, as tools/css/fetch.sh puts it in third_party/css/predefined-counter-styles/: the SHA-256 of its one source, index.html, in the
+# w3c/predefined-counter-styles repository at the commit in tools/css/RMCS_COMMIT, the name it is kept under, and its path. Raising the pin is a deliberate edit of
+# RMCS_COMMIT and this file in one commit, with the generated counter styles written again.
+7b043317aa58e6a2320969946fff34e5c180ee0f20a941a8502d21569343254f  index.html  index.html

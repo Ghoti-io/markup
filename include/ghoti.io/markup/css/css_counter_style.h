@@ -22,9 +22,12 @@
  * @file css_counter_style.h
  * @brief `@counter-style`, typed: the descriptors a rule wrote, the predefined styles, `symbols()`, the resolved `extends` and `fallback` chains, and the text of a counter value.
  *
- * **The predefined styles** are the `@counter-style` rules of the user agent style sheet of CSS Counter Styles 3 (sections "Simple" and "Complex Predefined Counter Styles"), as
+ * **The predefined styles** are the `@counter-style` rules of the user agent style sheet of CSS Counter Styles 3 (sections "Simple" and "Complex Predefined Counter Styles") and
+ * those of Ready-made Counter Styles, which its section "Additional Ready-made Counter Styles" requires (the pin of tools/css/RMCS_COMMIT; where both define a name, the
+ * draft's rule is the style), as
  * constant data: gmark_css_counter_style_predefined(). An author rule of the same name replaces one entirely (the user agent's rules lose in the cascade), which a lookup in a
- * set does. `decimal`, `disc`, `circle`, `square`, `disclosure-open` and `disclosure-closed` cannot be replaced. The names are ASCII case-insensitive.
+ * set does. `decimal`, `disc`, `circle`, `square`, `disclosure-open` and `disclosure-closed` cannot be replaced. The names the draft
+ * defines itself are ASCII case-insensitive; the ready-made ones are case-sensitive, as any other name.
  *
  * **Counter text.** gmark_css_counter_style_generate() is the draft's "generate a counter representation": the range, the system (every one, the algorithmic predefined styles
  * included), the pad, the negative sign and the fallback chain. This library is the one place that turns a counter value into text; a consumer does not keep a generator of its own.
@@ -155,7 +158,8 @@ typedef struct GMARK_CSS_Counter_Style {
 GMARK_API GMARK_CSS_Status gmark_css_counter_style_from_atrule(const GMARK_CSS_Atrule * rule, GMARK_CSS_Counter_Style ** out);
 
 /**
- * @brief The predefined counter style of a name (ASCII case-insensitive), or NULL.
+ * @brief The predefined counter style of a name, or NULL. A name CSS Counter Styles 3 defines itself matches ASCII case-insensitively; a name of Ready-made Counter Styles, which
+ * the draft requires beside them, is case-sensitive.
  *
  * Constant data: no allocation, valid for the life of the library, safe to read from any thread. This is the user agent's definition; to find what a name denotes for a document
  * (author rules over this, tree scopes) use gmark_cssom_document_counter_style(), or gmark_css_atrule_set_counter_style_in() on a set of your own.

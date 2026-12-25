@@ -725,6 +725,34 @@ TEST(CssCounterStylePredefined, EveryNameIsFoundAndResolved) {
   EXPECT_EQ(S(decimal->name), "decimal");
 }
 
+// Ready-made Counter Styles, which the draft requires beside its own: the same two readers, over the pinned document's rules.
+TEST(CssCounterStylePredefined, TheReadyMadeStylesAreWhatTheLibraryReadsInTheirRules) {
+  Conds cd;
+  Sheets s({kCounterStyleReadyRules}, cd.c);
+  ASSERT_EQ(s.add_status, GMARK_CSS_OK);
+  Sheets empty({""}, cd.c);
+  size_t compared = 0;
+  for (const char * name : kCounterStyleReadyNames) {
+    const GMARK_CSS_Counter_Style * mine = Found(s.set, name);
+    const GMARK_CSS_Counter_Style * ua = UA(name);
+    ASSERT_NE(mine, nullptr) << name;
+    ASSERT_NE(ua, nullptr) << name;
+    ASSERT_NE(mine->rule, nullptr) << name << ": the rule's reading, not the data again";
+    EXPECT_EQ(Describe(ua), Describe(mine)) << name;
+    EXPECT_EQ(S(ua->name), name);
+    EXPECT_EQ(Found(empty.set, name), ua) << name;
+    EXPECT_TRUE(ua->valid);
+    EXPECT_NE(ua->fallback_style, nullptr) << name;
+    // The draft lowercases only the names it defines itself: these are case-sensitive.
+    std::string upper = name;
+    upper[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(upper[0])));
+    EXPECT_EQ(UA(upper.c_str()), nullptr) << upper;
+    EXPECT_EQ(Found(empty.set, upper.c_str()), nullptr) << upper;
+    compared++;
+  }
+  EXPECT_EQ(compared, 134u);
+}
+
 TEST(CssCounterStylePredefined, WhatTheDraftSaysInWords) {
   const struct {
     const char * name;

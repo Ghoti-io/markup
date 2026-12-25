@@ -59,6 +59,10 @@
 #   compat/            The Compatibility Standard (whatwg/compat, its one source `compatibility.bs`, 40 KB) that the `-webkit-` aliases, media features, gradient functions, keywords and
 #                       pseudo-elements this library accepts are read from, pinned by commit in tools/css/COMPAT_COMMIT and by SHA-256 in tools/css/COMPAT_SHA256.
 #
+#   predefined-counter-styles/
+#                       Ready-made Counter Styles (w3c/predefined-counter-styles, its one source `index.html`), whose rules CSS Counter Styles 3 requires a user agent to include
+#                       and tools/css/gen-counter-styles.py reads, pinned by commit in tools/css/RMCS_COMMIT and by SHA-256 in tools/css/RMCS_SHA256.
+#
 # None is committed: all are reproducible from a pin and a URL. Each
 # checkout is verified to be exactly its commit, and a mismatch leaves
 # nothing behind. Raising a pin is a deliberate edit to its file, in a commit
@@ -509,6 +513,63 @@ else
 	fi
 	rm -rf "$compat_dir"
 	mv "$compat_dir.partial" "$compat_dir"
+fi
+
+# ---- Ready-made Counter Styles: the counter styles CSS Counter Styles 3 requires beyond its own ---------------------------------------------------------------------
+# tools/css/RMCS_COMMIT is a commit of w3c/predefined-counter-styles and tools/css/RMCS_SHA256 lists the SHA-256 of its `index.html`, the name it is kept under in
+# third_party/css/predefined-counter-styles/ and its path in the repository. Nothing is kept unless HEAD is the pinned commit and the file hashes as pinned, and a
+# copy that is here is checked offline.
+rmcs_manifest="$root/tools/css/RMCS_SHA256"
+want_rmcs=$(cat "$root/tools/css/RMCS_COMMIT")
+rmcs_dir="$dest/predefined-counter-styles"
+rmcs_verify() { # dir: every manifest file present and hashing as pinned, and nothing else in it
+	bad=0
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		if [ ! -f "$1/$file" ]; then
+			bad=1
+		elif [ "$(sha256sum "$1/$file" | cut -d' ' -f1)" != "$sum" ]; then
+			printf 'predefined-counter-styles: %s does not hash as pinned (%s)\n' "$file" "$sum" >&2
+			bad=1
+		fi
+	done < "$rmcs_manifest"
+	for f in "$1"/*; do
+		[ -e "$f" ] || continue
+		awk -v n="$(basename "$f")" '$1 !~ /^#/ && $2 == n { found = 1 } END { exit !found }' "$rmcs_manifest" || { printf 'predefined-counter-styles: %s is not in tools/css/RMCS_SHA256\n' "$(basename "$f")" >&2; bad=1; }
+	done
+	return $bad
+}
+if [ -d "$rmcs_dir" ] && rmcs_verify "$rmcs_dir"; then
+	printf 'have    predefined-counter-styles @ %s (tools/css/RMCS_SHA256)\n' "$want_rmcs"
+else
+	printf 'fetch   predefined-counter-styles (w3c/predefined-counter-styles, the source of tools/css/RMCS_SHA256) @ %s\n' "$want_rmcs"
+	rm -rf "$rmcs_dir.src" "$rmcs_dir.partial"
+	mkdir -p "$rmcs_dir.src" "$rmcs_dir.partial"
+	git -C "$rmcs_dir.src" init --quiet
+	git -C "$rmcs_dir.src" remote add origin https://github.com/w3c/predefined-counter-styles.git
+	git -C "$rmcs_dir.src" sparse-checkout init --no-cone
+	# shellcheck disable=SC2046
+	git -C "$rmcs_dir.src" sparse-checkout set $(grep -v '^#' "$rmcs_manifest" | awk 'NF { print "/" $3 }')
+	git -C "$rmcs_dir.src" fetch --quiet --depth 1 --filter=blob:none origin "$want_rmcs"
+	git -C "$rmcs_dir.src" checkout --quiet --detach FETCH_HEAD
+	got=$(git -C "$rmcs_dir.src" rev-parse HEAD)
+	if [ "$got" != "$want_rmcs" ]; then
+		rm -rf "$rmcs_dir.src" "$rmcs_dir.partial"
+		printf 'predefined-counter-styles: checked out %s, pinned %s. Nothing was kept.\n' "$got" "$want_rmcs" >&2
+		exit 1
+	fi
+	while read -r sum file path; do
+		case "$sum" in '#'*|'') continue ;; esac
+		cp "$rmcs_dir.src/$path" "$rmcs_dir.partial/$file"
+	done < "$rmcs_manifest"
+	rm -rf "$rmcs_dir.src"
+	if ! rmcs_verify "$rmcs_dir.partial"; then
+		rm -rf "$rmcs_dir.partial"
+		printf 'predefined-counter-styles: the source does not hash as pinned. Nothing was kept. Raising the pin is a deliberate edit of tools/css/RMCS_COMMIT and COMPAT_SHA256.\n' >&2
+		exit 1
+	fi
+	rm -rf "$rmcs_dir"
+	mv "$rmcs_dir.partial" "$rmcs_dir"
 fi
 
 # ---- the @webref/css package, the second reading of the same data -------------------------------------------------

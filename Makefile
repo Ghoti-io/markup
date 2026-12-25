@@ -2401,10 +2401,11 @@ check-css-atrules:
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/webref/ed/css,tools/css/fetch.sh); \
 	python3 tools/css/gen-atrule-tables.py --check && python3 tools/css/gen-atrule-tables.py --controls
 
-check-css-counter-styles: ## Fail if the predefined counter styles are not what tools/css/gen-counter-styles.py writes from the pinned Counter Styles 3 draft, or its names are not counter_style_names.tsv, and show it
+check-css-counter-styles: ## Fail if the predefined counter styles are not what tools/css/gen-counter-styles.py writes from the pinned Counter Styles 3 draft and Ready-made Counter Styles, or the draft's names are not counter_style_names.tsv, and show it
 check-css-counter-styles:
 	@$(REQUIRE_PYTHON3); \
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/drafts,tools/css/fetch.sh); \
+	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/predefined-counter-styles,tools/css/fetch.sh); \
 	python3 -I tools/css/gen-counter-styles.py --check && python3 -I tools/css/gen-counter-styles.py --controls
 
 check-cssom: ## Fail if the CSSOM tables (the IDL attribute names) are not what the generator writes from the pinned data and the algorithm, and show it refuse each mistake
