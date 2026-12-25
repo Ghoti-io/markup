@@ -377,7 +377,7 @@ static GMARK_CSS_Status insert_text(place * pl, const char * text, size_t length
         }
       }
       if (nothing) {
-        st = GMARK_CSS_E_SYNTAX;
+        st = GMARK_CSS_E_SYNTAX;   /* "If declarations is empty, throw a SyntaxError": there were none, or every one was invalid */
         goto fail;
       }
       declarations_rule = true;
@@ -455,10 +455,6 @@ static GMARK_CSS_Status insert_text(place * pl, const char * text, size_t length
   if (declarations_rule) {
     st = css_rule_build_style(rule);
     if (st != GMARK_CSS_OK) {
-      goto fail;
-    }
-    if (gmark_css_block_count(rule->style->block) == 0) {
-      st = GMARK_CSS_E_SYNTAX;   /* "If declarations is empty, throw a SyntaxError": every declaration was invalid */
       goto fail;
     }
   }

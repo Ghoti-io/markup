@@ -50,7 +50,7 @@ import-accepted-into-a-group	cssom_insert.c	    if (style_like ? pl->place == CS
 constructed-sheet-keeps-an-import	cssom_insert.c	    if (kind == GMARK_CSSOM_RULE_IMPORT && pl->sheet->constructed) {	    if (0) {	insert,order
 declaration-block-rejected-by-a-style-rule	cssom_insert.c	      if (!pl->ctx.in_style && !pl->ctx.in_function && !(pl->target && pl->target->kind == GMARK_CSSOM_RULE_SCOPE)) {\n        st = GMARK_CSS_E_SYNTAX;   /* a declaration block	      if (1) {\n        st = GMARK_CSS_E_SYNTAX;   /* a declaration block	insert
 declaration-block-accepted-outside-a-style-rule	cssom_insert.c	      if (!pl->ctx.in_style && !pl->ctx.in_function && !(pl->target && pl->target->kind == GMARK_CSSOM_RULE_SCOPE)) {\n        st = GMARK_CSS_E_SYNTAX;   /* a declaration block	      if (0) {\n        st = GMARK_CSS_E_SYNTAX;   /* a declaration block	insert
-all-invalid-declaration-block-accepted	cssom_insert.c	    if (gmark_css_block_count(rule->style->block) == 0) {	    if (0) {	insert
+all-invalid-declaration-block-accepted	cssom_insert.c	      if (nothing) {	      if (0) {	insert
 failed-insertion-spends-its-ids	cssom_insert.c	  css_ns_env_release(new_env);\n  core->next_id = saved_id;\n  return st;	  css_ns_env_release(new_env);\n  return st;	insertoom
 inserted-rule-sends-no-event	cssom_insert.c	    css_obj_retain_external(&rule->obj);   /* the delivery holds it */\n    css_cssom_commit(core, &ev, outcome);\n    css_obj_release_external(&rule->obj);	    ev.silent = true;\n    css_cssom_commit(core, &ev, outcome);	insert
 detached-insertion-sends-an-event	cssom_insert.c	    ev->silent = true;   /* a rule that no sheet holds changed	    ev->silent = false;   /* a rule that no sheet holds changed	insert
