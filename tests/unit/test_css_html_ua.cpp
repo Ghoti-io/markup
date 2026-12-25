@@ -126,7 +126,7 @@ TEST(CssHtmlUa, TheBlocksOfEachKindAreTheNumberTheClassificationWasWrittenFor) {
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_WIDGET_STATE), 6u);
   EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_DETAILS_SHADOW), 1u);
   // tools/css/modules_ua_inventory.tsv: the rows of the CSS drafts that are in the sheet
-  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 18u);
+  EXPECT_EQ(gmark_css_html_ua_block_count(GMARK_CSS_HTML_UA_CSS_MODULES), 19u);
 }
 
 /* css-page-3, "Page-margin boxes and default values": "user agents must behave as though the values in the following table were established by rules in the UA default style sheet". The
@@ -227,10 +227,10 @@ TEST(CssHtmlUa, EverySheetParsesWithoutAParseErrorAndTheOnlyDiagnosticsAreTheKno
 }
 
 /* Nothing is dropped silently: counting the complex selectors of each text apart from the compile (the top-level commas of every prelude that is not an at-rule's) gives 290, 9, 49, 203,
-   21, 2 and 113 (the seventh the sheet of the CSS modules, 36 of them MathML Core's and 6 of its links), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
+   21, 2 and 118 (the seventh the sheet of the CSS modules, 36 of them MathML Core's and 6 of its links), and the compiled sheets have a record for each of them but two. The two are the rules of `br` and `wbr`, whose only declaration is `display-outside`: a rule with no valid
    declaration has no record, and the diagnostics above say why. */
 TEST(CssHtmlUa, EveryComplexSelectorOfTheTextIsARecordOfTheSheetExceptTheTwoRulesWhoseOnlyDeclarationWasDropped) {
-  const size_t selectors[] = {290, 9, 49, 203, 21, 2, 113};
+  const size_t selectors[] = {290, 9, 49, 203, 21, 2, 118};
   const size_t emptied[] = {2, 0, 0, 0, 0, 0, 0};
   for (GMARK_CSS_HTML_UA_Kind k : kKinds) {
     GMARK_CSS_Sheet * sheet = nullptr;
@@ -1008,4 +1008,16 @@ TEST(CssHtmlUa, AFlexContainerDoesNotBlockifyItsScrollMarker) {
   for (const char * pseudo : {"::scroll-marker", "::scroll-marker-group", "::scroll-button(left)"}) {
     EXPECT_EQ(get(m.computed("#d", pseudo).d, "display"), "inline") << pseudo;
   }
+}
+
+/* SVG 2, "User agent style sheet": an `svg` that is not the root hides its overflow, so as a flex item its automatic minimum size is zero. */
+TEST(CssHtmlUa, AnInlineSvgHidesItsOverflow) {
+  Cs m("<!DOCTYPE html><html><body><svg id=s><svg id=n></svg></svg><div id=d></div></body></html>");
+  GMARK_CSS_Sheet * sheet = nullptr;
+  ASSERT_EQ(gmark_cssom_document_register_html_ua_sheet(m.d(), GMARK_CSS_HTML_UA_CSS_MODULES, &sheet, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#s", "overflow-x"), "hidden");
+  EXPECT_EQ(m.value("#n", "overflow-y"), "hidden");
+  EXPECT_EQ(m.value("#d", "overflow-x"), "visible");
+  ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), sheet, nullptr), GMARK_CSS_OK);
+  gmark_css_sheet_free(sheet);
 }

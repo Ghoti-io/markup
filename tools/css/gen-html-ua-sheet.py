@@ -442,6 +442,15 @@ OVERFLOW_SCROLL_MARKERS = """/* css-overflow-5: a scroll marker's default style 
 """
 
 
+# SVG 2, 6.8, "User agent style sheet": "must be applied in all SVG user agents". The section is not among the pinned drafts, so the rule is written out; its other rules are
+# CSS Transforms' and the writing modes' (above) or are about what layout does not draw.
+SVG2_OVERFLOW = """/* svg2: the user agent style sheet's overflow */
+svg|svg:not(:root), svg|image, svg|marker, svg|pattern, svg|symbol {
+  overflow: hidden;
+}
+"""
+
+
 def modules_sheet(drafts, rows, mathml=None):
     """(the text of the sheet, the number of its blocks, the number of found lines)."""
     claimed = [0] * len(rows)
@@ -479,6 +488,7 @@ def modules_sheet(drafts, rows, mathml=None):
         bodies.append("/* %s: %s */\n%s" % (r["draft"][:-3], r["note"], css))
     bodies.append(GCPM_FOOTNOTES)
     bodies.append(OVERFLOW_SCROLL_MARKERS)
+    bodies.append(SVG2_OVERFLOW)
     if mathml is not None:
         bodies.append(mathml_rules(mathml))
     return MODULES_NAMESPACES + "\n" + "\n".join(bodies), len(bodies), found
