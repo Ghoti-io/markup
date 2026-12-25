@@ -886,8 +886,14 @@ static void sync_pair(css_core * core, css_cmps * cs, bool cacheable, uint64_t t
   }
   cache_clear(core, cs);
   cs->links_current = false;
-  gmark_css_selector_match_context_free(cs->match);
-  cs->match = NULL;
+  if (core->computing > 1) {
+    /* a read from a callback of a read: the outer one's style options point at the match context, so it is emptied and kept */
+    gmark_css_selector_match_reset(cs->match);
+  }
+  else {
+    gmark_css_selector_match_context_free(cs->match);
+    cs->match = NULL;
+  }
   if (cs->call_init) {
     /* the memo alone: the dependency report is the caller's to start again (gmark_cssom_document_track_container_reads()) */
     css_cq_call_forget_memo(&cs->call);
