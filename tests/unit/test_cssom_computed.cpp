@@ -578,8 +578,10 @@ TEST(CssomComputed, WhatIsComputedKeepsTheDigitsThatAreNotShown) {
 
   /* a rule changed by a script is read again from its text */
   const GMARK_CSSOM_Rule_List * list = nullptr;
-  ASSERT_EQ(gmark_cssom_sheet_rules(m.sheet(m.el("#s")), &list), GMARK_CSS_OK);
-  Decl d = style_of(gmark_cssom_rule_list_at(list, 0));
+  const std::unique_ptr<GMARK_CSSOM_Sheet, decltype(&gmark_cssom_sheet_release)> sheet(m.sheet(m.el("#s")), &gmark_cssom_sheet_release);
+  ASSERT_EQ(gmark_cssom_sheet_rules(sheet.get(), &list), GMARK_CSS_OK);
+  const std::unique_ptr<GMARK_CSSOM_Rule, decltype(&gmark_cssom_rule_release)> rule(gmark_cssom_rule_list_at(list, 0), &gmark_cssom_rule_release);
+  Decl d = style_of(rule.get());
   ASSERT_NE(d.d, nullptr);
   ASSERT_EQ(set(d.d, "text-indent", "calc((" + shown + " - 1px) * 1000000)").st, GMARK_CSS_OK);
   EXPECT_EQ(m.value("#c", "text-indent"), m.value("#a", "text-indent"));
