@@ -236,7 +236,7 @@ PLANTS = {
                                  "      if (!tb->pend_foster && ws_prefix(p, len) != len) {",
                                  "      if (!tb->pend_foster && 0) {"),
     "tree-template-children": ("html-tree", "src/html/html_tree.c",
-                               "  if (tmpl) {\n    target = markup_element_of(target)->content;\n  }\n", ""),
+                               "  if (tmpl) {\n    target = tb->stack[at].contents ? tb->stack[at].contents : markup_element_of(target)->content;\n  }\n", ""),
     "tree-pending-text-leak": ("html-tree", "src/html/html_tree.c",
                                "  gmark_allocator_free(&alloc, tb->pend);\n", ""),
     "tree-template-modes-leak": ("html-tree", "src/html/html_tree.c",
@@ -254,8 +254,8 @@ PLANTS = {
                             "        HT_CK(ht_insert_element(tb, tk, NULL));\n"
                             "        return R_DONE;\n      }\n      if (tk->id == T_TEMPLATE) {"),
     "tree-foster-into-the-wrong-template": ("html-tree", "src/html/html_tree.c",
-                                            "      target = tb->stack[lt].node;\n      tmpl = true;",
-                                            "      target = tb->stack[lt + tb->cap].node;\n      tmpl = true;"),
+                                            "      target = tb->stack[lt].node;\n      at = lt;\n      tmpl = true;",
+                                            "      target = tb->stack[lt + tb->cap].node;\n      at = lt;\n      tmpl = true;"),
     # Stage 3e: foreign content and fragments. The properties are a valid shape (a foreign element named
     # as the standard's table names it, attributes in the three namespaces of the adjustment table, no NUL
     # in text, a fragment's root element empty), the reference counts of the invariant checker, the

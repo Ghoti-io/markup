@@ -174,7 +174,7 @@ currentcolor-in-color-is-the-parents-computed-keyword	css_compute_value.c	    ro
 flat-walk-takes-a-child-that-inherits-elsewhere	css_element.c	if (up(iface->user, next) != parent) {	if (0 && up(iface->user, next) != parent) {	flattree
 flat-walk-depth-unbounded	css_element.c	if (depth == max_depth) {	if (0 && depth == max_depth) {	flattree
 flat-walk-takes-one-element-too-many	css_element.c	if (visited == max_elements) {	if (visited == max_elements + 1) {	flattree
-markup-flat-child-stops-at-the-first	css_markup.c	return previous ? cb_next_sibling(user, previous) : cb_first_child(user, h);	return previous ? NULL : cb_first_child(user, h);	flattree
+markup-flat-child-stops-at-the-first	css_markup.c	Node * n = previous ? gmark_tree_flat_next_sibling(a->flat, previous) : gmark_tree_flat_first_child(a->flat, h);	Node * n = previous ? NULL : gmark_tree_flat_first_child(a->flat, h);	flattree
 counter-styles-never-read-again	cssom_index.c	  if (!rules->valid || memcmp(key, rules->key, sizeof key) != 0) {	  if (!rules->valid) {	scope
 counter-styles-version-moves-for-nothing	cssom_index.c	  const bool same = st == GMARK_CSS_OK && c.n == rules->n	  const bool same = st != GMARK_CSS_OK && c.n == rules->n	scope
 counter-styles-no-document-set	cssom_index.c	  if (st == GMARK_CSS_OK && n && !document) {	  if (st == GMARK_CSS_OK && n && !document && !n) {	scope
