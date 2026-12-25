@@ -398,6 +398,18 @@ def read_ready(draft_path, ready_path, styles):
             css.append(m.group(0))
     if len(css) != len(added):
         raise Bad("the text of a ready-made rule is not found")
+    # The document writes each style twice: in its own style sheet, read above, and in the template it shows for authors to copy. Where they give another prefix or suffix
+    # (an escape's trailing space in the style sheet eats the space the template shows after U+06D4), the template is the rule. A template that is not CSS is left.
+    for shown in re.findall(r'<p class="counterstyle[^"]*"[^>]*>(.*?)</p>', text, re.S):
+        source = html.unescape(re.sub(r"<[^>]+>", "", shown)).strip()
+        try:
+            rules = [(name, style_of(name, decls)) for name, decls in rules_of(source)]
+        except (Bad, ValueError, IndexError):
+            continue
+        for name, style in rules:
+            if name in added and (style["prefix"], style["suffix"]) != (styles[name]["prefix"], styles[name]["suffix"]):
+                styles[name] = style
+                css[added.index(name)] = source
     return added, css
 
 
@@ -660,6 +672,7 @@ def controls(args):
         ("a name of the list is not predefined", "names", names + "lower-klingon\n", "counter_style_names.tsv"),
         ("a symbol of a ready-made rule changes", "ready", swap(ready, "symbols: '\\01E950'", "symbols: '\\01E95A'"), "is not what the generator writes"),
         ("a ready-made rule disappears", "ready", swap(ready, "@counter-style adlam {\nsystem", "@counter-style adlam2 {\nsystem"), "is not what the generator writes"),
+        ("a shown template's suffix changes", "ready", swap(ready, "suffix: '\u06d4 ';", "suffix: '\u06d4';"), "is not what the generator writes"),
         ("the ready-made rules are not required", "draft", swap(draft, "UAs must include these in their UA stylesheet", "UAs may include these in their UA stylesheet"), "must include the ready-made"),
         ("the generated source is edited", "source", source + "\n/* edited */\n", "is not what the generator writes"),
     ]

@@ -87,6 +87,8 @@ Chinese, with the character tables read from the draft by the same generator) an
   they alias), so a rule for `japanese` does not replace `japanese-informal`.
 - The longhand East Asian styles have the extended range the draft offers, -9999999999999999 to 9999999999999999.
 - Where the draft and Ready-made Counter Styles both define a name, the draft's rule is the style.
+- Ready-made Counter Styles writes each style twice, in its style sheet and in the template it shows. Where the two give another prefix or suffix (`urdu`: the style sheet's escape eats the
+  space after U+06D4), the template is the style.
 
 Names are scoped to the set's `context` (one set for the document and one for each shadow tree). Container names are not.
 

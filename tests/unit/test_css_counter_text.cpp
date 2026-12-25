@@ -375,6 +375,8 @@ TEST(CssCounterText, ReadyMadeStyles) {
   EXPECT_EQ(Gen(UA("adlam"), -12), "-\xF0\x9E\xA5\x91\xF0\x9E\xA5\x92");
   // afar, alphabetic: 0 is outside its range and takes the fallback, decimal
   EXPECT_EQ(Gen(UA("afar"), 0), "0");
+  // urdu: the suffix of the template the document shows, U+06D4 and a space
+  EXPECT_EQ(Marker(UA("urdu"), 1), "\xDB\xB1\xDB\x94 ");
   // an author's rule of the same name replaces the user agent's
   const Styles s("@counter-style adlam { system: cyclic; symbols: z; }");
   EXPECT_EQ(Gen(s["adlam"], 7), "z");
