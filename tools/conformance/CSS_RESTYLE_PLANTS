@@ -1,0 +1,27 @@
+# Planted defects in css_restyle.c, for make check-css-restyle-plants (tools/css/plant-html-hints.py).
+# name<TAB>file<TAB>text<TAB>replacement<TAB>programs
+down_from_a_sibling	css_restyle.c	reach = cx->compounds[j].combinator == GMARK_CSS_COMBINATOR_NEXT_SIBLING && reach != ALL_SIBLINGS ? reach + 1 : ALL_SIBLINGS;	reach = 1;	restyle
+no_sibling_step	css_restyle.c	way_push(&w, (step){ST_REACH, 0, reach, down ? NULL : &cx->compounds[cx->compound_count - 1]});	;	restyle
+has_no_ancestors	css_restyle.c	? BACK : UP;	? BACK : 0;	restyle
+has_no_earlier_siblings	css_restyle.c	? BACK : UP;	? 0 : UP;	restyle
+of_moves_nobody	css_restyle.c	const way of_one = way_before(around, one);	const way of_one = *one;	restyle
+no_places	css_restyle.c	add_both(b, K_POSITION, NULL, 0, c, one, two);	;	restyle
+no_sibling_places	css_restyle.c	add(b, K_SIBLING, NULL, 0, run, c, &here);	;	restyle
+empty_forgotten	css_restyle.c	apply(a, K_EMPTY, NULL, 0, p);\n  apply_has	apply_has	restyle
+has_forgets_children	css_restyle.c	apply_has(a, p, edit->previous);	;	restyle
+put_in_forgotten	css_restyle.c	push(a, &a->answer, e);\n    put_in++;	put_in++;	restyle
+class_taken_off	css_restyle.c	apply(a, K_CLASS, copy + i, j - i, e);	;	restyle
+class_put_on	css_restyle.c	apply(a, K_CLASS, low, n, e);	;	restyle
+id_forgotten	css_restyle.c	apply(a, K_ID, low, length, e);	;	restyle
+attribute_selector	css_restyle.c	apply(a, K_ATTR, name, edit->name.length, e);	;	restyle
+element_itself	css_restyle.c	push(a, &a->answer, e);\n  }\n  if ((r->states	}\n  if ((r->states	restyle
+attr_function	css_restyle.c	self = self || r->attr_any || style_may_read(a, e, "attr(");	self = self || style_may_read(a, e, "attr(");\n  return;	restyle
+state_forgotten	css_restyle.c	apply(a, K_STATE, NULL, bit, e);	;	restyle
+scope_forgotten	css_restyle.c	walk_scopes(&b, rec->scope);	;	restyle
+nesting_forgotten	css_restyle.c	walk_list(b, u.nest->list, in);	;	restyle
+list_inside_has	css_restyle.c	two = &below;	;	restyle
+sibling_functions	css_restyle.c	if (r->sibling_functions || style_may_read(a, e, "sibling-")) {	if (style_may_read(a, e, "sibling-")) {	restyle
+language_below	css_restyle.c	add_both(b, K_LANG, NULL, 0, NULL, one, two);	;	restyle
+direction_in_the_text	css_restyle.c	push(a, &a->answer, e);\n        apply(a, K_DIR, NULL, 0, e);	;	restyle
+direction_above_a_dir	css_restyle.c	content_changed(a, parent_of(a, e)); /*	; /*	restyle
+anchor_beside_a_list	css_restyle.c	below.s[0] = (step){ST_REACH, 0, ALL_SIBLINGS, NULL};	;	restyle

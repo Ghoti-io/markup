@@ -42,6 +42,7 @@
 #include "css_scope_roots.h"
 #include "css_pseudo_apply.h"
 #include "css_registry_internal.h"
+#include "css_restyle.h"
 #include "css_sheet_internal.h"
 
 #include <ghoti.io/markup/css/css_html_ua.h>
@@ -148,7 +149,40 @@ struct GMARK_CSS_Rule_Index {
   bool has_pseudo_subject; ///< some rule has a pseudo-element in the compound that is its subject (gmark_css_rule_index_has_pseudo_element_rules())
   fragment_rule * fragments; ///< of every rule in a bucket (gmark_css_rule_index_fragments_alike())
   size_t nfragments, capfragments;
+  struct css_restyle * restyle; ///< gmark_css_rule_index_restyles(), made when frozen.
 };
+
+/* ---- what css_restyle.c reads ---------------------------------------------------------------------------------- */
+
+const GMARK_Allocator * css_rule_index_allocator(const GMARK_CSS_Rule_Index * x) {
+  return &x->alloc;
+}
+
+const struct css_restyle * css_rule_index_restyle(const GMARK_CSS_Rule_Index * x) {
+  return x->frozen ? x->restyle : NULL;
+}
+
+bool css_rule_index_reaches_shadow(const GMARK_CSS_Rule_Index * x) {
+  return x->has_shadow || x->has_part;
+}
+
+size_t css_rule_index_entry_count(const GMARK_CSS_Rule_Index * x) {
+  return x->nall;
+}
+
+const sheet_record * css_rule_index_entry(const GMARK_CSS_Rule_Index * x, size_t i, const sheet_scope ** import_scope) {
+  const placed * p = x->pls[x->all[i].pl];
+  *import_scope = p->scope0;
+  return &p->sheet->recs[x->all[i].rec];
+}
+
+size_t css_rule_index_placement_count(const GMARK_CSS_Rule_Index * x) {
+  return x->npl;
+}
+
+const GMARK_CSS_Sheet * css_rule_index_placement_sheet(const GMARK_CSS_Rule_Index * x, size_t i) {
+  return x->pls[i]->sheet;
+}
 
 GMARK_CSS_Rule_Index_Options gmark_css_rule_index_options_default(void) {
   GMARK_CSS_Rule_Index_Options o;
@@ -367,6 +401,7 @@ void gmark_css_rule_index_free(GMARK_CSS_Rule_Index * x) {
   gmark_allocator_free(&a, x->groups);
   gmark_allocator_free(&a, x->gslots);
   gmark_allocator_free(&a, x->fragments);
+  css_restyle_free(x->restyle);
   gmark_allocator_free(&a, x->all);
   gmark_allocator_free(&a, x);
 }
@@ -1003,6 +1038,10 @@ GMARK_CSS_Status gmark_css_rule_index_freeze(GMARK_CSS_Rule_Index * x, GMARK_CSS
     if (st != GMARK_CSS_OK) {
       return ires(res, st, NULL, NULL);
     }
+  }
+  x->restyle = css_restyle_build(x);
+  if (!x->restyle) {
+    return ires(res, GMARK_CSS_E_OOM, NULL, NULL);
   }
   x->frozen = true;
   return GMARK_CSS_OK;

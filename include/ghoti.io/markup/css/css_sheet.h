@@ -404,6 +404,55 @@ GMARK_API GMARK_CSS_Status gmark_css_rule_index_add_sheet(GMARK_CSS_Rule_Index *
  */
 GMARK_API GMARK_CSS_Status gmark_css_rule_index_freeze(GMARK_CSS_Rule_Index * index, GMARK_CSS_Rule_Index_Result * result);
 
+/* ---- which elements an edit restyles ------------------------------------------------------------------------- */
+
+/** @brief What one edit did (gmark_css_rule_index_restyles()). */
+typedef enum {
+  GMARK_CSS_EDIT_ATTRIBUTE = 0, ///< An attribute of `element` was set, changed or removed.
+  GMARK_CSS_EDIT_CHILDREN,      ///< Children of `element` were put in or taken out at one place. A move is two edits.
+  GMARK_CSS_EDIT_TEXT,          ///< The text of a text node whose parent is `element` changed.
+  GMARK_CSS_EDIT_STATE,         ///< The dynamic state of `element` changed (GMARK_CSS_STATE_* bits).
+  GMARK_CSS_EDIT_SHEETS         ///< Style sheets, the environment the index's conditions were evaluated in, or anything else: every element.
+} GMARK_CSS_Edit_Kind;
+
+/**
+ * @brief One edit, described against the tree **as it is now**.
+ *
+ * The states that HTML's attributes decide (`:link`, `:checked`, `:disabled`, `:read-write`, `:placeholder-shown`, `:open` and the like) are followed from the attribute and
+ * child edits. A state the caller decides by itself (hover, focus, target, validity it computes from somewhere else) is told with a ::GMARK_CSS_EDIT_STATE for each element
+ * whose state changed.
+ */
+typedef struct {
+  GMARK_CSS_Edit_Kind kind;            ///< Which.
+  GMARK_CSS_Element_Handle element;    ///< The element (CHILDREN: the parent; TEXT: the text's parent). NULL: the answer is every element.
+  GMARK_CSS_String name;               ///< ATTRIBUTE: the local name. `data` NULL: the answer is every element.
+  GMARK_CSS_String old_value;          ///< ATTRIBUTE: the value before; `data` NULL if the element had none. Read for `class` and `id` only.
+  GMARK_CSS_Element_Handle previous;   ///< CHILDREN: the element child just before the place that changed; NULL: it is at the start.
+  GMARK_CSS_Element_Handle next;       ///< CHILDREN: the element child just after it; NULL: at the end. The elements between the two are the ones put in.
+  uint64_t state;                      ///< STATE: the bits that changed; 0: a custom state (`:state()`).
+} GMARK_CSS_Edit;
+
+/**
+ * @brief Tell, from the selectors, which elements one edit restyles.
+ *
+ * Every element whose computed style differs from before the edit is given to `report`, or lies below one that is (in the element tree). More may be given; none is left
+ * out. Elements put in are given (or lie below one that is). For several edits, ask once for each, all against the tree as it is after the last. The answer is from the
+ * selectors, `attr()` and the sibling functions of the index's sheets and from what HTML's attributes do: what a box's size decides (container queries, position options),
+ * animations and transitions are not edits and are not answered.
+ *
+ * @param index A frozen index. Not NULL.
+ * @param iface The element interface, which answers for the tree as it is now: `parent`, `previous_sibling`, `next_sibling`, `first_child`, `local_name`,
+ *   `class_count`, `class_at`, `id` and `attribute`. Not NULL.
+ * @param edit The edit. Not NULL.
+ * @param report Called for each element to restyle, never for one below another it is called for. Not NULL.
+ * @param user Passed to `report`.
+ * @param all Set true when every element must be restyled (`report` is then not called). Not NULL.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID (a NULL argument, an index that is not frozen); GMARK_CSS_E_UNSUPPORTED (a callback is absent); GMARK_CSS_E_OOM. On a
+ *   failure `*all` is true.
+ */
+GMARK_API GMARK_CSS_Status gmark_css_rule_index_restyles(const GMARK_CSS_Rule_Index * index, const GMARK_CSS_Element_Interface * iface, const GMARK_CSS_Edit * edit,
+    void (*report)(void * user, GMARK_CSS_Element_Handle element), void * user, bool * all);
+
 /** @brief The layer registry of a context (frozen after gmark_css_rule_index_freeze()), or NULL for a context no sheet was added for. */
 GMARK_API const GMARK_CSS_Layer_Registry * gmark_css_rule_index_layers(const GMARK_CSS_Rule_Index * index, uint32_t context);
 

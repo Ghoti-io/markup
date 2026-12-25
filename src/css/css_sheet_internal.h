@@ -203,7 +203,15 @@ struct GMARK_CSS_Sheet {
   size_t nagain;
   GMARK_CSS_Sheet_Options * again_options; ///< The options of the compile, without what pointed at the caller's memory.
   bool again_imports;                   ///< The compile had a source of imported sheets.
+  /* What the values of the sheet read that no selector says (css_restyle.c): the attributes of `attr()`, and `sibling-index()` / `sibling-count()`. */
+  const char ** attr_names;             ///< In `arena`.
+  size_t nattr_names, capattr_names;
+  bool attr_any;                        ///< An `attr()` whose name is not written out.
+  bool sibling_functions;
 };
+
+/// Note what a rule's values read (css_restyle.c). False: no memory.
+bool css_restyle_scan_rule(struct GMARK_CSS_Sheet * sheet, const GMARK_CSS_Rule * rule);
 
 /// Whether a sheet is one css_sheet_expand() compiles again.
 bool css_sheet_expands(const GMARK_CSS_Sheet * sheet);

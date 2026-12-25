@@ -102,6 +102,7 @@ static void sheet_destroy(GMARK_CSS_Sheet * s) {
   gmark_allocator_free(&a, s->events);
   gmark_allocator_free(&a, s->imports);
   gmark_allocator_free(&a, s->named);
+  gmark_allocator_free(&a, (void *)s->attr_names);
   gmark_allocator_free(&a, s->named_imports);
   gmark_allocator_free(&a, s->again);
   gmark_allocator_free(&a, s->again_options);
@@ -2303,6 +2304,10 @@ static GMARK_CSS_Status compile_impl(const GMARK_CSS_Tree * tree, const GMARK_CS
         b.src_id = sources[i].source_id;
       }
       b.src_index = i;
+      if (!css_restyle_scan_rule(b.sheet, r)) {
+        bfail(&b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
+        break;
+      }
       if (r->kind == GMARK_CSS_RULE_AT && css_ascii_ieq(&r->name, "charset")) {
         continue;
       }
