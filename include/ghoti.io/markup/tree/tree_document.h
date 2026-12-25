@@ -875,6 +875,92 @@ GMARK_API GMARK_Tree_Node * gmark_tree_element_template_content(
 GMARK_API GMARK_Tree_Status gmark_tree_element_ensure_template_content(
     GMARK_Tree_Node * element, GMARK_Tree_Node ** out);
 
+/* ---- Shadow trees ------------------------------------------------------- */
+
+/** @brief A shadow root's mode (DOM, "ShadowRootMode"). */
+typedef enum {
+  GMARK_TREE_SHADOW_OPEN = 0, ///< `open`: a script binding hands the root out.
+  GMARK_TREE_SHADOW_CLOSED    ///< `closed`: it does not.
+} GMARK_Tree_Shadow_Mode;
+
+/** @brief What a shadow root is made with (DOM, `ShadowRootInit`). A zeroed struct is an open root with everything off. */
+typedef struct {
+  GMARK_Tree_Shadow_Mode mode; ///< Open or closed.
+  bool delegates_focus;        ///< `delegatesFocus`.
+  bool clonable;               ///< `clonable`: gmark_tree_clone() copies the root with its host only if set.
+  bool serializable;           ///< `serializable`, kept for `getHTML()`.
+  bool declarative;            ///< Made by the HTML parser from `<template shadowrootmode>`.
+} GMARK_Tree_Shadow_Options;
+
+/**
+ * @brief Attach a shadow root to an element (DOM, `attachShadow`).
+ *
+ * The root is a fragment the element owns and is released with. It has no parent in the public walks
+ * (gmark_tree_node_parent() is NULL, gmark_tree_node_next_in_order() does not enter it, and the
+ * serializers leave it out, as `innerHTML` does); gmark_tree_shadow_root_host() says whose it is. It
+ * takes children like any fragment and cannot be inserted, removed or freed on its own.
+ *
+ * Only an HTML element named `article`, `aside`, `blockquote`, `body`, `div`, `footer`, `h1` to `h6`,
+ * `header`, `main`, `nav`, `p`, `section`, `span`, or with a valid custom element name may be a host.
+ *
+ * @param element The host.
+ * @param options NULL for the defaults.
+ * @param out Receives the shadow root. May be NULL.
+ * @return GMARK_TREE_OK; GMARK_TREE_E_INVALID (not an element, or a mode that is none);
+ *   GMARK_TREE_E_STATE (the element may not be a host, or is one already); GMARK_TREE_E_LIMIT;
+ *   GMARK_TREE_E_OOM.
+ */
+GMARK_API GMARK_Tree_Status gmark_tree_element_attach_shadow(GMARK_Tree_Node * element,
+    const GMARK_Tree_Shadow_Options * options, GMARK_Tree_Node ** out);
+
+/** @brief The element's shadow root, open or closed, or NULL. */
+GMARK_API GMARK_Tree_Node * gmark_tree_element_shadow_root(const GMARK_Tree_Node * element);
+
+/** @brief The host of a shadow root; NULL for a node that is no shadow root. */
+GMARK_API GMARK_Tree_Node * gmark_tree_shadow_root_host(const GMARK_Tree_Node * root);
+
+/** @brief What a shadow root was made with. @return false for a node that is no shadow root. */
+GMARK_API bool gmark_tree_shadow_root_options(const GMARK_Tree_Node * root, GMARK_Tree_Shadow_Options * out);
+
+/** @brief The shadow root of the tree `node` is in (`node` itself if it is one), or NULL when its tree is not a shadow tree. */
+GMARK_API GMARK_Tree_Node * gmark_tree_node_containing_shadow_root(const GMARK_Tree_Node * node);
+
+/**
+ * @brief Slot assignment and the flat tree of a document with shadow trees (DOM, "slots and slottables";
+ * CSS Scoping, "the flat tree").
+ *
+ * The caller's object over one document, which must outlive it. It remembers each host's assignment and
+ * forgets all of them when the document's generation moves, so it is right after any change; where there
+ * is no memory to remember, it searches again, with the same answers. It is single threaded.
+ *
+ * Slots are assigned by name ("named" assignment); manual assignment is not supported.
+ */
+typedef struct GMARK_Tree_Flat GMARK_Tree_Flat;
+
+/** @brief Make one. @return GMARK_TREE_OK, GMARK_TREE_E_INVALID or GMARK_TREE_E_OOM. */
+GMARK_API GMARK_Tree_Status gmark_tree_flat_new(const GMARK_Tree_Document * doc, GMARK_Tree_Flat ** out);
+/** @brief Free it; NULL is ignored. */
+GMARK_API void gmark_tree_flat_free(GMARK_Tree_Flat * flat);
+/** @brief The slot an element or text node is assigned to (`assignedSlot`, without the closed-mode rule), or NULL. */
+GMARK_API GMARK_Tree_Node * gmark_tree_flat_assigned_slot(GMARK_Tree_Flat * flat, const GMARK_Tree_Node * node);
+/** @brief The first node assigned to a slot (`assignedNodes()`, not flattened), or NULL. */
+GMARK_API GMARK_Tree_Node * gmark_tree_flat_first_assigned(GMARK_Tree_Flat * flat, const GMARK_Tree_Node * slot);
+/** @brief The next node assigned to the slot `node` is assigned to, or NULL. */
+GMARK_API GMARK_Tree_Node * gmark_tree_flat_next_assigned(GMARK_Tree_Flat * flat, const GMARK_Tree_Node * node);
+/**
+ * @brief The parent in the flat tree: the assigned slot of a host's child, the host of a shadow root's
+ * child, else the parent element. NULL for the document element and for a node the flat tree does not
+ * hold (a host's child no slot takes; the fallback content of a slot that has assigned nodes).
+ */
+GMARK_API GMARK_Tree_Node * gmark_tree_flat_parent(GMARK_Tree_Flat * flat, const GMARK_Tree_Node * node);
+/**
+ * @brief The first child in the flat tree, of any kind: of a host, its shadow root's; of a slot with
+ * assigned nodes, the first of them; else the node's own.
+ */
+GMARK_API GMARK_Tree_Node * gmark_tree_flat_first_child(GMARK_Tree_Flat * flat, const GMARK_Tree_Node * node);
+/** @brief The next sibling in the flat tree; NULL also for a node the flat tree does not hold. */
+GMARK_API GMARK_Tree_Node * gmark_tree_flat_next_sibling(GMARK_Tree_Flat * flat, const GMARK_Tree_Node * node);
+
 /* ---- Changing the tree -------------------------------------------------- */
 
 /**

@@ -1833,7 +1833,7 @@ bool gmark_tree_element_attribute_location(const GMARK_Tree_Node * element,
 GMARK_Tree_Node * gmark_tree_element_template_content(
     const GMARK_Tree_Node * element) {
   const markup_element * e = as_element(element);
-  return e ? e->content : NULL;
+  return e && e->content && !(e->content->flags & MARKUP_F_SHADOW) ? e->content : NULL;
 }
 
 /* What is below `node` changed: its height and those above it are not known any more. */
@@ -1848,6 +1848,9 @@ GMARK_Tree_Status gmark_tree_element_ensure_template_content(
   markup_element * e = (markup_element *)as_element(element);
   if (!e) {
     return GMARK_TREE_E_INVALID;
+  }
+  if (e->content && (e->content->flags & MARKUP_F_SHADOW)) {
+    return GMARK_TREE_E_STATE;
   }
   if (!e->content) {
     node_t * frag = NULL;
@@ -2268,6 +2271,9 @@ void markup_append_unchecked(node_t * parent, node_t * child) {
 void markup_set_content_unchecked(node_t * element, node_t * fragment) {
   detached_remove(element->doc, fragment);
   fragment->flags = (uint8_t)(fragment->flags | MARKUP_F_CONTENT);
+  if (fragment->flags & MARKUP_F_SHADOW) {
+    element->doc->shadow_roots++;
+  }
   element->doc->generation++;
   element->doc->depth_node = NULL;
   fragment->parent = element;

@@ -381,6 +381,26 @@ std::vector<Row> make_table() {
     return gmark_tree_element_ensure_template_content(s["tm"], &out);
   }, {}, {});
 
+  // ---- a shadow root: a fragment of its own, as a template's content is ------------------------------------------------------------------------------------------
+  const auto host = [](Scene & s) {
+    Node * n = nullptr;
+    EXPECT_EQ(gmark_tree_create_element(s.doc, GMARK_TREE_NS_HTML, nullptr, "div", &n), GMARK_TREE_OK);
+    s.name("host", n);
+  };
+  add("gmark_tree_element_attach_shadow", "making the root (a new fragment; the host's own stamps stay)", [](Scene & s, Made & m) {
+    Node * out = nullptr;
+    const Status st = gmark_tree_element_attach_shadow(s["host"], nullptr, &out);
+    if (out) m.push_back(out);
+    return st;
+  }, {}, {});
+  prepare(host);
+  add("gmark_tree_element_attach_shadow", "a second root is refused", [](Scene & s, Made &) { return gmark_tree_element_attach_shadow(s["host"], nullptr, nullptr); }, {}, {},
+      GMARK_TREE_E_STATE);
+  prepare([host](Scene & s) {
+    host(s);
+    EXPECT_EQ(gmark_tree_element_attach_shadow(s["host"], nullptr, nullptr), GMARK_TREE_OK);
+  });
+
   // ---- the child list --------------------------------------------------------------------------------------------------------------------------------------------
   add("gmark_tree_insert_before", "a detached node before a child: the parent's list, and not the node's, its siblings', its ancestors' or the unrelated subtree's",
       [](Scene & s, Made &) { return gmark_tree_insert_before(s["body"], s["det"], s["t1"]); }, {}, {"body"});

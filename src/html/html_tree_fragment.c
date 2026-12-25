@@ -102,6 +102,7 @@ static bool setup(GMARK_HTML_Tree * tb, const GMARK_HTML_FragmentContext * c) {
      fragment builder ignores it (the tokenizer has no such flag; the initial state below and the tree
      rules that read the flag both read this one). */
   tb->opt.scripting = c->scripting;
+  tb->opt.declarative_shadow_roots = false; /* `innerHTML` allows none */
   gmark_tree_document_set_mode(tb->doc, c->quirks);
 
   /* The context's name for "reset the insertion mode appropriately". Only an HTML element can be one of the

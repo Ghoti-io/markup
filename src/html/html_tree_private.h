@@ -255,6 +255,7 @@ typedef struct fmt_entry {
 typedef struct {
   HtNode * node;
   fmt_entry * fmt;       /* its entry in the list of active formatting elements, or NULL */
+  HtNode * contents;     /* a declarative shadow root's template: the shadow root it fills; else NULL */
   uint32_t id;
   uint32_t prev_same;    /* index of the next entry down with the same name, or NONE_IDX */
   /* The index of the nearest boundary at or below this entry, for each kind of
@@ -505,6 +506,8 @@ bool ht_is_heading_id(uint32_t id);
 /* insertion */
 void ht_place_at(const GMARK_HTML_Tree * tb, size_t idx, HtPlace * out);
 bool ht_insert_element(GMARK_HTML_Tree * tb, const Tk * tk, HtNode ** out);
+/* Push a template element that is not put in the tree, whose contents are `contents` (a declarative shadow root). */
+bool ht_push_shadow_template(GMARK_HTML_Tree * tb, const Tk * tk, HtNode * contents);
 bool ht_insert_element_bare(GMARK_HTML_Tree * tb, uint32_t id, HtNode ** out);
 bool ht_insert_element_into(GMARK_HTML_Tree * tb, HtNode * parent, uint32_t id,
     const GMARK_HTML_Attribute * attrs, size_t nattrs, HtNode ** out);

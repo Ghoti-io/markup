@@ -252,6 +252,30 @@ static bool has_attribute(const Tk * tk, const char * name) {
   return false;
 }
 
+/* "Template start tag" (13.2.6.4.4): with a `shadowrootmode` of open or closed, declarative shadow roots allowed and
+   the adjusted current node not the topmost element of the stack, attach a shadow root to it. `*out` is that root,
+   or NULL where the token makes an ordinary template (the node cannot be a host, or is one). False: the parse failed. */
+static bool declarative_shadow_root(GMARK_HTML_Tree * tb, const Tk * tk, HtNode ** out) {
+  *out = NULL;
+  if (!tb->opt.declarative_shadow_roots || tb->n < 2 || HT_STACK_TOP(tb).ns != NS_HTML) {
+    return true;
+  }
+  GMARK_Tree_Shadow_Options o;
+  memset(&o, 0, sizeof o);
+  if (attribute_is(tk, "shadowrootmode", "closed")) {
+    o.mode = GMARK_TREE_SHADOW_CLOSED;
+  }
+  else if (!attribute_is(tk, "shadowrootmode", "open")) {
+    return true;
+  }
+  o.delegates_focus = has_attribute(tk, "shadowrootdelegatesfocus");
+  o.clonable = has_attribute(tk, "shadowrootclonable");
+  o.serializable = has_attribute(tk, "shadowrootserializable");
+  o.declarative = true;
+  const GMARK_Tree_Status status = gmark_tree_element_attach_shadow(HT_STACK_TOP(tb).node, &o, out);
+  return status == GMARK_TREE_E_STATE || ht_tree_markup_status(tb, status);
+}
+
 /* The generic raw text / RCDATA element parsing algorithms. */
 static int generic_text(GMARK_HTML_Tree * tb, const Tk * tk, GMARK_HTML_TokenizerState state) {
   HT_CK(ht_insert_element(tb, tk, NULL));
@@ -481,13 +505,17 @@ static int h_in_head(GMARK_HTML_Tree * tb, const Tk * tk) {
         case T_SCRIPT:
           return generic_text(tb, tk, GMARK_HTML_STATE_SCRIPT_DATA);
         case T_TEMPLATE:
-          /* The scripting-facing steps of the standard's template start tag (declarative shadow
-             roots, content patching) need a live document to act on; without one they end in
-             "insert an HTML element for the token", which is what is done. */
-          HT_CK(ht_fmt_push_marker(tb));
-          tb->frameset_ok = false;
-          HT_CK(ht_tmpl_push(tb, M_IN_TEMPLATE));
-          HT_CK(ht_insert_element(tb, tk, NULL));
+          /* The template start tag's steps: a declarative shadow root where the parse allows one and the
+             current node takes it; else (content patching needs a live document) "insert an HTML element for
+             the token". */
+          {
+            HtNode * shadow = NULL;
+            HT_CK(declarative_shadow_root(tb, tk, &shadow));
+            HT_CK(ht_fmt_push_marker(tb));
+            tb->frameset_ok = false;
+            HT_CK(ht_tmpl_push(tb, M_IN_TEMPLATE));
+            HT_CK(shadow ? ht_push_shadow_template(tb, tk, shadow) : ht_insert_element(tb, tk, NULL));
+          }
           tb->mode = M_IN_TEMPLATE;
           return R_DONE;
         case T_HEAD:

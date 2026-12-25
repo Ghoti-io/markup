@@ -433,6 +433,10 @@ GMARK_Tree_Status gmark_tree_clone(GMARK_Tree_Document * doc,
     node_t * d = copy;
     for (;;) {
       node_t * sc = markup_ext_first(s);
+      /* A shadow root goes with its host only if it is clonable (the DOM's cloneNode). */
+      if (sc && (sc->flags & MARKUP_F_SHADOW) && !(sc->shadow_options & MARKUP_SHADOW_CLONABLE)) {
+        sc = s->first_child;
+      }
       if (sc) {
         node_t * dc = NULL;
         status = clone_one(doc, sc, &dc);
@@ -440,6 +444,8 @@ GMARK_Tree_Status gmark_tree_clone(GMARK_Tree_Document * doc,
           goto fail;
         }
         if (sc->flags & MARKUP_F_CONTENT) {
+          dc->flags = (uint8_t)(dc->flags | (sc->flags & MARKUP_F_SHADOW));
+          dc->shadow_options = sc->shadow_options;
           markup_set_content_unchecked(d, dc);
         }
         else {
@@ -693,7 +699,7 @@ bool gmark_tree_equal(const GMARK_Tree_Node * a, const GMARK_Tree_Node * b) {
     if (cx) {
       /* A template's content and a real child are different things even when
          they hold the same bytes. */
-      if (((cx->flags ^ cy->flags) & MARKUP_F_CONTENT) || !node_equal(cx, cy)) {
+      if (((cx->flags ^ cy->flags) & (MARKUP_F_CONTENT | MARKUP_F_SHADOW)) || cx->shadow_options != cy->shadow_options || !node_equal(cx, cy)) {
         return false;
       }
       x = cx;
@@ -710,7 +716,7 @@ bool gmark_tree_equal(const GMARK_Tree_Node * a, const GMARK_Tree_Node * b) {
         return false;
       }
       if (nx) {
-        if (((nx->flags ^ ny->flags) & MARKUP_F_CONTENT) || !node_equal(nx, ny)) {
+        if (((nx->flags ^ ny->flags) & (MARKUP_F_CONTENT | MARKUP_F_SHADOW)) || nx->shadow_options != ny->shadow_options || !node_equal(nx, ny)) {
           return false;
         }
         x = nx;
@@ -790,7 +796,7 @@ static void dump_one(FILE * file, const node_t * n, size_t depth) {
       fputs("#document\n", file);
       break;
     case GMARK_TREE_KIND_FRAGMENT:
-      fputs((n->flags & MARKUP_F_CONTENT) ? "#template-content\n" : "#fragment\n",
+      fputs((n->flags & MARKUP_F_SHADOW) ? ((n->shadow_options & MARKUP_SHADOW_CLOSED) ? "#shadow-root (closed)\n" : "#shadow-root (open)\n") : (n->flags & MARKUP_F_CONTENT) ? "#template-content\n" : "#fragment\n",
           file);
       break;
     case GMARK_TREE_KIND_DOCTYPE: {

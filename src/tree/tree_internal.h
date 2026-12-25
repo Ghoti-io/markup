@@ -79,7 +79,8 @@ typedef struct markup_atom {
 enum {
   MARKUP_F_ROOT = 1,    ///< The document's own root node.
   MARKUP_F_CONTENT = 2, ///< A template element's content fragment.
-  MARKUP_F_LOCATION = 4 ///< `offset`, `line` and `column` are meaningful.
+  MARKUP_F_LOCATION = 4, ///< `offset`, `line` and `column` are meaningful.
+  MARKUP_F_SHADOW = 8    ///< With MARKUP_F_CONTENT: the fragment is its element's shadow root, not a template's content.
 };
 
 /** One attribute of an element. */
@@ -115,6 +116,7 @@ struct GMARK_Tree_Node {
   uint32_t reference_source_id;
   size_t raw_offset;
   uint8_t has_raw_offset;
+  uint8_t shadow_options; ///< A shadow root's MARKUP_SHADOW_* bits.
   /// One more than the levels of nodes below this one, template contents counted, or 0 when not known. Where it is known it is known of every node below, so a change forgets it up the
   /// parents only as far as it was (tree_document.c).
   uint32_t height;
@@ -305,6 +307,7 @@ struct GMARK_Tree_Document {
   size_t atom_count;
   size_t seed;
   size_t node_count;
+  size_t shadow_roots; ///< Shadow roots ever made here: 0 lets a question about a node's tree be answered without climbing.
   struct GMARK_Tree_Node * root;
   struct GMARK_Tree_Node * detached; ///< Head of the detached-node list.
   GMARK_Tree_Mode mode;
@@ -350,6 +353,15 @@ typedef struct markup_xml_validation_diagnostic {
   GMARK_Tree_Location location;
   const char * message;
 } markup_xml_validation_diagnostic;
+
+/** The bits of GMARK_Tree_Node::shadow_options. */
+enum {
+  MARKUP_SHADOW_CLOSED = 1,
+  MARKUP_SHADOW_DELEGATES_FOCUS = 2,
+  MARKUP_SHADOW_CLONABLE = 4,
+  MARKUP_SHADOW_SERIALIZABLE = 8,
+  MARKUP_SHADOW_DECLARATIVE = 16
+};
 
 /** Mark document-scoped validity evidence as stale after a semantic edit. */
 void markup_validation_invalidate(GMARK_Tree_Document *doc);

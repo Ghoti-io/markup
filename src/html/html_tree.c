@@ -370,6 +370,7 @@ bool ht_stack_push(
   stack_entry * e = &tb->stack[tb->n];
   e->node = node;
   e->fmt = fmt;
+  e->contents = NULL;
   e->id = id;
   e->flags = (uint16_t)tb->names[id].flags;
   e->ns = tb->names[id].ns;
@@ -709,6 +710,7 @@ void ht_place_at(const GMARK_HTML_Tree * tb, size_t idx, HtPlace * out) {
   const stack_entry * t = &tb->stack[idx];
   HtNode * target = t->node;
   HtNode * ref = NULL;
+  size_t at = idx; /* the stack entry of `target` */
   bool tmpl = t->id == T_TEMPLATE;
   if (tb->foster
       && (t->id == T_TABLE || t->id == T_TBODY || t->id == T_TFOOT || t->id == T_THEAD
@@ -718,10 +720,12 @@ void ht_place_at(const GMARK_HTML_Tree * tb, size_t idx, HtPlace * out) {
     if (lt == NONE_IDX && lb == NONE_IDX) {
       /* The fragment case: the html element. */
       target = tb->stack[0].node;
+      at = 0;
       tmpl = false;
     }
     else if (lb == NONE_IDX || (lt != NONE_IDX && lt > lb)) {
       target = tb->stack[lt].node;
+      at = lt;
       tmpl = true;
     }
     else {
@@ -733,12 +737,13 @@ void ht_place_at(const GMARK_HTML_Tree * tb, size_t idx, HtPlace * out) {
       }
       else {
         target = tb->stack[lb - 1].node;
+        at = lb - 1;
         tmpl = tb->stack[lb - 1].id == T_TEMPLATE;
       }
     }
   }
   if (tmpl) {
-    target = markup_element_of(target)->content;
+    target = tb->stack[at].contents ? tb->stack[at].contents : markup_element_of(target)->content;
   }
   out->parent = target;
   out->ref = ref;
@@ -772,6 +777,18 @@ bool ht_insert_element_into(GMARK_HTML_Tree * tb, HtNode * parent, uint32_t id,
     const GMARK_HTML_Attribute * attrs, size_t nattrs, HtNode ** out) {
   HtPlace at = {parent, NULL};
   return insert_element_at(tb, at, id, attrs, nattrs, out);
+}
+
+bool ht_push_shadow_template(GMARK_HTML_Tree * tb, const Tk * tk, HtNode * contents) {
+  if (tb->n >= tb->max_open) {
+    return ht_tree_fail(tb, GMARK_HTML_TREE_E_LIMIT_DEPTH);
+  }
+  HtNode * el = NULL;
+  if (!make_element(tb, tk->id, tk->attrs, tk->nattrs, &el) || !ht_stack_push(tb, el, tk->id, NULL)) {
+    return false;
+  }
+  HT_STACK_TOP(tb).contents = contents;
+  return true;
 }
 
 bool ht_insert_element(GMARK_HTML_Tree * tb, const Tk * tk, HtNode ** out) {

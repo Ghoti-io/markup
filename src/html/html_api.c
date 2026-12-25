@@ -331,6 +331,7 @@ static GMARK_HTML_Status parser_make(const GMARK_HTML_Parse_Options * opts,
   to->max_errors = o.max_errors;
   to->count_errors_only = o.count_errors_only || !errors_wanted;
   to->scripting = o.scripting;
+  to->declarative_shadow_roots = o.declarative_shadow_roots;
 
   if (!context) {
     *out = p;

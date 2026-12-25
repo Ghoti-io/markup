@@ -241,6 +241,8 @@ typedef struct {
   /// The scripting flag: true parses `noscript` in the head as raw text, false
   /// as elements ("in head noscript"). Default false.
   bool scripting;
+  /// Attach declarative shadow roots (GMARK_HTML_Parse_Options::declarative_shadow_roots). Ignored for a fragment.
+  bool declarative_shadow_roots;
   /// Seed of the tokenizer's attribute-name hash (0: its own). Tests set it.
   uint64_t hash_seed;
   /// Keep no errors at all and only count them (gmark_html_tree_errors_dropped()): `max_errors`

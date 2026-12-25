@@ -269,6 +269,15 @@ typedef struct {
    * at this size is therefore not always the text of the same bytes given whole.
    */
   size_t max_reparse_bytes;
+
+  /**
+   * Make a shadow root for each `<template shadowrootmode="open|closed">` whose parent may be a shadow
+   * host, as a browser's page load does (HTML, "declarative shadow roots"): the template is not put in
+   * the tree and its contents are the root's. Default false, as `innerHTML` and `DOMParser` have it: the
+   * template is then an ordinary one. A caller that renders turns it on. gmark_html_serialize() and the
+   * public walks do not enter a shadow root. A fragment parse ignores it.
+   */
+  bool declarative_shadow_roots;
 } GMARK_HTML_Parse_Options;
 
 /**

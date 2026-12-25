@@ -18,7 +18,7 @@ Back to \ref markup_format_references "Formats".
 - **The tree's rules:** the [DOM Standard](https://dom.spec.whatwg.org/),
   section 4.2.4 "Mutation algorithms" - *ensure pre-insert validity* - for what
   may be a child of what. Not the whole DOM: there are no live collections, no
-  events, no shadow trees, and attributes are not nodes.
+  events, and attributes are not nodes. Shadow trees are described below.
 - **Names and characters:** [XML 1.0 (Fifth Edition)](https://www.w3.org/TR/xml/),
   productions [2] Char, [4] and [4a] name characters, [15] Comment, [16] PI,
   [18] CDSect, and sections 2.11 and 3.3.3 on line-end and attribute-value
@@ -43,6 +43,22 @@ A template element's content is a fragment owned by the element, not one of
 its children, so a walk of a page does not see inside a `<template>`. Every
 walk this library makes of its own (freeing, cloning, comparing, dumping)
 visits the content before the children, iteratively.
+
+## Shadow trees
+
+`gmark_tree_element_attach_shadow()` gives an element a shadow root as the DOM's
+`attachShadow` does: an HTML element of the standard's list, or with a valid
+custom element name, and one root each. The root is a fragment the element owns,
+held where a template keeps its content, so everything that frees, moves,
+measures or checks one does the same for the other; `gmark_tree_clone()` copies
+it only when it is clonable, and the public walks and the serializers do not
+enter it.
+
+`GMARK_Tree_Flat` answers slot assignment (by name; manual assignment is not
+supported) and the flat tree: a host's flat children are its shadow root's, a
+slot's are the nodes assigned to it and otherwise its own. It remembers each
+host's assignment until the document's generation moves. The HTML parser makes
+declarative shadow roots when `declarative_shadow_roots` is set.
 
 ## Names
 
