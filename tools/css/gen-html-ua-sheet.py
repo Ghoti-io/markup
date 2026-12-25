@@ -431,6 +431,17 @@ GCPM_FOOTNOTES = """/* css-gcpm-3: the call and the marker of a footnote */
 """
 
 
+# A scroll marker (css-overflow-5): "These pseudo-elements are fully styleable pseudo-elements and have a default style like the HTML <a> element." The draft gives no rule, so
+# it is the Rendering section's for a link that has not been visited, written out: of a `::scroll-marker` and of a column's, which that selector alone does not match.
+OVERFLOW_SCROLL_MARKERS = """/* css-overflow-5: a scroll marker's default style is a link's */
+::scroll-marker, ::column::scroll-marker {
+  color: LinkText;
+  text-decoration: underline;
+  cursor: pointer;
+}
+"""
+
+
 def modules_sheet(drafts, rows, mathml=None):
     """(the text of the sheet, the number of its blocks, the number of found lines)."""
     claimed = [0] * len(rows)
@@ -467,6 +478,7 @@ def modules_sheet(drafts, rows, mathml=None):
             css = css.replace(written, meant).lstrip("\n")
         bodies.append("/* %s: %s */\n%s" % (r["draft"][:-3], r["note"], css))
     bodies.append(GCPM_FOOTNOTES)
+    bodies.append(OVERFLOW_SCROLL_MARKERS)
     if mathml is not None:
         bodies.append(mathml_rules(mathml))
     return MODULES_NAMESPACES + "\n" + "\n".join(bodies), len(bodies), found
