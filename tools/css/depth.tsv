@@ -644,7 +644,7 @@ property	order	1	1	1	1
 property	orphans	1	1	1	1	
 property	outline	1	1	1	1	
 property	outline-color	1	1	1	1	
-property	outline-offset	1	1	1	0	
+property	outline-offset	1	1	1	1	
 property	outline-style	1	1	1	1	
 property	outline-width	1	1	1	1	
 property	overflow	1	1	1	1	
