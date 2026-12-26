@@ -2461,7 +2461,12 @@ static GMARK_CSS_Status compute_from_source(css_state * st, GMARK_CSS_Property_I
     status = compute_value(st, id, it.set, true, out);
     break;
   default:
-    status = compute_pending(st, id, &it, out);
+    {
+      const css_set_namespaces * const outer_namespaces = st->namespaces;
+      st->namespaces = it.set ? it.set->namespaces : NULL;
+      status = compute_pending(st, id, &it, out);
+      st->namespaces = outer_namespaces;
+    }
     break;
   }
   st->decl_context = outer;

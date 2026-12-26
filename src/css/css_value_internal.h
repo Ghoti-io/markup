@@ -41,6 +41,18 @@ extern "C" {
 #endif
 
 /// A set of typed values and the memory they live in.
+/// A prefix an `@namespace` rule binds, both NUL-terminated.
+typedef struct css_set_prefix {
+  const char * prefix;
+  const char * uri;
+} css_set_prefix;
+
+/// The prefixes of the sheet a declared value is from, kept in the set's arena for `attr()`, which names an attribute's namespace by prefix when the value is computed.
+typedef struct css_set_namespaces {
+  size_t count;
+  const css_set_prefix * entries;
+} css_set_namespaces;
+
 struct GMARK_CSS_Value_Set {
   GMARK_Allocator alloc;           ///< The set itself and its blocks come from this.
   css_arena arena;                 ///< Every value, string and array.
@@ -54,6 +66,7 @@ struct GMARK_CSS_Value_Set {
   size_t depidxcap;                ///< Slots of `depidx`; 0 when there is none.
   css_digest_cache digest;         ///< Of the root as it is written with every digit of its numbers, once a version of a style has asked for it (css_dump.c): nothing changes a set that is in a style.
   GCU_Atomic_Int interned;         ///< A document's table of equal sets holds this one (css_intern.h): it is not looked for again.
+  const css_set_namespaces * namespaces; ///< Of a declared value that holds `attr()` or a `|`; NULL where its sheet binds no prefix, and for every other value.
   bool authored;                   ///< The value was set as a Typed OM object (css_typed.h): it is written as it is, without the canonical rewriting of a specified value (css_property_canon.c).
 };
 

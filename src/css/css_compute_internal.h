@@ -365,6 +365,7 @@ typedef struct {
   bool range_invalid;             ///< A calculation of the value being computed was outside the range of a slot that does not clamp (CV_REJECT_RANGE): the value is invalid at computed-value time (compute_value()).
   GMARK_CSS_Status status;
   size_t work;
+  const css_set_namespaces * namespaces; ///< Of the declaration being computed (GMARK_CSS_Value_Set::namespaces), or NULL.
 } css_state;
 
 /// Record that the declaration of `property` (a longhand; 0 and a name for a custom property) came to the rolling keyword `kind`. False (and the failure set) when memory is short.

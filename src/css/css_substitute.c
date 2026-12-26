@@ -372,6 +372,7 @@ typedef struct {
   size_t entry;                             ///< PROP: the entry of the property.
   uint32_t context;                         ///< The tree scope whose names the frame's source refers to: the declaration's (an element's custom property), the function's (a function's scope), or the frame that started this one's.
   const char * base_url;                    ///< PROP: the base URL of the declaration (GMARK_CSS_Declaration_Item::base_url), owned by the block.
+  const css_set_namespaces * namespaces;    ///< PROP: the prefixes of the declaration's sheet (GMARK_CSS_Value_Set::namespaces).
   size_t branch;                            ///< IF: the branch being looked at.
   /* the result */
   css_rope * out;
@@ -2713,6 +2714,28 @@ static bool element_is_html(const GMARK_CSS_Element_Interface * iface, GMARK_CSS
   return ns.length == sizeof html - 1 && memcmp(ns.data, html, ns.length) == 0;
 }
 
+/**
+ * The namespace `prefix` is bound to in the sheet of the declaration that holds the `attr()` of frame `fi`: that of the custom property it is in, or of the property being computed. False where
+ * the sheet binds no such prefix.
+ */
+static bool attr_namespace(const css_sub * sub, size_t fi, const char * prefix, GMARK_CSS_String * uri) {
+  const css_set_namespaces * map = sub->st->namespaces;
+  for (size_t i = fi + 1; i-- > 0;) {
+    if (sub->frames[i].kind == FR_PROP) {
+      map = sub->frames[i].namespaces;
+      break;
+    }
+  }
+  for (size_t i = 0; map && i < map->count; i++) {
+    if (strcmp(map->entries[i].prefix, prefix) == 0) {
+      uri->data = map->entries[i].uri;
+      uri->length = strlen(map->entries[i].uri);
+      return true;
+    }
+  }
+  return false;
+}
+
 static int step_attr(css_sub * sub, size_t fi) {
   int pre = fn_prelude(sub, fi);
   if (pre) {
@@ -2762,7 +2785,11 @@ static int step_attr(css_sub * sub, size_t fi) {
       SUB_FAIL(sub, st);
       return STEP_ERROR;
     }
-    GMARK_CSS_String ns = {f->aux, f->aux_n};
+    GMARK_CSS_String ns = {NULL, 0};
+    /* css-values-5 names the attribute as a `wq-name`: a prefix is one `@namespace` binds, and one that none does makes it no name. */
+    if (f->has_ns && !attr_namespace(sub, fi, f->aux, &ns)) {
+      return attr_failure(sub, fi);
+    }
     GMARK_CSS_String nm = {f->u.n.name, f->u.n.name_len};
     GMARK_CSS_String value = {NULL, 0};
     bool found = false;
@@ -4601,6 +4628,7 @@ static int step_prop(css_sub * sub, size_t fi) {
       }
       f->context = it.context;
       f->base_url = it.base_url;
+      f->namespaces = it.set ? it.set->namespaces : NULL;
       const css_ereg * reg = entry_reg(sub, e);
       if (it.outcome == GMARK_CSS_PROP_RESULT_WIDE) {
         const GMARK_CSS_Custom_Value * v = NULL;

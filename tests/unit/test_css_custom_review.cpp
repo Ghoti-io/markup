@@ -553,7 +553,7 @@ TEST(CssCustomReview, AnAttributeIsLookedUpInTheNamespaceThatIsWritten) {
   Scene s({{"svg|href", "NS"}, {"href", "PLAIN"}});
   Computed c;
   compute_pairs(s.w, c, {{"--n1", "attr(svg|href)"}, {"--n2", "attr(|href)"}, {"--n3", "attr(href)"}}, nullptr, &s.node);
-  EXPECT_EQ(c.custom("--n1"), "\"NS\"");
+  EXPECT_EQ(c.custom("--n1"), "\"\"") << "a declaration of no sheet has no `@namespace`, so no prefix is bound, and an attr() of no name is the empty string";
   EXPECT_EQ(c.custom("--n2"), "\"PLAIN\"") << "`|name` is no namespace, said explicitly";
   EXPECT_EQ(c.custom("--n3"), "\"PLAIN\"");
 }

@@ -38,6 +38,7 @@
 #include "css_private_internal.h"
 #include "css_registry_internal.h"
 #include "css_sheet_internal.h"
+#include "css_value_internal.h"
 
 #define DEF_MIXIN_DEPTH ((size_t)16)
 #define MAX_MIXIN_DEPTH ((size_t)256)
@@ -514,6 +515,38 @@ static GMARK_CSS_Status keep_list(build * b, const GMARK_CSS_Selector_List * lis
 
 /* ---- declarations -------------------------------------------------------------------------------------------- */
 
+/// Give a declared value that may name a namespace (an `attr()`, or a `|` that reaches one through `var()`) the prefixes of the sheet. False when out of memory.
+static bool keep_namespaces(const GMARK_CSS_Sheet * s, GMARK_CSS_Property_Value * pv) {
+  const char * t = NULL;
+  size_t n = 0;
+  bool wanted = false;
+  if (!s->nns || !pv->set || !css_property_value_text(pv, &t, &n)) {
+    return true;
+  }
+  for (size_t i = 0; i < n && !wanted; i++) {
+    wanted = t[i] == '|' || (t[i] == '(' && i >= 4 && (t[i - 4] | 32) == 'a' && (t[i - 3] | 32) == 't' && (t[i - 2] | 32) == 't' && (t[i - 1] | 32) == 'r');
+  }
+  if (!wanted) {
+    return true;
+  }
+  css_set_namespaces * map = css_arena_alloc(&pv->set->arena, sizeof *map);
+  css_set_prefix * entries = css_arena_alloc(&pv->set->arena, s->nns * sizeof *entries);
+  if (!map || !entries) {
+    return false;
+  }
+  for (size_t i = 0; i < s->nns; i++) {
+    entries[i].prefix = css_arena_strdup(&pv->set->arena, s->ns[i].prefix, strlen(s->ns[i].prefix));
+    entries[i].uri = css_arena_strdup(&pv->set->arena, s->ns[i].uri, strlen(s->ns[i].uri));
+    if (!entries[i].prefix || !entries[i].uri) {
+      return false;
+    }
+  }
+  map->count = s->nns;
+  map->entries = entries;
+  pv->set->namespaces = map;
+  return true;
+}
+
 /// Parse the declarations of one rule into a new run; the run is dropped (and `*made` false) when none is valid.
 static GMARK_CSS_Status make_run(build * b, const GMARK_CSS_Declaration * d, size_t n, GMARK_CSS_Id rule_id, GMARK_CSS_Span span, const css_priv_scope * priv, bool custom_only, bool * made,
     uint32_t * run_index) {
@@ -594,6 +627,11 @@ static GMARK_CSS_Status make_run(build * b, const GMARK_CSS_Declaration * d, siz
         bfail(b, rs, &d[i].span, NULL, NULL);
         goto fail;
       }
+    }
+    if (!keep_namespaces(s, &pv)) {
+      gmark_css_property_value_free(&pv);
+      bfail(b, GMARK_CSS_E_OOM, NULL, NULL, NULL);
+      goto fail;
     }
     sheet_decl * o = &out[m++];
     o->pv = pv;

@@ -3334,3 +3334,17 @@ TEST(CssomComputedInState, AColumnMarkerIsAskedInTheStateOfItsBox) {
   GMARK_CSS_Computed_Style * s = nullptr;
   EXPECT_EQ(gmark_cssom_document_computed_style_in_state(m.d(), m.handle("#c"), nullptr, 0, GMARK_CSS_STATE_TARGET_CURRENT, &s), GMARK_CSS_E_INVALID);
 }
+
+/* css-values-5, attr(): the name is a `wq-name`, so a prefix is the namespace an `@namespace` rule of the declaration's sheet binds it to, and an unbound one is no name. */
+TEST(CssomComputed, APrefixOfAttrIsTheNamespaceTheSheetBindsItTo) {
+  Cs m("<!DOCTYPE html><style>@namespace q url(http://www.w3.org/1999/xlink);"
+       "#t { width: attr(q|href px, 1px); height: attr(xlink|href px, 2px); --a: attr(q|href); margin-left: var(--b); margin: attr(q|href px) 0 0 var(--none, 0); }"
+       "#t { --b: attr(q|href px, 3px); margin-top: var(--b); }</style><style>#t { padding-left: attr(q|href px, 4px) }</style>"
+       "<svg><a id=t xlink:href=\"30\"></a></svg>");
+  Decl d = m.computed("#t");
+  EXPECT_EQ(get(d.d, "width"), "30px");
+  EXPECT_EQ(get(d.d, "height"), "2px") << "the attribute's own prefix is not the sheet's";
+  EXPECT_EQ(get(d.d, "--a"), "\"30\"");
+  EXPECT_EQ(get(d.d, "margin-top"), "30px") << "through a custom property";
+  EXPECT_EQ(get(d.d, "padding-left"), "4px") << "the other sheet has no `@namespace`";
+}
