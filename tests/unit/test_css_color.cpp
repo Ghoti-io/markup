@@ -466,6 +466,13 @@ TEST(CssColorValue, TheNamesOfTheSpaces) {
   EXPECT_EQ(gmark_css_color_space_name(GMARK_CSS_SPACE_CUSTOM), nullptr);
 }
 
+/* Color HDR 1: color() takes the three rec2100 spaces and serializes them as any other; an interpolation space is not one of them. */
+TEST(CssColorValue, TheHdrSpacesAreColorFunctionSpacesAndNoInterpolationSpaces) {
+  check({{"color(rec2100-pq 0.58 0 0)", "color(rec2100-pq 0.58 0 0)"}, {"color(REC2100-HLG 0.75 0.75 0.75 / 50%)", "color(rec2100-hlg 0.75 0.75 0.75 / 0.5)"},
+      {"color(rec2100-linear 9.852 9.852 9.852)", "color(rec2100-linear 9.852 9.852 9.852)"},
+      {"color-mix(in rec2100-pq, red, blue)", "invalid"}, {"color-mix(in rec2100-linear, red, blue)", "invalid"}});
+}
+
 TEST(CssColorValue, ColorsAreOneComponentValue) {
   check({{"red blue", "invalid"}, {"red, blue", "invalid"}, {"rgb(1 2 3) red", "invalid"}});
 }

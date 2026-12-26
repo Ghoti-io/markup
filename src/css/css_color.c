@@ -124,6 +124,7 @@ static const struct { const char * n; GMARK_CSS_Color_Space s; } SPACES[] = {
   {"srgb", GMARK_CSS_SPACE_SRGB}, {"srgb-linear", GMARK_CSS_SPACE_SRGB_LINEAR}, {"display-p3", GMARK_CSS_SPACE_DISPLAY_P3},
   {"display-p3-linear", GMARK_CSS_SPACE_DISPLAY_P3_LINEAR}, {"a98-rgb", GMARK_CSS_SPACE_A98_RGB},
   {"prophoto-rgb", GMARK_CSS_SPACE_PROPHOTO_RGB}, {"rec2020", GMARK_CSS_SPACE_REC2020}, {"xyz", GMARK_CSS_SPACE_XYZ_D65},
+  {"rec2100-pq", GMARK_CSS_SPACE_REC2100_PQ}, {"rec2100-hlg", GMARK_CSS_SPACE_REC2100_HLG}, {"rec2100-linear", GMARK_CSS_SPACE_REC2100_LINEAR},
   {"xyz-d50", GMARK_CSS_SPACE_XYZ_D50}, {"xyz-d65", GMARK_CSS_SPACE_XYZ_D65}, {"lab", GMARK_CSS_SPACE_LAB},
   {"lch", GMARK_CSS_SPACE_LCH}, {"oklab", GMARK_CSS_SPACE_OKLAB}, {"oklch", GMARK_CSS_SPACE_OKLCH},
   {"hsl", GMARK_CSS_SPACE_HSL}, {"hwb", GMARK_CSS_SPACE_HWB},
@@ -138,6 +139,9 @@ const char * gmark_css_color_space_name(GMARK_CSS_Color_Space space) {
   case GMARK_CSS_SPACE_A98_RGB: return "a98-rgb";
   case GMARK_CSS_SPACE_PROPHOTO_RGB: return "prophoto-rgb";
   case GMARK_CSS_SPACE_REC2020: return "rec2020";
+  case GMARK_CSS_SPACE_REC2100_PQ: return "rec2100-pq";
+  case GMARK_CSS_SPACE_REC2100_HLG: return "rec2100-hlg";
+  case GMARK_CSS_SPACE_REC2100_LINEAR: return "rec2100-linear";
   case GMARK_CSS_SPACE_XYZ_D50: return "xyz-d50";
   case GMARK_CSS_SPACE_XYZ_D65: return "xyz-d65";
   case GMARK_CSS_SPACE_LAB: return "lab";
@@ -995,7 +999,8 @@ static color_t * build_function(cb_t * cb, const cv_t * v, fid f, kidlist * kids
       }
       GMARK_CSS_Color_Space sp = GMARK_CSS_SPACE_CUSTOM;
       const GMARK_CSS_String * sn = &a.v[1]->value;
-      if (space_of(sn, &sp)) {
+      /* The HDR spaces are color()'s alone: <rectangular-color-space> does not have them (CSS Color 4, "interpolation-space"). */
+      if (space_of(sn, &sp) && sp != GMARK_CSS_SPACE_REC2100_PQ && sp != GMARK_CSS_SPACE_REC2100_HLG && sp != GMARK_CSS_SPACE_REC2100_LINEAR) {
         c->mix_space = sp;
       }
       else if (is_dashed(sn)) {

@@ -94,6 +94,34 @@ TEST(CssColorSpace, KnownValuesOfRedAndFriends) {
   }
 }
 
+/* Color HDR 1, "Predefined color spaces for HDR": "a value of 0.75 represents 'diffuse' or 'media' white" (HLG), HDR reference white is 203 cd/m^2 (PQ),
+   and linear 1.0 is that white; the three greens are web-platform-tests' css-color-hdr values of sRGB #008000. */
+TEST(CssColorSpace, TheHdrSpacesPutReferenceWhiteWhereTheTextDoes) {
+  const css_cs white = make(GMARK_CSS_SPACE_SRGB, 1, 1, 1);
+  expect_near(convert(white, GMARK_CSS_SPACE_REC2100_LINEAR), 1.0, 1.0, 1.0, 1e-6, "white in rec2100-linear");
+  expect_near(convert(white, GMARK_CSS_SPACE_REC2100_HLG), 0.75, 0.75, 0.75, 1e-6, "white in rec2100-hlg");
+  expect_near(convert(white, GMARK_CSS_SPACE_REC2100_PQ), 0.580689, 0.580689, 0.580689, 1e-5, "white in rec2100-pq");
+  const struct { GMARK_CSS_Color_Space space; double v[3]; } greens[] = {
+    {GMARK_CSS_SPACE_REC2100_HLG, {0.237692, 0.397205, 0.122886}},
+    {GMARK_CSS_SPACE_REC2100_LINEAR, {0.071054, 0.198454, 0.018996}},
+  };
+  for (const auto & g : greens) {
+    const css_cs s = convert(make(g.space, g.v[0], g.v[1], g.v[2]), GMARK_CSS_SPACE_SRGB);
+    expect_near(s, 0.0, 128.0 / 255.0, 0.0, 2e-3, gmark_css_color_space_name(g.space));
+  }
+  for (GMARK_CSS_Color_Space s : {GMARK_CSS_SPACE_REC2100_PQ, GMARK_CSS_SPACE_REC2100_HLG, GMARK_CSS_SPACE_REC2100_LINEAR}) {
+    const css_cs there = convert(make(s, 0.25, -0.5, 0.75), GMARK_CSS_SPACE_XYZ_D65);
+    expect_near(convert(there, s), 0.25, -0.5, 0.75, 1e-9, gmark_css_color_space_name(s));
+  }
+  expect_near(convert(make(GMARK_CSS_SPACE_REC2100_PQ, 0, 0, 0), GMARK_CSS_SPACE_SRGB), 0, 0, 0, 1e-12, "black");
+  /* Past the signal's range the curves are held at it, so no channel is infinite or a NaN. */
+  for (double v : {2.0, 1e300}) {
+    const css_cs pq = convert(make(GMARK_CSS_SPACE_REC2100_PQ, v, v, v), GMARK_CSS_SPACE_REC2100_LINEAR);
+    expect_near(pq, 10000.0 / 203.0, 10000.0 / 203.0, 10000.0 / 203.0, 1e-3, "pq past 1");
+    EXPECT_LT(convert(make(GMARK_CSS_SPACE_REC2100_HLG, v, v, v), GMARK_CSS_SPACE_REC2100_LINEAR).c[0], 4.0);
+  }
+}
+
 /* Color 4, 10.8: "Reference electro-optical transfer function from Rec. ITU-R BT.1886 Annex 1 ... defined over the extended range, not clamped": a pure power of 2.4. */
 TEST(CssColorSpace, Rec2020IsAPurePowerAndEveryRgbSpaceKeepsTheSignOfAChannel) {
   const css_cs lin = convert(make(GMARK_CSS_SPACE_REC2020, 0.5, -0.5, 1.0), GMARK_CSS_SPACE_XYZ_D65);

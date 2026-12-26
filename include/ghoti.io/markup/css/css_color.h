@@ -133,6 +133,9 @@ typedef enum {
   GMARK_CSS_SPACE_OKLCH,
   GMARK_CSS_SPACE_HSL,
   GMARK_CSS_SPACE_HWB,
+  GMARK_CSS_SPACE_REC2100_PQ,     ///< CSS Color HDR 1: BT.2020 primaries, the PQ curve; 1.0 linear is HDR reference white (203 cd/m^2).
+  GMARK_CSS_SPACE_REC2100_HLG,    ///< The same primaries, the HLG curve; reference white is the signal 0.75.
+  GMARK_CSS_SPACE_REC2100_LINEAR, ///< The same primaries, linear light relative to reference white.
   GMARK_CSS_SPACE_CUSTOM ///< A `--name` space: the name is in `GMARK_CSS_Color::name`.
 } GMARK_CSS_Color_Space;
 

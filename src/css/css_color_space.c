@@ -107,6 +107,46 @@ static double rec2020_encode(double v) {
   return sgn(v) * gmath_pow(absd(v), 1.0 / 2.4);
 }
 
+/* Color HDR 1, "rec2100-pq": the sample code's curves (SMPTE ST 2084 by BT.2100), with linear light relative to HDR reference white, 203 cd/m^2 of the
+   curve's 10,000. The signal's valid range is [0, 1]; past it the curve has a pole, so a magnitude above 1 is taken as 1. */
+#define PQ_M1 (2610.0 / 16384.0)
+#define PQ_M2 (2523.0 / 32.0)
+#define PQ_C1 (3424.0 / 4096.0)
+#define PQ_C2 (2413.0 / 128.0)
+#define PQ_C3 (2392.0 / 128.0)
+#define PQ_WHITE (203.0 / 10000.0)
+
+static double pq_decode(double v) {
+  const double p = gmath_pow(absd(v) < 1.0 ? absd(v) : 1.0, 1.0 / PQ_M2);
+  return sgn(v) * gmath_pow((p > PQ_C1 ? p - PQ_C1 : 0.0) / (PQ_C2 - PQ_C3 * p), 1.0 / PQ_M1) / PQ_WHITE;
+}
+
+static double pq_encode(double v) {
+  const double y = absd(v) * PQ_WHITE < 1.0 ? absd(v) * PQ_WHITE : 1.0;
+  const double p = gmath_pow(y, PQ_M1);
+  return y > 0.0 ? sgn(v) * gmath_pow((PQ_C1 + PQ_C2 * p) / (1.0 + PQ_C3 * p), PQ_M2) : 0.0;
+}
+
+/* Color HDR 1, "rec2100-hlg": the curve of BT.2390 as the sample code has it. "A value of 0.75 represents 'diffuse' or 'media' white", so linear light
+   is relative to what 0.75 decodes to. The signal's range is [0, 1], as PQ's. */
+#define HLG_A 0.17883277
+#define HLG_B 0.28466892
+#define HLG_C 0.55991073
+
+static double hlg_scene(double a) {
+  return a <= 0.5 ? a * a / 3.0 : (gmath_exp((a - HLG_C) / HLG_A) + HLG_B) / 12.0;
+}
+
+static double hlg_decode(double v) {
+  return sgn(v) * hlg_scene(absd(v) < 1.0 ? absd(v) : 1.0) / hlg_scene(0.75);
+}
+
+static double hlg_encode(double v) {
+  double e = absd(v) * hlg_scene(0.75);
+  e = e < hlg_scene(1.0) ? e : hlg_scene(1.0);
+  return sgn(v) * (e <= 1.0 / 12.0 ? gmath_sqrt(3.0 * e) : HLG_A * gmath_log(12.0 * e - HLG_B) + HLG_C);
+}
+
 /* ---- the space table ---------------------------------------------------------------------------------------- */
 
 int css_cs_hue_index(GMARK_CSS_Color_Space s) {
@@ -304,7 +344,9 @@ static void rgb_decode_all(GMARK_CSS_Color_Space s, const double in[3], double o
   case GMARK_CSS_SPACE_A98_RGB: f = a98_decode; break;
   case GMARK_CSS_SPACE_PROPHOTO_RGB: f = prophoto_decode; break;
   case GMARK_CSS_SPACE_REC2020: f = rec2020_decode; break;
-  case GMARK_CSS_SPACE_SRGB_LINEAR: case GMARK_CSS_SPACE_DISPLAY_P3_LINEAR: f = NULL; break;
+  case GMARK_CSS_SPACE_REC2100_PQ: f = pq_decode; break;
+  case GMARK_CSS_SPACE_REC2100_HLG: f = hlg_decode; break;
+  case GMARK_CSS_SPACE_SRGB_LINEAR: case GMARK_CSS_SPACE_DISPLAY_P3_LINEAR: case GMARK_CSS_SPACE_REC2100_LINEAR: f = NULL; break;
   default: break;
   }
   for (int i = 0; i < 3; i++) {
@@ -318,7 +360,9 @@ static void rgb_encode_all(GMARK_CSS_Color_Space s, const double in[3], double o
   case GMARK_CSS_SPACE_A98_RGB: f = a98_encode; break;
   case GMARK_CSS_SPACE_PROPHOTO_RGB: f = prophoto_encode; break;
   case GMARK_CSS_SPACE_REC2020: f = rec2020_encode; break;
-  case GMARK_CSS_SPACE_SRGB_LINEAR: case GMARK_CSS_SPACE_DISPLAY_P3_LINEAR: f = NULL; break;
+  case GMARK_CSS_SPACE_REC2100_PQ: f = pq_encode; break;
+  case GMARK_CSS_SPACE_REC2100_HLG: f = hlg_encode; break;
+  case GMARK_CSS_SPACE_SRGB_LINEAR: case GMARK_CSS_SPACE_DISPLAY_P3_LINEAR: case GMARK_CSS_SPACE_REC2100_LINEAR: f = NULL; break;
   default: break;
   }
   for (int i = 0; i < 3; i++) {
@@ -341,7 +385,7 @@ void css_cs_to_xyz65(GMARK_CSS_Color_Space from, const double in[3], double out[
     rgb_decode_all(from, in, v);
     mulv(css_cs_a98_rgb_to_xyz, v, out);
     return;
-  case GMARK_CSS_SPACE_REC2020:
+  case GMARK_CSS_SPACE_REC2020: case GMARK_CSS_SPACE_REC2100_PQ: case GMARK_CSS_SPACE_REC2100_HLG: case GMARK_CSS_SPACE_REC2100_LINEAR:
     rgb_decode_all(from, in, v);
     mulv(css_cs_rec2020_to_xyz, v, out);
     return;
@@ -401,7 +445,7 @@ void css_cs_from_xyz65(GMARK_CSS_Color_Space to, const double in[3], double out[
     mulv(css_cs_xyz_to_a98_rgb, in, v);
     rgb_encode_all(to, v, out);
     return;
-  case GMARK_CSS_SPACE_REC2020:
+  case GMARK_CSS_SPACE_REC2020: case GMARK_CSS_SPACE_REC2100_PQ: case GMARK_CSS_SPACE_REC2100_HLG: case GMARK_CSS_SPACE_REC2100_LINEAR:
     mulv(css_cs_xyz_to_rec2020, in, v);
     rgb_encode_all(to, v, out);
     return;
