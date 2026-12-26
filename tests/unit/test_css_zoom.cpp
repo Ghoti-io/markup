@@ -234,3 +234,10 @@ TEST(CssZoom, ZoomInterpolatesAsANumber) {
 }
 
 } // namespace
+
+TEST(CssZoom, AnOutlineOffsetOfInsetComputesToItself) {
+  // CSS UI 4: "this value must always compute to itself rather than to an absolute length".
+  EXPECT_EQ(last({"outline: solid 3px; outline-offset: inset"}, "outline-offset"), "inset");
+  EXPECT_EQ(last({"zoom: 2; outline-offset: inset"}, "outline-offset"), "inset");
+  EXPECT_EQ(last({"outline-offset: inset", "outline-offset: inherit"}, "outline-offset"), "inset");
+}
