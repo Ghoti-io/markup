@@ -276,6 +276,13 @@ TEST(CssomComputed, TheContentOfTheMarkerOfWhatIsNotAListItemComputesToNone) {
   }
 }
 
+/* CSS Text 4, 6.1 lists `keep-hangul` among the values of `word-break`; the pinned draft did not yet. */
+TEST(CssomComputed, WordBreakTakesKeepHangul) {
+  Cs m("<!DOCTYPE html><html><head><style>p { word-break: keep-hangul }</style></head><body><p id=a>x</p></body></html>");
+  Decl d = m.computed("#a");
+  EXPECT_EQ(get(d.d, "word-break"), "keep-hangul");
+}
+
 /* Pseudo-Elements 4, "Styling the ::first-line Pseudo-element": "The following CSS properties apply to a ::first-line pseudo-element: all font properties ... the 'color' and 'opacity'
    properties ... all background properties ... any typesetting properties that apply to inline elements ... all text decoration properties", and "User agents may apply other properties
    as well except for the following excluded properties: writing-mode, direction, text-orientation"; "Styling the First-Letter Pseudo-elements": "margin and padding properties" and "border
