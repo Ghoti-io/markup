@@ -31,3 +31,6 @@
 -webkit-box-pack	start | end | center | justify	start	no	discrete	specified keyword	-webkit-box and -webkit-inline-box containers	N/A	per grammar	compat (the pin lists the name alone); values as Chromium 156 and Firefox 158 take them (supplement)
 grid-lanes-direction	normal | [ row | column ] [ fill-reverse || track-reverse ]?	normal	no	discrete	specified keyword(s)	grid lanes containers	n/a	per grammar	not in the pin; as Chromium 159 takes it behind its grid lanes feature (supplement)
 grid-lanes-pack	normal | dense	normal	no	discrete	specified keyword	grid lanes containers	n/a	per grammar	not in the pin; as Chromium 159 takes it behind its grid lanes feature (supplement)
+#
+# `text-autospace-size`: CSS Text 4 added it after the pinned data was taken (csswg-drafts 8510). The row is the property table of the Editor's Draft of 2026-12-27 (drafts.csswg.org/css-text-4/#text-autospace-size-property).
+text-autospace-size	<number [0,∞]>	0.125	yes	by computed value type	the specified number	text	n/a	per grammar	css-text-4 (supplement)

@@ -32,13 +32,13 @@
 #include "../css_compute_tables.h"
 
 /* the names of the registry's generated properties, in order, hashed: css_compute_tables.h compares it with the registry's */
-const uint64_t gmark_css_tbl_compute_names_hash = 0xedc44b19d143741bULL;
+const uint64_t gmark_css_tbl_compute_names_hash = 0x7e0cff967b9c7b78ULL;
 
-const size_t gmark_css_tbl_compute_count = 827;
+const size_t gmark_css_tbl_compute_count = 828;
 
 /* one row for each property of the pin in the order of its ids: class, algorithm, shorthand kind, flags, position in the order of computation (0: none),
    and the initial value override (length, offset into the pool) */
-const css_tbl_compute gmark_css_tbl_compute[827] = {
+const css_tbl_compute gmark_css_tbl_compute[828] = {
   {6, 44, 0, 1, 0, 0, 0}, /* --* */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-content */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-items */
@@ -762,6 +762,7 @@ const css_tbl_compute gmark_css_tbl_compute[827] = {
   {3, 17, 0, 1, 0, 0, 0}, /* text-align-last */
   {1, 0, 0, 1, 0, 0, 0}, /* text-anchor */
   {1, 0, 0, 1, 0, 0, 0}, /* text-autospace */
+  {1, 0, 0, 1, 0, 0, 0}, /* text-autospace-size */
   {4, 0, 13, 0, 0, 0, 0}, /* text-box */
   {1, 0, 0, 1, 0, 0, 0}, /* text-box-edge */
   {1, 0, 0, 0, 0, 0, 0}, /* text-box-trim */
@@ -878,4 +879,4 @@ const size_t gmark_css_tbl_compute_pool_size = 28;
 
 /* the properties computed first, by property index + 1, in order */
 const size_t gmark_css_tbl_compute_order_count = 25;
-const uint32_t gmark_css_tbl_compute_order[25] = {823, 325, 748, 244, 363, 372, 387, 388, 376, 500, 369, 370, 456, 555, 590, 354, 28, 268, 278, 279, 628, 326, 786, 592, 591};
+const uint32_t gmark_css_tbl_compute_order[25] = {824, 325, 749, 244, 363, 372, 387, 388, 376, 500, 369, 370, 456, 555, 590, 354, 28, 268, 278, 279, 628, 326, 787, 592, 591};

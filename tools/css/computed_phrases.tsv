@@ -116,6 +116,7 @@ by-type	specified keyword, or computed <basic-shape> function
 identity	specified keyword, plus integer if digits
 identity	specified keywords or computed <percentage> value
 identity	specified number
+identity	the specified number
 identity	specified number, clamped to the range [0,1]
 identity	specified string or the keyword none
 identity	specified value

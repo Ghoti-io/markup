@@ -835,6 +835,7 @@ property	text-align-all	1	1	1	1
 property	text-align-last	1	1	1	1	
 property	text-anchor	1	1	1	0	
 property	text-autospace	1	1	1	1	
+property	text-autospace-size	1	1	1	0	
 property	text-box	1	1	1	0	
 property	text-box-edge	1	1	1	1	
 property	text-box-trim	1	1	1	1	

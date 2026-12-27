@@ -270,7 +270,7 @@ TEST(CssComputeClasses, EveryPropertyOfThePinIsClassifiedAndTheRequiredOnesAreNe
       EXPECT_TRUE(gmark_css_compute_required(R(), static_cast<GMARK_CSS_Property_Id>(id))) << info.name << " is inherited and not required";
     }
   }
-  EXPECT_EQ(n, 827u);
+  EXPECT_EQ(n, 828u);
   EXPECT_EQ(counts[GMARK_CSS_COMPUTE_CUSTOM], 1u);
   EXPECT_EQ(counts[GMARK_CSS_COMPUTE_ALIAS], 66u);
   EXPECT_GT(required, 200u);

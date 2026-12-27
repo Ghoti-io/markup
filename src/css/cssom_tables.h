@@ -40,8 +40,8 @@ typedef struct {
   const char * property;
 } cssom_idl_row;
 
-static const size_t cssom_idl_row_count = 1651;
-static const cssom_idl_row cssom_idl_rows[1651] = {
+static const size_t cssom_idl_row_count = 1653;
+static const cssom_idl_row cssom_idl_rows[1653] = {
   {"-webkit-align-content", "-webkit-align-content"},
   {"-webkit-align-items", "-webkit-align-items"},
   {"-webkit-align-self", "-webkit-align-self"},
@@ -1418,6 +1418,7 @@ static const cssom_idl_row cssom_idl_rows[1651] = {
   {"text-align-last", "text-align-last"},
   {"text-anchor", "text-anchor"},
   {"text-autospace", "text-autospace"},
+  {"text-autospace-size", "text-autospace-size"},
   {"text-box", "text-box"},
   {"text-box-edge", "text-box-edge"},
   {"text-box-trim", "text-box-trim"},
@@ -1460,6 +1461,7 @@ static const cssom_idl_row cssom_idl_rows[1651] = {
   {"textAlignLast", "text-align-last"},
   {"textAnchor", "text-anchor"},
   {"textAutospace", "text-autospace"},
+  {"textAutospaceSize", "text-autospace-size"},
   {"textBox", "text-box"},
   {"textBoxEdge", "text-box-edge"},
   {"textBoxTrim", "text-box-trim"},

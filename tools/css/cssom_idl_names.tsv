@@ -1378,6 +1378,7 @@ text-align-all	text-align-all	dashed
 text-align-last	text-align-last	dashed
 text-anchor	text-anchor	dashed
 text-autospace	text-autospace	dashed
+text-autospace-size	text-autospace-size	dashed
 text-box	text-box	dashed
 text-box-edge	text-box-edge	dashed
 text-box-trim	text-box-trim	dashed
@@ -1420,6 +1421,7 @@ textAlignAll	text-align-all	camel
 textAlignLast	text-align-last	camel
 textAnchor	text-anchor	camel
 textAutospace	text-autospace	camel
+textAutospaceSize	text-autospace-size	camel
 textBox	text-box	camel
 textBoxEdge	text-box-edge	camel
 textBoxTrim	text-box-trim	camel

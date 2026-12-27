@@ -55,7 +55,7 @@ std::string str(const char * s) {
 TEST(CssRegistryTables, ThePinIsNamedAndItsCountsAreTheMeasuredOnes) {
   EXPECT_EQ(std::string(gmark_css_registry_pin_commit()), "6ac6259c96b11e0aea5c34a16822eb06add278c9");
   // 892 property entries in 822 names (the pin, measured when it was chosen), and the four the supplement adds
-  EXPECT_EQ(gmark_css_registry_generated_property_count(), 827u) << "the pin's 822 names, the custom property pattern, -webkit-box-direction and the two of grid lanes (tools/css/supplement.tsv), and -webkit-clip-path (consolidate.tsv)";
+  EXPECT_EQ(gmark_css_registry_generated_property_count(), 828u) << "the pin's 822 names, the custom property pattern, -webkit-box-direction and the two of grid lanes and text-autospace-size (tools/css/supplement.tsv), and -webkit-clip-path (consolidate.tsv)";
   EXPECT_EQ(gmark_css_registry_at_rule_count(), 48u);
   EXPECT_EQ(gmark_css_registry_selector_count(), 159u);
   EXPECT_GT(gmark_css_registry_type_count(), 600u);
