@@ -103,7 +103,14 @@ GMARK_CSS_Media_Environment gmark_css_media_environment_default(const GMARK_CSS_
   e.horizontal_viewport_segments = 1;
   e.vertical_viewport_segments = 1;
   e.scripting = GMARK_CSS_MQ_SCRIPTING_ENABLED;
-  e.prefers_color_scheme = b.color_scheme == GMARK_CSS_SCHEME_DARK ? GMARK_CSS_MQ_SCHEME_DARK : GMARK_CSS_MQ_SCHEME_LIGHT;
+  /* Media Queries 5: the feature reflects the page color scheme (csswg-drafts 13377), so a page whose `color-scheme` meta names one scheme
+     has that one whatever the user prefers. A theme of forced colors keeps its own (Color Adjust 1, "Forced Colors Mode"). */
+  bool dark = b.color_scheme == GMARK_CSS_SCHEME_DARK;
+  if (b.forced_colors == GMARK_CSS_FORCED_COLORS_NONE &&
+      (b.page_color_schemes == GMARK_CSS_PAGE_SCHEMES_LIGHT || b.page_color_schemes == GMARK_CSS_PAGE_SCHEMES_DARK)) {
+    dark = b.page_color_schemes == GMARK_CSS_PAGE_SCHEMES_DARK;
+  }
+  e.prefers_color_scheme = dark ? GMARK_CSS_MQ_SCHEME_DARK : GMARK_CSS_MQ_SCHEME_LIGHT;
   for (int r = 0; r < CSS_MQF_COUNT; r++) {
     switch ((css_mq_feature_id)r) {
     /* What a plain screen cannot say without the caller: the window, a round display, a back button, blending. */

@@ -29,6 +29,8 @@
 
 #include <gtest/gtest.h>
 
+#include <ghoti.io/markup/css/css_media.h>
+
 #include "../css_compute_test_support.h"
 
 using namespace cmp;
@@ -187,4 +189,21 @@ TEST(CssUsedColorScheme, ARootThatSaysNothingTakesWhatThePageSupports) {
   EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT, L, "").scheme, L);
   EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_DARK, L, "color-scheme: light").scheme, L) << "the root's own support";
   EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_NONE, D, "").scheme, L);
+}
+
+TEST(CssUsedColorScheme, PrefersColorSchemeReflectsAPageOfOneScheme) {
+  struct Row { GMARK_CSS_Color_Scheme user; GMARK_CSS_Page_Color_Schemes page; GMARK_CSS_Mq_Scheme want; };
+  const Row rows[] = {
+    {GMARK_CSS_SCHEME_LIGHT, GMARK_CSS_PAGE_SCHEMES_NONE, GMARK_CSS_MQ_SCHEME_LIGHT},
+    {GMARK_CSS_SCHEME_LIGHT, GMARK_CSS_PAGE_SCHEMES_DARK, GMARK_CSS_MQ_SCHEME_DARK},
+    {GMARK_CSS_SCHEME_DARK, GMARK_CSS_PAGE_SCHEMES_LIGHT, GMARK_CSS_MQ_SCHEME_LIGHT},
+    {GMARK_CSS_SCHEME_DARK, GMARK_CSS_PAGE_SCHEMES_LIGHT_DARK, GMARK_CSS_MQ_SCHEME_DARK},
+    {GMARK_CSS_SCHEME_LIGHT, GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT, GMARK_CSS_MQ_SCHEME_LIGHT},
+  };
+  for (const Row & row : rows) {
+    GMARK_CSS_Environment env = gmark_css_environment_default();
+    env.color_scheme = row.user;
+    env.page_color_schemes = row.page;
+    EXPECT_EQ(gmark_css_media_environment_default(&env).prefers_color_scheme, row.want) << row.user << " " << row.page;
+  }
 }
