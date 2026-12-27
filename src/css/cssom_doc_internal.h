@@ -132,6 +132,8 @@ GMARK_CSS_Status css_index_counter_styles(css_core * core, uint32_t context, con
 void css_core_scoped_rules_free(css_core * core);
 
 /// As css_index_counter_styles(), for the font, color profile and page rules.
+/// `base` with the `@custom-media` definitions of the document's sheets, the caller's to free; NULL where no sheet has one.
+GMARK_CSS_Status css_index_custom_conditions(css_core * core, const GMARK_CSS_Conditions * base, GMARK_CSS_Conditions ** out);
 GMARK_CSS_Status css_index_resources(css_core * core, uint32_t context, const GMARK_CSS_Atrule_Set ** set, uint64_t * version);
 
 /// The `@keyframes` of a document, a set for each tree scope that has any (cssom_index.c): whether there are any, a set to start the lookup of the tree scope `context` from (the tree scope's own, else the

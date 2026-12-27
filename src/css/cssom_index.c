@@ -271,7 +271,7 @@ static GMARK_CSS_Status compute_stamp(css_core * core, uint64_t * stamp) {
 /* ---- the build -------------------------------------------------------------------------------------------------------------------------------- */
 
 /// Whether the sheet's own state lets it take part: not disabled, and its media query list true for the conditions.
-static GMARK_CSS_Status takes_part(css_core * core, const css_sheet * sheet, bool * yes) {
+static GMARK_CSS_Status takes_part_in(css_core * core, const css_sheet * sheet, const GMARK_CSS_Conditions * conditions, bool * yes) {
   *yes = false;
   if (sheet->disabled) {
     return GMARK_CSS_OK;
@@ -288,8 +288,23 @@ static GMARK_CSS_Status takes_part(css_core * core, const css_sheet * sheet, boo
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  st = gmark_css_conditions_matches_list(core->conditions, list, NULL, yes);
+  st = gmark_css_conditions_matches_list(conditions, list, NULL, yes);
   gmark_css_media_list_free(list);
+  return st;
+}
+
+/// Whether the sheet's own media let it take part: a custom media one of them names is the sheets' (Media Queries 5, "Custom Media Queries").
+static GMARK_CSS_Status takes_part(css_core * core, const css_sheet * sheet, bool * yes) {
+  GMARK_CSS_Conditions * custom = NULL;
+  if (sheet->media_text && strstr(sheet->media_text, "--")) {
+    const GMARK_CSS_Status st = css_index_custom_conditions(core, core->conditions, &custom);
+    if (st != GMARK_CSS_OK) {
+      *yes = false;
+      return st;
+    }
+  }
+  const GMARK_CSS_Status st = takes_part_in(core, sheet, custom ? custom : core->conditions, yes);
+  gmark_css_conditions_free(custom);
   return st;
 }
 
@@ -403,13 +418,14 @@ static GMARK_CSS_Status custom_media_live_fn(css_core * core, void * user, css_s
   (void)scope;
   (void)implicit_root;
   bool yes = false;
-  const GMARK_CSS_Status st = takes_part(core, sheet, &yes);
+  /* (A sheet that defines them is asked of the document's conditions, which hold none of them.) */
+  const GMARK_CSS_Status st = takes_part_in(core, sheet, core->conditions, &yes);
   return st != GMARK_CSS_OK || !yes ? st : css_sheet_collect_custom_media(core, sheet, (GMARK_CSS_Atrule_Set **)user);
 }
 
 /// The conditions the rules of the sheets are evaluated with where they define custom media (Media Queries 5, "Custom Media Queries": of a name defined twice the last wins): the document's,
 /// with those definitions. NULL where no sheet has one. The `@media` rules around a definition, and a sheet's own media, are asked of the document's conditions.
-static GMARK_CSS_Status custom_media_conditions(css_core * core, GMARK_CSS_Conditions ** out) {
+GMARK_CSS_Status css_index_custom_conditions(css_core * core, const GMARK_CSS_Conditions * base, GMARK_CSS_Conditions ** out) {
   *out = NULL;
   GMARK_CSS_Atrule_Set * set = NULL;
   GMARK_CSS_Status st = walk_registered(core, custom_media_registered_fn, &set);
@@ -427,7 +443,7 @@ static GMARK_CSS_Status custom_media_conditions(css_core * core, GMARK_CSS_Condi
       st = gmark_css_condition_defs_add_custom_media_text(defs, prelude, length, NULL, NULL);
     }
   }
-  if (st == GMARK_CSS_OK && defs && !(*out = css_conditions_with_defs(core->conditions, defs))) {
+  if (st == GMARK_CSS_OK && defs && !(*out = css_conditions_with_defs(base, defs))) {
     st = GMARK_CSS_E_OOM;
   }
   gmark_css_condition_defs_free(defs);
@@ -441,7 +457,7 @@ static GMARK_CSS_Status build(css_core * core, GMARK_CSS_Rule_Index ** out) {
   io.html_document = core->has_match && core->match.html_document;
   io.quirks = core->has_match ? core->match.quirks : core->config.quirks;
   GMARK_CSS_Conditions * custom = NULL;
-  GMARK_CSS_Status st = custom_media_conditions(core, &custom);
+  GMARK_CSS_Status st = css_index_custom_conditions(core, core->conditions, &custom);
   if (st != GMARK_CSS_OK) {
     return st;
   }

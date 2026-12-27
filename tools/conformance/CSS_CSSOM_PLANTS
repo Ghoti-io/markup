@@ -199,7 +199,7 @@ unregistering-a-sheet-leaves-the-index-as-it-was	cssom_index.c	  core->nregs--;\
 registering-a-sheet-twice	cssom_index.c	    if (core->regs[i].sheet == sheet) {\n      return GMARK_CSS_E_INVALID_STATE;	    if (0) {\n      return GMARK_CSS_E_INVALID_STATE;	document
 registering-an-author-sheet	cssom_index.c	(origin != GMARK_CSS_ORIGIN_USER_AGENT && origin != GMARK_CSS_ORIGIN_USER)	0	document
 index-counts-no-build	cssom_index.c	  core->counters.index_builds++;		documentcost
-matches-is-never-cached	cssom_mql.c	  if (!m->has_answer || m->epoch != core->conditions_epoch) {	  if (1) {	mediaquery,documentoom
+matches-is-never-cached	cssom_mql.c	  if (!m->has_answer || m->epoch != core->conditions_epoch || asks_custom(m)) {	  if (1) {	mediaquery,documentoom
 environment-change-keeps-the-epoch	cssom_mql.c	  core->conditions_epoch++;		mediaquery,document
 report-calls-lists-that-did-not-change	cssom_mql.c	    const bool differs = m->has_answer ? m->matches != answers[i] : false;	    const bool differs = true;	mediaquery,wptdocument
 report-evaluates-identical-queries-again	cssom_mql.c	      if (seen->text_length == m->text_length && memcmp(seen->text, m->text, m->text_length) == 0) {	      if (0) {	mediaquery,documentcost

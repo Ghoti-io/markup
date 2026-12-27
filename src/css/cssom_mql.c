@@ -175,9 +175,21 @@ GMARK_CSS_Status gmark_cssom_media_query_list_media(const GMARK_CSSOM_Media_Quer
   return GMARK_CSS_OK;
 }
 
+/// Whether the list names a custom media, whose definitions change with the sheets.
+static bool asks_custom(const css_mql * m) {
+  return m->text && strstr(m->text, "(--");
+}
+
 /// Evaluate the list for `conditions` and count it.
-static GMARK_CSS_Status evaluate(css_core * core, const GMARK_CSS_Conditions * conditions, const GMARK_CSS_Media_List * list, bool * matches) {
-  const GMARK_CSS_Status st = gmark_css_conditions_matches_list(conditions, list, NULL, matches);
+static GMARK_CSS_Status evaluate(css_core * core, const GMARK_CSS_Conditions * conditions, const css_mql * m, bool * matches) {
+  /* A list that names a custom media asks the definitions of the document's sheets, as they are now. */
+  GMARK_CSS_Conditions * custom = NULL;
+  GMARK_CSS_Status st = asks_custom(m) ? css_index_custom_conditions(core, conditions, &custom) : GMARK_CSS_OK;
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  st = gmark_css_conditions_matches_list(custom ? custom : conditions, m->list, NULL, matches);
+  gmark_css_conditions_free(custom);
   if (st == GMARK_CSS_OK) {
     core->counters.mql_evaluations++;
   }
@@ -187,9 +199,9 @@ static GMARK_CSS_Status evaluate(css_core * core, const GMARK_CSS_Conditions * c
 /// The answer for the conditions the document has now: the cached one when it is for them.
 static GMARK_CSS_Status current(css_mql * m, bool * matches) {
   css_core * core = m->obj.core;
-  if (!m->has_answer || m->epoch != core->conditions_epoch) {
+  if (!m->has_answer || m->epoch != core->conditions_epoch || asks_custom(m)) {
     bool now = false;
-    const GMARK_CSS_Status st = evaluate(core, core->conditions, m->list, &now);
+    const GMARK_CSS_Status st = evaluate(core, core->conditions, m, &now);
     if (st != GMARK_CSS_OK) {
       return st;
     }
@@ -347,7 +359,7 @@ GMARK_CSS_Status gmark_cssom_document_set_conditions(GMARK_CSSOM_Document * docu
       at = (at + 1) & mask;
     }
     if (!found) {
-      st = evaluate(core, conditions, m->list, &answers[i]);
+      st = evaluate(core, conditions, m, &answers[i]);
       if (st == GMARK_CSS_OK) {
         table[at] = i + 1;
       }

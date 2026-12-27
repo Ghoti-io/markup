@@ -3367,3 +3367,20 @@ TEST(CssomComputed, AMediaRuleAsksTheCustomMediaOfTheSheets) {
   EXPECT_EQ(get(a.d, "top"), "1px");
   EXPECT_EQ(get(a.d, "left"), "auto");
 }
+
+// The definitions are the document's: matchMedia() and a sheet's own `media` ask them too.
+TEST(CssomComputed, MatchMediaAndASheetsMediaAskTheCustomMedia) {
+  Cs m("<!DOCTYPE html><html><head><style>@custom-media --wide (width > 0px); @custom-media --narrow false;</style>"
+       "<style media='(--wide)'>#a { top: 1px }</style><style media='(--narrow)'>#a { left: 1px }</style></head><body><p id=a>x</p></body></html>");
+  Decl a = m.computed("#a");
+  EXPECT_EQ(get(a.d, "top"), "1px");
+  EXPECT_EQ(get(a.d, "left"), "auto");
+  for (const auto & [query, want] : {std::pair<const char *, bool>{"(--wide)", true}, {"(--narrow)", false}, {"not (--narrow)", true}, {"(--undefined)", false}}) {
+    GMARK_CSSOM_Media_Query_List * list = nullptr;
+    ASSERT_EQ(gmark_cssom_match_media(m.d(), query, strlen(query), &list), GMARK_CSS_OK);
+    bool matches = !want;
+    EXPECT_EQ(gmark_cssom_media_query_list_matches(list, &matches), GMARK_CSS_OK);
+    EXPECT_EQ(matches, want) << query;
+    gmark_cssom_media_query_list_release(list);
+  }
+}
