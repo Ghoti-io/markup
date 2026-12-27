@@ -3569,7 +3569,8 @@ static bool color_rgb_text(css_sub * sub, const GMARK_CSS_Value * v, dbuf * out)
     /* "the computed value of currentcolor is the element's color" */
     bool cycle = false;
     const GMARK_CSS_Property_Id id = sub->cc->pid[CSS_P_COLOR];
-    if (!id || !sub->st->style || css_st_ensure(sub->st, id, &cycle) != GMARK_CSS_OK || cycle) {
+    /* (A registered initial value is computed once, for no element: the keyword stays for each to resolve.) */
+    if (!id || !sub->st->style || sub->st->probing || css_st_ensure(sub->st, id, &cycle) != GMARK_CSS_OK || cycle) {
       return false;
     }
     const GMARK_CSS_Value * own = css_computed_used_color_root(sub->st->style);

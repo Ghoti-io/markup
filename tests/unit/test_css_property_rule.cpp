@@ -728,6 +728,25 @@ TEST(CssPropertyRule, ATypedPropertyWithNoInitialValueIsTheGuaranteedInvalidValu
   EXPECT_EQ(typed("<length>", nullptr, "", true, "--x: 3px"), "3px") << "inherits";
 }
 
+// A registered initial value is computed once, for no element: `currentcolor` there is left for each element to resolve, also where
+// the environment gives `color`'s initial CanvasText a palette color.
+TEST(CssPropertyRule, ARegisteredInitialValueOfCurrentcolorIsEachElements) {
+  World w;
+  w.env.system_color_palette = true;
+  Reg r;
+  r.name = "--x";
+  r.syntax = "<color>";
+  r.initial = "currentcolor";
+  r.has_initial = true;
+  r.inherits = false;
+  ASSERT_EQ(w.build({r}), GMARK_CSS_OK);
+  Computed p, c;
+  compute(w, p, "color: green");
+  compute(w, c, "background-color: var(--x)", &p);
+  ASSERT_EQ(c.status, GMARK_CSS_OK);
+  EXPECT_EQ(c.value(w.registry.r, "background-color"), "currentcolor");
+}
+
 TEST(CssPropertyRule, ARegisteredColorIsAColor) {
   EXPECT_EQ(typed("<color>", "black", "--x: red", false), "rgb(255, 0, 0)") << "a computed color is an sRGB color written as rgb()";
   EXPECT_EQ(typed("<color>", "black", "--x: #badbee33", false), "rgba(186, 219, 238, 0.2)");
