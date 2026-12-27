@@ -553,6 +553,40 @@ static bool fn_matrix(const tfn * f, mat * out) {
   return true;
 }
 
+/// Whether a translate function has an argument that is no number of pixels, one that needs the used size of the box.
+static bool needs_box(const tfn * f) {
+  double px = 0.0;
+  for (size_t i = 0; i < f->f.arg_count; i++) {
+    if (!px_of(&f->f.args[i], &px)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// A matrix that only translates, as the translate function it is: what a translate function with a percentage is combined with, which has no matrix here. A translation combines the same either way.
+static void translation_of(tfn * f) {
+  mat m;
+  if ((f->f.op != GMARK_CSS_TRANSFORM_MATRIX && f->f.op != GMARK_CSS_TRANSFORM_MATRIX_3D) || !fn_matrix(f, &m)) {
+    return;
+  }
+  for (int i = 0; i < 16; i++) {
+    if ((i < 12 || i == 15) && m.m[i] != (i % 5 == 0 ? 1.0 : 0.0)) {
+      return;
+    }
+  }
+  tfn r;
+  memset(&r, 0, sizeof r);
+  r.f.op = m.m[14] == 0.0 ? GMARK_CSS_TRANSFORM_TRANSLATE : GMARK_CSS_TRANSFORM_TRANSLATE_3D;
+  r.f.arg_count = m.m[14] == 0.0 ? 2 : 3;
+  for (size_t i = 0; i < r.f.arg_count; i++) {
+    r.f.args[i].kind = GMARK_CSS_TARG_LENGTH;
+    r.f.args[i].unit = GMARK_CSS_UNIT_PX;
+    r.f.args[i].value = m.m[12 + i];
+  }
+  *f = r;
+}
+
 /// The product of the functions from `from` to the end: the matrix a list's remainder stands for.
 static bool list_matrix(const tlist * l, size_t from, mat * out) {
   mat acc = mat_identity();
@@ -1666,6 +1700,12 @@ GMARK_CSS_Status css_interp_transform(const GMARK_Allocator * alloc, css_blend_o
       put(&c, " ");
     }
     bool ok = true;
+    if (is_translate_family(la.v[i].f.op) && needs_box(&la.v[i])) {
+      translation_of(&lb.v[i]);
+    }
+    else if (is_translate_family(lb.v[i].f.op) && needs_box(&lb.v[i])) {
+      translation_of(&la.v[i]);
+    }
     if (combine_pair(&c, &la.v[i], &lb.v[i], &ok)) {
       failed = !ok;
       continue;

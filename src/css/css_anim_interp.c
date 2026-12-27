@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include <ghoti.io/math/basic.h>
+#include <ghoti.io/math/decimal.h>
 #include <ghoti.io/math/elementary.h>
 
 #include "css_anim_internal.h"
@@ -115,6 +116,66 @@ static double ratio_value(const GMARK_CSS_Value * v) {
   return r > 0.0 && r < 1e300 ? r : 0.0;
 }
 
+/* ---- the data of path() -------------------------------------------------------------------------------------------------------------------------- */
+
+/* CSS Shapes 1, "Interpolating the shape() Function": path() values interpolate where they have the same commands in order ("the same command keyword, and use the same <by-to> keyword",
+   which is the letter and its case), each number between its two; an arc whose flags differ is cw and large between the ends. A computed path() is normalized: command letters and
+   numbers, one space apart. */
+
+typedef struct {
+  const char * p, * end;
+  char command;
+  unsigned arg;      ///< The index of the next number after the command.
+  double number;
+} path_reader;
+
+typedef enum { PATH_END, PATH_COMMAND, PATH_NUMBER, PATH_BAD } path_token;
+
+static path_reader path_open(const GMARK_CSS_String * s) {
+  path_reader r = {s->data, s->data + s->length, 0, 0, 0.0};
+  return r;
+}
+
+static path_token path_next(path_reader * r) {
+  while (r->p < r->end && (*r->p == ' ' || *r->p == '"')) {
+    r->p++;
+  }
+  if (r->p >= r->end) {
+    return PATH_END;
+  }
+  if ((*r->p >= 'a' && *r->p <= 'z') || (*r->p >= 'A' && *r->p <= 'Z')) {
+    r->command = *r->p++;
+    r->arg = 0;
+    return PATH_COMMAND;
+  }
+  size_t used = 0;
+  if (gmath_decimal_parse(r->p, (size_t)(r->end - r->p), &r->number, &used, NULL) != GMATH_OK) {
+    return PATH_BAD;
+  }
+  r->p += used;
+  r->arg++;
+  return PATH_NUMBER;
+}
+
+static bool path_compat(const GMARK_CSS_String * a, const GMARK_CSS_String * b) {
+  path_reader x = path_open(a), y = path_open(b);
+  for (;;) {
+    const path_token t = path_next(&x);
+    if (t == PATH_BAD || path_next(&y) != t || (t == PATH_COMMAND && x.command != y.command)) {
+      return false;
+    }
+    if (t == PATH_END) {
+      return true;
+    }
+  }
+}
+
+/// A function `path()` with its data as the last of its arguments, the others (a fill rule) as `compat` reads them.
+static bool is_path(const GMARK_CSS_Value * f) {
+  return f->kind == GMARK_CSS_VAL_FUNCTION && f->child_count > 0 && f->text.length == 4 && memcmp(f->text.data, "path", 4) == 0 &&
+      f->children[f->child_count - 1].kind == GMARK_CSS_VAL_STRING;
+}
+
 static bool compat(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, int depth, css_blend_op op) {
   if (depth > MAX_DEPTH) {
     return false;
@@ -174,6 +235,9 @@ static bool compat(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, int dep
         return false;
       }
       for (size_t i = 0; i < a->child_count; i++) {
+        if (is_path(a) && is_path(b) && i + 1 == a->child_count) {
+          return path_compat(&a->children[i].text, &b->children[i].text);
+        }
         if (!compat(&a->children[i], &b->children[i], depth + 1, op)) {
           return false;
         }
@@ -498,6 +562,39 @@ static void clamp_radii(GMARK_CSS_Value * f) {
   clamp_walk(f, circular, rounded, &in_radii);
 }
 
+/// The string of the two path() data that path_compat() said match.
+static const GMARK_CSS_Value * path_blend(bctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  /* a number is written in at most 40 bytes, and takes at least one of the data it is read from and a space */
+  const size_t cap = (a->text.length + b->text.length + 1) * 42;
+  char * out = gmark_allocator_malloc(&c->vb.alloc, cap);
+  GMARK_CSS_Value * v = out ? css_vb_value(&c->vb) : NULL;
+  if (!v) {
+    gmark_allocator_free(&c->vb.alloc, out);
+    css_vb_fail(&c->vb, GMARK_CSS_E_OOM);
+    return NULL;
+  }
+  path_reader x = path_open(&a->text), y = path_open(&b->text);
+  size_t n = 0;
+  for (path_token t; (t = path_next(&x)) != PATH_END && path_next(&y) == t && n + 42 <= cap;) {
+    if (n) {
+      out[n++] = ' ';
+    }
+    if (t == PATH_COMMAND) {
+      out[n++] = x.command;
+      continue;
+    }
+    const bool flag = (x.command == 'a' || x.command == 'A') && ((x.arg - 1) % 7 == 3 || (x.arg - 1) % 7 == 4);
+    const double r = !flag ? comb(c, x.number, y.number)
+        : x.number == y.number || c->p <= 0.0 ? x.number : (c->p >= 1.0 ? y.number : 1.0);
+    n += num_text(out + n, cap - n, r);
+  }
+  *v = *a;
+  v->text.data = css_vb_str(&c->vb, out, n);
+  v->text.length = n;
+  gmark_allocator_free(&c->vb.alloc, out);
+  return v->text.data ? v : NULL;
+}
+
 static const GMARK_CSS_Value * blend(bctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
   if (c->vb.status != GMARK_CSS_OK) {
     return NULL;
@@ -562,7 +659,7 @@ static const GMARK_CSS_Value * blend(bctx * c, const GMARK_CSS_Value * a, const 
         return NULL;
       }
       for (size_t i = 0; i < a->child_count; i++) {
-        const GMARK_CSS_Value * k = blend(c, &a->children[i], &b->children[i]);
+        const GMARK_CSS_Value * k = is_path(a) && i + 1 == a->child_count ? path_blend(c, &a->children[i], &b->children[i]) : blend(c, &a->children[i], &b->children[i]);
         if (!k) {
           return NULL;
         }
