@@ -74,8 +74,8 @@ extern "C" {
  * sheet has a rule the other contradicts, so the order of the two registrations does not matter. The documentation (documentation/formats/css-html-ua-sheet.md) lists every
  * place of the drafts that speaks of a user-agent sheet and what became of it.
  *
- * Two rules depart from CSS Ruby 1's Appendix A.1, as browsers do: `rt` has `text-indent: 0`, so that the indent of what holds a ruby does not move its annotations,
- * and neither `rt` nor `rtc` has `text-justify: ruby`, which takes away the justification opportunities at spaces.
+ * `rt` and `rtc` have `text-indent: 0`, so that the indent of what holds a ruby does not move its annotations. One rule departs from CSS Ruby 1's Appendix A.1, as browsers
+ * do: neither `rt` nor `rtc` has `text-justify: ruby`, which takes away the justification opportunities at spaces.
  *
  * ## Rules the Standard states in prose
  *

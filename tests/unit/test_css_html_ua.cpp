@@ -691,7 +691,8 @@ TEST(CssHtmlUa, TheSheetOfTheCssModulesRendersRubyMarkupAsRubyLayout) {
     EXPECT_EQ(m.value(id, "text-wrap-mode"), "nowrap") << id;
     EXPECT_EQ(m.value(id, "font-size"), "10px") << id << ": half, once";
   }
-  EXPECT_EQ(m.value("#rt", "text-indent"), "0px") << "what holds the ruby does not indent its annotations, as browsers";
+  EXPECT_EQ(m.value("#rt", "text-indent"), "0px") << "what holds the ruby does not indent its annotations (csswg-drafts 14144)";
+  EXPECT_EQ(m.value("#rtc", "text-indent"), "0px");
   GMARK_CSS_Computed_Style * style = nullptr;
   ASSERT_EQ(gmark_cssom_document_computed_style(m.d(), m.handle("#rt"), nullptr, 0, &style), GMARK_CSS_OK);
   const GMARK_CSS_Value * lh = gmark_css_computed_root(style, gmark_css_registry_find_property(R(), "line-height", 11));

@@ -181,7 +181,7 @@ this sheet's rule for the five ruby elements, which therefore compute `isolate` 
 a sample for authors and is not in the sheet. The `display`, inlinification and isolation that follow from these values are computed whether or not a sheet is registered
 (\ref format_css_computed "Computed values").
 
-Two things depart from the appendix, as both browsers do. `rt` has `text-indent: 0`: an annotation is a line of its own, and the indent of the block that holds the ruby is not its. `rt` and `rtc`
+`rt` and `rtc` have `text-indent: 0`: an annotation is a line of its own, and the indent of the block that holds the ruby is not its (resolved by the CSS Working Group after the draft, [issue 14144](https://github.com/w3c/csswg-drafts/issues/14144)). One thing departs from the appendix, as both browsers do. `rt` and `rtc`
 do not have `text-justify: ruby`: under it spaces are no justification opportunities (CSS Text 4), and both browsers spread a Latin annotation at its spaces.
 
 Firefox 158 gives these values (and makes a zh-TW `rt` inside an `rtc` smaller again, which the draft does not); Chromium 156 has the font size of `rt` alone.

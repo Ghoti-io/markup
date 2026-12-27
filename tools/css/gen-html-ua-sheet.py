@@ -109,9 +109,9 @@ REWRITES = {
         ("ruby { display: ruby; }", "html|ruby { display: ruby; }"),
         ("rp   { display: none; }", "html|rp   { display: none; }"),
         ("rbc  { display: ruby-base-container; }", "html|rbc  { display: ruby-base-container; }"),
-        ("rtc  { display: ruby-text-container; }", "html|rtc  { display: ruby-text-container; }"),
+        ("rtc  { display: ruby-text-container; }", "html|rtc  { display: ruby-text-container; text-indent: 0; }"),
         ("rb   { display: ruby-base; white-space: nowrap; }", "html|rb   { display: ruby-base; white-space: nowrap; }"),
-        # Two departures from the draft's block, as both browsers have it: no `text-indent` of what holds a ruby reaches an annotation, and `text-justify: ruby`, which
+        # The indent of what holds a ruby reaches no annotation (csswg-drafts issue 14144, resolved after the draft), and one departure: `text-justify: ruby`, which
         # turns justification off at spaces, is not there (both spread a Latin annotation at its spaces)
         ("rt   { display: ruby-text; }", "html|rt   { display: ruby-text; text-indent: 0; }"),
         ("\ttext-justify: ruby;             /* See [[CSS-TEXT-4]] */\n", ""),
