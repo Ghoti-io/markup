@@ -165,3 +165,26 @@ TEST(CssUsedColorScheme, ANullArgumentIsInvalid) {
   EXPECT_EQ(gmark_css_computed_page_color_scheme(nullptr, &u), GMARK_CSS_E_INVALID);
   EXPECT_EQ(gmark_css_computed_page_color_scheme(s.s, nullptr), GMARK_CSS_E_INVALID);
 }
+
+/* "page's supported color schemes": a root whose `color-scheme` is `normal` takes what the page says outside its sheets (GMARK_CSS_Environment::page_color_schemes). */
+TEST(CssUsedColorScheme, ARootThatSaysNothingTakesWhatThePageSupports) {
+  auto used = [](GMARK_CSS_Page_Color_Schemes schemes, GMARK_CSS_Color_Scheme preference, const char * root_decl) {
+    GMARK_CSS_Environment env = gmark_css_environment_default();
+    env.color_scheme = preference;
+    env.page_color_schemes = schemes;
+    Context ctx(R(), &env);
+    Block rb(R(), root_decl);
+    Style root;
+    root.compute(ctx, &rb);
+    GMARK_CSS_Used_Color_Scheme u{};
+    EXPECT_EQ(gmark_css_computed_used_color_scheme(root.s, &u), GMARK_CSS_OK);
+    return u;
+  };
+  EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_DARK, L, "").scheme, D);
+  EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_DARK, L, "color-scheme: normal").scheme, D);
+  EXPECT_FALSE(used(GMARK_CSS_PAGE_SCHEMES_DARK, L, "").defaulted);
+  EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_LIGHT_DARK, D, "").scheme, D);
+  EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT, L, "").scheme, L);
+  EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_DARK, L, "color-scheme: light").scheme, L) << "the root's own support";
+  EXPECT_EQ(used(GMARK_CSS_PAGE_SCHEMES_NONE, D, "").scheme, L);
+}

@@ -473,6 +473,16 @@ typedef enum {
   GMARK_CSS_SCHEME_DARK       ///< `dark`
 } GMARK_CSS_Color_Scheme;
 
+/** @brief The color schemes a page says it supports outside its style sheets: HTML's `<meta name="color-scheme">`, which the root's `color-scheme: normal` takes (CSS Color
+ *  Adjust 1, "page's supported color schemes"). gmark_css_markup_page_color_schemes() reads it from a document. */
+typedef enum {
+  GMARK_CSS_PAGE_SCHEMES_NONE = 0,   ///< None said, or `normal`.
+  GMARK_CSS_PAGE_SCHEMES_LIGHT,      ///< `light`
+  GMARK_CSS_PAGE_SCHEMES_DARK,       ///< `dark`
+  GMARK_CSS_PAGE_SCHEMES_LIGHT_DARK, ///< Both, `light` first.
+  GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT  ///< Both, `dark` first.
+} GMARK_CSS_Page_Color_Schemes;
+
 /** @brief A size in CSS pixels. */
 typedef struct {
   double width;  ///< Horizontal extent, positive and finite.
@@ -738,6 +748,9 @@ typedef struct {
   /** Whether the user agent is in forced colors mode, and with whose palette (GMARK_CSS_Forced_Colors). Default GMARK_CSS_FORCED_COLORS_NONE. Changes the computed values of an element whose `forced-color-adjust` is
    *  `auto` (css_forced_colors.h lists them), the system colors of a theme, and the scheme preference of a theme (`color_scheme` is then ignored). Appended after the fields above. */
   GMARK_CSS_Forced_Colors forced_colors;
+  /** What the page supports when the root's `color-scheme` is `normal` and no GMARK_CSS_Compute_Options::root_scheme is given. Default GMARK_CSS_PAGE_SCHEMES_NONE (light). Appended
+   *  after the fields above. */
+  GMARK_CSS_Page_Color_Schemes page_color_schemes;
 } GMARK_CSS_Environment;
 
 /** The size of GMARK_CSS_Environment through its `resolve_url` field, which is the one a caller who sets that field has. */

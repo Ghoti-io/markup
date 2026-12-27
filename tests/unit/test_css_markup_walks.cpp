@@ -546,3 +546,33 @@ TEST(CssMarkupWalks, AFailedAllocationCostsTimeAndNotTheAnswer) {
 }
 
 }  // namespace
+
+/* HTML, `meta name=color-scheme`: the first element in tree order whose `content` parses as a `color-scheme` value. */
+TEST(CssMarkupPageColorSchemes, TheFirstMetaThatParsesIsWhatThePageSupports) {
+  const struct {
+    const char * content;
+    GMARK_CSS_Page_Color_Schemes want;
+  } rows[] = {
+      {"dark", GMARK_CSS_PAGE_SCHEMES_DARK}, {"LIGHT", GMARK_CSS_PAGE_SCHEMES_LIGHT}, {"light dark", GMARK_CSS_PAGE_SCHEMES_LIGHT_DARK},
+      {" dark\tlight ", GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT}, {"only dark", GMARK_CSS_PAGE_SCHEMES_DARK}, {"dark only", GMARK_CSS_PAGE_SCHEMES_DARK},
+      {"sepia dark", GMARK_CSS_PAGE_SCHEMES_DARK}, {"normal", GMARK_CSS_PAGE_SCHEMES_NONE},
+      /* these do not parse: the meta after them decides */
+      {"", GMARK_CSS_PAGE_SCHEMES_LIGHT}, {"only", GMARK_CSS_PAGE_SCHEMES_LIGHT}, {"dark, light", GMARK_CSS_PAGE_SCHEMES_LIGHT},
+      {"normal dark", GMARK_CSS_PAGE_SCHEMES_LIGHT}, {"dark only light", GMARK_CSS_PAGE_SCHEMES_LIGHT}, {"inherit", GMARK_CSS_PAGE_SCHEMES_LIGHT},
+  };
+  for (const auto & row : rows) {
+    Doc doc;
+    for (const char * content : {row.content, "light"}) {
+      Node * m = doc.make("meta");
+      doc.set(m, "name", "Color-Scheme");
+      doc.set(m, "content", content);
+      EXPECT_EQ(gmark_tree_append_child(doc.body, m), GMARK_TREE_OK);
+    }
+    Adapter a(doc);
+    EXPECT_EQ(gmark_css_markup_page_color_schemes(a.a), row.want) << '"' << row.content << '"';
+  }
+  Doc bare;
+  Adapter a(bare);
+  EXPECT_EQ(gmark_css_markup_page_color_schemes(a.a), GMARK_CSS_PAGE_SCHEMES_NONE);
+  EXPECT_EQ(gmark_css_markup_page_color_schemes(nullptr), GMARK_CSS_PAGE_SCHEMES_NONE);
+}

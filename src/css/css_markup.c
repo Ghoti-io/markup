@@ -1516,6 +1516,94 @@ GMARK_CSS_Rule_Index_Options gmark_css_markup_rule_index_options(const GMARK_CSS
   return o;
 }
 
+/* one identifier of a `content`: ASCII letters, digits, `-`, `_` and bytes above ASCII, not starting a number */
+static bool scheme_ident(const char * s, size_t n) {
+  for (size_t i = 0; i < n; i++) {
+    const unsigned char c = (unsigned char)s[i];
+    if (!(c >= 0x80 || c == '-' || c == '_' || (c >= '0' && c <= '9') || (css_sel_lower(c) >= 'a' && css_sel_lower(c) <= 'z'))) {
+      return false;
+    }
+  }
+  return n && !(s[0] >= '0' && s[0] <= '9') && !(s[0] == '-' && (n == 1 || (s[1] >= '0' && s[1] <= '9')));
+}
+
+static bool word_eq(const char * s, size_t n, const char * word) {
+  if (n != strlen(word)) {
+    return false;
+  }
+  for (size_t i = 0; i < n; i++) {
+    if (css_sel_lower((unsigned char)s[i]) != (unsigned char)word[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* `normal | [ light | dark | <custom-ident> ]+ && only?`: false when `text` is not one */
+static bool parse_schemes(const char * text, GMARK_CSS_Page_Color_Schemes * out) {
+  static const char * const NOT_CUSTOM[] = {"inherit", "initial", "unset", "revert", "revert-layer", "revert-rule", "default"};
+  bool light = false, dark = false, dark_first = false, normal = false, only = false, only_closed = false;
+  size_t words = 0;
+  for (const char * p = text; *p;) {
+    if (strchr(" \t\n\r\f", *p)) {
+      p++;
+      continue;
+    }
+    const size_t n = strcspn(p, " \t\n\r\f");
+    if (!scheme_ident(p, n) || only_closed) {
+      return false;
+    }
+    for (size_t i = 0; i < sizeof NOT_CUSTOM / sizeof NOT_CUSTOM[0]; i++) {
+      if (word_eq(p, n, NOT_CUSTOM[i])) {
+        return false;
+      }
+    }
+    if (word_eq(p, n, "only")) {
+      if (only) {
+        return false;
+      }
+      only = true;
+      only_closed = words > 0; /* `only` after the list ends it */
+    }
+    else {
+      normal = normal || word_eq(p, n, "normal");
+      light = light || word_eq(p, n, "light");
+      if (word_eq(p, n, "dark")) {
+        dark_first = dark_first || !light;
+        dark = true;
+      }
+      words++;
+    }
+    p += n;
+  }
+  if (!words || (normal && (words > 1 || only))) {
+    return false;
+  }
+  *out = light && dark ? (dark_first ? GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT : GMARK_CSS_PAGE_SCHEMES_LIGHT_DARK)
+      : dark ? GMARK_CSS_PAGE_SCHEMES_DARK : light ? GMARK_CSS_PAGE_SCHEMES_LIGHT : GMARK_CSS_PAGE_SCHEMES_NONE;
+  return true;
+}
+
+GMARK_CSS_Page_Color_Schemes gmark_css_markup_page_color_schemes(const GMARK_CSS_Markup_Adapter * a) {
+  /* HTML: the first `meta` in tree order, in the document tree, named `color-scheme`, whose `content` parses */
+  Node * const top = a ? gmark_tree_document_root(a->doc) : NULL;
+  for (Node * n = top; n;) {
+    GMARK_Tree_Attribute name, content;
+    GMARK_CSS_Page_Color_Schemes out = GMARK_CSS_PAGE_SCHEMES_NONE;
+    if (is_el(n) && html_is(n, "meta") && attr(n, "name", &name) && lc_eq(name.value, "color-scheme") && attr(n, "content", &content) &&
+        parse_schemes(content.value, &out)) {
+      return out;
+    }
+    Node * next = gmark_tree_node_first_child(n);
+    while (!next && n && n != top) {
+      next = gmark_tree_node_next_sibling(n);
+      n = gmark_tree_node_parent(n);
+    }
+    n = next;
+  }
+  return GMARK_CSS_PAGE_SCHEMES_NONE;
+}
+
 GMARK_CSS_Element_Handle gmark_css_markup_handle(const GMARK_Tree_Node * element) {
   return element;
 }

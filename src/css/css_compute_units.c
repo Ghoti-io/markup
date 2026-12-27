@@ -693,6 +693,18 @@ static GMARK_CSS_Color_Scheme page_scheme(css_state * st, bool * defaulted) {
     return st->parent->root.scheme;
   }
   *defaulted = !st->cc->options.has_root_scheme;
+  const GMARK_CSS_Environment * env = st->env;
+  /* the field is appended: an environment of a caller built before it has none */
+  if (!st->cc->options.has_root_scheme && env && env->size >= offsetof(GMARK_CSS_Environment, page_color_schemes) + sizeof env->page_color_schemes) {
+    const GMARK_CSS_Page_Color_Schemes s = env->page_color_schemes;
+    if (s >= GMARK_CSS_PAGE_SCHEMES_LIGHT && s <= GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT) {
+      *defaulted = false;
+      if (s == GMARK_CSS_PAGE_SCHEMES_LIGHT_DARK || s == GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT) {
+        return css_env_scheme_preference(env);
+      }
+      return s == GMARK_CSS_PAGE_SCHEMES_DARK ? GMARK_CSS_SCHEME_DARK : GMARK_CSS_SCHEME_LIGHT;
+    }
+  }
   return st->cc->options.has_root_scheme ? st->cc->options.root_scheme : GMARK_CSS_SCHEME_LIGHT;
 }
 

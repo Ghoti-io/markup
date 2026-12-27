@@ -111,6 +111,10 @@ GMARK_API GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Documen
 /** @brief Free an adapter; NULL is ignored. */
 GMARK_API void gmark_css_markup_adapter_free(GMARK_CSS_Markup_Adapter * adapter);
 
+/** @brief What the document's `<meta name="color-scheme">` says the page supports (HTML: the first one in tree order whose `content` is a `color-scheme` value), for
+ *  GMARK_CSS_Environment::page_color_schemes. It walks the document: ask again after a change of the tree. NULL gives GMARK_CSS_PAGE_SCHEMES_NONE. */
+GMARK_API GMARK_CSS_Page_Color_Schemes gmark_css_markup_page_color_schemes(const GMARK_CSS_Markup_Adapter * adapter);
+
 /** @brief The element interface (valid for the life of the adapter). */
 GMARK_API const GMARK_CSS_Element_Interface * gmark_css_markup_interface(const GMARK_CSS_Markup_Adapter * adapter);
 
