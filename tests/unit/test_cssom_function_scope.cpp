@@ -550,6 +550,24 @@ TEST(CssomSiblingFunctionScope, AContainerQueryWithoutTheSiblingCallbackFailsNam
 /* ---- @keyframes ----------------------------------------------------------------------------------------------------------------------------------------- */
 
 // "The name of @keyframes is a tree-scoped name" (a global name: css-shadow-1 lists @keyframes, referenced by animation-name): a shadow tree's animation finds the `@keyframes` of its own tree first, then
+// A name in a keyframe's declaration refers to the tree of the `@keyframes` rule, also once the animated value is the element's: the
+// `@position-try` of an animated `position-try-fallbacks` is the shadow tree's (keyframes-tree-scoped-property-with-var.html).
+TEST(CssomKeyframesScope, AnAnimatedNameIsLookedUpInTheTreeOfItsKeyframes) {
+  Sw w;
+  const int host = w.t.add(0, "div", "host");
+  const int sr = w.shadow(host);
+  const int target = w.t.add_in_shadow(sr, "div", "target");
+  w.sheet(0, "@position-try --f { width: 99px }");
+  w.sheet(sr, "@position-try --f { width: 10px } @keyframes k { from { position-try-fallbacks: --f } } #target { position: absolute; width: 5px; animation: k 10s step-end; }");
+  GMARK_CSS_Computed_Style * style = nullptr;
+  ASSERT_EQ(gmark_cssom_document_position_option_style(w.doc->d, synth::Tree::H(target), nullptr, 0, 0, nullptr, &style), GMARK_CSS_OK);
+  const GMARK_CSS_Property_Id width = gmark_css_registry_find_property(R(), "width", 5);
+  const GMARK_CSS_Value * v = gmark_css_computed_root(style, width);
+  ASSERT_NE(v, nullptr);
+  EXPECT_EQ(v->number, 10.0);
+  gmark_css_computed_free(style);
+}
+
 // those of the tree its host is in. The pinned pages css/css-shadow/keyframes-003.html .. 006 and css/css-mixins/functions/function-shadow-animations.html.
 TEST(CssomKeyframesScope, ATreesAnimationFindsItsOwnKeyframesBeforeTheTreeAbovesAndNotTheOtherWayRound) {
   Sw w;

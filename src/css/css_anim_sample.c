@@ -2429,6 +2429,7 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
       break;
     }
     bool any = false;
+    uint32_t context = 0;   /* the tree scope of the topmost keyframes that gave the value: its names are looked up there */
     memset(&cur, 0, sizeof cur);
     for (size_t i = 0; i < s.nentries && st == GMARK_CSS_OK; i++) {
       val next;
@@ -2438,6 +2439,7 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
         val_free(&s.al, &cur);
         cur = next;
         any = true;
+        context = s.entries[s.ord[i]].kf_context;
       }
     }
     if (st == GMARK_CSS_OK && any && cur.text && (ky->id || cur.length)) {
@@ -2451,6 +2453,7 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
         nl = pi.name_length;
       }
       st = gmark_css_block_remove(out_block, ky->id, ky->id ? NULL : ky->name, ky->id ? 0 : ky->name_length, NULL);
+      const size_t mark = css_block_mark(out_block);
       if (st == GMARK_CSS_OK) {
         st = add_declaration(&s, out_block, nm, nl, cur.text, cur.length, &outcome);
       }
@@ -2468,6 +2471,9 @@ GMARK_CSS_Status css_anim_sample(const GMARK_CSS_Compute_Context * cc, const GMA
       }
       if (st == GMARK_CSS_OK && (cur.assumed | timing_assumed)) {
         css_block_mark_last_assumed(out_block, (uint16_t)(cur.assumed | timing_assumed));
+      }
+      if (st == GMARK_CSS_OK) {
+        css_block_set_context_since(out_block, mark, context);
       }
       if (st == GMARK_CSS_OK && applied_out) {
         st = applied_add(&s, applied_out, ky, &under);
