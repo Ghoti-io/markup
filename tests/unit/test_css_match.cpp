@@ -559,6 +559,15 @@ TEST_F(CssMatch, NamespacesThroughACompiledSelectorWithAMap) {
   EXPECT_EQ(run(":is(.k)", &withdefault), "a1") << "each compound of a list has its own";
   EXPECT_EQ(run(":not(.k)", &withdefault), "<r>") << "the compound :not(.k) has the implied universal selector too: the elements of urn:a that are not .k";
   EXPECT_EQ(run("*|*.k", &withdefault), "a1 b1 n1") << "an explicit universal selector in any namespace";
+  /* Selectors 4, `:is()` and `:not()`: a default namespace does not affect the subject of a selector within them unless it has a type or universal selector written out */
+  EXPECT_EQ(run("*|*:is(.k)", &withdefault), "a1 b1 n1");
+  EXPECT_EQ(run("*|*:where(.k)", &withdefault), "a1 b1 n1");
+  EXPECT_EQ(run("*|*:is(:is(.k))", &withdefault), "a1 b1 n1");
+  EXPECT_EQ(run("*|*:is(*.k)", &withdefault), "a1");
+  EXPECT_EQ(run("*|x:not(.k)", &withdefault), "") << "every x has the class, in any namespace";
+  EXPECT_EQ(run("*|x:not(*.k)", &withdefault), "b1") << "only urn:a's x is `*.k`";
+  EXPECT_EQ(run("*|*:is(:root .k)", &withdefault), "a1 b1 n1") << "the root is in urn:a";
+  EXPECT_EQ(run("*|*:is(.none .k)", &withdefault), "");
   EXPECT_EQ(run("|*.k", &withdefault), "n1");
   EXPECT_EQ(run("b|*.k", &withdefault), "b1");
   EXPECT_EQ(run("b|x", nullptr), "!invalid");

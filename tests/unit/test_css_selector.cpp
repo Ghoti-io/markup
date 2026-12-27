@@ -482,6 +482,8 @@ TEST(CssSelectorSimple, NamespacePrefixesNeedTheMapThatDeclaresThem) {
   EXPECT_EQ(d.text(), "rect, *|g, *");
   EXPECT_EQ(written("*.a", GMARK_CSS_SELECTOR_COMPLEX_LIST, &withdefault), ".a") << "`.a` has the implied universal selector of the default namespace (Selectors 4), so `*` says nothing";
   EXPECT_EQ(written("*|*.a", GMARK_CSS_SELECTOR_COMPLEX_LIST, &withdefault), "*|*.a") << "any namespace is not the default one: `.a` would ask for less";
+  EXPECT_EQ(written(":is(*.a)", GMARK_CSS_SELECTOR_COMPLEX_LIST, &withdefault), ":is(*.a)") << "in `:is()` a default namespace does not reach a subject without `*`, so it says something there";
+  EXPECT_EQ(written(":not(*.a .b)", GMARK_CSS_SELECTOR_COMPLEX_LIST, &withdefault), ":not(.a .b)") << "not the subject";
 }
 
 TEST(CssSelectorSimple, TheNthFamilyReadsAnPlusBAndOfS) {

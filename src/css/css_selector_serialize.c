@@ -32,6 +32,7 @@
 typedef struct {
   const GMARK_Tree_Sink * sink;
   GMARK_CSS_Status status;
+  bool subject_any_ns; /* writing the argument of `:is()`, `:where()` or `:not()`: a default namespace does not reach a subject there */
 } W;
 
 static bool put(W * w, const char * s, size_t n) {
@@ -118,6 +119,8 @@ static void ser_pseudo(W * w, const GMARK_CSS_Simple * s) {
     return;
   }
   puts_(w, "(");
+  const bool outer = w->subject_any_ns;
+  w->subject_any_ns = r->arg == SELARG_FORGIVING || r->arg == SELARG_REAL;
   switch ((sel_arg)r->arg) {
   case SELARG_FORGIVING:
   case SELARG_REAL:
@@ -186,6 +189,7 @@ static void ser_pseudo(W * w, const GMARK_CSS_Simple * s) {
     break;
   default: break;
   }
+  w->subject_any_ns = outer;
   puts_(w, ")");
 }
 
@@ -242,7 +246,7 @@ static bool only_host_pseudo_classes(const GMARK_CSS_Compound * c) {
   return true;
 }
 
-static void ser_compound(W * w, const GMARK_CSS_Compound * c) {
+static void ser_compound(W * w, const GMARK_CSS_Compound * c, bool subject) {
   for (size_t i = 0; i < c->simple_count; i++) {
     const GMARK_CSS_Simple * s = &c->simples[i];
     if (i == 0 && s->kind == GMARK_CSS_SIMPLE_UNIVERSAL && c->simple_count > 1) {
@@ -250,7 +254,7 @@ static void ser_compound(W * w, const GMARK_CSS_Compound * c) {
       // then has the implied universal selector of the default namespace. A compound of `:host` and its kin alone has none (Selectors 4, "featureless"), so there the `*` is kept: it says what
       // leaving it out would not.
       if ((s->ns_kind == GMARK_CSS_NS_UNSPECIFIED && s->ns_from_default) || s->ns_is_default) {
-        if (only_host_pseudo_classes(c)) {
+        if (only_host_pseudo_classes(c) || (s->ns_uri.data && subject && w->subject_any_ns)) {
           puts_(w, "*");
         }
       }
@@ -291,7 +295,7 @@ static void ser_complex(W * w, const GMARK_CSS_Complex * x) {
       default: puts_(w, " "); break;
       }
     }
-    ser_compound(w, c);
+    ser_compound(w, c, i + 1 == x->compound_count);
   }
 }
 
@@ -311,7 +315,7 @@ GMARK_CSS_Status gmark_css_selector_serialize(const GMARK_CSS_Selector_List * li
   if (!list || !sink || !sink->write) {
     return GMARK_CSS_E_INVALID;
   }
-  W w = {sink, GMARK_CSS_OK};
+  W w = {sink, GMARK_CSS_OK, false};
   ser_list(&w, list);
   return w.status;
 }
@@ -320,7 +324,7 @@ GMARK_CSS_Status gmark_css_selector_serialize_complex(const GMARK_CSS_Complex * 
   if (!complex || !sink || !sink->write) {
     return GMARK_CSS_E_INVALID;
   }
-  W w = {sink, GMARK_CSS_OK};
+  W w = {sink, GMARK_CSS_OK, false};
   ser_complex(&w, complex);
   return w.status;
 }

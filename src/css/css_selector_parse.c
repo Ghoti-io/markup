@@ -60,6 +60,7 @@ typedef struct {
   unsigned restrict_forgive : 1; ///< A violation of the restriction is accepted and the selector can never match.
   unsigned restrict_extra : 1;   ///< The restriction has extra pseudo-classes (the row of the pseudo-element names them).
   uint16_t restrict_row;      ///< The pseudo-element row whose `pclass_extra` applies.
+  unsigned subject_any_ns : 1;   ///< Directly inside `:is()`, `:where()` or `:not()`: a default namespace does not reach a subject with no type selector.
   size_t depth;               ///< Functional pseudo-classes around.
 } sctx;
 
@@ -563,6 +564,7 @@ static bool parse_argument(P * p, const V * fn, const sel_row * row, GMARK_CSS_S
   sctx nested = *c;
   nested.depth = c->depth + 1;
   nested.restrict_kind = c->restrict_kind;
+  nested.subject_any_ns = row->arg == SELARG_FORGIVING || row->arg == SELARG_REAL;
   switch ((sel_arg)row->arg) {
   case SELARG_FORGIVING: {
     nested.no_pe = 1;
@@ -1284,6 +1286,12 @@ static bool parse_complex(P * p, const V * v, size_t lo, size_t hi, bool relativ
       p->compounds.len = cbase;
       return false;
     }
+  }
+  if (c->subject_any_ns && p->compounds.len > cbase) {
+    /* Selectors 4, `:is()` and `:not()`: "Default namespace declarations do not affect the compound selector representing the subject of any selector within" them, "unless that compound
+       selector contains an explicit universal selector or type selector" */
+    GMARK_CSS_Compound * subject = &VEC_AT(p->compounds, GMARK_CSS_Compound, p->compounds.len - 1);
+    memset(&subject->implied_ns_uri, 0, sizeof subject->implied_ns_uri);
   }
   GMARK_CSS_Complex cx;
   memset(&cx, 0, sizeof cx);
