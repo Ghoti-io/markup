@@ -795,6 +795,11 @@ static GMARK_CSS_Tristate eval_feature(const GMARK_CSS_Media_Environment * e, co
           *dst[k] = 0;
         }
       }
+      /* A query's `0/0` is infinite, as `1/0` is: both browsers, though Values 4 says to compare the quotients, and 0/0 has none
+         (css/mediaqueries/aspect-ratio-004.html). The feature's own value is left as it is. */
+      if (rv[i].a == 0 && rv[i].b == 0) {
+        rv[i].a = 1;
+      }
     } else if (!value_double(&u, v, fr->unit, &vals[i])) {
       if (u.status != GMARK_CSS_OK) {
         *status = u.status;

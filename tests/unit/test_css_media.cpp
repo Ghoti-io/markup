@@ -987,15 +987,17 @@ TEST(CssMedia, RatiosAreComparedByCrossMultiplication) {
 }
 
 TEST(CssMedia, DegenerateRatios) {
-  /* Values 4, 5.7: "If either number in the <ratio> is 0 or infinite, it represents a degenerate ratio". A ratio with a zero denominator is larger than any ordinary one;
-   * 0/0 is not ordered with anything. */
+  /* Values 4, 5.7: "If either number in the <ratio> is 0 or infinite, it represents a degenerate ratio". A ratio with a zero denominator is larger than any ordinary one.
+   * A query's 0/0 is one of those, as in both browsers, though its quotient is no number. */
   GMARK_CSS_Media_Environment e = sized(1280, 720);
   EXPECT_TRUE(matches("(aspect-ratio < 1/0)", e));
   EXPECT_FALSE(matches("(aspect-ratio > 1/0)", e));
   EXPECT_TRUE(matches("(aspect-ratio > 0/1)", e));
   EXPECT_FALSE(matches("(aspect-ratio = 0/0)", e));
   EXPECT_FALSE(matches("(aspect-ratio > 0/0)", e));
-  EXPECT_FALSE(matches("(aspect-ratio < 0/0)", e));
+  EXPECT_TRUE(matches("(aspect-ratio < 0/0)", e));
+  EXPECT_TRUE(matches("(max-aspect-ratio: 0/0)", e));
+  EXPECT_FALSE(matches("(min-aspect-ratio: 0/0)", e));
   EXPECT_EQ(ser("(aspect-ratio: 0/0)"), "(aspect-ratio: 0 / 0)");
 }
 
