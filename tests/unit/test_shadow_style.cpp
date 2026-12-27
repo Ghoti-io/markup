@@ -135,6 +135,49 @@ TEST(ShadowStyle, HasSlottedCountsFlattenedNodes) {
   EXPECT_EQ(s.value("own", "width"), "-") << "a slot showing its own fallback";
 }
 
+TEST(ShadowStyle, HasSlottedWithASelectorAsksTheFlattenedSlottedElements) {
+  // csswg-drafts pull request 10586; `n` is assigned to a slot of the inner tree through the slot `pass`, whose own fallback counts there
+  Shadowed s("<!DOCTYPE html><div id=a><template shadowrootmode=open><div id=m><template shadowrootmode=open>"
+             "<style>:has-slotted(.a){width:1px}:has-slotted(*){height:2px}:has-slotted(div + p){margin-top:3px}</style><slot id=in></slot><slot id=own name=x><i class=a></i></slot></template>"
+             "<slot id=pass></slot></div><div id=f><template shadowrootmode=open><style>:has-slotted(.a){width:1px}</style><slot id=deep></slot></template><slot name=none><b class=a></b></slot></div>"
+             "</template><p></p><p class=a></p></div><div id=t><template shadowrootmode=open><style>:has-slotted(*){height:2px}</style><slot id=text></slot></template>x</div>");
+  EXPECT_EQ(s.value("in", "width"), "1px");
+  EXPECT_EQ(s.value("in", "height"), "2px");
+  EXPECT_EQ(s.value("in", "margin-top"), "-") << "a compound selector only";
+  EXPECT_EQ(s.value("own", "width"), "-") << "a slot showing its own fallback";
+  EXPECT_EQ(s.value("deep", "width"), "1px") << "the fallback of a slot that is slotted";
+  EXPECT_EQ(s.value("text", "height"), "-") << "text is no element";
+}
+
+TEST(ShadowStyle, VisitedIsWhatTheCallersHistorySays) {
+  GMARK_HTML_Parse_Options po = gmark_html_parse_options_default();
+  const char * html = "<a id=a href=\"/seen\">x</a><a id=b href=\"/new\">y</a><i id=c></i>";
+  GMARK_Tree_Document * doc = nullptr;
+  GMARK_HTML_Result hr;
+  ASSERT_EQ(gmark_html_parse(html, strlen(html), &po, &doc, &hr), GMARK_HTML_OK);
+  gmark_html_result_free(&hr);
+  GMARK_CSS_Markup_Options o = {};
+  o.visited = [](void *, const GMARK_Tree_Node * link) {
+    GMARK_Tree_Attribute h;
+    return gmark_tree_element_get_attribute(link, nullptr, "href", &h) && std::string(h.value, h.value_length) == "/seen";
+  };
+  GMARK_CSS_Markup_Adapter * ad = nullptr;
+  ASSERT_EQ(gmark_css_markup_adapter_new(doc, &o, &ad), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_css_markup_match_options(ad).visited, GMARK_CSS_VISITED_AS_STATE);
+  const GMARK_CSS_Element_Interface * i = gmark_css_markup_interface(ad);
+  const uint64_t links = GMARK_CSS_STATE_LINK | GMARK_CSS_STATE_VISITED;
+  GMARK_Tree_Node * body = gmark_tree_node_last_child(gmark_tree_document_element(doc));
+  GMARK_Tree_Node * a = gmark_tree_node_first_child(body), * b = gmark_tree_node_next_sibling(a), * c = gmark_tree_node_next_sibling(b);
+  EXPECT_EQ(i->state(i->user, a) & links, (uint64_t)GMARK_CSS_STATE_VISITED);
+  EXPECT_EQ(i->state(i->user, b) & links, (uint64_t)GMARK_CSS_STATE_LINK);
+  EXPECT_EQ(i->state(i->user, c) & links, 0u) << "no link is asked about";
+  gmark_css_markup_adapter_free(ad);
+  ASSERT_EQ(gmark_css_markup_adapter_new(doc, nullptr, &ad), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_css_markup_match_options(ad).visited, GMARK_CSS_VISITED_NEVER) << "without a history nothing is visited";
+  gmark_css_markup_adapter_free(ad);
+  gmark_tree_document_free(doc);
+}
+
 TEST(ShadowStyle, TheHostsHasLooksInItsShadowTreeAndTheArgumentOfHostOutside) {
   Shadowed s("<!DOCTYPE html><div id=h><template shadowrootmode=open><style>:host:has(section h1) p{width:1px} :has(>span):host p{height:2px} :host:has(>em) p{margin-top:3px}"
              " :host(:has(>em)) p{margin-left:4px} :host:has(h1) p{margin-right:5px} :has(h1) p{margin-bottom:6px}</style><p id=p></p><span><section><h1></h1></section></span></template><em></em></div>");

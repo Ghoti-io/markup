@@ -75,6 +75,7 @@ static const SelectorProbe selector_probes[] = {
   {":future", ":future", ":future", 0, 1, 0},
   {":has()", ":has(> .a, + #b)", ":has(> .a, + #b)", 1, 0, 0},
   {":has-slotted", ":has-slotted", ":has-slotted", 0, 1, 0},
+  {":has-slotted()", ":has-slotted(.a)", ":has-slotted(.a)", 0, 2, 0},
   {":heading", ":heading", ":heading", 0, 1, 0},
   {":heading()", ":heading(1, 2)", ":heading(1, 2)", 0, 1, 0},
   {":high-value", ":high-value", ":high-value", 0, 1, 0},

@@ -476,6 +476,57 @@ static uint64_t state_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
   return seen_state(ctx, ctx->iface.state(ctx->iface.user, e));
 }
 
+/**
+ * `:has-slotted()` (csswg-drafts pull request 10586): a slot of a shadow tree one of whose flattened slotted elements matches the compound selectors of the argument. The slot's own
+ * fallback is not slotted to it, as for `:has-slotted`; a slot among the slotted counts by what is flattened into it, its fallback included. Walked without a stack: the way back from
+ * a nested slot is the slot it is assigned to, or else its parent.
+ */
+static bool some_slotted_matches(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CSS_Selector_List * list, El slot) {
+  if (!HAVE(ctx, GMARK_CSS_ELEMENT_CB_FLAT_CHILD)) {
+    return css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_FLAT_CHILD);
+  }
+  if (!HAVE(ctx, GMARK_CSS_ELEMENT_CB_ASSIGNED_SLOT)) {
+    return css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_ASSIGNED_SLOT);
+  }
+  if (!css_match_is_shadow_slot(ctx, slot)) {
+    return false;
+  }
+  El at = slot, previous = NULL;
+  for (;;) {
+    El child = ctx->iface.flat_child(ctx->iface.user, at, previous);
+    if (!css_match_work(ctx)) {
+      return false;
+    }
+    if (!child) {
+      if (at == slot) {
+        return false;
+      }
+      previous = at;
+      El up = ctx->iface.assigned_slot(ctx->iface.user, at);
+      at = up ? up : e_parent(ctx, at);
+      if (!at) {
+        return false;
+      }
+      continue;
+    }
+    previous = child;
+    if (at == slot && ctx->iface.assigned_slot(ctx->iface.user, child) != slot) {
+      continue;
+    }
+    if (css_match_is_shadow_slot(ctx, child)) {
+      at = child;
+      previous = NULL;
+      continue;
+    }
+    if (css_match_any(ctx, list, child)) {
+      return true;
+    }
+    if (ctx->status != GMARK_CSS_OK) {
+      return false;
+    }
+  }
+}
+
 /// The level of an HTML heading element (1 to 6), or 0.
 static int heading_level(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
   GMARK_CSS_String ln;
@@ -670,6 +721,7 @@ static bool eval_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, con
     ctx->host_arg = saved;
     return found;
   }
+  case GMARK_CSS_SEL_PC_HAS_SLOTTED_FN: return some_slotted_matches(ctx, s->list, e);
   case GMARK_CSS_SEL_PC_STATE_FN: return ctx->iface.custom_state(ctx->iface.user, e, &s->strings[0]);
   default: break;
   }

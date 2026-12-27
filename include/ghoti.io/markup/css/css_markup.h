@@ -28,7 +28,7 @@
  * The adapter reads a GMARK_Tree_Document through the library's own accessors and answers the callbacks of css_element.h with the elements of the tree as handles
  * (`const GMARK_Tree_Node *`). The document's **mode** gives the options of the matcher (an HTML document, and quirks mode). Shadow roots (gmark_tree_element_attach_shadow()) give the shadow callbacks:
  * `tree_scope` is the containing shadow root (the handle a CSSOM shadow scope is made with) or the document, `parent` stops at a shadow root, `inheritance_parent` and `flat_child` follow the flat
- * tree, and `has_part` resolves `part` and `exportparts`. `:has-slotted` matches a slot of a shadow tree whose flattened assigned nodes are not empty. A `template`'s content is not in the tree of
+ * tree, and `has_part` resolves `part` and `exportparts`. `:has-slotted` matches a slot of a shadow tree whose flattened assigned nodes are not empty, and `:has-slotted(compound)` one whose flattened assigned elements include a match. A `template`'s content is not in the tree of
  * its element and is not reached.
  *
  * ## States
@@ -38,7 +38,7 @@
  * `:read-write`, `:placeholder-shown`, `:indeterminate` (a `progress` without a value), `:open` (`details` and `dialog` with `open`) and `:defined` (an element whose name is
  * not a valid custom element name, as no custom element is upgraded in a static tree). The content slot of a `details`, which `::details-content` stands for and the tree does not hold
  * (`backing_state`), is `:defined` and `:read-only`, and `:has-slotted` when the `details` has a child element or text node other than its first `summary`. A pseudo-element that is no element (`::file-selector-button`, `::before`) has no state of its own but what the
- * `pseudo_state` option says (`::file-selector-button:hover` is the button's hover, not the `input`'s). The dynamic states (hover, focus, active, visited, target, ...) are never set, and neither are
+ * `pseudo_state` option says (`::file-selector-button:hover` is the button's hover, not the `input`'s). The dynamic states (hover, focus, active, target, ...) are never set, `:visited` only as the history of the options says, and neither are
  * the states that need a constraint validation or a layout (`:valid`, `:invalid`, `:in-range`, ...). A caller's `state` callback in the options adds bits to what is derived.
  * `:dir()` is the element's `dir` attribute, inherited, and for `auto` the first strong character of its text by the Unicode bidirectional class; `:lang()` is the nearest `lang`
  * (or `xml:lang`) attribute.
@@ -84,6 +84,14 @@ typedef struct {
   /** The state bits of a pseudo-element of `element` that is no element (the element interface's `pseudo_state`: `::file-selector-button:hover`, `::scroll-button(up):disabled`); NULL for
    *  none. Nothing is derived: a static tree has no pseudo-element hovered, focused, disabled or current. Called with the originating node. */
   uint64_t (*pseudo_state)(void * user, const GMARK_Tree_Node * element, const GMARK_CSS_Selector_List * pseudo, size_t links);
+  /**
+   * The history: whether the hyperlink `link` (an element that would match `:link`) has been visited. NULL for none: `:visited` then matches nothing and every link matches `:link`.
+   * With it, a link matches `:visited` and not `:link` when it answers true, and nothing restricts the style a `:visited` rule gives or what reads it back. Selectors 4 requires that
+   * a user agent preserve its user's privacy, so **answer true only for a visit that the page's own origin could have observed**: key the history by the destination, the origin of
+   * the page holding the link and the site of the top-level page, as Selectors 4, "Example Privacy-Preserving :visited Restrictions", does. A caller that cannot do that leaves this
+   * NULL. When an answer changes, report a state change of the element, as for `:hover`. Called with the node.
+   */
+  bool (*visited)(void * user, const GMARK_Tree_Node * link);
 } GMARK_CSS_Markup_Options;
 
 /**
@@ -106,7 +114,7 @@ GMARK_API void gmark_css_markup_adapter_free(GMARK_CSS_Markup_Adapter * adapter)
 /** @brief The element interface (valid for the life of the adapter). */
 GMARK_API const GMARK_CSS_Element_Interface * gmark_css_markup_interface(const GMARK_CSS_Markup_Adapter * adapter);
 
-/** @brief The options of a match context for this document: `html_document` and `quirks` from the document and its mode, and visited states never matching. */
+/** @brief The options of a match context for this document: `html_document` and `quirks` from the document and its mode, and visited states never matching unless the adapter was given a history (GMARK_CSS_Markup_Options::visited). */
 GMARK_API GMARK_CSS_Selector_Match_Options gmark_css_markup_match_options(const GMARK_CSS_Markup_Adapter * adapter);
 
 

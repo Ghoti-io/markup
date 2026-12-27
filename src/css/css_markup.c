@@ -1198,6 +1198,9 @@ static uint64_t derive_state(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
   if (html_is(el, "slot") && gmark_tree_node_containing_shadow_root(el) && slot_has_flattened(a, el, false)) {
     st |= GMARK_CSS_STATE_HAS_SLOTTED;
   }
+  if ((st & GMARK_CSS_STATE_LINK) && a->opt.visited && a->opt.visited(a->opt.user, el)) {
+    st = (st & ~(uint64_t)GMARK_CSS_STATE_LINK) | GMARK_CSS_STATE_VISITED;
+  }
   if (a->opt.state) {
     st |= a->opt.state(a->opt.user, el);
   }
@@ -1496,7 +1499,7 @@ GMARK_CSS_Selector_Match_Options gmark_css_markup_match_options(const GMARK_CSS_
   if (a) {
     o.html_document = a->html;
     o.quirks = a->quirks;
-    o.visited = GMARK_CSS_VISITED_NEVER;
+    o.visited = a->opt.visited ? GMARK_CSS_VISITED_AS_STATE : GMARK_CSS_VISITED_NEVER;
     o.root_given = true;
     o.root = gmark_tree_document_element(a->doc);
     o.allocator = &a->alloc;

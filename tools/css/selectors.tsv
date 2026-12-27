@@ -41,6 +41,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 :future	class	none	-	-	-	FUTURE	STATE	class	state	implemented		selectors-5.json	https://drafts.csswg.org/selectors-5/#future-pseudo	pin
 :has()	class	relative	tree	-	-	-	FIRST_CHILD,NEXT_SIBLING	max	has	implemented		selectors.json	https://drafts.csswg.org/selectors-4/#has-pseudo	pin
 :has-slotted	class	none	-	-	-	HAS_SLOTTED	STATE	class	state	implemented		css-shadow.json	https://drafts.csswg.org/css-shadow-1/#selectordef-has-slotted	pin
+:has-slotted()	class	compound	tree	-	-	-	LOCAL_NAME,CONTAINING_HOST,ASSIGNED_SLOT,FLAT_CHILD	hostfn	host	implemented	extra: css-shadow-1 only expects it; as proposed in csswg-drafts pull request 10586	-	-	extra
 :heading	class	none	-	-	-	-	LOCAL_NAME,NAMESPACE_URI	class	name	implemented	HTML h1 to h6	selectors-5.json	https://drafts.csswg.org/selectors-5/#heading-pseudo	pin
 :heading()	class	levels	-	-	-	-	LOCAL_NAME,NAMESPACE_URI	class	name	implemented	a list of heading levels	selectors-5.json	https://drafts.csswg.org/selectors-5/#heading-functional-pseudo	pin
 :high-value	class	none	-	-	-	HIGH_VALUE	STATE	class	state	implemented		css-forms.json	https://drafts.csswg.org/css-forms-1/#selectordef-high-value	pin

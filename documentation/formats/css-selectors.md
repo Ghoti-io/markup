@@ -90,7 +90,7 @@ and is **not shared between threads** (compiled selectors, sheets and indexes ar
 
 The options say what the document language does: `html_document` (type selectors and attribute names compare ignoring ASCII case for HTML elements; an element whose
 namespace the interface does not give is taken as HTML; the values of the attributes the HTML Standard lists compare ignoring case), `quirks` (class and id compare ignoring
-case; a compound of `:hover` or `:active` alone matches only a link), `visited` (`:visited` never matches, and `:link` matches any link), `scope` (what `:scope` is; by default the root),
+case; a compound of `:hover` or `:active` alone matches only a link), `visited` (with GMARK_CSS_VISITED_NEVER `:visited` never matches and `:link` matches any link; the Markup adapter sets it unless its `visited` option gives it a history), `scope` (what `:scope` is; by default the root),
 `root` (the document element, for a tree that has fragments) and `tree_scope` (what `:host` is the host of). `:lang()` is RFC 4647 extended filtering (`:lang("")` matches the elements that are not tagged, as Selectors 4 says); `:dir()` takes any identifier, and one that is not `ltr` or `rtl`
 matches nothing. The Markup adapter finds the direction as the HTML Standard does (`dir`, `bdi`, the value of a text input, `dir=auto` from the first strong character, read once for
 each element) and the states are the caller's through the interface; `:target`, `:hover` and the other states are the bits `state` returns.
@@ -197,7 +197,7 @@ in \ref format_css_sheets "css-sheets.md".
 ## Tested scope
 
 `make conformance-css-selectors` scores the 619 selector vectors of web-platform-tests (the `test_valid_selector`, `test_valid_forgiving_selector` and
-`test_invalid_selector` calls, each selector read as `insertRule(selector + "{}")` reads it): 578 pass and 41 are exceptions, all of tentative pages that no served draft
-specifies (the class-prefix selector `.foo-*` and the functional `:has-slotted()`); the 101 rule vectors are listed as not scored, with the page that scores each.
+`test_invalid_selector` calls, each selector read as `insertRule(selector + "{}")` reads it): 595 pass and 24 are exceptions, all of tentative pages that no served draft
+specifies (the class-prefix selector `.foo-*`, and a `:has-slotted()` with a combinator in its argument, which is a compound selector here, as csswg-drafts pull request 10586 proposes it); the 101 rule vectors are listed as not scored, with the page that scores each.
 `make conformance-css-selector-queries` scores the DOM query vectors of web-platform-tests through the Markup adapter. `make check-css-selector-plants` shows the unit tests fail on planted
 defects, and `tests/fuzz/fuzz_css_selector.cpp` and `fuzz_css_match.cpp` are the libFuzzer harnesses (their seeds are replayed by `make test`; the matcher's has a naive reference matcher).

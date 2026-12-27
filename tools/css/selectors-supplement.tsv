@@ -123,6 +123,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 :host()	class	compound	tree	-	-	-	SHADOW_SCOPE	hostfn	host	implemented	
 :host-context()	class	compound	tree	-	-	-	SHADOW_SCOPE,PARENT,CONTAINING_HOST	hostfn	host	implemented	
 :has-slotted	class	none	-	-	-	HAS_SLOTTED	STATE	class	state	implemented	
+:has-slotted()	class	compound	tree	-	-	-	LOCAL_NAME,CONTAINING_HOST,ASSIGNED_SLOT,FLAT_CHILD	hostfn	host	implemented	extra: css-shadow-1 only expects it; as proposed in csswg-drafts pull request 10586
 :state()	class	state	-	-	-	-	CUSTOM_STATE	class	state	implemented	
 :first	class	none	page	-	-	-	-	class	-	unsupported	a page selector: invalid in a style rule
 :left	class	none	page	-	-	-	-	class	-	unsupported	a page selector: invalid in a style rule

@@ -56,7 +56,8 @@
  * moved; it is a pure function of the document and the tree, so two reads at one state are byte-identical. A document with neither a tree version hook nor a notification disables
  * the caching across calls: each call computes its chain again (gmark_cssom_document_counters(): `computed_computes`).
  *
- * `:visited` never matches in this library, so the privacy rule of `getComputedStyle()` has nothing to hide.
+ * `:visited` matches only from a history the caller supplies, and only one the page's origin could have observed (gmark_css_markup_adapter_new()'s `visited` option), so there is nothing for
+ * `getComputedStyle()` to hide.
  *
  * ## Container query lengths
  *
