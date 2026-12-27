@@ -1543,7 +1543,7 @@ static bool word_eq(const char * s, size_t n, const char * word) {
 }
 
 /* `normal | [ light | dark | <custom-ident> ]+ && only?`: false when `text` is not one */
-static bool parse_schemes(const char * text, GMARK_CSS_Page_Color_Schemes * out) {
+static bool parse_schemes(const char * text, GMARK_CSS_Page_Color_Schemes * out, bool * out_only) {
   static const char * const NOT_CUSTOM[] = {"inherit", "initial", "unset", "revert", "revert-layer", "revert-rule", "default"};
   bool light = false, dark = false, dark_first = false, normal = false, only = false, only_closed = false;
   size_t words = 0;
@@ -1584,17 +1584,19 @@ static bool parse_schemes(const char * text, GMARK_CSS_Page_Color_Schemes * out)
   }
   *out = light && dark ? (dark_first ? GMARK_CSS_PAGE_SCHEMES_DARK_LIGHT : GMARK_CSS_PAGE_SCHEMES_LIGHT_DARK)
       : dark ? GMARK_CSS_PAGE_SCHEMES_DARK : light ? GMARK_CSS_PAGE_SCHEMES_LIGHT : GMARK_CSS_PAGE_SCHEMES_NONE;
+  *out_only = only;
   return true;
 }
 
-GMARK_CSS_Page_Color_Schemes gmark_css_markup_page_color_schemes(const GMARK_CSS_Markup_Adapter * a) {
+/* what the page's meta says, and whether it says `only` */
+static GMARK_CSS_Page_Color_Schemes meta_schemes(const GMARK_CSS_Markup_Adapter * a, bool * only) {
   /* HTML: the first `meta` in tree order, in the document tree, named `color-scheme`, whose `content` parses */
   Node * const top = a ? gmark_tree_document_root(a->doc) : NULL;
   for (Node * n = top; n;) {
     GMARK_Tree_Attribute name, content;
     GMARK_CSS_Page_Color_Schemes out = GMARK_CSS_PAGE_SCHEMES_NONE;
     if (is_el(n) && html_is(n, "meta") && attr(n, "name", &name) && lc_eq(name.value, "color-scheme") && attr(n, "content", &content) &&
-        parse_schemes(content.value, &out)) {
+        parse_schemes(content.value, &out, only)) {
       return out;
     }
     Node * next = gmark_tree_node_first_child(n);
@@ -1605,6 +1607,17 @@ GMARK_CSS_Page_Color_Schemes gmark_css_markup_page_color_schemes(const GMARK_CSS
     n = next;
   }
   return GMARK_CSS_PAGE_SCHEMES_NONE;
+}
+
+GMARK_CSS_Page_Color_Schemes gmark_css_markup_page_color_schemes(const GMARK_CSS_Markup_Adapter * a) {
+  bool only = false;
+  return meta_schemes(a, &only);
+}
+
+bool gmark_css_markup_page_color_schemes_only(const GMARK_CSS_Markup_Adapter * a) {
+  bool only = false;
+  meta_schemes(a, &only);
+  return only;
 }
 
 GMARK_CSS_Element_Handle gmark_css_markup_handle(const GMARK_Tree_Node * element) {

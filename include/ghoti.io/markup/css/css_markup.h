@@ -113,6 +113,10 @@ GMARK_API void gmark_css_markup_adapter_free(GMARK_CSS_Markup_Adapter * adapter)
  *  GMARK_CSS_Environment::page_color_schemes. It walks the document: ask again after a change of the tree. NULL gives GMARK_CSS_PAGE_SCHEMES_NONE. */
 GMARK_API GMARK_CSS_Page_Color_Schemes gmark_css_markup_page_color_schemes(const GMARK_CSS_Markup_Adapter * adapter);
 
+/** @brief Whether the `meta` that gmark_css_markup_page_color_schemes() reads says `only`, which forbids the user agent to override the page's scheme
+ *  (CSS Color Adjust 1, "color-scheme"): a user agent that prints light whatever the page names asks this. False for NULL and where no `meta` is read. */
+GMARK_API bool gmark_css_markup_page_color_schemes_only(const GMARK_CSS_Markup_Adapter * adapter);
+
 /** @brief The element interface (valid for the life of the adapter). */
 GMARK_API const GMARK_CSS_Element_Interface * gmark_css_markup_interface(const GMARK_CSS_Markup_Adapter * adapter);
 

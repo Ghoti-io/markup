@@ -570,9 +570,13 @@ TEST(CssMarkupPageColorSchemes, TheFirstMetaThatParsesIsWhatThePageSupports) {
     }
     Adapter a(doc);
     EXPECT_EQ(gmark_css_markup_page_color_schemes(a.a), row.want) << '"' << row.content << '"';
+    EXPECT_EQ(gmark_css_markup_page_color_schemes_only(a.a), std::string(row.content) == "only dark" || std::string(row.content) == "dark only")
+        << '"' << row.content << '"';
   }
   Doc bare;
   Adapter a(bare);
   EXPECT_EQ(gmark_css_markup_page_color_schemes(a.a), GMARK_CSS_PAGE_SCHEMES_NONE);
   EXPECT_EQ(gmark_css_markup_page_color_schemes(nullptr), GMARK_CSS_PAGE_SCHEMES_NONE);
+  EXPECT_FALSE(gmark_css_markup_page_color_schemes_only(a.a));
+  EXPECT_FALSE(gmark_css_markup_page_color_schemes_only(nullptr));
 }
