@@ -174,12 +174,15 @@ sheet follows it.
 
 **Ruby.** The Rendering section gives `ruby { display: ruby }`, `rt { display: ruby-text }` and `rp { display: none }`, which is not enough for ruby layout. This sheet adds, as CSS Ruby 1
 writes them: `rb`, `rbc` and `rtc` as the ruby base, base container and annotation container; `unicode-bidi: isolate` on `ruby`, `rb`, `rt`, `rbc` and `rtc`; `white-space: nowrap` on `rb`,
-`rt` and `rtc`; `font-variant-east-asian: ruby`, `text-justify: ruby`, `text-emphasis: none` and `line-height: 1` on `rt` and `rtc`; and a font size of 50% (30% for `zh-TW` and `zh-Hanb`,
+`rt` and `rtc`; `font-variant-east-asian: ruby`, `text-emphasis: none` and `line-height: 1` on `rt` and `rtc`; and a font size of 50% (30% for `zh-TW` and `zh-Hanb`,
 bopomofo) on `rtc` and on an `rt` that is not a child of one. The draft's last selector list ends in a comma, which would make it no rule; the sheet leaves the comma out. The three rules
 the two sheets share have the same values. One thing differs when `GMARK_CSS_HTML_UA_ISO_8859_8` is registered too: its `*|* { unicode-bidi: bidi-override }` is less specific than
 this sheet's rule for the five ruby elements, which therefore compute `isolate` and not `isolate-override`. The rest of the appendix (annotations laid out inline, generated parentheses) is
 a sample for authors and is not in the sheet. The `display`, inlinification and isolation that follow from these values are computed whether or not a sheet is registered
 (\ref format_css_computed "Computed values").
+
+Two things depart from the appendix, as both browsers do. `rt` has `text-indent: 0`: an annotation is a line of its own, and the indent of the block that holds the ruby is not its. `rt` and `rtc`
+do not have `text-justify: ruby`: under it spaces are no justification opportunities (CSS Text 4), and both browsers spread a Latin annotation at its spaces.
 
 Firefox 158 gives these values (and makes a zh-TW `rt` inside an `rtc` smaller again, which the draft does not); Chromium 156 has the font size of `rt` alone.
 

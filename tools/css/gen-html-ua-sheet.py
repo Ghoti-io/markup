@@ -111,7 +111,10 @@ REWRITES = {
         ("rbc  { display: ruby-base-container; }", "html|rbc  { display: ruby-base-container; }"),
         ("rtc  { display: ruby-text-container; }", "html|rtc  { display: ruby-text-container; }"),
         ("rb   { display: ruby-base; white-space: nowrap; }", "html|rb   { display: ruby-base; white-space: nowrap; }"),
-        ("rt   { display: ruby-text; }", "html|rt   { display: ruby-text; }"),
+        # Two departures from the draft's block, as both browsers have it: no `text-indent` of what holds a ruby reaches an annotation, and `text-justify: ruby`, which
+        # turns justification off at spaces, is not there (both spread a Latin annotation at its spaces)
+        ("rt   { display: ruby-text; }", "html|rt   { display: ruby-text; text-indent: 0; }"),
+        ("\ttext-justify: ruby;             /* See [[CSS-TEXT-4]] */\n", ""),
         ("ruby, rb, rt, rbc, rtc { unicode-bidi: isolate; }", "html|ruby, html|rb, html|rt, html|rbc, html|rtc { unicode-bidi: isolate; }"),
         ("rtc, rt {\n", "html|rtc, html|rt {\n"),
         ("rtc, :not(rtc) > rt {\n", "html|rtc, :not(html|rtc) > html|rt {\n"),
