@@ -424,6 +424,11 @@ bool gmark_css_computed_next(const GMARK_CSS_Computed_Style * style, size_t * cu
   return false;
 }
 
+bool gmark_css_computed_text_align_from_html(const GMARK_CSS_Computed_Style * style) {
+  const GMARK_CSS_Property_Id id = style ? style->cc->pid[CSS_P_TEXT_ALIGN_ALL] : 0;
+  return id && id <= style->n && style->vals[id - 1] && style->vals[id - 1]->html_align;
+}
+
 const GMARK_CSS_Value * gmark_css_computed_root(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property) {
   const GMARK_CSS_Value_Set * set = NULL;
   if (gmark_css_computed_value(style, property, &set) != GMARK_CSS_OK) {
@@ -2425,6 +2430,42 @@ static GMARK_CSS_Status context_record(css_state * st, GMARK_CSS_Property_Id id,
   return status;
 }
 
+/// Make `*set`, the computed `text-align-all` of a presentational hint, a set of its own that says it is one.
+static GMARK_CSS_Status mark_html_align(css_state * st, GMARK_CSS_Value_Set ** set) {
+  static const char * const WORDS[] = {"left", "center", "right", "justify"};
+  const GMARK_CSS_Value * v = gmark_css_value_set_root(*set);
+  for (size_t i = 0; i < sizeof WORDS / sizeof WORDS[0]; i++) {
+    if (css_val_is_keyword(v, WORDS[i])) {
+      GMARK_CSS_Value_Set * own = NULL;
+      const GMARK_CSS_Status status = css_algo_emit_keyword(st, WORDS[i], &own);
+      gmark_css_value_set_free(*set);
+      *set = own;
+      if (status == GMARK_CSS_OK) {
+        own->html_align = true;
+      }
+      return status;
+    }
+  }
+  return GMARK_CSS_OK;
+}
+
+static void set_entry(css_state * st, GMARK_CSS_Property_Id id, GMARK_CSS_Value_Set * set);
+
+/// "Align descendants" does not reach into a table: both browsers give a `table` element `start` where its computed `text-align` is one that `center` or an `align` attribute gave, however it came
+/// by it (by inheritance or a declared `inherit`); a value a sheet declared stands. The rendering section states a reset for quirks mode alone.
+static GMARK_CSS_Status table_align(css_state * st, GMARK_CSS_Property_Id id) {
+  const GMARK_CSS_Value_Set * set = st->style->vals[id - 1];
+  if (!set || !set->html_align || css_val_is_keyword(gmark_css_value_set_root(set), "justify")) {
+    return GMARK_CSS_OK;
+  }
+  GMARK_CSS_Value_Set * start = NULL;
+  const GMARK_CSS_Status status = css_algo_emit_keyword(st, "start", &start);
+  if (status == GMARK_CSS_OK) {
+    set_entry(st, id, start);
+  }
+  return status;
+}
+
 /// Compute the value of `id` from the declaration `src` (or from nothing), into `*out`.
 static GMARK_CSS_Status compute_from_source(css_state * st, GMARK_CSS_Property_Id id, css_source src, GMARK_CSS_Value_Set ** out) {
   const css_pmeta * m = &st->cc->meta[id - 1];
@@ -2471,6 +2512,9 @@ static GMARK_CSS_Status compute_from_source(css_state * st, GMARK_CSS_Property_I
   }
   st->decl_context = outer;
   st->base_url = outer_base;
+  if (status == GMARK_CSS_OK && id == st->cc->pid[CSS_P_TEXT_ALIGN_ALL] && css_block_item_hint(st->block, src.index)) {
+    status = mark_html_align(st, out);
+  }
   return status == GMARK_CSS_OK ? context_record(st, id, out, it.context) : status;
 }
 
@@ -2809,6 +2853,12 @@ static GMARK_CSS_Status compute_property(css_state * st, GMARK_CSS_Property_Id i
     return status;
   }
   const GMARK_CSS_Compute_Context * cc = st->cc;
+  if (id == cc->pid[CSS_P_TEXT_ALIGN_ALL] && css_block_html_table(st->block)) {
+    status = table_align(st, id);
+    if (status != GMARK_CSS_OK) {
+      return status;
+    }
+  }
   if (id == cc->pid[CSS_P_WRITING_MODE] && st->parent && st->parent->annotations_vertical) {
     status = force_annotation_writing_mode(st);
     if (status != GMARK_CSS_OK) {

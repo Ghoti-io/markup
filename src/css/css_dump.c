@@ -281,6 +281,9 @@ static GMARK_CSS_Status value_digest(const GMARK_CSS_Value_Set * set, uint32_t l
   if (st != GMARK_CSS_OK) {
     return st == GMARK_CSS_E_WRITE ? GMARK_CSS_E_INTERNAL : st;
   }
+  if (set->html_align) {
+    hash_write(&h, "\0html", 5);
+  }
   if (work) {
     (*work)++;
   }

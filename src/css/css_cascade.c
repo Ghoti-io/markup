@@ -1578,6 +1578,9 @@ GMARK_CSS_Status gmark_css_cascaded_to_block(const GMARK_CSS_Cascaded * c, const
     if (st == GMARK_CSS_OK && k->fragment) {
       css_block_mark_last_fragment(block);
     }
+    if (st == GMARK_CSS_OK && k->hint) {
+      css_block_mark_last_hint(block);
+    }
   }
   if (st != GMARK_CSS_OK) {
     gmark_css_block_free(block);

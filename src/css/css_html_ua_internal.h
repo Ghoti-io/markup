@@ -60,6 +60,7 @@ unsigned css_rule_index_html_ua_kinds(const GMARK_CSS_Rule_Index * index);
 /** One declaration of a user-agent rule the Standard states in prose: `property: value`, with the specificity (0, b, c) its selector would have. */
 typedef GMARK_CSS_Status (*css_html_ua_emit)(void * user, const char * property, const char * value, unsigned b, unsigned c);
 
+/* A `table` element under the Standard's sheet is told by one call of `emit` with a NULL property: its computed `text-align` is adjusted (css_block_set_html_table()). */
 /**
  * The rules of the Rendering section no selector can say, for `element`, whose inheritance parent has the style `parent` (NULL: none): the centering of `th` (with the standard sheet in `kinds`)
  * and, with the quirks sheet, the margin collapsing quirks and the color of a `table`, which is the used `color` of `body` (the style of the document's body element; NULL: there is none, and the color is the initial value). A callback the element interface lacks and a rule needs is GMARK_CSS_E_UNSUPPORTED, `*callback` its name.

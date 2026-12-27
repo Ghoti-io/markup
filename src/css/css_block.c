@@ -607,6 +607,16 @@ const GMARK_CSS_Computed_Style * css_block_fragment_element(const GMARK_CSS_Decl
   return block ? block->fragment_element : NULL;
 }
 
+void css_block_set_html_table(GMARK_CSS_Declaration_Block * block, bool table) {
+  if (block) {
+    block->html_table = table;
+  }
+}
+
+bool css_block_html_table(const GMARK_CSS_Declaration_Block * block) {
+  return block && block->html_table;
+}
+
 void css_block_mark_last_fragment(GMARK_CSS_Declaration_Block * block) {
   if (block && block->count) {
     block->items[block->count - 1].fragment = true;
@@ -704,6 +714,28 @@ bool css_block_item_computed(const GMARK_CSS_Declaration_Block * block, size_t i
   for (size_t i = 0; i < block->count; i++) {
     if (!block->items[i].dead && seen++ == index) {
       return block->items[i].computed;
+    }
+  }
+  return false;
+}
+
+void css_block_mark_last_hint(GMARK_CSS_Declaration_Block * block) {
+  if (block && block->count) {
+    block->items[block->count - 1].hint = true;
+  }
+}
+
+bool css_block_item_hint(const GMARK_CSS_Declaration_Block * block, size_t index) {
+  if (!block || index >= block->live) {
+    return false;
+  }
+  if (block->live == block->count) {
+    return block->items[index].hint;
+  }
+  size_t seen = 0;
+  for (size_t i = 0; i < block->count; i++) {
+    if (!block->items[i].dead && seen++ == index) {
+      return block->items[i].hint;
     }
   }
   return false;
@@ -1374,12 +1406,14 @@ GMARK_CSS_Status gmark_css_block_clone(const GMARK_CSS_Declaration_Block * block
       c->items[c->count - 1].tainted = it->tainted;
       c->items[c->count - 1].assumed = it->assumed;
       c->items[c->count - 1].computed = it->computed;
+      c->items[c->count - 1].hint = it->hint;
       c->items[c->count - 1].fragment = it->fragment;
       st = css_block_set_base(c, c->count - 1, item_base(block, it));
     }
   }
   c->tree_context = block->tree_context;
   c->fragment_element = block->fragment_element;
+  c->html_table = block->html_table;
   if (st != GMARK_CSS_OK) {
     gmark_css_block_free(c);
     return st;

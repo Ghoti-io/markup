@@ -67,6 +67,7 @@ typedef struct {
   uint32_t ordinal; ///< The next `declaration` key.
   size_t work;
   GMARK_CSS_Style_Source hint_source; ///< Where the hints add_html_hint() is given come from (HTML's or MathML's), for its diagnostics.
+  bool html_table; ///< The element is an HTML `table` under the Standard's sheet (css_block_set_html_table()).
 } build;
 
 static GMARK_CSS_Status fail(build * b, GMARK_CSS_Status status, const char * name, size_t name_length, const char * detail) {
@@ -695,6 +696,10 @@ static GMARK_CSS_Status content_computes_to_none(const GMARK_CSS_Compute_Context
 /** One declaration of a user-agent rule the Standard states in prose (css_html_ua_internal.h) into the set: user-agent origin, after the rules of the sheets. */
 static GMARK_CSS_Status add_ua_prose(void * user, const char * property, const char * value, unsigned class_count, unsigned type_count) {
   build * b = user;
+  if (!property) {
+    b->html_table = true;
+    return GMARK_CSS_OK;
+  }
   GMARK_CSS_Cascade_Entry keys;
   memset(&keys, 0, sizeof keys);
   keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;
@@ -1133,6 +1138,7 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
     else {
       css_block_set_tree_context(block, block_tree_context(options, iface, element));
       css_block_set_fragment_element(block, box ? options->fragment_element : NULL);
+      css_block_set_html_table(block, b.html_table && !box);
     }
   }
   if (st == GMARK_CSS_OK && try_ && try_->source) {

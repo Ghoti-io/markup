@@ -224,6 +224,12 @@ GMARK_CSS_Status css_html_ua_prose_rules(const GMARK_CSS_Element_Interface * ifa
   if (standard && is(&name, "th")) {
     return th_center(registry, parent, emit, user);
   }
+  if (standard && is(&name, "table")) {
+    const GMARK_CSS_Status marked = emit(user, NULL, NULL, 0, 0); /* css_block_set_html_table() */
+    if (marked != GMARK_CSS_OK) {
+      return marked;
+    }
+  }
   if (quirks && is(&name, "table")) {
     return !body ? emit(user, "color", "initial", 0, 1) : table_color(body, allocator, emit, user);
   }

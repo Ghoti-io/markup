@@ -223,6 +223,10 @@ uint32_t css_block_tree_context(const GMARK_CSS_Declaration_Block * block);
 void css_block_set_fragment_element(GMARK_CSS_Declaration_Block * block, const GMARK_CSS_Computed_Style * style);
 const GMARK_CSS_Computed_Style * css_block_fragment_element(const GMARK_CSS_Declaration_Block * block);
 
+/// The block is of an HTML `table` element, whose computed `text-align` does not keep what an alignment attribute or `center` gave. Copied by gmark_css_block_clone().
+void css_block_set_html_table(GMARK_CSS_Declaration_Block * block, bool table);
+bool css_block_html_table(const GMARK_CSS_Declaration_Block * block);
+
 /// Mark the most recently added declaration as one of the fragment box's own (its rule has `::nth-fragment()`), and whether the last declaration of a property (or custom property, by name)
 /// is one: what the animations and transitions of the element do not override. A clone copies the mark.
 void css_block_mark_last_fragment(GMARK_CSS_Declaration_Block * block);
@@ -258,6 +262,10 @@ bool css_block_item_computed(const GMARK_CSS_Declaration_Block * block, size_t i
 /// css_block_mark_last_assumed() for every item from index `mark` (css_block_mark()) on: the longhands one declaration added.
 void css_block_mark_assumed_since(GMARK_CSS_Declaration_Block * block, size_t mark, uint16_t assumed);
 uint16_t css_block_item_assumed(const GMARK_CSS_Declaration_Block * block, size_t index);
+
+/// Mark the declaration pushed last as a presentational hint's, and ask whether the one at `index` is.
+void css_block_mark_last_hint(GMARK_CSS_Declaration_Block * block);
+bool css_block_item_hint(const GMARK_CSS_Declaration_Block * block, size_t index);
 
 #define CASCADE_NONE UINT32_MAX
 

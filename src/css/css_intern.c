@@ -268,11 +268,11 @@ static void share_set(css_intern * t, GMARK_CSS_Value_Set ** held) {
   if (!set || !set->root || gcu_atomic_int_load(&set->interned)) {
     return;
   }
-  const uint64_t hash = hash_value(mix(0xcbf29ce484222325ull, set->authored), set->root, 0);
+  const uint64_t hash = hash_value(mix(0xcbf29ce484222325ull, set->authored + 2u * set->html_align), set->root, 0);
   table * x = &t->sets;
   for (size_t i = (size_t)hash; x->cap && x->s[i & (x->cap - 1)].item; i++) {
     GMARK_CSS_Value_Set * e = x->s[i & (x->cap - 1)].item;
-    if (x->s[i & (x->cap - 1)].hash == hash && e->authored == set->authored && e->count == set->count && same_value(e->root, set->root, 0)) {
+    if (x->s[i & (x->cap - 1)].hash == hash && e->authored == set->authored && e->html_align == set->html_align && e->count == set->count && same_value(e->root, set->root, 0)) {
       *held = gmark_css_value_set_retain(e);
       gmark_css_value_set_free(set);
       return;

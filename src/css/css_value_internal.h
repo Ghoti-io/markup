@@ -68,6 +68,7 @@ struct GMARK_CSS_Value_Set {
   GCU_Atomic_Int interned;         ///< A document's table of equal sets holds this one (css_intern.h): it is not looked for again.
   const css_set_namespaces * namespaces; ///< Of a declared value that holds `attr()` or a `|`; NULL where its sheet binds no prefix, and for every other value.
   bool authored;                   ///< The value was set as a Typed OM object (css_typed.h): it is written as it is, without the canonical rewriting of a specified value (css_property_canon.c).
+  bool html_align;                 ///< A computed `text-align-all` that an HTML alignment attribute or `center` gave (gmark_css_computed_text_align_from_html()); inheritance keeps the set, and so the mark.
 };
 
 /// Mark `v` GMARK_CSS_VFLAG_OMITTABLE when it is a length of zero (a literal one, not a math function).

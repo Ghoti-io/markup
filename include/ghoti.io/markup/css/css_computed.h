@@ -383,6 +383,14 @@ GMARK_API GMARK_CSS_Status gmark_css_computed_value(const GMARK_CSS_Computed_Sty
 GMARK_API const GMARK_CSS_Value * gmark_css_computed_root(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id property);
 
 /**
+ * @brief Whether the computed `text-align-all` is one that an `align` attribute or a `center` element gave, on the element or inherited from an ancestor.
+ *
+ * HTML's "align descendants" goes with it: browsers align blocks only while that value is in effect, so a declared `text-align` in between ends it, and a
+ * `table` element takes `start` instead of it. False for NULL and for every value a style sheet declared.
+ */
+GMARK_API bool gmark_css_computed_text_align_from_html(const GMARK_CSS_Computed_Style * style);
+
+/**
  * @brief The length of a computed percentage against a basis: `p / 100 * basis`, rounded to a double once.
  *
  * A percentage that a calculation folded (`calc(100% / 9)`, `calc(50% + 50%)`) is the number `p` and the remainder `p` could not hold

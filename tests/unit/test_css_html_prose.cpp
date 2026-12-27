@@ -31,6 +31,8 @@
 
 #include <gtest/gtest.h>
 
+#include <ghoti.io/markup/css/css_html_hints.h>
+
 #include "../css_synth_tree.h"
 #include "../cssom_computed_test_support.h"
 
@@ -94,6 +96,21 @@ TEST(CssHtmlProse, UnregisteringTheSheetTakesTheRuleAway) {
   EXPECT_EQ(m.value("#a", "text-align"), "center");
   ASSERT_EQ(gmark_cssom_document_unregister_sheet(m.d(), m.standard, nullptr), GMARK_CSS_OK);
   EXPECT_EQ(m.value("#a", "text-align"), "start");
+}
+
+TEST(CssHtmlProse, ATableTakesTheInitialTextAlignOnlyWhereAnAlignmentElementGaveTheInheritedOne) {
+  Page m("<!DOCTYPE html><html><body><center><table id=a></table><table id=b style='text-align:right'></table><table id=c style='text-align:inherit'></table></center>"
+         "<div align=right><table id=d></table></div><div style='text-align:center'><table id=e></table></div><center><div style='text-align:center'><table id=f></table></div></center>"
+         "<div align=justify><table id=g></table></div><center><div id=h><p id=i>x</p></div></center></body></html>");
+  ASSERT_EQ(gmark_cssom_document_register_html_presentational_hints(m.d(), nullptr, nullptr), GMARK_CSS_OK);
+  EXPECT_EQ(m.value("#a", "text-align"), "start");
+  EXPECT_EQ(m.value("#b", "text-align"), "right");
+  EXPECT_EQ(m.value("#c", "text-align"), "start") << "both browsers do this after the cascade, a declared `inherit` included";
+  EXPECT_EQ(m.value("#d", "text-align"), "start");
+  EXPECT_EQ(m.value("#e", "text-align"), "center") << "a sheet's own value is inherited";
+  EXPECT_EQ(m.value("#f", "text-align"), "center");
+  EXPECT_EQ(m.value("#g", "text-align"), "justify");
+  EXPECT_EQ(m.value("#i", "text-align"), "center") << "inherited through other elements";
 }
 
 const char * kQuirks =
