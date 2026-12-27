@@ -32,6 +32,7 @@ attribute	property	kind
 -webkit-box-pack	-webkit-box-pack	dashed
 -webkit-box-shadow	-webkit-box-shadow	dashed
 -webkit-box-sizing	-webkit-box-sizing	dashed
+-webkit-clip-path	-webkit-clip-path	dashed
 -webkit-filter	-webkit-filter	dashed
 -webkit-flex	-webkit-flex	dashed
 -webkit-flex-basis	-webkit-flex-basis	dashed
@@ -103,6 +104,7 @@ WebkitBoxOrient	-webkit-box-orient	camel
 WebkitBoxPack	-webkit-box-pack	camel
 WebkitBoxShadow	-webkit-box-shadow	camel
 WebkitBoxSizing	-webkit-box-sizing	camel
+WebkitClipPath	-webkit-clip-path	camel
 WebkitFilter	-webkit-filter	camel
 WebkitFlex	-webkit-flex	camel
 WebkitFlexBasis	-webkit-flex-basis	camel
@@ -1572,6 +1574,7 @@ webkitBoxOrient	-webkit-box-orient	webkit
 webkitBoxPack	-webkit-box-pack	webkit
 webkitBoxShadow	-webkit-box-shadow	webkit
 webkitBoxSizing	-webkit-box-sizing	webkit
+webkitClipPath	-webkit-clip-path	webkit
 webkitFilter	-webkit-filter	webkit
 webkitFlex	-webkit-flex	webkit
 webkitFlexBasis	-webkit-flex-basis	webkit

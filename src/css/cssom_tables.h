@@ -40,8 +40,8 @@ typedef struct {
   const char * property;
 } cssom_idl_row;
 
-static const size_t cssom_idl_row_count = 1648;
-static const cssom_idl_row cssom_idl_rows[1648] = {
+static const size_t cssom_idl_row_count = 1651;
+static const cssom_idl_row cssom_idl_rows[1651] = {
   {"-webkit-align-content", "-webkit-align-content"},
   {"-webkit-align-items", "-webkit-align-items"},
   {"-webkit-align-self", "-webkit-align-self"},
@@ -72,6 +72,7 @@ static const cssom_idl_row cssom_idl_rows[1648] = {
   {"-webkit-box-pack", "-webkit-box-pack"},
   {"-webkit-box-shadow", "-webkit-box-shadow"},
   {"-webkit-box-sizing", "-webkit-box-sizing"},
+  {"-webkit-clip-path", "-webkit-clip-path"},
   {"-webkit-filter", "-webkit-filter"},
   {"-webkit-flex", "-webkit-flex"},
   {"-webkit-flex-basis", "-webkit-flex-basis"},
@@ -143,6 +144,7 @@ static const cssom_idl_row cssom_idl_rows[1648] = {
   {"WebkitBoxPack", "-webkit-box-pack"},
   {"WebkitBoxShadow", "-webkit-box-shadow"},
   {"WebkitBoxSizing", "-webkit-box-sizing"},
+  {"WebkitClipPath", "-webkit-clip-path"},
   {"WebkitFilter", "-webkit-filter"},
   {"WebkitFlex", "-webkit-flex"},
   {"WebkitFlexBasis", "-webkit-flex-basis"},
@@ -1612,6 +1614,7 @@ static const cssom_idl_row cssom_idl_rows[1648] = {
   {"webkitBoxPack", "-webkit-box-pack"},
   {"webkitBoxShadow", "-webkit-box-shadow"},
   {"webkitBoxSizing", "-webkit-box-sizing"},
+  {"webkitClipPath", "-webkit-clip-path"},
   {"webkitFilter", "-webkit-filter"},
   {"webkitFlex", "-webkit-flex"},
   {"webkitFlexBasis", "-webkit-flex-basis"},

@@ -32,13 +32,13 @@
 #include "../css_compute_tables.h"
 
 /* the names of the registry's generated properties, in order, hashed: css_compute_tables.h compares it with the registry's */
-const uint64_t gmark_css_tbl_compute_names_hash = 0x89f72082cd520cbdULL;
+const uint64_t gmark_css_tbl_compute_names_hash = 0xedc44b19d143741bULL;
 
-const size_t gmark_css_tbl_compute_count = 826;
+const size_t gmark_css_tbl_compute_count = 827;
 
 /* one row for each property of the pin in the order of its ids: class, algorithm, shorthand kind, flags, position in the order of computation (0: none),
    and the initial value override (length, offset into the pool) */
-const css_tbl_compute gmark_css_tbl_compute[826] = {
+const css_tbl_compute gmark_css_tbl_compute[827] = {
   {6, 44, 0, 1, 0, 0, 0}, /* --* */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-content */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-align-items */
@@ -70,6 +70,7 @@ const css_tbl_compute gmark_css_tbl_compute[826] = {
   {1, 0, 0, 0, 0, 0, 0}, /* -webkit-box-pack */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-box-shadow */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-box-sizing */
+  {5, 0, 0, 0, 0, 0, 0}, /* -webkit-clip-path */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-filter */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-flex */
   {5, 0, 0, 0, 0, 0, 0}, /* -webkit-flex-basis */
@@ -877,4 +878,4 @@ const size_t gmark_css_tbl_compute_pool_size = 28;
 
 /* the properties computed first, by property index + 1, in order */
 const size_t gmark_css_tbl_compute_order_count = 25;
-const uint32_t gmark_css_tbl_compute_order[25] = {822, 324, 747, 243, 362, 371, 386, 387, 375, 499, 368, 369, 455, 554, 589, 353, 28, 267, 277, 278, 627, 325, 785, 591, 590};
+const uint32_t gmark_css_tbl_compute_order[25] = {823, 325, 748, 244, 363, 372, 387, 388, 376, 500, 369, 370, 456, 555, 590, 354, 28, 268, 278, 279, 628, 326, 786, 592, 591};

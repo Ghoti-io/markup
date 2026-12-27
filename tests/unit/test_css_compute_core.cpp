@@ -270,9 +270,9 @@ TEST(CssComputeClasses, EveryPropertyOfThePinIsClassifiedAndTheRequiredOnesAreNe
       EXPECT_TRUE(gmark_css_compute_required(R(), static_cast<GMARK_CSS_Property_Id>(id))) << info.name << " is inherited and not required";
     }
   }
-  EXPECT_EQ(n, 826u);
+  EXPECT_EQ(n, 827u);
   EXPECT_EQ(counts[GMARK_CSS_COMPUTE_CUSTOM], 1u);
-  EXPECT_EQ(counts[GMARK_CSS_COMPUTE_ALIAS], 65u);
+  EXPECT_EQ(counts[GMARK_CSS_COMPUTE_ALIAS], 66u);
   EXPECT_GT(required, 200u);
   EXPECT_LE(unimplemented.size(), 15u) << "the list of properties whose computed value is not implemented only gets shorter (tools/css/computed_rules.tsv)";
   EXPECT_EQ(gmark_css_compute_class(R(), 0, nullptr, nullptr), GMARK_CSS_COMPUTE_UNIMPLEMENTED);

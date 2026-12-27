@@ -143,6 +143,7 @@ property	-webkit-box-orient	1	1	1	0
 property	-webkit-box-pack	1	1	1	0	
 property	-webkit-box-shadow	1	1	1	0	alias of box-shadow
 property	-webkit-box-sizing	1	1	1	0	alias of box-sizing
+property	-webkit-clip-path	1	1	1	0	alias of clip-path
 property	-webkit-filter	1	1	1	0	alias of filter
 property	-webkit-flex	1	1	1	0	alias of flex
 property	-webkit-flex-basis	1	1	1	0	alias of flex-basis

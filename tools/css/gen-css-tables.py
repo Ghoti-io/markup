@@ -113,7 +113,7 @@ def read_normalize():
 
 def read_consolidate():
     path = os.path.join(HERE, "consolidate.tsv")
-    rules = {"ignore-grammar": {}, "enum-from-values": {}, "descriptor-alias": {}, "nested-ignore": {}, "append-grammar": {}, "replace-grammar": {}, "replace-property-grammar": {}, "append-longhand": {}, "append-reset": {}, "reset-longhand": {}, "alias-property": {}}
+    rules = {"ignore-grammar": {}, "enum-from-values": {}, "descriptor-alias": {}, "nested-ignore": {}, "append-grammar": {}, "replace-grammar": {}, "replace-property-grammar": {}, "append-longhand": {}, "append-reset": {}, "reset-longhand": {}, "alias-property": {}, "new-alias": {}}
     if not os.path.exists(path):
         return rules
     with open(path, encoding="utf-8") as handle:
@@ -128,7 +128,7 @@ def read_consolidate():
                 die("consolidate.tsv:%d: a second %s of %s, which would undo the first; put both in one line" % (n, cols[0], cols[2]))
             if cols[0] in ("append-grammar", "replace-grammar", "replace-property-grammar", "append-longhand", "append-reset", "reset-longhand", "alias-property") and not quotes_a_sentence(cols[3]):
                 die("consolidate.tsv:%d: %s wants a reason that quotes a sentence of the draft (four words and twenty characters at least)" % (n, cols[0]))
-            if cols[0] in ("append-grammar", "append-longhand", "append-reset", "reset-longhand", "alias-property"):
+            if cols[0] in ("append-grammar", "append-longhand", "append-reset", "reset-longhand", "alias-property", "new-alias"):
                 if len(cols) != 5:
                     die("consolidate.tsv:%d: %s wants directive, scope, name, reason, text" % (n, cols[0]))
                 rules[cols[0]][(cols[1], cols[2])] = (cols[3], cols[4])
@@ -399,6 +399,18 @@ def build(model):
         props[name]["resets"].insert(0, longhand)
         consolidate["reset-longhand"][(scope, name)] = ("used", reason, longhand)
 
+    for (scope, name), (reason, target) in sorted(consolidate["new-alias"].items()):
+        # a prefixed name that both pinned browsers read as a property and the pin does not list at all: an alias of the target, with the IDL attributes CSSOM
+        # gives a prefixed name. Stale when the pin has the name, lacks the target, or the target is a shorthand or an alias
+        if scope or not name.startswith("-webkit-") or name in props or target not in props or props[target]["alias_of"] or props[target]["longhands"]:
+            die("consolidate.tsv: new-alias %s %s: the pin has the name already, or has no such property to alias (stale)" % (name, target))
+        parts = name[1:].split("-")
+        camel = "".join(w[:1].upper() + w[1:] for w in parts)
+        props[name] = {"name": name, "alias_of": target, "source": props[target]["source"], "style": [camel, camel[:1].lower() + camel[1:], name], "grammar": None,
+                       "initial": None, "applies_to": None, "percentages": None, "computed_value": None, "canonical_order": None, "group": None,
+                       "inherited_raw": None, "animation_raw": None, "longhands": [], "resets": []}
+        consolidate["new-alias"][(scope, name)] = ("used", reason, target)
+
     for (scope, name), (reason, target) in sorted(consolidate["alias-property"].items()):
         # the served specification makes the property a name for another one (a mapping, or an alias) and the pin does not: the line makes it an alias of the target, which
         # drops the grammar, initial value and the like the pin gives the name (they are the target's). Stale when the pin already says it is an alias, when the property or
@@ -587,7 +599,7 @@ def build(model):
             t["grammar"] = grammar
             t["source"] = "(supplement)"
             t["flags"] = flags
-    for rule in ("ignore-grammar", "enum-from-values", "append-grammar", "replace-grammar", "replace-property-grammar", "append-longhand", "append-reset", "reset-longhand", "alias-property"):
+    for rule in ("ignore-grammar", "enum-from-values", "append-grammar", "replace-grammar", "replace-property-grammar", "append-longhand", "append-reset", "reset-longhand", "alias-property", "new-alias"):
         for k, v in consolidate[rule].items():
             if not (isinstance(v, tuple) and v[0] == "used"):
                 die("consolidate.tsv: %s %s %s names no type (stale)" % ((rule,) + k))

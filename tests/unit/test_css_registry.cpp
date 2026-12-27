@@ -55,7 +55,7 @@ std::string str(const char * s) {
 TEST(CssRegistryTables, ThePinIsNamedAndItsCountsAreTheMeasuredOnes) {
   EXPECT_EQ(std::string(gmark_css_registry_pin_commit()), "6ac6259c96b11e0aea5c34a16822eb06add278c9");
   // 892 property entries in 822 names (the pin, measured when it was chosen), and the four the supplement adds
-  EXPECT_EQ(gmark_css_registry_generated_property_count(), 826u) << "the pin's 822 names, the custom property pattern, -webkit-box-direction and the two of grid lanes (tools/css/supplement.tsv)";
+  EXPECT_EQ(gmark_css_registry_generated_property_count(), 827u) << "the pin's 822 names, the custom property pattern, -webkit-box-direction and the two of grid lanes (tools/css/supplement.tsv), and -webkit-clip-path (consolidate.tsv)";
   EXPECT_EQ(gmark_css_registry_at_rule_count(), 48u);
   EXPECT_EQ(gmark_css_registry_selector_count(), 159u);
   EXPECT_GT(gmark_css_registry_type_count(), 600u);
@@ -116,7 +116,7 @@ TEST(CssRegistryTables, EveryRelationPointsAtAProperty) {
       EXPECT_GE(info.style_name_count, 1u) << info.name << ": every property has a CSSStyleDeclaration name";
     }
   }
-  EXPECT_EQ(aliases, 65u);
+  EXPECT_EQ(aliases, 66u);
   EXPECT_GT(shorthands, 80u);
 }
 
@@ -127,6 +127,7 @@ TEST(CssRegistryTables, AliasesAreTheCompatibilityStandardsAndThePinsOwn) {
   };
   EXPECT_EQ(target("-webkit-transform"), find(r, "transform"));
   EXPECT_EQ(target("-webkit-box-shadow"), find(r, "box-shadow"));
+  EXPECT_EQ(target("-webkit-clip-path"), find(r, "clip-path")) << "both browsers read the name; the pin does not list it";
   EXPECT_EQ(target("word-wrap"), find(r, "overflow-wrap"));
   EXPECT_EQ(target("grid-gap"), find(r, "gap"));
   EXPECT_EQ(target("font-stretch"), find(r, "font-width"));

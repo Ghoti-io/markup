@@ -23,6 +23,8 @@
 # alias-property  the served specification makes the property a name for another one and the pin does not say so (no `legacyAliasOf`): the line (directive, scope (empty), name,
 #                  reason, target) makes it an alias of the target, whose grammar, initial value and computed value it has; what the pin gives the name itself is dropped. Stale when
 #                  the pin has no such property or target, says it is an alias already, lists longhands for it, or the target is an alias.
+# new-alias       a prefixed name that both pinned browsers read as another property and that the pin does not list at all: the line (directive, scope (empty), name, reason,
+#                  target) adds it as an alias of the target. Stale when the pin has the name, or has no such property.
 # enum-from-values the pin defines the type only through the keyword values nested in its entry; the grammar is those
 #                  keywords, in the pin's order, separated by `|`.
 ignore-grammar	grid-template-columns	minmax()	the pin's value is the prototype `minmax(min, max)`, not a grammar; the track-size grammars write minmax() out
@@ -149,3 +151,4 @@ replace-property-grammar		string-set	Generated Content for Paged Media 3, 1.1.1,
 replace-property-grammar		content	Generated Content for Paged Media 3, 1.2.3: "The element() value of the content property places an element (which has been removed from the normal flow via running()) in a page margin box."; the pin merges the new value in as <element()>, which Images 4 defines with an id, and the function of this module takes a name	normal | none | [ <content-replacement> | <content-list> ] [/ <alt-text> ]? | <element()>	normal | none | [ <content-replacement> | <content-list> ] [/ <alt-text> ]? | <page-running-element>
 replace-property-grammar		outline-offset	CSS UI 4 (pinned draft): "this value must always compute to itself rather than to an absolute length"; the pin gives outline-offset as <length> without the keyword inset, so it was refused	<length>	<length> | inset
 replace-property-grammar		word-break	Text 4 (served 2026-12-26), 6.1: "keep-hangul: Behaves the same as normal, except that Hangul is processed identically to Latin"; the pinned draft has no keep-hangul, so the declaration was dropped	normal | break-all | keep-all | manual | auto-phrase | break-word	normal | break-all | keep-all | keep-hangul | manual | auto-phrase | break-word
+new-alias		-webkit-clip-path	neither the Compatibility Standard nor the pinned data lists the name; both pinned browsers read it as a name of clip-path, on every element	clip-path
