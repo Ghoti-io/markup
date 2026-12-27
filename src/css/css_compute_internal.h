@@ -277,6 +277,7 @@ struct GMARK_CSS_Computed_Style {
   uint8_t box_writing_mode;            ///< The `writing-mode` of the box the element's children are directly in: its own, or its parent's box's for `display: contents`. A child whose `writing-mode` differs has a `flow-root` inner display type (Writing Modes 4, 3.2).
   bool annotations_vertical;           ///< A `ruby-text` child is an inter-character annotation, whose computed `writing-mode` is `vertical-rl` (CSS Ruby 1, "ruby-position"): the element's box has `ruby-position: inter-character` and the ruby container of that child is horizontal. A `display: contents` element passes on its parent's.
   bool legacy_clamp;                   ///< `display` was specified `-webkit-box` or `-webkit-inline-box`, the box is vertical (`-webkit-box-orient`) and `continue` is not `normal`, so the computed `display` is `flow-root` or `inline-block` and no longer says what it was (algo_display()).
+  GMARK_CSS_Computed_Style * painted; ///< The style to draw with where `:visited` rules give colors (css_visited.h), owned; NULL: this one.
   struct css_cmap * custom;           ///< The unregistered custom properties (css_cmap.h): the parent's map with this element's declarations set, shared with it where nothing is declared.
   struct css_regvals * regvals;       ///< The registered ones (shared with the parent's style, or the context's, until this one declares one): a value for each of the context's `nregs`, NULL for the guaranteed-invalid value. NULL when the context has none.
   css_root_info root;

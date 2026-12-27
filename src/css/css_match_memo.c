@@ -35,7 +35,11 @@
 /// The kind an answer is kept under: what matches inside a `:has()` is not always what matches outside it (css_match_any()).
 static uint16_t kind_of(const struct GMARK_CSS_Selector_Match_Context * ctx, uint16_t kind) {
   const bool of_selector = kind == MK_M || kind == MK_D || kind == MK_S || kind == MK_NTHF || kind == MK_CONTEXT;
-  return ctx->in_has && of_selector ? (uint16_t)(kind | 0x100u) : kind;
+  uint16_t k = ctx->in_has && of_selector ? (uint16_t)(kind | 0x100u) : kind;
+  if (ctx->visited_link && ctx->visited_off) {
+    k = (uint16_t)(k | 0x200u);
+  }
+  return k;
 }
 
 static size_t memo_hash(size_t uid, uint16_t kind, uint32_t step, const void * elem, const void * aux, const void * ts) {

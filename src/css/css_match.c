@@ -461,9 +461,9 @@ static bool match_nesting(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
 
 /* ---- pseudo-classes ----------------------------------------------------------------------------------------- */
 
-/// The state bits a match sees: with GMARK_CSS_VISITED_NEVER a visited link is an unvisited one.
-static uint64_t seen_state(const struct GMARK_CSS_Selector_Match_Context * ctx, uint64_t st) {
-  if (ctx->opt.visited == GMARK_CSS_VISITED_NEVER) {
+/// The state bits a match of `e` sees: a visited link is an unvisited one unless every `:visited` matches (GMARK_CSS_VISITED_AS_STATE) or it is the link whose colours are being cascaded.
+static uint64_t seen_state(const struct GMARK_CSS_Selector_Match_Context * ctx, El e, uint64_t st) {
+  if (ctx->opt.visited != GMARK_CSS_VISITED_AS_STATE && !(e && e == ctx->visited_link && !ctx->visited_off)) {
     if (st & GMARK_CSS_STATE_VISITED) {
       st |= GMARK_CSS_STATE_LINK;
     }
@@ -473,7 +473,25 @@ static uint64_t seen_state(const struct GMARK_CSS_Selector_Match_Context * ctx, 
 }
 
 static uint64_t state_of(struct GMARK_CSS_Selector_Match_Context * ctx, El e) {
-  return seen_state(ctx, ctx->iface.state(ctx->iface.user, e));
+  return seen_state(ctx, e, ctx->iface.state(ctx->iface.user, e));
+}
+
+El css_match_visited_link(struct GMARK_CSS_Selector_Match_Context * ctx, El element) {
+  if (ctx->opt.visited != GMARK_CSS_VISITED_RESTRICTED || !CSS_HAVE(ctx, GMARK_CSS_ELEMENT_CB_STATE)) {
+    return NULL;
+  }
+  for (El e = element; e; e = css_flat_parent(ctx, e)) {
+    const uint64_t st = ctx->iface.state(ctx->iface.user, e);
+    if (st & (GMARK_CSS_STATE_LINK | GMARK_CSS_STATE_VISITED)) {
+      return (st & GMARK_CSS_STATE_VISITED) ? e : NULL;
+    }
+  }
+  return NULL;
+}
+
+void css_match_see_visited(struct GMARK_CSS_Selector_Match_Context * ctx, El link) {
+  ctx->visited_link = link;
+  css_memo_clear(ctx);
 }
 
 /**
@@ -569,7 +587,7 @@ static bool eval_backed_pseudo_class(struct GMARK_CSS_Selector_Match_Context * c
   if (!HAVE(ctx, GMARK_CSS_ELEMENT_CB_BACKING_STATE)) {
     return css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_BACKING_STATE);
   }
-  const uint64_t st = seen_state(ctx, ctx->iface.backing_state(ctx->iface.user, e, (GMARK_CSS_Backed_Pseudo)ctx->backed));
+  const uint64_t st = seen_state(ctx, e, ctx->iface.backing_state(ctx->iface.user, e, (GMARK_CSS_Backed_Pseudo)ctx->backed));
   return (st & r->state) != 0;
 }
 
@@ -599,7 +617,7 @@ static bool eval_pseudo_element_class(struct GMARK_CSS_Selector_Match_Context * 
   else if (!told) {
     return css_match_missing(ctx, GMARK_CSS_ELEMENT_CB_PSEUDO_STATE);
   }
-  const uint64_t st = seen_state(ctx, told);
+  const uint64_t st = seen_state(ctx, e, told);
   return (st & r->state) != 0;
 }
 
@@ -1028,12 +1046,20 @@ bool css_match_chain(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_
       break;
     }
     case GMARK_CSS_COMBINATOR_DESCENDANT: ok = exists_above(ctx, list, cx, index - 1, element, false, aux); break;
-    case GMARK_CSS_COMBINATOR_NEXT_SIBLING: {
-      El q = ctx->iface.previous_sibling(ctx->iface.user, element);
-      ok = q && css_match_chain(ctx, list, cx, index - 1, q);
+    case GMARK_CSS_COMBINATOR_NEXT_SIBLING:
+    case GMARK_CSS_COMBINATOR_SUBSEQUENT_SIBLING: {
+      const bool off = ctx->visited_off;
+      ctx->visited_off = true;
+      if (cmp->combinator == GMARK_CSS_COMBINATOR_NEXT_SIBLING) {
+        El q = ctx->iface.previous_sibling(ctx->iface.user, element);
+        ok = q && css_match_chain(ctx, list, cx, index - 1, q);
+      }
+      else {
+        ok = exists_above(ctx, list, cx, index - 1, element, true, aux);
+      }
+      ctx->visited_off = off;
       break;
     }
-    case GMARK_CSS_COMBINATOR_SUBSEQUENT_SIBLING: ok = exists_above(ctx, list, cx, index - 1, element, true, aux); break;
     default: ok = false; break;
     }
   }

@@ -90,7 +90,7 @@ and is **not shared between threads** (compiled selectors, sheets and indexes ar
 
 The options say what the document language does: `html_document` (type selectors and attribute names compare ignoring ASCII case for HTML elements; an element whose
 namespace the interface does not give is taken as HTML; the values of the attributes the HTML Standard lists compare ignoring case), `quirks` (class and id compare ignoring
-case; a compound of `:hover` or `:active` alone matches only a link), `visited` (with GMARK_CSS_VISITED_NEVER `:visited` never matches and `:link` matches any link; the Markup adapter sets it unless its `visited` option gives it a history), `scope` (what `:scope` is; by default the root),
+case; a compound of `:hover` or `:active` alone matches only a link), `visited` (with GMARK_CSS_VISITED_NEVER `:visited` never matches and `:link` matches any link; the Markup adapter sets it unless its `visited` option gives it a history, and then GMARK_CSS_VISITED_RESTRICTED: see "Visited links"), `scope` (what `:scope` is; by default the root),
 `root` (the document element, for a tree that has fragments) and `tree_scope` (what `:host` is the host of). `:lang()` is RFC 4647 extended filtering (`:lang("")` matches the elements that are not tagged, as Selectors 4 says); `:dir()` takes any identifier, and one that is not `ltr` or `rtl`
 matches nothing. The Markup adapter finds the direction as the HTML Standard does (`dir`, `bdi`, the value of a text input, `dir=auto` from the first strong character, read once for
 each element) and the states are the caller's through the interface; `:target`, `:hover` and the other states are the bits `state` returns.
@@ -201,3 +201,17 @@ in \ref format_css_sheets "css-sheets.md".
 specifies (the class-prefix selector `.foo-*`, and a `:has-slotted()` with a combinator in its argument, which is a compound selector here, as csswg-drafts pull request 10586 proposes it); the 101 rule vectors are listed as not scored, with the page that scores each.
 `make conformance-css-selector-queries` scores the DOM query vectors of web-platform-tests through the Markup adapter. `make check-css-selector-plants` shows the unit tests fail on planted
 defects, and `tests/fuzz/fuzz_css_selector.cpp` and `fuzz_css_match.cpp` are the libFuzzer harnesses (their seeds are replayed by `make test`; the matcher's has a naive reference matcher).
+
+## Visited links
+
+Selectors 4 requires that a page not learn its reader's history from `:visited`, and leaves the means to the user agent. With GMARK_CSS_VISITED_RESTRICTED the library does what browsers do:
+
+* Selectors a program asks with, and every computed style it reads, see an unvisited link: `:visited` matches nothing and `:link` matches the visited link too.
+* An element that is a visited link, or inside one, has a second style for drawing it, gmark_css_computed_painted(). Only a painter is to read it.
+* In that style `:visited` rules give `color`, `background-color`, the border, outline, column rule, text decoration and text emphasis colors, `-webkit-text-fill-color`,
+  `-webkit-text-stroke-color`, `caret-color`, `fill` and `stroke`, and nothing else. Everything else, custom properties and `color-scheme` included, is as for an unvisited link.
+* The alpha is the unvisited color's. A visited value of `transparent` changes nothing; `fill` and `stroke` change only from a color to a color, and a `column-rule-color` list from a
+  `:visited` rule draws as `currentcolor`.
+* `:visited` matches only the nearest link that is the element or holds it. It matches nothing left of a sibling combinator, and nothing in `:has()`.
+
+A caller that draws its own pages and has nothing to hide may set GMARK_CSS_VISITED_AS_STATE in the match options instead, and `:visited` is then a state like any other.

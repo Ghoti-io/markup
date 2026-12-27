@@ -96,6 +96,10 @@ struct GMARK_CSS_Selector_Match_Context {
   bool in_has;                       ///< The argument of a `:has()` is being matched: a selector that a `&` or an `:is()` in it stands for is not valid there if it has a `:has()` itself.
   uint8_t backed;                    ///< GMARK_CSS_Backed_Pseudo: the pseudo-classes being matched follow an element-backed pseudo-element the tree does not hold (`::details-content`), and are its element's.
   const css_nest * nest;
+  /* GMARK_CSS_VISITED_RESTRICTED (css_visited.h): the one link that `:visited` may match while the colours of a painted style are cascaded */
+  El visited_link;                   ///< Not NULL: this link is seen as visited.
+  El paint_link;                     ///< Not NULL: a painted style is being computed, and this is the visited link whose `:visited` colors it takes.
+  bool visited_off;                  ///< What is being matched is left of a sibling combinator or in a `:has()`, where `:visited` matches nothing.
   const GMARK_CSS_Complex * implied_cx; ///< A rule of a sheet imported with `scope()` is being matched: this complex has the implied `:where(:scope)` before it (its compounds are inside the scoping root, strictly).
   const void * memo_aux;             ///< The aux key now: the scope element while a scope-dependent selector is read, else NULL.
   const GMARK_CSS_Flow * request_flow; ///< The flow of the originating element of the pseudo-element asked for, for `::scroll-button()`; NULL: the initial one. Set by the call.
@@ -119,6 +123,12 @@ struct GMARK_CSS_Selector_Match_Context {
 
 /// Whether the element interface of the context has a callback.
 #define CSS_HAVE(ctx, cb) (((ctx)->avail >> (cb)) & 1u)
+
+/// With GMARK_CSS_VISITED_RESTRICTED, the nearest link that is `element` or an ancestor of it, if it is visited; NULL otherwise, and in any other mode.
+El css_match_visited_link(struct GMARK_CSS_Selector_Match_Context * ctx, El element);
+
+/// Make `link` the one link that `:visited` matches (NULL: none, again). The memo is emptied, as its answers are of the other reading.
+void css_match_see_visited(struct GMARK_CSS_Selector_Match_Context * ctx, El link);
 
 /* ---- the memo --------------------------------------------------------------------------------------------- */
 

@@ -34,8 +34,10 @@
 #include "css_html_hints_internal.h"
 #include "css_html_ua_internal.h"
 #include "css_match_internal.h"
+#include "css_shorthand_internal.h"
 
 #include <ghoti.io/markup/css/css_atrule.h>
+#include <ghoti.io/markup/css/css_color_convert.h>
 #include <ghoti.io/markup/css/css_presentation.h>
 #include <ghoti.io/markup/css/css_style.h>
 
@@ -1004,6 +1006,208 @@ static GMARK_CSS_Status style_roll_back(void * user, const char * name, size_t n
   return st;
 }
 
+static GMARK_CSS_Status highlight_current_color(const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Property_Id color, GMARK_CSS_Value_Set ** out);
+
+/* ---- visited links (GMARK_CSS_VISITED_RESTRICTED) ----------------------------------------------- */
+
+/* What a `:visited` rule may give: these, and the logical names that the border colors are also declared by. The physical ones, first, are those the computed style is adjusted in. */
+static const char * const VISITED_COLORS[] = {"color", "background-color", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color", "outline-color",
+    "column-rule-color", "text-decoration-color", "text-emphasis-color", "-webkit-text-fill-color", "-webkit-text-stroke-color", "caret-color", "fill", "stroke",
+    "border-block-start-color", "border-block-end-color", "border-inline-start-color", "border-inline-end-color"};
+#define VISITED_COLORS_N (sizeof VISITED_COLORS / sizeof *VISITED_COLORS)
+#define VISITED_PHYSICAL_N 15
+#define VISITED_COLUMN_RULE 7
+
+static void visited_ids(const GMARK_CSS_Compute_Context * cc, GMARK_CSS_Property_Id ids[VISITED_COLORS_N]) {
+  for (size_t i = 0; i < VISITED_COLORS_N; i++) {
+    ids[i] = gmark_css_registry_find_property(cc->registry, VISITED_COLORS[i], strlen(VISITED_COLORS[i]));
+  }
+}
+
+/// The one color a value is, or the keyword that stands for the current one (`currentcolor`, and the `auto` of the outline and the caret): NULL for `none`, `url()` and a list of colors.
+/// A gap decoration and the caret write one color as a list of one.
+static const GMARK_CSS_Value * one_color(const GMARK_CSS_Value * v) {
+  while (v && v->kind == GMARK_CSS_VAL_LIST && v->child_count == 1) {
+    v = &v->children[0];
+  }
+  return v && (v->kind == GMARK_CSS_VAL_COLOR || css_value_is_currentcolor(v) || css_val_is_keyword(v, "auto")) ? v : NULL;
+}
+
+static bool stands_for_current(const GMARK_CSS_Value * v) {
+  return css_value_is_currentcolor(v) || css_val_is_keyword(v, "auto");
+}
+
+/// The sRGB numbers and alpha of the color `v` in `style`; false where `v` is no color, or one that needs a caller to resolve.
+static bool painted_rgba(const GMARK_CSS_Computed_Style * style, const GMARK_CSS_Value * v, double rgba[4]) {
+  const GMARK_CSS_Value * used = css_computed_used_color_root(style);
+  if (stands_for_current(v)) {
+    v = used;
+  }
+  if (!v || v->kind != GMARK_CSS_VAL_COLOR || !v->color) {
+    return false;
+  }
+  GMARK_CSS_Color_Paint_Options o = gmark_css_color_paint_options_default();
+  o.allocator = &style->cc->alloc;
+  o.system_color_palette = true;
+  GMARK_CSS_Used_Color_Scheme scheme;
+  if (gmark_css_computed_used_color_scheme(style, &scheme) == GMARK_CSS_OK) {
+    o.scheme = scheme.scheme;
+  }
+  o.current_color = used && used->kind == GMARK_CSS_VAL_COLOR && !css_value_is_currentcolor(used) ? used->color : NULL;
+  bool resolved = false;
+  return gmark_css_color_to_rgba(v->color, &o, GMARK_CSS_SPACE_SRGB, GMARK_CSS_GAMUT_NONE, rgba, &resolved) == GMARK_CSS_OK && resolved;
+}
+
+/// Put `set` (retained here) in the place of the value of the longhand `id` of a style that shares its values with no other.
+static void painted_set(GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id id, const GMARK_CSS_Value_Set * set) {
+  GMARK_CSS_Value_Set * const kept = gmark_css_value_set_retain((GMARK_CSS_Value_Set *)(uintptr_t)set);
+  gmark_css_value_set_free(style->vals[id - 1]);
+  style->vals[id - 1] = kept;
+  if (id == style->cc->pid[CSS_P_COLOR]) {
+    gmark_css_value_set_free(style->used_color);
+    style->used_color = NULL;
+  }
+}
+
+/// Whether two computed values are written the same; false on memory.
+static bool same_text(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  GMARK_CSS_Serialize_Options o = gmark_css_serialize_options_default();
+  char * s = NULL, * t = NULL;
+  size_t n = 0, m = 0;
+  const bool same = a && b && gmark_css_serialize_value_buffer(a, &o, &s, &n) == GMARK_CSS_OK && gmark_css_serialize_value_buffer(b, &o, &t, &m) == GMARK_CSS_OK && n == m && memcmp(s, t, n) == 0;
+  gmark_css_serialize_buffer_free(&o, s);
+  gmark_css_serialize_buffer_free(&o, t);
+  return same;
+}
+
+/// The computed value of the longhand `id` that is the keyword `currentcolor`, put in `style`.
+static GMARK_CSS_Status painted_current(GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id id) {
+  GMARK_CSS_Value_Set * set = NULL;
+  const GMARK_CSS_Status st = highlight_current_color(style->cc, id, &set);
+  if (st == GMARK_CSS_OK) {
+    painted_set(style, id, set);
+    gmark_css_value_set_free(set);
+  }
+  return st;
+}
+
+/// What browsers make of the colors the `:visited` rules gave (`painted`) beside the unvisited ones (`plain`): the alpha is the unvisited color's, `transparent` gives nothing, `fill`
+/// and `stroke` change only from a color to a color, and `column-rule-color` only from one color to one color.
+static GMARK_CSS_Status visited_adjust(GMARK_CSS_Computed_Style * painted, const GMARK_CSS_Computed_Style * plain) {
+  const GMARK_CSS_Compute_Context * const cc = painted->cc;
+  GMARK_CSS_Property_Id ids[VISITED_COLORS_N];
+  visited_ids(cc, ids);
+  if (painted->shared) {
+    return GMARK_CSS_OK;
+  }
+  /* `color` is first: the others that are currentcolor resolve against what it becomes */
+  for (size_t i = 0; i < VISITED_PHYSICAL_N; i++) {
+    const GMARK_CSS_Property_Id id = ids[i];
+    if (!id || id > painted->n || id > plain->n || painted->vals[id - 1] == plain->vals[id - 1] || !painted->vals[id - 1] || !plain->vals[id - 1]) {
+      continue;
+    }
+    const GMARK_CSS_Value * const was = one_color(gmark_css_value_set_root(plain->vals[id - 1]));
+    const GMARK_CSS_Value * const now = one_color(gmark_css_value_set_root(painted->vals[id - 1]));
+    if (was && now && stands_for_current(was) && stands_for_current(now)) {
+      continue;
+    }
+    if (!was || !now) {
+      /* `none`, `url()` and a list of colors stay as they were; but a gap decoration whose visited colors are another list is drawn in the current color */
+      if (i == VISITED_COLUMN_RULE && !now && !same_text(gmark_css_value_set_root(plain->vals[id - 1]), gmark_css_value_set_root(painted->vals[id - 1]))) {
+        const GMARK_CSS_Status st = painted_current(painted, id);
+        if (st != GMARK_CSS_OK) {
+          return st;
+        }
+        continue;
+      }
+      painted_set(painted, id, plain->vals[id - 1]);
+      continue;
+    }
+    double u[4], v[4];
+    if (!painted_rgba(plain, was, u) || !painted_rgba(painted, now, v)) {
+      continue;
+    }
+    if (!stands_for_current(now) && v[0] == 0 && v[1] == 0 && v[2] == 0 && v[3] == 0) {
+      painted_set(painted, id, plain->vals[id - 1]);
+      continue;
+    }
+    if (u[3] - v[3] < 1e-9 && v[3] - u[3] < 1e-9) {
+      continue;
+    }
+    char text[300] = "color(srgb";
+    size_t length = strlen(text);
+    for (int k = 0; k < 4; k++) {
+      if (k == 3) {
+        memcpy(text + length, " /", 2);
+        length += 2;
+      }
+      text[length++] = ' ';
+      length += css_exact_number(k < 3 ? v[k] : u[3], text + length);
+    }
+    text[length++] = ')';
+    text[length] = '\0';
+    GMARK_CSS_Property_Options po;
+    memset(&po, 0, sizeof po);
+    po.allocator = &cc->alloc;
+    GMARK_CSS_Property_Value pv;
+    memset(&pv, 0, sizeof pv);
+    const css_pmeta * const m = &cc->meta[id - 1];
+    const GMARK_CSS_Status st = gmark_css_parse_property_text(cc->registry, m->name, m->name_length, text, length, &po, &pv);
+    if (st == GMARK_CSS_OK && pv.outcome == GMARK_CSS_PROP_RESULT_VALID) {
+      painted_set(painted, id, pv.set);
+    }
+    gmark_css_property_value_free(&pv);
+    if (st != GMARK_CSS_OK) {
+      return st;
+    }
+  }
+  return GMARK_CSS_OK;
+}
+
+/// The block the cascade makes of the element with `:visited` matching the link the match context is painting: the colors of a painted style are read from it.
+static GMARK_CSS_Status visited_block(const style_roll * r, GMARK_CSS_Declaration_Block ** out) {
+  GMARK_CSS_Selector_Match_Context * const m = r->options->match;
+  build rb;
+  memset(&rb, 0, sizeof rb);
+  rb.cc = r->cc;
+  rb.options = r->options;
+  rb.box = r->box;
+  bool early = false;
+  css_match_see_visited(m, m->paint_link);
+  GMARK_CSS_Status st = fill_candidates(&rb, r->element, r->iface, r->parent, r->entries, r->count, &early);
+  css_match_see_visited(m, NULL);
+  GMARK_CSS_Cascaded * cascaded = NULL;
+  if (st == GMARK_CSS_OK) {
+    GMARK_CSS_Cascade_Options cascade;
+    memset(&cascade, 0, sizeof cascade);
+    cascade.allocator = &r->cc->alloc;
+    GMARK_CSS_Flow pf;
+    if (r->parent) {
+      pf = gmark_css_computed_flow(r->parent);
+      cascade.parent_flow = &pf;
+    }
+    cascade.hash_seed = r->cc->options.custom_hash_seed;
+    GMARK_CSS_Cascade_Result cr;
+    memset(&cr, 0, sizeof cr);
+    st = css_candidates_trim(rb.set);
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_cascade(rb.set, &cascade, &cascaded, &cr);
+    }
+  }
+  if (st == GMARK_CSS_OK) {
+    st = gmark_css_cascaded_to_block(cascaded, NULL, out);
+  }
+  gmark_css_cascaded_free(cascaded);
+  if (!early) {
+    gmark_css_candidates_free(rb.set);
+  }
+  for (size_t i = 0; i < rb.ndiag; i++) {
+    gmark_allocator_free(&r->cc->alloc, rb.diag[i].name_copy);
+  }
+  gmark_allocator_free(&r->cc->alloc, rb.diag);
+  return st;
+}
+
 /// The candidates of the set that a pass replaced with a rolling keyword for the next (a declaration whose functions were replaced and came to `revert`, `revert-layer` or
 /// `revert-rule`: the cascade was over when that was known, so the cascade is run again with the declaration replaced by the keyword, which it rolls back from by its own
 /// rules, and the element is computed again). The index is the candidate's place in the set, which collecting the same sources again gives the same.
@@ -1139,6 +1343,21 @@ static GMARK_CSS_Status style_compute_pass(const GMARK_CSS_Compute_Context * con
       css_block_set_tree_context(block, block_tree_context(options, iface, element));
       css_block_set_fragment_element(block, box ? options->fragment_element : NULL);
       css_block_set_html_table(block, b.html_table && !box);
+    }
+  }
+  if (st == GMARK_CSS_OK && options->match && options->match->paint_link) {
+    /* a painted style: every declaration is that of the unvisited link but the colors */
+    const style_roll of = {context, options, box, element, iface, parent_style, entries, count};
+    GMARK_CSS_Declaration_Block * seen = NULL;
+    GMARK_CSS_Property_Id ids[VISITED_COLORS_N];
+    visited_ids(context, ids);
+    st = visited_block(&of, &seen);
+    if (st == GMARK_CSS_OK) {
+      st = css_block_take(block, seen, ids, VISITED_COLORS_N);
+    }
+    gmark_css_block_free(seen);
+    if (st != GMARK_CSS_OK) {
+      fail(&b, st, NULL, 0, "the colors of the visited link could not be cascaded");
     }
   }
   if (st == GMARK_CSS_OK && try_ && try_->source) {
@@ -1356,7 +1575,7 @@ static GMARK_CSS_Status invalid_option(GMARK_CSS_Compute_Result * result, const 
   return GMARK_CSS_E_INVALID;
 }
 
-GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
+static GMARK_CSS_Status style_compute_one(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_Computed_Style * parent_style, const GMARK_CSS_Style_Entry * entries, size_t count, const GMARK_CSS_Style_Options * options,
     GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
   const GMARK_CSS_Position_Option * option = options ? options->position_option : NULL;
@@ -1384,6 +1603,55 @@ GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * conte
     st = style_compute_once(context, element, parent_style, entries, count, options, &try_, out, result);
   }
   gmark_css_computed_free(source);
+  return st;
+}
+
+GMARK_CSS_Status gmark_css_style_compute(const GMARK_CSS_Compute_Context * context, GMARK_CSS_Element_Handle element,
+    const GMARK_CSS_Computed_Style * parent_style, const GMARK_CSS_Style_Entry * entries, size_t count, const GMARK_CSS_Style_Options * options,
+    GMARK_CSS_Computed_Style ** out, GMARK_CSS_Compute_Result * result) {
+  GMARK_CSS_Selector_Match_Context * const m = options ? options->match : NULL;
+  if (!m) {
+    return style_compute_one(context, element, parent_style, entries, count, options, out, result);
+  }
+  /* a style computed while another is (a container's, say) is its own: what that one was seeing is put aside */
+  GMARK_CSS_Element_Handle const painting = m->paint_link, seeing = m->visited_link;
+  m->paint_link = NULL;
+  if (seeing) {
+    css_match_see_visited(m, NULL);
+  }
+  GMARK_CSS_Status st = style_compute_one(context, element, parent_style, entries, count, options, out, result);
+  GMARK_CSS_Element_Handle const link = st == GMARK_CSS_OK && element ? css_match_visited_link(m, element) : NULL;
+  const bool inherits = (parent_style && parent_style->painted) || (options->first_line_parent && options->first_line_parent->painted);
+  if (st == GMARK_CSS_OK && (link || inherits)) {
+    GMARK_CSS_Style_Options of = *options;
+    of.first_line_parent = gmark_css_computed_painted(of.first_line_parent);
+    of.highlight_parent = gmark_css_computed_painted(of.highlight_parent);
+    of.fragment_element = gmark_css_computed_painted(of.fragment_element);
+    GMARK_CSS_Computed_Style * painted = NULL;
+    m->paint_link = link;
+    st = style_compute_one(context, element, gmark_css_computed_painted(parent_style), entries, count, &of, &painted, NULL);
+    m->paint_link = NULL;
+    if (st == GMARK_CSS_OK) {
+      st = visited_adjust(painted, *out);
+    }
+    if (st == GMARK_CSS_OK) {
+      (*out)->painted = painted;
+    }
+    else {
+      gmark_css_computed_free(painted);
+      gmark_css_computed_free(*out);
+      *out = NULL;
+      if (result) {
+        result->status = st;
+        result->message = gmark_css_status_string(st);
+        result->detail = "the style a visited link is drawn with could not be made";
+      }
+    }
+  }
+  m->paint_link = painting;
+  if (seeing) {
+    css_match_see_visited(m, seeing);
+  }
   return st;
 }
 

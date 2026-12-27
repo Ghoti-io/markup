@@ -163,7 +163,7 @@ TEST(ShadowStyle, VisitedIsWhatTheCallersHistorySays) {
   };
   GMARK_CSS_Markup_Adapter * ad = nullptr;
   ASSERT_EQ(gmark_css_markup_adapter_new(doc, &o, &ad), GMARK_CSS_OK);
-  EXPECT_EQ(gmark_css_markup_match_options(ad).visited, GMARK_CSS_VISITED_AS_STATE);
+  EXPECT_EQ(gmark_css_markup_match_options(ad).visited, GMARK_CSS_VISITED_RESTRICTED);
   const GMARK_CSS_Element_Interface * i = gmark_css_markup_interface(ad);
   const uint64_t links = GMARK_CSS_STATE_LINK | GMARK_CSS_STATE_VISITED;
   GMARK_Tree_Node * body = gmark_tree_node_last_child(gmark_tree_document_element(doc));
@@ -171,6 +171,7 @@ TEST(ShadowStyle, VisitedIsWhatTheCallersHistorySays) {
   EXPECT_EQ(i->state(i->user, a) & links, (uint64_t)GMARK_CSS_STATE_VISITED);
   EXPECT_EQ(i->state(i->user, b) & links, (uint64_t)GMARK_CSS_STATE_LINK);
   EXPECT_EQ(i->state(i->user, c) & links, 0u) << "no link is asked about";
+  EXPECT_EQ(i->state(i->user, gmark_tree_node_first_child(a)), 0u) << "a text node, which a painter may ask a style of";
   gmark_css_markup_adapter_free(ad);
   ASSERT_EQ(gmark_css_markup_adapter_new(doc, nullptr, &ad), GMARK_CSS_OK);
   EXPECT_EQ(gmark_css_markup_match_options(ad).visited, GMARK_CSS_VISITED_NEVER) << "without a history nothing is visited";

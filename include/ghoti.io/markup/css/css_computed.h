@@ -345,6 +345,18 @@ GMARK_API GMARK_CSS_Status gmark_css_compute_element(const GMARK_CSS_Compute_Con
  */
 GMARK_API void gmark_css_computed_free(GMARK_CSS_Computed_Style * style);
 
+/**
+ * @brief The style to draw an element with: `style` itself, or for an element in a visited link the same with the colors that `:visited` rules give it.
+ *
+ * Only a match context with GMARK_CSS_VISITED_RESTRICTED makes a second style. `style` is what a program may read; what this returns says what was visited, so it is for drawing and
+ * is not to be handed to script. It differs from `style` in `color`, `background-color`, the border, outline, column rule, text decoration and text emphasis colors,
+ * `-webkit-text-fill-color`, `-webkit-text-stroke-color`, `caret-color`, `fill` and `stroke`, and keeps the alpha `style` has.
+ *
+ * @param style A computed style, or NULL.
+ * @return A style that lives as long as `style` does (retain it to keep it longer); NULL for NULL.
+ */
+GMARK_API const GMARK_CSS_Computed_Style * gmark_css_computed_painted(const GMARK_CSS_Computed_Style * style);
+
 /** @brief Another owner of the style, to be released with gmark_css_computed_free(). Thread-safe. NULL is returned as NULL. */
 GMARK_API GMARK_CSS_Computed_Style * gmark_css_computed_retain(GMARK_CSS_Computed_Style * style);
 

@@ -15,7 +15,7 @@ part-takes-structural-pseudo-classes	css_selector_parse.c	      case PCLASS_NONT
 fuzz-serialization-drops-the-nesting-selector	css_selector_serialize.c	  case GMARK_CSS_SIMPLE_NESTING: puts_(w, "&"); break;	  case GMARK_CSS_SIMPLE_NESTING: break;	selector-seeds
 fuzz-class-is-written-as-a-type	css_selector_serialize.c	    puts_(w, ".");\n    put_ident(w, &s->name);\n    break;\n  case GMARK_CSS_SIMPLE_ATTRIBUTE: {	    put_ident(w, &s->name);\n    break;\n  case GMARK_CSS_SIMPLE_ATTRIBUTE: {	selector-seeds
 fuzz-list-specificity-takes-the-first	css_selector_parse.c	    if (gmark_css_specificity_compare(cx->specificity, l->max_specificity) > 0) {\n      l->max_specificity	    if (k == 0) {\n      l->max_specificity	selector-seeds
-plus-is-tilde	css_match.c	    case GMARK_CSS_COMBINATOR_NEXT_SIBLING: {\n      El q = ctx->iface.previous_sibling(ctx->iface.user, element);\n      ok = q && css_match_chain(ctx, list, cx, index - 1, q);\n      break;\n    }	    case GMARK_CSS_COMBINATOR_NEXT_SIBLING: ok = exists_above(ctx, list, cx, index - 1, element, true, aux); break;	match
+plus-is-tilde	css_match.c	      if (cmp->combinator == GMARK_CSS_COMBINATOR_NEXT_SIBLING) {	      if (0) {	match
 descendant-does-not-backtrack	css_match.c	    case GMARK_CSS_COMBINATOR_DESCENDANT: ok = exists_above(ctx, list, cx, index - 1, element, false, aux); break;	    case GMARK_CSS_COMBINATOR_DESCENDANT: {\n      El p0 = e_parent(ctx, element);\n      ok = p0 && css_match_chain(ctx, list, cx, index - 1, p0);\n      break;\n    }	match
 bloom-false-reject	css_match_bloom.c	      if (have && !bloom_has(ctx, h)) {	      if (have) {	match
 has-memo-not-keyed-by-step	css_match_has.c	  css_memo_put(ctx, list->uid, MK_G, (uint32_t)cmp->id, y, aux, ok ? 2 : 1, 0, 0);	  css_memo_put(ctx, list->uid, MK_G, 0, y, aux, ok ? 2 : 1, 0, 0);	match
@@ -31,7 +31,7 @@ closest-is-exclusive	../tree/tree_query.c	  for (const GMARK_Tree_Node * p = ele
 id-case-is-always-ignored	css_match.c	  return s_eq(s->name.data, s->name.length, id.data, id.length, ctx->opt.quirks);	  return s_eq(s->name.data, s->name.length, id.data, id.length, true);	match
 empty-ignores-text	css_match.c	(GMARK_CSS_CHILD_TEXT | GMARK_CSS_CHILD_ELEMENT)	(GMARK_CSS_CHILD_ELEMENT)	match
 hover-quirk-never-applies	css_match.c	  if (ctx->opt.quirks && HAVE(ctx, GMARK_CSS_ELEMENT_CB_STATE) && hover_active_quirk_applies(cmp, limit)) {	  if (0 && hover_active_quirk_applies(cmp, limit)) {	match
-visited-never-is-ignored	css_match.c	  if (ctx->opt.visited == GMARK_CSS_VISITED_NEVER) {\n    if (st & GMARK_CSS_STATE_VISITED) {	  if (0) {\n    if (st & GMARK_CSS_STATE_VISITED) {	match
+visited-never-is-ignored	css_match.c	  if (ctx->opt.visited != GMARK_CSS_VISITED_AS_STATE && !(e && e == ctx->visited_link && !ctx->visited_off)) {	  if (0) {	match
 lang-has-no-subtag-boundary	css_match_lang.c	  if (!(rl == 1 && range[rs] == '*') && !css_sel_ieq(range + rs, rl, tag + ts, tl)) {	  if (!(rl == 1 && range[rs] == '*') && !(rl <= tl && css_sel_ieq(range + rs, rl, tag + ts, rl))) {	match
 ancestor-memo-hit-overwrites-above	css_match.c	      stop = p; // its answer is kept, and what is above it is not this climb's to say	      /* the climb goes on past it */	match
 fuzz-ancestor-memo-hit-overwrites-above	css_match.c	      stop = p; // its answer is kept, and what is above it is not this climb's to say	      /* the climb goes on past it */	match-seeds

@@ -86,11 +86,9 @@ typedef struct {
   uint64_t (*pseudo_state)(void * user, const GMARK_Tree_Node * element, const GMARK_CSS_Selector_List * pseudo, size_t links);
   /**
    * The history: whether the hyperlink `link` (an element that would match `:link`) has been visited. NULL for none: `:visited` then matches nothing and every link matches `:link`.
-   * With it, a link matches `:visited` and not `:link` when it answers true, and nothing restricts the style a `:visited` rule gives or what reads it back. Selectors 4 requires that
-   * a user agent preserve its user's privacy, so **answer true only for a visit that the page's own origin could have observed**: key the history by the destination, the origin of
-   * the page holding the link and the site of the top-level page, as Selectors 4, "Example Privacy-Preserving :visited Restrictions", does. A caller that cannot do that leaves this
-   * NULL. When an answer changes, report a state change of the element, as for `:hover`. Called with the node.
-   */
+   * With it, a `:visited` rule is restricted as browsers restrict it (GMARK_CSS_VISITED_RESTRICTED): it gives colors alone, only to the style an element is drawn with
+   * (gmark_css_computed_painted()), and no computed style or selector a program asks with says what was visited. Selectors 4 requires that the history be kept from the page; a
+   * caller may also answer true only for a visit that the page's origin could have observed, as Selectors 4, "Example Privacy-Preserving :visited Restrictions", does. When an answer changes, report a state change of the element, as for `:hover`. Called with the node. */
   bool (*visited)(void * user, const GMARK_Tree_Node * link);
 } GMARK_CSS_Markup_Options;
 
@@ -118,7 +116,7 @@ GMARK_API GMARK_CSS_Page_Color_Schemes gmark_css_markup_page_color_schemes(const
 /** @brief The element interface (valid for the life of the adapter). */
 GMARK_API const GMARK_CSS_Element_Interface * gmark_css_markup_interface(const GMARK_CSS_Markup_Adapter * adapter);
 
-/** @brief The options of a match context for this document: `html_document` and `quirks` from the document and its mode, and visited states never matching unless the adapter was given a history (GMARK_CSS_Markup_Options::visited). */
+/** @brief The options of a match context for this document: `html_document` and `quirks` from the document and its mode, and visited states never matching: GMARK_CSS_VISITED_NEVER, or with a history (GMARK_CSS_Markup_Options::visited) GMARK_CSS_VISITED_RESTRICTED, under which they give colors to what is drawn. */
 GMARK_API GMARK_CSS_Selector_Match_Options gmark_css_markup_match_options(const GMARK_CSS_Markup_Adapter * adapter);
 
 

@@ -3911,6 +3911,14 @@ GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Documen
     st = css_style_version_hash(style, hash, &customs, &values);
     core->counters.computed_version_digests += customs;
     core->counters.computed_version_values += values;
+    if (st == GMARK_CSS_OK && gmark_css_computed_painted(style) != style) {
+      /* what is drawn changes with what was visited, which the style that is read does not */
+      unsigned char drawn[GMARK_CSS_COMPUTED_HASH_LENGTH];
+      st = css_style_version_hash(gmark_css_computed_painted(style), drawn, &customs, &values);
+      for (size_t i = 0; st == GMARK_CSS_OK && i < sizeof hash; i++) {
+        hash[i] = (unsigned char)(hash[i] ^ drawn[(i + 1) % sizeof drawn]);
+      }
+    }
   }
   if (st == GMARK_CSS_OK && ask.version) {
     result = ask.version;

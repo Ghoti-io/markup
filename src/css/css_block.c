@@ -649,6 +649,27 @@ GMARK_CSS_Status css_block_restore_fragment(GMARK_CSS_Declaration_Block * sample
   return st;
 }
 
+GMARK_CSS_Status css_block_take(GMARK_CSS_Declaration_Block * into, const GMARK_CSS_Declaration_Block * from, const GMARK_CSS_Property_Id * properties, size_t n) {
+  GMARK_CSS_Status st = GMARK_CSS_OK;
+  for (size_t k = 0; k < n && st == GMARK_CSS_OK; k++) {
+    if (!properties[k]) {
+      continue;
+    }
+    st = gmark_css_block_remove(into, properties[k], NULL, 0, NULL);
+    for (size_t i = 0; i < from->count && st == GMARK_CSS_OK; i++) {
+      const blk_item * it = &from->items[i];
+      if (it->dead || it->property != properties[k]) {
+        continue;
+      }
+      st = css_block_push(into, it->property, it->custom_name, it->custom_length, it->important, it->outcome, it->wide, it->set, it->shorthand, it->declaration, it->context);
+      if (st == GMARK_CSS_OK) {
+        st = css_block_set_base(into, into->count - 1, item_base(from, it));
+      }
+    }
+  }
+  return st;
+}
+
 size_t css_block_mark(const GMARK_CSS_Declaration_Block * block) {
   return block ? block->count : 0;
 }

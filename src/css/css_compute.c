@@ -325,6 +325,7 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
     }
     gmark_allocator_free(&a, style->vals);
   }
+  gmark_css_computed_free(style->painted);
   css_cmap_release(style->custom);
   css_regvals_release(style->regvals);
   gmark_css_value_set_free(style->static_display);
@@ -338,6 +339,10 @@ void gmark_css_computed_free(GMARK_CSS_Computed_Style * style) {
   const GMARK_CSS_Compute_Context * cc = style->cc;
   gmark_allocator_free(&a, style);
   gmark_css_compute_context_free((GMARK_CSS_Compute_Context *)(uintptr_t)cc);   /* the style's share of it */
+}
+
+const GMARK_CSS_Computed_Style * gmark_css_computed_painted(const GMARK_CSS_Computed_Style * style) {
+  return style && style->painted ? style->painted : style;
 }
 
 static size_t prop_index(const GMARK_CSS_Computed_Style * style, GMARK_CSS_Property_Id id) {

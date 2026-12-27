@@ -1114,6 +1114,9 @@ static bool slot_has_flattened(struct GMARK_CSS_Markup_Adapter * a, Node * slot,
 static uint64_t derive_state(struct GMARK_CSS_Markup_Adapter * a, Node * el) {
   uint64_t st = 0;
   const char * local = gmark_tree_element_local_name(el);
+  if (!local) {
+    return 0;   /* not an element: it has no state */
+  }
   const bool html = in_ns(el, NS_HTML);
   if (!html || !valid_custom_name(local)) {
     st |= GMARK_CSS_STATE_DEFINED;
@@ -1499,7 +1502,7 @@ GMARK_CSS_Selector_Match_Options gmark_css_markup_match_options(const GMARK_CSS_
   if (a) {
     o.html_document = a->html;
     o.quirks = a->quirks;
-    o.visited = a->opt.visited ? GMARK_CSS_VISITED_AS_STATE : GMARK_CSS_VISITED_NEVER;
+    o.visited = a->opt.visited ? GMARK_CSS_VISITED_RESTRICTED : GMARK_CSS_VISITED_NEVER;
     o.root_given = true;
     o.root = gmark_tree_document_element(a->doc);
     o.allocator = &a->alloc;

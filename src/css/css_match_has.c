@@ -233,6 +233,8 @@ bool css_match_has(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CS
   bool found = false;
   const bool host = host_anchor(ctx, anchor);
   ctx->in_has = true;
+  const bool off = ctx->visited_off;
+  ctx->visited_off = true;
   for (size_t i = 0; list && i < list->count && !found && ctx->status == GMARK_CSS_OK; i++) {
     const GMARK_CSS_Complex * rc = &list->complex[i];
     if (rc->never || rc->raw.data || !rc->relative) {
@@ -242,6 +244,7 @@ bool css_match_has(struct GMARK_CSS_Selector_Match_Context * ctx, const GMARK_CS
     const void * aux = rc->anchor_dependent ? (ctx->scope ? (const void *)ctx->scope : (const void *)&ctx->scope) : NULL;
     found = host ? ex_host(ctx, list, rc, anchor, aux) : ex(ctx, list, rc, 0, anchor, aux);
   }
+  ctx->visited_off = off;
   ctx->in_has = outer;
   return found;
 }

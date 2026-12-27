@@ -236,6 +236,9 @@ bool css_block_fragment_declares(const GMARK_CSS_Declaration_Block * block, GMAR
 /// properties, in their order: "declarations in ::nth-fragment() pseudo-elements override declarations in rules without the pseudo-element" (Overflow 5).
 GMARK_CSS_Status css_block_restore_fragment(GMARK_CSS_Declaration_Block * sampled, const GMARK_CSS_Declaration_Block * base);
 
+/// Give `into` what `from` declares of the `n` longhands `properties` (an id of 0 is skipped), and take what it declared of them where `from` declares nothing.
+GMARK_CSS_Status css_block_take(GMARK_CSS_Declaration_Block * into, const GMARK_CSS_Declaration_Block * from, const GMARK_CSS_Property_Id * properties, size_t n);
+
 /// The tree context of the content slot of a `details` (`::details-content`): an element of the user-agent shadow tree of the `details`, a tree below every tree a style sheet is in, so a
 /// tree-counting function of any rule that reaches it is a reference that fails to match (css_st_sibling_in()).
 #define CSS_TREE_CONTEXT_USER_AGENT_SHADOW UINT32_MAX

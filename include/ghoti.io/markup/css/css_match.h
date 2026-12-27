@@ -75,7 +75,10 @@ typedef struct GMARK_CSS_Selector_Match_Context GMARK_CSS_Selector_Match_Context
 /** @brief What `:visited` and `:link` mean. */
 typedef enum {
   GMARK_CSS_VISITED_AS_STATE = 0, ///< The state bits say: `:link` and `:visited` are what the caller reports.
-  GMARK_CSS_VISITED_NEVER         ///< The privacy preserving reading: `:visited` never matches and `:link` matches any link (a visited one too).
+  GMARK_CSS_VISITED_NEVER,        ///< The privacy preserving reading: `:visited` never matches and `:link` matches any link (a visited one too).
+  /** The restrictions browsers put on visited links: matching reads as GMARK_CSS_VISITED_NEVER, so that nothing a program asks says what was visited, and gmark_css_style_compute()
+   *  gives a style for an element in a visited link a second one for drawing it (gmark_css_computed_painted()), in which `:visited` rules give colors. */
+  GMARK_CSS_VISITED_RESTRICTED
 } GMARK_CSS_Visited_Mode;
 
 /** @brief What a context may be told. A zeroed struct is the default. */
