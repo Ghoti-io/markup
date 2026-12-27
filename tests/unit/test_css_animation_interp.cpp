@@ -686,8 +686,8 @@ namespace {
 /* CSS Shapes 1: path() values with the same commands, in order, interpolate number by number; an arc's differing flags are set between the ends; other
    commands, or the same in the other case, are discrete. */
 TEST(CssAnimationInterp, PathsOfOneListOfCommandsInterpolateTheirNumbers) {
-  EXPECT_EQ(mix("clip-path", "path(nonzero, 'M20,20h60z')", "path(nonzero, 'M50,50 h50 Z')", 0.5), "path(\"M 35 35 h 55 Z\")");
-  EXPECT_EQ(mix("offset-path", "path('M0 0A10 10 0 0 1 20 0')", "path('M0 0A20 20 0 1 0 40 0')", 0.25), "path(\"M 0 0 A 12.5 12.5 0 1 1 25 0\")");
+  EXPECT_EQ(mix("clip-path", "path(nonzero, 'M20,20h60z')", "path(nonzero, 'M50,50 h50 Z')", 0.5), "path(nonzero, \"M 35 35 h 55 Z\")");
+  EXPECT_EQ(mix("offset-path", "path('M0 0A10 10 0 0120 0')", "path('M0 0A20 20 0 1 0 40 0')", 0.25), "path(\"M 0 0 A 12.5 12.5 0 1 1 25 0\")");
   bool discrete = false;
   mix("offset-path", "path('M0 0h10')", "path('M0 0H10')", 0.25, CSS_BLEND_LERP, &discrete);
   EXPECT_TRUE(discrete);

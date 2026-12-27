@@ -119,8 +119,7 @@ static double ratio_value(const GMARK_CSS_Value * v) {
 /* ---- the data of path() -------------------------------------------------------------------------------------------------------------------------- */
 
 /* CSS Shapes 1, "Interpolating the shape() Function": path() values interpolate where they have the same commands in order ("the same command keyword, and use the same <by-to> keyword",
-   which is the letter and its case), each number between its two; an arc whose flags differ is cw and large between the ends. A computed path() is normalized: command letters and
-   numbers, one space apart. */
+   which is the letter and its case), each number between its two; an arc whose flags differ is cw and large between the ends. The data is read as written, or as normalized. */
 
 typedef struct {
   const char * p, * end;
@@ -137,7 +136,8 @@ static path_reader path_open(const GMARK_CSS_String * s) {
 }
 
 static path_token path_next(path_reader * r) {
-  while (r->p < r->end && (*r->p == ' ' || *r->p == '"')) {
+  /* the data as written or as normalized: white space and commas between numbers, and the quotes of a string */
+  while (r->p < r->end && (*r->p == ' ' || *r->p == ',' || *r->p == '\t' || *r->p == '\n' || *r->p == '\r' || *r->p == '\f' || *r->p == '"')) {
     r->p++;
   }
   if (r->p >= r->end) {
@@ -145,8 +145,15 @@ static path_token path_next(path_reader * r) {
   }
   if ((*r->p >= 'a' && *r->p <= 'z') || (*r->p >= 'A' && *r->p <= 'Z')) {
     r->command = *r->p++;
+    r->command = r->command == 'z' ? 'Z' : r->command;
     r->arg = 0;
     return PATH_COMMAND;
+  }
+  /* an arc's two flags are one digit each, and need nothing after them */
+  if ((r->command == 'a' || r->command == 'A') && (r->arg % 7 == 3 || r->arg % 7 == 4) && (*r->p == '0' || *r->p == '1')) {
+    r->number = *r->p++ - '0';
+    r->arg++;
+    return PATH_NUMBER;
   }
   size_t used = 0;
   if (gmath_decimal_parse(r->p, (size_t)(r->end - r->p), &r->number, &used, NULL) != GMATH_OK) {
@@ -170,10 +177,27 @@ static bool path_compat(const GMARK_CSS_String * a, const GMARK_CSS_String * b) 
   }
 }
 
-/// A function `path()` with its data as the last of its arguments, the others (a fill rule) as `compat` reads them.
+/// A function `path()`: its data is its last argument, or, after a fill rule, the last of the list that is its argument.
 static bool is_path(const GMARK_CSS_Value * f) {
-  return f->kind == GMARK_CSS_VAL_FUNCTION && f->child_count > 0 && f->text.length == 4 && memcmp(f->text.data, "path", 4) == 0 &&
-      f->children[f->child_count - 1].kind == GMARK_CSS_VAL_STRING;
+  return f->kind == GMARK_CSS_VAL_FUNCTION && f->child_count > 0 && f->text.length == 4 && memcmp(f->text.data, "path", 4) == 0;
+}
+
+/// Whether two arguments of path() match: the data by their commands, and a fill rule by being the same.
+static bool path_arg_compat(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  if (a->kind == GMARK_CSS_VAL_STRING && b->kind == GMARK_CSS_VAL_STRING) {
+    return path_compat(&a->text, &b->text);
+  }
+  if (a->kind != GMARK_CSS_VAL_LIST || b->kind != GMARK_CSS_VAL_LIST || a->separator != b->separator || a->child_count != b->child_count || !a->child_count) {
+    return false;
+  }
+  /* the fill rule and its comma, which both must write alike, before the data */
+  const size_t last = a->child_count - 1;
+  for (size_t i = 0; i < last; i++) {
+    if (a->children[i].kind != b->children[i].kind || !same_text(&a->children[i].text, &b->children[i].text)) {
+      return false;
+    }
+  }
+  return a->children[last].kind == GMARK_CSS_VAL_STRING && b->children[last].kind == GMARK_CSS_VAL_STRING && path_compat(&a->children[last].text, &b->children[last].text);
 }
 
 static bool compat(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, int depth, css_blend_op op) {
@@ -234,10 +258,10 @@ static bool compat(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b, int dep
       if (!same_text(&a->text, &b->text) || a->child_count != b->child_count) {
         return false;
       }
+      if (is_path(a)) {
+        return a->child_count == 1 && path_arg_compat(&a->children[0], &b->children[0]);
+      }
       for (size_t i = 0; i < a->child_count; i++) {
-        if (is_path(a) && is_path(b) && i + 1 == a->child_count) {
-          return path_compat(&a->children[i].text, &b->children[i].text);
-        }
         if (!compat(&a->children[i], &b->children[i], depth + 1, op)) {
           return false;
         }
@@ -564,7 +588,7 @@ static void clamp_radii(GMARK_CSS_Value * f) {
 
 /// The string of the two path() data that path_compat() said match.
 static const GMARK_CSS_Value * path_blend(bctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
-  /* a number is written in at most 40 bytes, and takes at least one of the data it is read from and a space */
+  /* each token is at least one byte of one of the data, and is written in at most 40 and a space */
   const size_t cap = (a->text.length + b->text.length + 1) * 42;
   char * out = gmark_allocator_malloc(&c->vb.alloc, cap);
   GMARK_CSS_Value * v = out ? css_vb_value(&c->vb) : NULL;
@@ -593,6 +617,25 @@ static const GMARK_CSS_Value * path_blend(bctx * c, const GMARK_CSS_Value * a, c
   v->text.length = n;
   gmark_allocator_free(&c->vb.alloc, out);
   return v->text.data ? v : NULL;
+}
+
+/// An argument of path() that path_arg_compat() said match: the data blended, after the fill rule they share.
+static const GMARK_CSS_Value * path_arg_blend(bctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  if (a->kind == GMARK_CSS_VAL_STRING) {
+    return path_blend(c, a, b);
+  }
+  const size_t last = a->child_count - 1;
+  const GMARK_CSS_Value * data = path_blend(c, &a->children[last], &b->children[last]);
+  GMARK_CSS_Value * v = data ? css_vb_value(&c->vb) : NULL;
+  GMARK_CSS_Value * kids = v ? css_vb_values(&c->vb, a->child_count) : NULL;
+  if (!kids) {
+    return NULL;
+  }
+  memcpy(kids, a->children, last * sizeof *kids);
+  kids[last] = *data;
+  *v = *a;
+  v->children = kids;
+  return v;
 }
 
 static const GMARK_CSS_Value * blend(bctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
@@ -659,7 +702,7 @@ static const GMARK_CSS_Value * blend(bctx * c, const GMARK_CSS_Value * a, const 
         return NULL;
       }
       for (size_t i = 0; i < a->child_count; i++) {
-        const GMARK_CSS_Value * k = is_path(a) && i + 1 == a->child_count ? path_blend(c, &a->children[i], &b->children[i]) : blend(c, &a->children[i], &b->children[i]);
+        const GMARK_CSS_Value * k = is_path(a) ? path_arg_blend(c, &a->children[i], &b->children[i]) : blend(c, &a->children[i], &b->children[i]);
         if (!k) {
           return NULL;
         }
