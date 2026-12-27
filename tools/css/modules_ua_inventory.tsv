@@ -72,7 +72,7 @@ css-text-4.bs	* Added <{listing}>	not-a-rule	a changelog
 css-text-4.bs	* Prevent pre from inheriting hanging-punctuation	not-a-rule	a changelog
 css-text-4.bs	updated UA default stylesheet to exclude	not-a-rule	a changelog
 css-text-decor-4.bs	should be assigned ''text-decoration-skip-spaces/none''	open-issue	the initial value of text-decoration-skip-spaces
-css-text-decor-4.bs	<h2 class="no-num" id="default-stylesheet">	informative	Appendix B is informative
+css-text-decor-4.bs	<h2 class="no-num" id="default-stylesheet">	sheet	emphasis marks under Chinese, over Japanese and Korean (informative); not its other rules
 css-text-decor-4.bs	Appendix B: Default UA Stylesheet	informative	Appendix B
 css-text-decor-4.bs	and is to help UA developers to implement default stylesheet	informative	Appendix B
 css-ui-4.bs	UAs should include in their user agent stylesheet style rules	unstated	shapes for widgets with appearance none; the Rendering section styles the controls

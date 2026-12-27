@@ -121,6 +121,37 @@ REWRITES = {
         ("rtc:lang(zh-TW), :not(rtc) > rt:lang(zh-TW),\n", "html|rtc:lang(zh-TW), :not(html|rtc) > html|rt:lang(zh-TW),\n"),
         ("rtc:lang(zh-Hanb), :not(rtc) > rt:lang(zh-Hanb), {", "html|rtc:lang(zh-Hanb), :not(html|rtc) > html|rt:lang(zh-Hanb) {"),
     ),
+    # Of Appendix B's typical styling only the emphasis positions by language: the text's value has no `auto`, so these are what puts the marks of Chinese under
+    "css-text-decor-4.bs": (
+        ("""/* typical styling of HTML */
+blink {
+  text-decoration-line: blink;
+}
+s, strike, del {
+  text-decoration: line-through;
+}
+u, ins, :link, :visited {
+  text-decoration: underline;
+}
+abbr[title], acronym[title] {
+  text-decoration: dotted underline;
+}
+
+/* disable inheritance of text-emphasis marks to ruby text:
+  emphasis marks should only apply to base text */
+rt { text-emphasis: none; }
+
+""", ""),
+        ("""
+/* set language-appropriate default underline position */
+:root:lang(ja), [lang|=ja],
+:root:lang(mn), [lang|=mn],
+:root:lang(ko), [lang|=ko] { text-underline-position: right; }
+:root:lang(zh), [lang|=zh] { text-underline-position: left;  }
+/* auto is chosen (implied) above instead of under
+   due to content-compatibility concerns */
+""", ""),
+    ),
     "css-text-4.bs": (
         ("option { text-align: match-parent; }", "html|option { text-align: match-parent; }"),
         # `white-space` computes to what the author says in both browsers, `break-spaces` has its effect, and only what is laid out keeps the spaces
