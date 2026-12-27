@@ -69,6 +69,7 @@ struct GMARK_CSS_Atrule_Set {
   size_t * sorted;        ///< Entry indexes in cascade order.
   bool frozen;
   bool counters_only;     ///< Collect `@counter-style` rules only (css_atrule_set_only_counter_styles()).
+  bool custom_media_only;  ///< css_atrule_set_only_custom_media(): the `@custom-media` rules and no others.
   bool resources_only;    ///< Collect the rules css_atrule_set_only_resources() names.
   const char * base;      ///< The base URL of the rules added now (arena), or NULL.
   size_t trees;
@@ -218,6 +219,14 @@ static bool condition_name(const GMARK_CSS_Rule * r) {
 /// rules (css-cascade-6: the names of at-rules are not scoped).
 static bool plain_group_name(const GMARK_CSS_Rule * r) {
   return rname(r, "container") || rname(r, "scope") || rname(r, "starting-style");
+}
+
+void css_atrule_set_only_custom_media(GMARK_CSS_Atrule_Set * s) {
+  s->custom_media_only = true;
+}
+
+const char * css_atrule_set_custom_media(const GMARK_CSS_Atrule_Set * s, size_t i, size_t * length) {
+  return i < s->n ? gmark_css_atrule_prelude_text(s->ents[i].rule, length) : NULL;
 }
 
 static bool collected_kind(GMARK_CSS_Atrule_Kind k) {
@@ -505,7 +514,7 @@ static GMARK_CSS_Status collect(GMARK_CSS_Atrule_Set * s, const GMARK_CSS_Tree *
       }
     }
     const void * row = css_atrule_row_find(nm, rule->name.length);
-    if (!row || !collected_kind(css_atrule_row_kind(row)) || (s->opt.keyframes_only && css_atrule_row_kind(row) != GMARK_CSS_ATRULE_KEYFRAMES)) {
+    if (!row || (s->custom_media_only ? css_atrule_row_kind(row) != GMARK_CSS_ATRULE_CUSTOM_MEDIA : !collected_kind(css_atrule_row_kind(row))) || (s->opt.keyframes_only && css_atrule_row_kind(row) != GMARK_CSS_ATRULE_KEYFRAMES)) {
       continue;
     }
     if (s->counters_only && css_atrule_row_kind(row) != GMARK_CSS_ATRULE_COUNTER_STYLE) {

@@ -197,6 +197,9 @@ GMARK_CSS_Tristate css_supports_eval_leaf(const GMARK_CSS_Conditions * c, const 
 GMARK_CSS_Tristate css_mq_eval_feature(const GMARK_CSS_Media_Environment * e, const struct GMARK_CSS_Media_List_Internal * in, const mq_node * n, GMARK_CSS_Status * status,
     const char ** detail, uint32_t * assumed);
 
+/// A conditions object as `base` but with the `@custom-media` definitions `defs`, which it seals and retains; NULL for want of memory.
+GMARK_CSS_Conditions * css_conditions_with_defs(const GMARK_CSS_Conditions * base, struct GMARK_CSS_Condition_Defs * defs);
+
 /// Evaluate the query node `qnode` of `list`; the call's memo must have been prepared with css_conditions_prepare_call().
 GMARK_CSS_Status css_conditions_eval_query(const GMARK_CSS_Conditions * c, GMARK_CSS_Condition_Call * call, const struct GMARK_CSS_Media_List_Internal * list, uint32_t qnode,
     GMARK_CSS_Tristate * out);

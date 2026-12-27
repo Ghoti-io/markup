@@ -34,6 +34,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "css_condition_internal.h"
+#include "css_counter_style_internal.h"
 #include "css_creg.h"
 #include "css_fndef.h"
 #include "css_internal.h"
@@ -391,14 +393,62 @@ static GMARK_CSS_Status add_live_fn(css_core * core, void * user, css_sheet * sh
   return add_live(core, (GMARK_CSS_Rule_Index *)user, sheet, scope, implicit_root);
 }
 
+/* ---- the @custom-media rules ------------------------------------------------------------------------------------------------------------------- */
+
+static GMARK_CSS_Status custom_media_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  return css_compiled_collect_custom_media(core, sheet, origin, (GMARK_CSS_Atrule_Set **)user);
+}
+
+static GMARK_CSS_Status custom_media_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
+  (void)scope;
+  (void)implicit_root;
+  bool yes = false;
+  const GMARK_CSS_Status st = takes_part(core, sheet, &yes);
+  return st != GMARK_CSS_OK || !yes ? st : css_sheet_collect_custom_media(core, sheet, (GMARK_CSS_Atrule_Set **)user);
+}
+
+/// The conditions the rules of the sheets are evaluated with where they define custom media (Media Queries 5, "Custom Media Queries": of a name defined twice the last wins): the document's,
+/// with those definitions. NULL where no sheet has one. The `@media` rules around a definition, and a sheet's own media, are asked of the document's conditions.
+static GMARK_CSS_Status custom_media_conditions(css_core * core, GMARK_CSS_Conditions ** out) {
+  *out = NULL;
+  GMARK_CSS_Atrule_Set * set = NULL;
+  GMARK_CSS_Status st = walk_registered(core, custom_media_registered_fn, &set);
+  if (st == GMARK_CSS_OK) {
+    st = walk_live(core, custom_media_live_fn, &set);
+  }
+  GMARK_CSS_Condition_Defs * defs = NULL;
+  size_t length = 0;
+  const char * prelude;
+  for (size_t i = 0; st == GMARK_CSS_OK && set && (prelude = css_atrule_set_custom_media(set, i, &length)) != NULL; i++) {
+    if (!defs) {
+      st = gmark_css_condition_defs_new(&core->alloc, &defs);
+    }
+    if (st == GMARK_CSS_OK) {
+      st = gmark_css_condition_defs_add_custom_media_text(defs, prelude, length, NULL, NULL);
+    }
+  }
+  if (st == GMARK_CSS_OK && defs && !(*out = css_conditions_with_defs(core->conditions, defs))) {
+    st = GMARK_CSS_E_OOM;
+  }
+  gmark_css_condition_defs_free(defs);
+  gmark_css_atrule_set_free(set);
+  return st;
+}
+
 static GMARK_CSS_Status build(css_core * core, GMARK_CSS_Rule_Index ** out) {
   GMARK_CSS_Rule_Index_Options io = gmark_css_rule_index_options_default();
   io.allocator = &core->alloc;
   io.html_document = core->has_match && core->match.html_document;
   io.quirks = core->has_match ? core->match.quirks : core->config.quirks;
-  io.conditions = core->conditions;
+  GMARK_CSS_Conditions * custom = NULL;
+  GMARK_CSS_Status st = custom_media_conditions(core, &custom);
+  if (st != GMARK_CSS_OK) {
+    return st;
+  }
+  io.conditions = custom ? custom : core->conditions;
   GMARK_CSS_Rule_Index * index = NULL;
-  GMARK_CSS_Status st = gmark_css_rule_index_new(core->registry, &io, &index);
+  st = gmark_css_rule_index_new(core->registry, &io, &index);
+  gmark_css_conditions_free(custom);   /* the index retained it */
   if (st != GMARK_CSS_OK) {
     return st;
   }

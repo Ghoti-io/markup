@@ -71,6 +71,9 @@ void css_atrule_set_only_counter_styles(GMARK_CSS_Atrule_Set * set);
 
 /** Collect the rules a document looks resources up in: `@font-face`, `@font-feature-values`, `@font-palette-values`, `@color-profile` and, in the document's own tree scope, `@page`. */
 void css_atrule_set_only_resources(GMARK_CSS_Atrule_Set * set);
+/// Collect `@custom-media` rules only, and the prelude of the `i`th of them in document order (NULL past the last).
+void css_atrule_set_only_custom_media(GMARK_CSS_Atrule_Set * set);
+const char * css_atrule_set_custom_media(const GMARK_CSS_Atrule_Set * set, size_t i, size_t * length);
 
 /** The origin of the rules added next (the options' until this is called). A document reads the user-agent sheets, the user sheets, then the author's into one set: a later origin wins. */
 void css_atrule_set_origin(GMARK_CSS_Atrule_Set * set, GMARK_CSS_Origin origin);

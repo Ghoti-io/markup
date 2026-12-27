@@ -38,6 +38,9 @@
  * over the definitions, so a definition that a short circuit would never reach is undefined all the same. Each definition is evaluated at most once for
  * a call context, so a chain of n definitions costs O(n). With the option `custom_media` off (the behavior of every shipping browser) `(--name)` is
  * `<general-enclosed>` whatever is defined.
+ *
+ * A CSSOM document (css_cssom_document.h) gathers the `@custom-media` rules of its sheets itself, and the `@media` rules of its cascade ask those
+ * in place of the definitions of its conditions object.
  */
 
 #ifndef GHOTI_IO_GMARK_CSS_CSS_CONDITION_H

@@ -110,6 +110,10 @@ GMARK_CSS_Status css_sheet_collect_keyframes(css_core * core, css_sheet * sheet,
 /// (cssom_snapshot.c; cssom_index.c freezes it).
 GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set);
 
+/// As css_sheet_collect_counter_styles(), for the `@custom-media` rules (css_atrule_set_only_custom_media()).
+GMARK_CSS_Status css_sheet_collect_custom_media(css_core * core, css_sheet * sheet, GMARK_CSS_Atrule_Set ** set);
+GMARK_CSS_Status css_compiled_collect_custom_media(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set);
+
 /// As css_sheet_collect_counter_styles(), for the font, color profile and page rules (css_atrule_set_only_resources()), each with the base URL of its sheet.
 GMARK_CSS_Status css_sheet_collect_resources(css_core * core, css_sheet * sheet, uint32_t context, GMARK_CSS_Atrule_Set ** set);
 GMARK_CSS_Status css_compiled_collect_resources(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set);

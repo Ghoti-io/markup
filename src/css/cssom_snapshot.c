@@ -959,7 +959,7 @@ static bool can_hold_keyframes(const css_rule * r) {
   return r->kind == GMARK_CSSOM_RULE_KEYFRAMES || can_hold_property(r);
 }
 
-typedef enum { WANT_KEYFRAMES, WANT_COUNTER_STYLES, WANT_RESOURCES } atrule_want;
+typedef enum { WANT_KEYFRAMES, WANT_COUNTER_STYLES, WANT_RESOURCES, WANT_CUSTOM_MEDIA } atrule_want;
 
 typedef struct {
   css_core * core;
@@ -985,6 +985,9 @@ static GMARK_CSS_Status atrule_set(atrule_reader * r) {
   }
   if (st == GMARK_CSS_OK && r->want == WANT_RESOURCES) {
     css_atrule_set_only_resources(*r->set);
+  }
+  if (st == GMARK_CSS_OK && r->want == WANT_CUSTOM_MEDIA) {
+    css_atrule_set_only_custom_media(*r->set);
   }
   return st;
 }
@@ -1036,6 +1039,18 @@ GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * s
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
+/* ---- the @custom-media rules ---------------------------------------------------------------------------------------------------------------------- */
+
+static bool can_hold_custom_media(const css_rule * r) {
+  return r->kind == GMARK_CSSOM_RULE_CUSTOM_MEDIA || (r->kind != GMARK_CSSOM_RULE_PROPERTY && can_hold_property(r));
+}
+
+GMARK_CSS_Status css_sheet_collect_custom_media(css_core * core, css_sheet * sheet, GMARK_CSS_Atrule_Set ** set) {
+  atrule_reader r = {core, 0, WANT_CUSTOM_MEDIA, set, GMARK_CSS_ORIGIN_AUTHOR};
+  const sheet_reader rd = {core, can_hold_custom_media, &r, add_atrules, atrule_layer, NULL, NULL};
+  return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
+}
+
 /* ---- the resources: the font, color profile and page rules ----------------------------------------------------------------------------------------- */
 
 static bool can_hold_resource(const css_rule * r) {
@@ -1072,6 +1087,10 @@ static GMARK_CSS_Status compiled_atrules(css_core * core, const GMARK_CSS_Sheet 
 
 GMARK_CSS_Status css_compiled_collect_keyframes(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set) {
   return compiled_atrules(core, sheet, origin, WANT_KEYFRAMES, set);
+}
+
+GMARK_CSS_Status css_compiled_collect_custom_media(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set) {
+  return compiled_atrules(core, sheet, origin, WANT_CUSTOM_MEDIA, set);
 }
 
 GMARK_CSS_Status css_compiled_collect_counter_styles(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set) {

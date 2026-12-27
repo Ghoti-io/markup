@@ -3355,3 +3355,15 @@ TEST(CssomComputed, APrefixOfAttrIsTheNamespaceTheSheetBindsItTo) {
   EXPECT_EQ(get(d.d, "margin-top"), "30px") << "through a custom property";
   EXPECT_EQ(get(d.d, "padding-left"), "4px") << "the other sheet has no `@namespace`";
 }
+
+/* Media Queries 5, "Custom Media Queries": the `@custom-media` rules of a document's sheets are what `(--name)` asks, the last of a name winning, one that
+   its own `@media` leaves out not counting. Neither browser has them yet. */
+TEST(CssomComputed, AMediaRuleAsksTheCustomMediaOfTheSheets) {
+  Cs m("<!DOCTYPE html><html><head><style>@media (--wide) { #a { color: rgb(0, 128, 0) } } @media (--late) { #a { top: 1px } }"
+       " @media (--out) { #a { left: 1px } }</style><style>@custom-media --wide (width > 0px); @custom-media --late false; @custom-media --late (width > 0px);"
+       " @media (width < 0px) { @custom-media --out true; }</style></head><body><p id=a>x</p></body></html>");
+  Decl a = m.computed("#a");
+  EXPECT_EQ(get(a.d, "color"), "rgb(0, 128, 0)");
+  EXPECT_EQ(get(a.d, "top"), "1px");
+  EXPECT_EQ(get(a.d, "left"), "auto");
+}

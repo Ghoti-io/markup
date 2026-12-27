@@ -586,6 +586,21 @@ GMARK_CSS_Conditions * gmark_css_conditions_retain(const GMARK_CSS_Conditions * 
   return (GMARK_CSS_Conditions *)conditions;
 }
 
+GMARK_CSS_Conditions * css_conditions_with_defs(const GMARK_CSS_Conditions * base, struct GMARK_CSS_Condition_Defs * defs) {
+  if (seal(defs) != GMARK_CSS_OK) {
+    return NULL;
+  }
+  struct GMARK_CSS_Conditions * c = gmark_allocator_malloc(&base->alloc, sizeof *c);
+  if (!c) {
+    return NULL;
+  }
+  memcpy(c, base, sizeof *c);
+  gcu_atomic_int_init(&c->refs, 1);
+  (void)gcu_atomic_int_fetch_add(&defs->refs, 1);
+  c->defs = defs;
+  return c;
+}
+
 void gmark_css_conditions_free(const GMARK_CSS_Conditions * conditions) {
   if (!conditions) {
     return;
