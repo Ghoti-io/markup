@@ -708,3 +708,49 @@ TEST(CssAnimationInterpTransform, ATranslatingMatrixAccumulatesWithAPercentageTr
 }
 
 } // namespace
+
+namespace {
+
+/* CSS Shapes 1, "Interpolating the shape() Function": shape() and path() with the same commands combine command by command into a shape(); the first moveto of the path() is the shape()'s
+   `from`; the commands must agree in keyword, `by`/`to` and number of control points; an arc's differing sweep or size is cw or large between the ends. The numbers are those of the pinned
+   clip-path-interpolation-shape.html. */
+TEST(CssAnimationInterp, AShapeCombinesWithAPath) {
+  const char * from = "shape(from 5px 5px, hline to 5px, vline to -5px, close)", * to = "path(\"M 15 15 H 25 V -15 Z\")";
+  EXPECT_EQ(mix("clip-path", from, to, 0.5), "shape(from 10px 10px, hline to 15px, vline to -10px, close)");
+  EXPECT_EQ(mix("clip-path", from, to, 1.0), "shape(from 15px 15px, hline to 25px, vline to -15px, close)") << "an end that is a path() is a shape() too";
+  EXPECT_EQ(mix("clip-path", to, from, 0.5), "shape(from 10px 10px, hline to 15px, vline to -10px, close)");
+  EXPECT_EQ(mix("clip-path", "path(\"M 5 5 s 0 80 10 10 t 30 20\")", "shape(from 15px 15px, smooth by 20px 0px with 10px 60px, smooth by 20px 30px)", 0.5),
+      "shape(from 10px 10px, smooth by 15px 5px with 5px 70px, smooth by 25px 25px)");
+  /* repeated arguments are the command again, and a moveto's are linetos */
+  EXPECT_EQ(mix("clip-path", "path(\"m 0 0 10 10 q 1 2 3 4 5 6 7 8\")", "shape(from 0px 0px, line by 30px 30px, curve by 3px 4px with 1px 2px, curve by 7px 8px with 5px 6px)", 0.5),
+      "shape(from 0px 0px, line by 20px 20px, curve by 3px 4px with 1px 2px, curve by 7px 8px with 5px 6px)");
+  EXPECT_EQ(mix("clip-path", "shape(from 5% 5px, hline to 5%)", "path(\"M 15 15 H 25\")", 0.5), "shape(from calc((5%) * 0.5 + (15px) * 0.5) 10px, hline to calc((5%) * 0.5 + (25px) * 0.5))") << "a calculation the computed layer simplifies";
+  EXPECT_EQ(mix("clip-path", "shape(evenodd from 0px 0px, line to 2px 2px)", "path(evenodd, \"M 0 0 L 4 4\")", 0.5), "shape(evenodd from 0px 0px, line to 3px 3px)");
+}
+
+TEST(CssAnimationInterp, ArcsOfAShapeAndAPathHaveTheirFlagsBetween) {
+  const char * from = "shape(from 0px 0px, arc to 10px 0px of 10px, arc by 10px 0px of 30px cw large rotate 30deg)";
+  const char * to = "path(\"M 0 0 A 20 20 0 1 1 10 0 a 20,20 270 0,0 10,0\")";
+  EXPECT_EQ(mix("clip-path", from, to, 0.5), "shape(from 0px 0px, arc to 10px 0px of 15px 15px cw large rotate 0deg, arc by 10px 0px of 25px 25px cw large rotate 150deg)");
+  EXPECT_EQ(mix("clip-path", from, to, -0.5), "shape(from 0px 0px, arc to 10px 0px of 5px 5px rotate 0deg, arc by 10px 0px of 35px 35px cw large rotate -90deg)");
+  EXPECT_EQ(mix("clip-path", "shape(from 0px 0px, arc to 10px 0px of 10px cw)", "shape(from 0px 0px, arc to 10px 0px of 20px large)", 0.5),
+      "shape(from 0px 0px, arc to 10px 0px of 15px cw large rotate 0deg)") << "a shape() whose arc is written otherwise";
+}
+
+TEST(CssAnimationInterp, AShapeAndAPathWithOtherCommandsAreDiscrete) {
+  const std::pair<const char *, const char *> pairs[] = {
+    {"shape(from 10px 10px, move to 10% 10%)", "path(\"M 10 10 z\")"},
+    {"shape(from 10px 10px, hline to 5px)", "path(\"M 10 10 h 5\")"},
+    {"shape(from 10px 10px, move to 10% 10%)", "path(evenodd, \"M 0 0 M 20 20\")"},
+    {"shape(from 10px 10px, arc to 5px 5px of 10%)", "path(\"M 0 0 A 1 2 0 0 0 5 5\")"},
+    {"shape(from 0px 0px, curve to 5px 5px with 1px 1px from start / 2px 2px)", "shape(from 0px 0px, curve to 5px 5px with 1px 1px / 2px 2px)"},
+    {"shape(from 0px 0px, smooth by 5px 5px with 1px 1px from origin)", "shape(from 0px 0px, smooth by 5px 5px with 1px 1px)"},
+  };
+  for (const auto & pair : pairs) {
+    bool discrete = false;
+    mix("clip-path", pair.first, pair.second, 0.25, CSS_BLEND_LERP, &discrete);
+    EXPECT_TRUE(discrete) << pair.first << " / " << pair.second;
+  }
+}
+
+} // namespace

@@ -182,6 +182,12 @@ static bool is_path(const GMARK_CSS_Value * f) {
   return f->kind == GMARK_CSS_VAL_FUNCTION && f->child_count > 0 && f->text.length == 4 && memcmp(f->text.data, "path", 4) == 0;
 }
 
+/// Whether a value is this word.
+static bool fn_is_word(const GMARK_CSS_Value * v, const char * word) {
+  const size_t n = strlen(word);
+  return v->text.length == n && memcmp(v->text.data, word, n) == 0;
+}
+
 /// Whether two arguments of path() match: the data by their commands, and a fill rule by being the same.
 static bool path_arg_compat(const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
   if (a->kind == GMARK_CSS_VAL_STRING && b->kind == GMARK_CSS_VAL_STRING) {
@@ -947,6 +953,603 @@ static bool fill_insets(css_vb * vb, const GMARK_CSS_Value * a, const GMARK_CSS_
   return true;
 }
 
+/* ---- shape() with path(), and with a shape() written otherwise ----------------------------------------------------------------------------------- */
+
+/* CSS Shapes 1, "Interpolating the shape() Function": "shape() and path() functions can be interpolated with each other if their associated list of path data commands is the same length and
+   has the same commands, in order, with the first command of the path() function interpolating with the initial <coordinate-pair> in the shape() function"; unless both are path() the result is a
+   shape(). "commands are the same if they use the same command keyword, and use the same <by-to> keyword. For curve and smooth, they also must have the same number of control points", and
+   an arc whose sweep or size differ is cw or large for a progress between 0 and 1. Each side is read into the same list of commands from its computed text and written out as one shape().
+   A control point's reference must be the same on both sides ("from start" on a `by` command and "from origin" on a `to` command are what is meant when none is written): the
+   shape() interpolation pages of web-platform-tests have the others discrete. */
+
+typedef struct {
+  const char * p;
+  size_t n;
+} piece;
+
+typedef enum { SC_MOVE, SC_LINE, SC_HLINE, SC_VLINE, SC_CURVE, SC_SMOOTH, SC_ARC, SC_CLOSE } shape_verb;
+static const char * const SHAPE_VERBS[] = {"move", "line", "hline", "vline", "curve", "smooth", "arc", "close"};
+
+typedef enum { REF_DEFAULT, REF_START, REF_END, REF_ORIGIN } shape_ref;
+static const char * const SHAPE_REFS[] = {"", "start", "end", "origin"};
+
+typedef struct {
+  shape_verb verb;
+  bool by, cw, large;
+  unsigned controls, radii;
+  shape_ref ref[2];
+  piece end[2], control[2][2], radius[2], rotate;
+} shape_cmd;
+
+typedef struct {
+  const GMARK_Allocator * al;
+  bool even_odd, oom;
+  piece from[2];
+  shape_cmd * cmds;
+  size_t count, cap;
+  char * numbers;        ///< The dimensions written from path data, which the pieces point into.
+  size_t used, room;
+  char * text;           ///< The serialization the pieces of a shape() point into.
+} shape_list;
+
+static piece piece_of(const char * s) {
+  piece r = {s, strlen(s)};
+  return r;
+}
+
+static bool piece_is(piece a, const char * s) {
+  return a.n == strlen(s) && memcmp(a.p, s, a.n) == 0;
+}
+
+static bool piece_same(piece a, piece b) {
+  return a.n == b.n && (!a.n || memcmp(a.p, b.p, a.n) == 0);
+}
+
+static shape_cmd * shape_add(shape_list * l, shape_verb verb, bool by) {
+  if (l->count == l->cap) {
+    const size_t cap = l->cap ? l->cap * 2 : 8;
+    shape_cmd * grown = gmark_allocator_realloc(l->al, l->cmds, cap * sizeof *grown);
+    if (!grown) {
+      l->oom = true;
+      return NULL;
+    }
+    l->cmds = grown;
+    l->cap = cap;
+  }
+  shape_cmd * c = &l->cmds[l->count++];
+  memset(c, 0, sizeof *c);
+  c->verb = verb;
+  c->by = by;
+  c->rotate = piece_of("0deg");
+  return c;
+}
+
+/// The next word of `*s`, up to a space or a comma that is in no parentheses; a comma is a word of its own. False at the end.
+static bool shape_word(piece * s, piece * out) {
+  while (s->n && *s->p == ' ') {
+    s->p++;
+    s->n--;
+  }
+  if (!s->n) {
+    return false;
+  }
+  size_t i = 0;
+  unsigned depth = 0;
+  if (*s->p == ',') {
+    i = 1;
+  }
+  else {
+    for (; i < s->n; i++) {
+      const char c = s->p[i];
+      depth += c == '(';
+      depth -= c == ')' && depth;
+      if (!depth && (c == ' ' || c == ',')) {
+        break;
+      }
+    }
+  }
+  out->p = s->p;
+  out->n = i;
+  s->p += i;
+  s->n -= i;
+  return true;
+}
+
+static bool shape_words(piece * s, piece * out, size_t n) {
+  for (size_t i = 0; i < n; i++) {
+    if (!shape_word(s, &out[i]) || piece_is(out[i], ",")) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Read `shape( [<fill-rule>]? from <x> <y>, <command># )` as the computed layer writes it. False when it is not that.
+static bool shape_read(shape_list * l, piece s) {
+  piece w;
+  if (s.n < 7 || memcmp(s.p, "shape(", 6) != 0 || s.p[s.n - 1] != ')') {
+    return false;
+  }
+  s.p += 6;
+  s.n -= 7;
+  if (!shape_word(&s, &w)) {
+    return false;
+  }
+  if (piece_is(w, "evenodd") || piece_is(w, "nonzero")) {
+    l->even_odd = piece_is(w, "evenodd");
+    if (!shape_word(&s, &w)) {
+      return false;
+    }
+  }
+  if (!piece_is(w, "from") || !shape_words(&s, l->from, 2)) {
+    return false;
+  }
+  bool more = shape_word(&s, &w);
+  while (more) {
+    if (!piece_is(w, ",") || !shape_word(&s, &w)) {
+      return false;
+    }
+    size_t v = 0;
+    while (v <= SC_CLOSE && !piece_is(w, SHAPE_VERBS[v])) {
+      v++;
+    }
+    if (v > SC_CLOSE) {
+      return false;
+    }
+    shape_cmd * c = shape_add(l, (shape_verb)v, false);
+    if (!c) {
+      return false;
+    }
+    if (v != SC_CLOSE) {
+      if (!shape_word(&s, &w) || !(piece_is(w, "to") || piece_is(w, "by"))) {
+        return false;
+      }
+      c->by = piece_is(w, "by");
+      if (!shape_words(&s, c->end, v == SC_HLINE || v == SC_VLINE ? 1 : 2)) {
+        return false;
+      }
+    }
+    more = shape_word(&s, &w);
+    while (more && !piece_is(w, ",")) {
+      if (piece_is(w, "with") || piece_is(w, "/")) {
+        const unsigned k = c->controls++;
+        if (k > 1 || !shape_words(&s, c->control[k], 2)) {
+          return false;
+        }
+        more = shape_word(&s, &w);
+        if (more && piece_is(w, "from")) {
+          size_t r = 1;
+          if (!shape_word(&s, &w)) {
+            return false;
+          }
+          while (r <= REF_ORIGIN && !piece_is(w, SHAPE_REFS[r])) {
+            r++;
+          }
+          if (r > REF_ORIGIN) {
+            return false;
+          }
+          c->ref[k] = r == (c->by ? REF_START : REF_ORIGIN) ? REF_DEFAULT : (shape_ref)r;
+          more = shape_word(&s, &w);
+        }
+        continue;
+      }
+      if (piece_is(w, "of")) {
+        if (!shape_word(&s, &c->radius[0])) {
+          return false;
+        }
+        c->radii = 1;
+        more = shape_word(&s, &w);
+        /* the second radius is a length, a percentage or a calculation: not one of the words that follow */
+        if (more && !piece_is(w, ",") && !piece_is(w, "cw") && !piece_is(w, "ccw") && !piece_is(w, "large") && !piece_is(w, "small") && !piece_is(w, "rotate")) {
+          c->radius[c->radii++] = w;
+          more = shape_word(&s, &w);
+        }
+        continue;
+      }
+      if (piece_is(w, "cw") || piece_is(w, "ccw")) {
+        c->cw = piece_is(w, "cw");
+      }
+      else if (piece_is(w, "large") || piece_is(w, "small")) {
+        c->large = piece_is(w, "large");
+      }
+      else if (!piece_is(w, "rotate") || !shape_word(&s, &c->rotate)) {
+        return false;
+      }
+      more = shape_word(&s, &w);
+    }
+  }
+  return !l->oom;
+}
+
+/// A number of the path data as a length or an angle of its own.
+static piece shape_number(shape_list * l, double v, const char * unit) {
+  piece r = {"", 0};
+  if (l->used + 48 > l->room) {
+    l->oom = true;   /* the room is for every number the data can have */
+    return r;
+  }
+  r.p = l->numbers + l->used;
+  r.n = num_text(l->numbers + l->used, 40, v);
+  memcpy(l->numbers + l->used + r.n, unit, strlen(unit));
+  r.n += strlen(unit);
+  l->used += r.n + 1;
+  return r;
+}
+
+/// Read the data of a path() as the same list: SVG 2, "Path Data", whose repeated arguments are the same command again (those of a moveto, a lineto). False when the data does not read or does
+/// not begin with a moveto.
+static bool shape_read_path(shape_list * l, const GMARK_CSS_String * data) {
+  /* a number is at least one byte of the data */
+  l->room = (data->length + 1) * 48;
+  l->numbers = gmark_allocator_malloc(l->al, l->room);
+  if (!l->numbers) {
+    l->oom = true;
+    return false;
+  }
+  path_reader r = path_open(data);
+  path_token t = path_next(&r);
+  if (t != PATH_COMMAND || (r.command != 'M' && r.command != 'm')) {
+    return false;
+  }
+  t = path_next(&r);
+  bool first = true;
+  char command = r.command;
+  for (;;) {
+    const bool by = command >= 'a';
+    const char upper = by ? (char)(command - 32) : command;
+    const unsigned want = upper == 'M' || upper == 'L' || upper == 'T' ? 2 : upper == 'H' || upper == 'V' ? 1 : upper == 'C' ? 6
+        : upper == 'S' || upper == 'Q' ? 4 : upper == 'A' ? 7 : 0;
+    double a[7];
+    if (upper == 'Z') {
+      if (!shape_add(l, SC_CLOSE, false)) {
+        return false;
+      }
+    }
+    else {
+      for (unsigned i = 0; i < want; i++) {
+        if (t != PATH_NUMBER) {
+          return false;
+        }
+        a[i] = r.number;
+        t = path_next(&r);
+      }
+      if (first) {
+        l->from[0] = shape_number(l, a[0], "px");
+        l->from[1] = shape_number(l, a[1], "px");
+      }
+      else {
+        const shape_verb v = upper == 'M' ? SC_MOVE : upper == 'L' ? SC_LINE : upper == 'H' ? SC_HLINE : upper == 'V' ? SC_VLINE : upper == 'C' || upper == 'Q' ? SC_CURVE
+            : upper == 'S' || upper == 'T' ? SC_SMOOTH : upper == 'A' ? SC_ARC : SC_CLOSE;
+        if (!want || v == SC_CLOSE) {
+          return false;
+        }
+        shape_cmd * c = shape_add(l, v, by);
+        if (!c) {
+          return false;
+        }
+        const unsigned ends = want == 1 ? 1 : 2;
+        for (unsigned i = 0; i < ends; i++) {
+          c->end[i] = shape_number(l, a[want - ends + i], "px");
+        }
+        if (v == SC_CURVE || v == SC_SMOOTH) {
+          c->controls = (want - 2) / 2;
+          for (unsigned k = 0; k < c->controls; k++) {
+            c->control[k][0] = shape_number(l, a[2 * k], "px");
+            c->control[k][1] = shape_number(l, a[2 * k + 1], "px");
+          }
+        }
+        if (v == SC_ARC) {
+          /* "if either rx or ry have negative signs, these are dropped; the absolute value is used instead" */
+          c->radii = 2;
+          c->radius[0] = shape_number(l, a[0] < 0 ? -a[0] : a[0], "px");
+          c->radius[1] = shape_number(l, a[1] < 0 ? -a[1] : a[1], "px");
+          c->rotate = shape_number(l, a[2], "deg");
+          c->large = a[3] != 0;
+          c->cw = a[4] != 0;
+        }
+      }
+    }
+    first = false;
+    if (t == PATH_END) {
+      return !l->oom;
+    }
+    if (t == PATH_BAD) {
+      return false;
+    }
+    if (t == PATH_COMMAND) {
+      command = r.command;
+      t = path_next(&r);
+    }
+    else if (upper == 'Z') {
+      return false;
+    }
+    else if (upper == 'M') {
+      command = by ? 'l' : 'L';
+    }
+  }
+}
+
+typedef struct {
+  bctx * c;
+  char * out;
+  size_t n, cap;
+  bool oom, fail;   ///< `fail`: a pair of operands that cannot be combined.
+} shape_out;
+
+static void shape_put(shape_out * o, const char * s, size_t n) {
+  if (o->oom) {
+    return;
+  }
+  if (o->n + n + 1 > o->cap) {
+    size_t cap = o->cap ? o->cap : 128;
+    while (o->n + n + 1 > cap) {
+      cap *= 2;
+    }
+    char * grown = gmark_allocator_realloc(&o->c->vb.alloc, o->out, cap);
+    if (!grown) {
+      o->oom = true;
+      return;
+    }
+    o->out = grown;
+    o->cap = cap;
+  }
+  memcpy(o->out + o->n, s, n);
+  o->n += n;
+}
+
+static void shape_puts(shape_out * o, const char * s) {
+  shape_put(o, s, strlen(s));
+}
+
+/// The number and the unit (`%`, letters or nothing) a piece is; false for a calculation or a word.
+static bool shape_dimension(piece s, double * v, piece * unit) {
+  size_t used = 0;
+  if (gmath_decimal_parse(s.p, s.n, v, &used, NULL) != GMATH_OK || !used || memchr(s.p + used, '(', s.n - used)) {
+    return false;
+  }
+  unit->p = s.p + used;
+  unit->n = s.n - used;
+  return true;
+}
+
+/// One operand of the result, as calc_node() and the leaves have it: two numbers of one unit are one; a length and a percentage (or a calculation) are a calculation of both, from which a
+/// length that is nothing is left out.
+static void shape_operand(shape_out * o, piece a, piece b) {
+  double x = 0.0, y = 0.0;
+  piece ux = {NULL, 0}, uy = {NULL, 0};
+  const bool na = shape_dimension(a, &x, &ux), nb = shape_dimension(b, &y, &uy);
+  char buf[64];
+  if (na && nb && piece_same(ux, uy)) {
+    shape_put(o, buf, num_text(buf, sizeof buf, comb(o->c, x, y)));
+    shape_put(o, ux.p, ux.n);
+    return;
+  }
+  const bool calc_a = a.n > 2 && memchr(a.p, '(', a.n), calc_b = b.n > 2 && memchr(b.p, '(', b.n);
+  if ((!na && !calc_a) || (!nb && !calc_b)) {
+    if (!piece_same(a, b)) {
+      o->fail = true;   /* a keyword */
+    }
+    shape_put(o, a.p, a.n);
+    return;
+  }
+  const double wa = o->c->op == CSS_BLEND_LERP ? 1.0 - o->c->p : 1.0, wb = o->c->op == CSS_BLEND_LERP ? o->c->p : 1.0;
+  const bool nothing_a = na && !piece_is(ux, "%") && (wa == 0.0 || x == 0.0), nothing_b = nb && !piece_is(uy, "%") && (wb == 0.0 || y == 0.0);
+  const bool drop_a = nothing_a && !nothing_b, drop_b = nothing_b && !nothing_a;
+  shape_puts(o, "calc(");
+  if (!drop_a) {
+    shape_puts(o, "(");
+    shape_put(o, a.p, a.n);
+    shape_puts(o, ") * ");
+    shape_put(o, buf, num_text(buf, sizeof buf, wa));
+  }
+  if (!drop_a && !drop_b) {
+    shape_puts(o, " + ");
+  }
+  if (!drop_b) {
+    shape_puts(o, "(");
+    shape_put(o, b.p, b.n);
+    shape_puts(o, ") * ");
+    shape_put(o, buf, num_text(buf, sizeof buf, wb));
+  }
+  shape_puts(o, ")");
+}
+
+/// Two operands with a space before each.
+static void shape_pair(shape_out * o, const piece a[2], const piece b[2], unsigned n) {
+  for (unsigned i = 0; i < n; i++) {
+    shape_puts(o, " ");
+    shape_operand(o, a[i], b[i]);
+  }
+}
+
+/// A flag of an arc that the two ends may differ in: `set` (cw, large) between them.
+static bool shape_flag(shape_out * o, bool a, bool b) {
+  if (a == b) {
+    return a;
+  }
+  if (o->c->op != CSS_BLEND_LERP) {
+    o->fail = true;
+    return a;
+  }
+  return o->c->p <= 0.0 ? a : o->c->p >= 1.0 ? b : true;
+}
+
+static void shape_write(shape_out * o, const shape_list * a, const shape_list * b) {
+  if (a->even_odd != b->even_odd || a->count != b->count) {
+    o->fail = true;
+    return;
+  }
+  shape_puts(o, a->even_odd ? "shape(evenodd from" : "shape(from");
+  shape_pair(o, a->from, b->from, 2);
+  for (size_t i = 0; i < a->count && !o->fail && !o->oom; i++) {
+    const shape_cmd * x = &a->cmds[i], * y = &b->cmds[i];
+    piece xr[2] = {x->radius[0], x->radius[1]}, yr[2] = {y->radius[0], y->radius[1]};
+    unsigned radii = x->radii;
+    if (x->radii != y->radii) {
+      /* one radius is both, except a percentage, which is then of the box's direction-agnostic size */
+      const piece one = x->radii == 1 ? xr[0] : yr[0];
+      if (!x->radii || !y->radii || memchr(one.p, '%', one.n)) {
+        o->fail = true;
+        return;
+      }
+      (x->radii == 1 ? xr : yr)[1] = one;
+      radii = 2;
+    }
+    if (x->verb != y->verb || x->by != y->by || x->controls != y->controls || x->ref[0] != y->ref[0] || x->ref[1] != y->ref[1]) {
+      o->fail = true;
+      return;
+    }
+    shape_puts(o, ", ");
+    shape_puts(o, SHAPE_VERBS[x->verb]);
+    if (x->verb == SC_CLOSE) {
+      continue;
+    }
+    shape_puts(o, x->by ? " by" : " to");
+    shape_pair(o, x->end, y->end, x->verb == SC_HLINE || x->verb == SC_VLINE ? 1 : 2);
+    for (unsigned k = 0; k < x->controls; k++) {
+      shape_puts(o, k ? " /" : " with");
+      shape_pair(o, x->control[k], y->control[k], 2);
+      if (x->ref[k] != REF_DEFAULT) {
+        shape_puts(o, " from ");
+        shape_puts(o, SHAPE_REFS[x->ref[k]]);
+      }
+    }
+    if (x->verb != SC_ARC) {
+      continue;
+    }
+    if (radii) {
+      shape_puts(o, " of");
+      shape_pair(o, xr, yr, radii);
+    }
+    if (shape_flag(o, x->cw, y->cw)) {
+      shape_puts(o, " cw");
+    }
+    if (shape_flag(o, x->large, y->large)) {
+      shape_puts(o, " large");
+    }
+    shape_puts(o, " rotate ");
+    shape_operand(o, x->rotate, y->rotate);
+  }
+  shape_puts(o, ")");
+}
+
+/// Whether a function is `shape()`.
+static bool is_shape(const GMARK_CSS_Value * f) {
+  return f->kind == GMARK_CSS_VAL_FUNCTION && fn_is(f, "shape");
+}
+
+/// Read a shape() or a path() value. False when it does not read; `l->oom` says when memory was the reason.
+static bool shape_load(bctx * c, shape_list * l, const GMARK_CSS_Value * v) {
+  l->al = &c->vb.alloc;
+  if (is_shape(v)) {
+    size_t n = 0;
+    l->text = value_text(l->al, v, &n);
+    if (!l->text) {
+      l->oom = true;
+      return false;
+    }
+    const piece s = {l->text, n};
+    return shape_read(l, s);
+  }
+  const GMARK_CSS_Value * data = &v->children[0];
+  if (data->kind == GMARK_CSS_VAL_LIST && data->child_count) {
+    l->even_odd = fn_is_word(&data->children[0], "evenodd");
+    data = &data->children[data->child_count - 1];
+  }
+  return data->kind == GMARK_CSS_VAL_STRING && shape_read_path(l, &data->text);
+}
+
+static void shape_free(shape_list * l) {
+  if (l->al) {
+    gmark_allocator_free(l->al, l->cmds);
+    gmark_allocator_free(l->al, l->numbers);
+    free_text(l->al, l->text);
+  }
+}
+
+/// The shape() the two combine to, or NULL where they do not (`c->vb.status` says when it failed instead).
+static const GMARK_CSS_Value * shape_blend(bctx * c, const GMARK_CSS_Value * a, const GMARK_CSS_Value * b) {
+  shape_list x, y;
+  memset(&x, 0, sizeof x);
+  memset(&y, 0, sizeof y);
+  shape_out o = {c, NULL, 0, 0, false, false};
+  const GMARK_CSS_Value * out = NULL;
+  const bool read = shape_load(c, &x, a) && shape_load(c, &y, b);
+  if (read) {
+    shape_write(&o, &x, &y);
+  }
+  if (x.oom || y.oom || o.oom) {
+    css_vb_fail(&c->vb, GMARK_CSS_E_OOM);
+  }
+  else if (read && !o.fail) {
+    out = text_node(c, o.out, o.n);
+  }
+  gmark_allocator_free(&c->vb.alloc, o.out);
+  shape_free(&x);
+  shape_free(&y);
+  return out;
+}
+
+static bool has_shape(const GMARK_CSS_Value * v, int depth) {
+  if (depth > MAX_DEPTH) {
+    return false;
+  }
+  if (is_shape(v)) {
+    return true;
+  }
+  if (v->kind == GMARK_CSS_VAL_LIST) {
+    for (size_t i = 0; i < v->child_count; i++) {
+      if (has_shape(&v->children[i], depth + 1)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/// `*a` and `*b` with every shape() that meets a path(), or a shape() of another form, at the same place replaced on both sides by what the two combine to. `*done` says that one was.
+static bool mix_shapes(bctx * c, const GMARK_CSS_Value ** a, const GMARK_CSS_Value ** b, bool * done, int depth) {
+  const GMARK_CSS_Value * x = *a, * y = *b;
+  if (depth > MAX_DEPTH) {
+    return true;
+  }
+  if ((is_shape(x) && (is_path(y) || (is_shape(y) && !compat(x, y, 0, c->op)))) || (is_shape(y) && is_path(x))) {
+    const GMARK_CSS_Value * r = shape_blend(c, x, y);
+    if (r) {
+      *a = *b = r;
+      *done = true;
+    }
+    return c->vb.status == GMARK_CSS_OK;
+  }
+  if (x->kind != GMARK_CSS_VAL_LIST || y->kind != GMARK_CSS_VAL_LIST || x->child_count != y->child_count) {
+    return true;
+  }
+  GMARK_CSS_Value * kx = css_vb_values(&c->vb, x->child_count), * ky = css_vb_values(&c->vb, x->child_count);
+  GMARK_CSS_Value * nx = css_vb_value(&c->vb), * ny = css_vb_value(&c->vb);
+  if (!kx || !ky || !nx || !ny) {
+    return false;
+  }
+  bool here = false;
+  for (size_t i = 0; i < x->child_count; i++) {
+    const GMARK_CSS_Value * u = &x->children[i], * v = &y->children[i];
+    if (!mix_shapes(c, &u, &v, &here, depth + 1)) {
+      return false;
+    }
+    kx[i] = *u;
+    ky[i] = *v;
+  }
+  if (here) {
+    *nx = *x;
+    nx->children = kx;
+    *ny = *y;
+    ny->children = ky;
+    *a = nx;
+    *b = ny;
+    *done = true;
+  }
+  return true;
+}
+
 /* ---- the entry point ---------------------------------------------------------------------------------------------------------------------------- */
 
 static GMARK_CSS_Status finish(const GMARK_Allocator * alloc, const GMARK_CSS_Value * v, char ** text, size_t * length) {
@@ -975,6 +1578,29 @@ GMARK_CSS_Status css_interp_text(const GMARK_Allocator * alloc, css_blend_op op,
   }
   if (!alloc) {
     alloc = gmark_allocator_default();
+  }
+  /* before the ends are taken as they are: between a shape() and a path() an end is a shape() too */
+  if (has_shape(a, 0) || has_shape(b, 0)) {
+    bctx c;
+    c.op = op;
+    c.p = p;
+    c.current = current_color;
+    c.status = GMARK_CSS_OK;
+    if (!css_vb_begin(&c.vb, alloc, 0)) {
+      return c.vb.status;
+    }
+    const GMARK_CSS_Value * fa = a, * fb = b;
+    bool done = false;
+    GMARK_CSS_Status st = mix_shapes(&c, &fa, &fb, &done, 0) ? c.vb.status : (c.vb.status != GMARK_CSS_OK ? c.vb.status : GMARK_CSS_E_OOM);
+    done = done && st == GMARK_CSS_OK && compat(fa, fb, 0, op);
+    if (done) {
+      const GMARK_CSS_Value * r = blend(&c, fa, fb);
+      st = c.vb.status != GMARK_CSS_OK ? c.vb.status : r ? finish(alloc, r, text, length) : GMARK_CSS_E_INTERNAL;
+    }
+    css_vb_abort(&c.vb);
+    if (done || st != GMARK_CSS_OK) {
+      return st;
+    }
   }
   /* "the value at the first or the last progress is the value itself", except where the pair mixes a length with a percentage: the result of combining them is a calculation that has both,
      `calc(10px + 0%)` at 0 for `10px` and `100%` (both engines: the percentage term stays when it is zero and the length term goes when it is, so the end is `100%`) */

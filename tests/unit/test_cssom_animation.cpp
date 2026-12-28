@@ -256,6 +256,15 @@ TEST(CssomAnimation, ARevertRuleKeyframeIsTheUnderlyingValue) {
   EXPECT_EQ(get(d.d, "--x"), "150px");
 }
 
+/* CSS Shapes 1: a path() keyframe and a shape() keyframe are sampled as one shape(), in its computed form. */
+TEST(CssomAnimation, AShapeAndAPathAreSampledAsAShape) {
+  Clock clock;
+  clock.times["a"] = 0.0;
+  Cs m(page("@keyframes a { from { clip-path: shape(from 5% 5px, hline to 5%) } to { clip-path: path(\"M 15 15 H 25\") } } #t { animation: a 10s linear -5s paused }"),
+      [&](GMARK_CSSOM_Config & c) { clock.install(c); });
+  EXPECT_EQ(get(m.computed("#t").d, "clip-path"), "shape(from calc(2.5% + 7.5px) 10px, hline to calc(2.5% + 12.5px))");
+}
+
 /* A keyframe that needs a callback the caller lacks fails the read naming it, and a layout test that reads such a property is a test that needs a layout, not a test that fails. */
 TEST(CssomAnimation, AKeyframeThatNeedsACallbackNamesIt) {
   Clock clock;
