@@ -3124,7 +3124,7 @@ static GMARK_CSS_Status style_with_parents(css_core * core, css_cmps * cs, const
 /// element's `style` attribute and the hints are the element's alone; a recorded position option applies only to a box a declaration positions; and the animations of `@keyframes` need an
 /// `animation-name`. What is left is the rules, the effects of script animations and the running transitions.
 static GMARK_CSS_Status pseudo_declared(css_core * core, css_cmps * cs, const GMARK_CSS_Rule_Index * index, const void * element, const GMARK_CSS_Computed_Style * of_element,
-    const GMARK_CSS_Selector_List * list, bool * out) {
+    const GMARK_CSS_Selector_List * list, bool content, bool * out) {
   *out = true;
   if (css_fragment_requested(list)) {
     return GMARK_CSS_OK;   /* a fragment box is styled as its element is */
@@ -3138,7 +3138,16 @@ static GMARK_CSS_Status pseudo_declared(css_core * core, css_cmps * cs, const GM
   GMARK_CSS_Rule_Index_Result rr;
   bool found = false;
   const css_cq_resolver * const was = css_computed_cq_begin(core);
-  GMARK_CSS_Status st = css_rules_declare(index, cs->match, element, list, &ro, &found, &rr);
+  /* What can give `content` a value: itself, `all`, and an animation, which `content` takes a `@keyframes` value from. */
+  GMARK_CSS_Property_Id only[4];
+  size_t n_only = 0;
+  if (content) {
+    static const char * const NAMES[] = {"content", "all", "animation-name", "animation"};
+    for (size_t i = 0; i < sizeof NAMES / sizeof *NAMES; i++) {
+      only[n_only++] = gmark_css_registry_find_property(core->registry, NAMES[i], strlen(NAMES[i]));
+    }
+  }
+  GMARK_CSS_Status st = css_rules_declare(index, cs->match, element, list, &ro, only, n_only, &found, &rr);
   css_cq_resolver_set(was);
   if (st != GMARK_CSS_OK) {
     css_computed_note_failure(core, st, rr.name, css_name_length(rr.name, sizeof rr.name), 0);
@@ -3171,6 +3180,7 @@ static GMARK_CSS_Status pseudo_declared(css_core * core, css_cmps * cs, const GM
 typedef struct {
   uint8_t bit;         ///< The bit of css_rec::pseudo_asked the answer is kept in, 0 where it is not kept.
   bool declared;       ///< Receives the answer.
+  bool content;        ///< Only what can give `content` a value counts (and then `bit` is 0).
 } css_declared_ask;
 
 /// Asks read_cached_style() for less than a style: the version alone, where the one the element or pseudo-element has stands, or a css_declared_ask.
@@ -3251,7 +3261,7 @@ static GMARK_CSS_Status read_cached_style(css_core * core, css_cmps * cs, const 
     st = hold_ancestors(core, cs, index, element, &held);
     if (st == GMARK_CSS_OK && ask && ask->declared) {
       css_declared_ask * const d = ask->declared;
-      st = pseudo_declared(core, cs, index, element, of_element, list, &d->declared);
+      st = pseudo_declared(core, cs, index, element, of_element, list, d->content, &d->declared);
       /* a callback of the walk may have moved the state, and the answer is of before; an element whose record the cache has dropped is asked about again */
       css_rec * r = st == GMARK_CSS_OK && d->bit && ask->epoch == cs->epoch ? rec_find(cs, element) : NULL;
       if (r) {
@@ -3856,7 +3866,7 @@ static uint8_t declared_bit(const GMARK_CSS_Selector_List * list) {
   return 0;
 }
 
-GMARK_CSS_Status gmark_cssom_document_pseudo_element_declared(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool * out) {
+static GMARK_CSS_Status ask_declared(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool content, bool * out) {
   css_core * core = NULL;
   css_cmps * cs = NULL;
   GMARK_CSS_Selector_List * list = NULL;
@@ -3868,7 +3878,7 @@ GMARK_CSS_Status gmark_cssom_document_pseudo_element_declared(GMARK_CSSOM_Docume
   if (st != GMARK_CSS_OK) {
     return st;
   }
-  css_declared_ask declared = {list ? declared_bit(list) : 0, false};
+  css_declared_ask declared = {list && !content ? declared_bit(list) : 0, false, content};
   if (list && !none) {
     css_ver_ask ask = {&declared, NULL, 0, 0, 0};
     GMARK_CSS_Computed_Style * style = NULL;
@@ -3881,6 +3891,14 @@ GMARK_CSS_Status gmark_cssom_document_pseudo_element_declared(GMARK_CSSOM_Docume
     *out = declared.declared;
   }
   return st;
+}
+
+GMARK_CSS_Status gmark_cssom_document_pseudo_element_declared(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool * out) {
+  return ask_declared(document, element, pseudo, pseudo_length, false, out);
+}
+
+GMARK_CSS_Status gmark_cssom_document_pseudo_element_content_declared(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool * out) {
+  return ask_declared(document, element, pseudo, pseudo_length, true, out);
 }
 
 GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, uint64_t * out) {

@@ -1134,6 +1134,8 @@ typedef struct {
   GMARK_CSS_Rule_Index_Result * res;
   bool probe;                           ///< Only whether a rule that declares something matches is asked: the walk stops at the first and keeps none.
   bool found;                           ///< (probe) One does.
+  const GMARK_CSS_Property_Id * only;   ///< (probe) With `n_only`, a rule counts only if it declares one of these.
+  size_t n_only;
   bool outer_origins;                   ///< The document's rules are tested for an element of a shadow tree: only those of the user-agent and user origins and the presentational hints take part.
 } walk;
 
@@ -1261,8 +1263,28 @@ static bool record_matches(walk * w, const placed * pl, const sheet_record * r, 
   return true;
 }
 
+/// Whether the declarations of `r` count for a probe: any, or one of the properties it asks for.
+static bool probe_counts(const walk * w, const placed * pl, const sheet_record * r) {
+  if (!w->n_only) {
+    return true;
+  }
+  const sheet_run * run = &pl->sheet->runs[r->run];
+  for (size_t j = 0; j < run->ndecl; j++) {
+    const sheet_decl * d = &run->decls[j];
+    for (size_t k = 0; !d->custom && k < w->n_only; k++) {
+      if (d->pv.property == w->only[k]) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 static bool add_hit(walk * w, const placed * pl, uint32_t ei, const sheet_record * r, uint32_t dist, bool scoped) {
   if (w->probe) {
+    if (!probe_counts(w, pl, r)) {
+      return true;
+    }
     w->found = true;   /* (a rule with an empty block has no record) */
     return false;
   }
@@ -1494,7 +1516,8 @@ static int hit_cmp(const void * pa, const void * pb) {
 
 /// The rules that match, into `set`; or, with `declared`, only whether one of them that declares something does (`set` is not used).
 static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
-    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, bool * declared, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
+    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, bool * declared, const GMARK_CSS_Property_Id * only, size_t n_only,
+    const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
   ires_init(res);
   if (!x || !ctx || !element || (!set && !declared)) {
     return ires(res, GMARK_CSS_E_INVALID, NULL, "a NULL argument");
@@ -1514,6 +1537,8 @@ static GMARK_CSS_Status rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_
   w.x = x;
   w.ctx = ctx;
   w.probe = declared != NULL;
+  w.only = only;
+  w.n_only = n_only;
   w.element = element;
   if (pseudo) {
     if (pseudo->count != 1 || pseudo->complex[0].compound_count != 1 || pseudo->complex[0].compounds[0].first_pseudo_element != 0 ||
@@ -1745,7 +1770,8 @@ bool css_pseudo_queries_originating(const GMARK_CSS_Selector_List * pseudo, cons
 
 /// rules_collect() in a frame of the dependency report, with the fragment boxes given set.
 static GMARK_CSS_Status collect_in_frame(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
-    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, bool * declared, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
+    const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, bool * declared, const GMARK_CSS_Property_Id * only, size_t n_only,
+    const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
   /* the container reads of the conditions of the rules are the element's (and the pseudo-element's) in the call's dependency report; inside gmark_css_style_compute() that frame is already open */
   css_cq_frame frame;
   css_cq_frame_begin(&frame, options ? options->call : NULL, element, pseudo);
@@ -1762,7 +1788,7 @@ static GMARK_CSS_Status collect_in_frame(const GMARK_CSS_Rule_Index * x, GMARK_C
     }
   }
   if (st == GMARK_CSS_OK) {
-    st = rules_collect(x, ctx, element, pseudo, set, declared, options, res);
+    st = rules_collect(x, ctx, element, pseudo, set, declared, only, n_only, options, res);
   }
   if (placed_here) {
     (void)gmark_css_selector_match_set_fragments(ctx, NULL, 0);
@@ -1778,10 +1804,10 @@ static GMARK_CSS_Status collect_in_frame(const GMARK_CSS_Rule_Index * x, GMARK_C
 
 GMARK_CSS_Status gmark_css_rules_collect(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element,
     const GMARK_CSS_Selector_List * pseudo, GMARK_CSS_Candidates * set, const GMARK_CSS_Rules_Collect_Options * options, GMARK_CSS_Rule_Index_Result * res) {
-  return collect_in_frame(x, ctx, element, pseudo, set, NULL, options, res);
+  return collect_in_frame(x, ctx, element, pseudo, set, NULL, NULL, 0, options, res);
 }
 
 GMARK_CSS_Status css_rules_declare(const GMARK_CSS_Rule_Index * x, GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo,
-    const GMARK_CSS_Rules_Collect_Options * options, bool * declared, GMARK_CSS_Rule_Index_Result * res) {
-  return collect_in_frame(x, ctx, element, pseudo, NULL, declared, options, res);
+    const GMARK_CSS_Rules_Collect_Options * options, const GMARK_CSS_Property_Id * only, size_t n_only, bool * declared, GMARK_CSS_Rule_Index_Result * res) {
+  return collect_in_frame(x, ctx, element, pseudo, NULL, declared, only, n_only, options, res);
 }

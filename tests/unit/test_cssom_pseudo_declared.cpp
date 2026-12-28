@@ -477,3 +477,30 @@ TEST(CssomPseudoDeclared, EveryAllocationIsFailedInTurn) {
 }
 
 }  // namespace
+
+namespace {
+
+/* the wider question and the one about `content`, as two letters; asked before a style of the pseudo-element is made */
+std::string both(Pg & p, const char * selector, const char * pseudo) {
+  bool any = false, content = false;
+  EXPECT_EQ(gmark_cssom_document_pseudo_element_declared(p.d(), p.handle(selector), pseudo, std::strlen(pseudo), &any), GMARK_CSS_OK);
+  EXPECT_EQ(gmark_cssom_document_pseudo_element_content_declared(p.d(), p.handle(selector), pseudo, std::strlen(pseudo), &content), GMARK_CSS_OK);
+  return std::string(any ? "d" : "-") + (content ? "c" : "-");
+}
+
+TEST(CssomPseudoDeclared, TheQuestionAboutContentCountsOnlyWhatCanGiveIt) {
+  Pg p("::scroll-button(*){display:inline-block;letter-spacing:initial} @keyframes k{to{content:'z'}} #c::scroll-button(down){content:'v'} #a::scroll-button(down){all:inherit}"
+       "#k::scroll-button(down){animation-name:k} #s::scroll-button(down){animation:k 1s}",
+      "<div id=n></div><div id=c></div><div id=a></div><div id=k></div><div id=s></div>");
+  EXPECT_EQ(both(p, "#n", "::scroll-button(block-end)"), "d-") << "a look for every button, and no content for any";
+  EXPECT_EQ(both(p, "#c", "::scroll-button(block-end)"), "dc");
+  EXPECT_EQ(both(p, "#c", "::scroll-button(block-start)"), "d-") << "another button's content";
+  EXPECT_EQ(both(p, "#a", "::scroll-button(block-end)"), "dc");
+  EXPECT_EQ(both(p, "#k", "::scroll-button(block-end)"), "dc");
+  EXPECT_EQ(both(p, "#s", "::scroll-button(block-end)"), "dc");
+  bool out = true;
+  EXPECT_EQ(gmark_cssom_document_pseudo_element_content_declared(p.d(), p.handle("#c"), nullptr, 0, &out), GMARK_CSS_E_INVALID);
+  EXPECT_TRUE(out) << "written only on success";
+}
+
+}  // namespace

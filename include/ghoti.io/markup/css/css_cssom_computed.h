@@ -455,6 +455,17 @@ GMARK_API GMARK_CSS_Status gmark_cssom_document_computed_style_version(GMARK_CSS
 GMARK_API GMARK_CSS_Status gmark_cssom_document_pseudo_element_declared(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool * out);
 
 /**
+ * @brief Whether anything can give a pseudo-element's `content` a value: gmark_cssom_document_pseudo_element_declared(), with only the rules that declare `content`, `all` or an
+ * animation counted.
+ *
+ * For a pseudo-element that makes a box only when its `content` says so: the HTML user-agent sheets give every `::scroll-button()` the look of a button and no `content`, so
+ * the wider question is true of each of them. The effects of script animations and the transitions count, whatever they are of. The answer is not kept with the element.
+ *
+ * The parameters and statuses are those of gmark_cssom_document_pseudo_element_declared().
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_pseudo_element_content_declared(GMARK_CSSOM_Document * document, const void * element, const char * pseudo, size_t pseudo_length, bool * out);
+
+/**
  * @brief The *starting style* of an element or one of its pseudo-elements (CSS Transitions 2, "Defining before-change style: the @starting-style rule"): "the after-change style with @starting-style
  * rules applied in addition". It is what an element that has no before-change style at a style change event (it was not rendered or not in the document at the previous one) is compared with.
  *
