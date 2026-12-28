@@ -30,6 +30,7 @@
 #include <ghoti.io/markup/css.h>
 
 #include "css_compute_internal.h"
+#include "css_registry_internal.h"
 
 /// The computed value of a property by name, or NULL.
 static const GMARK_CSS_Value * root_of(const GMARK_CSS_Computed_Style * style, const char * name) {
@@ -158,5 +159,10 @@ uint32_t gmark_css_computed_grouping(const GMARK_CSS_Computed_Style * style, boo
 }
 
 bool gmark_css_computed_used_preserve_3d(const GMARK_CSS_Computed_Style * style, bool replaced) {
-  return style && is_keyword(root_of(style, "transform-style"), "preserve-3d") && gmark_css_computed_grouping(style, replaced) == 0;
+  if (!style) {
+    return false;
+  }
+  static GCU_Atomic_Int transform_style; /* asked of every box's style */
+  const GMARK_CSS_Property_Id id = css_registry_find_builtin(style->cc->registry, "transform-style", 15, &transform_style);
+  return id && is_keyword(gmark_css_computed_root(style, id), "preserve-3d") && gmark_css_computed_grouping(style, replaced) == 0;
 }

@@ -27,6 +27,7 @@
 #ifndef GHOTI_IO_GMARK_SRC_CSS_CSS_REGISTRY_INTERNAL_H
 #define GHOTI_IO_GMARK_SRC_CSS_CSS_REGISTRY_INTERNAL_H
 
+#include <ghoti.io/cutil/atomic.h>
 #include <ghoti.io/markup/macros.h>
 #include <ghoti.io/markup/css/css_registry.h>
 
@@ -60,6 +61,12 @@ bool css_registry_resolvable(const GMARK_CSS_Registry * registry, GMARK_CSS_Ref_
 /** @brief Units of work the registrations (and the lookups made through css_registry_find_counted()) have done: hash probes, binary search
  *  steps, and the bytes of names hashed, folded and copied. For the quadratic-nesting suite, which holds it to a ratio. */
 size_t css_registry_work(const GMARK_CSS_Registry * registry);
+
+/** @brief gmark_css_registry_find_property() of a name the pinned tables have, for code that asks again for every
+ * element: the id is found once and kept in `*kept` (zero-initialised, one for each name). A registry with entries or
+ * overrides of its caller's own, under which a name may mean something else, is searched each time. */
+GMARK_CSS_Property_Id css_registry_find_builtin(const GMARK_CSS_Registry * registry, const char * name, size_t length,
+    GCU_Atomic_Int * kept);
 
 /** @brief gmark_css_registry_find_property() that adds its work to `*work`. */
 GMARK_CSS_Property_Id css_registry_find_counted(const GMARK_CSS_Registry * registry, const char * name, size_t length, size_t * work);

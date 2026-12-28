@@ -362,6 +362,19 @@ GMARK_CSS_Property_Id gmark_css_registry_find_property(const GMARK_CSS_Registry 
   return find_lower(registry, buf, length);
 }
 
+GMARK_CSS_Property_Id css_registry_find_builtin(const GMARK_CSS_Registry * registry, const char * name, size_t length,
+    GCU_Atomic_Int * kept) {
+  if (!registry || registry->noverrides || registry->ncprops) {
+    return gmark_css_registry_find_property(registry, name, length);
+  }
+  GMARK_CSS_Property_Id id = (GMARK_CSS_Property_Id)gcu_atomic_int_load(kept);
+  if (!id) {
+    id = gmark_css_registry_find_property(registry, name, length);
+    gcu_atomic_int_store(kept, (int)id);
+  }
+  return id;
+}
+
 /** The property that now has the name of `id`: an override registered after `id` was made hides it, and a relation made by id (a shorthand's
  *  longhands, an alias's target, a logical group) must lead to what a lookup of the name finds. */
 static GMARK_CSS_Property_Id current_id(const GMARK_CSS_Registry * r, GMARK_CSS_Property_Id id) {

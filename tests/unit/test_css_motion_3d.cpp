@@ -218,3 +218,40 @@ TEST(CssGrouping, PaintContainmentCountsWhereItTakesEffect) {
   EXPECT_EQ(Grouped("content-visibility: auto; display: inline").grouping(), 0u);
   EXPECT_EQ(Grouped("contain: paint; display: inline; float: left").grouping(), GMARK_CSS_GROUPING_PAINT_CONTAINMENT) << "a float is blockified";
 }
+
+/* gmark_css_container_info() and the used value of `transform-style` read a property by name for every element, and keep the id a registry of the pin's
+   own gives it. A caller's redefinition of the name is a different id, and is what is read however often the pin's has been asked for first. */
+TEST(CssGrouping, ACallersRedefinitionIsReadAfterThePinsOwnWasAskedFor) {
+  const Grouped pin("display: block; transform-style: preserve-3d; container-type: size; container-name: a b");
+  GMARK_CSS_Container_Info info;
+  EXPECT_TRUE(pin.preserve());
+  ASSERT_EQ(gmark_css_container_info(pin.s.s, &info), GMARK_CSS_OK);
+  EXPECT_EQ(info.types, static_cast<unsigned>(GMARK_CSS_CONTAINER_TYPE_SIZE));
+  EXPECT_EQ(info.name_count, 2u);
+
+  GMARK_CSS_Registry_Builder * builder = nullptr;
+  ASSERT_EQ(gmark_css_registry_builder_new(nullptr, &builder), GMARK_CSS_OK);
+  const char * const redefined[][3] = {{"transform-style", "flat | zzdeep", "flat"}, {"container-type", "normal | zzbox | inline-size", "inline-size"}};
+  for (const auto & p : redefined) {
+    GMARK_CSS_Property_Def d{};
+    d.name = p[0];
+    d.grammar = p[1];
+    d.initial = p[2];
+    d.override = true;
+    ASSERT_EQ(gmark_css_registry_register_property(builder, &d, nullptr), GMARK_CSS_OK) << p[0];
+  }
+  GMARK_CSS_Registry * registry = nullptr;
+  ASSERT_EQ(gmark_css_registry_freeze(builder, &registry, nullptr), GMARK_CSS_OK);
+  {
+    Context ctx{registry};
+    Block block(registry, "transform-style: zzdeep; container-name: a b c");
+    Style s;
+    s.compute(ctx, &block);
+    ASSERT_EQ(s.status, GMARK_CSS_OK);
+    EXPECT_FALSE(gmark_css_computed_used_preserve_3d(s.s, false));
+    ASSERT_EQ(gmark_css_container_info(s.s, &info), GMARK_CSS_OK);
+    EXPECT_EQ(info.types, static_cast<unsigned>(GMARK_CSS_CONTAINER_TYPE_INLINE_SIZE)) << "the redefinition's initial value";
+    EXPECT_EQ(info.name_count, 3u);
+  }
+  gmark_css_registry_free(registry);
+}

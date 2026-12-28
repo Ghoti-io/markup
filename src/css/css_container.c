@@ -41,6 +41,7 @@
 #include "css_cq_unit.h"
 #include "css_element_internal.h"
 #include "css_readings.h"
+#include "css_registry_internal.h"
 
 /* ---- the info of a computed style ----------------------------------------------------------------------------- */
 
@@ -67,8 +68,11 @@ GMARK_CSS_Status gmark_css_container_info(const GMARK_CSS_Computed_Style * style
   }
   memset(info, 0, sizeof *info);
   info->style = style;
+  /* By id, not by name: this is asked of every element's style, more than once. */
+  static GCU_Atomic_Int type_id, name_id;
   const GMARK_CSS_Value_Set * set = NULL;
-  GMARK_CSS_Status st = gmark_css_computed_get_by_name(style, "container-type", 14, &set, NULL);
+  const GMARK_CSS_Property_Id type = css_registry_find_builtin(style->cc->registry, "container-type", 14, &type_id);
+  GMARK_CSS_Status st = type ? gmark_css_computed_get(style, type, &set, NULL) : GMARK_CSS_E_INVALID;
   if (st != GMARK_CSS_OK) {
     return st == GMARK_CSS_E_INVALID ? GMARK_CSS_E_UNSUPPORTED : st;
   }
@@ -95,7 +99,8 @@ GMARK_CSS_Status gmark_css_container_info(const GMARK_CSS_Computed_Style * style
     }
   }
   set = NULL;
-  st = gmark_css_computed_get_by_name(style, "container-name", 14, &set, NULL);
+  const GMARK_CSS_Property_Id names = css_registry_find_builtin(style->cc->registry, "container-name", 14, &name_id);
+  st = names ? gmark_css_computed_get(style, names, &set, NULL) : GMARK_CSS_E_INVALID;
   if (st != GMARK_CSS_OK) {
     return st == GMARK_CSS_E_INVALID ? GMARK_CSS_E_UNSUPPORTED : st;
   }
