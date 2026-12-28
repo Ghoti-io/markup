@@ -26,7 +26,7 @@
 @left-bottom	PAGE_MARGIN	1	1	1	1	1	0	0	a margin rule of a page
 @left-middle	PAGE_MARGIN	1	1	1	1	1	0	0	a margin rule of a page
 @left-top	PAGE_MARGIN	1	1	1	1	1	0	0	a margin rule of a page
-@location	PRESERVED	1	0	1	0	0	1	0	Navigation: preserved, inactive
+@location	PRESERVED	1	0	1	0	0	1	0	Navigation: preserved; the names of :link-to() are read from it (css_location.h)
 @media	MEDIA	1	1	1	1	0	0	0	a conditional group rule: the sheet keeps its condition as a node
 @mixin	MIXIN	1	0	1	0	0	1	0	Mixins 1, The @mixin rule: valid where @keyframes is (never in a style rule); the body is read as a style rule's is; recognized and inactive, nothing applies it yet
 @namespace	NAMESPACE	1	1	1	1	1	0	0	applied by the style sheet compiler; a typed view here

@@ -63,7 +63,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 :target-after	class	none	-	-	-	TARGET_AFTER	STATE	class	state	implemented	
 :target-current	class	none	-	-	-	TARGET_CURRENT	STATE	class	state	implemented	
 :navigation-source	class	none	-	-	-	NAVIGATION_SOURCE	STATE	class	state	implemented	
-:link-to()	class	none	-	-	-	-	-	class	-	unsupported	navigation locations are not parsed: the selector is invalid
+:link-to()	class	link-to	-	-	-	LINK,VISITED	STATE,ATTRIBUTE	class	state	implemented	
 :current	class	none	-	-	-	CURRENT	STATE	class	state	implemented	
 :current()	class	compound-list	-	-	-	-	STATE	class	state	parse-only	matching of the argument is not defined for a static tree
 :past	class	none	-	-	-	PAST	STATE	class	state	implemented	

@@ -32,6 +32,7 @@
 
 #include <ghoti.io/cutil/atomic.h>
 
+#include "css_link_to.h"
 #include "css_match_internal.h"
 #include "css_cascade_internal.h"
 #include "css_cq_unit.h"
@@ -137,6 +138,7 @@ struct GMARK_CSS_Rule_Index {
   size_t total;
   uint64_t seed;
   const GMARK_CSS_Conditions * cond;  ///< The evaluator (retained); NULL: none.
+  GMARK_CSS_Locations * locations;    ///< The `@location` rules `:link-to()` names (owned); NULL: the match context's.
   GMARK_CSS_Condition_Call call;      ///< The memo of the evaluations as sheets are added (the custom media are evaluated once).
   sheet_scope ** scopes;              ///< Scopes made for imports that are themselves in a scope (owned).
   size_t nscopes, capscopes;
@@ -367,6 +369,11 @@ GMARK_CSS_Rule_Index * gmark_css_rule_index_retain(GMARK_CSS_Rule_Index * x) {
   return x;
 }
 
+void css_rule_index_set_locations(GMARK_CSS_Rule_Index * x, GMARK_CSS_Locations * locations) {
+  gmark_css_locations_free(x->locations);
+  x->locations = locations;
+}
+
 void gmark_css_rule_index_free(GMARK_CSS_Rule_Index * x) {
   if (!x) {
     return;
@@ -397,6 +404,7 @@ void gmark_css_rule_index_free(GMARK_CSS_Rule_Index * x) {
   gmark_allocator_free(&a, x->reqs);
   gmark_css_condition_call_free(&x->call);
   gmark_css_conditions_free(x->cond);
+  gmark_css_locations_free(x->locations);
   gmark_allocator_free(&a, x->pls);
   gmark_allocator_free(&a, x->groups);
   gmark_allocator_free(&a, x->gslots);
@@ -1385,7 +1393,13 @@ static bool test_list(walk * w, const u32vec * v, El slot, El host, const void *
     ctx->ctr.rules_considered++;
     uint32_t dist;
     bool scoped;
+    /* `:link-to()` reads the sheet's base URL and the index's names; both are the caller's again afterwards */
+    const struct GMARK_CSS_Locations * locations = ctx->locations;
+    ctx->locations = w->x->locations ? w->x->locations : locations;
+    ctx->sheet_base = pl->sheet->base_url;
     bool m = record_matches(w, pl, r, slot, host, &dist, &scoped);
+    ctx->locations = locations;
+    ctx->sheet_base = NULL;
     if (ctx->status != GMARK_CSS_OK) {
       w->status = ctx->status;
       return false;

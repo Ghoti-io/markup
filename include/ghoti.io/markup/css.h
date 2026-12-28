@@ -67,6 +67,7 @@
 #include <ghoti.io/markup/css/css_logical.h>
 #include <ghoti.io/markup/css/css_markup.h>
 #include <ghoti.io/markup/css/css_page.h>
+#include <ghoti.io/markup/css/css_location.h>
 #include <ghoti.io/markup/css/css_match.h>
 #include <ghoti.io/markup/css/css_math.h>
 #include <ghoti.io/markup/css/css_link_params.h>

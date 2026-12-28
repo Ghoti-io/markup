@@ -173,6 +173,13 @@ typedef enum {
 
 typedef struct GMARK_CSS_Selector_List GMARK_CSS_Selector_List;
 
+/** @brief What the argument of a `:link-to()` is (CSS Navigation Matching, "The <navigation-location> value type"); the argument is `strings[0]`. */
+typedef enum {
+  GMARK_CSS_LINK_TO_URL = 0, ///< `url()`: the link's URL is this one.
+  GMARK_CSS_LINK_TO_NAME,    ///< A dashed identifier: the name of an `@location` rule.
+  GMARK_CSS_LINK_TO_PATTERN  ///< `url-pattern()`: a pattern string of the URL Pattern Standard.
+} GMARK_CSS_Link_To;
+
 /**
  * @struct GMARK_CSS_Simple
  * @brief A simple selector.
@@ -209,6 +216,7 @@ typedef struct {
   bool has_of;                      ///< `:nth-child(An+B of S)`: `list` is S.
   bool never;                       ///< Can never match: a selector a forgiving list accepted after a pseudo-element that does not allow it (`::part(a):is(:first-child)`).
   bool ns_is_default;               ///< A type or universal selector whose named prefix stands for the default namespace: the prefix says nothing the default does not, and is not written back (CSSOM).
+  GMARK_CSS_Link_To link_to;        ///< `:link-to()`: what `strings[0]` is.
 } GMARK_CSS_Simple;
 
 /**

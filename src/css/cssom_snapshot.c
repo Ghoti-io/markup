@@ -1051,6 +1051,51 @@ GMARK_CSS_Status css_sheet_collect_custom_media(css_core * core, css_sheet * she
   return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
 }
 
+/* ---- the @location rules -------------------------------------------------------------------------------------------------------------------------- */
+
+typedef struct {
+  GMARK_CSS_Locations * set;
+  const char * base_url; ///< Of the sheet whose rules the next `add` gives.
+} location_reader;
+
+static bool can_hold_location(const css_rule * r) {
+  return r->kind == GMARK_CSSOM_RULE_PRESERVED;
+}
+
+static GMARK_CSS_Status add_locations(void * user, const GMARK_CSS_Rule * const * nodes, size_t count, GMARK_CSS_Layer_Id layer, bool new_sheet) {
+  (void)layer;
+  (void)new_sheet;
+  location_reader * r = user;
+  return gmark_css_locations_add_rules(r->set, nodes, count, r->base_url);
+}
+
+/* `@location` is not placed in layers: an import's layer changes nothing. */
+static GMARK_CSS_Status location_layer(void * user, GMARK_CSS_Layer_Id parent, const char * name, size_t length, GMARK_CSS_Layer_Id * out, bool * valid) {
+  (void)user;
+  (void)name;
+  (void)length;
+  *out = parent;
+  *valid = true;
+  return GMARK_CSS_OK;
+}
+
+static GMARK_CSS_Status location_sheet(void * user, const css_sheet * sheet) {
+  ((location_reader *)user)->base_url = sheet->base_url;
+  return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status css_sheet_collect_locations(css_core * core, css_sheet * sheet, GMARK_CSS_Locations * set) {
+  location_reader r = {set, NULL};
+  const sheet_reader rd = {core, can_hold_location, &r, add_locations, location_layer, NULL, location_sheet};
+  return read_levels(&rd, sheet, GMARK_CSS_LAYER_NONE, depth_of(sheet));
+}
+
+GMARK_CSS_Status css_compiled_collect_locations(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Locations * set) {
+  location_reader r = {set, sheet->base_url};
+  const sheet_reader rd = {core, NULL, &r, add_locations, location_layer, NULL, NULL};
+  return read_compiled(&rd, sheet, GMARK_CSS_LAYER_NONE);
+}
+
 /* ---- the resources: the font, color profile and page rules ----------------------------------------------------------------------------------------- */
 
 static bool can_hold_resource(const css_rule * r) {

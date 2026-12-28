@@ -315,6 +315,10 @@ typedef struct {
    * naming `pseudo_state`, never the originating element's state. A change of the answer is a change of the originating element's state.
    */
   uint64_t (*pseudo_state)(void * user, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo, size_t links);
+  /* ---- appended for `:link-to()` ---- */
+  /** The base URL of the element's document (HTML, "document base URL"), against which `:link-to()` resolves an `href`, and a relative URL of its argument where the style sheet has
+   *  no base of its own. false, or no callback: there is none, and only absolute URLs can match. The string is valid until the next call. */
+  bool (*document_base_url)(void * user, GMARK_CSS_Element_Handle element, GMARK_CSS_String * out);
 } GMARK_CSS_Element_Interface;
 
 /** @name Which sides have a substantial sibling (the value `substantial_siblings` returns)

@@ -27,6 +27,7 @@
 
 #include <string.h>
 
+#include "css_link_to.h"
 #include "css_match_internal.h"
 #include "css_scope_roots.h"
 
@@ -85,6 +86,7 @@ void gmark_css_selector_match_context_free(GMARK_CSS_Selector_Match_Context * ct
   }
   GMARK_Allocator a = ctx->alloc;
   css_scope_arena_free(ctx);
+  css_link_cache_free(ctx);
   gmark_allocator_free(&a, ctx->tab);
   gmark_allocator_free(&a, ctx->bloom);
   gmark_allocator_free(&a, ctx->path);
@@ -99,6 +101,7 @@ void gmark_css_selector_match_reset(GMARK_CSS_Selector_Match_Context * ctx) {
   }
   css_memo_clear(ctx);
   css_bloom_clear(ctx);
+  css_link_cache_free(ctx);
 }
 
 void gmark_css_selector_match_set_scope(GMARK_CSS_Selector_Match_Context * ctx, GMARK_CSS_Element_Handle scope, const void * tree_scope) {
@@ -654,6 +657,10 @@ static bool eval_pseudo_class(struct GMARK_CSS_Selector_Match_Context * ctx, con
       ctx->unsupported = r->name;
     }
     return false;
+  }
+  if (s->pseudo == GMARK_CSS_SEL_PC_LINK_TO_FN) {
+    /* neither a slot nor a pseudo-element of no element is a link */
+    return !ctx->backed && !ctx->pseudo_links && (state_of(ctx, e) & (GMARK_CSS_STATE_LINK | GMARK_CSS_STATE_VISITED)) && css_match_link_to(ctx, s, e);
   }
   if (ctx->backed || ctx->pseudo_links) {
     bool handled = false;

@@ -27,6 +27,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <ghoti.io/url/parse.h>
 #include <ghoti.io/unicode/char.h>
 
 #include <ghoti.io/markup/css/css_markup.h>
@@ -107,6 +108,7 @@ struct GMARK_CSS_Markup_Adapter {
   uint64_t epoch;
   /// Nodes the walks have visited (css_markup_internal.h).
   uint64_t steps;
+  GURL_Url * base_url; ///< What the last `document_base_url` returned, or NULL.
 };
 
 #define NS_HTML GMARK_TREE_NS_HTML
@@ -1407,6 +1409,58 @@ static GMARK_CSS_Direction cb_direction(void * user, GMARK_CSS_Element_Handle h)
 
 /* ---- the adapter ---------------------------------------------------------------------------------------------------- */
 
+/* The first `base` element with an `href`, in tree order (HTML, "document base URL"), or NULL. */
+static Node * first_base(const GMARK_Tree_Document * doc) {
+  Node * root = gmark_tree_document_element(doc);
+  for (Node * n = root; n;) {
+    if (is_el(n) && html_is(n, "base") && has_attr(n, "href")) {
+      return n;
+    }
+    Node * next = gmark_tree_node_first_child(n);
+    while (!next && n != root) {
+      next = gmark_tree_node_next_sibling(n);
+      if (!next) {
+        n = gmark_tree_node_parent(n);
+      }
+    }
+    n = next;
+  }
+  return NULL;
+}
+
+static bool cb_document_base_url(void * user, GMARK_CSS_Element_Handle h, GMARK_CSS_String * out) {
+  (void)h;
+  struct GMARK_CSS_Markup_Adapter * a = user;
+  gurl_url_free(a->base_url);
+  a->base_url = NULL;
+  const char * document = a->opt.document_url;
+  GURL_Url * fallback = NULL;
+  if (document) {
+    (void)gurl_url_parse_with_allocator(document, strlen(document), NULL, NULL, &a->alloc, &fallback);
+  }
+  Node * base = first_base(a->doc);
+  GMARK_Tree_Attribute href;
+  if (base && attr(base, "href", &href)) {
+    /* HTML, "set the frozen base URL": the document's where the href does not parse or is a data: or javascript: URL */
+    GURL_Url * u = NULL;
+    (void)gurl_url_parse_with_allocator(href.value, href.value_length, fallback, NULL, &a->alloc, &u);
+    if (u && strcmp(gurl_url_scheme(u), "data") != 0 && strcmp(gurl_url_scheme(u), "javascript") != 0) {
+      gurl_url_free(fallback);
+      fallback = u;
+    }
+    else {
+      gurl_url_free(u);
+    }
+  }
+  if (!fallback) {
+    return false; /* (also when memory ran out: relative links then match no `:link-to()`) */
+  }
+  a->base_url = fallback;
+  out->data = gurl_url_href(fallback);
+  out->length = strlen(out->data);
+  return true;
+}
+
 GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * document, const GMARK_CSS_Markup_Options * options,
     GMARK_CSS_Markup_Adapter ** out) {
   if (!document || !out) {
@@ -1473,6 +1527,7 @@ GMARK_CSS_Status gmark_css_markup_adapter_new(const GMARK_Tree_Document * docume
   i->flat_child = cb_flat_child;
   i->backing_state = cb_backing_state;
   i->pseudo_state = cb_pseudo_state;
+  i->document_base_url = cb_document_base_url;
   if (gmark_tree_flat_new(document, &a->flat) != GMARK_TREE_OK) {
     gmark_allocator_free(&alloc, a->walks);
     gmark_allocator_free(&alloc, a);
@@ -1488,6 +1543,7 @@ void gmark_css_markup_adapter_free(GMARK_CSS_Markup_Adapter * a) {
   }
   GMARK_Allocator al = a->alloc;
   gmark_tree_flat_free(a->flat);
+  gurl_url_free(a->base_url);
   gmark_allocator_free(&al, a->walks);
   gmark_allocator_free(&al, a->radios);
   gmark_allocator_free(&al, a);

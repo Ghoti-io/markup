@@ -42,6 +42,9 @@
  * the states that need a constraint validation or a layout (`:valid`, `:invalid`, `:in-range`, ...). A caller's `state` callback in the options adds bits to what is derived.
  * `:dir()` is the element's `dir` attribute, inherited, and for `auto` the first strong character of its text by the Unicode bidirectional class; `:lang()` is the nearest `lang`
  * (or `xml:lang`) attribute.
+ *
+ * `:link-to()` compares a link's `href`, resolved against the document base URL (GMARK_CSS_Markup_Options::document_url and the first `base` element), with its argument; without
+ * either, only an absolute `href` is an address.
  */
 
 #ifndef GHOTI_IO_GMARK_CSS_CSS_MARKUP_H
@@ -90,6 +93,9 @@ typedef struct {
    * (gmark_css_computed_painted()), and no computed style or selector a program asks with says what was visited. Selectors 4 requires that the history be kept from the page; a
    * caller may also answer true only for a visit that the page's origin could have observed, as Selectors 4, "Example Privacy-Preserving :visited Restrictions", does. When an answer changes, report a state change of the element, as for `:hover`. Called with the node. */
   bool (*visited)(void * user, const GMARK_Tree_Node * link);
+  /** The document's address (HTML, "the document's URL"), absolute, UTF-8, or NULL for none. With the first `base` element that has an `href` it makes the document base URL,
+   *  which `:link-to()` resolves a link against. Borrowed: it outlives the adapter. */
+  const char * document_url;
 } GMARK_CSS_Markup_Options;
 
 /**

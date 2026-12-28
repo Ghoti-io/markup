@@ -913,7 +913,8 @@ static bool holds_styles(build * b, const GMARK_CSS_Rule * rule, bool * oom) {
 static bool defines_name(const GMARK_CSS_String * n) {
   return css_ascii_ieq(n, "keyframes") || css_ascii_ieq(n, "-webkit-keyframes") || css_ascii_ieq(n, "property") || css_ascii_ieq(n, "function") || css_ascii_ieq(n, "mixin") ||
       css_ascii_ieq(n, "counter-style") || css_ascii_ieq(n, "layer") || css_ascii_ieq(n, "font-face") || css_ascii_ieq(n, "font-feature-values") || css_ascii_ieq(n, "font-palette-values") ||
-      css_ascii_ieq(n, "color-profile") || css_ascii_ieq(n, "page") || css_ascii_ieq(n, "position-try") || css_ascii_ieq(n, "view-transition");
+      css_ascii_ieq(n, "color-profile") || css_ascii_ieq(n, "page") || css_ascii_ieq(n, "position-try") || css_ascii_ieq(n, "view-transition") ||
+      css_ascii_ieq(n, "location");
 }
 
 static bool names_group(const GMARK_CSS_String * n) {
@@ -2268,7 +2269,7 @@ static void keep_sources(build * b, const GMARK_CSS_Tree * tree, const GMARK_CSS
 /// (CSS Syntax 3, 2.2) and close neither.
 static GMARK_CSS_Status rule_counts(build * b, const GMARK_CSS_Rule * r, bool * counts) {
   static const char * const blocks[] = {"media", "supports", "container", "starting-style", "document", "-moz-document", "when", "else", "font-face", "font-feature-values",
-      "font-palette-values", "color-profile", "keyframes", "-webkit-keyframes", "page", "property", "counter-style", "layer", "scope", "view-transition", "position-try", "function", "mixin"};
+      "font-palette-values", "color-profile", "keyframes", "-webkit-keyframes", "page", "property", "counter-style", "layer", "scope", "view-transition", "position-try", "function", "mixin", "location"};
   *counts = false;
   if (r->kind == GMARK_CSS_RULE_AT) {
     if (!r->has_block) {

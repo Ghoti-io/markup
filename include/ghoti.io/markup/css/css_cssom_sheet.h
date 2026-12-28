@@ -88,7 +88,7 @@ typedef struct {
   size_t size;                  ///< `sizeof` this struct as the caller's header has it. Required, and first so that the struct can grow.
   const char * href;            ///< `href`: NUL-terminated, copied; NULL for none.
   const char * title;           ///< `title`: NUL-terminated, copied; NULL for none.
-  const char * base_url;        ///< The sheet's base URL: opaque, copied, never parsed or joined by the library, handed to the caller's callbacks. NULL for none.
+  const char * base_url;        ///< The sheet's base URL: copied and handed to the caller's callbacks. Opaque but for `:link-to()`, whose relative URLs it is the base of (css_link_to.c reads it as the URL Standard does). NULL for none.
   const void * owner_node;      ///< `ownerNode`: the caller's opaque handle of the `<style>` or `<link>` element, or NULL. Never dereferenced.
   bool disabled;                ///< The `disabled` flag.
   bool alternate;               ///< The sheet is an alternate style sheet (HTML's `alternate`).

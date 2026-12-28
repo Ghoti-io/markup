@@ -245,8 +245,10 @@ Markup has not had its first release, so its API can still change.
 Markup needs [CUtil](https://github.com/Ghoti-io/cutil) (memory, files and
 threads), [Unicode](https://github.com/Ghoti-io/unicode) (letter case and
 character properties), [Security](https://github.com/Ghoti-io/security)
-(SHA-256 fingerprints) and [Math](https://github.com/Ghoti-io/math) (numbers
-that come out the same on every machine). The suite installs them for you. The
+(SHA-256 fingerprints), [Math](https://github.com/Ghoti-io/math) (numbers
+that come out the same on every machine) and
+[URL](https://github.com/Ghoti-io/url) (addresses and URL patterns, for the
+`:link-to()` selector). The suite installs them for you. The
 tests also need [Text](https://github.com/Ghoti-io/text) and
 [GoogleTest](https://github.com/google/googletest), and the fuzzers need Clang.
 

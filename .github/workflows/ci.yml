@@ -5,7 +5,7 @@
 # on somebody remembering to run the right target before pushing.
 #
 # The suite resolves its dependencies through pkg-config and nothing else, so
-# the dependencies (cutil, unicode, security and math, and for the tests text, with the chron and regex it needs) are built and installed into a prefix under the
+# the dependencies (cutil, unicode, security, math and url, and for the tests text, with the chron and regex it needs) are built and installed into a prefix under the
 # runner's work directory first, in the order of the suite's manifest, the way
 # the suite's install script does it. There is deliberately no sibling-checkout
 # fallback in the Makefile, so this is the only path. The pinned third-party
@@ -38,7 +38,7 @@ jobs:
 
       - name: Build and install the dependencies
         run: |
-          for lib in cutil unicode chron regex security math text; do
+          for lib in cutil unicode chron regex security math url text; do
             git clone --depth 1 "https://github.com/Ghoti-io/$lib.git" "deps/$lib"
             make -C "deps/$lib" -j"$(nproc)" install PREFIX="$PREFIX"
           done
@@ -81,7 +81,7 @@ jobs:
 
       - name: Build and install the dependencies
         run: |
-          for lib in cutil unicode chron regex security math text; do
+          for lib in cutil unicode chron regex security math url text; do
             git clone --depth 1 "https://github.com/Ghoti-io/$lib.git" "deps/$lib"
             make -C "deps/$lib" -j"$(nproc)" install PREFIX="$PREFIX"
           done
@@ -109,7 +109,7 @@ jobs:
 
       - name: Build and install the dependencies
         run: |
-          for lib in cutil unicode chron regex security math text; do
+          for lib in cutil unicode chron regex security math url text; do
             git clone --depth 1 "https://github.com/Ghoti-io/$lib.git" "deps/$lib"
             make -C "deps/$lib" -j"$(nproc)" install PREFIX="$PREFIX"
           done
@@ -147,7 +147,7 @@ jobs:
 
       - name: Build and install the dependencies
         run: |
-          for lib in cutil unicode chron regex security math text; do
+          for lib in cutil unicode chron regex security math url text; do
             git clone --depth 1 "https://github.com/Ghoti-io/$lib.git" "deps/$lib"
             make -C "deps/$lib" -j"$(nproc)" install PREFIX="$PREFIX"
           done
@@ -200,7 +200,7 @@ jobs:
 
       - name: Build and install the dependencies
         run: |
-          for lib in cutil unicode chron regex security math text; do
+          for lib in cutil unicode chron regex security math url text; do
             git clone --depth 1 "https://github.com/Ghoti-io/$lib.git" "deps/$lib"
             make -C "deps/$lib" -j"$(nproc)" install PREFIX="$PREFIX"
           done
@@ -220,7 +220,7 @@ jobs:
       # directory above the checkout rather than two above it.
       #
       # This is compile-only and deliberately so; linking would need cutil,
-      # unicode, security and math cross-built too, and the question is whether
+      # unicode, security, math and url cross-built too, and the question is whether
       # this library's own sources are portable. It checks the artifact as well
       # as the exit status: a clean compile does not say which arm of
       # `#if defined(_WIN32)` produced it, and the .drectve section only an
@@ -268,7 +268,7 @@ jobs:
 
       - name: Build and install the dependencies
         run: |
-          for lib in cutil unicode chron regex security math text; do
+          for lib in cutil unicode chron regex security math url text; do
             git clone --depth 1 "https://github.com/Ghoti-io/$lib.git" "deps/$lib"
             make -C "deps/$lib" -j"$(sysctl -n hw.ncpu)" install PREFIX="$PREFIX"
           done
@@ -300,7 +300,7 @@ jobs:
 
       - name: Build and install the dependencies
         run: |
-          for lib in cutil unicode chron regex security math text; do
+          for lib in cutil unicode chron regex security math url text; do
             git clone --depth 1 "https://github.com/Ghoti-io/$lib.git" "deps/$lib"
             make -C "deps/$lib" -j"$(nproc)" install PREFIX="$PREFIX"
           done
@@ -349,7 +349,7 @@ jobs:
 
       - name: Build and install the dependencies
         run: |
-          for lib in cutil unicode chron regex security math text; do
+          for lib in cutil unicode chron regex security math url text; do
             git clone --depth 1 "https://github.com/Ghoti-io/$lib.git" "deps/$lib"
             make -C "deps/$lib" -j"$(nproc)" install PREFIX="$PREFIX"
           done

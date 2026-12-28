@@ -880,6 +880,7 @@ static uint64_t attribute_states(const char * n) {
     uint64_t states;
   } table[] = {
       {"href", GMARK_CSS_STATE_LINK | GMARK_CSS_STATE_VISITED | GMARK_CSS_STATE_LOCAL_LINK},
+      {"xlink:href", GMARK_CSS_STATE_LINK | GMARK_CSS_STATE_VISITED | GMARK_CSS_STATE_LOCAL_LINK},
       {"checked", checked},
       {"selected", checked},
       {"disabled", disabled},

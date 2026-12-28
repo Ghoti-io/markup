@@ -34,6 +34,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "css_link_to.h"
 #include "css_condition_internal.h"
 #include "css_counter_style_internal.h"
 #include "css_creg.h"
@@ -451,6 +452,39 @@ GMARK_CSS_Status css_index_custom_conditions(css_core * core, const GMARK_CSS_Co
   return st;
 }
 
+/* ---- the @location rules ----------------------------------------------------------------------------------------------------------------------- */
+
+static GMARK_CSS_Status locations_registered_fn(css_core * core, void * user, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin) {
+  (void)origin;
+  return css_compiled_collect_locations(core, sheet, (GMARK_CSS_Locations *)user);
+}
+
+static GMARK_CSS_Status locations_live_fn(css_core * core, void * user, css_sheet * sheet, const css_scope * scope, const void * implicit_root) {
+  (void)scope;
+  (void)implicit_root;
+  bool yes = false;
+  const GMARK_CSS_Status st = takes_part(core, sheet, &yes);
+  return st != GMARK_CSS_OK || !yes ? st : css_sheet_collect_locations(core, sheet, (GMARK_CSS_Locations *)user);
+}
+
+/// The names `:link-to()` may use in the document's rules, in cascade order (of a name defined twice the last wins), into the index.
+static GMARK_CSS_Status add_locations(css_core * core, GMARK_CSS_Rule_Index * index) {
+  GMARK_CSS_Locations * set = NULL;
+  GMARK_CSS_Status st = gmark_css_locations_new(&core->alloc, &set);
+  if (st == GMARK_CSS_OK) {
+    st = walk_registered(core, locations_registered_fn, set);
+  }
+  if (st == GMARK_CSS_OK) {
+    st = walk_live(core, locations_live_fn, set);
+  }
+  if (st != GMARK_CSS_OK) {
+    gmark_css_locations_free(set);
+    return st;
+  }
+  css_rule_index_set_locations(index, set);
+  return GMARK_CSS_OK;
+}
+
 static GMARK_CSS_Status build(css_core * core, GMARK_CSS_Rule_Index ** out) {
   GMARK_CSS_Rule_Index_Options io = gmark_css_rule_index_options_default();
   io.allocator = &core->alloc;
@@ -487,6 +521,9 @@ static GMARK_CSS_Status build(css_core * core, GMARK_CSS_Rule_Index ** out) {
   }
   if (st == GMARK_CSS_OK) {
     st = walk_live(core, add_live_fn, index);
+  }
+  if (st == GMARK_CSS_OK) {
+    st = add_locations(core, index);
   }
   if (st == GMARK_CSS_OK) {
     st = gmark_css_rule_index_freeze(index, &res);

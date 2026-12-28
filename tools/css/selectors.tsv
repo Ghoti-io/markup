@@ -61,7 +61,7 @@ ns|	type	none	-	-	-	-	NAMESPACE_URI	zero	name	implemented	namespace prefix (extr
 :last-of-type	class	none	tree	-	-	-	PREVIOUS_SIBLING,NEXT_SIBLING,LOCAL_NAME,NAMESPACE_URI	class	first-last	implemented		selectors.json	https://drafts.csswg.org/selectors-4/#last-of-type-pseudo	pin
 :left	class	none	page	-	-	-	-	class	-	unsupported	a page selector: invalid in a style rule	CSS.json	https://drafts.csswg.org/css2/#selectordef-left	pin
 :link	class	none	-	-	-	LINK	STATE	class	state	implemented		selectors.json	https://drafts.csswg.org/selectors-4/#link-pseudo	pin
-:link-to()	class	none	-	-	-	-	-	class	-	unsupported	navigation locations are not parsed: the selector is invalid	css-navigation.json	https://drafts.csswg.org/css-navigation-1/#link-to-pseudo	pin
+:link-to()	class	link-to	-	-	-	LINK,VISITED	STATE,ATTRIBUTE	class	state	implemented		css-navigation.json	https://drafts.csswg.org/css-navigation-1/#link-to-pseudo	pin
 :local-link	class	none	-	-	-	LOCAL_LINK	STATE	class	state	implemented		selectors-5.json	https://drafts.csswg.org/selectors-5/#local-link-pseudo	pin
 :low-value	class	none	-	-	-	LOW_VALUE	STATE	class	state	implemented		css-forms.json	https://drafts.csswg.org/css-forms-1/#selectordef-low-value	pin
 :matches()	class	forgiving	alias=is	-	-	-	-	max	logical	implemented	legacy alias of :is(); serializes as :is()	selectors.json	https://drafts.csswg.org/selectors-4/#selectordef-matches	pin

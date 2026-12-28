@@ -110,6 +110,10 @@ struct GMARK_CSS_Selector_Match_Context {
   size_t fragment_count, fragment_cap;
   size_t fragment_kept;              ///< The places `fragments` still holds from the last time some were named: naming the same ones again is the same run.
   uint64_t fragment_run;             ///< Counts the changes of `fragments`: an answer kept in another run is not one of this.
+  /* :link-to() (css_link_to.c) */
+  const char * sheet_base;           ///< The base URL of the sheet the selector being matched is from, or NULL.
+  const struct GMARK_CSS_Locations * locations; ///< What the names of `:link-to(--name)` are, or NULL.
+  struct css_link_cache * links;     ///< Parsed URLs and compiled patterns of this snapshot.
   /* the ancestor filter */
   uint8_t * bloom;
   bool bloom_live;

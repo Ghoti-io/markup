@@ -16,8 +16,8 @@
 # true only under MSYS2, so a cross build from Linux is a *third* target beside
 # linux and the native MSYS2 one. Real Windows stays the authority.
 #
-# Compile-only, deliberately. Linking would need cutil, unicode, security and
-# math cross-built too, and the question here is whether this library's own
+# Compile-only, deliberately. Linking would need cutil, unicode, security, math
+# and url cross-built too, and the question here is whether this library's own
 # sources are portable, which a compile answers and a link would only delay.
 #
 # ## Two ways to get a toolchain, one script
@@ -130,7 +130,7 @@ CC=x86_64-w64-mingw32-gcc
 OBJDUMP=x86_64-w64-mingw32-objdump
 
 INC="-I include/ -I build/linux/release/generated/"
-for d in cutil unicode security math; do
+for d in cutil unicode security math url; do
   INC="$INC -I $WORKROOT/.local/include/ghoti.io/$d-0"
 done
 

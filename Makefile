@@ -364,6 +364,19 @@ endif
 INCLUDE += $(MATH_CFLAGS)
 LDFLAGS += $(MATH_LIBS)
 
+# ghoti.io-url, for `:link-to()`: the URL Standard's parsing and resolution of a
+# link's address and of the URL Pattern Standard's patterns (src/css/css_link_to.c).
+URL_PC ?= ghoti.io-url$(BRANCH)
+URL_CFLAGS := $(shell PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --cflags $(URL_PC) 2>/dev/null)
+URL_LIBS := $(shell PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --libs $(URL_PC) 2>/dev/null)
+ifeq ($(strip $(URL_CFLAGS)),)
+ifndef SKIP_DEP_CHECK
+$(error ghoti.io-url was not found by pkg-config. Run suite/install.sh from a checkout of the suite to build and install it into a local prefix, then pass the same PREFIX here - or point PKG_CONFIG_PATH at the directory holding its .pc file.)
+endif
+endif
+INCLUDE += $(URL_CFLAGS)
+LDFLAGS += $(URL_LIBS)
+
 # ghoti.io-text, for the tests only. Some of them read the standards' own data
 # with its readers - the Encoding Standard's encodings.json and indexes.json, the
 # WHATWG entities.json - and one compares the XML reader's file error with the
@@ -393,11 +406,11 @@ endif
 # LIB_PCS is what the library links and what its .pc file requires. DEP_PCS,
 # which the scripts get, adds text, because the plant scripts compile test
 # programs and some of those use it.
-LIB_PCS := $(CUTIL_PC) $(UNICODE_PC) $(SECURITY_PC) $(MATH_PC)
-LIB_DEP_CFLAGS := $(CUTIL_CFLAGS) $(UNICODE_CFLAGS) $(SECURITY_CFLAGS) $(MATH_CFLAGS)
+LIB_PCS := $(CUTIL_PC) $(UNICODE_PC) $(SECURITY_PC) $(MATH_PC) $(URL_PC)
+LIB_DEP_CFLAGS := $(CUTIL_CFLAGS) $(UNICODE_CFLAGS) $(SECURITY_CFLAGS) $(MATH_CFLAGS) $(URL_CFLAGS)
 DEP_PCS := $(LIB_PCS) $(TEXT_PC)
 DEP_CFLAGS := $(LIB_DEP_CFLAGS) $(TEXT_CFLAGS)
-DEP_LIBS := $(CUTIL_LIBS) $(UNICODE_LIBS) $(SECURITY_LIBS) $(MATH_LIBS) $(TEXT_LIBS)
+DEP_LIBS := $(CUTIL_LIBS) $(UNICODE_LIBS) $(SECURITY_LIBS) $(MATH_LIBS) $(URL_LIBS) $(TEXT_LIBS)
 
 # Automatically collect all .c source files under the src directory.
 SOURCES := $(shell find src -type f -name '*.c')
@@ -1086,6 +1099,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/css/css_match.c \
 	src/css/css_match_bloom.c \
 	src/css/css_match_has.c \
+	src/css/css_link_to.c \
 	src/css/css_match_lang.c \
 	src/css/css_match_memo.c \
 	src/css/css_match_nth.c \

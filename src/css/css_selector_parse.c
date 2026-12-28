@@ -845,6 +845,34 @@ static bool parse_argument(P * p, const V * fn, const sel_row * row, GMARK_CSS_S
     seal_strings(p, sbase, s);
     return p->status == GMARK_CSS_OK;
   }
+  case SELARG_LINK_TO: {
+    const V * t = sole_token(v, 0, n);
+    const GMARK_CSS_String * text = NULL;
+    if (t && is_ident(t) && t->value.length >= 2 && memcmp(t->value.data, "--", 2) == 0) {
+      s->link_to = GMARK_CSS_LINK_TO_NAME;
+      text = &t->value;
+    }
+    else if (t && is_tok(t, GMARK_CSS_TOKEN_URL)) {
+      s->link_to = GMARK_CSS_LINK_TO_URL;
+      text = &t->value;
+    }
+    else if (t && is_function(t)) {
+      const V * a = sole_token(t->children, 0, t->child_count);
+      const bool url = css_sel_ieq(t->value.data, t->value.length, "url", 3);
+      if (a && is_tok(a, GMARK_CSS_TOKEN_STRING) && (url || css_sel_ieq(t->value.data, t->value.length, "url-pattern", 11))) {
+        s->link_to = url ? GMARK_CSS_LINK_TO_URL : GMARK_CSS_LINK_TO_PATTERN;
+        text = &a->value;
+      }
+    }
+    if (!text) {
+      return arg_fail(p, fn->span);
+    }
+    if (!push_string(p, text->data, text->length, s->link_to != GMARK_CSS_LINK_TO_NAME)) {
+      return false;
+    }
+    seal_strings(p, sbase, s);
+    return p->status == GMARK_CSS_OK;
+  }
   case SELARG_ENUM: {
     const V * t = sole_token(v, 0, n);
     if (!t) {

@@ -31,6 +31,7 @@
 #ifndef GHOTI_IO_GMARK_SRC_CSS_CSSOM_DOC_INTERNAL_H
 #define GHOTI_IO_GMARK_SRC_CSS_CSSOM_DOC_INTERNAL_H
 
+#include <ghoti.io/markup/css/css_location.h>
 #include <ghoti.io/markup/css.h>
 #include <ghoti.io/markup/css/css_cssom.h>
 #include <ghoti.io/markup/macros.h>
@@ -112,6 +113,9 @@ GMARK_CSS_Status css_sheet_collect_counter_styles(css_core * core, css_sheet * s
 
 /// As css_sheet_collect_counter_styles(), for the `@custom-media` rules (css_atrule_set_only_custom_media()).
 GMARK_CSS_Status css_sheet_collect_custom_media(css_core * core, css_sheet * sheet, GMARK_CSS_Atrule_Set ** set);
+/// The `@location` rules of a live sheet, and of a compiled one, into `set`.
+GMARK_CSS_Status css_sheet_collect_locations(css_core * core, css_sheet * sheet, GMARK_CSS_Locations * set);
+GMARK_CSS_Status css_compiled_collect_locations(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Locations * set);
 GMARK_CSS_Status css_compiled_collect_custom_media(css_core * core, const GMARK_CSS_Sheet * sheet, GMARK_CSS_Origin origin, GMARK_CSS_Atrule_Set ** set);
 
 /// As css_sheet_collect_counter_styles(), for the font, color profile and page rules (css_atrule_set_only_resources()), each with the base URL of its sheet.

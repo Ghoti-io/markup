@@ -141,6 +141,16 @@ static void ser_pseudo(W * w, const GMARK_CSS_Simple * s) {
     break;
   }
   case SELARG_LANG: ser_strings(w, s, ", "); break;
+  case SELARG_LINK_TO:
+    if (s->link_to == GMARK_CSS_LINK_TO_NAME) {
+      put_ident(w, &s->strings[0]);
+    }
+    else {
+      puts_(w, s->link_to == GMARK_CSS_LINK_TO_URL ? "url(" : "url-pattern(");
+      put_string(w, &s->strings[0]);
+      puts_(w, ")");
+    }
+    break;
   case SELARG_DIR: ser_strings(w, s, ", "); break;
   case SELARG_STATE: ser_strings(w, s, ", "); break;
   case SELARG_IDENTS_COMMA: ser_strings(w, s, ", "); break;

@@ -93,6 +93,7 @@ static const SelectorProbe selector_probes[] = {
   {":last-child", ":last-child", ":last-child", 0, 1, 0},
   {":last-of-type", ":last-of-type", ":last-of-type", 0, 1, 0},
   {":link", ":link", ":link", 0, 1, 0},
+  {":link-to()", ":link-to(url-pattern(\"*\"))", ":link-to(url-pattern(\"*\"))", 0, 1, 0},
   {":local-link", ":local-link", ":local-link", 0, 1, 0},
   {":low-value", ":low-value", ":low-value", 0, 1, 0},
   {":matches()", ":matches(.a, #b)", ":is(.a, #b)", 1, 0, 0},
