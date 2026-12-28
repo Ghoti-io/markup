@@ -3384,3 +3384,52 @@ TEST(CssomComputed, MatchMediaAndASheetsMediaAskTheCustomMedia) {
     gmark_cssom_media_query_list_release(list);
   }
 }
+
+/* The table looks first at what it gave the same property last. That answers only what is equal to it, and forgets when the table lets
+   sets go: values that alternate, many more distinct values than the table holds before it sweeps (styles let go as they are read), and
+   a value that comes back after them are each what was declared, and equal ones are one copy. */
+TEST(CssomComputed, SharingFindsEqualValuesThatAlternateAndOutlivesTheSweeps) {
+  const int distinct = 1500;
+  std::string html = "<!DOCTYPE html><html><body><p style=\"margin-left: 7px\">x</p><p style=\"margin-left: 9px\">x</p>"
+                     "<p style=\"margin-left: 7px\">x</p><p style=\"margin-left: 9px\">x</p>";
+  for (int i = 0; i < distinct; i++) {
+    html += "<p style=\"margin-left: " + std::to_string(100 + i) + "px\">x</p>";
+  }
+  html += "<p style=\"margin-left: 7px\">x</p></body></html>";
+  gv::CountingAllocator counted;
+  const GMARK_CSS_Property_Id margin = gmark_css_registry_find_property(R(), "margin-left", 11);
+  {
+    Cs m(html, nullptr, &counted.alloc);
+    const std::vector<GMARK_Tree_Node *> p = m.page->all("p");
+    ASSERT_EQ(p.size(), static_cast<size_t>(distinct + 5));
+    auto read = [&](GMARK_Tree_Node * e) {
+      GMARK_CSS_Computed_Style * style = nullptr;
+      EXPECT_EQ(gmark_cssom_document_computed_style(m.d(), gmark_css_markup_handle(e), nullptr, 0, &style), GMARK_CSS_OK);
+      return style;
+    };
+    std::vector<GMARK_CSS_Computed_Style *> first;
+    for (int i = 0; i < 4; i++) {
+      first.push_back(read(p[i]));
+      ASSERT_NE(first.back(), nullptr);
+      EXPECT_EQ(gmark_css_computed_root(first.back(), margin)->number, i % 2 ? 9.0 : 7.0);
+    }
+    EXPECT_EQ(gmark_css_computed_root(first[0], margin), gmark_css_computed_root(first[2], margin));
+    EXPECT_EQ(gmark_css_computed_root(first[1], margin), gmark_css_computed_root(first[3], margin));
+    EXPECT_NE(gmark_css_computed_root(first[0], margin), gmark_css_computed_root(first[1], margin));
+    for (int i = 0; i < distinct; i++) {
+      GMARK_CSS_Computed_Style * s = read(p[4 + i]);
+      ASSERT_NE(s, nullptr);
+      ASSERT_EQ(gmark_css_computed_root(s, margin)->number, 100.0 + i);
+      gmark_css_computed_free(s);
+    }
+    GMARK_CSS_Computed_Style * last = read(p.back());
+    ASSERT_NE(last, nullptr);
+    EXPECT_EQ(gmark_css_computed_root(last, margin)->number, 7.0);
+    EXPECT_EQ(gmark_css_computed_root(last, margin), gmark_css_computed_root(first[0], margin));
+    gmark_css_computed_free(last);
+    for (GMARK_CSS_Computed_Style * s : first) {
+      gmark_css_computed_free(s);
+    }
+  }
+  EXPECT_TRUE(counted.live.empty());
+}

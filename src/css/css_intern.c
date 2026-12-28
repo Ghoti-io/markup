@@ -47,6 +47,10 @@ typedef struct {
 struct css_intern {
   GMARK_Allocator alloc;
   table sets, arrays, cascades;
+  /* The set each place of a style was last given: most styles of a document hold in most places what the one before held, which is
+     then found by a comparison alone, with nothing hashed. No count is held, so a sweep of `sets` empties it. */
+  GMARK_CSS_Value_Set ** last;
+  size_t nlast;
 };
 
 static uint64_t mix(uint64_t h, uint64_t v) {
@@ -262,28 +266,68 @@ static void share_cascaded(css_intern * t, GMARK_CSS_Cascaded ** held) {
   x->n++;
 }
 
-/* Put the table's copy of `*held` in its place. */
-static void share_set(css_intern * t, GMARK_CSS_Value_Set ** held) {
+static bool same_set(const GMARK_CSS_Value_Set * a, const GMARK_CSS_Value_Set * b) {
+  return a->authored == b->authored && a->html_align == b->html_align && a->count == b->count && same_value(a->root, b->root, 0);
+}
+
+/* The places of a style after its `vals` and `pinit`: the sets it holds apart from the array. */
+enum { PLACE_USED_COLOR, PLACE_STATIC_DISPLAY, PLACE_HL_COLOR, PLACE_FAMILY, PLACE_SIZE_ADJUST, PLACE_LINE_HEIGHT, PLACE_APART };
+
+/* Put the table's copy of `*held`, which is in place `at` of its style, in its place. */
+static void share_set(css_intern * t, GMARK_CSS_Value_Set ** held, size_t at) {
   GMARK_CSS_Value_Set * set = *held;
   if (!set || !set->root || gcu_atomic_int_load(&set->interned)) {
+    return;
+  }
+  GMARK_CSS_Value_Set ** last = at < t->nlast ? &t->last[at] : NULL;
+  if (last && *last && same_set(*last, set)) {
+    *held = gmark_css_value_set_retain(*last);
+    gmark_css_value_set_free(set);
     return;
   }
   const uint64_t hash = hash_value(mix(0xcbf29ce484222325ull, set->authored + 2u * set->html_align), set->root, 0);
   table * x = &t->sets;
   for (size_t i = (size_t)hash; x->cap && x->s[i & (x->cap - 1)].item; i++) {
     GMARK_CSS_Value_Set * e = x->s[i & (x->cap - 1)].item;
-    if (x->s[i & (x->cap - 1)].hash == hash && e->authored == set->authored && e->html_align == set->html_align && e->count == set->count && same_value(e->root, set->root, 0)) {
+    if (x->s[i & (x->cap - 1)].hash == hash && same_set(e, set)) {
+      if (last) {
+        *last = e;
+      }
       *held = gmark_css_value_set_retain(e);
       gmark_css_value_set_free(set);
       return;
     }
   }
+  const bool sweeps = x->n >= x->sweep_at;
   if (!make_room(t, x, set_unheld, drop_set)) {
     return;
+  }
+  if (sweeps && t->nlast) {
+    memset(t->last, 0, t->nlast * sizeof *t->last);
   }
   place(x->s, x->cap, hash, gmark_css_value_set_retain(set));
   x->n++;
   gcu_atomic_int_store(&set->interned, 1);
+  if (last) {
+    *last = set;
+  }
+}
+
+/* A place in `last` for each of `n`; without the memory for it the styles are interned all the same. */
+static void remember_places(css_intern * t, size_t n) {
+  if (n <= t->nlast) {
+    return;
+  }
+  GMARK_CSS_Value_Set ** last = gmark_allocator_calloc(&t->alloc, n, sizeof *last);
+  if (!last) {
+    return;
+  }
+  if (t->nlast) {
+    memcpy(last, t->last, t->nlast * sizeof *last);
+  }
+  gmark_allocator_free(&t->alloc, t->last);
+  t->last = last;
+  t->nlast = n;
 }
 
 css_intern * css_intern_new(const GMARK_Allocator * alloc) {
@@ -312,6 +356,7 @@ void css_intern_free(css_intern * t) {
   gmark_allocator_free(&a, t->cascades.s);
   gmark_allocator_free(&a, t->arrays.s);
   gmark_allocator_free(&a, t->sets.s);
+  gmark_allocator_free(&a, t->last);
   gmark_allocator_free(&a, t);
 }
 
@@ -320,18 +365,21 @@ void css_intern_style(css_intern * t, GMARK_CSS_Computed_Style * style) {
     return;
   }
   share_cascaded(t, &style->cascaded);
+  /* The places: `vals`, then `pinit`, then those apart from them. */
+  const size_t apart = style->n + style->npinit;
+  remember_places(t, apart + PLACE_APART);
   for (size_t i = 0; i < style->n; i++) {
-    share_set(t, &style->vals[i]);
+    share_set(t, &style->vals[i], i);
   }
   for (size_t i = 0; i < style->npinit; i++) {
-    share_set(t, &style->pinit[i]);
+    share_set(t, &style->pinit[i], style->n + i);
   }
-  share_set(t, &style->used_color);
-  share_set(t, &style->static_display);
-  share_set(t, &style->hl_color);
-  share_set(t, &style->root.family);
-  share_set(t, &style->root.size_adjust);
-  share_set(t, &style->root.line_height);
+  share_set(t, &style->used_color, apart + PLACE_USED_COLOR);
+  share_set(t, &style->static_display, apart + PLACE_STATIC_DISPLAY);
+  share_set(t, &style->hl_color, apart + PLACE_HL_COLOR);
+  share_set(t, &style->root.family, apart + PLACE_FAMILY);
+  share_set(t, &style->root.size_adjust, apart + PLACE_SIZE_ADJUST);
+  share_set(t, &style->root.line_height, apart + PLACE_LINE_HEIGHT);
 
   /* The array: `vals` and, after it, `pinit` (style_new()). */
   const size_t head = style->n ? style->n : 1, total = head + style->npinit;
