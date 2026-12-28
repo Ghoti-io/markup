@@ -173,6 +173,7 @@ const std::vector<Row> & table() {
 const std::map<std::string, std::string> & excluded() {
   static const std::map<std::string, std::string> m = {
       {"gmark_cssom_document_end_batch", "it delivers the events of the mutations before it and makes none of its own (BatchesDeferDelivery...)"},
+      {"gmark_cssom_document_report_media_changes", "it changes nothing and sends no event: its outcome says whether a media query list was told (CssomComputed.AChangeOfACustomMediaDefinitionIsReportedToItsListeners)"},
   };
   return m;
 }

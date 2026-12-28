@@ -28,6 +28,9 @@
  * leaves the document untouched; then the conditions are swapped, the generation advances and the event goes out; then the listeners of the lists whose answer changed are called, in
  * the order the lists were made and, for one list, in the order the listeners were added, with the mutation guard held. A list with no listener is not evaluated: its answer is
  * stamped with the conditions it was made for and found stale when asked.
+ *
+ * **A custom media's definition changes with the sheets, not with the conditions**, so gmark_cssom_document_report_media_changes() is the same report for the lists that name one, run when the
+ * caller updates the rendering (HTML Standard, "update the rendering": "evaluate media queries and report changes").
  */
 
 #include <string.h>
@@ -49,6 +52,7 @@ struct GMARK_CSSOM_Media_Query_List {
   bool has_answer;
   bool matches;
   uint64_t epoch;               ///< The conditions epoch `matches` was found for.
+  bool reported;                ///< The answer the listeners were last judged against: a read of `matches` in between does not move it.
   mql_listener * listeners;
   size_t nlisteners, caplisteners;
   unsigned delivering;
@@ -246,6 +250,7 @@ GMARK_CSS_Status gmark_cssom_media_query_list_add_listener(GMARK_CSSOM_Media_Que
   if (st != GMARK_CSS_OK) {
     return st;
   }
+  const bool first = !gmark_cssom_media_query_list_listener_count(list);
   if (list->nlisteners == list->caplisteners) {
     const size_t cap = list->caplisteners ? list->caplisteners * 2 : 2;
     mql_listener * grown = gmark_allocator_realloc(&core->alloc, list->listeners, cap * sizeof *grown);
@@ -259,6 +264,9 @@ GMARK_CSS_Status gmark_cssom_media_query_list_add_listener(GMARK_CSSOM_Media_Que
   list->listeners[list->nlisteners].user = user;
   list->listeners[list->nlisteners].removed = false;
   list->nlisteners++;
+  if (first) {
+    list->reported = ignored;
+  }
   return GMARK_CSS_OK;
 }
 
@@ -298,6 +306,40 @@ static uint64_t text_hash(const char * s, size_t n) {
     h *= 1099511628211ull;
   }
   return h;
+}
+
+/// Call the listeners of each list whose answer changed: those it had when the report began.
+static void report(css_core * core, css_mql * const * lists, const bool * changed, size_t n, GMARK_CSSOM_Outcome * outcome) {
+  for (size_t i = 0; i < n; i++) {
+    css_mql * m = lists[i];
+    if (changed[i]) {
+      const size_t count = m->nlisteners;
+      m->delivering++;
+      /* as for the observers, nothing is called after the document was released (by an observer of this change or by a listener); the lists are held, so nothing is freed */
+      for (size_t j = 0; core->document && j < count && j < m->nlisteners; j++) {
+        if (m->listeners[j].removed) {
+          continue;
+        }
+        const mql_listener l = m->listeners[j];
+        core->in_callback++;
+        const GMARK_CSS_Status ls = l.fn(l.user, m, m->matches);
+        core->in_callback--;
+        core->counters.mql_notifications++;
+        if (ls != GMARK_CSS_OK && outcome && outcome->observer_status == GMARK_CSS_OK) {
+          outcome->observer_status = ls;
+        }
+      }
+      if (--m->delivering == 0) {
+        size_t w = 0;
+        for (size_t j = 0; j < m->nlisteners; j++) {
+          if (!m->listeners[j].removed) {
+            m->listeners[w++] = m->listeners[j];
+          }
+        }
+        m->nlisteners = w;
+      }
+    }
+  }
 }
 
 GMARK_CSS_Status gmark_cssom_document_set_conditions(GMARK_CSSOM_Document * document, const GMARK_CSS_Conditions * conditions, GMARK_CSSOM_Outcome * outcome) {
@@ -380,9 +422,9 @@ GMARK_CSS_Status gmark_cssom_document_set_conditions(GMARK_CSSOM_Document * docu
   bool * changed = answers;   /* reused: whether the answer is different from the last one */
   for (size_t i = 0; i < n; i++) {
     css_mql * m = lists[i];
-    const bool differs = m->has_answer ? m->matches != answers[i] : false;
+    const bool differs = m->reported != answers[i];
     css_obj_retain_external(&m->obj);
-    m->matches = answers[i];
+    m->matches = m->reported = answers[i];
     m->has_answer = true;
     m->epoch = core->conditions_epoch;
     changed[i] = differs;
@@ -395,43 +437,71 @@ GMARK_CSS_Status gmark_cssom_document_set_conditions(GMARK_CSSOM_Document * docu
     outcome->kind = GMARK_CSSOM_CHANGED;
   }
   css_cssom_commit(core, &ev, outcome);
-  /* report: each list whose answer changed calls the listeners it had when the report began */
-  for (size_t i = 0; i < n; i++) {
-    css_mql * m = lists[i];
-    if (changed[i]) {
-      const size_t count = m->nlisteners;
-      m->delivering++;
-      /* as for the observers, nothing is called after the document was released (by an observer of this change or by a listener); the lists are held, so nothing is freed */
-      for (size_t j = 0; core->document && j < count && j < m->nlisteners; j++) {
-        if (m->listeners[j].removed) {
-          continue;
-        }
-        const mql_listener l = m->listeners[j];
-        core->in_callback++;
-        const GMARK_CSS_Status ls = l.fn(l.user, m, m->matches);
-        core->in_callback--;
-        core->counters.mql_notifications++;
-        if (ls != GMARK_CSS_OK && outcome && outcome->observer_status == GMARK_CSS_OK) {
-          outcome->observer_status = ls;
-        }
-      }
-      if (--m->delivering == 0) {
-        size_t w = 0;
-        for (size_t j = 0; j < m->nlisteners; j++) {
-          if (!m->listeners[j].removed) {
-            m->listeners[w++] = m->listeners[j];
-          }
-        }
-        m->nlisteners = w;
-      }
-    }
-  }
+  report(core, lists, changed, n, outcome);
   for (size_t i = 0; i < n; i++) {
     css_obj_release_external(&lists[i]->obj);
   }
   gmark_allocator_free(&a, lists);
   gmark_allocator_free(&a, answers);
   return GMARK_CSS_OK;
+}
+
+GMARK_CSS_Status gmark_cssom_document_report_media_changes(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome) {
+  if (!document) {
+    return GMARK_CSS_E_INVALID;
+  }
+  css_core * core = css_document_core(document);
+  css_outcome_reset(outcome, core);
+  GMARK_CSS_Status st = css_cssom_enter(core);
+  if (st != GMARK_CSS_OK || core->media_reported == core->generation) {
+    return st;   /* nothing was changed since the last report */
+  }
+  size_t n = 0;
+  for (css_mql * m = core->mql_head; m; m = m->next) {
+    n += asks_custom(m) && gmark_cssom_media_query_list_listener_count(m) != 0;
+  }
+  if (!n) {
+    core->media_reported = core->generation;
+    return GMARK_CSS_OK;
+  }
+  GMARK_Allocator a = core->alloc;
+  css_mql ** lists = gmark_allocator_malloc(&a, n * sizeof *lists);
+  bool * answers = gmark_allocator_malloc(&a, n * sizeof *answers);
+  GMARK_CSS_Conditions * custom = NULL;
+  st = lists && answers ? css_index_custom_conditions(core, core->conditions, &custom) : GMARK_CSS_E_OOM;
+  size_t k = 0;
+  for (css_mql * m = core->mql_head; m && st == GMARK_CSS_OK; m = m->next) {
+    if (asks_custom(m) && gmark_cssom_media_query_list_listener_count(m) != 0) {
+      lists[k] = m;
+      st = gmark_css_conditions_matches_list(custom ? custom : core->conditions, m->list, NULL, &answers[k]);
+      core->counters.mql_evaluations += st == GMARK_CSS_OK;
+      k++;
+    }
+  }
+  gmark_css_conditions_free(custom);
+  if (st == GMARK_CSS_OK) {
+    /* commit: nothing below can fail */
+    core->media_reported = core->generation;
+    for (size_t i = 0; i < n; i++) {
+      css_mql * m = lists[i];
+      const bool differs = m->reported != answers[i];
+      css_obj_retain_external(&m->obj);
+      m->matches = m->reported = answers[i];
+      m->has_answer = true;
+      m->epoch = core->conditions_epoch;
+      answers[i] = differs;
+      if (differs && outcome) {
+        outcome->kind = GMARK_CSSOM_CHANGED;
+      }
+    }
+    report(core, lists, answers, n, outcome);
+    for (size_t i = 0; i < n; i++) {
+      css_obj_release_external(&lists[i]->obj);
+    }
+  }
+  gmark_allocator_free(&a, lists);
+  gmark_allocator_free(&a, answers);
+  return st;
 }
 
 /* ---- the conditions and `CSS.supports()` --------------------------------------------------------------------------------------------------------- */

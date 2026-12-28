@@ -134,6 +134,7 @@ struct css_core {
   GMARK_CSS_Size viewport;             ///< The viewport in place of those of the environment (`has_viewport`, gmark_cssom_document_set_viewport()).
   bool has_viewport;
   uint64_t generation;
+  uint64_t media_reported;             ///< The generation gmark_cssom_document_report_media_changes() last asked at.
   uint64_t next_id;
   uint64_t stamp_counter;              ///< The stamps of sheets' changes (css_sheet_bump()): monotonic, never reused, independent of the generation.
   uint64_t tree_epoch;                 ///< gmark_cssom_document_tree_changed() advances it.

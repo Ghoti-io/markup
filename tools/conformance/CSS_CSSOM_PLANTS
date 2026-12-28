@@ -201,7 +201,7 @@ registering-an-author-sheet	cssom_index.c	(origin != GMARK_CSS_ORIGIN_USER_AGENT
 index-counts-no-build	cssom_index.c	  core->counters.index_builds++;		documentcost
 matches-is-never-cached	cssom_mql.c	  if (!m->has_answer || m->epoch != core->conditions_epoch || asks_custom(m)) {	  if (1) {	mediaquery,documentoom
 environment-change-keeps-the-epoch	cssom_mql.c	  core->conditions_epoch++;		mediaquery,document
-report-calls-lists-that-did-not-change	cssom_mql.c	    const bool differs = m->has_answer ? m->matches != answers[i] : false;	    const bool differs = true;	mediaquery,wptdocument
+report-calls-lists-that-did-not-change	cssom_mql.c	\n    const bool differs = m->reported != answers[i];	\n    const bool differs = true;	mediaquery,wptdocument
 report-evaluates-identical-queries-again	cssom_mql.c	      if (seen->text_length == m->text_length && memcmp(seen->text, m->text, m->text_length) == 0) {	      if (0) {	mediaquery,documentcost
 report-in-reverse-order	cssom_mql.c	  for (size_t i = 0; i < n; i++) {\n    css_mql * m = lists[i];\n    if (changed[i]) {	  for (size_t i = n; i-- > 0;) {\n    css_mql * m = lists[i];\n    if (changed[i]) {	mediaquery,wptdocument
 report-calls-listeners-removed-meanwhile	cssom_mql.c	        if (m->listeners[j].removed) {\n          continue;	        if (0) {\n          continue;	mediaquery

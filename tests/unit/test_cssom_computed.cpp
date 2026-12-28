@@ -3385,6 +3385,49 @@ TEST(CssomComputed, MatchMediaAndASheetsMediaAskTheCustomMedia) {
   }
 }
 
+/* HTML, "update the rendering": "evaluate media queries and report changes". A custom media's definition changes with the sheets, so the lists that name one are asked again when the caller
+   updates the rendering, and told once whatever was read in between. */
+TEST(CssomComputed, AChangeOfACustomMediaDefinitionIsReportedToItsListeners) {
+  Cs m("<!DOCTYPE html><html><head><style>@custom-media --wide (width > 0px);</style></head><body></body></html>");
+  struct Heard {
+    std::vector<bool> answers;
+    static GMARK_CSS_Status hear(void * user, GMARK_CSSOM_Media_Query_List *, bool matches) {
+      static_cast<Heard *>(user)->answers.push_back(matches);
+      return GMARK_CSS_OK;
+    }
+  } wide, idle;
+  GMARK_CSSOM_Media_Query_List * list = nullptr, * other = nullptr;
+  ASSERT_EQ(gmark_cssom_match_media(m.d(), "(--wide)", 8, &list), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_match_media(m.d(), "(width > 0px)", 13, &other), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_media_query_list_add_listener(list, Heard::hear, &wide), GMARK_CSS_OK);
+  ASSERT_EQ(gmark_cssom_media_query_list_add_listener(other, Heard::hear, &idle), GMARK_CSS_OK);
+  auto report = [&](GMARK_CSSOM_Outcome_Kind want) {
+    GMARK_CSSOM_Outcome outcome;
+    EXPECT_EQ(gmark_cssom_document_report_media_changes(m.d(), &outcome), GMARK_CSS_OK);
+    EXPECT_EQ(outcome.kind, want);
+  };
+  report(GMARK_CSSOM_UNCHANGED);
+  GMARK_CSSOM_Sheet * sh = m.sheet(m.el("style"));
+  ASSERT_NE(sh, nullptr);
+  EXPECT_EQ(insert_rule(sh, "@custom-media --wide false;", 1).st, GMARK_CSS_OK);
+  bool matches = true;
+  EXPECT_EQ(gmark_cssom_media_query_list_matches(list, &matches), GMARK_CSS_OK);
+  EXPECT_FALSE(matches) << "matches is the answer of now";
+  EXPECT_TRUE(wide.answers.empty()) << "a change is told where the rendering is updated";
+  report(GMARK_CSSOM_CHANGED);
+  EXPECT_EQ(wide.answers, std::vector<bool>({false}));
+  report(GMARK_CSSOM_UNCHANGED);
+  EXPECT_EQ(insert_rule(sh, "#a{color:orange}", 2).st, GMARK_CSS_OK);
+  report(GMARK_CSSOM_UNCHANGED);
+  EXPECT_EQ(delete_rule(sh, 1), GMARK_CSS_OK);
+  report(GMARK_CSSOM_CHANGED);
+  EXPECT_EQ(wide.answers, std::vector<bool>({false, true}));
+  EXPECT_TRUE(idle.answers.empty()) << "a list that names no custom media changes with the conditions alone";
+  gmark_cssom_media_query_list_release(list);
+  gmark_cssom_media_query_list_release(other);
+  gmark_cssom_sheet_release(sh);
+}
+
 /* The table looks first at what it gave the same property last. That answers only what is equal to it, and forgets when the table lets
    sets go: values that alternate, many more distinct values than the table holds before it sweeps (styles let go as they are read), and
    a value that comes back after them are each what was declared, and equal ones are one copy. */

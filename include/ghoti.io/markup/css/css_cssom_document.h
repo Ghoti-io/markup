@@ -261,6 +261,18 @@ GMARK_API GMARK_CSS_Conditions * gmark_cssom_document_conditions_retained(const 
 GMARK_API GMARK_CSS_Status gmark_cssom_document_set_conditions(GMARK_CSSOM_Document * document, const GMARK_CSS_Conditions * conditions, GMARK_CSSOM_Outcome * outcome);
 
 /**
+ * @brief "Evaluate media queries and report changes" for the media query lists that name a custom media (`(--name)`), whose definitions change with the sheets and not with the conditions.
+ *
+ * Call it where the rendering is updated. The listeners of each list with an answer that differs from the one they were last told (or had when the first of them was added) are called, as
+ * gmark_cssom_document_set_conditions() calls them; `matches` read in between does not count as told. It returns at once while the document's generation stands. Lists that name no custom media
+ * change with the conditions alone and are not asked.
+ *
+ * @param outcome `CHANGED` when a list's answer changed, and the first status a listener returned (`observer_status`); NULL if not wanted.
+ * @return GMARK_CSS_OK; GMARK_CSS_E_INVALID; GMARK_CSS_E_REENTRANT; the statuses of evaluating a media query list (nothing is reported or recorded then); GMARK_CSS_E_OOM.
+ */
+GMARK_API GMARK_CSS_Status gmark_cssom_document_report_media_changes(GMARK_CSSOM_Document * document, GMARK_CSSOM_Outcome * outcome);
+
+/**
  * @brief The document's frozen rule index (see the file's description). **Borrowed**: valid until the next ask that builds a new one, and until the document is released.
  *
  * @param document The document. Not NULL.
