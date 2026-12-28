@@ -52,3 +52,83 @@ COPYRIGHT HOLDERS WILL NOT BE LIABLE FOR ANY DIRECT, INDIRECT, SPECIAL OR CONSEQ
 
 The name and trademarks of copyright holders may NOT be used in advertising or publicity pertaining to the work without specific, written prior
 permission. Title to copyright in this work will at all times remain with copyright holders.
+
+---
+
+W3C specifications
+
+Where it is: the CSS tables in src/css/tables/ and the src/css/*_tables.h headers (property, value type, at-rule, selector and media feature names and
+grammars, and computed-value classifications), the user agent style sheet and presentational hints (src/css/css_html_ua_table.c), the color, system
+color and presentation attribute tables, the Typed OM reification rules (src/css/typed_reify_rules.h), and so the built library.
+
+This software includes material copied from or derived from the CSS specifications of the CSS Working Group (https://drafts.csswg.org/,
+https://github.com/w3c/csswg-drafts, among them CSS Color 4), CSS Typed OM (https://drafts.css-houdini.org/css-typed-om/), MathML Core
+(https://w3c.github.io/mathml-core/), whose license text is the W3C Software and Document License given above, and Scalable Vector Graphics 2
+(https://www.w3.org/TR/2018/CR-SVG2-20181004/). Copyright © 2018-2026 World Wide Web Consortium.
+https://www.w3.org/copyright/software-license-2023/
+SVG 2: Copyright © 2018 W3C® (MIT, ERCIM, Keio, Beihang). W3C liability, trademark and document use rules apply
+(https://www.w3.org/copyright/document-license-2023/). Status of that document: Candidate Recommendation, 4 October 2018.
+
+The versions read are the ones pinned in tools/css/. The text was translated into C data.
+
+---
+
+webref
+
+Where it is: the same tables, whose input is the machine-readable extract of the specifications, w3c/webref (branch curated), at the commit in
+tools/css/WEBREF_COMMIT, https://github.com/w3c/webref. Its license file:
+
+    MIT License
+
+    Copyright (c) 2020 World Wide Web Consortium
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+---
+
+WHATWG standards
+
+Where it is: the named character references (src/html/tables/charref_table.c), the encoding labels and indexes (src/encoding/tables/), the HTML
+tree construction and tokenizer tables (src/html/), the rendering section's rules (src/css/css_html_ua_table.c) and the legacy `-webkit-` names
+of the Compatibility Standard.
+
+Derived from the HTML Standard (https://html.spec.whatwg.org/), the Encoding Standard (https://encoding.spec.whatwg.org/) and the Compatibility
+Standard (https://compat.spec.whatwg.org/). Copyright © WHATWG (Apple, Google, Mozilla, Microsoft). Each is licensed CC BY 4.0, and "to the extent
+portions of it are incorporated into source code, such portions in the source code are licensed under the BSD 3-Clause License instead":
+
+    Copyright © WHATWG (Apple, Google, Mozilla, Microsoft).
+
+    BSD 3-Clause License instead.
+
+---
+
+web-platform-tests
+
+Where it is: in the source repository only, test data extracted from the tests (tests/data/css/color-fuzzy.tsv).
+https://github.com/web-platform-tests/wpt
+
+    Copyright © web-platform-tests contributors
+
+    Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+    1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+    2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+    3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
