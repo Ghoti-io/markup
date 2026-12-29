@@ -967,7 +967,7 @@ typedef struct {
   size_t n;
 } piece;
 
-typedef enum { SC_MOVE, SC_LINE, SC_HLINE, SC_VLINE, SC_CURVE, SC_SMOOTH, SC_ARC, SC_CLOSE } shape_verb;
+typedef enum { SHAPE_VERB_MOVE, SHAPE_VERB_LINE, SHAPE_VERB_HLINE, SHAPE_VERB_VLINE, SHAPE_VERB_CURVE, SHAPE_VERB_SMOOTH, SHAPE_VERB_ARC, SHAPE_VERB_CLOSE } shape_verb;
 static const char * const SHAPE_VERBS[] = {"move", "line", "hline", "vline", "curve", "smooth", "arc", "close"};
 
 typedef enum { REF_DEFAULT, REF_START, REF_END, REF_ORIGIN } shape_ref;
@@ -1090,22 +1090,22 @@ static bool shape_read(shape_list * l, piece s) {
       return false;
     }
     size_t v = 0;
-    while (v <= SC_CLOSE && !piece_is(w, SHAPE_VERBS[v])) {
+    while (v <= SHAPE_VERB_CLOSE && !piece_is(w, SHAPE_VERBS[v])) {
       v++;
     }
-    if (v > SC_CLOSE) {
+    if (v > SHAPE_VERB_CLOSE) {
       return false;
     }
     shape_cmd * c = shape_add(l, (shape_verb)v, false);
     if (!c) {
       return false;
     }
-    if (v != SC_CLOSE) {
+    if (v != SHAPE_VERB_CLOSE) {
       if (!shape_word(&s, &w) || !(piece_is(w, "to") || piece_is(w, "by"))) {
         return false;
       }
       c->by = piece_is(w, "by");
-      if (!shape_words(&s, c->end, v == SC_HLINE || v == SC_VLINE ? 1 : 2)) {
+      if (!shape_words(&s, c->end, v == SHAPE_VERB_HLINE || v == SHAPE_VERB_VLINE ? 1 : 2)) {
         return false;
       }
     }
@@ -1201,7 +1201,7 @@ static bool shape_read_path(shape_list * l, const GMARK_CSS_String * data) {
         : upper == 'S' || upper == 'Q' ? 4 : upper == 'A' ? 7 : 0;
     double a[7];
     if (upper == 'Z') {
-      if (!shape_add(l, SC_CLOSE, false)) {
+      if (!shape_add(l, SHAPE_VERB_CLOSE, false)) {
         return false;
       }
     }
@@ -1218,9 +1218,9 @@ static bool shape_read_path(shape_list * l, const GMARK_CSS_String * data) {
         l->from[1] = shape_number(l, a[1], "px");
       }
       else {
-        const shape_verb v = upper == 'M' ? SC_MOVE : upper == 'L' ? SC_LINE : upper == 'H' ? SC_HLINE : upper == 'V' ? SC_VLINE : upper == 'C' || upper == 'Q' ? SC_CURVE
-            : upper == 'S' || upper == 'T' ? SC_SMOOTH : upper == 'A' ? SC_ARC : SC_CLOSE;
-        if (!want || v == SC_CLOSE) {
+        const shape_verb v = upper == 'M' ? SHAPE_VERB_MOVE : upper == 'L' ? SHAPE_VERB_LINE : upper == 'H' ? SHAPE_VERB_HLINE : upper == 'V' ? SHAPE_VERB_VLINE : upper == 'C' || upper == 'Q' ? SHAPE_VERB_CURVE
+            : upper == 'S' || upper == 'T' ? SHAPE_VERB_SMOOTH : upper == 'A' ? SHAPE_VERB_ARC : SHAPE_VERB_CLOSE;
+        if (!want || v == SHAPE_VERB_CLOSE) {
           return false;
         }
         shape_cmd * c = shape_add(l, v, by);
@@ -1231,14 +1231,14 @@ static bool shape_read_path(shape_list * l, const GMARK_CSS_String * data) {
         for (unsigned i = 0; i < ends; i++) {
           c->end[i] = shape_number(l, a[want - ends + i], "px");
         }
-        if (v == SC_CURVE || v == SC_SMOOTH) {
+        if (v == SHAPE_VERB_CURVE || v == SHAPE_VERB_SMOOTH) {
           c->controls = (want - 2) / 2;
           for (unsigned k = 0; k < c->controls; k++) {
             c->control[k][0] = shape_number(l, a[2 * k], "px");
             c->control[k][1] = shape_number(l, a[2 * k + 1], "px");
           }
         }
-        if (v == SC_ARC) {
+        if (v == SHAPE_VERB_ARC) {
           /* "if either rx or ry have negative signs, these are dropped; the absolute value is used instead" */
           c->radii = 2;
           c->radius[0] = shape_number(l, a[0] < 0 ? -a[0] : a[0], "px");
@@ -1401,11 +1401,11 @@ static void shape_write(shape_out * o, const shape_list * a, const shape_list * 
     }
     shape_puts(o, ", ");
     shape_puts(o, SHAPE_VERBS[x->verb]);
-    if (x->verb == SC_CLOSE) {
+    if (x->verb == SHAPE_VERB_CLOSE) {
       continue;
     }
     shape_puts(o, x->by ? " by" : " to");
-    shape_pair(o, x->end, y->end, x->verb == SC_HLINE || x->verb == SC_VLINE ? 1 : 2);
+    shape_pair(o, x->end, y->end, x->verb == SHAPE_VERB_HLINE || x->verb == SHAPE_VERB_VLINE ? 1 : 2);
     for (unsigned k = 0; k < x->controls; k++) {
       shape_puts(o, k ? " /" : " with");
       shape_pair(o, x->control[k], y->control[k], 2);
@@ -1414,7 +1414,7 @@ static void shape_write(shape_out * o, const shape_list * a, const shape_list * 
         shape_puts(o, SHAPE_REFS[x->ref[k]]);
       }
     }
-    if (x->verb != SC_ARC) {
+    if (x->verb != SHAPE_VERB_ARC) {
       continue;
     }
     if (radii) {
