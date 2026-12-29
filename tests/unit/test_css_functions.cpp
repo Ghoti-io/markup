@@ -223,7 +223,10 @@ TEST(CssFunctionImage, TheKindsOfImage) {
       {"<image>", "filter(url(a.png), blur(-3px))", "no match"}, {"<image>", "filter(url(a.png), sepia(-1))", "no match"}, {"<image>", "filter(url(a.png), hue-rotate(-9deg))", "filter(url(\"a.png\"), hue-rotate(-9deg))"},
       {"<image>", "image-set(\"a.png\" 1x, url(b.png) 2x type(\"image/png\"))", "image-set(\"a.png\" 1x, url(\"b.png\") 2x type(\"image/png\"))"},
       {"<image>", "-webkit-image-set(\"a.png\" 1x)", "-webkit-image-set(\"a.png\" 1x)"}, {"<image>", "image-set()", "no match"}, {"<image>", "foo()", "no match"},
-      {"<image>", "image-set(url(a) type(\"x\") 2x)", "image-set(url(\"a\") 2x type(\"x\"))"}});
+      {"<image>", "image-set(url(a) type(\"x\") 2x)", "image-set(url(\"a\") 2x type(\"x\"))"},
+      // Images 5's image() takes a direction tag with a color alone too; no browser does (they have the color form only)
+      {"<image>", "image(ltr red)", "no match"}, {"<image>", "image(rtl red)", "no match"}, {"<image>", "cross-fade(image(ltr red), blue)", "no match"},
+      {"<image>", "cross-fade(none, red)", "no match"}});
 }
 
 // Compatibility Standard, "CSS Gradient Functions": the four prefixed gradients are aliases of the unprefixed ones "as defined in [css3-images-20110217]". Their syntax is that

@@ -91,6 +91,16 @@ TEST(CssSupports, Declarations) {
   EXPECT_TRUE(c.yes("not (color: nonsense)"));
 }
 
+// Images 5's image() takes a direction tag with a color alone; no browser does, nor the image() of a color in Images 4.
+TEST(CssSupports, ImageOfAColorTakesNoDirectionTag) {
+  Cond c;
+  EXPECT_TRUE(c.yes("(background-image: image(red))"));
+  EXPECT_FALSE(c.yes("(background-image: image(ltr red))"));
+  EXPECT_FALSE(c.yes("(list-style-image: image(rtl red))"));
+  EXPECT_FALSE(c.yes("(border-image-source: cross-fade(image(ltr red), red))"));
+  EXPECT_FALSE(c.yes("(background-image: cross-fade(none, red))"));
+}
+
 TEST(CssSupports, ADeclarationNameIsWrittenBackAsAnIdentifier) {
   /* found by the at-rule fuzzer: a name that holds a newline (written `\\a`) was written with the raw character, which reads back as white space */
   const std::string once = ser("(a\\a b: x)");
