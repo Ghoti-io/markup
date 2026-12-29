@@ -171,6 +171,7 @@ support:chromium+firefox:stroke-position	stroke-position	initial	OK=initial	NO
 support:chromium+firefox:stroke-repeat	stroke-repeat	initial	OK=initial	NO
 support:chromium+firefox:stroke-size	stroke-size	initial	OK=initial	NO
 support:chromium+firefox:text-align-all	text-align-all	initial	OK=initial	NO
+support:chromium+firefox:text-autospace-size	text-autospace-size	initial	OK=initial	NO
 support:chromium+firefox:text-decoration-skip	text-decoration-skip	initial	OK=initial	NO
 support:chromium+firefox:text-decoration-skip-box	text-decoration-skip-box	initial	OK=initial	NO
 support:chromium+firefox:text-decoration-skip-self	text-decoration-skip-self	initial	OK=initial	NO
