@@ -534,67 +534,6 @@ static bool transition_none_in_list(const GMARK_CSS_Component_Value * values, si
   return items > 1 && none;
 }
 
-/// Whether the comma-separated item that begins at `from` has the identifier `auto`: Animations 2's `animation-duration` is `[ auto | <time [0s,∞]> ]#`, so the duration is that `auto` and the first <time> is the delay.
-static bool item_has_auto(const GMARK_CSS_Component_Value * values, size_t count, size_t from) {
-  for (size_t i = from; i < count; i++) {
-    const GMARK_CSS_Component_Value * v = &values[i];
-    if (v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_COMMA) {
-      return false;
-    }
-    if (v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_IDENT && v->value.length == 4 && (v->value.data[0] | 0x20) == 'a' && (v->value.data[1] | 0x20) == 'u' &&
-        (v->value.data[2] | 0x20) == 't' && (v->value.data[3] | 0x20) == 'o') {
-      return true;
-    }
-  }
-  return false;
-}
-
-/// Whether, in some comma-separated item of a `transition` or `animation` value, the first component value that is a <time> is negative: it is the duration then (unless the duration is an `auto`).
-static bool first_time_is_negative(const GMARK_CSS_Component_Value * values, size_t count) {
-  bool seen = false;
-  bool auto_duration = count > 0 && item_has_auto(values, count, 0);
-  for (size_t i = 0; i < count; i++) {
-    const GMARK_CSS_Component_Value * v = &values[i];
-    if (v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_COMMA) {
-      seen = false;
-      auto_duration = item_has_auto(values, count, i + 1);
-      continue;
-    }
-    if (seen || auto_duration) {
-      continue;
-    }
-    if (v->kind == GMARK_CSS_VALUE_TOKEN && v->type == GMARK_CSS_TOKEN_DIMENSION) {
-      const GMARK_CSS_Unit u = gmark_css_unit_lookup(v->unit.data, v->unit.length);
-      if (u != GMARK_CSS_UNIT_NONE && gmark_css_unit_type(u) == GMARK_CSS_UNIT_TYPE_TIME) {
-        if (v->number < 0) {
-          return true;
-        }
-        seen = true;
-      }
-    }
-    else if (v->kind == GMARK_CSS_VALUE_FUNCTION && gmark_css_math_is_function(v->value.data, v->value.length)) {
-      GMARK_CSS_Math * math = NULL;
-      bool valid = false;
-      if (gmark_css_math_parse(v, NULL, NULL, &valid, &math, NULL) != GMARK_CSS_OK || !valid) {
-        continue;
-      }
-      if (math->category == GMARK_CSS_MATH_CAT_TIME) {
-        double n = 0.0;
-        const bool numeric = gmark_css_math_numeric(math, &n, NULL, NULL);
-        gmark_css_math_free(math);
-        if (numeric && n < 0) {
-          return true;
-        }
-        seen = true;
-      }
-      else {
-        gmark_css_math_free(math);
-      }
-    }
-  }
-  return false;
-}
-
 /// Whether a `flex` value gives a unitless number to the basis that Flexbox 1 gives to a flex factor: "A unitless zero that is not already preceded by two flex factors must be
 /// interpreted as a flex factor." So `0 1 1` is grow 0, shrink 1 and a `1` for the basis, which is not a length: the declaration is invalid, where the grammar's `||` would read it as
 /// basis `0` with grow 1 and shrink 1 (both pinned browsers refuse it, css/css-flexbox/getcomputedstyle/flexbox_computedstyle_flex-shorthand-invalid.html).
@@ -750,11 +689,8 @@ GMARK_CSS_Status gmark_css_parse_property(const GMARK_CSS_Registry * registry, c
   }
   else if (out->outcome == GMARK_CSS_PROP_RESULT_VALID && info.name_length >= 9 &&
            (memcmp(info.name, "transition", 10) == 0 || memcmp(info.name, "animation", 9) == 0) &&
-           ((first_time_is_negative(values, count) && (info.name_length == 10 || info.name_length == 9)) || steps_count_is_nan(values, count) ||
+           (steps_count_is_nan(values, count) ||
             (info.name_length == 10 && transition_none_in_list(values, count)))) {
-    /* Transitions 1, 2.3 (and Animations 1 of animation): "the first value that can be parsed as a time is assigned to the transition-duration, and the second value that can be
-       parsed as a time is assigned to transition-delay", and a duration is "<time [0,∞]>" ("Negative values for transition-duration are invalid"): `-1s -2s`, and `-2s 1s`, which the
-       grammar's `||` reads with the times swapped, are not a transition */
     gmark_css_value_set_free(out->set);
     out->set = NULL;
     out->outcome = GMARK_CSS_PROP_RESULT_INVALID;

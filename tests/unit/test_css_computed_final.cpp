@@ -125,23 +125,27 @@ TEST(CssCalcSize, TheLengthsInItAreComputedAndSizeStays) {
   EXPECT_EQ(root_computed("width: calc-size(auto, 25%)", "width"), "calc-size(auto, 25%)");
 }
 
-/* Transitions 1, 2.3: "Note that order is important within the items in this property: the first value that can be parsed as a time is assigned to the transition-duration, and
-   the second value that can be parsed as a time is assigned to transition-delay", and transition-duration is "<time [0,∞]>#". Animations 1 says the same of animation. */
-TEST(CssTransitionTimes, TheFirstTimeIsTheDurationAndIsNotNegative) {
+/* Transitions 1, 2.3: "the first value that can be parsed as a time is assigned to the transition-duration, and the second value that can be parsed as a time is assigned
+   to transition-delay", where transition-duration is "<time [0,∞]>#". Both browsers read a negative literal as one that cannot be parsed as the duration, so it is the delay wherever
+   it stands (csswg-drafts 4034, open); Animations 1 says the same of animation. Two negative times have no duration among them. */
+TEST(CssTransitionTimes, ANegativeTimeIsTheDelayWhereverItStands) {
   EXPECT_EQ(P("transition", "-1s -2s"), "invalid");
-  EXPECT_EQ(P("transition", "-2s 1s"), "invalid");
   EXPECT_EQ(P("transition", "width -1s -2s"), "invalid");
-  EXPECT_EQ(P("transition", "width ease -1s 2s"), "invalid");
   EXPECT_EQ(P("transition", "width 1s, color -1s -1s"), "invalid");
-  EXPECT_EQ(P("transition", "calc(-1s) 2s"), "invalid");
+  EXPECT_EQ(P("transition", "-1s 1s 2s"), "invalid");
   EXPECT_EQ(P("animation", "-1s -2s"), "invalid");
-  EXPECT_EQ(P("animation", "-2s 1s"), "invalid");
   EXPECT_EQ(P("-webkit-transition", "-1s -2s"), "invalid");
+  EXPECT_EQ(P("transition-duration", "-1s"), "invalid");
+  EXPECT_EQ(P("transition", "-1s"), "valid:-1s");
+  EXPECT_EQ(P("transition", "-2s 1s"), "valid:1s -2s");
+  EXPECT_EQ(P("transition", "width ease -1s 2s"), "valid:width 2s ease -1s");
+  EXPECT_EQ(P("animation", "-2s 1s"), "valid:1s -2s");
+  EXPECT_EQ(P("animation", "-1s"), "valid:-1s");
+  // a calc() is a <time> of any sign, clamped when it is used: it is the duration
+  EXPECT_EQ(P("transition", "calc(-1s) 2s"), "valid:calc(-1s) 2s");
   // one time is the duration and the second is the delay, which may be negative
   EXPECT_EQ(P("transition", "1s -2s"), "valid:1s -2s");
   EXPECT_EQ(P("transition", "width 0s -2s"), "valid:width 0s -2s");
-  EXPECT_EQ(P("transition", "-1s"), "invalid");     // a lone time is the duration
-  EXPECT_EQ(P("animation", "-1s"), "invalid");
   EXPECT_EQ(P("transition", "2s 1s"), "valid:2s 1s");
   EXPECT_EQ(P("animation", "1s -2s"), "valid:1s -2s");
   // a time inside another function is not the first time of the value

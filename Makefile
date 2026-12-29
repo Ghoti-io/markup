@@ -936,7 +936,7 @@ $(foreach pair,$(TEST_PAIRS),$(eval $(call tsan-test-executable-rule,$(word 1,$(
 .PHONY: conformance-all conformance-xml conformance-html-tokenizer conformance-html-tree conformance-html-encoding conformance-html-tree-asan conformance-html-serializer conformance-html-serializer-asan conformance-css-syntax conformance-css-values conformance-css-property conformance-css-variables conformance-css-mixins conformance-css-computed conformance-css-selectors conformance-css-cssom conformance-css-compat conformance-css-atrules conformance-css-counter-text conformance-css-conditions conformance-css-selector-queries check-conformance-vectors
 .PHONY: check-html-tables check-xhtml-test-data check-foreign-tables check-encoding-tables check-encoding-transcription check-html-quadratic check-html-quadratic-plants check-html-quadratic-instructions check-xml-fuzz-plants check-html-fuzz-plants check-css-fuzz-plants check-encoding-fuzz-plants check-tree-fuzz-plants check-encoding-unit-plants
 .PHONY: check-flag-stamp check-css-numbers check-css-libm check-css-tables check-css-package check-css-grammars check-css-depth check-css-compute check-css-typed check-css-color check-css-color-plants check-css-animation-plants check-css-transition-plants check-css-function-plants check-css-initial-plants check-css-compute-plants check-css-html-ua-plants check-tree-stamp-plants check-css-depth-plants check-css-restyle-plants check-css-length-audit check-css-length-plants check-css-pseudo-applies-to check-css-color-cross check-css-presentation check-css-html-ua check-css-html-hints check-css-mathml-hints check-css-html-hints-plants check-css-wpt-fonts check-css-selectors check-css-selector-plants check-css-conditions check-css-condition-plants check-css-atrule-plants check-css-atrules check-css-counter-styles check-css-registry-plants check-css-table-objects check-css-registry-controls check-css-grammar-plants check-cssom check-cssom-plants check-cssom-eval check-css-script-plants check-css-page-oracle
-.PHONY: oracle-images oracle-version oracle-clean check-xml-oracle check-html-oracle check-css-oracle check-css-property-oracle check-css-style-oracle check-css-forced-oracle check-css-sheet-oracle check-css-cond-oracle check-css-rule-oracle check-css-ruleops-oracle check-css-cssom-oracle check-shadow-oracle check-html-serialize-oracle check-html-sniff-oracle check-html-pipeline-oracle check-html-sanitizer-oracle check-encoding-oracle testHtmlSanitize
+.PHONY: oracle-images oracle-version oracle-clean check-xml-oracle check-html-oracle check-css-oracle check-css-property-oracle check-css-property-hunt check-css-style-oracle check-css-forced-oracle check-css-sheet-oracle check-css-cond-oracle check-css-rule-oracle check-css-ruleops-oracle check-css-cssom-oracle check-shadow-oracle check-html-serialize-oracle check-html-sniff-oracle check-html-pipeline-oracle check-html-sanitizer-oracle check-encoding-oracle testHtmlSanitize
 # Release build commands
 .PHONY: all install test test-quiet test-valgrind test-valgrind-quiet test-watch uninstall watch
 # Debug build commands
@@ -3298,11 +3298,23 @@ check-css-property-oracle: ## Compare the CSS property layer against Chromium an
 # image and a container engine, which `make test` does not.
 CSS_PROP_ORACLE_CEILING := CSS_PROP_ORACLE_MAX_OURS=0
 
-check-css-property-oracle: $(CONFORMANCE_LIB)
+check-css-property-oracle: $(CONFORMANCE_LIB) check-css-property-hunt
 	@$(REQUIRE_PYTHON3); \
 	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/wpt/css/support,tools/css/fetch.sh); \
 	$(ORACLE_ENV) $(CONFORMANCE_ENV) $(CSS_PROP_ORACLE_CEILING) tools/oracle/run-css-property-oracle.sh && \
 	$(ORACLE_ENV) $(CONFORMANCE_ENV) $(CSS_PROP_ORACLE_CEILING) tools/oracle/run-css-property-oracle.sh --controls
+
+# The full population (every extracted web-platform-tests vector, the edges and the variants) against a list of its own, which holds one exact count and
+# digest a key: any change to a property's grammar or serialization moves it. A part of check-css-property-oracle, so that it cannot go stale unseen.
+# tools/oracle/css_prop_diff.py --write-list (with --rules tools/oracle/css_prop_hunt_classes.tsv) writes the list again; read what is new or
+# `unclassified` before taking it.
+check-css-property-hunt: ## Compare the CSS property layer against both browsers over the full population (needs the image)
+check-css-property-hunt: $(CONFORMANCE_LIB)
+	@$(REQUIRE_PYTHON3); \
+	$(call REQUIRE_DATA,$(CSS_DATA_DIR)/wpt/css/support,tools/css/fetch.sh); \
+	$(ORACLE_ENV) $(CONFORMANCE_ENV) $(CSS_PROP_ORACLE_CEILING) CSS_PROP_ORACLE_SCOPE=full CSS_PROP_ORACLE_WORK=$(CURDIR)/build/css-prop-hunt \
+	  CSS_PROP_ORACLE_LIST=tools/oracle/css_prop_hunt_divergences.txt CSS_PROP_ORACLE_WITNESSES=tools/oracle/css_prop_hunt_witnesses.txt \
+	  tools/oracle/run-css-property-oracle.sh
 
 check-html-serialize-oracle: ## Compare the HTML serializer against html5lib's and parse5's, and show the gate fails when it should
 # The same pinned image as check-html-oracle (containers/html: html5lib 1.1 and parse5 8.0.1). The one gate,

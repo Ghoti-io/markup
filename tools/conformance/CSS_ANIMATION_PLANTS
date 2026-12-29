@@ -261,7 +261,6 @@ canon-scroll-nearest-is-written	css_property_canon.c	      if (scroller.p && !eq
 canon-view-equal-insets-are-written-twice	css_property_canon.c	          put_sp(out, s);\n          if (!sp_eq(s, e)) {	          put_sp(out, s);\n          if (1) {	canon
 shorthand-timeline-name-is-omitted-when-none	css_shorthand_serialize.c	  if (is_init && !(follows && need_s1) && !(name_first && h == 0)) {	  if (is_init && !(follows && need_s1)) {	shorthand
 shorthand-auto-duration-is-not-written-before-a-delay	css_shorthand_serialize.c	    if (omitted_auto_duration && delay_written) {	    if (0) {	shorthand
-property-first-time-is-the-duration-beside-auto	css_property.c	  bool auto_duration = count > 0 && item_has_auto(values, count, 0);	  bool auto_duration = false;	shorthand
 ranges-offset-is-not-in-the-attachment-range	timeline.c	  const double v = (p - attach_start) / (attach_end - attach_start);	  const double v = p / 100.0;	ranges,animeffect
 ranges-unplaced-group-is-kept	css_anim_sample.c	    if (g.has_range && !place_range(pl, g.range_name, g.range_percent, &off)) {	    if (0) {	ranges
 ranges-ties-are-not-in-computed-order	css_anim_sample.c	  *ng = keep;\n  for (size_t i = 1; i < keep; i++) {\n    for (size_t j = i; j > 0 && groups[j - 1].offset > groups[j].offset; j--) {	  *ng = keep;\n  for (size_t i = 1; i < keep; i++) {\n    for (size_t j = i; j > 0 && groups[j - 1].offset >= groups[j].offset; j--) {	ranges
