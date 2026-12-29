@@ -152,6 +152,13 @@ TEST(CssTransitionTimes, ANegativeTimeIsTheDelayWhereverItStands) {
   EXPECT_EQ(P("transition", "steps(2) 1s -2s"), "valid:1s steps(2) -2s");
 }
 
+/* A property's name is written in lower case, as both browsers write it; another identifier keeps the case it was given. */
+TEST(CssTransitionTimes, APropertyNameIsWrittenInLowerCase) {
+  EXPECT_EQ(P("transition", "1S -3S TOP"), "valid:top 1s -3s");
+  EXPECT_EQ(P("-webkit-transition", "1s Width"), "valid:width 1s");
+  EXPECT_EQ(P("transition-property", "TOP, Foo, --Bar, ALL"), "valid:top, Foo, --Bar, all");
+}
+
 /* Values 4, 10.9.2: "NaN does not escape a top-level calculation; it's censored into a zero value", and Easing 2, 2.3: "If the <step-position> is jump-none, the <integer> must be
    at least 2, or the function is invalid. Otherwise, the <integer> must be at least 1": zero is not. A finite value below the least is clamped when computed, as Values 4,
    10.12 and the computed value of calc(-10) in steps() say. */

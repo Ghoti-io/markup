@@ -228,6 +228,36 @@ static void compat_to_px(GMARK_CSS_Component_Value * v) {
 }
 
 /**
+ * A `transition` or `transition-property` value names properties by `<custom-ident>`. Both pinned browsers write a name they know in lower case (`TOP` as `top`) and keep any other
+ * identifier as it was, so a top-level identifier that is a registered property is made the registry's spelling before the match. On success `*owned` is the copy to match and to
+ * free (NULL when nothing changed).
+ */
+static GMARK_CSS_Status property_names(const GMARK_CSS_Registry * registry, const GMARK_Allocator * al, const GMARK_CSS_Component_Value * values, size_t count,
+    GMARK_CSS_Component_Value ** owned) {
+  *owned = NULL;
+  for (size_t i = 0; i < count; i++) {
+    const GMARK_CSS_Component_Value * v = &values[i];
+    GMARK_CSS_Property_Info info;
+    if (v->kind != GMARK_CSS_VALUE_TOKEN || v->type != GMARK_CSS_TOKEN_IDENT || (v->value.length >= 2 && memcmp(v->value.data, "--", 2) == 0)) {
+      continue;
+    }
+    const GMARK_CSS_Property_Id id = gmark_css_registry_find_property(registry, v->value.data, v->value.length);
+    if (!id || !gmark_css_registry_property_info(registry, id, &info) || info.name_length != v->value.length || !memcmp(info.name, v->value.data, info.name_length)) {
+      continue;
+    }
+    if (!*owned) {
+      *owned = gmark_allocator_malloc(al, count * sizeof **owned);
+      if (!*owned) {
+        return GMARK_CSS_E_OOM;
+      }
+      memcpy(*owned, values, count * sizeof **owned);
+    }
+    (*owned)[i].value.data = info.name;
+  }
+  return GMARK_CSS_OK;
+}
+
+/**
  * The Compatibility Standard gives `-webkit-perspective` the grammar `none | <length [0,∞]> | <number [0,∞]>` and the `perspective()` of `-webkit-transform` a `<number [0,∞]>` beside
  * its length, "a number is pixels"; Chromium 156 and Firefox 158 accept `-webkit-perspective: 1000` and `-webkit-transform: perspective(1000)` and write `1000px` and
  * `perspective(1000px)`. The property is the alias of `perspective` (`transform`), whose grammar has no number, so the number is made the length it stands for before the match.
@@ -666,8 +696,11 @@ GMARK_CSS_Status gmark_css_parse_property(const GMARK_CSS_Registry * registry, c
       }
     }
   }
-  if (compat_mode) {
-    st = compat_numbers(match_alloc, compat_mode, values, count, &compat_values);
+  const bool names_properties = (info.name_length == 10 && memcmp(info.name, "transition", 10) == 0) ||
+                                (info.name_length == 19 && memcmp(info.name, "transition-property", 19) == 0);
+  if (compat_mode || names_properties) {
+    st = names_properties ? property_names(registry, match_alloc, values, count, &compat_values)
+                          : compat_numbers(match_alloc, compat_mode, values, count, &compat_values);
     if (st != GMARK_CSS_OK) {
       out->outcome = GMARK_CSS_PROP_RESULT_UNKNOWN;
       return st;
