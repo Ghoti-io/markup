@@ -1535,3 +1535,54 @@ TEST(HtmlApiSkipInput, TheBuildersGuardsAndTheOffsets) {
 }
 
 } // namespace
+
+/* CSS Sizing 4, "Responsively-sized iframes": the opt-in, as Chromium 159 answers it (probed with srcdoc frames) and the HTML
+ * Standard's proposed text has it. */
+TEST(HtmlApiEmbed, ADocumentOptsInToResponsiveSizingByAMetaBeforeItsBody) {
+  auto opts = [](const std::string & html, const char * container, const char * self) {
+    GMARK_Tree_Document * d = NULL;
+    GMARK_HTML_Result r;
+    memset(&r, 0, sizeof r);
+    EXPECT_EQ(gmark_html_parse(html.data(), html.size(), NULL, &d, &r), GMARK_HTML_OK) << html;
+    gmark_html_result_free(&r);
+    const bool out = gmark_html_responsive_embedded_sizing(d, container, self);
+    gmark_tree_document_free(d);
+    return out;
+  };
+  const char * page = "https://page.example.com:8443";
+  auto meta = [](const std::string & content) { return "<meta name=responsive-embedded-sizing content=\"" + content + "\">"; };
+  auto allows = [&](const std::string & content) { return opts(meta(content), page, "https://frame.example.org"); };
+  EXPECT_TRUE(allows("allow-origins=*"));
+  EXPECT_TRUE(allows("allow-origins=https:"));
+  EXPECT_TRUE(allows("allow-origins=http:")) << "a scheme covers its secure one";
+  EXPECT_TRUE(allows("allow-origins=https://page.example.com:8443"));
+  EXPECT_TRUE(allows("allow-origins=HTTPS://PAGE.example.com:*"));
+  EXPECT_TRUE(allows("allow-origins=https://*.example.com:8443"));
+  EXPECT_TRUE(allows("allow-origins=https://other.example https://page.example.com:8443/"));
+  EXPECT_TRUE(allows("allow-origins=https://a.example, *")) << "the comma is of the first token";
+  EXPECT_FALSE(allows("allow-origins=https://page.example.com")) << "the default port only";
+  EXPECT_FALSE(allows("allow-origins=https://example.com:8443"));
+  EXPECT_FALSE(allows("allow-origins=https://*.page.example.com:8443"));
+  EXPECT_FALSE(allows("allow-origins=https://page.example.com:8443/path"));
+  EXPECT_FALSE(allows("allow-origins=ftp:"));
+  EXPECT_FALSE(allows("allow-origins='self'"));
+  EXPECT_FALSE(allows("allow-origins='none'"));
+  EXPECT_FALSE(allows("allow-origins="));
+  EXPECT_FALSE(allows("allow-origins= "));
+  EXPECT_FALSE(allows("  allow-origins=*")) << "the value starts with the prefix";
+  EXPECT_FALSE(allows("ALLOW-ORIGINS=*"));
+  EXPECT_FALSE(allows("alloworigins=*"));
+  EXPECT_FALSE(allows("*"));
+  EXPECT_TRUE(opts(meta("allow-origins='self'"), page, page));
+  EXPECT_TRUE(opts("<META NAME=Responsive-Embedded-Sizing CONTENT='allow-origins=*'>", page, NULL));
+  EXPECT_TRUE(opts(meta("x") + meta("allow-origins=*"), page, page)) << "an invalid one does not stop a later one";
+  EXPECT_TRUE(opts("<head></head>" + meta("allow-origins=*"), page, page)) << "after the head, the parser puts it in the head";
+  EXPECT_FALSE(opts("<meta name=responsive-embedded-sizing>", page, page));
+  EXPECT_FALSE(opts("<meta name=' responsive-embedded-sizing' content='allow-origins=*'>", page, page));
+  EXPECT_FALSE(opts("<body>" + meta("allow-origins=*"), page, page));
+  EXPECT_FALSE(opts("<p>text</p>" + meta("allow-origins=*"), page, page));
+  EXPECT_FALSE(opts("<template>" + meta("allow-origins=*") + "</template>", page, page));
+  EXPECT_FALSE(opts(meta("allow-origins=*"), "null", page)) << "an opaque embedder";
+  EXPECT_FALSE(opts(meta("allow-origins=*"), NULL, page));
+  EXPECT_FALSE(gmark_html_responsive_embedded_sizing(NULL, page, page));
+}

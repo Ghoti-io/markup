@@ -585,6 +585,8 @@
 #define gmark_encoding_status_string GHOTIIO_MARKUP(gmark_encoding_status_string)
 #define gmark_html_error_name GHOTIIO_MARKUP(gmark_html_error_name)
 #define gmark_html_parse GHOTIIO_MARKUP(gmark_html_parse)
+#define gmark_html_responsive_embedded_sizing \
+  GHOTIIO_MARKUP(gmark_html_responsive_embedded_sizing)
 #define gmark_html_parse_file GHOTIIO_MARKUP(gmark_html_parse_file)
 #define gmark_html_parse_fragment GHOTIIO_MARKUP(gmark_html_parse_fragment)
 #define gmark_html_parse_options_default GHOTIIO_MARKUP(gmark_html_parse_options_default)

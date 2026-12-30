@@ -48,5 +48,6 @@
 #include <ghoti.io/markup/html/html_parse.h>
 #include <ghoti.io/markup/html/html_serialize.h>
 #include <ghoti.io/markup/html/html_sanitize.h>
+#include <ghoti.io/markup/html/html_embed.h>
 
 #endif // GHOTI_IO_GMARK_HTML_H

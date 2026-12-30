@@ -1158,6 +1158,7 @@ ALLOCATOR_CLEAN_SOURCES := \
 	src/html/html_core.c \
 	src/html/html_file_io.c \
 	src/html/html_serialize.c \
+	src/html/html_responsive.c \
 	src/html/html_sniff.c \
 	src/html/html_tokenizer.c \
 	src/html/html_tokenizer_errors.c \
