@@ -171,6 +171,18 @@ general entity fails with
 entity event. `FAILED`, malformed opened-source metadata, and read errors return
 `GMARK_XML_E_RESOLVER`; a cancelled read returns `GMARK_XML_E_CANCELLED`.
 
+An entity reference with no declaration breaks well-formedness only where every
+declaration has been read or the document is declared standalone (XML 1.0 4.1,
+"Entity Declared"). In a document with an external subset or a parameter entity
+reference, and not `standalone="yes"`, it is a validity error: under
+`GMARK_XML_DTD_EXTERNAL_SKIP` a reference in content is kept as above (with no
+unread-resource record, as no resource was asked for), and in VALIDATE mode it
+is kept too, with a `GMARK_XML_VALIDATION_UNDECLARED_ENTITY` finding when the
+whole DTD was read. Under `GMARK_XML_DTD_EXTERNAL_DENY`, and in an attribute
+value under any mode, the parse fails with `GMARK_XML_E_ENTITY`: an attribute
+value has nowhere to hold a reference that was not read, and dropping it would
+change the value.
+
 A DOM parse
 (`gmark_xml_parse()` or `gmark_xml_parse_file()`) exposes unread external subsets
 and parameter entities through the document's unread-resource records. Push

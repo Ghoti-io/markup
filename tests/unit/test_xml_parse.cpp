@@ -1437,6 +1437,73 @@ TEST_F(XmlParse, ExternalParameterEntityUsesCallerResolverAndRetainsProvenance) 
   EXPECT_STREQ(cloned_source.name, "ext");
 }
 
+// XML 1.0 4.1: with an external subset or a parameter entity reference, and no
+// standalone="yes", an undeclared entity is a validity error, not one of
+// well-formedness.
+TEST_F(XmlParse, UndeclaredEntityThatMayBeDeclaredElsewhereIsKeptNotRefused) {
+  GMARK_XML_Parse_Options skip = gmark_xml_parse_options_default();
+  skip.dtd_mode = GMARK_XML_DTD_PROCESS;
+  skip.dtd_external_policy = GMARK_XML_DTD_EXTERNAL_SKIP;
+  GMARK_XML_Parse_Options validate = gmark_xml_parse_options_default();
+  validate.dtd_mode = GMARK_XML_DTD_VALIDATE;
+  GMARK_XML_Parse_Options deny = gmark_xml_parse_options_default();
+  deny.dtd_mode = GMARK_XML_DTD_PROCESS;
+
+  for (const char * input : {"<!DOCTYPE a SYSTEM 'a.dtd'><a>x&u;y</a>",
+           "<!DOCTYPE a [<!ENTITY % p ''> %p;]><a>x&u;y</a>"}) {
+    for (const GMARK_XML_Parse_Options * options : {&skip, &validate}) {
+      Result r = parse(input, options);
+      ASSERT_EQ(r.status, GMARK_XML_OK) << input << ": " << r.err.message;
+      Node * n = gmark_tree_node_first_child(gmark_tree_document_element(r.doc));
+      ASSERT_NE(n, nullptr);
+      EXPECT_STREQ(gmark_tree_node_data(n, nullptr), "x");
+      n = gmark_tree_node_next_sibling(n);
+      ASSERT_NE(n, nullptr);
+      ASSERT_EQ(gmark_tree_node_kind(n), GMARK_TREE_KIND_ENTITY_REFERENCE);
+      EXPECT_STREQ(gmark_tree_entity_reference_name(n), "u");
+      n = gmark_tree_node_next_sibling(n);
+      ASSERT_NE(n, nullptr);
+      EXPECT_STREQ(gmark_tree_node_data(n, nullptr), "y");
+    }
+    EXPECT_EQ(parse(input, &deny).status, GMARK_XML_E_ENTITY) << input;
+
+    SkippedEntityEvents seen;
+    GMARK_XML_Stream * stream =
+        gmark_xml_stream_new(&skip, on_skipped_entity, &seen);
+    ASSERT_NE(stream, nullptr);
+    GMARK_XML_Error error{};
+    EXPECT_EQ(gmark_xml_stream_feed(stream, input, strlen(input), &error),
+        GMARK_XML_OK);
+    EXPECT_EQ(gmark_xml_stream_finish(stream, &error), GMARK_XML_OK);
+    EXPECT_EQ(seen.count, 1u);
+    EXPECT_EQ(seen.name, "u");
+    gmark_xml_stream_free(stream);
+  }
+
+  // The whole DTD was read (there is no external subset), so it is a finding.
+  Result found = parse("<!DOCTYPE a [<!ELEMENT a ANY><!ENTITY % p ''> %p;]><a>&u;</a>",
+      &validate);
+  ASSERT_EQ(found.status, GMARK_XML_OK) << found.err.message;
+  ASSERT_EQ(gmark_xml_validation_diagnostic_count(found.doc), 1u);
+  GMARK_XML_Validation_Diagnostic diagnostic{};
+  ASSERT_TRUE(gmark_xml_validation_diagnostic(found.doc, 0, &diagnostic));
+  EXPECT_EQ(diagnostic.code, GMARK_XML_VALIDATION_UNDECLARED_ENTITY);
+
+  // The subset was not read: nothing says the entity is undeclared.
+  Result unread = parse("<!DOCTYPE a SYSTEM 'a.dtd'><a>&u;</a>", &validate);
+  ASSERT_EQ(unread.status, GMARK_XML_OK) << unread.err.message;
+  EXPECT_EQ(gmark_xml_validation_diagnostic_count(unread.doc), 0u);
+
+  // Well-formedness errors still, and an attribute value.
+  for (const char * input :
+      {"<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM 'a.dtd'><a>&u;</a>",
+          "<!DOCTYPE a [<!ELEMENT a ANY>]><a>&u;</a>", "<a>&u;</a>",
+          "<!DOCTYPE a SYSTEM 'a.dtd'><a v='&u;'/>"}) {
+    EXPECT_EQ(parse(input, &skip).status, GMARK_XML_E_ENTITY) << input;
+    EXPECT_EQ(parse(input, &validate).status, GMARK_XML_E_ENTITY) << input;
+  }
+}
+
 TEST_F(XmlParse, DeclinedExternalEntityFailsUnlessExplicitlySkipped) {
   const char * input = "<!DOCTYPE a [<!ENTITY ext SYSTEM 'external.ent'>]>"
       "<a>&ext;</a>";

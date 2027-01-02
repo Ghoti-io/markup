@@ -581,6 +581,7 @@ static GMARK_XML_Status dtd_expand_parameter_entity(xml_ctx * p,
     const GMARK_Tree_Location * reference_at,
     GMARK_Tree_Node * doctype) {
   (void)doctype; /* Parsing resumes in the caller's iterative DTD loop. */
+  p->dtd_declarations_elsewhere = 1;
   xml_parameter_entity * entity = dtd_find_parameter_entity(p,
       name, name_length);
   if (!entity) return xml_fail_at(p, GMARK_XML_E_DOCTYPE,
@@ -2917,6 +2918,7 @@ GMARK_XML_Status xml_parse_doctype(xml_ctx * p) {
     c->doctype_closed = 1;
   }
 
+  if (c->has_system) p->dtd_declarations_elsewhere = 1;
   if (c->has_system && !c->external_subset_done) {
     status = c->external_subset_pending
         ? xml_resume_external_subset(p, c->node)

@@ -1428,6 +1428,14 @@ GMARK_XML_Status xml_validation_external_entity_reference(xml_ctx *p,
       "a document declared standalone references an entity declared by an external markup declaration");
 }
 
+GMARK_XML_Status xml_validation_undeclared_entity(xml_ctx *p,
+    const GMARK_Tree_Location *where) {
+  if (p->dtd_mode != GMARK_XML_DTD_VALIDATE || p->dtd_knowledge_incomplete)
+    return GMARK_XML_OK;
+  return validation_report(p, GMARK_XML_VALIDATION_UNDECLARED_ENTITY, where,
+      "a referenced entity is not declared");
+}
+
 void xml_validation_cleanup(xml_ctx *p) {
   for (size_t i = 0; i < p->content_decl_count; ++i)
     free_model(p, &p->content_decls[i]);

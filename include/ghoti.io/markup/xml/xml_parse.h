@@ -101,7 +101,13 @@ extern "C" {
  * GMARK_XML_E_UNAVAILABLE_RESOURCE by default. With the explicit non-validating
  * SKIP policy, a declined external general entity is retained as an unresolved
  * entity-reference node and DTD knowledge is marked incomplete; resolver
- * callback failures remain GMARK_XML_E_RESOLVER. `VALIDATE` performs DTD
+ * callback failures remain GMARK_XML_E_RESOLVER. A document with an external
+ * subset or a parameter entity reference, not declared standalone, is
+ * well-formed although it references an entity no declaration that was read
+ * gives (XML 1.0 4.1). Such a reference in content is kept the same way with
+ * SKIP and in VALIDATE mode (a finding there, when the whole DTD was read).
+ * With DENY, and in an attribute value, which cannot hold an unread reference,
+ * it is GMARK_XML_E_ENTITY. `VALIDATE` performs DTD
  * processing and reports bounded validity diagnostics without turning a
  * well-formed but invalid document into a fatal parse error. A successful
  * VALIDATE parse exposes a separate verdict and knowledge-complete flag

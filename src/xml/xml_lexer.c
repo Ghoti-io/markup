@@ -601,6 +601,24 @@ static GMARK_XML_Status expand_attribute_entity(xml_ctx * p,
   return GMARK_XML_OK;
 }
 
+/* A reference whose replacement text was not read: a placeholder node in a tree,
+   a skipped-entity event in a stream, after the text before it. */
+static GMARK_XML_Status keep_unread_reference(xml_ctx * p, const char * name,
+    size_t length, const GMARK_Tree_Location * at) {
+  GMARK_XML_Status status = xml_flush_text(p);
+  if (status != GMARK_XML_OK) return status;
+  if (!p->doc) return xml_emit_skipped_entity(p, at, name, length);
+  GMARK_Tree_Node * placeholder = NULL;
+  status = xml_from_markup(p,
+      gmark_tree_create_entity_reference(p->doc, name, length, &placeholder));
+  if (status != GMARK_XML_OK) return status;
+  gmark_tree_node_set_location(placeholder, at);
+  GMARK_Tree_Node * parent = p->frame_count
+      ? p->frames[p->frame_count - 1].node : p->doc->root;
+  xml_attach(parent, placeholder, at);
+  return GMARK_XML_OK;
+}
+
 GMARK_XML_Status xml_parse_reference(xml_ctx * p, markup_buf * buf) {
   const GMARK_Tree_Location at = xml_here(p);
   GMARK_XML_Status charged = xml_charge_reference(p);
@@ -720,22 +738,8 @@ GMARK_XML_Status xml_parse_reference(xml_ctx * p, markup_buf * buf) {
       if (!resource.opened && resource.declined
           && p->dtd_external_policy == GMARK_XML_DTD_EXTERNAL_SKIP
           && p->dtd_mode == GMARK_XML_DTD_PROCESS) {
-        if (p->doc) {
-          GMARK_Tree_Node * placeholder = NULL;
-          GMARK_XML_Status skipped = xml_from_markup(p,
-              gmark_tree_create_entity_reference(p->doc, entity->name,
-                  entity->name_length, &placeholder));
-          if (skipped == GMARK_XML_OK) {
-            gmark_tree_node_set_location(placeholder, &at);
-            GMARK_Tree_Node * parent = p->frame_count
-                ? p->frames[p->frame_count - 1].node : p->doc->root;
-            xml_attach(parent, placeholder, &at);
-          }
-          return xml_finish_external_resource(p, &resource, skipped);
-        }
         return xml_finish_external_resource(p, &resource,
-            xml_emit_skipped_entity(p, &at, entity->name,
-                entity->name_length));
+            keep_unread_reference(p, entity->name, entity->name_length, &at));
       }
       if (!resource.opened)
         return xml_finish_external_resource(p, &resource,
@@ -805,6 +809,20 @@ GMARK_XML_Status xml_parse_reference(xml_ctx * p, markup_buf * buf) {
   else if (!p->seams.resolve_entity
       || !p->seams.resolve_entity(p->seams.user, name, length, &replacement,
           &replacement_length)) {
+    /* XML 1.0 4.1: where the document has an external subset or a parameter
+       entity reference and is not standalone, a missing declaration breaks a
+       validity constraint, not well-formedness. An attribute value has no way
+       to hold an unread reference, so there it is still refused. */
+    if (p->dtd_mode != GMARK_XML_DTD_OFF && buf == &p->text
+        && p->dtd_declarations_elsewhere
+        && p->standalone != GMARK_TREE_STANDALONE_YES
+        && (p->dtd_mode == GMARK_XML_DTD_VALIDATE
+            || p->dtd_external_policy == GMARK_XML_DTD_EXTERNAL_SKIP)) {
+      const GMARK_XML_Status reported =
+          xml_validation_undeclared_entity(p, &at);
+      if (reported != GMARK_XML_OK) return reported;
+      return keep_unread_reference(p, name, length, &at);
+    }
     return xml_fail_at(p, GMARK_XML_E_ENTITY,
         "entity reference other than the five predefined ones", &at);
   }

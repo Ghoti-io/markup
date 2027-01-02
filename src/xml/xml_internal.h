@@ -551,6 +551,9 @@ typedef struct {
   GMARK_XML_DTD_External_Policy dtd_external_policy;
   GMARK_Tree_Standalone standalone;
   unsigned char dtd_unread_parameter_entity;
+  /** The document type has an external identifier or a parameter entity
+   *  reference, so a general entity may be declared where it was not read. */
+  unsigned char dtd_declarations_elsewhere;
   unsigned char dtd_in_markup_declaration;
   unsigned char dtd_incomplete_declaration;
   unsigned char dtd_suppress_declaration_effects;
@@ -1002,6 +1005,10 @@ GMARK_XML_Status xml_validation_end_element(xml_ctx *p,
 GMARK_XML_Status xml_validation_finish(xml_ctx *p);
 void xml_validation_result_from_context(const xml_ctx *p,
     GMARK_XML_Validation_Result *out);
+/** Report, in VALIDATE mode with the whole DTD read, a reference to an entity
+ *  it does not declare. */
+GMARK_XML_Status xml_validation_undeclared_entity(xml_ctx *p,
+    const GMARK_Tree_Location *where);
 GMARK_XML_Status xml_validation_external_entity_reference(xml_ctx *p,
     const xml_general_entity *entity, const GMARK_Tree_Location *where);
 GMARK_XML_Status xml_validation_text(xml_ctx *p, const char *text,

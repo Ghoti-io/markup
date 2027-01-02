@@ -181,7 +181,8 @@ typedef enum {
   GMARK_XML_VALIDATION_DUPLICATE_ID,
   GMARK_XML_VALIDATION_UNRESOLVED_IDREF,
   GMARK_XML_VALIDATION_DTD_CROSS_REFERENCE,
-  GMARK_XML_VALIDATION_STANDALONE
+  GMARK_XML_VALIDATION_STANDALONE,
+  GMARK_XML_VALIDATION_UNDECLARED_ENTITY
 } GMARK_XML_Validation_Code;
 
 /** One DTD validity finding. `message` is library-owned static text. */
@@ -225,7 +226,9 @@ typedef enum {
  * Policy for unavailable external general entities. External access is never
  * implicit; SKIP is valid only with non-validating PROCESS mode. A declined
  * referenced external entity is retained as an unresolved placeholder and
- * reported as a skipped-entity event, not replaced with empty text.
+ * reported as a skipped-entity event, not replaced with empty text. The same is
+ * done for a reference in content to an entity that is not declared where XML
+ * 1.0 4.1 makes that no well-formedness error.
  */
 typedef enum {
   GMARK_XML_DTD_EXTERNAL_DENY = 0,
